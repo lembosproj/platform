@@ -214,9 +214,9 @@ public partial class Index : ComponentBase, IDisposable
                 Description = emailConfirmed
                     ? $"Password resets and notices go to {UserEmail}."
                     : $"Confirm {UserEmail} so a password reset can reach you.",
-                // The sheet's one action is sending the confirmation again, which a confirmed address has no use for.
-                Action = "Confirm",
-                Enabled = !emailConfirmed,
+                // The sheet's one action is sending the confirmation again, which a confirmed address has no use for:
+                // no button, rather than a disabled one beside "Confirmed" that reads as a step still owed.
+                Action = emailConfirmed ? null : "Confirm",
                 OnClick = () => AddDialogQuery(ManageDialogs.Verification)
             }
         ];
@@ -276,7 +276,10 @@ public partial class Index : ComponentBase, IDisposable
             }
         }
 
-        if (providers || logins.Count > 0)
+        // Not offered to the bootstrap administrator, who signs in with its password only: it is the way in when a
+        // directory or its sign-in is broken (ADR010), and linked to a directory identity, a directory read took it for
+        // a leaver and archived it. A login it already has is still listed, so it can be removed.
+        if ((providers && !SeededPrincipals.Contains(user.Id)) || logins.Count > 0)
         {
             var names = string.Join(", ", logins.Select(login => login.ProviderDisplayName ?? login.LoginProvider));
             methods.Add(new SignInMethod
@@ -434,13 +437,11 @@ public partial class Index : ComponentBase, IDisposable
         public Color StatusColor { get; init; } = Color.Default;
         public string Description { get; init; } = string.Empty;
 
-        /// <summary>The verb on its button: what managing it means in its current state.</summary>
-        public string Action { get; init; } = "Manage";
-
         /// <summary>
-        /// False when its state leaves nothing to do. The button stays, disabled, so the cards line up.
+        /// The verb on its button: what managing it means in its current state. None where its state leaves nothing
+        /// to do.
         /// </summary>
-        public bool Enabled { get; init; } = true;
+        public string? Action { get; init; } = "Manage";
 
         public Action OnClick { get; init; } = () => { };
     }

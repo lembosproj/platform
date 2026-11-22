@@ -1,5 +1,6 @@
 ﻿@page "/account/external-login"
 @using System.Security.Claims
+@using Lembos.Core.Authorization
 @using Lembos.Core.Organization
 @using Lembos.Identity.Server.Configuration
 @using Microsoft.AspNetCore.Identity
@@ -73,7 +74,7 @@
         if (membership is { Answer: MembershipAnswer.NotMember, Reason: var refusal })
         {
             Logger.LogInformation(
-                "Refused a {Provider} sign-in: the directory does not list its person.", externalLoginInfo.LoginProvider);
+                "Refused a sign-in through {Provider}: the directory does not list its person.", externalLoginInfo.LoginProvider);
             RedirectManager.RedirectToWithStatus(LoginUrl, $"Error: {refusal}", HttpContext);
             return;
         }
@@ -125,7 +126,10 @@
             // PreSignInCheck, so CanSignInAsync — where the refusal for a service account lives — is not
             // consulted on this path. Anyone able to prove the address at a permissive provider would
             // otherwise be signed in as the service account.
-            if (existingUser is not null && existingUser.Type is not AccountType.Service)
+            //
+            // The bootstrap administrator is excluded too: it signs in with its password only (ADR010).
+            if (existingUser is not null && existingUser.Type is not AccountType.Service
+                && !SeededPrincipals.Contains(existingUser.Id))
             {
                 var addLoginResult = await SignInManager.UserManager.AddLoginAsync(existingUser, externalLoginInfo);
 
@@ -187,7 +191,7 @@
         // directory — read by the sync, or answered by the provider at sign-in above — and each of those decides
         // membership; a sign-in that matched a rule would provision on arrival, which can never notice a departure.
         Logger.LogInformation(
-            "Refused a {Provider} sign-in for an identity with no account.", externalLoginInfo.LoginProvider);
+            "Refused a sign-in through {Provider} for an identity with no account.", externalLoginInfo.LoginProvider);
 
         RedirectManager.RedirectToWithStatus(LoginUrl, await NoAccountMessageAsync(externalLoginInfo.LoginProvider), HttpContext);
     }

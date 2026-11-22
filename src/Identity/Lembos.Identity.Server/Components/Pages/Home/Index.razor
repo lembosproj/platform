@@ -106,10 +106,13 @@ else
                                          Class="account-tile-status">@method.Status</MudChip>
                             </span>
                             <span class="account-tile-detail">@method.Description</span>
-                            <span class="account-tile-foot">
-                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
-                                           Disabled="@(!method.Enabled)" OnClick="@method.OnClick">@method.Action</MudButton>
-                            </span>
+                            @if (method.Action is { } action)
+                            {
+                                <span class="account-tile-foot">
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
+                                               OnClick="@method.OnClick">@action</MudButton>
+                                </span>
+                            }
                         </section>
                     }
                 </div>

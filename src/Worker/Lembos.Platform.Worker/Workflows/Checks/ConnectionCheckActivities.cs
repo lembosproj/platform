@@ -1,5 +1,8 @@
 using Lembos.Core;
+using Lembos.Core.Authorization;
+using Lembos.Identity.Client;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting.Authentication;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using Lembos.Platform.Worker.Tools.Execution.Sessions;
@@ -434,7 +437,7 @@ internal sealed class ConnectionCheckActivities(
 
         await orchestrator.StartStepAsync(step, ct);
 
-        var (result, rosterSize) = await ProbeDirectoryAsync(ct);
+        var (result, rosterSize) = await ProbeDirectoryAsync(services, ct);
 
         logger.LogInformation("Checked the directory's credential: {Status}. {Message}", result.Status, result.Message);
 
@@ -457,7 +460,7 @@ internal sealed class ConnectionCheckActivities(
     /// Reads the roster the way a sync does, and writes nothing. The check only needs to know whether the directory can
     /// be read with the credential, and how many people it lists.
     /// </summary>
-    private async Task<(ProbeResult Result, int? RosterSize)> ProbeDirectoryAsync(CancellationToken ct)
+    internal static async Task<(ProbeResult Result, int? RosterSize)> ProbeDirectoryAsync(IServiceProvider services, CancellationToken ct)
     {
         if (services.GetService<IDirectorySource>() is not { } source)
         {
@@ -465,8 +468,21 @@ internal sealed class ConnectionCheckActivities(
                 "This worker reads no directory: platform:directory names the source it reads."), null);
         }
 
+        // Read as the Directory Synchronizer, the account a sync reads the directory as. A check runs as the Execution
+        // Agent, whose role holds no directory token, so the broker refused it and a credential the sync read with
+        // fine showed as Unauthorized. The Execution Agent is not given the token: it also reaches cloud accounts.
+        var reader = BuiltInServiceAccounts.DirectorySynchronizer;
+
+        if (services.GetKeyedService<ServiceAccountTokenSource>(reader.ClientId) is null)
+        {
+            return (new ProbeResult(VerificationStatus.Misconfigured,
+                $"This worker holds no key for the {reader.Name}, which reads the directory, so it cannot read it."), null);
+        }
+
         try
         {
+            using var asReader = ServiceAccountScope.Enter(reader);
+
             var members = await source.ListMembersAsync(ct);
             return (new ProbeResult(VerificationStatus.Reachable, $"Read {members.Count} members from {source.Name}."), members.Count);
         }

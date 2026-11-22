@@ -193,6 +193,15 @@ This is an explicit refusal rather than an accident of the address format: GitHu
 `users.noreply.github.com` address that accepts no mail, so a reset link goes nowhere — and that stops
 protecting anything the moment a directory supplies real addresses.
 
+### The bootstrap administrator is never the directory's
+
+The bootstrap administrator is the way in when a directory or its sign-in is broken, so no directory may reach it.
+It cannot link an external login, neither from its account page nor by a provider proving its address. Identity's
+list of a directory's accounts leaves out every seeded principal, so a sync never counts one as a leaver, and the
+archive and provision endpoints refuse one. Without these, an administrator linked to a directory identity outside
+the roster was archived by the first read, and nothing could restore it: no sync carries a seeded principal
+between the services.
+
 ### Deprovisioning refuses an implausible snapshot
 
 A run that would archive more than a configured share of the accounts it knows about archives nobody,

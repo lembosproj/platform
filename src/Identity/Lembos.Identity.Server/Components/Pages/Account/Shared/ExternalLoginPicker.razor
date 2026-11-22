@@ -7,7 +7,10 @@
 
 @if (_externalProviders.Length != 0)
 {
-    <MudText Class="mb-4" Align="Align.Center">or</MudText>
+    @if (AfterAnotherWayIn)
+    {
+        <MudText Class="mb-4" Align="Align.Center">or</MudText>
+    }
 
     <form name="external-login" action="account/perform-external-login" method="post">
         <AntiforgeryToken/>
@@ -30,6 +33,12 @@
     private OpenIddictClientRegistration[] _externalProviders = [];
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    /// <summary>
+    /// Whether another way in is offered above the providers, so an "or" stands between them. Without one, the "or"
+    /// had nothing before it.
+    /// </summary>
+    [Parameter] public bool AfterAnotherWayIn { get; set; } = true;
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,3 +1,4 @@
+using Lembos.Core.Authorization;
 using Lembos.Identity.Server.Infrastructure.Data;
 using Lembos.Identity.Server.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -29,9 +30,10 @@ internal static partial class AdminEndpoints
     /// </summary>
     /// <remarks>
     /// The mapping from a directory member to an account lives here, in the external login table, so this is how a sync
-    /// finds leavers. Archived accounts are included, so that a run does not archive them again.
+    /// finds leavers. Archived accounts are included, so that a run does not archive them again. Seeded principals are
+    /// left out: no sync manages them (ADR007), and the bootstrap administrator, listed here, was archived as a leaver.
     /// </remarks>
-    private static async Task<IResult> ListAsync(
+    internal static async Task<IResult> ListAsync(
         [FromQuery] string provider,
         [FromServices] ApplicationDbContext context)
     {
@@ -47,7 +49,7 @@ internal static partial class AdminEndpoints
             select new ProvisionedAccountResponse(user.Id, login.ProviderKey, user.Status.ToString()))
             .ToListAsync();
 
-        return Results.Ok(accounts);
+        return Results.Ok(accounts.Where(account => !SeededPrincipals.Contains(account.Id)).ToList());
     }
 
     /// <summary>Creates the account for a directory member, or returns the one that already represents them.</summary>
@@ -55,7 +57,7 @@ internal static partial class AdminEndpoints
     /// Identity mints the id here and the Orchestrator adopts it, because whoever creates the principal owns its id
     /// (ADR007).
     /// </remarks>
-    private static async Task<IResult> ProvisionAsync(
+    internal static async Task<IResult> ProvisionAsync(
         [FromBody] ProvisionAccountRequest request,
         [FromServices] UserManager<ApplicationUser> userManager,
         [FromServices] ApplicationDbContext context,
@@ -67,8 +69,18 @@ internal static partial class AdminEndpoints
         // The external login is the mapping, and it is the one ASP.NET Identity already maintains for every
         // sign-in — so a person who self-registered before this existed is found, not duplicated.
         if (await userManager.FindByLoginAsync(request.Provider, request.ExternalId) is { } found)
+        {
+            // Not adopted: the directory would take over the name, the address and the owner of an account no sync
+            // manages (ADR007).
+            if (SeededPrincipals.Contains(found.Id))
+                return Results.Problem(
+                    $"The directory member {request.ExternalId} is linked to a seeded account, which no directory manages. "
+                    + "Remove that external login from the account.",
+                    statusCode: StatusCodes.Status409Conflict);
+
             return await WithAccountAsync(
                 found.Id, userManager, context, existing => AdoptAsync(existing, request, userManager));
+        }
 
         var (account, failure) = await DirectoryAccounts.CreateAsync(
             userManager,
@@ -137,7 +149,7 @@ internal static partial class AdminEndpoints
     /// <param name="concurrencyToken">
     /// The concurrency token of the Orchestrator's record of this person that the push was read at.
     /// </param>
-    private static async Task<IResult> ArchiveAsync(
+    internal static async Task<IResult> ArchiveAsync(
         Guid id,
         [FromQuery] long? concurrencyToken,
         [FromServices] UserManager<ApplicationUser> userManager,
@@ -155,6 +167,11 @@ internal static partial class AdminEndpoints
             // letting the directory sync archive one would mean a person leaving could disable an integration.
             if (account.Type is AccountType.Service)
                 return Results.Problem("Service accounts are not managed through this endpoint.",
+                    statusCode: StatusCodes.Status409Conflict);
+
+            // Nor seeded principals, which no sync manages (ADR007): archived here, nothing could restore them.
+            if (SeededPrincipals.Contains(account.Id))
+                return Results.Problem("Seeded accounts are not managed through this endpoint.",
                     statusCode: StatusCodes.Status409Conflict);
 
             overtaken = IsOvertaken(account, concurrencyToken);
