@@ -59,6 +59,42 @@ public sealed class ReleaseManifestReaderTests
         Assert.AreEqual("shop", service.Kubernetes.Namespace);
     }
 
+    // Why: a block scalar's final newline is part of its value. Lost at the separator after it, a drift check reported
+    // a ConfigMap that nothing had touched as changed outside Lembos (found on AKS with platform/redis-instance).
+    [TestMethod]
+    public void ABlockScalarBeforeASeparator_KeepsItsFinalNewline()
+    {
+        // Given
+        const string manifest = """
+            ---
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: cache-config
+            data:
+              redis-additional.conf: |
+                maxmemory-policy allkeys-lru
+            ---
+            apiVersion: v1
+            kind: ConfigMap
+            metadata:
+              name: last
+            data:
+              file.conf: |
+                last-line
+
+            """;
+
+        // When
+        var listed = ReleaseManifestReader.Standing(manifest, "shop").Listed;
+
+        // Then
+        Assert.Contains(
+            """maxmemory-policy allkeys-lru\n""",
+            listed.Single(resource => resource.Address == "shop/ConfigMap/cache-config").Values!);
+        Assert.Contains("""last-line\n""", listed.Single(resource => resource.Address == "shop/ConfigMap/last").Values!);
+    }
+
     // Why: a Secret's values are never kept, or everyone who reads the instance would see them; the paths say which were
     // put out of sight.
     [TestMethod]

@@ -115,8 +115,11 @@ internal sealed class MigrationHostedService<TContext>(
             await DatabaseReachability.WaitAsync(
                 async token =>
                 {
-                    await context.Database.OpenConnectionAsync(token);
-                    await context.Database.CloseConnectionAsync();
+                    // The connection itself, not through the context: its retrying strategy would spend its own
+                    // attempts before the wait could name the host.
+                    var connection = context.Database.GetDbConnection();
+                    await connection.OpenAsync(token);
+                    await connection.CloseAsync();
                 },
                 target, logger, DatabaseReachability.Patience, Task.Delay, cancellationToken);
 

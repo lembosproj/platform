@@ -107,18 +107,20 @@ internal static class ManifestFingerprintResolver
         foreach (var line in manifest.Split('\n'))
         {
             if (line.TrimEnd() == "---")
-                Close();
+                Close(closedBySeparator: true);
             else
                 lines.Add(line);
         }
 
-        Close();
+        Close(closedBySeparator: false);
 
         return documents;
 
-        void Close()
+        // The line break before a separator ends the document's last line. Dropped, a block scalar there (`|`) would
+        // lose its final newline, and a drift check would report the object changed when it is not.
+        void Close(bool closedBySeparator)
         {
-            var text = string.Join('\n', lines);
+            var text = string.Join('\n', lines) + (closedBySeparator && lines.Count > 0 ? "\n" : string.Empty);
 
             if (ObjectOf(text, releaseNamespace) is { } named)
                 documents.Add((text, named));

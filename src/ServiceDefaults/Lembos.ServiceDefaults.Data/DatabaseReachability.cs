@@ -11,6 +11,11 @@ namespace Lembos.ServiceDefaults.Data;
 /// (found in the AKS install test of 1.0.0-rc.1, where the cause was a name lookup the network policy blocked). So a
 /// transient failure is tried again until <see cref="Patience"/> runs out, each time naming the host. Any other
 /// failure, a refused password or a schema the service was not built for, still ends the service at once.
+/// <para>
+/// A transient failure is recognised inside the exceptions that wrap it too. EF's retrying execution strategy reports a
+/// connection timeout as an <see cref="InvalidOperationException"/> around the driver's, so a wait that knew only the
+/// driver's ended every service at once after a node restart (found in the AKS install test of 1.0.0-rc.3).
+/// </para>
 /// </remarks>
 internal static class DatabaseReachability
 {
@@ -42,16 +47,27 @@ internal static class DatabaseReachability
 
                 return;
             }
-            catch (DbException failure) when (failure.IsTransient && waited.Elapsed + wait < patience)
+            catch (Exception failure) when (TransientIn(failure) is { } transient && waited.Elapsed + wait < patience)
             {
                 logger.LogWarning(
                     "Cannot reach the database at {Target} yet: {Reason} Trying again in {Delay}.",
-                    target, failure.Message, wait);
+                    target, transient.Message, wait);
 
                 await delay(wait, cancellationToken);
                 wait = wait * 2 < LongestDelay ? wait * 2 : LongestDelay;
             }
         }
+    }
+
+    private static DbException? TransientIn(Exception? failure)
+    {
+        for (; failure is not null; failure = failure.InnerException)
+        {
+            if (failure is DbException { IsTransient: true } transient)
+                return transient;
+        }
+
+        return null;
     }
 
     /// <summary>The host and port a connection string names, and nothing else from it: never a password.</summary>

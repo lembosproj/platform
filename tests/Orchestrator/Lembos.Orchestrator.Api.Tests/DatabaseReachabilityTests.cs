@@ -24,6 +24,23 @@ public class DatabaseReachabilityTests
         Assert.AreEqual(3, attempts);
     }
 
+    // Why: EF's retrying execution strategy reports a connection timeout wrapped in its own exception. Caught only bare,
+    // it ended Identity at once after a node restart, five times, while the cluster's network came back.
+    [TestMethod]
+    public async Task ATransientFailureInsideAWrapper_IsWaitedFor()
+    {
+        var attempts = 0;
+
+        await DatabaseReachability.WaitAsync(
+            _ => ++attempts < 3
+                ? throw new InvalidOperationException("An exception has been raised that is likely due to a transient failure.",
+                    new Failure(transient: true))
+                : Task.CompletedTask,
+            "postgres:5432", NullLogger.Instance, Patience, NoDelay, CancellationToken.None);
+
+        Assert.AreEqual(3, attempts);
+    }
+
     // Why: a refused password or a missing database will not mend itself; waiting would only delay the message.
     [TestMethod]
     public async Task AFailureThatIsNotTransient_EndsTheWaitAtOnce()
