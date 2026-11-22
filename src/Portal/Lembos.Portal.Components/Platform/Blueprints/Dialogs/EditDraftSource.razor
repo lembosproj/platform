@@ -180,6 +180,11 @@
             return;
         }
 
+        // The sheet stays open on a refused check, and the proposal, and what the check found, both moved the
+        // blueprint's token. Expected again, it refused every corrected save as somebody else's change until the sheet
+        // was reopened (found in the AKS install test of 1.0.0-rc.1).
+        Edited.Saved(BlueprintId);
+
         _checking = _proposed = true;
     }
 

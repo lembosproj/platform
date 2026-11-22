@@ -28,6 +28,12 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     private static readonly string AppVersion =
         (Assembly.GetEntryAssembly() ?? typeof(AppChrome).Assembly).GetDisplayVersion();
 
+    /// <summary>
+    /// The version without its pre-release part, which is all the chip has room for on the rail: <c>1.0.0-rc.2</c>
+    /// would be cut. The chip's title gives the whole of it.
+    /// </summary>
+    private static readonly string AppRelease = AppVersion.Split('-')[0];
+
     private bool _drawerOpen;
 
     /// <summary>

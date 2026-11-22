@@ -64,7 +64,7 @@
             case BindingDraft.Reference:
                 @* The list is as wide as its longest name rather than the field: a name cut off is a name that
                    cannot be told from its neighbours, and environment.outputs.* differ only at the end. *@
-                <MudAutocomplete T="string" @bind-Value="Binding.Text" Variant="Variant.Text"
+                <MudAutocomplete T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
                                  Margin="Margin.Dense" SearchFunc="@Search" CoerceValue="true"
                                  ResetValueOnEmptyText="false" MaxItems="null" Dense="true"
                                  RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"
@@ -85,18 +85,18 @@
 
             case BindingDraft.Template:
                 @* The names a reference offers, offered inside each {{ }} as it is typed. *@
-                <TemplateField Value="@Binding.Text" ValueChanged="@TemplateChanged" Names="@ReferenceNames" Describe="@Describe"
+                <TemplateField Value="@Binding.Text" ValueChanged="@AnswerChanged" Names="@ReferenceNames" Describe="@Describe"
                                Placeholder="{{ component.name }}.{{ environment.outputs.ingress_domain }}"
                                HelperText="Type {{ to pick a name." />
                 break;
 
             case BindingDraft.Literal:
-                <SchemaValueEditor TypeSchema="@TypeSchema" @bind-Value="Binding.Text" />
+                <SchemaValueEditor TypeSchema="@TypeSchema" Value="@Binding.Text" ValueChanged="@AnswerChanged" />
                 break;
 
             case BindingDraft.Derived:
-                <MudSelect T="string" @bind-Value="Binding.Text" Variant="Variant.Text" Margin="Margin.Dense"
-                           Dense="true" aria-label="Derivation">
+                <MudSelect T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
+                           Margin="Margin.Dense" Dense="true" aria-label="Derivation">
                     @foreach (var name in Derivations)
                     {
                         <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
@@ -238,9 +238,11 @@
 
     private IReadOnlyList<string> ReferenceNames => [.. References.Select(entry => entry.Name)];
 
-    private Task TemplateChanged(string? template)
+    // Every answer is told to the sheet, not only written: the sheet decides from it whether the input is answered and
+    // may be saved, and a value written without a word left Save disabled on a reference the author had chosen.
+    private Task AnswerChanged(string? answer)
     {
-        Binding.Text = template ?? string.Empty;
+        Binding.Text = answer ?? string.Empty;
         return Changed.InvokeAsync();
     }
 

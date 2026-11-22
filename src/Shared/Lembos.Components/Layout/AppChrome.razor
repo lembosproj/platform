@@ -135,12 +135,11 @@
             remembers it, and asking a reader to find it anywhere else is asking them to already know where
             it is.
         *@
-        @* Two forms, swapped by the shared stylesheet with the drawer's state: written out beside the labels, and a
-           chip on the rail — where the line would be clipped to "Vers" — titled with the whole of it. *@
+        @* One chip, the drawer open or a rail: the release, with the whole version, pre-release part and all, on its
+           title. Written out as a line it was a second form, and on the rail the line was clipped to "Vers". *@
         <div class="page-drawer-version">
-            <MudText Typo="Typo.caption" Class="mud-text-secondary page-drawer-version-text">Version: @AppVersion</MudText>
             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip"
-                     title="@($"Version {AppVersion}")">@AppVersion</MudChip>
+                     title="@($"Version {AppVersion}")">@AppRelease</MudChip>
         </div>
     </MudDrawer>
 
