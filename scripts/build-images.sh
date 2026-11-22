@@ -44,6 +44,10 @@ for entry in "${images[@]}"; do
     image="$registry/platform/$name:$tag"
 
     args=(--file "$root/src/$project/Dockerfile" --tag "$image")
+
+    # A tag that is a version is the version the build says it is, as a release's is. Any other, `dev` included, is
+    # no version .NET accepts, and the Dockerfile's own 0.0.0-dev stands.
+    [[ "$tag" =~ ^[0-9] ]] && args+=(--build-arg "VERSION=$tag")
     [[ -n "$platform" ]] && args+=(--platform "$platform")
 
     # --load for a local build, --push for a published one: a multi-platform build cannot be loaded into
