@@ -132,21 +132,15 @@ ul {
   display: none;
 }
 
-/* The build version shrinks to a chip: the line would be clipped mid-word, and
-   which build is running is worth seeing whichever way the drawer is. The
-   whole of it is on the chip's title, and the line comes back with the labels. */
+/* The build version's chip, centred and smaller on the rail: which build is
+   running is worth seeing whichever way the drawer is. The whole of it is on
+   the chip's title. */
 .mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version {
-  display: flex;
   justify-content: center;
   padding: 8px 4px 12px;
 }
 
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version-text {
-  display: none;
-}
-
 .mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version .page-drawer-version-chip {
-  display: inline-flex;
   max-width: 48px;
   height: 18px;
   margin: 0;
@@ -385,15 +379,16 @@ ul {
   to { opacity: 1; transform: none; }
 }
 
-/* The build version, sitting at the foot of the drawer — as a line, until the
-   drawer is a rail and it becomes a chip (see the rail rules above). */
+/* The build version, a chip at the foot of the drawer (smaller on the rail, see
+   the rail rules above). */
 .page-drawer-version {
+  display: flex;
   padding: 8px 16px 12px;
   white-space: nowrap;
 }
 
 .page-drawer-version .page-drawer-version-chip {
-  display: none;
+  margin: 0;
 }
 
 /*
@@ -993,9 +988,14 @@ input.page-width-slider::-moz-range-thumb:hover {
     names wherever it is clicked, as a version or a release row does. Still a real anchor: it is what the
     keyboard reaches, what a middle-click opens in a new tab, and what a screen reader announces. Any other
     link or control in the row is lifted above the stretched one so it keeps its own target.
+
+    The clip keeps each overlay to its own row in Safari. WebKit does not size an overlay to a table row, so
+    without it every row's overlay covered the whole list, the last on top, and a click on any row opened the
+    last. A clip-path limits where the pointer reaches as well as what is painted, in WebKit as elsewhere.
 */
 .list-body .mud-table-body tr {
     position: relative;
+    clip-path: inset(0);
 }
 
 .list-body .mud-table-body tr:has(.row-link) {

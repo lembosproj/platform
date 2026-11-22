@@ -1,6 +1,7 @@
 using System.Net;
 using Lembos.ServiceDefaults;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -116,5 +117,28 @@ public class ForwardedHeadersTests
         var refusal = Assert.ThrowsExactly<InvalidOperationException>(() => builder.AddHeadersForwarding());
 
         Assert.Contains("not both", refusal.Message);
+    }
+
+    // Why: Traefik forwards a WebSocket upgrade's scheme as "wss". Read as insecure, Identity's HTTPS redirection
+    // answered the Blazor circuit's upgrade 500, and no interactive Identity page worked behind Traefik (found in the
+    // AKS install test of 1.0.0-rc.1).
+    [TestMethod]
+    [DataRow("wss", "https")]
+    [DataRow("ws", "http")]
+    [DataRow("https", "https")]
+    [DataRow("http", "http")]
+    public async Task AForwardedWebSocketScheme_IsReadAsTheHttpSchemeItIsCarriedOver(string forwarded, string read)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = forwarded;
+        string? seen = null;
+
+        await ForwardedHeadersStartupFilter.WebSocketSchemeAsHttp(context, next =>
+        {
+            seen = next.Request.Scheme;
+            return Task.CompletedTask;
+        });
+
+        Assert.AreEqual(read, seen);
     }
 }

@@ -1,5 +1,3 @@
-@inject IOrchestratorClient Orchestrator
-
 @*
     Changing the tool this blueprint is expected to be applied with.
 
@@ -25,25 +23,3 @@
         </MudSelect>
     </ChildContent>
 </EntityFormDialog>
-
-@code {
-    private const string ToolField = "Tool";
-    private const string GeneralField = "";
-
-    [Parameter, EditorRequired] public Guid Id { get; set; }
-
-    [Parameter] public string? CurrentTool { get; set; }
-
-    private string _tool = Tools.Terraform;
-
-    protected override void OnInitialized() =>
-        _tool = CurrentTool ?? Tools.Terraform;
-
-    private async Task<MutationOutcome> Submit()
-    {
-        var result = await Orchestrator.ChangeBlueprintToolType.ExecuteAsync(
-            new ChangeBlueprintToolTypeInput { Id = Id, ToolType = _tool });
-
-        return MutationOutcome.From(result);
-    }
-}

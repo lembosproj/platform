@@ -161,6 +161,36 @@ public class InputBuilderTests : PortalTestContext
         Assert.IsEmpty(flag.FindAll("input[aria-label^='The most'], input[aria-label^='The values']"));
     }
 
+    // Why: where the blueprint itself provides an input, the input is answered only once its answer is given, and the
+    // sheet re-reads Problem() only when it is told. A fixed value and a reference were written to the draft without a
+    // word, so Save stayed disabled on an answer the author had given (found in the AKS install test of 1.0.0-rc.1).
+    [TestMethod]
+    [DataRow(BindingDraft.Literal, "input[aria-label='Value']", "gold")]
+    [DataRow(BindingDraft.Reference, "input[aria-label='Reference']", "environment.stage")]
+    public void AnAnswerGiven_TellsTheSheet_WhereTheBlueprintProvidesTheInput(string shape, string field, string answer)
+    {
+        // Given
+        Render<MudPopoverProvider>();
+        var draft = new InputDraft { Name = "tier", Type = SchemaTypeDraft.From("""{"type":"string"}""") };
+        draft.Whole.Provider = Lembos.Portal.Components.Shared.Contract.ContractPresentation.Blueprint;
+        draft.Whole.Shape = shape;
+        var changes = 0;
+
+        var cut = Render<InputBuilder>(parameters => parameters
+            .Add(builder => builder.Draft, draft)
+            .Add(builder => builder.BlueprintType, "Component")
+            .Add(builder => builder.Changed, () => changes++));
+
+        // When
+        var input = cut.Find(field);
+        input.Input(answer);
+        input.Blur();
+
+        // Then
+        Assert.IsGreaterThan(0, changes);
+        Assert.IsNull(draft.Problem());
+    }
+
     // Why: who provides a place and what the blueprint answers there are one choice — a provider beside an answer
     // makes the answer a default. On two rows, the second label changed with the first and read as a second question;
     // side by side on the sheet's columns, the answer's shape is labelled for what it is beside a provider.

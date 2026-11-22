@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 
 namespace Lembos.ServiceDefaults;
 
@@ -34,7 +35,26 @@ public sealed class ForwardedHeadersStartupFilter : IStartupFilter
         app =>
         {
             app.UseForwardedHeaders();
+            app.Use(WebSocketSchemeAsHttp);
 
             next(app);
         };
+
+    /// <summary>Reads a forwarded WebSocket scheme as the HTTP scheme it is carried over.</summary>
+    /// <remarks>
+    /// Some proxies forward the scheme of a WebSocket upgrade as <c>wss</c> or <c>ws</c>: Traefik does, ingress-nginx
+    /// sends <c>https</c>. ASP.NET Core takes only <c>https</c> for secure, so behind Traefik a Blazor circuit's upgrade
+    /// read as plain HTTP, and Identity's HTTPS redirection answered it 500. No interactive Identity page then worked.
+    /// </remarks>
+    public static Task WebSocketSchemeAsHttp(HttpContext context, RequestDelegate next)
+    {
+        context.Request.Scheme = context.Request.Scheme switch
+        {
+            "wss" => Uri.UriSchemeHttps,
+            "ws" => Uri.UriSchemeHttp,
+            var scheme => scheme
+        };
+
+        return next(context);
+    }
 }

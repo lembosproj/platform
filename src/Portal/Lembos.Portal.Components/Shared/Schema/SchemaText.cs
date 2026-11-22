@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Lembos.Core.Delivery;
 
 namespace Lembos.Portal.Components.Shared.Schema;
 
@@ -50,14 +51,14 @@ public static class SchemaText
         {
             JsonNode? node = JsonNode.Parse(json) is JsonObject values ? values[name] : null;
 
-            // An item of a list is a segment of its own, `[1]`, so a member of the second port is `[1].port`.
-            foreach (var segment in path.Split('.', StringSplitOptions.RemoveEmptyEntries))
+            // An item of a list is a segment of its own, `[1]`, so a member of the second port is `[1].port`; a map's key
+            // with a dot is quoted, `["kubernetes.io/os"]` (ValueName).
+            foreach (var segment in ValueName.Parse(path))
             {
                 node = node switch
                 {
-                    JsonArray items when segment is ['[', .., ']'] && int.TryParse(segment[1..^1], out var index) =>
-                        index >= 0 && index < items.Count ? items[index] : null,
-                    JsonObject member => member[segment],
+                    JsonArray items when segment.Index is { } index => index >= 0 && index < items.Count ? items[index] : null,
+                    JsonObject member when segment.Member is { } key => member[key],
                     _ => null
                 };
             }

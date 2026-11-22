@@ -65,9 +65,38 @@
             : (Value[..separator], Value[(separator + 1)..]);
     }
 
-    private Task OnNamespaceChanged(string? value) => Publish(value ?? string.Empty, Name);
+    /// <summary>
+    /// Takes a slash typed in either half as the one between them: what is before it is the namespace, and what
+    /// follows it is the name.
+    /// </summary>
+    /// <remarks>
+    /// A whole name pasted into the namespace, <c>platform/web-service</c>, fills both halves. Joined as it was typed,
+    /// it went out as <c>platform/web-service/</c>, which reads back as the name <c>web-service/</c>. Neither half can
+    /// hold a slash, so none stays in either. A half the slash leaves empty keeps what it held, except the name typed
+    /// into: <c>platform/</c> there is a namespace, with the name still to come.
+    /// </remarks>
+    private Task OnNamespaceChanged(string? value)
+    {
+        var (before, after) = AtSlash(value);
 
-    private Task OnNameChanged(string? value) => Publish(Namespace, value ?? string.Empty);
+        return after is null ? Publish(before, Name) : Publish(before, after.Length > 0 ? after : Name);
+    }
+
+    private Task OnNameChanged(string? value)
+    {
+        var (before, after) = AtSlash(value);
+
+        return after is null ? Publish(Namespace, before) : Publish(before.Length > 0 ? before : Namespace, after);
+    }
+
+    /// <summary>What was typed, cut at its first slash; <c>After</c> is null where there is none.</summary>
+    private static (string Before, string? After) AtSlash(string? value)
+    {
+        var typed = value ?? string.Empty;
+        var separator = typed.IndexOf('/');
+
+        return separator < 0 ? (typed, null) : (typed[..separator], typed[(separator + 1)..]);
+    }
 
     /// <summary>
     /// Joins the halves, omitting the slash until there is a namespace to put in front of it.

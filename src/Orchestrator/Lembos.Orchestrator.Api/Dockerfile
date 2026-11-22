@@ -14,6 +14,9 @@
 
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 ARG TARGETARCH
+# The release's version, which the build then says it is: the Portal's version badge reads it. A build that was given
+# none says 0.0.0-dev, so it never passes for a release.
+ARG VERSION=0.0.0-dev
 WORKDIR /repo
 
 COPY global.json nuget.config Directory.Build.props Directory.Build.targets Directory.Packages.props ./
@@ -23,7 +26,7 @@ COPY src/ src/
 # extracting the same package collide on its temporary file.
 RUN --mount=type=cache,id=lembos-nuget,target=/root/.nuget/packages,sharing=locked \
     dotnet publish src/Orchestrator/Lembos.Orchestrator.Api/Lembos.Orchestrator.Api.csproj \
-        --configuration Release --arch "$TARGETARCH" --output /app
+        --configuration Release --arch "$TARGETARCH" --output /app -p:Version="$VERSION"
 
 # Where run transcripts are kept on disk (ADR013), made here because the runtime image has no shell to make it
 # with, and owned by the app user so a volume mounted over it in a cluster starts out writable.

@@ -160,9 +160,13 @@ internal static class InputTypeCheck
         {
             var node = JsonNode.Parse(literalJson);
 
-            foreach (var segment in memberPath.Split('.', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var segment in ValuePath.Parse(memberPath))
             {
-                if (node is not JsonObject members || members[segment] is not { } member)
+                var member = segment.Index is { } index
+                    ? node is JsonArray items && index < items.Count ? items[index] : null
+                    : node is JsonObject members ? members[segment.Member!] : null;
+
+                if (member is null)
                     return false;
 
                 node = member;

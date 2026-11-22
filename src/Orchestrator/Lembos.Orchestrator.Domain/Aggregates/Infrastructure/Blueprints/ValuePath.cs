@@ -1,4 +1,4 @@
-using System.Globalization;
+using Lembos.Core.Delivery;
 
 namespace Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 
@@ -7,7 +7,7 @@ public readonly record struct ValuePathSegment(string? Member, int? Index)
 {
     public bool IsIndex => Index is not null;
 
-    public override string ToString() => Index is { } index ? $"[{index}]" : Member!;
+    public override string ToString() => ValueName.Join([new ValueNameSegment(Member, Index)]);
 }
 
 /// <summary>
@@ -47,49 +47,16 @@ public static class ValuePath
         || name.StartsWith(path + "[", StringComparison.Ordinal);
 
     /// <summary>The steps of a name, members and items in order; empty for a name that says nothing.</summary>
-    public static IReadOnlyList<ValuePathSegment> Parse(string name)
-    {
-        var segments = new List<ValuePathSegment>();
-
-        foreach (var part in name.Split('.', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var open = part.IndexOf('[');
-            var member = open < 0 ? part : part[..open];
-
-            if (member.Length > 0)
-                segments.Add(new ValuePathSegment(member, null));
-
-            while (open >= 0)
-            {
-                var close = part.IndexOf(']', open);
-                if (close < 0)
-                    break;
-
-                if (int.TryParse(part.AsSpan(open + 1, close - open - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
-                    segments.Add(new ValuePathSegment(null, index));
-
-                open = part.IndexOf('[', close);
-            }
-        }
-
-        return segments;
-    }
+    /// <remarks>Read by the grammar the Portal writes with (<see cref="ValueName"/>), map keys in quotes included.</remarks>
+    public static IReadOnlyList<ValuePathSegment> Parse(string name) =>
+        [.. ValueName.Parse(name).Select(segment => new ValuePathSegment(segment.Member, segment.Index))];
 
     /// <summary>A path written back as a name — the inverse of <see cref="Parse"/>.</summary>
-    public static string Join(IEnumerable<ValuePathSegment> segments)
-    {
-        var text = new System.Text.StringBuilder();
+    public static string Join(IEnumerable<ValuePathSegment> segments) =>
+        ValueName.Join(segments.Select(segment => new ValueNameSegment(segment.Member, segment.Index)));
 
-        foreach (var segment in segments)
-        {
-            if (segment.IsIndex)
-                text.Append(segment);
-            else
-                text.Append(text.Length == 0 ? "" : ".").Append(segment.Member);
-        }
-
-        return text.ToString();
-    }
+    /// <summary>The name of <paramref name="member"/> inside <paramref name="name"/>: <see cref="ValueName.Member"/>.</summary>
+    public static string Member(string name, string member) => ValueName.Member(name, member);
 
     /// <summary>
     /// The item a name sits in, when it is part of an item of <paramref name="input"/> — <c>(0, "port")</c> for

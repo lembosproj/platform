@@ -21,7 +21,7 @@ public static class AssemblyExtensions
         {
             var plusIndex = version.IndexOf('+');
 
-            return $"v{(plusIndex > 0 ? version[..plusIndex] : version)}";
+            return plusIndex > 0 ? version[..plusIndex] : version;
         }
 
         // The file version is the CI build number, and the assembly version the stable product version —
@@ -29,6 +29,6 @@ public static class AssemblyExtensions
         version = assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version
                   ?? assembly.GetCustomAttribute<AssemblyVersionAttribute>()?.Version;
 
-        return $"v{version}";
+        return version ?? string.Empty;
     }
 }

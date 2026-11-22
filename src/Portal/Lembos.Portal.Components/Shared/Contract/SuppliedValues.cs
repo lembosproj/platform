@@ -1,3 +1,4 @@
+using Lembos.Core.Delivery;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Values;
 
@@ -42,11 +43,24 @@ public static class SuppliedValues
 
     /// <summary>
     /// Writes a value at its name. A dotted name goes into the object it is a member of, as the resolver places it. So
-    /// <c>image.pullPolicy</c> is read on the pullPolicy row.
+    /// <c>image.pullPolicy</c> is read on the pullPolicy row, and a map's quoted key, <c>nodeSelector["kubernetes.io/os"]</c>,
+    /// is one key. An item stays on its member's key, <c>ports[0]</c>, as the tables read it.
     /// </summary>
     private static void Place(System.Text.Json.Nodes.JsonObject root, string name, System.Text.Json.Nodes.JsonNode value)
     {
-        var segments = name.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        var segments = new List<string>();
+
+        foreach (var segment in ValueName.Parse(name))
+        {
+            if (segment.Index is { } index && segments.Count > 0)
+                segments[^1] += $"[{index}]";
+            else
+                segments.Add(segment.Member ?? $"[{segment.Index}]");
+        }
+
+        if (segments.Count == 0)
+            return;
+
         var parent = root;
 
         foreach (var segment in segments[..^1])

@@ -144,7 +144,7 @@ public sealed partial record InputDefinition
         {
             return members
                 .Select(member => SupplyAt(
-                    side, path.Length == 0 ? member.Key : $"{path}.{member.Key}", member.Value?.ToJsonString()))
+                    side, ValuePath.Member(path, member.Key), member.Value?.ToJsonString()))
                 .FirstOrDefault(verdict => !verdict.IsOpen) ?? SupplyVerdict.Open;
         }
 
@@ -176,7 +176,9 @@ public sealed partial record InputDefinition
     private static bool Covers(string outer, string inner) =>
         outer.Length == 0
         || string.Equals(outer, inner, StringComparison.Ordinal)
-        || inner.StartsWith($"{outer}.", StringComparison.Ordinal);
+        || inner.StartsWith($"{outer}.", StringComparison.Ordinal)
+        // A map's key written in quotes, as one with a dot is (ValueName): annotations["kubernetes.io/role"].
+        || inner.StartsWith($"{outer}[\"", StringComparison.Ordinal);
 
     /// <summary>
     /// The member paths where the blueprint reads something that differs per environment, and the type does not close

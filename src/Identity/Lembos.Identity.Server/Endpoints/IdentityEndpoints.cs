@@ -1,3 +1,4 @@
+using Lembos.Core.Authorization;
 using Lembos.Identity.Server.Components.Pages.Account;
 using Lembos.Identity.Server.Infrastructure.Data;
 using Microsoft.AspNetCore.Antiforgery;
@@ -268,6 +269,13 @@ internal static class IdentityEndpoints
         if (user is null)
         {
             return TypedResults.Redirect(GetRedirectUri("invalid-user"));
+        }
+
+        // The bootstrap administrator signs in with its password only (ADR010): linked to a directory identity, a
+        // directory read took it for a leaver and archived the one account meant to work when the directory does not.
+        if (SeededPrincipals.Contains(user.Id))
+        {
+            return TypedResults.Redirect(GetRedirectUri("seeded"));
         }
 
         var userId = await userManager.GetUserIdAsync(user);

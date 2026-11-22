@@ -108,8 +108,18 @@ internal sealed class MigrationHostedService<TContext>(
 
         using var activity = MigrationExtensions.Source.StartActivity($"migrate {typeof(TContext).Name}");
 
+        var target = DatabaseReachability.Describe(context.Database.GetConnectionString());
+
         try
         {
+            await DatabaseReachability.WaitAsync(
+                async token =>
+                {
+                    await context.Database.OpenConnectionAsync(token);
+                    await context.Database.CloseConnectionAsync();
+                },
+                target, logger, DatabaseReachability.Patience, Task.Delay, cancellationToken);
+
             await EnsureHistoryTableAsync(context, cancellationToken);
 
             var pending = (await context.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
@@ -130,7 +140,8 @@ internal sealed class MigrationHostedService<TContext>(
             // Rethrown deliberately: a service running against a schema it was not built for corrupts data
             // rather than merely failing, so refusing to start is the safer outcome.
             activity?.SetStatus(ActivityStatusCode.Error);
-            logger.LogCritical(exception, "Migrating {Context} failed; the service will not start.", typeof(TContext).Name);
+            logger.LogCritical(
+                exception, "Migrating {Context} at {Target} failed; the service will not start.", typeof(TContext).Name, target);
             throw;
         }
     }

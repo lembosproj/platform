@@ -73,6 +73,10 @@ exit /b 0
 :build
 set "image=%registry%/platform/%~1:%tag%"
 set "args=--file "%root%\src\%~2\Dockerfile" --tag "!image!""
+
+rem A tag that is a version is the version the build says it is, as a release's is. Any other, dev included, is
+rem no version .NET accepts, and the Dockerfile's own 0.0.0-dev stands.
+echo %tag%| findstr /r "^[0-9]" >nul && set "args=!args! --build-arg "VERSION=%tag%""
 if defined platform set "args=!args! --platform !platform!"
 
 rem --load for a local build, --push for a published one: a multi-platform build cannot be loaded into

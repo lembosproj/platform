@@ -509,6 +509,11 @@ says it with a `ValueExpression`: a literal, a reference, a template, a derivati
 expression the blueprint uses for its own answers, because "where does this value come from" does not change with who
 is answering.
 
+A map's entry is a value of its own, named by its key. A key with a dot, a bracket or a quote, as Kubernetes keys
+usually have, is written in quotes: `nodeSelector["kubernetes.io/os"]`. `ValueName` in `Lembos.Core` is the one
+grammar the Portal writes names in and the Orchestrator reads them by. Joined at a dot, such a key was read as a path
+and placed as nested objects.
+
 **The aggregate enforces only what it can see**: that each value is internally coherent, and that no input is filled
 twice. Whether the spec side may fill an input is a question about the blueprint's input rows, so
 `IInstanceSpecInputValidator` answers it in the application layer. Its refusals are ADR014's
