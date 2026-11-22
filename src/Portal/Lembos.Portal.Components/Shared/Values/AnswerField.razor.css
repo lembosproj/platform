@@ -1,0 +1,27 @@
+/* How, then the answer: the mode a fixed width, the answer the rest. */
+.answer {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.answer-only {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.answer-value {
+    min-width: 0;
+}
+
+.answer-dependency {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .5rem;
+}
+
+/* Text in a field's place lines up with the field beside it. */
+.answer-standing {
+    padding-top: .5rem;
+}

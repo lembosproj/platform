@@ -1,0 +1,11 @@
+@inherits TargetConnectionFieldsBase<CloudflareAccountConnectionDraft>
+
+@*
+    A Cloudflare account. The account names its place: while anything stands on the target it is shown and not changed,
+    with the server's reason. No emulator stands in for Cloudflare, so nothing else is asked.
+*@
+
+<MudTextField T="string" @bind-Value="Draft.AccountId" Label="Account id" Variant="Variant.Text" Margin="Margin.Dense"
+              Required="true" Disabled="@PlaceIsFixed" Placeholder="023e105f4ecef8ad9ca31a8372d0c353"
+              Error="@Refused("AccountId")" ErrorText="@Refusal("AccountId")"
+              HelperText="@(WhyPlaceIsFixed ?? "The account every resource its modules build lands in, as the dashboard shows it under Account home. A token an account owns opens that account only.")" />

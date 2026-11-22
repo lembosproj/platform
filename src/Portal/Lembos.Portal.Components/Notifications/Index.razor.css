@@ -1,0 +1,200 @@
+/*
+    The versions' shape (VersionSwitcher): one card, a table of notifications, then the table narrowed to a list beside
+    the one open. A `page-fill` column, so the card reaches the bottom of the window and each side scrolls inside it.
+*/
+.inbox {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+.inbox-table {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.inbox-split {
+    grid-template-columns: 22rem minmax(0, 1fr);
+}
+
+.inbox-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.inbox-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .75rem .5rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.inbox-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    padding: .625rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.inbox-columns,
+.inbox-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1.25fr) 8rem 7rem;
+    align-items: center;
+    column-gap: 1rem;
+    padding: .625rem 1rem;
+}
+
+.inbox-split .inbox-row-main {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.inbox-columns {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--mud-palette-surface);
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+
+.inbox-row {
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.inbox-row-main {
+    color: var(--mud-palette-text-primary);
+    text-decoration: none;
+}
+
+.inbox-row-main:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.inbox-row-open > .inbox-row-main {
+    background: var(--mud-palette-action-default-hover);
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
+}
+
+.inbox-row-what {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.inbox-row-description {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.inbox-row-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Unread rows read in bold, as an inbox's do: the one distinction a reader scans the list for. */
+.inbox-row-unread .inbox-row-title {
+    font-weight: 600;
+}
+
+.inbox-row-summary,
+.inbox-row-about {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inbox-row-about {
+    font-size: .875rem;
+}
+
+.inbox-row-when {
+    font-size: .875rem;
+    white-space: nowrap;
+}
+
+/* The notification open: beside the list, under a rule, with its own way back to the table in the corner. */
+.inbox-detail {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    border-left: 1px solid var(--mud-palette-lines-default);
+}
+
+.inbox-close {
+    position: absolute;
+    top: .5rem;
+    right: .5rem;
+}
+
+.inbox-detail-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem 3rem 1.25rem 1.25rem;
+}
+
+.inbox-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .375rem 1rem;
+    margin: 0;
+}
+
+.inbox-facts dt {
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+    padding-top: .125rem;
+}
+
+.inbox-facts dd {
+    margin: 0;
+}
+
+/* On a phone the list narrows to the one open, with the notification under it, as the versions' does. */
+@media (max-width: 959.98px) {
+    .inbox-split {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .inbox-split .inbox-row:not(.inbox-row-open),
+    .inbox-split .inbox-toolbar {
+        display: none;
+    }
+
+    .inbox-detail {
+        border-left: 0;
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+
+    .inbox-columns,
+    .inbox-row-main {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .inbox-columns,
+    .inbox-row-about,
+    .inbox-row-status {
+        display: none;
+    }
+}

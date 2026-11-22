@@ -1,0 +1,48 @@
+@*
+    A webhook's signing key, once (ADR020).
+
+    Its own sheet after the one that made it, as a service account's credential is: this is the only time the key is
+    obtainable, and the form that asked for it closes on success like every other. On screen rather than a download —
+    it is one line, pasted into wherever the receiver reads its settings. Nothing here refetches; the tab does that
+    after this closes.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4" Icon="@LembosIcons.Ui.Warning">
+            Shown once. Lembos keeps it encrypted and never shows it again; a key that is lost is replaced by rotating it
+            from its credential's page.
+        </MudAlert>
+
+        @if (Rotated)
+        {
+            <MudText Typo="Typo.body2" Class="mb-4">
+                For a day, every request is signed with this key and the previous one, so the endpoint can switch over
+                without refusing what arrives meanwhile. After that, only this one signs.
+            </MudText>
+        }
+
+        <div class="d-flex align-center" style="gap:.5rem">
+            <code class="signing-key">@Key.SigningKey</code>
+            <MudTooltip Text="@(_copied ? "Copied" : "Copy the signing key")">
+                <MudIconButton Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)"
+                               Color="@(_copied ? Color.Success : Color.Default)" Size="Size.Small"
+                               aria-label="Copy the signing key" OnClick="@CopyAsync" />
+            </MudTooltip>
+        </div>
+
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-4">
+            Every request carries the Standard Webhooks headers <code>webhook-id</code>, <code>webhook-timestamp</code> and
+            <code>webhook-signature</code> — an HMAC-SHA256 of the id, the timestamp and the body, keyed with this key. A
+            Standard Webhooks library verifies them given the key as it is here, <code>whsec_</code> and all; the endpoint
+            refuses whatever does not match.
+        </MudText>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">
+            Done
+        </MudButton>
+    </DialogActions>
+</MudDialog>

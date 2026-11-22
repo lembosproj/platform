@@ -1,0 +1,57 @@
+@*
+    Description, tags and links.
+
+    The three travel together on every kind because one contract carries all three: the update replaces the
+    metadata object as a whole. That is also why the dialog sends back everything the entity should still
+    have rather than only what changed — omitting the links would delete them as a side effect of editing a
+    description.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Details updated." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3" AutoFocus="true"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="@DescriptionHelper" />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)"
+                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string DescriptionField = "Description";
+    private const string TagsField = "Tags";
+
+    [Parameter] public string? CurrentDescription { get; set; }
+
+    [Parameter] public IReadOnlyList<string>? CurrentTags { get; set; }
+
+    [Parameter] public IReadOnlyList<EntityLinkInput>? CurrentLinks { get; set; }
+
+    [Parameter] public string? DescriptionHelper { get; set; }
+
+    /// <summary>
+    /// Sends the whole metadata object, with links already filtered to the rows that have an address.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public Func<string?, List<string>, List<EntityLinkInput>, Task<MutationOutcome>> Save { get; set; } = null!;
+
+    private string? _description;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized()
+    {
+        _description = CurrentDescription;
+        _tags = CurrentTags ?? [];
+        _links = CurrentLinks ?? [];
+    }
+
+    private Task<MutationOutcome> Submit() => Save(
+        string.IsNullOrWhiteSpace(_description) ? null : _description,
+        [.. _tags],
+        LinkEditor.Complete(_links));
+}

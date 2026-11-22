@@ -1,0 +1,20 @@
+@*
+    State in Azure: the key of the subscription that keeps it, and where in its container. The storage is the
+    subscription's own — named on its target, or made there — since storage account names are global and a blueprint
+    runs in many subscriptions.
+*@
+
+<StateKeyField @bind-Value="Draft.AzureKey" Reached="@Reached" TargetTypes="@Subscriptions" Placeholder="azure"
+               HelperText="The key of the Azure subscription whose storage keeps it, locked by a lease on its blob. Each environment answers it with a subscription of its own." />
+
+<MudTextField @bind-Value="Draft.AzurePrefix" Label="Prefix" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+              Class="contract-code-field" Placeholder="platform"
+              HelperText="Where in the container this level's state sits. Empty keeps it at the container's root." />
+
+@code {
+    private static readonly ExecutionTargetType[] Subscriptions = [ExecutionTargetType.AzureSubscription];
+
+    [Parameter, EditorRequired] public TerraformStateDraft Draft { get; set; } = null!;
+
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+}

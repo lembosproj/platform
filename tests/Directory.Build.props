@@ -1,0 +1,17 @@
+<Project>
+
+    <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+    <PropertyGroup>
+        <!--
+          Hang dumps, for every test project. CI turns hang dumps on, and a test application without the
+          extension refuses an option it does not know, so it is on for all of them rather than for the one
+          that hung last time.
+
+          Without it a stuck test holds the job until GitHub cancels it, and the log ends at whichever project
+          happened to finish last — which names the project that did not hang.
+        -->
+        <EnableMicrosoftTestingExtensionsHangDump>true</EnableMicrosoftTestingExtensionsHangDump>
+    </PropertyGroup>
+
+</Project>

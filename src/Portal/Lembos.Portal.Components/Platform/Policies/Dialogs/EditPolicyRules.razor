@@ -1,0 +1,199 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    A draft's conditions or its rules, whole — the same cards for both: each a fact, its type as the schema names it
+    (Presence, Comparison, Membership, Pattern), and that type's own fields, labelled as the schema names them.
+    Conditions say when the version applies; rules say what it requires of what it applies to, and what somebody
+    refused by one reads.
+
+    Facts come from the platform's own list with the operators each supports and, where a fact's values are a closed
+    set, those values — so a card cannot name a fact nothing evaluates, compare a boolean with "greater than", or name a
+    stage the platform never supplies: the mistakes a free-text field invites and only a failed evaluation would
+    reveal.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="@(Conditions ? "Conditions saved." : "Rules saved.")" OnSubmit="@Submit"
+                  Description="@(Conditions
+                      ? "Every condition must hold for this version to have anything to say. With none, it applies to everything in its scope."
+                      : "Every rule must hold for the check to pass.")">
+    <ChildContent Context="errors">
+        <div class="d-flex flex-column" style="gap:.5rem">
+            @for (var index = 0; index < _rows.Count; index++)
+            {
+                var at = index;
+                var row = _rows[at];
+                var fact = FactOf(row.Fact);
+
+                <BuilderCard @key="row" Collapsible="false" Title="@(row.Fact ?? Noun)">
+                    <Head>
+                        <MudSelect T="string" Value="@row.Fact" ValueChanged="@FactChanged(at)" Placeholder="Fact"
+                                   Variant="Variant.Text" Margin="Margin.Dense" Dense="true" aria-label="Fact">
+                            @foreach (var candidate in _facts)
+                            {
+                                <MudSelectItem T="string" Value="@candidate.Field">@candidate.Field</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </Head>
+                    <Badges>
+                        @* The type, as the schema names it: what the rule tests of its fact, and so the fields below. Only
+                           the types the fact supports are offered. *@
+                        <MudSelect T="string" Value="@row.Type" ValueChanged="@TypeChanged(at)" Variant="Variant.Text"
+                                   Margin="Margin.Dense" Dense="true" aria-label="Type" Style="min-width:9rem">
+                            @foreach (var type in TypesFor(fact))
+                            {
+                                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </Badges>
+                    <Actions>
+                        <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" OnClick="@RemoveCallback(at)"
+                                       aria-label="@($"Remove {Noun}")" />
+                    </Actions>
+                    <ChildContent>
+                        @switch (row)
+                        {
+                            case PresenceRuleDraft presence:
+                                <PresenceRuleFields Draft="@presence" Fact="@fact" />
+                                break;
+                            case ComparisonRuleDraft comparison:
+                                <ComparisonRuleFields Draft="@comparison" Fact="@fact" />
+                                break;
+                            case MembershipRuleDraft membership:
+                                <MembershipRuleFields Draft="@membership" Fact="@fact" />
+                                break;
+                            case PatternRuleDraft pattern:
+                                <PatternRuleFields Draft="@pattern" Fact="@fact" />
+                                break;
+                        }
+
+                        @if (!Conditions)
+                        {
+                            <BuilderFields>
+                                <BuilderField Label="Message" Wide="true">
+                                    <MudTextField T="string" @bind-Value="row.Message" Variant="Variant.Text" Margin="Margin.Dense"
+                                                  HelperText="What somebody refused by this rule reads." aria-label="Message" />
+                                </BuilderField>
+                            </BuilderFields>
+                        }
+                    </ChildContent>
+                </BuilderCard>
+            }
+        </div>
+
+        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                   OnClick="@Add" Class="align-self-start">
+            Add @Noun
+        </MudButton>
+
+        @if ((errors.First(Conditions ? ConditionsField : RulesField) ?? errors.First(GeneralField)) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string RulesField = "Rules";
+    private const string ConditionsField = "Conditions";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>Whether these are the draft's conditions rather than its rules.</summary>
+    [Parameter] public bool Conditions { get; set; }
+
+    /// <summary>The rows as the draft has them.</summary>
+    [Parameter] public IReadOnlyList<IPolicyRuleFields> Current { get; set; } = [];
+
+    private IReadOnlyList<IListPolicyFacts_PolicyFacts> _facts = [];
+    private readonly List<PolicyRuleDraft> _rows = [];
+
+    private string Noun => Conditions ? "condition" : "rule";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _rows.AddRange(Current.Select(PolicyRuleDraft.From));
+
+        var facts = await Orchestrator.ListPolicyFacts.ExecuteAsync();
+        _facts = [.. (facts.Data?.PolicyFacts ?? []).OrderBy(fact => fact.Field, StringComparer.Ordinal)];
+    }
+
+    private IListPolicyFacts_PolicyFacts? FactOf(string? field) =>
+        _facts.FirstOrDefault(candidate => candidate.Field == field);
+
+    private static IReadOnlyList<string> TypesFor(IListPolicyFacts_PolicyFacts? fact) =>
+        fact is null ? PolicyRuleDraft.Types : PolicyRuleDraft.TypesFor(fact.SupportedOperators);
+
+    private void Add() => _rows.Add(PolicyRuleDraft.For("Comparison"));
+
+    private EventCallback RemoveCallback(int at) => EventCallback.Factory.Create(this, () => _rows.RemoveAt(at));
+
+    private EventCallback<string?> FactChanged(int at) =>
+        EventCallback.Factory.Create<string?>(this, field => OnFactChanged(at, field));
+
+    private EventCallback<string?> TypeChanged(int at) =>
+        EventCallback.Factory.Create<string?>(this, type =>
+        {
+            if (type is not null && type != _rows[at].Type)
+                _rows[at] = PolicyRuleDraft.For(type, _rows[at]);
+        });
+
+    private void OnFactChanged(int at, string? field)
+    {
+        var row = _rows[at];
+        row.Fact = field;
+        var fact = FactOf(field);
+
+        // A type or comparison the new fact does not support would be refused on save; take its first rather than keep it.
+        if (fact is not null && !fact.SupportedOperators.Contains(row.Operator))
+        {
+            var types = PolicyRuleDraft.TypesFor(fact.SupportedOperators);
+            row = _rows[at] = PolicyRuleDraft.For(types.Contains(row.Type) ? row.Type : types.FirstOrDefault(), row);
+
+            if (row is ComparisonRuleDraft comparison && !fact.SupportedOperators.Contains(comparison.Comparison))
+                comparison.Comparison = PolicyRuleDraft.Comparisons.First(fact.SupportedOperators.Contains);
+        }
+
+        // A value outside the new fact's set would be refused too.
+        if (fact?.AllowedValues is { Count: > 0 } allowed)
+            Clear(row, value => !allowed.Contains(value, StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static void Clear(PolicyRuleDraft row, Func<string, bool> refused)
+    {
+        switch (row)
+        {
+            case ComparisonRuleDraft { Value: { } value } comparison when refused(value):
+                comparison.Value = null;
+                break;
+            case MembershipRuleDraft membership:
+                membership.Values.RemoveAll(value => refused(value));
+                break;
+        }
+    }
+
+    private List<PolicyRuleInput> Rows =>
+        [.. _rows.Where(row => row.Fact is not null).Select(row => row.ToInput(withMessage: !Conditions))];
+
+    private async Task<MutationOutcome> Submit() =>
+        Conditions
+            ? MutationOutcome.From(await Orchestrator.SetPolicyDraftConditions.ExecuteAsync(
+                new SetPolicyDraftConditionsInput
+                {
+                    Id = Id,
+                    VersionId = VersionId,
+                    Conditions = Rows,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                }))
+            : MutationOutcome.From(await Orchestrator.SetPolicyDraftRules.ExecuteAsync(
+                new SetPolicyDraftRulesInput
+                {
+                    Id = Id,
+                    VersionId = VersionId,
+                    Rules = Rows,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                }));
+}

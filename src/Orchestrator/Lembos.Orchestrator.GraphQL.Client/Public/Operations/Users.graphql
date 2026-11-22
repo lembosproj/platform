@@ -1,0 +1,186 @@
+# The two writes the directory synchroniser makes. Both return the user itself — there is no payload
+# envelope in this schema — so the selection is what the caller wants back, and nothing more.
+mutation ArchiveUser($input: ArchiveUserInput!) {
+  archiveUser(input: $input) {
+    id
+    status
+  }
+}
+
+# The Organization slice's list page.
+query ListUsers($search: String, $status: String, $skip: Int, $take: Int) {
+  users(search: $search, status: $status, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      name
+      email
+      status
+    }
+  }
+}
+
+# The member picker.
+#
+# Unscoped, unlike the group picker: adding somebody to a group is a choice about anyone in the
+# organisation, and there is no reach rule that narrows the candidates in advance. Archived people are
+# filtered out here rather than shown and refused — an archived account is not somebody you are about to
+# put on a team.
+query SearchUsers($search: String, $take: Int) {
+  users(search: $search, status: "Active", take: $take) {
+    totalCount
+    items {
+      id
+      name
+      email
+    }
+  }
+}
+
+query GetUser($id: UUID!) {
+  user(id: $id) {
+    id
+    name
+    email
+    description
+    status
+    awaitsIdentitySync
+    tags
+    links {
+      title
+      url
+      icon
+      type
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# What the person belongs to and what they hold, as one request separate from the profile above.
+#
+# Both fields carry their own permission — groups needs organization:groups:read, roles needs
+# organization:roles:read — so folding them into GetUser would mean a reader entitled to see people but not
+# the structure around them got an error for the whole query and a page that renders nothing.
+query GetUserMemberships($id: UUID!) {
+  user(id: $id) {
+    id
+    groups {
+      id
+      name
+      description
+      status
+    }
+    roles {
+      id
+      name
+      description
+      status
+      isBuiltIn
+      permissionCount
+    }
+    # The union across their active roles, computed by the server rather than derived here — archived roles
+    # grant nothing and duplicates across roles collapse, and re-deriving that in the browser would be a
+    # second definition of the first authorization layer.
+    effectivePermissions
+  }
+}
+
+# ── Commands ──
+#
+# Three of these are refused outright when the platform is directory-sourced: inviting somebody, renaming
+# them, and changing their address. The directory owns those, so the Orchestrator declines rather than
+# accepting an edit the next sync would revert — see UserManagementModeBehavior. The Portal reads the same
+# setting and does not offer them, which is why a refusal here should be unreachable rather than routine.
+
+mutation InviteUser($input: InviteUserInput!) {
+  inviteUser(input: $input) {
+    id
+    name
+  }
+}
+
+mutation ResendUserInvitation($id: UUID!) {
+  resendUserInvitation(input: { id: $id }) {
+    id
+  }
+}
+
+mutation UpdateUserName($input: UpdateUserNameInput!) {
+  updateUserName(input: $input) {
+    id
+    name
+  }
+}
+
+mutation ChangeUserEmail($input: ChangeUserEmailInput!) {
+  changeUserEmail(input: $input) {
+    id
+    email
+  }
+}
+
+mutation UpdateUserDescription($input: UpdateUserDescriptionInput!) {
+  updateUserDescription(input: $input) {
+    id
+  }
+}
+
+mutation ReplaceUserTags($input: ReplaceUserTagsInput!) {
+  replaceUserTags(input: $input) {
+    id
+  }
+}
+
+mutation ReplaceUserLinks($input: ReplaceUserLinksInput!) {
+  replaceUserLinks(input: $input) {
+    id
+  }
+}
+
+mutation ActivateUser($input: ActivateUserInput!) {
+  activateUser(input: $input) {
+    id
+    status
+  }
+}
+
+# The directory sync's own: an invited person's first sign-in, and a departure the directory reports — what an
+# administrator's Activate and Archive do, under the synchronizer's internal permission rather than theirs (ADR006).
+mutation RestoreUser($input: RestoreUserInput!) {
+  restoreUser(input: $input) {
+    id
+    status
+  }
+}
+
+mutation AssignRoleToUser($input: AssignRoleToUserInput!) {
+  assignRoleToUser(input: $input) {
+    id
+  }
+}
+
+mutation RemoveRoleFromUser($input: RemoveRoleFromUserInput!) {
+  removeRoleFromUser(input: $input) {
+    id
+  }
+}
+
+# Everything Identity holds a copy of, as one request.
+#
+# One query rather than the three the Portal uses, because the sync is not a screen: it needs the profile,
+# the status and the roles together, and reading them in three round trips would let a change land between
+# two of them and push a mixture of two moments as though it were one.
+#
+# Roles carry their permissions, so Identity can be told what a role grants at the same time as who holds
+# it. Without that, assigning somebody a role the Orchestrator has just created would mean asking Identity
+# to put them in a role it has never heard of.

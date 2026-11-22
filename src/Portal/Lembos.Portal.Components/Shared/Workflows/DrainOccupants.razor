@@ -1,0 +1,57 @@
+@inherits LembosComponentBase
+
+@*
+    What still stands in a slot a drain waits to empty, or what would have to leave before one starts: each placement,
+    linked to its page where its owner moves it or tears it down, what it needs before it is gone and why. The server's
+    drain plan, drawn; the acts stay on the placement and on the slot's own panel.
+*@
+
+@if (_error is { Length: > 0 } error)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@error</MudText>
+}
+else if (_plan is { } plan)
+{
+    @if (plan.Occupants.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing stands here now.</MudText>
+    }
+    else
+    {
+        <table class="drain-occupants">
+            <thead>
+                <tr>
+                    <th>@WhatHeader</th>
+                    <th>Needs</th>
+                    <th>Why</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var occupant in plan.Occupants)
+                {
+                    <tr @key="occupant.WorkloadInstanceId">
+                        <td>
+                            <MudLink Href="@EntityTypes.WorkloadInstances.HrefFor(occupant.WorkloadInstanceId)"
+                                     Typo="Typo.body2">@occupant.SubjectName</MudLink>
+                            <span class="drain-occupant-kind">
+                                @occupant.SubjectType · @StatusPresentation.Label(occupant.Lifecycle).ToLowerInvariant()
+                            </span>
+                        </td>
+                        <td class="@(occupant.Blocked ? "drain-occupant-blocked" : null)">@SlotOccupants.Needs(occupant.Action)</td>
+                        <td class="drain-occupant-why">@occupant.Detail</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (plan.IsOverdue)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Error">Past the drain's deadline. Nothing is removed; their owners are told.</MudText>
+        }
+    }
+}
+else
+{
+    @* Marks the read, so a dialog over a sheet waits for the rows rather than growing when they land. *@
+    <LoadingSkeleton Rows="2" />
+}

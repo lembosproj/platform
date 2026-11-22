@@ -1,0 +1,278 @@
+# Policies: versioned rules evaluated against intent at a phase — plan, pre-deploy, promotion, teardown.
+#
+# A policy is a name, a category and a scope; what it actually checks lives on its versions, one of which is
+# in force. Undecided is not the same as denied, and a Warn policy is not the same as an Enforce one — both
+# are on the version, so the list carries the effective version's enforcement and phase.
+
+query ListPolicies($search: String, $category: String, $evaluationPhase: String, $status: String, $skip: Int, $take: Int, $ownerIds: [UUID!]) {
+  policies(search: $search, category: $category, evaluationPhase: $evaluationPhase, status: $status, skip: $skip, take: $take, ownerIds: $ownerIds) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      category
+      status
+      scope {
+        entityTypes
+        specificEntities
+      }
+      effectiveVersion {
+        versionTag
+        enforcement
+        evaluationPhase
+        rules {
+          fact
+        }
+      }
+    }
+  }
+}
+
+query GetPolicy($id: UUID!) {
+  policy(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    description
+    category
+    status
+    scope {
+      entityTypes
+      specificEntities
+    }
+    owner {
+      id
+      name
+    }
+    effectiveVersion {
+      id
+      versionTag
+    }
+    versions {
+      id
+      versionTag
+      status
+      description
+      enforcement
+      evaluationPhase
+      externalEvaluatorRef
+      isEffective
+      isResolvable
+      contentHash
+      ruleDescriptions
+      rules {
+        ...PolicyRuleFields
+      }
+      # When the version applies, apart from what it requires.
+      conditions {
+        ...PolicyRuleFields
+      }
+      # Who has to agree to an intent it covers.
+      approvalRequirement {
+        approvers
+        scope
+      }
+      # How releases of one subject meeting at a destination take turns; promotion-time versions only (ADR015).
+      releaseQueue
+      # Where each section of a draft stands — the server's reading, null on a version that is not a draft.
+      readiness {
+        ...ReadinessSectionFields
+      }
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+  # Which facts are sets, so a rule on one reads "has" rather than "is".
+  policyFacts {
+    field
+    isSet
+  }
+}
+
+# A rule or condition, worded alike by its operator, with what its type compares: a fragment per type, so a page
+# reads each through its own interface. Rules and conditions share it, so one reader serves both lists.
+fragment PolicyRuleFields on PolicyRule {
+  type
+  fact
+  operator
+  message
+  ...PresenceRuleFields
+  ...ComparisonRuleFields
+  ...MembershipRuleFields
+  ...PatternRuleFields
+}
+
+fragment PresenceRuleFields on PresenceRule {
+  present
+}
+
+fragment ComparisonRuleFields on ComparisonRule {
+  comparison
+  value
+}
+
+fragment MembershipRuleFields on MembershipRule {
+  values
+  excluded
+}
+
+fragment PatternRuleFields on PatternRule {
+  pattern
+}
+
+# What a rule can be written against: each fact, its value type and the operators it supports. The version
+# dialog offers these rather than a free-text field, so a rule cannot name a fact nothing evaluates.
+query ListPolicyFacts {
+  policyFacts {
+    field
+    valueType
+    supportedOperators
+    # The values a closed-set fact is supplied with — what a rule's value is chosen from, rather than typed.
+    allowedValues
+    # Supplied as several values, so a row reads "has" rather than "is".
+    isSet
+  }
+}
+
+mutation CreatePolicy($input: CreatePolicyInput!) {
+  createPolicy(input: $input) {
+    id
+  }
+}
+
+mutation RenamePolicy($input: RenamePolicyInput!) {
+  renamePolicy(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePolicyDescription($input: UpdatePolicyDescriptionInput!) {
+  updatePolicyDescription(input: $input) {
+    id
+  }
+}
+
+mutation ChangePolicyCategory($input: ChangePolicyCategoryInput!) {
+  changePolicyCategory(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePolicyScope($input: UpdatePolicyScopeInput!) {
+  updatePolicyScope(input: $input) {
+    id
+  }
+}
+
+mutation ChangePolicyOwner($input: ChangePolicyOwnerInput!) {
+  changePolicyOwner(input: $input) {
+    id
+  }
+}
+
+mutation SuspendPolicy($input: SuspendPolicyInput!) {
+  suspendPolicy(input: $input) {
+    id
+  }
+}
+
+mutation ResumePolicy($input: ResumePolicyInput!) {
+  resumePolicy(input: $input) {
+    id
+  }
+}
+
+mutation ArchivePolicy($input: ArchivePolicyInput!) {
+  archivePolicy(input: $input) {
+    id
+  }
+}
+
+mutation RestorePolicy($input: RestorePolicyInput!) {
+  restorePolicy(input: $input) {
+    id
+  }
+}
+
+mutation DraftPolicyVersion($input: DraftPolicyVersionInput!) {
+  draftPolicyVersion(input: $input) {
+    id
+  }
+}
+
+# A draft, section by section (ADR017): each sheet sends its own section whole.
+mutation SetPolicyDraftEnforcement($input: SetPolicyDraftEnforcementInput!) {
+  setPolicyDraftEnforcement(input: $input) {
+    id
+  }
+}
+
+mutation SetPolicyDraftConditions($input: SetPolicyDraftConditionsInput!) {
+  setPolicyDraftConditions(input: $input) {
+    id
+  }
+}
+
+mutation SetPolicyDraftRules($input: SetPolicyDraftRulesInput!) {
+  setPolicyDraftRules(input: $input) {
+    id
+  }
+}
+
+mutation SetPolicyDraftApproval($input: SetPolicyDraftApprovalInput!) {
+  setPolicyDraftApproval(input: $input) {
+    id
+  }
+}
+
+mutation SetPolicyDraftReleaseQueue($input: SetPolicyDraftReleaseQueueInput!) {
+  setPolicyDraftReleaseQueue(input: $input) {
+    id
+  }
+}
+
+mutation SetPolicyDraftNotes($input: SetPolicyDraftNotesInput!) {
+  setPolicyDraftNotes(input: $input) {
+    id
+  }
+}
+
+mutation RenamePolicyDraft($input: RenamePolicyDraftInput!) {
+  renamePolicyDraft(input: $input) {
+    id
+  }
+}
+
+mutation DiscardPolicyDraft($input: DiscardPolicyDraftInput!) {
+  discardPolicyDraft(input: $input) {
+    id
+  }
+}
+
+mutation PublishExistingPolicyVersion($input: PublishExistingPolicyVersionInput!) {
+  publishExistingPolicyVersion(input: $input) {
+    id
+  }
+}
+
+mutation DeprecatePolicyVersion($input: DeprecatePolicyVersionInput!) {
+  deprecatePolicyVersion(input: $input) {
+    id
+  }
+}
+
+mutation WithdrawPolicyVersion($input: WithdrawPolicyVersionInput!) {
+  withdrawPolicyVersion(input: $input) {
+    id
+  }
+}

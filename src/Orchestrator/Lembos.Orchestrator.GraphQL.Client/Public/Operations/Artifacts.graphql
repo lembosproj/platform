@@ -1,0 +1,144 @@
+# Artifacts: what gets deployed, where it came from, and whether it may be.
+#
+# An artifact is identified by its digest; the tag is a label somebody can move. What a row has to say is
+# which component it builds, which build it is, and whether it can still be deployed — a quarantined one is
+# blocked by decision, an unavailable one is gone from the registry, and the two have different owners.
+
+query ListArtifacts($componentId: UUID, $repository: String, $status: String, $skip: Int, $take: Int, $ownerIds: [UUID!]) {
+  artifacts(componentId: $componentId, repository: $repository, status: $status, skip: $skip, take: $take, ownerIds: $ownerIds) {
+    totalCount
+    items {
+      id
+      coordinate
+      repository
+      tag
+      digest
+      status
+      isDeployable
+      isSigned
+      hasSbom
+      publishedAt
+      component {
+        id
+        qualifiedName
+      }
+    }
+  }
+}
+
+# One component's builds, newest first — its Artifacts tab, paged on the server. The commit and ref are what tell
+# two builds of one tag apart, and say which branch a pipeline pushed from.
+query ListComponentArtifacts($componentId: UUID!, $skip: Int, $take: Int) {
+  artifacts(componentId: $componentId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      tag
+      digest
+      status
+      isSigned
+      hasSbom
+      publishedAt
+      provenance {
+        sourceCommit
+        sourceRef
+      }
+    }
+  }
+}
+
+query GetArtifact($id: UUID!) {
+  artifact(id: $id) {
+    id
+    coordinate
+    repository
+    tag
+    digest
+    status
+    isDeployable
+    isSigned
+    hasSbom
+    publishedAt
+    quarantineReason
+    componentId
+    component {
+      id
+      qualifiedName
+    }
+    owner {
+      id
+      name
+    }
+    # Where it came from. The commit is required at publish, so every artifact can be traced to source; the
+    # build, signature and SBOM references are whatever the pipeline recorded.
+    provenance {
+      sourceRepository
+      sourceCommit
+      sourceCommitUrl
+      sourceRef
+      buildRef
+      signatureRef
+      sbomRef
+    }
+  }
+}
+
+# Where an artifact went. Asked separately and read leniently: releases and deploys each need their own read
+# permission, and a reader without one should lose that list rather than the page. Where the build runs now is the
+# server's reading: the placements whose standing deployment runs it.
+query GetArtifactUsage($artifactId: UUID!) {
+  # The releases that carry it, newest first, for the table under Running in; each opens on its component's Activity.
+  releases: activity(subjectId: $artifactId, take: 50) {
+    totalCount
+    items {
+      id
+      type
+      title
+      status
+      createdAt
+      waitingOn {
+        type
+      }
+      abandoned {
+        at
+      }
+    }
+  }
+  # Where the deployment that stands runs it, and since when.
+  runningIn: placementsRunningArtifact(artifactId: $artifactId) {
+    id
+    environmentId
+    slotName
+    environment {
+      id
+      qualifiedName
+    }
+    deployment {
+      deployedAt
+    }
+  }
+}
+
+mutation PublishArtifact($input: PublishArtifactInput!) {
+  publishArtifact(input: $input) {
+    id
+  }
+}
+
+mutation QuarantineArtifact($input: QuarantineArtifactInput!) {
+  quarantineArtifact(input: $input) {
+    id
+  }
+}
+
+mutation ReleaseArtifactFromQuarantine($input: ReleaseArtifactFromQuarantineInput!) {
+  releaseArtifactFromQuarantine(input: $input) {
+    id
+  }
+}
+
+mutation MarkArtifactUnavailable($input: MarkArtifactUnavailableInput!) {
+  markArtifactUnavailable(input: $input) {
+    id
+  }
+}

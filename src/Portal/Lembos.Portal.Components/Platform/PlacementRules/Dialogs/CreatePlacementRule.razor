@@ -1,0 +1,109 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Declaring a placement rule: one command, so one form.
+
+    The rule is read back as a sentence at the foot of the form, as the fields change. A rule is a pair of
+    selectors and a verb, and the only way to check one is to read the pair as the sentence it makes — "allow
+    components owned by Payments into production" — which a column of optional fields never quite says.
+
+    Allowed slots are not asked for here. They are concrete slots of one environment, so they are chosen on
+    the rule's own page once its environment is settled; asked for now, the list would have to follow every
+    change to the environment fields above it.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Placement rule created." OnSubmit="@Submit"
+                  Description="Which workloads may be placed into which environments. The most specific matching rule decides; priority breaks a tie.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            NamespaceHelper="Who the rule belongs to — for example platform."
+                            NameHelper="What it decides — for example payments-prod-only." />
+
+        <div class="d-flex" style="gap:.75rem">
+            <MudSelect T="string" @bind-Value="_mode" Label="Mode" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true" Style="max-width:10rem"
+                       Error="@errors.Has(ModeField)" ErrorText="@errors.First(ModeField)">
+                @foreach (var mode in PlacementModes.All)
+                {
+                    <MudSelectItem T="string" Value="@mode">@mode</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudNumericField T="int" @bind-Value="_priority" Label="Priority" Variant="Variant.Text"
+                             Margin="Margin.Dense" Style="max-width:10rem"
+                             Error="@errors.Has(PriorityField)" ErrorText="@errors.First(PriorityField)"
+                             HelperText="Higher wins a tie" />
+        </div>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Which workloads</MudText>
+        <WorkloadSelectorFields Model="@_workloads" Changed="@StateHasChanged" />
+
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Into which environments</MudText>
+        <EnvironmentSelectorFields Model="@_environments" Names="@Names" Changed="@StateHasChanged" />
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="2"
+                      HelperText="Why this rule exists — read by whoever finds it deciding something months from now." />
+
+        <MudAlert Severity="@(PlacementModes.IsDeny(_mode) ? Severity.Warning : Severity.Info)"
+                  Variant="Variant.Outlined" Dense="true" Icon="@LembosIcons.ExecutionTargetRule">
+            @Preview
+        </MudAlert>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string ModeField = "Mode";
+    private const string PriorityField = "Priority";
+    private const string OwnerField = "OwnerId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public PlacementVocabulary Names { get; set; } = null!;
+
+    private string _name = string.Empty;
+    private string _mode = PlacementModes.Allow;
+    private int _priority;
+    private string? _description;
+    private GroupOption? _owner;
+    private readonly WorkloadSelectorModel _workloads = new();
+    private readonly EnvironmentSelectorModel _environments = new();
+
+    private string Preview
+    {
+        get
+        {
+            var workloads = new List<string>();
+            if (_workloads.Subject is { } subject) workloads.Add(subject.QualifiedName);
+            if (_workloads.System is { } system) workloads.Add($"in {system.QualifiedName}");
+            if (_workloads.Domain is { } domain) workloads.Add($"in {domain.QualifiedName}");
+            if (_workloads.OwnerGroup is { } group) workloads.Add($"owned by {group.Name}");
+            if (_workloads.BlueprintType is { } type) workloads.Add($"{type.ToLowerInvariant()}s");
+
+            var environments = new List<string>();
+            if (_environments.EnvironmentId is { } environment) environments.Add(Names.Environment(environment));
+            if (_environments.Stage is { } stage) environments.Add(EnvironmentStages.Label(stage).ToLowerInvariant());
+            if (_environments.EnvironmentType is { } environmentType) environments.Add(environmentType.ToLowerInvariant());
+
+            return $"{_mode} {(workloads.Count > 0 ? string.Join(", ", workloads) : "every workload")} into "
+                   + $"{(environments.Count > 0 ? string.Join(", ", environments) : "every environment")}.";
+        }
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.CreatePlacementRule.ExecuteAsync(new CreatePlacementRuleInput
+        {
+            Name = _name,
+            Mode = _mode,
+            Priority = _priority,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            WorkloadSelector = _workloads.IsEmpty ? null : _workloads.ToInput(),
+            EnvironmentSelector = _environments.IsEmpty ? null : _environments.ToInput()
+        }));
+}

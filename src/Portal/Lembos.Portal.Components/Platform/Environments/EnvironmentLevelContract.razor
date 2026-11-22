@@ -1,0 +1,29 @@
+@*
+    What one level holds, as the version view lays it out (EnvironmentVersionsTab): its inputs — what the version
+    supplies first, its source under it, else what resolves there — and its outputs, as a run resolves them. Outputs
+    read what was produced, then what the version declares, then the blueprint's fallbacks: what anything deployed
+    here reads as environment.outputs.*. Where a slot publishes its own value for a declared output, the foundation
+    shows the version's and the slot carries its own — decided by the server, not here.
+
+    Each closed until opened: the Overview reads what the environment is, and its values are one question of several.
+*@
+
+<LevelPanels ShowInputs="@HasInputs" InputsCount="@Inputs.Count" OutputsCount="@Outputs.Count">
+    <Inputs>
+        <InputsTable Inputs="@Inputs" Supplied="@(EnvironmentDraftInputs.SuppliedJson(Supplied) ?? "{}")"
+                     Resolved="@(Values?.InputsJson ?? "{}")" ResolvedAbsent="—" ResolvedInValue="true"
+                     Sources="@ValueSource.Of(Supplied ?? [], [], (string?)null)"
+                     Empty="@(SlotName is null ? "The blueprint's foundation takes nothing." : "The slot level takes nothing.")" />
+
+        @if (Values?.Unresolved is { Count: > 0 } pending)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                Not known until a run produces it: @string.Join(", ", pending)
+            </MudText>
+        }
+    </Inputs>
+    <Outputs>
+        <OutputsTable Outputs="@Outputs" Values="@OutputValues" Sensitive="@SensitiveOutputs" Compact="true"
+                      Empty="Publishes nothing at this level." />
+    </Outputs>
+</LevelPanels>

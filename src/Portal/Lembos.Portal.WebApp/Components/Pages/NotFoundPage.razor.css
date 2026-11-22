@@ -1,0 +1,16 @@
+/* Centred in the content column, a little above the middle where the eye lands, and as narrow as a sentence. */
+.not-found {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 40rem;
+    margin: 12vh auto 0;
+    text-align: center;
+}
+
+.not-found-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+}

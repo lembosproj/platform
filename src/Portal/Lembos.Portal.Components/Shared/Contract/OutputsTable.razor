@@ -1,0 +1,142 @@
+@*
+    What a version promises, read as a tree: each output, its type's members below it, and — for a tool that
+    publishes nothing itself — where the platform reads it from. Where a page knows what each output reads as now —
+    an environment's, declared or produced — a last column says it.
+*@
+
+@if (Outputs.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Empty</MudText>
+}
+else
+{
+    @* Compact, it keeps to its card with the inputs table's columns, so the two read as one table cut in two. *@
+    <div class="@(Compact ? "contract-fit" : null)">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="contract-tree">
+        @if (Compact)
+        {
+            <colgroup>
+                <col style="width:28%" />
+                <col style="width:16%" />
+                @if (Values is not null)
+                {
+                    <col style="width:auto" />
+                }
+                @if (RowActions is not null)
+                {
+                    <col style="width:3rem" />
+                }
+            </colgroup>
+        }
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                @if (!Compact)
+                {
+                    <th>Publisher</th>
+                    <th>Read from</th>
+                }
+                @if (Values is not null)
+                {
+                    <th>@ValuesLabel</th>
+                }
+                @if (RowActions is not null)
+                {
+                    <th style="width:3rem"></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var output in Outputs)
+            {
+                @foreach (var row in ContractTree.Visible(ContractTree.Of(output, ReportedTypes?.GetValueOrDefault(output.Name)), ClosedFor(output.Name)))
+                {
+                    var hidden = row.Depth == 0 && Sensitive?.Contains(output.Name) == true;
+                    var value = Values is null || hidden ? null : ValueOf(output.Name, row.Path);
+                    var entries = row.HasChildren ? [] : SchemaText.Entries(value);
+
+                    // A row with entries opens and closes like one with members.
+                    var shown = entries.Count > 0 ? row with { HasChildren = true } : row;
+
+                    <tr @key="@($"{output.Name}:{row.Path}")">
+                        <td>
+                            <ContractTreeName Row="@shown" Open="@IsOpen(output.Name, shown)" OnToggle="@ToggleFor(output.Name, shown)"
+                                              Flag="@(row.Depth == 0 && output.Source.Sensitive ? "sensitive" : null)"
+                                              Remark="@(row.Depth == 0 ? Remarks?.GetValueOrDefault(output.Name) : null)" />
+                        </td>
+                        <td><SchemaType Text="@row.Type" Brief="true" /></td>
+                        @if (!Compact)
+                        {
+                            <td>
+                                @if (row.Depth == 0)
+                                {
+                                    <MudText Typo="Typo.body2">@ContractPresentation.OutputPublisher(output)</MudText>
+                                }
+                            </td>
+                            <td>
+                                @if (row.Depth == 0 && ContractPresentation.OutputSource(output) is { } source)
+                                {
+                                    <Expression Text="@source" />
+                                }
+                            </td>
+                        }
+                        @if (Values is not null)
+                        {
+                            <td>
+                                @if (hidden)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">sensitive</MudText>
+                                }
+                                else if (value is null)
+                                {
+                                    @if (row.Depth == 0 && ValuesAbsent is { Length: > 0 } absent)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@absent</MudText>
+                                    }
+                                }
+                                else if (entries.Count > 0)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@(entries.Count == 1 ? "1 entry" : $"{entries.Count} entries")</MudText>
+                                }
+                                else if (!row.HasChildren)
+                                {
+                                    <SchemaValue Json="@value" />
+                                }
+                            </td>
+                        }
+                        @if (RowActions is not null)
+                        {
+                            @* On the output's own row only: it is declared whole. *@
+                            <td>@if (row.Depth == 0) { @RowActions(output) }</td>
+                        }
+                    </tr>
+
+                    @* Open keys exist only in the value, so they are read a row each under it. *@
+                    @foreach (var (key, entry) in IsOpen(output.Name, shown) ? entries : [])
+                    {
+                        <tr @key="@($"{output.Name}:{row.Path}:entry:{key}")">
+                            <td>
+                                <div style="@TreeIndent.Of(row.Depth + 1, 1.5)">
+                                    <code class="contract-code mud-text-secondary">@key</code>
+                                </div>
+                            </td>
+                            <td></td>
+                            @if (!Compact)
+                            {
+                                <td></td>
+                                <td></td>
+                            }
+                            <td><SchemaValue Json="@entry" /></td>
+                            @if (RowActions is not null)
+                            {
+                                <td></td>
+                            }
+                        </tr>
+                    }
+                }
+            }
+        </tbody>
+    </MudSimpleTable>
+    </div>
+}

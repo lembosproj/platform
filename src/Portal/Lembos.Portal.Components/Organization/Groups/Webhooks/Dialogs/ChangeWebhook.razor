@@ -1,0 +1,13 @@
+@using Lembos.Portal.Components.Organization.Groups.Webhooks
+
+@*
+    What a webhook is called, where it posts, what it is sent, whose events those are and what they are narrowed to —
+    one command, saved together (ADR020). Pausing, the test event and the key are the row's own acts.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <WebhookForm Draft="@_draft" Catalog="@Catalog" GroupId="@Webhook.GroupId" GroupName="@GroupName" Errors="@errors"
+                     OriginalUrl="@Webhook.Url" />
+    </ChildContent>
+</EntityFormDialog>

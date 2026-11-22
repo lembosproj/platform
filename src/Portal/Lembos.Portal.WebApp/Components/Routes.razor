@@ -1,0 +1,27 @@
+@*
+    The pages live in Lembos.Portal.Components, one folder per module. AdditionalAssemblies is what makes a
+    routable component outside this assembly reachable — without it every module page is a 404 and the cause
+    is invisible, because nothing fails to build and the route simply does not exist.
+*@
+<Router AppAssembly="@typeof(Program).Assembly"
+        AdditionalAssemblies="@PortalModules.Assemblies"
+        NotFoundPage="@typeof(Pages.NotFoundPage)">
+    <Found Context="routeData">
+        @* Authorized by default: the Portal shows platform state, so an anonymous page is the exception. *@
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(PortalLayout)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectToLogin />
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-8">
+                        You do not have permission to view this page.
+                    </MudAlert>
+                }
+            </NotAuthorized>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+</Router>

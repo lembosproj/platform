@@ -1,0 +1,238 @@
+@using Lembos.Portal.Components.Platform.Credentials
+@using Lembos.Portal.Components.Platform.Credentials.Dialogs
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Registering a target: somebody's account or cluster that the platform may now run work in.
+
+    The type decides everything after it, so the form follows the type rather than showing every field any
+    type could want. How it authenticates is a credential (ADR011): one its owner's group or an ancestor owns,
+    of a type the target's type takes — or a new one, registered in the same command so a refused target
+    leaves no credential behind (ADR017). The owner comes before the credential, because it decides which
+    credentials are on offer.
+
+    The types, and the credentials each takes, are the server's (ADR011). A type no credential reaches yet is listed and
+    not offered, shown disabled with the reason rather than hidden: absent, it would read as a platform that has never
+    heard of it.
+
+    A new credential's secret is typed here once and never echoed back; its own page shows only when it was
+    written.
+*@
+
+<EntityFormDialog ConfirmLabel="Register" SuccessMessage="Execution target registered. Checking its connection." OnSubmit="@Submit"
+                  Description="An account or cluster the platform may run work in. Its capabilities decide which requirements it can satisfy.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            NamespaceHelper="Who runs it — for example platform."
+                            NameHelper="What it is — for example aws-production." />
+
+        <MudSelect T="string" Value="@_type" ValueChanged="@OnTypeChanged" Label="Type"
+                   Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@(errors.Has(TypeField) || _typesError is not null)"
+                   ErrorText="@(errors.First(TypeField) ?? _typesError)">
+            @foreach (var type in Types)
+            {
+                <MudSelectItem T="string" Value="@type.Value" Disabled="@(!type.Supported)">
+                    <BrandIcon Brand="@ProviderBrands.Of(type.Value)" Fallback="@LembosIcons.ExecutionTarget"
+                               Label="@($"{type.Label}{(type.Supported ? "" : " — not yet supported")}")" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        @* Where it is, in its type's own fields. *@
+        @if (_connection is not null)
+        {
+            <DynamicComponent Type="@(TargetTypes.Of(_connection.Type)!.Fields)" Parameters="@ConnectionParameters(errors)" />
+        }
+
+        <GroupPicker Value="@_owner" ValueChanged="@OnOwnerChanged" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+
+        @* How the platform gets in: a credential its owner reaches, or a new one registered with it. *@
+        <TargetCredentialSelect AcceptedTypes="@Accepted" OwnerId="@_owner?.Id" AllowNew="true"
+                                Value="@_credential" ValueChanged="@OnCredentialChanged"
+                                Error="@(errors.Has(CredentialField) || errors.Has(GeneralField))"
+                                ErrorText="@(errors.First(CredentialField) ?? errors.First(GeneralField))" />
+
+        @if (_credential == TargetCredentialSelect.New)
+        {
+            <div class="pl-3" style="border-left:2px solid var(--mud-palette-divider)">
+                <QualifiedNameField Value="@_newName" ValueChanged="@(value => _newName = value)"
+                                    Error="@errors.Has(NewNameField)" ErrorText="@errors.First(NewNameField)"
+                                    NamespaceHelper="Who holds the account — for example platform."
+                                    NameHelper="What it is — for example aws-production-deployer." />
+
+                <MudSelect T="string" Value="@_newCredential?.Type" ValueChanged="@OnNewTypeChanged" Label="Authenticates with"
+                           Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Required="true"
+                           Error="@errors.Has(NewTypeField)" ErrorText="@errors.First(NewTypeField)">
+                    @foreach (var type in Accepted)
+                    {
+                        <MudSelectItem T="string" Value="@type">@CredentialTypes.Of(type).Label</MudSelectItem>
+                    }
+                </MudSelect>
+
+                @* Where it was issued is where the target is: the sheet asked for that once, above. *@
+                @if (_newCredential is not null)
+                {
+                    <CredentialDraftFields Draft="@_newCredential" Errors="@errors" ErrorPath="@NewCredentialField"
+                                           IssuerGiven="true" />
+                }
+
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                    Owned by the target's owner, and checked where the target is. Move it up later if other targets
+                    should name it too.
+                </MudText>
+            </div>
+        }
+
+        <TagEditor Label="Capabilities" @bind-Values="_capabilities"
+                   HelperText="What it advertises — for example hardened-runtime. A requirement naming one can be satisfied here." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="2" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string TypeField = "Connection";
+    private const string OwnerField = "OwnerId";
+    private const string CredentialField = "Credential.Existing";
+    private const string NewNameField = "Credential.New.Name";
+    private const string NewTypeField = NewCredentialField;
+    private const string NewCredentialField = "Credential.New.Credential";
+
+    private const string GeneralField = "";
+
+    private sealed record Choice(string Value, bool Supported)
+    {
+        public string Label => ExecutionTargetTypes.Label(Value);
+    }
+
+    /// <summary>
+    /// The server's target types. The types that a credential reaches and that the Portal registers come first.
+    /// </summary>
+    private IReadOnlyList<Choice> Types =>
+    [
+        .. _types
+            .Select(type => new Choice(
+                type.Type.ToString(), Supported: type.CredentialTypes.Count > 0 && TargetTypes.Of(type.Type.ToString()) is not null))
+            .OrderBy(type => !type.Supported)
+    ];
+
+    private IReadOnlyList<IListExecutionTargetTypes_ExecutionTargetTypes> _types = [];
+    private string? _typesError;
+
+    private string _name = string.Empty;
+    private string _type = nameof(ExecutionTargetType.AwsAccount);
+    private TargetConnectionDraft? _connection = new AwsAccountConnectionDraft();
+    private IReadOnlyList<string> _capabilities = [];
+    private GroupOption? _owner;
+    private string? _description;
+
+    /// <summary>The chosen credential's id, <see cref="TargetCredentialSelect.New"/>, or null.</summary>
+    private string? _credential;
+
+    private string _newName = string.Empty;
+    private CredentialDraft? _newCredential;
+
+    private IReadOnlyList<string> Accepted => CredentialForm.AcceptedBy(_types, _type);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Orchestrator.ListExecutionTargetTypes.ExecuteAsync();
+
+        if (result.IsErrorResult())
+        {
+            _typesError = result.Errors[0].Message;
+            return;
+        }
+
+        _types = result.Data?.ExecutionTargetTypes ?? [];
+        OnNewTypeChanged(Accepted.FirstOrDefault());
+    }
+
+    private Dictionary<string, object> ConnectionParameters(IReadOnlyDictionary<string, string[]>? errors)
+    {
+        var parameters = new Dictionary<string, object> { ["Draft"] = _connection! };
+
+        if (errors is not null)
+            parameters["Errors"] = errors;
+
+        return parameters;
+    }
+
+    /// <summary>
+    /// Starts a new connection of the chosen type, and a new credential of a type it takes, because another type's
+    /// fields do not belong to it.
+    /// </summary>
+    private void OnTypeChanged(string? type)
+    {
+        if (type == null) return;
+        _type = type;
+        _connection = TargetTypes.Of(type)?.NewDraft();
+        OnNewTypeChanged(Accepted.FirstOrDefault());
+
+        // A credential chosen for the other type would be refused, so the choice starts over.
+        if (_credential != TargetCredentialSelect.New)
+            _credential = null;
+    }
+
+    private void OnOwnerChanged(GroupOption? owner)
+    {
+        _owner = owner;
+
+        if (_credential != TargetCredentialSelect.New)
+            _credential = null;
+    }
+
+    private void OnCredentialChanged(string? credential) => _credential = credential;
+
+    private void OnNewTypeChanged(string? type) =>
+        _newCredential = type is null ? null : CredentialTypes.Of(type).NewDraft?.Invoke();
+
+    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>
+    /// Called with the new target's id, so that the list can open the target's page. The first connection check, which
+    /// registering asks for, is seen to finish there.
+    /// </summary>
+    [Parameter] public Action<Guid>? Registered { get; set; }
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var registersCredential = _credential == TargetCredentialSelect.New;
+
+        var result = await Orchestrator.RegisterExecutionTarget.ExecuteAsync(new RegisterExecutionTargetInput
+        {
+            Name = _name,
+            Connection = _connection!.ToInput(),
+            Credential = registersCredential && _newCredential is { } created
+                ? new TargetCredentialInput
+                {
+                    New = new NewCredentialInput { Name = _newName, Credential = Issued(created) }
+                }
+                // Nothing chosen is sent as no credential, which the server refuses under the credential's field.
+                : new TargetCredentialInput { Existing = Guid.TryParse(_credential, out var credentialId) ? credentialId : Guid.Empty },
+            Capabilities = [.. _capabilities],
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Description = Trimmed(_description)
+        });
+
+        if (result.Data?.RegisterExecutionTarget?.Id is { } id)
+            Registered?.Invoke(id);
+
+        return MutationOutcome.From(result);
+    }
+
+    /// <summary>
+    /// The new credential, issued where the target is: its emulator, or its server and CA. Its partition is not given,
+    /// so it is the target's.
+    /// </summary>
+    private CredentialInput Issued(CredentialDraft created)
+    {
+        created.IssuedAt(_connection!.Issuer);
+        return created.ToInput();
+    }
+}

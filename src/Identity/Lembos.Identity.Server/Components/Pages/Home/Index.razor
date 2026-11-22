@@ -1,0 +1,129 @@
+@page "/"
+@layout AppLayout
+
+@*
+    The signed-in account, laid out the way a Portal detail page is: a header saying what this is, then titled
+    cards on one grid. Somebody arrives here from the Portal's account menu, and a page that looked like a
+    different product would read as having left the platform rather than having opened its own settings.
+*@
+
+<PageTitle>Account · Lembos</PageTitle>
+
+@if (!IsAuthenticated)
+{
+    <PageHeader Title="Account" Description="Sign in to manage how you sign in to Lembos."
+                Icon="@LembosIcons.User" IconColor="Color.Primary" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@NavigateToLogin">Sign in</MudButton>
+}
+else
+{
+    <PageHeader Title="@(DisplayName ?? "Account")"
+                Description="Your account with Lembos Identity: who you are to the platform, and how you sign in."
+                Icon="@LembosIcons.User" IconColor="Color.Primary" />
+
+    @* The Portal's vocabulary throughout: section heads with a tinted glyph, and everything inside them a tile —
+       a fact, an application, a way of signing in — each led by its own glyph on a tile of its colour. *@
+    <MudGrid>
+        <MudItem xs="12" md="6" Class="d-flex">
+            <DetailCard Title="Profile" Icon="@LembosIcons.User">
+                <Actions>
+                    @* The platform's side of the person — groups, what they own, their description — is the
+                       Orchestrator's, which this server does not read (ADR002); it is a link away. *@
+                    @if (PortalProfileUrl is not null)
+                    {
+                        <MudButton Href="@PortalProfileUrl" Target="_blank" Rel="noopener" Size="Size.Small"
+                                   Variant="Variant.Text" Color="Color.Primary" EndIcon="@LembosIcons.Ui.OpenInNew">
+                            View in the Portal
+                        </MudButton>
+                    }
+                </Actions>
+                <ChildContent>
+                    <PropertyList Tiles="true">
+                        <Property Name="Name" Value="@DisplayName" />
+                        <Property Name="Email" Value="@UserEmail" />
+                        <Property Name="Managed by" Value="@ManagedBy" />
+                        <Property Name="Status" Value="@AccountStatus" />
+                        <Property Name="Roles">
+                            @if (UserRoles.Count > 0)
+                            {
+                                <div class="d-flex flex-wrap" style="gap:.375rem">
+                                    @foreach (var role in UserRoles)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                 Icon="@LembosIcons.Role" IconColor="Color.Secondary">@role</MudChip>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">None assigned</MudText>
+                            }
+                        </Property>
+                    </PropertyList>
+                </ChildContent>
+            </DetailCard>
+        </MudItem>
+
+        <MudItem xs="12" md="6" Class="d-flex">
+            <DetailCard Title="Applications" Icon="@LembosIcons.SoftwareSystem" IconColor="Color.Error">
+                <RequestState Busy="@(Clients is null)"
+                              IsEmpty="@(Clients is { Count: 0 })"
+                              EmptyTitle="No applications"
+                              EmptyIcon="@LembosIcons.SoftwareSystem"
+                              EmptyDescription="Nothing you can sign in to has been registered yet.">
+                    <div class="account-tiles">
+                        @foreach (var client in Clients ?? [])
+                        {
+                            @* The whole tile is the link: there is one thing to do with an application from
+                               here, which is to open it. *@
+                            <a class="account-tile account-tile-link" href="@client.Url" target="_blank" rel="noopener">
+                                <span class="account-tile-head">
+                                    <AppLogo ClientId="@client.ClientId" />
+                                    <span class="account-tile-title">@client.Name</span>
+                                    <MudIcon Icon="@LembosIcons.Ui.OpenInNew" Size="Size.Small" Class="mud-text-secondary" />
+                                </span>
+                                <span class="account-tile-detail">@client.Address</span>
+                            </a>
+                        }
+                    </div>
+                </RequestState>
+            </DetailCard>
+        </MudItem>
+
+        <MudItem xs="12" Class="d-flex">
+            <DetailCard Title="Sign-in and security" Icon="@LembosIcons.Ui.Lock" IconColor="Color.Warning">
+                @* A tile per way in, saying whether it is set up and offering what to do about it. Not a link: the
+                   state is worth reading on its own, and the button names the verb its state calls for — Set or
+                   Change, Add or Manage — and is disabled when there is nothing to do, as for a confirmed address. *@
+                <div class="account-tiles">
+                    @foreach (var method in Methods ?? [])
+                    {
+                        <section class="account-tile" aria-label="@method.Name">
+                            <span class="account-tile-head">
+                                <ToneIcon Icon="@method.Icon" Color="@method.Tone" Size="Size.Small" />
+                                <span class="account-tile-title">@method.Name</span>
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@method.StatusColor"
+                                         Class="account-tile-status">@method.Status</MudChip>
+                            </span>
+                            <span class="account-tile-detail">@method.Description</span>
+                            <span class="account-tile-foot">
+                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary"
+                                           Disabled="@(!method.Enabled)" OnClick="@method.OnClick">@method.Action</MudButton>
+                            </span>
+                        </section>
+                    }
+                </div>
+            </DetailCard>
+        </MudItem>
+
+        @if (_user is not null)
+        {
+            <MudItem xs="12" Class="d-flex">
+                <SessionsCard User="@_user" CurrentSession="@SessionId" SignedOutEverywhere="@RefreshSignIn" />
+            </MudItem>
+            <MudItem xs="12" Class="d-flex">
+                <DelegationsCard User="@_user" />
+            </MudItem>
+        }
+    </MudGrid>
+}

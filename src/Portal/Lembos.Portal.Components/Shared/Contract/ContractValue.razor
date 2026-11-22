@@ -1,0 +1,25 @@
+@*
+    What the blueprint answers at one place, in the layout of code: a reference, a template and a literal are
+    expressions an author wrote, and read as such. A default a provider may move says so.
+*@
+
+@if (Answer is { } answer)
+{
+    <div class="d-flex align-center flex-wrap" style="gap:.375rem">
+        <Expression Text="@answer.Text" Muted="@Muted" />
+        @if (IsDefault)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">default</MudText>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public ContractAnswer? Answer { get; set; }
+
+    /// <summary>Whether a provider may change the answer. Then the answer is only a default.</summary>
+    [Parameter] public bool IsDefault { get; set; }
+
+    /// <summary>Whether the expression is shown muted (<see cref="Expression.Muted"/>).</summary>
+    [Parameter] public bool Muted { get; set; }
+}

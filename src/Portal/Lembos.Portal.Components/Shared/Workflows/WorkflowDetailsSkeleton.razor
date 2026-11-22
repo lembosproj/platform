@@ -1,0 +1,34 @@
+@*
+    A workflow's details while they are read, in their own shape: the title and who started it, the graph's first boxes,
+    then a group's steps beside the step open. Opening another workflow then reads as the same view filling in, not as a
+    pane that empties and waits.
+*@
+
+<div class="wf-skeleton" aria-hidden="true">
+    <div class="wf-skeleton-head">
+        <MudSkeleton Width="45%" Height="28px" />
+        <MudSkeleton Width="30%" Height="16px" />
+    </div>
+    <div class="wf-skeleton-graph">
+        @for (var box = 0; box < 3; box++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="9rem" Height="2.75rem" />
+        }
+    </div>
+    <div class="wf-skeleton-group">
+        <div class="wf-skeleton-steps">
+            <MudSkeleton Width="55%" Height="22px" />
+            @for (var step = 0; step < 5; step++)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="100%" Height="2rem" />
+            }
+        </div>
+        <div class="wf-skeleton-step">
+            <MudSkeleton Width="35%" Height="22px" />
+            <MudSkeleton Width="90%" Height="16px" />
+            <MudSkeleton Width="80%" Height="16px" />
+            <MudSkeleton Width="85%" Height="16px" />
+            <MudSkeleton Width="60%" Height="16px" />
+        </div>
+    </div>
+</div>

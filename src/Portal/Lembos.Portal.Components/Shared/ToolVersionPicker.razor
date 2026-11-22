@@ -1,0 +1,81 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    The build of a standard tool a blueprint version pins.
+
+    Offered from the publisher's own release list rather than typed, because the Orchestrator checks nothing
+    about a pin and the first thing to notice a typo is a run, as a 404. When the list cannot be fetched the
+    field stays usable as free text and says why: an unreachable index is no reason to stop somebody pinning
+    a version they know exists, and a field that offered nothing and said nothing would read as "no releases".
+*@
+
+<MudAutocomplete T="string" Label="Tool version" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                 Clearable="true" MinCharacters="0" MaxItems="@MaxItems" ResetValueOnEmptyText="true"
+                 CoerceValue="@(!HasList)" CoerceText="@HasList"
+                 Placeholder="@Placeholder" HelperText="@Helper" Error="@Error" ErrorText="@ErrorText">
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">@NoMatch</MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int MaxItems = 50;
+
+    /// <summary>The tool whose releases are offered, as a <c>Tool</c> name.</summary>
+    [Parameter, EditorRequired] public string Tool { get; set; } = Tools.Terraform;
+
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    private string? _loadedFor;
+    private IReadOnlyList<string>? _releases;
+    private string? _problem;
+    private bool _loading;
+
+    private bool HasList => _releases is { Count: > 0 };
+
+    private string? Placeholder => HasList ? _releases![0] : null;
+
+    private string? Helper =>
+        _loading ? "Fetching the release list…"
+        : _problem is not null ? $"The release list could not be fetched — {_problem} Type the version."
+        : HelperText;
+
+    private string NoMatch => HasList ? "No release matches." : "No release list to offer; type the version.";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Once per tool: the form re-renders on every keystroke, and the list is the same until the tool changes.
+        if (string.Equals(_loadedFor, Tool, StringComparison.Ordinal))
+            return;
+
+        _loadedFor = Tool;
+        _releases = null;
+        _problem = null;
+        _loading = true;
+
+        var result = await Orchestrator.GetToolReleases.ExecuteAsync(Tool);
+
+        _loading = false;
+
+        if (result.IsErrorResult())
+        {
+            // The server's own words, as everywhere else: it names the index and what it answered.
+            _problem = result.Errors.FirstOrDefault()?.Message ?? "the request failed.";
+            return;
+        }
+
+        _releases = (result.Data?.ToolReleases ?? []).Select(release => release.Version).ToList();
+    }
+
+    private Task<IEnumerable<string>> Search(string? term, CancellationToken cancellationToken) =>
+        Task.FromResult(ToolReleases.Matching(_releases, term));
+}

@@ -1,0 +1,54 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating the spec itself, which carries no content.
+
+    A InstanceSpec is the container its versions live in — it declares nothing on its own, and exists so
+    the first version has somewhere to be published to. That makes this dialog one field, and the field is
+    the one that matters: per ADR006 the spec is developer-owned, and its owner is who may state what this
+    workload needs. Tracked apart from the component's own owner, so a catalogue entry maintained by one
+    group can carry intent owned by another.
+
+    Seeded from the component's owner because that is almost always right, and asked rather than assumed
+    because the case where it is not is the case the separate field exists for.
+*@
+
+<EntityFormDialog ConfirmLabel="Declare"
+                  SuccessMessage="@($"Spec declared. Publish a version to say what this {Noun} needs.")"
+                  OnSubmit="@Submit"
+                  Description="@($"The spec is where this {Noun}'s requirements are stated. It starts empty — the first version says what it needs and where.")">
+    <ChildContent Context="errors">
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Label="Owned by"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)"
+                     HelperText="@($"Who may state what this {Noun} needs. Not necessarily whoever owns the catalogue entry.")" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string OwnerField = "OwnerId";
+
+    /// <summary>The component or resource the spec is for.</summary>
+    [Parameter, EditorRequired] public Guid SubjectId { get; set; }
+
+    /// <summary>The spec's type: <c>Component</c>, or <c>Resource</c> (ADR005).</summary>
+    [Parameter] public string Type { get; set; } = "Component";
+
+    private string Noun => Type.ToLowerInvariant();
+
+    /// <summary>The subject's own owner, which the field starts with.</summary>
+    [Parameter] public GroupOption? DefaultOwner { get; set; }
+
+    private GroupOption? _owner;
+
+    protected override void OnInitialized() => _owner = DefaultOwner;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.CreateInstanceSpec.ExecuteAsync(
+            new CreateInstanceSpecInput
+            {
+                Type = Type,
+                SubjectId = SubjectId,
+                OwnerId = _owner?.Id ?? Guid.Empty
+            }));
+}

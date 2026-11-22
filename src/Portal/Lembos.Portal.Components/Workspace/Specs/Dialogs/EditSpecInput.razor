@@ -1,0 +1,203 @@
+@inherits SpecDraftSheet
+
+@*
+    One input, at one layer of a draft: the version's own value (Common), what one environment it runs in reads instead,
+    or what one slot there reads over that. An object answered a property at a time, a list an item at a time, a map an
+    entry at a time (Shared/Values) — and below Common, how the layer lies over the one above it: merged, a list's items
+    matched on a key, or overridden. Cleared, the layer reads what the one above says. An input the version runs no
+    longer takes can only be cleared.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else if (!Layer.IsPlacedIn(Version))
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                The version no longer runs in @LayerName, so that layer is gone.
+            </MudAlert>
+        }
+        else
+        {
+            @if (Input is { } input)
+            {
+                <div class="d-flex align-center flex-wrap mb-1" style="gap:.5rem">
+                    <SchemaType Schema="@Side?.RawJson" Brief="true" />
+                    @if (input.Required)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">required</MudText>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(input.Description))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@input.Description</MudText>
+                }
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Not an input @(BuiltAgainst is { } against ? $"of {against.VersionTag}" : "this side may supply") — clear it.
+                </MudAlert>
+            }
+
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@LayerName</MudText>
+
+            @if (Input is not null && HasRule && ItemSchema is null && !_readsWhole)
+            {
+                @RuleBlock
+            }
+
+            @if (Input is not null && (IsObject || EntrySchema is not null))
+            {
+                @* Read whole from a dependency only where one publishes something the whole input could be; a secret, which
+                   the module mounts, can be any object. *@
+                <div class="spec-list-mode">
+                    <MudRadioGroup T="string" Value="@WholeMode" ValueChanged="@WholeModeChanged" Class="spec-list-radios">
+                        <MudRadio T="string" Value="@ByParts" Size="Size.Small" Color="Color.Primary">@(IsObject ? "Properties" : "Entries")</MudRadio>
+                        @if (WholeMayRead)
+                        {
+                            <MudRadio T="string" Value="@Answer.Dependency" Size="Size.Small" Color="Color.Primary">From a dependency</MudRadio>
+                        }
+                        <MudRadio T="string" Value="@Answer.Secret" Size="Size.Small" Color="Color.Primary">Secret</MudRadio>
+                    </MudRadioGroup>
+                </div>
+            }
+
+            @if (Input is not null && (IsObject || EntrySchema is not null) && _readsWhole)
+            {
+                <AnswerField Answer="@_whole" Schema="@Side" Targets="@AnswerTargets" Label="@InputName" OnChange="@Changed" ShowMode="false" />
+            }
+            else if (Input is not null && IsObject)
+            {
+                <ObjectAnswers Schema="@(Whole is { Type: JsonSchemaType.Object } whole ? whole : Side!)" Editable="@EditableMembers"
+                               OwnRows="@NestedCollections"
+                               Answers="@_props" Targets="@AnswerTargets" UnsetLabel="@UnsetLabel"
+                               StandingOf="@MemberStanding" OnChange="@Changed" />
+            }
+            else if (Input is not null && ItemSchema is { } itemSchema)
+            {
+                @* A list is its items — Common's own, a layer below's carried over from the one above — or, where a dependency
+                   publishes a list that fits, read whole. *@
+                @if (ListMayRead)
+                {
+                    <div class="spec-list-mode">
+                        <MudRadioGroup T="string" Value="@_listMode" ValueChanged="@ListModeChanged" Class="spec-list-radios">
+                            <MudRadio T="string" Value="@Answer.Value" Size="Size.Small" Color="Color.Primary">Items</MudRadio>
+                            <MudRadio T="string" Value="@Answer.Dependency" Size="Size.Small" Color="Color.Primary">From a dependency</MudRadio>
+                        </MudRadioGroup>
+                    </div>
+                }
+
+                @switch (_listMode)
+                {
+                    case Answer.Value:
+                        @if (HasRule)
+                        {
+                            @RuleBlock
+                        }
+                        @if (Layer.IsCommon && _items.Count == 0 && WholeStanding(fromAbove: false) is { Json: { } fallback } standingDefault)
+                        {
+                            @* Nothing written yet: the blueprint's default stands, read as the inputs table reads a list. *@
+                            <SourcedValue Text="@(Answer.Parse(fallback) is System.Text.Json.Nodes.JsonArray { Count: 0 } ? "no items" : null)" Source="@standingDefault.Source" />
+                            @if (Answer.Parse(fallback) is System.Text.Json.Nodes.JsonArray { Count: > 0 })
+                            {
+                                <div class="mt-1 mb-2">
+                                    <InputsTable Inputs="@([Input!])" Compact="true" Supplied="@StandingJson(fallback)" />
+                                </div>
+                            }
+                        }
+                        <ListAnswers ItemSchema="@itemSchema" Items="@_items" Targets="@AnswerTargets" MarkOf="@MarkOf"
+                                     UnsetLabelFor="@ItemUnsetLabel" StandingOf="@ItemMemberStanding" CanRemove="@CanRemove" ReadOnlyOf="@IsReadOnly"
+                                     OnChange="@Changed" />
+                        break;
+                    case Answer.Dependency:
+                        <AnswerField Answer="@_whole" Schema="@Side" Targets="@AnswerTargets" Label="@InputName" OnChange="@Changed" />
+                        break;
+                    default:
+                        @* Left to what the layer above gives. *@
+                        var standing = WholeStanding();
+                        <SourcedValue Text="@(standing.Json is null ? standing.Text ?? "nothing" : null)" Source="@standing.Source" />
+                        @if (standing.Json is { } items)
+                        {
+                            @* The list it reads, drawn as the inputs table draws one: an item a row, opened to its members. *@
+                            <div class="mt-2">
+                                <InputsTable Inputs="@([Input!])" Compact="true" Supplied="@StandingJson(items)" />
+                            </div>
+                        }
+                        break;
+                }
+            }
+            else if (Input is not null && EntrySchema is { } entrySchema)
+            {
+                <MapAnswers Entries="@_entries" ValueSchema="@entrySchema" Targets="@AnswerTargets" OnChange="@Changed"
+                            StandingOf="@(Layer.IsCommon || !Merges ? null : EntryStanding)" CanRemove="@CanRemoveEntry" />
+            }
+            else if (Input is not null)
+            {
+                <AnswerField Answer="@_whole" Schema="@Side" Targets="@AnswerTargets" UnsetLabel="@UnsetLabel"
+                             Standing="@WholeStanding()" Label="@InputName" OnChange="@Changed" />
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Clear, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        @if (Loaded && Version is not null && AnySupplied)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@ClearValue">Clear</MudButton>
+        }
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Busy || !Loaded || !CanSave)"
+                   OnClick="@SaveValue">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>
+    /// How this layer lies over the one above for this input. This is the layer's own rule: merged or overridden, and
+    /// what that means. For a merged list of objects, it then shows the member that its items are matched on.
+    /// </summary>
+    private RenderFragment RuleBlock =>
+        @<div class="spec-rule">
+            <MudRadioGroup T="string" Value="@_ruleMode" ValueChanged="@RuleModeChanged" Class="spec-rule-modes"
+                           aria-label="Over the layer above">
+                <MudRadio T="string" Value="@("Merge")" Size="Size.Small" Color="Color.Primary">Merge</MudRadio>
+                <MudRadio T="string" Value="@("Override")" Size="Size.Small" Color="Color.Primary">Override</MudRadio>
+            </MudRadioGroup>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                @(Merges
+                    ? ItemSchema is null ? "Entries laid over the map above; one left as it is reads from it."
+                      : IsListOfObjects ? "Items whose key matches one above are laid over it; the rest are appended."
+                      : "Values not in the list above are appended."
+                    : ItemSchema is null ? "Instead of the map above: only the entries written here."
+                      : "Instead of the list above: only the items written here.")
+            </MudText>
+            @if (Merges && IsListOfObjects)
+            {
+                <MudSelect T="string" @bind-Value="_ruleKey" Label="Matched on" Variant="Variant.Text"
+                           Margin="Margin.Dense" Dense="true" Class="spec-rule-key">
+                    @foreach (var (name, _) in ItemSchema!.Properties)
+                    {
+                        <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        </div>;
+}

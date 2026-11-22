@@ -1,0 +1,38 @@
+@inherits PolicyRuleFieldsBase<ComparisonRuleDraft>
+
+@* A comparison the fact supports — the ordering ones for a number only — and one value: chosen from a closed set, so a
+   rule cannot name a value the platform never supplies; typed otherwise. *@
+
+<BuilderFields>
+    <BuilderField Label="Comparison">
+        <MudSelect T="string" @bind-Value="Draft.Comparison" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                   aria-label="Comparison">
+            @foreach (var comparison in Supported)
+            {
+                <MudSelectItem T="string" Value="@comparison">@comparison</MudSelectItem>
+            }
+        </MudSelect>
+    </BuilderField>
+    <BuilderField Label="@($"Value{(Fact is null ? "" : $" ({Fact.ValueType})")}")">
+        @if (Allowed is { } allowed)
+        {
+            <MudSelect T="string" @bind-Value="Draft.Value" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                       HelperText="@SetHelp" aria-label="Value">
+                @foreach (var value in allowed)
+                {
+                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        else
+        {
+            <MudTextField T="string" @bind-Value="Draft.Value" Variant="Variant.Text" Margin="Margin.Dense"
+                          HelperText="@SetHelp" aria-label="Value" />
+        }
+    </BuilderField>
+</BuilderFields>
+
+@code {
+    private IReadOnlyList<string> Supported =>
+        Fact is null ? PolicyRuleDraft.Comparisons : [.. PolicyRuleDraft.Comparisons.Where(Fact.SupportedOperators.Contains)];
+}

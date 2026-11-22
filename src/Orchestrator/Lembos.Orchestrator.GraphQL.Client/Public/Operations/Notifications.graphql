@@ -1,0 +1,219 @@
+# The caller's inbox (ADR019): the notifications page's list, the bell's count, and marking what has been read.
+
+# One notification as the bell, the home page, the list and the details beside it show it.
+fragment NotificationFields on Notification {
+  id
+  topic
+  title
+  summary
+  raisedAt
+  readAt
+  settledAt
+  settlement
+  opens {
+    ...NotificationPageFields
+  }
+}
+
+fragment NotificationPageFields on NotificationPage {
+  type
+  id
+  name
+  slot
+  releaseId
+  version
+  workflowId
+}
+
+query ListNotifications($unread: Boolean, $open: Boolean, $topic: String, $skip: Int, $take: Int) {
+  notifications(unread: $unread, open: $open, topic: $topic, skip: $skip, take: $take) {
+    totalCount
+    items {
+      ...NotificationFields
+    }
+  }
+}
+
+query GetNotification($id: UUID!) {
+  notification(id: $id) {
+    ...NotificationFields
+  }
+}
+
+query GetUnreadNotificationCount {
+  unreadNotificationCount
+}
+
+mutation MarkNotificationsRead($ids: [UUID!]!) {
+  markNotificationsRead(input: { ids: $ids })
+}
+
+mutation MarkNotificationUnread($id: UUID!) {
+  markNotificationUnread(input: { id: $id })
+}
+
+mutation MarkAllNotificationsRead {
+  markAllNotificationsRead
+}
+
+# The Worker's side of delivering beyond the inbox: what one delivery says and where it goes, how sending it went — with
+# where it was posted, for a channel that edits its posts when the question is answered — and the code that connects a
+# destination.
+
+fragment NotificationDestinationFields on NotificationDestination {
+  id
+  channel
+  address {
+    ...DestinationAddressFields
+  }
+  topics
+  includeSubgroups
+  isPaused
+  connection
+  connectedAt
+  codeExpiresAt
+}
+
+fragment PersonalChannelFields on PersonalChannel {
+  channel
+  topics
+  isDefault
+  address {
+    ...DestinationAddressFields
+  }
+  connection
+  codeExpiresAt
+}
+
+# Where a destination sends, with a fragment per type of address: only a chat address has a name to show.
+fragment DestinationAddressFields on DestinationAddress {
+  type
+  ...AccountEmailAddressFields
+  ...EmailAddressFields
+  ...SlackMemberAddressFields
+  ...SlackChannelAddressFields
+  ...TeamsUserAddressFields
+  ...TeamsChannelAddressFields
+}
+
+fragment AccountEmailAddressFields on AccountEmailAddress {
+  address
+}
+
+fragment EmailAddressFields on EmailAddress {
+  email
+}
+
+fragment SlackMemberAddressFields on SlackMemberAddress {
+  memberId
+  name
+}
+
+fragment SlackChannelAddressFields on SlackChannelAddress {
+  channelId
+  name
+}
+
+fragment TeamsUserAddressFields on TeamsUserAddress {
+  objectId
+  name
+}
+
+fragment TeamsChannelAddressFields on TeamsChannelAddress {
+  channelId
+  name
+}
+
+fragment GroupNotificationSettingsFields on GroupNotificationSettings {
+  groupId
+  groupName
+  ancestors
+  canChange
+  destinations {
+    ...NotificationDestinationFields
+  }
+}
+
+fragment NotificationSettingsFields on NotificationSettings {
+  channels
+  personal {
+    ...PersonalChannelFields
+  }
+  groups {
+    ...GroupNotificationSettingsFields
+  }
+}
+
+query GetMyNotificationSettings {
+  myNotificationSettings {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation SetMyNotificationTopics($input: SetMyNotificationTopicsInput!) {
+  setMyNotificationTopics(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation SetMyNotificationAddress($input: SetMyNotificationAddressInput!) {
+  setMyNotificationAddress(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation ConnectMyNotificationChannel($input: ConnectMyNotificationChannelInput!) {
+  connectMyNotificationChannel(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation RequestMyNotificationCode($channel: String!) {
+  requestMyNotificationCode(input: { channel: $channel }) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation RemoveMyNotificationChannel($channel: String!) {
+  removeMyNotificationChannel(input: { channel: $channel }) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation AddGroupNotificationDestination($input: AddGroupNotificationDestinationInput!) {
+  addGroupNotificationDestination(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation UpdateGroupNotificationDestination($input: UpdateGroupNotificationDestinationInput!) {
+  updateGroupNotificationDestination(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation RemoveGroupNotificationDestination($id: UUID!) {
+  removeGroupNotificationDestination(input: { id: $id }) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation RequestNotificationDestinationCode($id: UUID!) {
+  requestNotificationDestinationCode(input: { id: $id }) {
+    ...NotificationSettingsFields
+  }
+}
+
+mutation ConnectNotificationDestination($input: ConnectNotificationDestinationInput!) {
+  connectNotificationDestination(input: $input) {
+    ...NotificationSettingsFields
+  }
+}
+
+# The mail relay — where it is, how it is reached, and its login — for one message the Notifier is about to send
+# (ADR019). Asked inside the activity that sends, so the login is never in a workflow's history.
+# The Slack app's bot token, for one post the Notifier is about to make (ADR019). Asked inside the activity that posts,
+# so it is never in a workflow's history.
+# A Bot Connector token for the Teams bot, with the bot's app id, its tenant and the Connector it posts through — what
+# every post names (ADR019). Minted for the hour Entra gives it; asked inside the activity that posts, so it is never in
+# a workflow's history.

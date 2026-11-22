@@ -1,0 +1,36 @@
+@*
+    A value to copy, as code with a copy button — the way the Portal shows a blueprint's values.
+
+    The button carries the value and the copying is done by Lembos.Identity.js, listening for any [data-copy]
+    click on the page, rather than through the circuit: the enrolment page an administrator is sent to is
+    rendered statically and has no circuit to call back into. It shows a tick only once the browser has
+    confirmed the copy, so a refused clipboard does not read as a success.
+*@
+
+<div class="copyable-code">
+    <div class="copyable-code-text">
+        @if (ChildContent is not null)
+        {
+            @ChildContent
+        }
+        else
+        {
+            @Value
+        }
+    </div>
+    <button type="button" class="copyable-code-copy" data-copy="@Value" aria-label="@($"Copy {Label}")" title="Copy">
+        <MudIcon Icon="@LembosIcons.Ui.Copy" Size="Size.Small" Class="copyable-code-idle" />
+        <MudIcon Icon="@LembosIcons.Ui.Check" Size="Size.Small" Color="Color.Success" Class="copyable-code-done" />
+    </button>
+</div>
+
+@code {
+    /// <summary>What the button copies.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+
+    /// <summary>What is shown, when it should read differently from what is copied — a key in groups, say.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>What the button copies, for a screen reader: "Copy the key".</summary>
+    [Parameter] public string Label { get; set; } = "the value";
+}

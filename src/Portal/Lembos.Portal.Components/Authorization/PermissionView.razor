@@ -1,0 +1,43 @@
+@*
+    Renders its content only when the signed-in principal holds a permission.
+
+    Keyed on a permission, never on a role. Roles in this platform are display containers whose permission
+    sets are editable at runtime (ADR006), so a UI keyed on "Maintainer" shows the wrong thing the moment a
+    role is re-scoped — and shows it confidently.
+
+    Hiding rather than disabling. A disabled control invites a click and explains nothing; an absent one is
+    simply not part of the screen. Where the absence would be confusing, pass Denied to say why.
+
+    Hiding is not enforcement, and is not pretending to be. The Orchestrator refuses the request regardless,
+    which is exactly what makes hiding safe to do here — this is about not offering a person an action that
+    will be refused, not about preventing them from attempting it.
+*@
+
+<AuthorizeView Context="auth">
+    <Authorized>
+        @if (auth.User.HasPermission(Permission))
+        {
+            @ChildContent
+        }
+        else
+        {
+            @Denied
+        }
+    </Authorized>
+    <NotAuthorized>
+        @Denied
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    /// <summary>
+    /// The permission required, from <c>PermissionNames</c> — the same constant the contract declares, so
+    /// the gate and the enforcement cannot name different things.
+    /// </summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Shown instead when the permission is absent. Usually nothing.</summary>
+    [Parameter] public RenderFragment? Denied { get; set; }
+}

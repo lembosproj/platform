@@ -1,0 +1,62 @@
+@*
+    What a webhook's workflow group and instance events are narrowed to (ADR020): environments picked from those the
+    group owns, and components or resources found by name among what it owns — with what its subgroups own while it
+    covers them, which is all the server accepts. Left empty, it hears of everything. Checks are never narrowed, and the line says so, or a
+    failing credential arriving at a webhook narrowed to one environment would read as the narrowing not working.
+*@
+
+<div class="webhook-narrowing">
+    <MudText Typo="Typo.subtitle2">Narrow to</MudText>
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-1">
+        Workflow groups and drift only in these environments, or only about these components and resources — a release
+        of several when it carries any of them. Left empty, everything @GroupName hears of. Checks are never narrowed.
+    </MudText>
+
+    @if (_error is { } error)
+    {
+        <RequestState Error="@error" OnRetry="@LoadAsync" />
+    }
+    else
+    {
+        <MudSelect T="Guid" Label="Environments" MultiSelection="true" SelectedValues="@EnvironmentIds"
+                   SelectedValuesChanged="@EnvironmentsPicked" ToStringFunc="@EnvironmentName"
+                   Placeholder="Every environment" Disabled="@(_owners is null)"
+                   Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                   Error="@Errors.Has(EnvironmentIdsField)" ErrorText="@Errors.First(EnvironmentIdsField)">
+            @foreach (var environment in EnvironmentOptions)
+            {
+                <MudSelectItem T="Guid" Value="@environment.Id">@environment.Name</MudSelectItem>
+            }
+        </MudSelect>
+
+        @if (Subjects.Count > 0)
+        {
+            <div class="webhook-subjects">
+                @foreach (var subject in Subjects)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" title="@SubjectLabel(subject)"
+                             OnClose="@(_ => UnpickAsync(subject))">
+                        @subject.Name
+                    </MudChip>
+                }
+            </div>
+        }
+
+        <div class="webhook-subject-add">
+            <MudSelect T="string" Label="Type" Value="@_subjectType" ValueChanged="@SubjectTypeChanged"
+                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Class="webhook-subject-type">
+                <MudSelectItem T="string" Value="@WebhookPick.Component">Component</MudSelectItem>
+                <MudSelectItem T="string" Value="@WebhookPick.Resource">Resource</MudSelectItem>
+            </MudSelect>
+            <div class="webhook-subject-search">
+                @if (_owners is { } owners)
+                {
+                    <CatalogTargetPicker @key="_pickerKey" Type="@SubjectEntityType" Label="Add a component or resource"
+                                         Value="@null" ValueChanged="@SubjectPicked" OwnerIds="@owners"
+                                         Picked="@PickedSubjectIds"
+                                         Error="@Errors.Has(SubjectIdsField)" ErrorText="@Errors.First(SubjectIdsField)" />
+                }
+            </div>
+        </div>
+    }
+</div>

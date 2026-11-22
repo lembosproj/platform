@@ -1,0 +1,120 @@
+query GetNotificationDelivery($id: UUID!) {
+  notificationDelivery(id: $id) {
+    id
+    to {
+      ...SendToFields
+    }
+    title
+    summary
+    linkPath
+    status
+    skipReason
+    sentBecause
+    label
+    severity
+    settlement
+    settlementSeverity
+    postedIn
+    postedAs
+  }
+}
+
+mutation RecordNotificationDelivery(
+  $id: UUID!
+  $outcome: String!
+  $reason: String
+  $postedIn: String
+  $postedAs: String
+) {
+  recordNotificationDelivery(
+    input: { id: $id, outcome: $outcome, reason: $reason, postedIn: $postedIn, postedAs: $postedAs }
+  )
+}
+
+mutation RecordNotificationDestinationCodePost($id: UUID!, $postedIn: String!, $postedAs: String!) {
+  recordNotificationDestinationCodePost(input: { id: $id, postedIn: $postedIn, postedAs: $postedAs })
+}
+
+mutation IssueNotificationDestinationCode($id: UUID!) {
+  issueNotificationDestinationCode(input: { id: $id }) {
+    destinationId
+    to {
+      ...SendToFields
+    }
+    groupName
+    code
+  }
+}
+
+# Where a message goes, as the Worker sends it: a fragment per type of address, named apart from the Portal's, which
+# share this assembly.
+fragment SendToFields on DestinationAddress {
+  type
+  ...SendToAccountEmail
+  ...SendToEmail
+  ...SendToSlackMember
+  ...SendToSlackChannel
+  ...SendToTeamsUser
+  ...SendToTeamsChannel
+}
+
+fragment SendToAccountEmail on AccountEmailAddress {
+  address
+}
+
+fragment SendToEmail on EmailAddress {
+  email
+}
+
+fragment SendToSlackMember on SlackMemberAddress {
+  memberId
+}
+
+fragment SendToSlackChannel on SlackChannelAddress {
+  channelId
+}
+
+fragment SendToTeamsUser on TeamsUserAddress {
+  objectId
+}
+
+fragment SendToTeamsChannel on TeamsChannelAddress {
+  channelId
+}
+
+# The Settings tab: where the reader's own notifications go, and their groups'.
+
+mutation IssueMailRelay {
+  issueMailRelay(input: { reason: "Mail" }) {
+    credentialId
+    url
+    security
+    username
+    password
+  }
+}
+
+mutation IssueSlackToken {
+  issueChatCredential(input: { channel: "Slack", reason: "Slack notification" }) {
+    credentialId
+    credentialName
+    ...TokenAccessFields
+  }
+}
+
+mutation IssueTeamsToken {
+  issueChatCredential(input: { channel: "Teams", reason: "Teams notification" }) {
+    credentialId
+    credentialName
+    ...TeamsBotAccessFields
+  }
+}
+
+# A Teams bot's Bot Connector token, and what every post it makes names.
+fragment TeamsBotAccessFields on TeamsBotAccess {
+  token
+  expiresAt
+  connectorUrl
+  appId
+  tenantId
+}

@@ -1,0 +1,46 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Moving a component through its lifecycle.
+
+    Its own command because it is its own decision, and a consequential one: governance policies are scoped
+    by lifecycle, so promoting something to production is the act that brings a different set of guardrails
+    to bear on every deployment of it afterwards. A field buried in an edit form would let that happen as a
+    side effect of fixing a typo in a description.
+*@
+
+<EntityFormDialog ConfirmLabel="Change lifecycle" SuccessMessage="Lifecycle changed." OnSubmit="@Submit"
+                  Description="Governance policies are scoped by lifecycle. Changing it changes which rules apply to this component from now on.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(LifecycleField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(LifecycleField) ?? errors.First(GeneralField))">
+            @foreach (var stage in LifecycleStages.All)
+            {
+                <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string LifecycleField = "Lifecycle";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentLifecycle { get; set; }
+
+    private string _lifecycle = LifecycleStages.Experimental;
+
+    protected override void OnInitialized() => _lifecycle = CurrentLifecycle ?? LifecycleStages.Experimental;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeComponentLifecycle.ExecuteAsync(
+            new ChangeComponentLifecycleInput { Id = Id, Lifecycle = _lifecycle });
+
+        return MutationOutcome.From(result);
+    }
+}

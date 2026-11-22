@@ -1,0 +1,241 @@
+@*
+    One input built in a sheet of its own: what it is on one line — its name, its type and whether it is required, as each
+    property's card says its own — then what it is for, what its type asks and what the blueprint narrows it to, each a
+    labelled field, then its value as the type has it. A value the module takes whole says who provides it, what the
+    blueprint answers and the module's default. An object that names its properties is answered whole or a property at
+    a time, each property a card of its own — closed until opened, nested ones inside theirs, with the row that adds one
+    at the foot — and a list of objects names, in cards, what each item carries. Changing a type redraws what follows.
+
+    Bound whole or member by member, never both — the server refuses the mix — so an object with properties is one or
+    the other, chosen above its cards.
+
+    Where the level's tool declares the input (Declared), what it declares reads as the tool's, not as fields: its name,
+    whether it is required, its default, and its type and properties where it declares a type. An import takes them
+    from the tool again, so a change here would last until the next one (ADR018). Who provides each place, what the
+    blueprint answers and the description stay the version's.
+*@
+
+<div class="builder">
+@if (DeclaredNote is { Length: > 0 } note)
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">@note</MudText>
+}
+
+<div class="builder-title">
+    <div class="builder-title-name">
+        @if (ToolsName)
+        {
+            <code class="builder-tools">@Draft.Name</code>
+        }
+        else
+        {
+            <MudTextField @bind-Value="Draft.Name" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                          AutoFocus="@(Draft.OpenedAs is null)" Placeholder="name" Class="contract-code-field" aria-label="Name" />
+        }
+    </div>
+    <TypeKindSelect Type="@Draft.Type" Kinds="@Kinds" ReadOnly="@ToolsType" Changed="@Refresh" Label="@($"The type of {NameOrIt}")" />
+    @if (!ToolsType && Draft.Type.CanBeNullable)
+    {
+        <ToggleChip Value="@Draft.Type.Nullable" ValueChanged="@NullableCallback(Draft.Type)" OnText="nullable" OffText="not null"
+                    OnColor="Color.Secondary" Label="@($"Whether null is a value of {NameOrIt}")" />
+    }
+    <ToggleChip Value="@Draft.Required" ValueChanged="@RequiredChanged" OnText="required" OffText="optional" OnColor="Color.Error"
+                ReadOnly="@ToolsName" ReadOnlyTitle="Declared by the tool" Label="@($"Whether {NameOrIt} is required")" />
+</div>
+
+<BuilderFields>
+    <BuilderField Label="Description" Wide="true">
+        <MudTextField @bind-Value="Draft.Description" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Lines="1" Sizing="InputSizing.Auto"
+                      MaxLines="4" Placeholder="what it is for" aria-label="Description" />
+    </BuilderField>
+</BuilderFields>
+
+@if (!ToolsType)
+{
+    <TypeBuilder Type="@Draft.Type" Kinds="@Kinds" Changed="@Refresh" />
+}
+
+@* The blueprint's, whoever owns the type: what a spec may send, narrowed beyond what the tool takes (ADR014). *@
+@if (!Draft.SpreadsDefault)
+{
+    <LimitFields Limits="@Draft.LimitsAt(string.Empty)" Kind="@Draft.Type.Type" Values="@Draft.Type.Values"
+                 Unique="@Draft.Type.Unique" Name="@NameOrIt" Changed="@Notify" />
+}
+@if (Draft.Type is { Type: SchemaTypeDraft.List, Items: { Type: not SchemaTypeDraft.Object } items })
+{
+    <LimitFields Limits="@Draft.LimitsAt("[]")" Kind="@items.Type" Values="@items.Values" Name="@($"each item of {NameOrIt}")"
+                 Heading="Each item" Changed="@Notify" />
+}
+
+<MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Value</MudText>
+
+@if (Draft.SpreadsDefault)
+{
+    <MudRadioGroup T="bool" Value="@_whole" ValueChanged="@WholeChanged" Class="builder-radios" aria-label="How it is answered">
+        <MudRadio T="bool" Value="false" Size="Size.Small" Color="Color.Primary">Per property</MudRadio>
+        <MudRadio T="bool" Value="true" Size="Size.Small" Color="Color.Primary">Whole</MudRadio>
+    </MudRadioGroup>
+}
+
+@if (!Draft.SpreadsDefault || _whole)
+{
+    <AnswerPlace Binding="@Draft.Whole" BlueprintType="@BlueprintType" Vocabulary="@Vocabulary"
+                 TypeSchema="@Draft.Type.ToSchema()" Name="@NameOrIt" Changed="@Refresh" />
+    @if (!Draft.SpreadsDefault)
+    {
+        <BuilderFields>
+            <BuilderField Label="Module default" Wide="true">
+                @if (ToolsName)
+                {
+                    <SchemaValue Json="@Draft.DeclaredDefault" Absent="none" />
+                }
+                else
+                {
+                    <SchemaValueEditor TypeSchema="@Draft.Type.ToSchema()" @bind-Value="Draft.DeclaredDefault" @bind-Value:after="Notify" Placeholder="the module's" />
+                }
+            </BuilderField>
+        </BuilderFields>
+    }
+}
+else
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Each property says who provides it, in its card below.</MudText>
+}
+
+@if (Draft.Tree() is { Count: > 0 } tree)
+{
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@(Draft.Type.Type == SchemaTypeDraft.Object ? "Properties" : "Each item")</MudText>
+    @Cards(tree, -1)
+}
+
+@if (Undescribed.ToList() is { Count: > 0 } undescribed)
+{
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Not described by the type</MudText>
+    <div class="builder-cards">
+        @foreach (var (path, answer) in undescribed)
+        {
+            <BuilderCard @key="@($"undescribed:{path}")" Collapsible="false" Title="@path">
+                <Head>
+                    <code class="builder-card-path">@path</code>
+                </Head>
+                <Actions>
+                    <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" aria-label="@($"Stop answering {path}")"
+                                   OnClick="@ForgetCallback(path)" />
+                </Actions>
+                <ChildContent>
+                    <AnswerPlace Binding="@answer" BlueprintType="@BlueprintType" Vocabulary="@Vocabulary" Name="@path"
+                                 ProviderDisabled="@Draft.BindsWhole" DisabledReason="@MemberDisabledReason(path)" Changed="@Refresh" />
+                </ChildContent>
+            </BuilderCard>
+        }
+    </div>
+}
+
+@if (Draft.Problem() is { } problem)
+{
+    <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block mt-3">@problem</MudText>
+}
+</div>
+
+@code {
+    /// <summary>
+    /// The cards directly inside the card at <paramref name="parent"/>, or the sheet's top-level cards when it is -1,
+    /// then the row that adds a card. Each card is a property. Its head shows the name, a line on what limits it, its
+    /// type, and whether it is required. An open card shows what its type asks for, its limits, who provides it, its
+    /// default, and the cards inside it.
+    /// </summary>
+    private RenderFragment Cards(IReadOnlyList<TypeRow> tree, int parent) =>
+        @<div class="builder-cards">
+            @foreach (var at in PropertyCards.ChildrenOf(tree, parent))
+            {
+                var row = tree[at];
+
+                @if (row.Property is { } property)
+                {
+                    <BuilderCard @key="property.Key" Open="@_cards.IsOpen(property)" OnToggle="@ToggleCallback(row)"
+                                 Title="@(property.Name.Length > 0 ? property.Name : "the new property")" Summary="@Summary(row)">
+                        <Head>
+                            @if (ToolsType)
+                            {
+                                <code class="builder-tools">@property.Name</code>
+                            }
+                            else
+                            {
+                                <MudTextField T="string" Value="@property.Name" ValueChanged="@NameChanged(row)" Variant="Variant.Text"
+                                              Margin="Margin.Dense" Immediate="true" Placeholder="property" Class="contract-code-field"
+                                              AutoFocus="@(property.Name.Length == 0)" aria-label="Property name" />
+                            }
+                        </Head>
+                        <Badges>
+                            <TypeKindSelect Type="@property.Type" Kinds="@Kinds" ReadOnly="@ToolsType" Changed="@Refreshed"
+                                            Label="@($"The type of {property.Name}")" />
+                            @if (!ToolsType && property.Type.CanBeNullable)
+                            {
+                                <ToggleChip Value="@property.Type.Nullable" ValueChanged="@NullableCallback(property.Type)" OnText="nullable"
+                                            OffText="not null" OnColor="Color.Secondary" Label="@($"Whether null is a value of {property.Name}")" />
+                            }
+                            <ToggleChip Value="@property.Required" ValueChanged="@RequiredCallback(property)" OnText="required"
+                                        OffText="optional" OnColor="Color.Error" ReadOnly="@ToolsType" ReadOnlyTitle="Declared by the tool"
+                                        Label="@($"Whether {property.Name} is required")" />
+                        </Badges>
+                        <Actions>
+                            @if (!ToolsType)
+                            {
+                                <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" aria-label="@($"Remove the property {property.Name}")"
+                                               OnClick="@RemoveCallback(row)" />
+                            }
+                        </Actions>
+                        <ChildContent>
+                            @if (!ToolsType)
+                            {
+                                <TypeBuilder Type="@property.Type" Kinds="@Kinds" Changed="@Refreshed" />
+                            }
+                            <LimitFields Limits="@Draft.LimitsAt(row.Path)" Kind="@property.Type.Type" Values="@property.Type.Values"
+                                         Unique="@property.Type.Unique" Name="@property.Name" Changed="@Changed" />
+                            @if (!_whole && Bindable(row))
+                            {
+                                <AnswerPlace Binding="@Draft.MemberAt(row.Path)" BlueprintType="@BlueprintType" Vocabulary="@Vocabulary"
+                                             TypeSchema="@property.Type.ToSchema()" Name="@property.Name"
+                                             ShowProvider="@(!UnderBoundMember(row.Path))" DisabledReason="@MemberDisabledReason(row.Path)"
+                                             Changed="@Refreshed" />
+                            }
+                            @* The module's default is the object's, spread over its members, whoever answers it. *@
+                            @if (DefaultsHere(row))
+                            {
+                                <BuilderFields>
+                                    <BuilderField Label="Module default" Wide="true">
+                                        @if (ToolsName)
+                                        {
+                                            <SchemaValue Json="@Draft.DefaultAt(row.Path)" Absent="none" />
+                                        }
+                                        else
+                                        {
+                                            <SchemaValueEditor TypeSchema="@property.Type.ToSchema()" Value="@Draft.DefaultAt(row.Path)"
+                                                               ValueChanged="@DefaultChanged(row.Path)" Placeholder="the module's"
+                                                               Label="@($"Default for {property.Name}")" />
+                                        }
+                                    </BuilderField>
+                                </BuilderFields>
+                            }
+                            @if (PropertyCards.ChildrenOf(tree, at).Count > 0)
+                            {
+                                @Cards(tree, at)
+                            }
+                        </ChildContent>
+                    </BuilderCard>
+                }
+                else if (!ToolsType)
+                {
+                    @* At the object's foot, as its own last word: what else it takes, beside adding a property. *@
+                    <div class="d-flex align-center flex-wrap" style="gap:.75rem" @key="@($"add:{row.Path}")">
+                        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" OnClick="@AddCallback(row)">
+                            @row.AddLabel
+                        </MudButton>
+                        <ToggleChip Value="@row.Owner.OpenKeys" ValueChanged="@OpenKeysCallback(row.Owner)" OnText="takes other keys"
+                                    OffText="no other keys" OnColor="Color.Success"
+                                    Label="Whether it takes keys beyond its properties" />
+                    </div>
+                }
+            }
+        </div>;
+}

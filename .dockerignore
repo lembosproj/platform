@@ -1,0 +1,26 @@
+# The build context for every image is the repository root, because each service's project references
+# siblings under src/ — the GraphQL client among them, generated at build time from the schemas in its own folders.
+# Everything a publish does not read stays out, so an edit to a test or a doc does not invalidate four builds.
+**/bin/
+**/obj/
+**/node_modules/
+**/*.user
+**/.vs/
+**/.vscode/
+**/.idea/
+**/TestResults/
+
+.git/
+contracts/
+.github/
+.claude/
+.lembos/
+docs/
+leps/
+scripts/
+tests/
+
+**/Dockerfile
+.dockerignore
+*.md
+!src/**/*.md

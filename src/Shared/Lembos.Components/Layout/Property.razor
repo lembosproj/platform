@@ -1,0 +1,50 @@
+@*
+    One term and its value.
+
+    Two ways to be absent, and they are not the same. A missing string is something this component can see,
+    so HideWhenEmpty handles it. Content that renders nothing is not — a RenderFragment is opaque until it is
+    rendered — so a row built from ChildContent has to be conditioned by the caller, with an @if around it.
+    The alternative was a flag that looked like it covered both and silently covered one, which is how a
+    detail page ends up listing "Links" over an empty cell.
+*@
+
+@if (!HideWhenEmpty || HasValue)
+{
+    @* A <div> around the pair is valid in a <dl>, and it is what lets the list lay a pair out as one tile. In
+       the columned layout it is display: contents and the pair sits on the list's own grid. *@
+    <div class="property">
+        <dt>@Name</dt>
+        <dd>
+            @if (ChildContent is not null)
+            {
+                @ChildContent
+            }
+            else if (HasValue)
+            {
+                <MudText Typo="Typo.body2">@Value</MudText>
+            }
+            else
+            {
+                @* Em dash rather than blank: "there is none" and "this failed to render" must not look alike. *@
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+            }
+        </dd>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>The value, when it is a plain string. Ignored if <see cref="ChildContent"/> is supplied.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// Drops the row when <see cref="Value"/> is absent. Leave it false for a fact whose absence is worth stating. It
+    /// has no effect on a row built from <see cref="ChildContent"/> (see the note above).
+    /// </summary>
+    [Parameter] public bool HideWhenEmpty { get; set; }
+
+    private bool HasValue => !string.IsNullOrWhiteSpace(Value);
+}

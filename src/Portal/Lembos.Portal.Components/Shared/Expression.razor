@@ -1,0 +1,22 @@
+@*
+    An expression an author wrote — a reference, a template, a mapping — set apart the way inline code is in a
+    document: a tinted pill in the accent of code, so it reads as something written in the vocabulary rather than
+    as prose around it.
+
+    A name is one long word to a browser, which breaks it wherever the cell ends — component.qualifiedN / ame. A
+    break opportunity after every dot wraps it between segments instead.
+*@
+
+<code class="@(Muted ? "expression expression-muted" : "expression")">@foreach (var segment in Segments){@segment<wbr />}</code>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Shows the expression muted, as inline code reads in a document. Use it where the expression says where a value
+    /// comes from and is not the thing read, such as a layer's source line or a version's value that is not known yet.
+    /// </summary>
+    [Parameter] public bool Muted { get; set; }
+
+    private IEnumerable<string> Segments => System.Text.RegularExpressions.Regex.Split(Text, @"(?<=\.)");
+}

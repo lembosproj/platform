@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@layout MainLayout
+
+@*
+    Outlined and flat, like every panel in the Portal, so the first screen anybody sees looks like the product
+    behind it. The mark heads the panel — the frame StatusPage gives the not-found, access-denied and error pages
+    too, so the sign-in screens and those read as one set.
+*@
+<MudContainer MaxWidth="MaxWidth.Small" Class="d-flex align-center" Style="min-height: 100vh;">
+    <div class="d-flex flex-column mud-width-full">
+        <MudPaper Outlined="true" Elevation="0" Class="pa-8" Width="100%" MaxWidth="500px">
+            <div class="d-flex justify-center mb-2">
+                <LembosLogo Style="width:72px; height:72px;" />
+            </div>
+            @Body
+        </MudPaper>
+    </div>
+</MudContainer>

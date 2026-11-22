@@ -1,0 +1,60 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating a role: one command, so one form.
+
+    The permission set is part of creation rather than a step afterwards, because a role with no permissions
+    is a role that grants nothing — created, assignable, and silently useless. Everything createRole takes is
+    set here; editing the same facts later is separate contracts and so separate actions.
+
+    It starts with every read a person may hold. A missing read does not refuse, it answers null (ADR009), so
+    a role made without them renders the Portal as a catalogue with gaps for whoever holds it — the component
+    is there and its owner, system and environments are not. Reads are platform-wide by decision (ADR006);
+    what a role is for is the writes, which start unticked. Taking a read away stays one click.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Role created." OnSubmit="@Submit"
+                  Description="A role is a named permission set. Nothing about the platform's behaviour is keyed on its name — only on what it grants. Every read is ticked to begin with, so whoever holds the role sees the catalogue whole; untick what they should not see.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true"
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="2"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this role is for. Who should hold it, and why." />
+
+        <PermissionEditor Values="@_permissions" ValuesChanged="@(values => _permissions = values)"
+                          Error="@errors.Has(PermissionsField)"
+                          ErrorText="@errors.First(PermissionsField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string DescriptionField = "Description";
+    private const string PermissionsField = "Permissions";
+
+    private string _name = string.Empty;
+    private string? _description;
+
+    private IReadOnlyList<string> _permissions =
+    [
+        .. Permission.GetPublic()
+            .Where(permission => permission.Action == "read")
+            .Select(permission => permission.ToString())
+    ];
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateRole.ExecuteAsync(new CreateRoleInput
+        {
+            Name = _name,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Permissions = [.. _permissions]
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

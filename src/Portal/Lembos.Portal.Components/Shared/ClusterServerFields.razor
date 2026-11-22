@@ -1,0 +1,34 @@
+@*
+    A Kubernetes API server and the CA that signed its certificate, when no public one did — where a credential was
+    issued, or where a cluster is reached.
+*@
+
+<MudTextField T="string" Value="@ServerUrl" ValueChanged="@ServerUrlChanged" Label="Server URL"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="@Required" Placeholder="https://k8s.acme.com:6443"
+              Disabled="@ServerDisabled"
+              Error="@ServerError" ErrorText="@ServerErrorText" HelperText="@ServerHelp" />
+<MudTextField T="string" Value="@CertificateAuthority" ValueChanged="@CertificateAuthorityChanged"
+              Label="Certificate authority" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
+              Error="@AuthorityError" ErrorText="@AuthorityErrorText" HelperText="@AuthorityHelp" />
+
+@code {
+    [Parameter] public string? ServerUrl { get; set; }
+    [Parameter] public EventCallback<string?> ServerUrlChanged { get; set; }
+    [Parameter] public string? CertificateAuthority { get; set; }
+    [Parameter] public EventCallback<string?> CertificateAuthorityChanged { get; set; }
+
+    /// <summary>
+    /// Whether the server must be given. A credential must give it. A target may take it from its kubeconfig.
+    /// </summary>
+    [Parameter] public bool Required { get; set; }
+
+    /// <summary>Whether the server is shown read-only, for a target whose place cannot change now.</summary>
+    [Parameter] public bool ServerDisabled { get; set; }
+
+    [Parameter] public string? ServerHelp { get; set; }
+    [Parameter] public string? AuthorityHelp { get; set; }
+    [Parameter] public bool ServerError { get; set; }
+    [Parameter] public string? ServerErrorText { get; set; }
+    [Parameter] public bool AuthorityError { get; set; }
+    [Parameter] public string? AuthorityErrorText { get; set; }
+}

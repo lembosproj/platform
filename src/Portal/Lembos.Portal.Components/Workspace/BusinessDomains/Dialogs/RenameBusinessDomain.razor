@@ -1,0 +1,34 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@* One field, one command. Renaming is its own contract because a qualified name is an identity other things
+   refer to, and changing it is a different act from editing what the domain says about itself. *@
+
+<EntityFormDialog ConfirmLabel="Rename" SuccessMessage="Business domain renamed." OnSubmit="@Submit"
+                  Description="Other screens refer to this domain by name. Renaming it changes what they show, not what they point at.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)" AutoFocus="true"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>The current name, so the field opens on it rather than empty.</summary>
+    [Parameter] public string? CurrentName { get; set; }
+
+    private string _name = string.Empty;
+
+    protected override void OnInitialized() => _name = CurrentName ?? string.Empty;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.RenameBusinessDomain.ExecuteAsync(
+            new RenameBusinessDomainInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
+
+        return MutationOutcome.From(result);
+    }
+}

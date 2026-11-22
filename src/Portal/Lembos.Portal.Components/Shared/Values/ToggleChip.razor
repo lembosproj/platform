@@ -1,0 +1,36 @@
+@*
+    A yes-or-no of a builder card's head said as a word — "required" or "optional", "sensitive" — that a click turns
+    over. Read only, the tool's where it declares it, it is the word alone.
+*@
+
+@if (ReadOnly)
+{
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(Value ? OnColor : Color.Default)" Class="ma-0"
+             title="@ReadOnlyTitle">@(Value ? OnText : OffText)</MudChip>
+}
+else
+{
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@(Value ? OnColor : Color.Default)"
+             Class="ma-0" OnClick="@Flip" aria-pressed="@(Value ? "true" : "false")" aria-label="@Label">@(Value ? OnText : OffText)</MudChip>
+}
+
+@code {
+    [Parameter] public bool Value { get; set; }
+
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+
+    [Parameter, EditorRequired] public string OnText { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string OffText { get; set; } = string.Empty;
+
+    [Parameter] public Color OnColor { get; set; } = Color.Primary;
+
+    /// <summary>What a click changes, for people who use a screen reader.</summary>
+    [Parameter] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public bool ReadOnly { get; set; }
+
+    [Parameter] public string? ReadOnlyTitle { get; set; }
+
+    private Task Flip() => ValueChanged.InvokeAsync(!Value);
+}

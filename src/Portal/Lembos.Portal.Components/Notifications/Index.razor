@@ -1,0 +1,217 @@
+@page "/notifications"
+@attribute [Authorize]
+@inherits LembosPageBase
+
+@*
+    The person's inbox (ADR019): what waits on their decision, and what failed in what they answer for — theirs alone.
+
+    The main channel, as a detail page is laid out: the list as one tab, and where each topic reaches them as the
+    other. Each row opens where its decision or its fix is made, and opening it marks it read. What an answer elsewhere
+    settled says how it ended rather than disappearing, because somebody away for a day should still learn that their
+    approval was given by someone else.
+
+    All by default rather than unread: a row opened and read would vanish from an unread list under the reader's hand.
+    Unread rows are the ones in bold.
+*@
+
+<PageTitle>Notifications · Lembos</PageTitle>
+
+<PageHeader Title="Notifications" Description="What waits on your decision, and what failed in what you answer for."
+            Icon="@LembosIcons.Ui.Notifications" IconColor="Color.Primary" />
+
+<MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex" ActivePanelIndexChanged="@OnTabChanged"
+         TabPanelsClass="pt-2" TabHeaderClass="mud-theme-transparent">
+    <MudTabPanel Text="@Counts.Labelled("Notifications", Inbox.Unread ?? 0)" ToolTip="@UnreadTip"
+                 Icon="@LembosIcons.Ui.Notifications" IconColor="Color.Primary">
+        @*
+            The versions' shape: every notification as a row, and — once one is picked — the list narrowed down the side
+            with the notification open beside it, saying what happened, how it stands and who it reaches, and leading
+            on to where it is answered. Opening one marks it read. The open one is in the address, so the bell and the
+            home page can link to it.
+        *@
+        <div class="@($"inbox page-fill {(OpenId is null ? "inbox-table" : "inbox-split")}")">
+            <div class="inbox-list">
+                <div class="inbox-head">
+                    <MudText Typo="Typo.subtitle2">@ListTitle</MudText>
+                    @if (!Busy)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Total</MudText>
+                    }
+                    <MudSpacer />
+                    @if (Inbox.Unread is > 0)
+                    {
+                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                   StartIcon="@LembosIcons.Ui.MarkRead" OnClick="@MarkAllReadAsync" Disabled="@_marking">
+                            Mark all read
+                        </MudButton>
+                    }
+                </div>
+                <div class="inbox-toolbar">
+                    <FilterMenu Label="Show" Value="@Show" ValueChanged="@OnShowChanged" Options="@ShowOptions" AnyText="All" />
+                    <FilterMenu Label="Topic" Value="@Topic" ValueChanged="@OnTopicChanged"
+                                Options="@NotificationTopics.Options" AnyText="Any" />
+                </div>
+
+                <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                              IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                              EmptyIcon="@LembosIcons.Ui.Notifications">
+                    <EmptyActions>
+                        @if (IsFiltered)
+                        {
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">Show everything</MudButton>
+                        }
+                    </EmptyActions>
+                    <ChildContent>
+                        @if (OpenId is null)
+                        {
+                            <div class="inbox-columns" aria-hidden="true">
+                                <span>Notification</span>
+                                <span>About</span>
+                                <span>When</span>
+                                <span>Status</span>
+                            </div>
+                        }
+                        <div class="inbox-rows" role="list" aria-label="Notifications">
+                            @foreach (var item in Items)
+                            {
+                                var open = item.Id == OpenId;
+                                var (icon, tone) = NotificationTopics.Mark(item.Topic);
+
+                                <div class="@RowClass(item, open)" role="listitem" @key="item.Id">
+                                    <a class="inbox-row-main" href="@DetailsHref(item.Id)" aria-current="@(open ? "true" : null)">
+                                        <span class="inbox-row-what">
+                                            <MudIcon Icon="@icon" Color="@tone" Size="Size.Small" title="@TopicText(item.Topic)" />
+                                            <span class="inbox-row-description">
+                                                <span class="inbox-row-title">@item.Title</span>
+                                                <span class="inbox-row-summary">@(item.Settlement ?? item.Summary)</span>
+                                            </span>
+                                        </span>
+                                        @if (OpenId is null)
+                                        {
+                                            <span class="inbox-row-about">@item.Opens.Name</span>
+                                            <span class="inbox-row-when"><Timestamp Value="@item.RaisedAt" /></span>
+                                            <span class="inbox-row-status">@Status(item)</span>
+                                        }
+                                    </a>
+                                </div>
+                            }
+                        </div>
+
+                        <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                    </ChildContent>
+                </RequestState>
+            </div>
+
+            @if (OpenId is not null)
+            {
+                <div class="inbox-detail">
+                    <div class="inbox-close">
+                        <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" aria-label="Back to the list"
+                                       title="Back to the list" OnClick="@CloseDetails" />
+                    </div>
+                    @if (_openLoading)
+                    {
+                        <div class="d-flex justify-center pa-8"><MudProgressCircular Indeterminate="true" /></div>
+                    }
+                    else if (Opened is not { } opened)
+                    {
+                        <EmptyState Icon="@LembosIcons.Ui.Notifications" Title="Not found"
+                                    Description="This notification is not in your inbox. The link may be someone else's, or old." />
+                    }
+                    else
+                    {
+                        var (_, tone) = NotificationTopics.Mark(opened.Topic);
+                        var href = NotificationLinks.HrefFor(
+                            opened.Opens.Type, opened.Opens.Id, opened.Opens.Slot, opened.Opens.ReleaseId, opened.Opens.Version,
+                            opened.Opens.WorkflowId);
+
+                        <div class="inbox-detail-body">
+                            @* A version's shape: what it is and how it stands at one end, what to do with it at the other. *@
+                            <VersionHead Tag="@opened.Title">
+                                <Chips>
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@tone">
+                                        @TopicText(opened.Topic)
+                                    </MudChip>
+                                    @Status(opened)
+                                </Chips>
+                                <Actions>
+                                    @if (href is not null)
+                                    {
+                                        <MudButton Href="@href" Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
+                                                   StartIcon="@LembosIcons.Ui.ArrowForward">
+                                            @OpenLabel(opened)
+                                        </MudButton>
+                                    }
+                                    @if (opened.ReadAt is not null)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@LembosIcons.Ui.MarkUnread"
+                                                   OnClick="@(() => MarkUnreadAsync(opened))" Disabled="@_marking">
+                                            Mark unread
+                                        </MudButton>
+                                    }
+                                </Actions>
+                            </VersionHead>
+
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                <Timestamp Value="@opened.RaisedAt" />
+                            </MudText>
+
+                            <MudText Typo="Typo.body1">@opened.Summary</MudText>
+
+                            @if (opened.Settlement is { } settlement)
+                            {
+                                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                                    Answered: @settlement
+                                    @if (opened.SettledAt is { } settledAt)
+                                    {
+                                        <span> · <Timestamp Value="@settledAt" /></span>
+                                    }
+                                </MudAlert>
+                            }
+                            else if (NotificationTopics.AsksForADecision(opened.Topic))
+                            {
+                                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                                    Still waiting on a decision.
+                                </MudAlert>
+                            }
+
+                            <dl class="inbox-facts">
+                                <dt>About</dt>
+                                <dd>@(opened.Opens.Name ?? "—")</dd>
+                                <dt>Why you</dt>
+                                <dd>@NotificationTopics.Reaches(opened.Topic)</dd>
+                            </dl>
+
+                            @if (href is null)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">What it is about has no page of its own.</MudText>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Settings" Icon="@LembosIcons.Ui.Settings" IconColor="Color.Default">
+        <NotificationSettingsTab />
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    /// <summary>A row's status: how it ended once answered, unread, or read.</summary>
+    private static RenderFragment Status(INotificationFields item) => @<text>
+        @if (item.Settlement is { } settlement)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@settlement</MudChip>
+        }
+        else if (item.ReadAt is null)
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">Unread</MudChip>
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Read</MudText>
+        }
+    </text>;
+}

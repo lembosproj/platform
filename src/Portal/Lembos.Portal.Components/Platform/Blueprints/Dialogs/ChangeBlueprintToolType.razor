@@ -1,0 +1,49 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Changing the tool this blueprint is expected to be applied with.
+
+    Advisory, and the dialog says so. Every level records its own tool, and the build pinned, when it is made at
+    publish, so this changes what the catalogue can be filtered by — not how anything already published is
+    applied. A reader who expects it to re-point published versions would be describing a rewrite of frozen
+    content, which is the one thing a version guarantees cannot happen.
+*@
+
+<EntityFormDialog ConfirmLabel="Change tool" SuccessMessage="Tool changed." OnSubmit="@Submit"
+                  Description="What new versions are expected to use. Versions already published keep the tool they pinned.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(ToolField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(ToolField) ?? errors.First(GeneralField))">
+            @foreach (var tool in Tools.All)
+            {
+                <MudSelectItem T="string" Value="@tool">
+                    <BrandIcon Brand="@ProviderBrands.Of(tool)" Fallback="@LembosIcons.Tool" Label="@tool" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ToolField = "Tool";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentTool { get; set; }
+
+    private string _tool = Tools.Terraform;
+
+    protected override void OnInitialized() =>
+        _tool = CurrentTool ?? Tools.Terraform;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeBlueprintToolType.ExecuteAsync(
+            new ChangeBlueprintToolTypeInput { Id = Id, ToolType = _tool });
+
+        return MutationOutcome.From(result);
+    }
+}

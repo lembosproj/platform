@@ -1,0 +1,20 @@
+@*
+    What a wait looks like — a spinner, a loading outline — drawn only once the wait has lasted a moment. Most reads come
+    back sooner, and a wait drawn for a twentieth of a second and swapped for the content reads as a flash: a tab
+    blinking a spinner, a dialog's height jumping.
+
+    Until then it marks the wait (aria-busy), which is how a dialog over a sheet knows to hold itself back until its
+    content is there (Lembos.Components.Sheets.js). One inside another is drawn with the outer one, so two waits never
+    add up.
+*@
+
+@if (_shown)
+{
+    <CascadingValue Value="this" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
+}
+else
+{
+    <div aria-busy="true"></div>
+}

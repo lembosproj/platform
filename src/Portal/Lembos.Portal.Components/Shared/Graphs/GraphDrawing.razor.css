@@ -1,0 +1,161 @@
+/*
+    The graph scrolls sideways inside its frame. `graph-canvas` is a class on FlowCanvas's own root, which this file's
+    scope never reaches, so the frame reaches it with ::deep. The lines are measured against the root's scroll position,
+    so they stay on their boxes when it scrolls.
+*/
+.graph-frame {
+    min-width: 0;
+}
+
+/* Room on either side for a gate or circle that stands half outside its box. */
+.graph-frame ::deep .graph-canvas {
+    overflow-x: auto;
+    padding: .75rem 1.25rem 1rem;
+}
+
+/*
+    Its scrollbar thinner than the page's thin one: a hairline under the drawing, there only when the graph is wider than
+    its frame, and drawn only while the pointer is over the graph or it has the focus, as a system's overlay scrollbar
+    hides. WebKit's own rules draw it, and they count only where the standard properties are left alone, so those go
+    back to their defaults here; a browser without them keeps the page's thin bar.
+*/
+@supports selector(::-webkit-scrollbar) {
+    .graph-frame ::deep .graph-canvas {
+        scrollbar-width: auto;
+        scrollbar-color: auto;
+    }
+
+    .graph-frame ::deep .graph-canvas::-webkit-scrollbar {
+        height: 4px;
+    }
+
+    .graph-frame ::deep .graph-canvas::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .graph-frame ::deep .graph-canvas::-webkit-scrollbar-thumb {
+        border-radius: 2px;
+        background: transparent;
+    }
+
+    .graph-frame ::deep .graph-canvas:hover::-webkit-scrollbar-thumb,
+    .graph-frame ::deep .graph-canvas:focus-within::-webkit-scrollbar-thumb {
+        background: var(--mud-palette-lines-default);
+    }
+}
+
+.graph-columns {
+    display: flex;
+    align-items: center;
+    gap: 3rem;
+}
+
+.graph-column {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: .75rem;
+}
+
+/* ── Boxes ── */
+
+.graph-box {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: .5rem .75rem .75rem;
+    border: 1px dashed var(--mud-palette-lines-inputs);
+    border-radius: 8px;
+}
+
+.graph-box-head {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+}
+
+/* The head's own words, whether drawn here or by the caller's head. */
+.graph-box-head > .graph-box-title,
+.graph-box-head ::deep .graph-box-title {
+    font-size: .8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.graph-box-head > .graph-box-caption,
+.graph-box-head ::deep .graph-box-caption {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.graph-box .graph-columns {
+    gap: 2.5rem;
+}
+
+/* What a box holds between its edges: a workflow environment's gates, or a circle, on either side of its work. */
+.graph-box-row {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+}
+
+/* ── Rows: a container's contents, a kind at a time, each row wrapping, a rule between them ── */
+
+.graph-bands {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.graph-band {
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+}
+
+.graph-band + .graph-band {
+    padding-top: .75rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.graph-band-title {
+    font-size: .6875rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.graph-band-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .75rem;
+}
+
+/*
+    Where rows wrap, the columns give way to them: the column holding the containers shrinks to what the graph leaves
+    beside the others, and its rows wrap inside, rather than the whole drawing scrolling off the side. Never below what a
+    box holds, one thing to a row: shrunk further, a card stood outside the box that holds it, and the drawing scrolls
+    instead.
+*/
+.graph-wraps .graph-column {
+    flex: 0 1 auto;
+    min-width: min-content;
+}
+
+.graph-wraps .graph-box {
+    min-width: min-content;
+}
+
+/*
+    A drawing that scrolls keeps its padding on the right as on the left. A block that scrolls leaves its end padding out
+    of what it scrolls, so the last card stood against the frame's edge; a flex one counts it. The columns fill the
+    canvas, so a drawing that fits still sits where its columns' margins put it.
+*/
+.graph-wraps ::deep .graph-canvas {
+    display: flex;
+}
+
+.graph-wraps ::deep .graph-canvas > .graph-columns {
+    flex: 1 0 0;
+}

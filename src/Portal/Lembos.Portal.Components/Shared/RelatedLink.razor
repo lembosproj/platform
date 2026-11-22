@@ -1,0 +1,42 @@
+@*
+    Another entity this one stands in a relation to — its owner, what it is part of, what it is built from — as a
+    tile that goes there.
+
+    A relation is the one fact on an Overview that leads somewhere, and as a row of text among the others it is a
+    name nobody can click through to. So it is drawn as somewhere to go — the kind's glyph in the kind's colour,
+    the role, the name — and the whole tile is the link.
+
+    A relation the reader cannot follow is said, not dropped. Null can mean there is none or that the reader may
+    not read the other side (the field carries its own authorize rule), so the caller words it.
+*@
+
+@if (Target is { } href)
+{
+    <a class="related-link" href="@href" style="@ToneStyle">
+        @Body
+    </a>
+}
+else
+{
+    <div class="related-link related-link-empty" style="@ToneStyle">
+        @Body
+    </div>
+}
+
+@code {
+    private RenderFragment Body => @<text>
+        <ToneIcon Icon="@Type.Icon" Color="@Type.Color" />
+        <span class="related-text">
+            <span class="related-label">@Label</span>
+            <span class="related-name">@(Name ?? EmptyText)</span>
+            @if (Detail is { Length: > 0 } detail)
+            {
+                <span class="related-detail">@detail</span>
+            }
+        </span>
+        @if (Target is not null)
+        {
+            <MudIcon Icon="@LembosIcons.Ui.ArrowForward" Size="Size.Small" Class="related-go" />
+        }
+    </text>;
+}

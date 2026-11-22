@@ -1,0 +1,34 @@
+@*
+    What a deployment left standing, as its tool recorded it once the work ended: each resource of a module's state, or
+    each object of a chart's release, a panel of its own (ResourcePanels), as a drift check draws them. What the
+    deployment created, updated or replaced comes first, marked so; opened, a panel shows what it holds, whole — a
+    module's resource in Terraform's syntax, a chart's object as YAML. This is what Lembos left, not what stands now: a
+    drift check reads that. A sensitive value is never here: it reads "(sensitive value)".
+*@
+
+<ResourcePanels Panels="@PanelsOf()" Summary="@Summary" Omitted="@Omitted" />
+
+@code {
+    private IReadOnlyList<ResourcePanels.Panel> PanelsOf() =>
+    [
+        .. Rows.Select(resource => new ResourcePanels.Panel(
+            resource.Address,
+            resource.Action is { } action ? Done(action) : null,
+            resource.Action is { } toned ? WorkflowPresentation.ActionTone(toned) : null,
+            BodyOf(resource)))
+    ];
+
+    private static RenderFragment BodyOf(IStandingResourceFields resource) => __builder =>
+    {
+        if (Held(resource) is { } held)
+        {
+            @* Whole, with no scroll of its own: the page scrolls, and a box scrolling inside it hides its end. *@
+            <CodeViewer Content="@held" Label="@DriftReport.HeldIn(resource.Kubernetes)"
+                        ContentType="@DriftReport.SyntaxOf(resource.Kubernetes)" MaxHeight="@((string?)null)" />
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Its values are not kept here. The log has them.</MudText>
+        }
+    };
+}

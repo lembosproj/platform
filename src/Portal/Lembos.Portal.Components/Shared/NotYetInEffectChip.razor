@@ -1,0 +1,16 @@
+@*
+    A change to what a person may do, or to what a role grants, that Identity has not taken yet (ADR006): the tokens it
+    issues still carry the access as it was, so the page says so rather than letting a change look done before it is.
+*@
+
+<MudTooltip Text="@Explanation">
+    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+             Icon="@LembosIcons.Ui.Warning">
+        Not yet in effect
+    </MudChip>
+</MudTooltip>
+
+@code {
+    /// <summary>Whose tokens still carry the old access, written in the reader's terms.</summary>
+    [Parameter, EditorRequired] public string Explanation { get; set; } = string.Empty;
+}

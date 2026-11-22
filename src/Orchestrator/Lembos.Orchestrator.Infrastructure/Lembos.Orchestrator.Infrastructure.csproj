@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+        <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <!-- Execution-target credentials are encrypted at rest with Data Protection; the key ring
+             lives in this service's own database, as Identity's does. -->
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+        <!-- Assuming a role is how a stored credential becomes a short-lived one, so the session broker
+             needs STS. S3 is where finished run transcripts go when the deployment names a bucket (ADR013);
+             building infrastructure in AWS is Terraform's, in the worker. -->
+        <PackageReference Include="AWSSDK.SecurityToken" />
+        <PackageReference Include="AWSSDK.S3" />
+        <!-- A Google service account's key is exchanged here for an access token, and an account is impersonated as
+             the Orchestrator's own Google identity, found the standard way: the key never reaches a worker. -->
+        <PackageReference Include="Google.Apis.Auth" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+        <!--
+        For the tool-release catalog alone, which keeps a publisher's index for an hour. Explicit rather than
+        inherited through EF Core, which happens to depend on it: the catalog would otherwise stop building the
+        day EF Core dropped the dependency, with nothing here saying why it was there.
+        -->
+        <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+        <!--
+        Needed by `dotnet ef` so migrations can be generated against this project directly, rather than
+        against a host whose own configuration would then shape the schema. PrivateAssets keeps it from
+        flowing to anything that references this project.
+        -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Lembos.Orchestrator.Application\Lembos.Orchestrator.Application.csproj" />
+        <!-- A mail relay's check reaches it and signs in as the Worker's sends do, through the same code. -->
+        <ProjectReference Include="..\..\Shared\Lembos.Mail\Lembos.Mail.csproj" />
+        <!-- The trigger table's mapping and context contract. Application holds only the abstractions, so
+             the EF half is referenced here, where the table lives. -->
+        <ProjectReference Include="..\..\Shared\Lembos.WorkflowTriggers\Lembos.WorkflowTriggers.csproj" />
+        <!-- Migrate-and-seed: the seeders write domain data, so they live here rather than in the host. -->
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults.Data\Lembos.ServiceDefaults.Data.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!--
+        Repositories and read stores are internal: callers depend on the domain and application
+        interfaces, never on these classes. The tests assert the EF mapping directly, which means
+        constructing them, so they get access rather than the whole world getting a wider API.
+        -->
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Orchestrator.Application.Tests</_Parameter1>
+        </AssemblyAttribute>
+        <!-- The transcript store's bucket backend, against the S3 API the integration suite's emulator serves. -->
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.IntegrationTests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

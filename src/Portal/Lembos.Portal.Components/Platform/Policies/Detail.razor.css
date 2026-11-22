@@ -1,0 +1,73 @@
+/*
+    A condition or a rule as a phrase: the fact and the value in the code face they are written in, the operator in
+    words between them — "environment.stage is prod" — wrapping as whole phrases.
+*/
+.policy-phrases {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .5rem;
+}
+
+.policy-phrase {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.policy-fact,
+.policy-value {
+    padding: .0625rem .375rem;
+    border-radius: 4px;
+    background: var(--mud-palette-action-default-hover);
+    font-size: .8125rem;
+}
+
+.policy-value {
+    color: var(--mud-palette-primary);
+}
+
+.policy-op,
+.policy-and {
+    font-size: var(--mud-typography-body2-size);
+    color: var(--mud-palette-text-secondary);
+}
+
+.policy-and {
+    text-transform: uppercase;
+    font-size: .6875rem;
+    letter-spacing: .04em;
+}
+
+/* Each rule its own row, with what somebody refused by it reads under it. */
+.policy-rules {
+    display: flex;
+    flex-direction: column;
+}
+
+.policy-rule {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .5rem 0;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.policy-rule:first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* How many must agree, as the figure it is, then who and on what terms. */
+.policy-approval {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.policy-approval-count {
+    font-size: 1.75rem;
+    font-weight: 500;
+    line-height: 1;
+}

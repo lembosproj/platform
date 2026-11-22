@@ -1,0 +1,143 @@
+# ── What the worker's connection check reads and writes ──
+#
+# The subject is read through the same queries a tool's work uses — GetExecutionTargetForToolWork and
+# GetBlueprintVersionForToolWork — because a check is asking whether that work would get as far as its tool, and
+# reading a different shape would let the two disagree about what the work would have tried.
+#
+# Each recording names the check's step it answers, and completes that step with the same answer (Workflows.graphql).
+
+# What the check found. Observations: accepted whatever the subject's status, and only a changed answer is
+# announced.
+# What a check of a draft's proposed source found. The source checked travels back, so an answer about a coordinate
+# the author has since replaced is recognised and dropped rather than recorded against the new one.
+# What a level of a blueprint version is fetched with, or null to fetch it anonymously. Named by what it is for rather
+# than a credential or a URL, and audited on every call.
+# What a use authenticates with, in its transport's shape: a username and a token over HTTPS — a GitHub App's a
+# token minted for this one use — or a user and a private key over SSH.
+# A credential and where to present it, for each place one purpose uses it, for checking the credential itself. The
+# address is the Orchestrator's choice — a source under the credential's own prefix — so the secret is never sent
+# anywhere the worker picked.
+# What a credential's own check presents, and to whom: the issuer its identity names, never the worker's choice. A
+# GitHub App or an Entra app is asked by the Orchestrator itself, and a role is assumed there, so the answer may come
+# back instead — and so does any refusal to issue.
+
+mutation RecordExecutionTargetVerification($input: RecordExecutionTargetVerificationInput!) {
+  recordExecutionTargetVerification(input: $input) {
+    id
+  }
+}
+
+mutation RecordBlueprintVersionAvailability($input: RecordBlueprintVersionAvailabilityInput!) {
+  recordBlueprintVersionAvailability(input: $input) {
+    id
+  }
+}
+
+mutation RecordBlueprintDraftSourceCheck($input: RecordBlueprintDraftSourceCheckInput!) {
+  recordBlueprintDraftSourceCheck(input: $input) {
+    id
+  }
+}
+
+mutation IssueSourceCredential($input: IssueSourceCredentialInput!) {
+  issueSourceCredential(input: $input) {
+    ...CredentialAccessFields
+  }
+}
+
+# What fetching a source, or a credential's own check, presents: a token or an SSH key, a fragment each.
+fragment CredentialAccessFields on CredentialAccess {
+  # Which credential it was, and for what, so what the use finds can be recorded on it.
+  credentialId
+  credentialName
+  credentialType
+  purpose
+  ...TokenAccessFields
+  ...SshKeyAccessFields
+}
+
+fragment TokenAccessFields on TokenAccess {
+  token
+  username
+  sourceType
+  expiresAt
+}
+
+fragment SshKeyAccessFields on SshKeyAccess {
+  user
+  privateKey
+  passphrase
+  hostKeyFingerprint
+  sourceType
+}
+
+mutation IssueCredentialForCheck($input: IssueCredentialForCheckInput!) {
+  issueCredentialForCheck(input: $input) {
+    purpose
+    address
+    ...IssuedSourceCheckFields
+    ...RefusedSourceCheckFields
+  }
+}
+
+# Every prefix it opens, which a host's own API is asked about; the address is where to present it when the host has none.
+fragment IssuedSourceCheckFields on IssuedSourceCheck {
+  sourceType
+  urlPrefixes
+  namedByBlueprint
+  access {
+    ...CredentialAccessFields
+  }
+}
+
+# Refused before anything could be presented — a GitHub App not installed for that owner: already the check's answer.
+fragment RefusedSourceCheckFields on RefusedSourceCheck {
+  sourceType
+  urlPrefixes
+  namedByBlueprint
+  status
+  message
+}
+
+mutation RecordCredentialVerification($input: RecordCredentialVerificationInput!) {
+  recordCredentialVerification(input: $input) {
+    id
+  }
+}
+
+mutation IssueCredentialForIdentityCheck($input: IssueCredentialForIdentityCheckInput!) {
+  issueCredentialForIdentityCheck(input: $input) {
+    credentialName
+    credentialType
+    issuer
+    ...AnsweredIdentityProbeFields
+    ...AccessIdentityProbeFields
+    ...SessionIdentityProbeFields
+  }
+}
+
+# The Orchestrator asked the issuer itself, or could not issue anything: the answer already.
+fragment AnsweredIdentityProbeFields on AnsweredIdentityProbe {
+  status
+  message
+  authenticatedAs
+}
+
+fragment AccessIdentityProbeFields on AccessIdentityProbe {
+  access {
+    ...CredentialAccessFields
+  }
+}
+
+# For an AWS or Kubernetes credential: what a step would be handed, with no target behind it.
+fragment SessionIdentityProbeFields on SessionIdentityProbe {
+  session {
+    ...ExecutionTargetSessionFields
+  }
+}
+
+mutation RecordCredentialIdentityCheck($input: RecordCredentialIdentityCheckInput!) {
+  recordCredentialIdentityCheck(input: $input) {
+    id
+  }
+}

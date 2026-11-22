@@ -1,0 +1,111 @@
+name: Pull Request Validation
+
+# Pull requests only. Main is not built again after a merge: the run is the slowest in the repository, and the
+# pull request ran it before the merge. A squash onto a main that moved is not re-checked here, but the release
+# builds its images from main (release.yml), so a main that does not compile publishes nothing.
+#
+# Not for a change nothing here builds, formats or tests: docs, editor and agent settings, repository
+# metadata, and the workflows that do their own checking. `paths` rather than `paths-ignore`, because a later
+# pattern can take a file back: Adr014ExampleTests parses ADR014, so that one page is still code.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "**"
+      - "!**.md"
+      - "!docs/**"
+      - "!leps/**"
+      - "!LICENSE"
+      - "!NOTICE"
+      - "!.markdownlint.json"
+      - "!.markdownlintignore"
+      - "!.claude/**"
+      - "!.vscode/**"
+      - "!.devcontainer/**"
+      - "!.config/**"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/CODEOWNERS"
+      - "!.github/dependabot.yml"
+      - "!.github/workflows/markdownlint.yml"
+      - "!.github/workflows/markdownlint-problem-matcher.json"
+      - "!.github/workflows/cla-enforcement.yml"
+      - "!.github/workflows/dependabot-auto-merge.yml"
+      - "docs/architecture-decisions/adr014-input-provenance.md"
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  test:
+    name: Build and Test
+    runs-on: ubuntu-26.04
+    # A stuck run otherwise holds the runner until GitHub's six-hour limit.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup .NET (global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Restored packages, keyed on everything that decides which ones there are: central versions, project
+      # references, the SDK and MSTest.Sdk pins in global.json, and the feeds. A miss falls back to the
+      # newest cache for this OS, so a version bump re-downloads only what changed.
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj', '**/Directory.Build.props', 'global.json', 'nuget.config') }}
+          restore-keys: nuget-${{ runner.os }}-
+      # Separate from the build so the log shows which of the two is slow.
+      - name: Restore
+        run: dotnet restore Lembos.slnx
+      - name: Build Solution
+        run: dotnet build Lembos.slnx --no-restore
+      - name: Run dotnet format
+        run: dotnet format Lembos.slnx --verify-no-changes --no-restore
+      # The schemas are the published artifacts — consumers generate their clients from the committed GraphQL
+      # schema, the Helm chart copies the platform values schema, and webhook receivers validate against the event
+      # schemas — so none may lag the code that produces it. Re-exporting and failing on a dirty tree makes a schema
+      # change a deliberate, reviewable diff rather than something a rename does silently. A new event type is a new
+      # file, which git diff does not see, so untracked files fail it too. The client's two schemas, which the
+      # public copy in contracts/ is taken from, are checked the same way (ADR009).
+      - name: Verify exported schemas are current
+        run: |
+          ./scripts/export-schema.sh
+          ./scripts/export-platform-schema.sh
+          ./scripts/export-event-schemas.sh
+          git diff --exit-code -- contracts/ src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/
+          test -z "$(git status --porcelain --untracked-files=all -- contracts/ src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/)"
+      # The gateway serves every component over HTTPS with the development certificate, and the integration
+      # suite validates it rather than switching validation off. On Linux, --trust writes the certificate to
+      # ~/.aspnet/dev-certs/trust, which OpenSSL — and so .NET's HttpClient — reads only through SSL_CERT_DIR.
+      #
+      # Exit code 4 is a partial trust: OpenSSL trusts it, and the browser stores (NSS), which a runner does
+      # not have, do not. OpenSSL is the only one the tests use, so 4 is accepted — but only once the
+      # certificate is confirmed to be in the directory OpenSSL will read.
+      - name: Trust the development certificate
+        run: |
+          status=0
+          dotnet dev-certs https --trust || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 4 ]; then exit "$status"; fi
+          ls "$HOME"/.aspnet/dev-certs/trust/*.pem > /dev/null
+          echo "SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs" >> "$GITHUB_ENV"
+      # A test that runs past --hangdump-timeout is dumped and its process killed, so a hang fails the step
+      # with the test named, instead of running until the job is cancelled with nothing said.
+      # Both inside the job's 20 minutes, so a hang is dumped and reported rather than cut off by the job.
+      - name: Test Solution
+        timeout-minutes: 15
+        run: >-
+          dotnet test --solution Lembos.slnx --no-build --no-progress --output detailed
+          --hangdump --hangdump-timeout 10m
+          --report-trx --results-directory "${{ github.workspace }}/TestResults"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: TestResults/
+          if-no-files-found: ignore

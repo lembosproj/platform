@@ -1,0 +1,82 @@
+@*
+    A type, edited in its cell: a kind from a select, whether null is a value too, and what that kind needs beside it — a
+    closed set's values, a list's item kind and whether its items are unique, a map's value kind, whether an object
+    takes keys beyond its properties, or the fragment as JSON where the selects cannot say it. An object's properties
+    are not here: they are rows of the tree below, where the read view shows them.
+*@
+
+<div class="d-flex flex-wrap align-start" style="gap:.25rem">
+    <MudSelect T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense"
+               Dense="true" Style="min-width:7.5rem; max-width:9rem" aria-label="Type">
+        @foreach (var (kind, label) in SchemaTypeDraft.Types)
+        {
+            <MudSelectItem T="string" Value="@kind">@label</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (Type.CanBeNullable)
+    {
+        <MudCheckBox T="bool" @bind-Value="Type.Nullable" Dense="true" Size="Size.Small" Color="Color.Primary"
+                     Label="nullable" aria-label="Null is a value too" />
+    }
+
+    @switch (Type.Type)
+    {
+        case SchemaTypeDraft.OneOf:
+            <MudTextField @bind-Value="Type.Values" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                          Placeholder="small, medium, large" Style="min-width:10rem" aria-label="Values" />
+            break;
+
+        case SchemaTypeDraft.List or SchemaTypeDraft.Map when Type.Items is { } items:
+            <MudSelect T="string" Value="@items.Type" ValueChanged="@(kind => BecomeItems(kind ?? items.Type))"
+                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                       Style="min-width:7.5rem; max-width:9rem"
+                       aria-label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">
+                @foreach (var (kind, label) in SchemaTypeDraft.Types.Where(entry => entry.Type != Type.Type))
+                {
+                    <MudSelectItem T="string" Value="@kind">@label</MudSelectItem>
+                }
+            </MudSelect>
+            @if (items.Type == SchemaTypeDraft.OneOf)
+            {
+                <MudTextField @bind-Value="items.Values" Variant="Variant.Text" Margin="Margin.Dense"
+                              Immediate="true" Placeholder="a, b, c" Style="min-width:8rem" aria-label="Item values" />
+            }
+            @if (Type.Type == SchemaTypeDraft.List)
+            {
+                <MudCheckBox T="bool" @bind-Value="Type.Unique" Dense="true" Size="Size.Small" Color="Color.Primary"
+                             Label="unique" aria-label="Each item once — a set" />
+            }
+            break;
+
+        case SchemaTypeDraft.Object:
+            <MudCheckBox T="bool" @bind-Value="Type.OpenKeys" Dense="true" Size="Size.Small" Color="Color.Primary"
+                         Label="other keys" aria-label="Allow adding additional properties beyond defined keys" />
+            break;
+
+        case SchemaTypeDraft.Json:
+            <MudTextField @bind-Value="Type.Raw" Variant="Variant.Text" Margin="Margin.Dense" Lines="3"
+                          Immediate="true" Class="contract-code-field" Style="min-width:14rem"
+                          Placeholder='{"type": "integer", "minimum": 1}' aria-label="JSON Schema" />
+            break;
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SchemaTypeDraft Type { get; set; } = null!;
+
+    /// <summary>Called when the kind changes, which changes the rows below it.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task Become(string? kind)
+    {
+        Type.Become(kind ?? Type.Type);
+        return Changed.InvokeAsync();
+    }
+
+    private Task BecomeItems(string kind)
+    {
+        Type.Items?.Become(kind);
+        return Changed.InvokeAsync();
+    }
+}

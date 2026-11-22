@@ -1,0 +1,133 @@
+@*
+    What the whole environment runs on: the accounts the version names, and what the foundation generated
+    in them for every slot to share (ADR011). What one slot generated for itself — its namespace — is in that
+    slot's own panel, so this is not repeated once per slot and the slots do not have to be opened to find the
+    shared cluster.
+*@
+
+<DetailCard Title="Runs on" Icon="@LembosIcons.ExecutionTarget" IconColor="Color.Info">
+    <Actions>
+        <CardNote Title="Runs on" Summary="what every slot shares">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                The <em>registered</em> accounts the version provisions into, and under each what the
+                foundation <em>generated</em> there for every slot — a shared cluster, say,
+                reached by exchanging that account's credential. A slot's own targets are in its
+                panel above.
+            </MudText>
+        </CardNote>
+    </Actions>
+    <ChildContent>
+        @if (Environment.ExecutionTargets.All(target => target.IsGenerated()))
+        {
+            <InlineEmpty Text="No execution target is named here yet." />
+        }
+        else
+        {
+            @foreach (var registered in Environment.ExecutionTargets
+                          .Where(target => !target.IsGenerated())
+                          .OrderBy(target => target.QualifiedName, StringComparer.Ordinal))
+            {
+                <TargetLine @key="registered.Id" Target="@registered" ShowsServer="false" />
+
+                @* What the foundation generated in this account, as a card under
+                   it — the child of the account it is reached through. *@
+                @foreach (var shared in Environment.ExecutionTargets
+                              .Where(target => target.Generated() is { SlotName: null } generated
+                                               && generated.ParentId == registered.Id))
+                {
+                    <div class="generated-target" @key="shared.Id">
+                        @GeneratedTargetCard(shared)
+                    </div>
+                }
+            }
+        }
+
+        <TargetGenerationNotes Generations="@Environment.TargetGenerations.Where(generation => generation.SlotName is null)" />
+
+        <MudDivider Class="my-3" />
+
+        <PropertyList Columns="2">
+            @*
+                Provenance, under where the environment runs.
+
+                It was a card of its own in this grid — five of twelve columns to render two
+                lines — and then briefly a caption under the page title, where it cost a
+                whole line above the fold for the facts least likely to be why anybody
+                opened the page. Here it costs nothing: the card is a two-column list with
+                room in it, and "when was this last touched" sits with the rest of what this
+                environment is.
+
+                Moved here from the Overview card when the two went side by side, so the
+                pair sits level; after a rule, because when the environment was declared is
+                not a fact about its targets.
+
+                The event trail is a different question and still has its own home; this
+                answers "is this current" at a glance, which is the judgement a reader makes
+                before reading anything else.
+            *@
+            <Property Name="Created">
+                <MudText Typo="Typo.body2" HtmlTag="span">
+                    <Timestamp Value="@Environment.Audit?.CreatedAt" />
+                </MudText>
+                @if (Environment.Audit?.CreatedBy is { } author)
+                {
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                        by <ActorLink Actor="@author" />
+                    </MudText>
+                }
+            </Property>
+
+            <Property Name="Last changed">
+                @if (Environment.Audit?.LastModifiedAt is null)
+                {
+                    @* Never modified is a fact, not a gap: nothing has touched this since
+                       it was created, which an em dash would leave the reader to infer. *@
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Never changed</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" HtmlTag="span">
+                        <Timestamp Value="@Environment.Audit?.LastModifiedAt" />
+                    </MudText>
+                    @if (Environment.Audit?.LastModifiedBy is { } editor)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                            by <ActorLink Actor="@editor" />
+                        </MudText>
+                    }
+                }
+            </Property>
+        </PropertyList>
+    </ChildContent>
+</DetailCard>
+
+@code {
+    [Parameter, EditorRequired] public IGetEnvironment_Environment Environment { get; set; } = null!;
+
+    /// <summary>
+    /// One target that the foundation generated, as the body of a card nested under the account it was generated in.
+    /// The card shows what the target is and where it points.
+    /// </summary>
+    private static RenderFragment GeneratedTargetCard(IGetEnvironment_Environment_ExecutionTargets target) => @<text>
+        <div class="generated-target-head">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Generated for every slot
+            </MudText>
+            <StatusChip Value="@target.Status" />
+        </div>
+        <PropertyList>
+            <Property Name="Target">
+                <MudLink Href="@EntityTypes.ExecutionTargets.HrefFor(target.Id)" Typo="Typo.body2">
+                    @target.QualifiedName
+                </MudLink>
+            </Property>
+            <Property Name="Type">
+                <MudText Typo="Typo.body2">
+                    <BrandIcon Brand="@ProviderBrands.Of(target.Type)" Fallback="@LembosIcons.ExecutionTarget"
+                               Label="@ExecutionTargetTypes.Label(target.Type)" />
+                </MudText>
+            </Property>
+            <TargetConnectionProperties Target="@target" ShowsEmulator="false" />
+        </PropertyList>
+    </text>;
+}

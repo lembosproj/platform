@@ -1,0 +1,65 @@
+/* A row per browser across the page: the browser and its logo, what it has opened, then the facts a person reads
+   to recognise it, each in its own column. */
+.sessions ::deep .sessions-table {
+    background: transparent;
+}
+
+.sessions ::deep .sessions-table th {
+    white-space: nowrap;
+}
+
+.sessions-browser-row {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+}
+
+.sessions-browser-text {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+.sessions-browser-name {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    font-weight: 500;
+}
+
+.sessions-system {
+    display: inline-flex;
+    align-items: center;
+    gap: .3125rem;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.sessions-applications {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .875rem;
+}
+
+.sessions-application {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
+.sessions-muted {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.sessions-action {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.sessions-browser-name ::deep .sessions-current {
+    margin: 0;
+}

@@ -1,0 +1,243 @@
+/*
+    One card: a table of versions, then — on a wide and tall screen — the table narrowed to a list beside the version
+    open; on a smaller one the version opens as a sheet over the table. The Activity tab's shape, so moving between a
+    kind's versions and its work is the same gesture.
+*/
+/* A `page-fill` column, like Activity: the card reaches the bottom of the window and the list and the version open
+   each scroll inside it. On a short window the shared rule leaves the height unpinned and the page scrolls. */
+.versions {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+.versions-table,
+.versions-split {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.versions-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.versions-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .75rem .5rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.versions-columns,
+.versions-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) 9rem;
+    align-items: center;
+    column-gap: 1rem;
+    padding: .625rem 1rem;
+}
+
+.versions-columns {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--mud-palette-surface);
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+
+.versions-row {
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.versions-row-main {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.versions-row-main:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.versions-row-open > .versions-row-main {
+    background: var(--mud-palette-action-default-hover);
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
+}
+
+.versions-row-description {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.versions-row-title {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.versions-row-tagline {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+/* What the version is to its kind — in force, current — as a chip on the tag's line. */
+.versions-row-chip {
+    flex: 0 0 auto;
+    padding: 0 .5rem;
+    border: 1px solid var(--mud-palette-primary);
+    border-radius: 999px;
+    font-size: .6875rem;
+    line-height: 1.25rem;
+    color: var(--mud-palette-primary);
+    white-space: nowrap;
+}
+
+/* One line each: a version's notes and its summary are for telling rows apart, and the version open says the rest. */
+.versions-row-notes,
+.versions-row-summary {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.versions-row-notes {
+    margin-top: .125rem;
+}
+
+.versions-row-status {
+    display: flex;
+    justify-content: flex-start;
+}
+
+/* The version open: beside the list, under a rule, with its own way back to the table in the corner. */
+.versions-detail {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    /* Even on both sides: the close button sits beside the first row only, which leaves it room (below), so what
+       fills the pane — a document, a row of cards — ends as far from the edge as it starts. */
+    padding: 1rem 1.25rem;
+    border-left: 1px solid var(--mud-palette-lines-default);
+}
+
+/* On the line of the head's buttons, whose tops sit at the pane's padding: centred on them, as a workflow's is. */
+.versions-close {
+    position: absolute;
+    top: 1.125rem;
+    right: .75rem;
+    z-index: 1;
+}
+
+/*
+    The first row of what is open — a version's head, a slot's — makes room for the close button beside it, whatever
+    draws that row; everything under it keeps the pane's even padding.
+*/
+.versions-detail ::deep > :not(.versions-close) > :first-child {
+    padding-right: 2rem;
+}
+
+.versions-scrim {
+    display: none;
+}
+
+/* A wide and tall screen: the version beside the list, which narrows to the tag and what it is, the status under it. */
+@media (min-width: 100rem) and (min-height: 56.25rem) {
+    .versions-split {
+        grid-template-columns: 18rem minmax(0, 1fr);
+    }
+
+    .versions-split .versions-columns {
+        display: none;
+    }
+
+    .versions-split .versions-row-main {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .versions-split .versions-row-summary {
+        display: none;
+    }
+}
+
+/*
+    A smaller screen: the version is a sheet over the table, the window's whole height, as a workflow is on Activity and
+    as a dialog is (ADR017). It starts where the list's column would end with the rail closed, and is never narrower than
+    seven tenths of the window; under 1280 pixels it takes the whole width. The scrim behind it and Escape lead back to
+    the table (Lembos.Components.Sheets.js), and a dialog opened from it centres over it.
+*/
+@media (max-width: 99.98rem), (max-height: 56.24rem) {
+    .versions-detail {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: calc(var(--mud-zindex-dialog) - 1);
+        width: max(70vw, calc(100vw - var(--mud-drawer-width-mini-left) - clamp(.5rem, 1.75vw, 3rem) - 18rem - 2px));
+        border-left: 0;
+        background: var(--mud-palette-surface);
+        box-shadow: var(--mud-elevation-24);
+    }
+
+    /* Slides in only when it opens while the tab is on screen, not each time the tab is drawn (SheetSlideIn). */
+    .versions-detail-slides {
+        animation: lembos-sheet-in .15s cubic-bezier(0.39, 0.575, 0.565, 1) both;
+    }
+
+    .versions-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: calc(var(--mud-zindex-dialog) - 2);
+        background: var(--mud-palette-overlay-dark);
+    }
+}
+
+@media (max-width: 79.98rem) {
+    .versions-detail {
+        width: 100vw;
+    }
+}
+
+/* A phone: the rows have no columns to share, and the sheet keeps a smaller margin. */
+@media (max-width: 959.98px) {
+    .versions-detail {
+        padding: 1rem;
+    }
+
+    .versions-columns {
+        display: none;
+    }
+
+    .versions-row-main {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    /* The summary under the tag and notes, rather than a column there is no width for. */
+    .versions-row-summary {
+        grid-column: 1;
+        grid-row: 2;
+    }
+}

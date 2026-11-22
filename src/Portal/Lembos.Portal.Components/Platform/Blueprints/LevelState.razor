@@ -1,0 +1,27 @@
+@*
+    Where a Terraform level keeps its state, and the target its runs work against: the state's key where a target keeps
+    it, else the module's first — and none at all for a module reaching nothing whose state Lembos keeps, which then
+    opens no session anywhere. The server's answer, never worked out here.
+*@
+
+<PropertyList>
+    <Property Name="Kept">
+        <TerraformStateLabel State="@State" />
+    </Property>
+    <Property Name="Runs under">
+        @if (RunsUnder is { } key)
+        {
+            <code>@key</code>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">No target: its module reaches none.</MudText>
+        }
+    </Property>
+</PropertyList>
+
+@code {
+    [Parameter] public ITerraformStateFields? State { get; set; }
+
+    [Parameter] public string? RunsUnder { get; set; }
+}

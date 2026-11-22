@@ -1,0 +1,142 @@
+@using Lembos.Portal.Components.Organization.Groups.Webhooks
+
+@*
+    What this environment is, where it runs, how its foundation stands and what it takes and publishes, and the slots
+    that subdivide it, each with its slot level's — the tab a reader lands on.
+*@
+
+    <MudGrid>
+    @*
+        What this environment is, above what it is doing.
+
+        Two abreast and three rows deep, so leading with it costs the slots almost nothing —
+        which is what changed its mind about where it goes. It was at the foot of the tab while
+        a versions table sat between: the facts least likely to be why anybody opened the page,
+        pushed below the two things that were. With the table gone this tab is two cards, and
+        the identity of the thing reads first.
+
+        Stage and type stay despite being on the header beside the title, because the two are
+        routinely confused and the captions spelling out which is which are worth more than the
+        rows carrying them.
+
+        Status and "in force" are gone from here rather than demoted. The header chip carries the
+        first and the band carries the second, and a fact stated three times on one screen is a
+        fact a reader stops trusting any copy of.
+    *@
+    <MudItem xs="12" md="6" Class="d-flex">
+        <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+            <RelatedStrip>
+                <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                             Id="@Environment.Owner?.Id" Name="@Environment.Owner?.Name" />
+            </RelatedStrip>
+
+            <PropertyList Tiles="true">
+                <Property Name="Name" Value="@Environment.Name" />
+                <Property Name="Namespace" Value="@Environment.Namespace" />
+                <Property Name="Stage">
+                    @*
+                        Spelled out rather than shown as the wire value, because the two axes are
+                        routinely confused and the consequence is asymmetric: a guardrail scoped to
+                        production matches on this, not on the type beside it.
+                    *@
+                    <MudText Typo="Typo.body2">@EnvironmentStages.Label(Environment.Stage)</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        What governance matches on.
+                    </MudText>
+                </Property>
+                <Property Name="Type">
+                    <MudText Typo="Typo.body2">@Environment.Type</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        How it is provisioned and shared.
+                    </MudText>
+                </Property>
+            </PropertyList>
+        </DetailCard>
+    </MudItem>
+
+    @*
+        What the whole environment runs on: the accounts the version names, and what the foundation
+        generated in them for every slot to share (ADR011). Beside the Overview card,
+        since where an environment runs is part of what it is. What one slot generated for
+        itself — its namespace — is in that slot's own Runs on card above, so this is not repeated
+        once per slot and the slots' cards do not have to be opened to find the shared cluster.
+    *@
+    <MudItem xs="12" md="6" Class="d-flex">
+        <EnvironmentRunsOn Environment="@Environment" />
+    </MudItem>
+
+    @* Who is told of its runs and releases, under what it is and before what it does. *@
+    <PermissionView Permission="@PermissionNames.OrganizationGroupsRead">
+        <EntityWebhooks Of="@EntityTypes.Environments" Id="@Environment.Id" />
+    </PermissionView>
+
+    @*
+        No versions card here.
+
+        It listed every version with its status and offered Publish, Deprecate and Withdraw at
+        the end of each row — a second list of the set the Versions tab's rail already shows,
+        and the acts two tabs away from the declaration they act on. Withdrawing a version
+        meant reading it there, remembering its tag, coming here and finding its row.
+
+        Same rule as the slots: one set, one place, and the act sits on the thing it acts on.
+        What the Overview keeps is the one version that matters to a reader who has not come
+        about versions at all — the one in force, on the status band, linking here.
+    *@
+
+    @*
+        How the foundation stands, before what it takes and publishes and before the slots, since every slot stands on
+        it. A card of its own: it drifts and is deployed on its own level, so the slots' cards cannot say it.
+    *@
+    <MudItem xs="12">
+        <EnvironmentFoundationPanel Foundation="@Environment.Foundation" Versions="@Environment.Versions"
+                                    EnvironmentId="@Environment.Id" VersionHref="@VersionHref" />
+    </MudItem>
+
+    @*
+        The slots, first on the tab.
+
+        They are what this environment currently *is*, which is what a reader arrives wanting —
+        ahead of what it is called, which the title already said, and ahead of the shapes it has
+        had, which is a question asked far less often.
+
+        Cards rather than the chips that were here, and rather than the table before them. The
+        chips carried one bit of colour apiece and cost a click per slot to learn anything,
+        which is the click they were introduced to save. See SlotCard for why the table's fault
+        was its shape rather than its content.
+    *@
+    @*
+        What the foundation takes and publishes, in the version in force, resolved as a run resolves them —
+        before the slots, since every slot shares it. Each slot's level is under that slot.
+    *@
+    <MudItem xs="12">
+        <DetailCard Title="Environment inputs and outputs" Icon="@LembosIcons.Ui.Description" IconColor="Color.Info">
+            @if (Environment.EffectiveVersion is null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    No version is in force yet, so nothing is built here and nothing is resolved.
+                </MudText>
+            }
+            else if (_error is { } error)
+            {
+                <RequestState Error="@error" OnRetry="@ReadValuesAsync" />
+            }
+            else if (_missing)
+            {
+                <InlineEmpty Text="The blueprint version this environment is built from is not there to read — it may have been removed, or you may not see it." />
+            }
+            else if (_contract is not { } contract)
+            {
+                <LoadingSkeleton Rows="2" />
+            }
+            else
+            {
+                <EnvironmentLevelContract Contract="@contract" Values="@_resolution?.Foundation"
+                                          Supplied="@Environment.EffectiveVersion?.InputValues" />
+            }
+        </DetailCard>
+    </MudItem>
+
+    <MudItem xs="12">
+        <EnvironmentSlotsPanel Standing="@Standing" Contract="@_contract" Resolution="@_resolution" />
+    </MudItem>
+</MudGrid>

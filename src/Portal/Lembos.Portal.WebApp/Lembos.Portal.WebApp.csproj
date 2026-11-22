@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+        <UserSecretsId>lembos-portal-444f0cd4-e365-4624-a931-3addce9a4ea1</UserSecretsId>
+        <!-- Enable System.GC.DynamicAdaptationMode to get a GC that dynamically adapts to the application's memory use. -->
+        <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+        <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
+    </PropertyGroup>
+
+    <!-- Used by publishing infrastructure to get the version to use for blob publishing -->
+    <Target Name="ReturnPackageVersion" Returns="$(PackageVersion)" />
+
+    <!--Analyzer Config-->
+    <PropertyGroup>
+        <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>
+        <MudDebugAnalyzer>false</MudDebugAnalyzer>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" />
+        <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+        <PackageReference Include="Extensions.MudBlazor.StaticInput" />
+    </ItemGroup>
+
+    <!--
+    The Portal reads and writes nothing directly: it calls the Orchestrator, which per ADR002 is the only
+    writer of platform business state. It therefore has no DbContext and no ServiceDefaults.Data — only the
+    client, the contracts it speaks, and the shared shell.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+        <ProjectReference Include="..\..\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Lembos.Orchestrator.GraphQL.Client.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.Components\Lembos.Components.csproj" />
+        <ProjectReference Include="..\Lembos.Portal.Components\Lembos.Portal.Components.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+      <_ContentIncludedByDefault Remove="Components\Pages\Index.razor" />
+    </ItemGroup>
+
+</Project>

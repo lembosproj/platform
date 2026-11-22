@@ -1,0 +1,48 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Cordons a slot, with a reason if the reader gives one.
+
+    A sheet rather than a plain confirmation, because a cordon is often done during an incident and the reason is
+    what the next reader of the slot needs: it is shown beside the slot's state until the slot is uncordoned. The
+    reason is optional — holding a slot at once matters more than the sentence.
+*@
+
+<EntityFormDialog ConfirmLabel="Cordon" ConfirmColor="Color.Warning" OnSubmit="@Submit"
+                  SuccessMessage="@($"'{SlotName}' is cordoned.")">
+    <ChildContent Context="errors">
+        <MudText Typo="Typo.body2">
+            Nothing new is scheduled in <strong>@SlotName</strong>. What already stands here keeps running and keeps
+            being rolled out to.
+        </MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Nothing is rebuilt, and no release starts.
+        </MudText>
+
+        <MudTextField @bind-Value="_reason" Label="Reason" Variant="Variant.Text" Margin="Margin.Dense"
+                      Lines="2" MaxLength="@MaxReasonLength" Counter="@MaxReasonLength" Immediate="true"
+                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)"
+                      HelperText="Optional. Shown beside the slot's state, and recorded in its history." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ReasonField = "Reason";
+
+    /// <summary>The longest reason the server takes.</summary>
+    private const int MaxReasonLength = 500;
+
+    [Parameter, EditorRequired] public Guid EnvironmentId { get; set; }
+
+    [Parameter, EditorRequired] public string SlotName { get; set; } = "";
+
+    private string? _reason;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.CordonSlot.ExecuteAsync(new CordonSlotInput
+        {
+            Id = EnvironmentId,
+            SlotName = SlotName,
+            Reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim()
+        }));
+}

@@ -1,0 +1,21 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!-- A real TracerProvider, because instrumentation suppression is honoured by the SDK's listener and a
+         bare ActivityListener would report the polling spans the dispatcher is meant to be leaving out. -->
+    <PackageReference Include="OpenTelemetry" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Shared\Lembos.WorkflowTriggers\Lembos.WorkflowTriggers.csproj" />
+  </ItemGroup>
+
+</Project>

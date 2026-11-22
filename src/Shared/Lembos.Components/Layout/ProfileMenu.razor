@@ -1,0 +1,128 @@
+@using System.Security.Claims
+
+@*
+    Who is signed in, where their account is managed, and the way out. One menu for both browser apps and for
+    every width of each, so "who am I" has one answer wherever the reader asks it.
+
+    It carries no credential, which is what lets Identity render it. Sign-out is a posted form with an antiforgery
+    token, the same shape whatever circuit — or none — the page around it runs on; nothing here is typed by the
+    reader or held by the component (ADR017: credentials never touch an interactive circuit).
+*@
+
+<AuthorizeView Context="auth">
+    <Authorized>
+        <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" PopoverClass="mud-elevation-1">
+            <ActivatorContent>
+                <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.User" Color="Color.Inherit"
+                               Edge="Edge.End"
+                               UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Account" })" />
+            </ActivatorContent>
+            <ChildContent>
+                @{ var profile = Profile.Of(auth.User); }
+                <MudCard Elevation="0">
+                    <MudCardHeader>
+                        <CardHeaderAvatar>
+                            <MudAvatar Color="@profile.AvatarColor">@profile.Initials</MudAvatar>
+                        </CardHeaderAvatar>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.subtitle2">@profile.Name</MudText>
+                            @if (profile.Email is { Length: > 0 } email)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@email</MudText>
+                            }
+                        </CardHeaderContent>
+                    </MudCardHeader>
+                    @if (ShowRoles && profile.Roles.Count > 0)
+                    {
+                        <MudCardContent>
+                            @foreach (var role in profile.Roles)
+                            {
+                                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small"
+                                         Class="mr-1 mb-1">@role</MudChip>
+                            }
+                        </MudCardContent>
+                    }
+                    <MudCardActions Class="d-flex flex-column align-stretch gap-2">
+                        @if (ManageAccountHref is { Length: > 0 } manage)
+                        {
+                            @* A plain link: the account lives on another origin, which the router leaves alone. *@
+                            <MudButton Href="@manage" FullWidth="true" Variant="Variant.Filled" Size="Size.Small"
+                                       Color="Color.Primary" StartIcon="@LembosIcons.Ui.ManageAccount">
+                                Manage account
+                            </MudButton>
+                        }
+                        @* A POST rather than a link: signing out changes state, so the endpoint takes a form and an
+                           antiforgery token rather than a GET a crafted image tag could trigger. *@
+                        <form action="@LogoutAction" method="post">
+                            <AntiforgeryToken />
+                            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" Variant="Variant.Outlined"
+                                       Size="Size.Small" StartIcon="@LembosIcons.Ui.Logout">Sign out</MudButton>
+                        </form>
+                    </MudCardActions>
+                </MudCard>
+            </ChildContent>
+        </MudMenu>
+    </Authorized>
+    <NotAuthorized>
+        @if (SignInHref is { Length: > 0 } href)
+        {
+            <MudButton Href="@href" Color="Color.Inherit" Variant="Variant.Text">Sign in</MudButton>
+        }
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    internal sealed record Profile(string Name, string? Email, string Initials, Color AvatarColor, IReadOnlyList<string> Roles)
+    {
+        private static readonly Color[] AvatarColors =
+        [
+            Color.Primary, Color.Secondary, Color.Tertiary, Color.Info,
+            Color.Success, Color.Warning, Color.Error, Color.Dark
+        ];
+
+        /// <summary>
+        /// Read through the identity's own name and role claim types, so each host's mapping applies. Identity's
+        /// cookie and the Portal's OIDC principal name them differently.
+        /// </summary>
+        /// <remarks>
+        /// When the identity's name claim is empty, the name falls back through other claims a token may carry, and
+        /// last to the subject. A card that names nobody looks like a broken session.
+        /// </remarks>
+        public static Profile Of(ClaimsPrincipal user)
+        {
+            var identity = user.Identity as ClaimsIdentity;
+            var email = user.FindFirst("email")?.Value ?? user.FindFirst(ClaimTypes.Email)?.Value;
+            var name = new[]
+                {
+                    identity?.Name, user.FindFirst("name")?.Value, user.FindFirst("preferred_username")?.Value,
+                    email, user.FindFirst("sub")?.Value
+                }
+                .FirstOrDefault(candidate => candidate is { Length: > 0 }) ?? "Signed in";
+            var roles = identity is null
+                ? []
+                : user.FindAll(identity.RoleClaimType).Select(claim => claim.Value).Distinct().ToList();
+            var initials = InitialsOf(name);
+
+            return new Profile(name, email, initials, ColorFor(initials), roles);
+        }
+
+        internal static string InitialsOf(string name)
+        {
+            var span = name.AsSpan().Trim();
+
+            if (span.Length == 0)
+                return "?";
+
+            var lastSpace = span.LastIndexOf(' ');
+
+            return lastSpace == -1
+                ? char.ToUpperInvariant(span[0]).ToString()
+                : $"{char.ToUpperInvariant(span[0])}{char.ToUpperInvariant(span[lastSpace + 1])}";
+        }
+
+        // Summed rather than string.GetHashCode, which is randomised per process: the same person would change
+        // colour every time either app restarted, and differently in each.
+        private static Color ColorFor(string initials) =>
+            AvatarColors[initials.Sum(character => character) % AvatarColors.Length];
+    }
+}

@@ -1,0 +1,1728 @@
+@page "/platform/blueprints/{Id:guid}"
+@attribute [Authorize]
+@inherits VersionedEntityDetailPageBase<IGetBlueprint_Blueprint, IGetBlueprint_Blueprint_Versions>
+@using Lembos.Portal.Components.Platform.Blueprints.Dialogs
+
+@*
+    A blueprint is a name with a history, and its versions are the page rather than a footnote to it.
+
+    Two things make this slice different from a catalogue one. First, a version carries two independent
+    statuses: whether it is *permitted* — the Draft → Published → Deprecated → Withdrawn machine every
+    versioned aggregate shares — and whether its artifact is actually *fetchable*, which only a probe can
+    say. A published version whose chart was deleted upstream is permitted and unusable, and collapsing the
+    two would make an upstream outage read as a governance decision. Both columns are on the version table
+    for that reason.
+
+    Second, nothing on this page can change a published version. Content is frozen at publish because a
+    workload instance that pinned it must keep resolving to the same content — so the actions a row offers are
+    about a version's standing, never about its content.
+*@
+
+<PageTitle>@(EntityName ?? "Blueprint") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such blueprint"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to blueprints</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } blueprint)
+        {
+            <PageHeader Title="@blueprint.QualifiedName" Description="@blueprint.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@blueprint.Type</MudChip>
+                    <StatusChip Value="@blueprint.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(blueprint)" />
+                </Actions>
+            </PageHeader>
+
+            @*
+                What changed, above the tabs — the same band the environment page carries, asking this
+                aggregate's own questions.
+
+                A blueprint's headline fact is whether anything can currently be built from it, and that is
+                not the same as its status: a blueprint can be Active with every version published and none
+                fetchable, which reads as healthy in a list and builds nothing. So the band leads with what
+                is runnable rather than with what the blueprint is called.
+            *@
+            <StatusBand>
+                <StatFigure Label="Latest runnable" Value="@RunnableFigure" Detail="@RunnableNote"
+                            Hint="The newest version an environment or a spec may pin: published, and confirmed fetchable."
+                            Href="@(blueprint.LatestRunnableVersion is { } runnable
+                                      ? VersionHref(runnable.VersionTag)
+                                      : null)"
+                            Tone="@(blueprint.LatestRunnableVersion is null ? Color.Warning : Color.Default)" />
+
+                <StatFigure Label="Versions" Value="@Versions.Count.ToString()" Detail="@VersionsNote"
+                            Hint="Every shape this blueprint has had. Published content is frozen." />
+
+                <StatFigure Label="Artifacts" Value="@ArtifactFigure" Detail="@ArtifactNote"
+                            Hint="Whether the source each version names can still be fetched."
+                            Tone="@ArtifactTone" />
+
+                <StatFigure Label="Tool" Value="@blueprint.ToolType.ToString()"
+                            Hint="The tool that applies what this blueprint declares." />
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        @*
+                            Two cards, matching the version tab.
+
+                            Standing used to be its own, and when a blueprint is active it held one sentence
+                            beside a card of facts — a third of the row spent saying "nothing is wrong". Its
+                            content is an explanation of the Status row directly above it, so it sits under
+                            it, where a reader who wonders what a status means is already looking.
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@blueprint.Owner?.Id" Name="@blueprint.Owner?.Name" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@blueprint.Name" />
+                                    <Property Name="Namespace" Value="@blueprint.Namespace" />
+                                    <Property Name="Type" Value="@blueprint.Type.ToString()" />
+                                    <Property Name="Tool">
+                                        <MudText Typo="Typo.body2">
+                                            <BrandIcon Brand="@ProviderBrands.Of(blueprint.ToolType)" Fallback="@LembosIcons.Tool"
+                                                       Label="@blueprint.ToolType.ToString()" />
+                                        </MudText>
+                                    </Property>
+                                    <Property Name="Status">
+                                        <StatusChip Value="@blueprint.Status" />
+                                    </Property>
+                                    <AuditProperties CreatedAt="@blueprint.Audit?.CreatedAt"
+                                                     CreatedBy="@blueprint.Audit?.CreatedBy"
+                                                     ModifiedAt="@blueprint.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@blueprint.Audit?.LastModifiedBy" />
+                                    @*
+                                        The headline fact of the page. Null is not "no versions yet" — it can
+                                        equally mean every version is published and none can currently be
+                                        fetched, which is a blueprint that looks healthy in a list and cannot
+                                        build anything.
+                                    *@
+                                    <Property Name="Latest runnable">
+                                        @if (blueprint.LatestRunnableVersion is { } runnable)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">
+                                                @runnable.VersionTag
+                                            </MudChip>
+                                        }
+                                        else if (Versions.Count == 0)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                None — nothing has been published yet.
+                                            </MudText>
+                                        }
+                                        else if (NothingProbed)
+                                        {
+                                            @* Not the same sentence as the one below it, and the difference
+                                               is the whole point of the availability axis: nothing has looked
+                                               is a different fact from looked and found the artifact gone. *@
+                                            <MudText Typo="Typo.body2" Color="Color.Warning">
+                                                None — no version has been checked yet.
+                                            </MudText>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Color="Color.Warning">
+                                                None — no version can currently be run.
+                                            </MudText>
+                                        }
+                                    </Property>
+                                </PropertyList>
+
+                                <MudDivider Class="my-3" />
+
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                                    What that status means
+                                </MudText>
+
+                                @*
+                                    Why this blueprint is where it is, when it is anywhere other than active.
+                                    Both reasons are shown rather than only the current status's: a blueprint
+                                    archived after being deprecated has two separate sentences behind it, and
+                                    the earlier one is usually the one that explains the decision.
+                                *@
+                                @if (IsActive(blueprint))
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        Active. New versions may be published, and an environment or a spec may
+                                        pin any that is runnable.
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <PropertyList>
+                                        <Property Name="Deprecated because" Value="@blueprint.DeprecationReason"
+                                                  HideWhenEmpty="true" />
+                                        <Property Name="Archived because" Value="@blueprint.ArchiveReason"
+                                                  HideWhenEmpty="true" />
+                                    </PropertyList>
+
+                                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true"
+                                              Class="mt-3">
+                                        @(IsArchived(blueprint)
+                                            ? "Archived: no further versions can be published. Existing pins keep resolving."
+                                            : "Deprecated: every published version was deprecated with it. Existing pins keep resolving; nothing new should choose one.")
+                                    </MudAlert>
+                                }
+                            </DetailCard>
+                        </MudItem>
+
+                        @*
+                            No audit card, and no versions card.
+
+                            The first spent four of twelve columns rendering two lines; its facts are two
+                            rows of the card beside it, where "is this current" sits with the rest of what
+                            the blueprint is. The second listed every version with its status and offered
+                            Publish, Deprecate and Withdraw at the end of each row — a second list of the
+                            set the Versions tab's rail already shows, with the acts a tab away from the
+                            declaration they act on.
+
+                            Same reading the environment page arrived at: one set, one place, and the act
+                            sits on the thing it acts on. What a reader who did not come about versions
+                            still needs is on the band — the latest runnable one, linking to the tab.
+                        *@
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Versions", Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)"
+                             Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                    @*
+                        One version, whole — and a draft is written here too, in the view that shows it. Each card
+                        offers Edit while the version is a draft, and each edit saves its own section, so there is
+                        no form to lose and nothing to save at the end. Publishing is the one act that cannot be
+                        taken back, and it is offered once nothing stands in its way.
+                    *@
+                    @if (Selected is null)
+                    {
+                        <NoVersionYet Message="Nothing can be built from this blueprint until a version says what to apply and how, and is published."
+                                      Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                      Disabled="@IsArchived(blueprint)"
+                                      OnNewVersion="@(() => OpenDialogByKey(NewVersionDialog))" />
+                    }
+                    else
+                    {
+                        @*
+                            The versions beside what they describe, and the acts on the version in view. The same
+                            arrangement the environment page uses: an act belongs on the thing it acts on, and "new
+                            version" at the head of the set it adds to.
+                        *@
+                        <VersionSwitcher Options="@VersionOptions" Selected="@Selected.VersionTag" SelectedChanged="@OnVersionChanged"
+                                         Open="@VersionOpen" OnClose="@CloseVersion">
+                            <Actions>
+                                <NewVersionButton Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                  Disabled="@IsArchived(blueprint)"
+                                                  OnClick="@(() => OpenDialogByKey(NewVersionDialog))" />
+                            </Actions>
+                            <ChildContent>
+
+                            <MudStack Spacing="3">
+                                <VersionHead Tag="@Selected.VersionTag">
+                                    <Chips>
+                                        <StatusChip Value="@Selected.Status" />
+                                        @* While a check is asked for, its answer is on its way: "checking", not the "unknown" before it. *@
+                                        @if (Selected.CheckRequestedAt is not null)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">checking</MudChip>
+                                        }
+                                        else
+                                        {
+                                            <StatusChip Value="@Selected.AvailabilityStatus" />
+                                        }
+
+                                        @if (Selected.IsLatestRunnable)
+                                        {
+                                            <MudTooltip Text="The newest version an environment or a spec may pin.">
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
+                                                         Color="Color.Primary">current</MudChip>
+                                            </MudTooltip>
+                                        }
+                                    </Chips>
+                                    <Actions>
+                                        <VersionActs Status="@Selected.Status" PublishBlocker="@PublishBlocker(Selected)"
+                                                     WritePermission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                     ArchivePermission="@PermissionNames.InfrastructureBlueprintsArchive"
+                                                     DiscardPermission="@PermissionNames.InfrastructureBlueprintsArchive"
+                                                     OnRename="@(() => OpenVersionDialog(RenameDraftDialog, Selected))"
+                                                     OnDiscard="@(() => OpenVersionDialog(DiscardDraftDialog, Selected))"
+                                                     OnPublish="@(() => OpenVersionDialog(PublishVersionDialog, Selected))"
+                                                     OnDeprecate="@(() => OpenVersionDialog(DeprecateVersionDialog, Selected))"
+                                                     OnWithdraw="@(() => OpenVersionDialog(WithdrawVersionDialog, Selected))"
+                                                     OnReactivate="@(() => OpenVersionDialog(ReactivateVersionDialog, Selected))" />
+                                    </Actions>
+                                </VersionHead>
+
+                                <VersionNotes Notes="@Selected.Description" IsDraft="@IsDraft(Selected)"
+                                              Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                              OnEdit="@(() => OpenVersionDialog(DraftNotesDialog, Selected))" />
+
+                                @if (IsDraft(Selected))
+                                {
+                                    <ReadinessCard Items="@ReadinessOf(Selected)" />
+                                }
+
+                                @if (Selected.HasDigestMismatch)
+                                {
+                                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                                        The digest pinned on this version and the one the check resolved disagree.
+                                        The artifact moved under a reference that was meant to be immutable.
+                                    </MudAlert>
+                                }
+                                else if (!Selected.IsRunnable && IsResolvableStatus(Selected))
+                                {
+                                    @* Two different sentences, because "no check has run" and "a check ran and
+                                       failed" call for different people. *@
+                                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                                        @if (Selected.AvailabilityCheckedAt is null)
+                                        {
+                                            <text>
+                                                Permitted, and not runnable: nothing has checked this artifact yet,
+                                                so nothing that pins this blueprint is given it.
+                                            </text>
+                                        }
+                                        else
+                                        {
+                                            <text>
+                                                Permitted, and not runnable: the last check could not confirm the
+                                                artifact is there. @(Selected.AvailabilityMessage ?? string.Empty)
+                                            </text>
+                                        }
+                                    </MudAlert>
+                                }
+
+                                <MudGrid>
+                                    @*
+                                        Two cards for the version: what it points at and whether the
+                                        platform can get it, and what applies it. Availability belongs with the
+                                        artifact because it is a statement about that artifact.
+                                    *@
+                                    <MudItem xs="12" md="6" Class="d-flex">
+                                        <DetailCard Title="The artifact">
+                                            <Actions>
+                                                @if (IsDraft(Selected))
+                                                {
+                                                    <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                OnClick="@(() => OpenVersionDialog(SourceDialog, Selected))" />
+                                                }
+                                            </Actions>
+                                            <ChildContent>
+                                                @if (Selected.Tool.Source is { } source)
+                                                {
+                                                    <PropertyList>
+                                                        @* The source's type, and right beside it whether it can be fetched: checked by
+                                                           the fleet that runs it whenever a source is saved, and again on request — the
+                                                           answer here, the reading behind a click. *@
+                                                        <Property Name="Type">
+                                                            <div class="d-flex align-center flex-wrap" style="gap:.5rem">
+                                                                <MudText Typo="Typo.body2">
+                                                                    <BrandIcon Brand="@ProviderBrands.Of(source.Type)" Fallback="@LembosIcons.Artifact"
+                                                                               Label="@ProviderBrands.NameOf(source.Type)" />
+                                                                </MudText>
+                                                                <CheckChip Title="Can it be fetched"
+                                                                           Status="@StatusPresentation.Label(OwnArtifact(Selected).Status)"
+                                                                           Outcome="@AvailabilityOutcome(OwnArtifact(Selected).Status)"
+                                                                           CheckedAt="@Selected.AvailabilityCheckedAt"
+                                                                           Message="@OwnArtifact(Selected).Message"
+                                                                           Pending="@(Selected.CheckRequestedAt is not null)"
+                                                                           Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                           Request="@(() => RequestCheck(Selected))"
+                                                                           DisabledReason="@(Selected.Status == VersionStatus.Withdrawn ? "Withdrawn." : null)">
+                                                                    @if (Selected.ResolvedDigest is { } resolved)
+                                                                    {
+                                                                        <PropertyList>
+                                                                            <Property Name="Resolved digest"><code class="text-break">@resolved</code></Property>
+                                                                            @if (Selected.HasDigestMismatch)
+                                                                            {
+                                                                                <Property Name="Pinned digest"><code class="text-break">@source.Digest</code></Property>
+                                                                            }
+                                                                        </PropertyList>
+                                                                    }
+                                                                </CheckChip>
+                                                            </div>
+                                                        </Property>
+                                                        @* The pin is content; what a check resolved is an observation, and
+                                                           lives with the check — beside the pin again where they differ. *@
+                                                        <SourceProperties Source="@source" />
+                                                    </PropertyList>
+                                                }
+                                                else
+                                                {
+                                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                        No source yet. It is saved once the platform has fetched it.
+                                                    </MudText>
+                                                }
+
+                                                @if (CandidateAt(Selected, ToolLevel(Selected)) is { } candidate)
+                                                {
+                                                    <MudAlert Severity="@(candidate.RequestedAt is null ? Severity.Warning : Severity.Info)"
+                                                              Variant="Variant.Outlined" Dense="true" Class="mt-3">
+                                                        @DescribeCandidate(candidate)
+                                                    </MudAlert>
+                                                }
+
+                                            </ChildContent>
+                                        </DetailCard>
+                                    </MudItem>
+
+                                    <MudItem xs="12" md="6" Class="d-flex">
+                                        <DetailCard Title="Applying it">
+                                            <Actions>
+                                                @ImportFor(Selected, ToolLevel(Selected))
+                                                @if (IsDraft(Selected))
+                                                {
+                                                    <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                OnClick="@(() => OpenVersionDialog(DraftToolDialog, Selected))" />
+                                                }
+                                            </Actions>
+                                            <ChildContent>
+                                                <ToolProperties Tool="@Selected.Tool" />
+                                            </ChildContent>
+                                        </DetailCard>
+                                    </MudItem>
+
+                                    @*
+                                        Full width, both of them: a contract is a list of named rows with
+                                        descriptions, and half a row turns every description into three wrapped
+                                        lines beside empty space.
+                                    *@
+                                    <MudItem xs="12">
+                                        <DetailCard Title="Inputs">
+                                            <Actions>
+                                                @if (IsDraft(Selected))
+                                                {
+                                                    <CardAction Label="Add input" Icon="@LembosIcons.Ui.Add"
+                                                                Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                OnClick="@(() => OpenRowDialog(InputsDialog, Selected, NewRow))" />
+                                                }
+                                            </Actions>
+                                            <ChildContent>
+                                                <InputsTable Inputs="@InputsAt(Selected, ToolLevel(Selected))"
+                                                             RowActions="@(IsDraft(Selected) ? InputActions(Selected, InputsDialog) : null)"
+                                                             Remarks="@ComparedAt(Selected, ToolLevel(Selected)).InputRemarks" />
+                                                @NotTaken(ComparedAt(Selected, ToolLevel(Selected)).InputsNotTaken)
+                                            </ChildContent>
+                                        </DetailCard>
+                                    </MudItem>
+
+                                    <MudItem xs="12">
+                                        <DetailCard Title="Outputs">
+                                            <Actions>
+                                                @if (IsDraft(Selected))
+                                                {
+                                                    <CardAction Label="Add output" Icon="@LembosIcons.Ui.Add"
+                                                                Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                OnClick="@(() => OpenRowDialog(OutputsDialog, Selected, NewRow))" />
+                                                }
+                                            </Actions>
+                                            <ChildContent>
+                                                <OutputsTable Outputs="@OutputsAt(Selected, ToolLevel(Selected))"
+                                                              RowActions="@(IsDraft(Selected) ? OutputActions(Selected, OutputsDialog) : null)"
+                                                              Remarks="@ComparedAt(Selected, ToolLevel(Selected)).OutputRemarks" />
+                                                @NotTaken(ComparedAt(Selected, ToolLevel(Selected)).OutputsNotTaken)
+                                            </ChildContent>
+                                        </DetailCard>
+                                    </MudItem>
+
+                                    @if (Selected.Tool is IModuleToolFields module)
+                                    {
+                                        <ModuleToolCards Tool="@module" />
+                                    }
+
+                                    @if (Selected is IWorkloadBlueprintVersionContract
+                                         && EditDriftIgnore.RulesOf(Selected.Tool) is { } driftRules)
+                                    {
+                                        @*
+                                            What a draft's drift check does not count (ADR005), in its tool's words: a
+                                            chart's fields, a module's attributes, something other than the release or
+                                            the module is meant to change. A check still shows them where they changed,
+                                            with the rule. Everything is counted where nothing is named.
+                                        *@
+                                        var tool = Selected.Tool.Type;
+                                        var words = EditDriftIgnore.WordsFor(tool);
+                                        <MudItem xs="12">
+                                            <DetailCard Title="Not counted as drift">
+                                                <Actions>
+                                                    @if (IsDraft(Selected))
+                                                    {
+                                                        <CardAction Label="@($"Leave {words.Left.ToLowerInvariant()} out")" Icon="@LembosIcons.Ui.Add"
+                                                                    Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                    OnClick="@(() => OpenRowDialog(DriftIgnoresDialog, Selected, NewRow))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    @if (driftRules.Count == 0)
+                                                    {
+                                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                            @(tool == BlueprintToolType.Helm
+                                                                ? "Nothing is left out. A drift check counts every field the chart sets, whoever changed it."
+                                                                : "Nothing is left out. A drift check counts every attribute the module's resources hold, whoever changed it.")
+                                                        </MudText>
+                                                    }
+                                                    else
+                                                    {
+                                                        <MudSimpleTable Dense="true" Elevation="0">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>@words.Of</th>
+                                                                    <th>@words.One</th>
+                                                                    <th>@words.Left</th>
+                                                                    <th></th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach (var rule in driftRules)
+                                                                {
+                                                                    var key = EditDriftIgnore.KeyOf(tool, rule);
+                                                                    <tr @key="@key">
+                                                                        <td><code>@rule.Of</code></td>
+                                                                        <td>
+                                                                            @if (rule.Name is { } one)
+                                                                            {
+                                                                                <code>@one</code>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                @words.Every
+                                                                            }
+                                                                        </td>
+                                                                        <td>
+                                                                            @foreach (var path in rule.Paths)
+                                                                            {
+                                                                                <code class="d-block">@path</code>
+                                                                            }
+                                                                        </td>
+                                                                        <td class="text-right">
+                                                                            @RowEdit(Selected, DriftIgnoresDialog, key, key)
+                                                                        </td>
+                                                                    </tr>
+                                                                }
+                                                            </tbody>
+                                                        </MudSimpleTable>
+                                                    }
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+                                    }
+
+                                    @if (Selected is IWorkloadBlueprintVersionContract workload
+                                         && (workload.RunsOnBlueprints.Count > 0 || IsDraft(Selected)))
+                                    {
+                                        @*
+                                            The landing zones this version is designed against: what it may read as
+                                            environment.outputs.* and environment.slot.dimensions.*, and where it may be
+                                            placed (ADR014).
+                                        *@
+                                        <MudItem xs="12">
+                                            <DetailCard Title="Runs on">
+                                                <Actions>
+                                                    @if (IsDraft(Selected))
+                                                    {
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                    Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                    OnClick="@(() => OpenVersionDialog(RunsOnDialog, Selected))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    @if (workload.RunsOnBlueprints.Count > 0)
+                                                    {
+                                                        <RelatedStrip>
+                                                            @foreach (var environmentBlueprint in workload.RunsOnBlueprints)
+                                                            {
+                                                                <RelatedLink Label="Environment blueprint" Type="@EntityTypes.Blueprints"
+                                                                             Id="@environmentBlueprint.Id" Name="@environmentBlueprint.QualifiedName" />
+                                                            }
+                                                        </RelatedStrip>
+                                                        <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                                                            Reads only what @(workload.RunsOnBlueprints.Count == 1 ? "it publishes and requires" : "all of them publish and require"),
+                                                            and is placed only on environments built from
+                                                            @(workload.RunsOnBlueprints.Count == 1 ? "it" : "one of them").
+                                                        </MudText>
+                                                    }
+                                                    else
+                                                    {
+                                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                            Any environment, reading nothing it publishes. Name the
+                                                            environment blueprints it runs on to read their outputs and
+                                                            slot dimensions.
+                                                        </MudText>
+                                                    }
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+                                    }
+
+                                    @*
+                                        What only an environment blueprint's version holds: the dimensions it requires of every slot, what it
+                                        builds at each slot, what it answers for names it stopped publishing, and the targets it generates.
+                                    *@
+                                    @if (Selected is IEnvironmentBlueprintVersionContract environment)
+                                    {
+                                        @if (environment.Dimensions is { Count: > 0 } || IsDraft(Selected))
+                                        {
+                                            @* What every slot of an environment built from this version carries, and so may be read. *@
+                                            <MudItem xs="12">
+                                                <DetailCard Title="Slot dimensions">
+                                                    <Actions>
+                                                        @if (IsDraft(Selected))
+                                                        {
+                                                            <CardAction Label="Add dimension" Icon="@LembosIcons.Ui.Add"
+                                                                        Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                        OnClick="@(() => OpenRowDialog(DimensionsDialog, Selected, NewRow))" />
+                                                        }
+                                                    </Actions>
+                                                    <ChildContent>
+                                                        @if (environment.Dimensions is { Count: > 0 } dimensions)
+                                                        {
+                                                            <PropertyList>
+                                                                @foreach (var dimension in dimensions)
+                                                                {
+                                                                    <Property Name="@dimension.Name">
+                                                                        @(dimension.Description ?? "—")
+                                                                        @RowEdit(Selected, DimensionsDialog, dimension.Name, dimension.Name)
+                                                                    </Property>
+                                                                }
+                                                            </PropertyList>
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                None. Require one, and every environment built from this version
+                                                                names it in each slot, so this version and what runs on it may read it.
+                                                            </MudText>
+                                                        }
+                                                    </ChildContent>
+                                                </DetailCard>
+                                            </MudItem>
+                                        }
+
+                                        @if (environment.SlotTool is not null || IsDraft(Selected))
+                                        {
+                                            @*
+                                                The blueprint's second level, run at each slot on top of this one: the
+                                                same sections as the version's own, each edited where it is read.
+                                            *@
+                                            <MudItem xs="12" md="6" Class="d-flex">
+                                                <DetailCard Title="Slot artifact">
+                                                    <Actions>
+                                                        @if (IsDraft(Selected))
+                                                        {
+                                                            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                        Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                        OnClick="@(() => OpenVersionDialog(SlotSourceDialog, Selected))" />
+                                                        }
+                                                    </Actions>
+                                                    <ChildContent>
+                                                        @if (environment.SlotTool?.Source is { } slotSource)
+                                                        {
+                                                            <PropertyList>
+                                                                @* Its own answer beside it, as the foundation's: one check fetches both levels'
+                                                                   artifacts, and each level shows what was found of its own. *@
+                                                                <Property Name="Type">
+                                                                    <div class="d-flex align-center flex-wrap" style="gap:.5rem">
+                                                                        <MudText Typo="Typo.body2">
+                                                                            <BrandIcon Brand="@ProviderBrands.Of(slotSource.Type)" Fallback="@LembosIcons.Artifact"
+                                                                                       Label="@ProviderBrands.NameOf(slotSource.Type)" />
+                                                                        </MudText>
+                                                                        <CheckChip Title="Can it be fetched"
+                                                                                   Status="@StatusPresentation.Label(SlotArtifact(environment).Status)"
+                                                                                   Outcome="@AvailabilityOutcome(SlotArtifact(environment).Status)"
+                                                                                   CheckedAt="@Selected.AvailabilityCheckedAt"
+                                                                                   Message="@SlotArtifact(environment).Message"
+                                                                                   Pending="@(Selected.CheckRequestedAt is not null)"
+                                                                                   Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                                   Request="@(() => RequestCheck(Selected))"
+                                                                                   DisabledReason="@(Selected.Status == VersionStatus.Withdrawn ? "Withdrawn." : null)" />
+                                                                    </div>
+                                                                </Property>
+                                                                <SourceProperties Source="@slotSource" />
+                                                            </PropertyList>
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                Slots are served by the foundation alone. Give the slot
+                                                                level a source to build something at each slot.
+                                                            </MudText>
+                                                        }
+
+                                                        @if (CandidateAt(Selected, EnvironmentLevels.Slot) is { } slotCandidate)
+                                                        {
+                                                            <MudAlert Severity="@(slotCandidate.RequestedAt is null ? Severity.Warning : Severity.Info)"
+                                                                      Variant="Variant.Outlined" Dense="true" Class="mt-3">
+                                                                @DescribeCandidate(slotCandidate)
+                                                            </MudAlert>
+                                                        }
+                                                    </ChildContent>
+                                                </DetailCard>
+                                            </MudItem>
+
+                                            @if (environment.SlotTool is { } slot)
+                                            {
+                                                <MudItem xs="12" md="6" Class="d-flex">
+                                                    <DetailCard Title="Applying it at a slot">
+                                                        <Actions>
+                                                            @ImportFor(Selected, EnvironmentLevels.Slot)
+                                                            @if (IsDraft(Selected))
+                                                            {
+                                                                <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                            Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                            OnClick="@(() => OpenVersionDialog(SlotLevelDialog, Selected))" />
+                                                            }
+                                                        </Actions>
+                                                        <ChildContent>
+                                                            <ToolProperties Tool="@slot" />
+                                                        </ChildContent>
+                                                    </DetailCard>
+                                                </MudItem>
+
+                                                <MudItem xs="12">
+                                                    <DetailCard Title="Slot inputs">
+                                                        <Actions>
+                                                            @if (IsDraft(Selected))
+                                                            {
+                                                                <CardAction Label="Add input" Icon="@LembosIcons.Ui.Add"
+                                                                            Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                            OnClick="@(() => OpenRowDialog(SlotInputsDialog, Selected, NewRow))" />
+                                                            }
+                                                        </Actions>
+                                                        <ChildContent>
+                                                            <InputsTable Inputs="@InputsAt(Selected, EnvironmentLevels.Slot)"
+                                                                         RowActions="@(IsDraft(Selected) ? InputActions(Selected, SlotInputsDialog) : null)"
+                                                                         Remarks="@ComparedAt(Selected, EnvironmentLevels.Slot).InputRemarks" />
+                                                            @NotTaken(ComparedAt(Selected, EnvironmentLevels.Slot).InputsNotTaken)
+                                                        </ChildContent>
+                                                    </DetailCard>
+                                                </MudItem>
+
+                                                <MudItem xs="12">
+                                                    <DetailCard Title="Slot outputs">
+                                                        <Actions>
+                                                            @if (IsDraft(Selected))
+                                                            {
+                                                                <CardAction Label="Add output" Icon="@LembosIcons.Ui.Add"
+                                                                            Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                            OnClick="@(() => OpenRowDialog(SlotOutputsDialog, Selected, NewRow))" />
+                                                            }
+                                                        </Actions>
+                                                        <ChildContent>
+                                                            <OutputsTable Outputs="@OutputsAt(Selected, EnvironmentLevels.Slot)"
+                                                                          RowActions="@(IsDraft(Selected) ? OutputActions(Selected, SlotOutputsDialog) : null)"
+                                                                          Remarks="@ComparedAt(Selected, EnvironmentLevels.Slot).OutputRemarks" />
+                                                            @NotTaken(ComparedAt(Selected, EnvironmentLevels.Slot).OutputsNotTaken)
+                                                        </ChildContent>
+                                                    </DetailCard>
+                                                </MudItem>
+
+                                                @if (slot is IModuleToolFields slotModule)
+                                                {
+                                                    <ModuleToolCards Tool="@slotModule" Slot="true" />
+                                                }
+                                            }
+                                        }
+
+                                        @if (environment.OutputFallbacks is { Count: > 0 } || IsDraft(Selected))
+                                        {
+                                            @*
+                                                What keeps readers of a renamed output resolving on this version — after
+                                                both levels, since it answers names either stopped publishing.
+                                            *@
+                                            <MudItem xs="12">
+                                                <DetailCard Title="Output fallbacks">
+                                                    <Actions>
+                                                        @if (IsDraft(Selected))
+                                                        {
+                                                            <CardAction Label="Add fallback" Icon="@LembosIcons.Ui.Add"
+                                                                        Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                        OnClick="@(() => OpenRowDialog(FallbacksDialog, Selected, NewRow))" />
+                                                        }
+                                                    </Actions>
+                                                    <ChildContent>
+                                                        @if (environment.OutputFallbacks is { Count: > 0 } fallbacks)
+                                                        {
+                                                            <PropertyList>
+                                                                @foreach (var fallback in fallbacks)
+                                                                {
+                                                                    <Property Name="@fallback.Name">
+                                                                        <Expression Text="@fallback.Fallback" />
+                                                                        @RowEdit(Selected, FallbacksDialog, fallback.Name, fallback.Name)
+                                                                    </Property>
+                                                                }
+                                                            </PropertyList>
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                None. Rename or drop an output, and record what answers the old
+                                                                name here, so what reads it keeps resolving.
+                                                            </MudText>
+                                                        }
+                                                    </ChildContent>
+                                                </DetailCard>
+                                            </MudItem>
+                                        }
+
+                                        @if (environment.GeneratesTargets is { Count: > 0 } || IsDraft(Selected))
+                                        {
+                                            @* What work is deployed into, and where each connection field is read from. *@
+                                            <MudItem xs="12">
+                                                <DetailCard Title="Generates">
+                                                    <Actions>
+                                                        @if (IsDraft(Selected))
+                                                        {
+                                                            <CardAction Label="Generate a target" Icon="@LembosIcons.Ui.Add"
+                                                                        Permission="@PermissionNames.InfrastructureBlueprintsWrite"
+                                                                        OnClick="@(() => OpenRowDialog(TargetsDialog, Selected, NewRow))" />
+                                                        }
+                                                    </Actions>
+                                                    <ChildContent>
+                                                        @if (environment.GeneratesTargets is { Count: > 0 } generations)
+                                                        {
+                                                            @for (var index = 0; index < generations.Count; index++)
+                                                            {
+                                                                var generation = generations[index];
+                                                                var at = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                                                @* The target's choices on its own line, then its fields as a table, as the
+                                                                   other cards read theirs: a field beside where it is read from. *@
+                                                                <div class="d-flex align-center flex-wrap gap-2 @(index > 0 ? "mt-4" : null)">
+                                                                    <BrandIcon Brand="@ProviderBrands.Of(generation.Type)" Fallback="@LembosIcons.ExecutionTarget"
+                                                                               Label="@ExecutionTargetTypes.Label(generation.Type)" />
+                                                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                        per @generation.Level.ToLowerInvariant(), reached by @generation.Method
+                                                                    </MudText>
+                                                                    @* At the end of the line, where every other row on the page keeps its edit. *@
+                                                                    <MudSpacer />
+                                                                    @RowEdit(Selected, TargetsDialog, at, $"{ExecutionTargetTypes.Label(generation.Type)} target")
+                                                                </div>
+                                                                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                                                                    <colgroup>
+                                                                        <col style="width:30%" />
+                                                                        <col />
+                                                                    </colgroup>
+                                                                    <thead>
+                                                                        <tr>
+                                                                            <th>Field</th>
+                                                                            <th>Read from</th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        @foreach (var field in generation.Connection)
+                                                                        {
+                                                                            <tr>
+                                                                                <td><code>@field.Field</code></td>
+                                                                                <td><Expression Text="@field.Reference" /></td>
+                                                                            </tr>
+                                                                        }
+                                                                    </tbody>
+                                                                </MudSimpleTable>
+                                                            }
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                Generates no execution targets.
+                                                            </MudText>
+                                                        }
+                                                    </ChildContent>
+                                                </DetailCard>
+                                            </MudItem>
+                                        }
+                                    }
+                                </MudGrid>
+                            </MudStack>
+                            </ChildContent>
+                        </VersionSwitcher>
+                    }
+                </MudTabPanel>
+
+                @*
+                    Every check of its versions' artifacts and every reading of their sources, newest first, each opening
+                    its steps and their logs beside the rows. A version is checked from its own card on the Versions tab.
+                *@
+                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                    <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_activityRevision"
+                                 Empty="Nothing checked or read yet. A version's artifacts are checked when its source is saved, and on request." />
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@blueprint.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // ── A draft, a row at a time (ADR017) ──
+
+    /// <summary>The Edit button at the end of an input's row.</summary>
+    private RenderFragment<IInputDefinitionFields> InputActions(IGetBlueprint_Blueprint_Versions version, string key) => input =>
+        @<PermissionView Permission="@PermissionNames.InfrastructureBlueprintsWrite">
+            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {input.Name}")"
+                           OnClick="@RowCallback(key, version, input.Name)" />
+        </PermissionView>;
+
+    /// <summary>The Edit button at the end of an output's row.</summary>
+    private RenderFragment<IOutputDefinitionFields> OutputActions(IGetBlueprint_Blueprint_Versions version, string key) => output =>
+        @<PermissionView Permission="@PermissionNames.InfrastructureBlueprintsWrite">
+            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {output.Name}")"
+                           OnClick="@RowCallback(key, version, output.Name)" />
+        </PermissionView>;
+
+    /// <summary>
+    /// The Edit button beside a row's label, such as a dimension, a fallback or a generated target. It is shown on a
+    /// draft only.
+    /// </summary>
+    private RenderFragment RowEdit(IGetBlueprint_Blueprint_Versions version, string key, string row, string label) =>
+        @<text>
+            @if (IsDraft(version))
+            {
+                <PermissionView Permission="@PermissionNames.InfrastructureBlueprintsWrite">
+                    <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" Class="ml-1" aria-label="@($"Edit {label}")"
+                                   OnClick="@RowCallback(key, version, row)" />
+                </PermissionView>
+            }
+        </text>;
+
+    /// <summary>
+    /// The "Import inputs and outputs" button on a draft level's "Applying it" card. It reads the source that the card
+    /// names. One button serves both views of the contract.
+    /// </summary>
+    private RenderFragment ImportFor(IGetBlueprint_Blueprint_Versions version, string? level) =>
+        @<text>
+            @if (IsDraft(version))
+            {
+                <PermissionView Permission="@PermissionNames.InfrastructureBlueprintsWrite">
+                    <ImportFromSource BlueprintId="@Id" VersionId="@version.Id" Level="@level" OnImported="@Reimported" />
+                </PermissionView>
+            }
+        </text>;
+
+    private EventCallback RowCallback(string key, IGetBlueprint_Blueprint_Versions version, string row) =>
+        EventCallback.Factory.Create(this, () => OpenRowDialog(key, version, row));
+
+    /// <summary>Runs when an import has finished. The rows now come from the source.</summary>
+    /// <remarks>
+    /// The page reads again without its loading state. The loading state would take the version off the screen and then
+    /// show it again.
+    /// </remarks>
+    private EventCallback Reimported => EventCallback.Factory.Create(this, async () =>
+    {
+        await RefreshQuietlyAsync();
+        await CompareAsync();
+    });
+
+    // ── How the version in view stands to its tools (ADR018) ──
+    //
+    // A second request, as OnEntityLoadedAsync is for: a level's reading is an aggregate of its own, read for the version
+    // in view alone, and again whenever what it compares may have moved — a save, an import, a check that read again.
+
+    private IGetToolComparisonResult? _compared;
+    private Guid? _comparedVersion;
+
+    protected override async Task OnEntityLoadedAsync()
+    {
+        await base.OnEntityLoadedAsync();
+        await CompareAsync();
+    }
+
+    /// <summary>
+    /// Reads how the version in view compares with its tools. The result replaces what was read for another version.
+    /// </summary>
+    private async Task CompareAsync()
+    {
+        if (Selected is not { } version)
+            return;
+
+        var result = await Orchestrator.GetToolComparison.ExecuteAsync(version.Id, ComponentCancellationToken);
+
+        // Said nothing where it could not be read: a row is the tool's only where the server says so.
+        _compared = result.IsErrorResult() ? null : result.Data;
+        _comparedVersion = version.Id;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// How one level of a version compares with its tool. Nothing is compared when the reading belongs to another
+    /// version or was never made.
+    /// </summary>
+    private ToolComparisonView ComparedAt(IGetBlueprint_Blueprint_Versions version, string? level)
+    {
+        var tool = ToolAt(version, level);
+
+        if (_comparedVersion != version.Id || _compared is not { } compared)
+            return ToolComparisonView.None(tool);
+
+        return ToolComparisonView.Of(tool, level switch
+        {
+            EnvironmentLevels.Foundation => compared.Foundation,
+            EnvironmentLevels.Slot => compared.Slot,
+            _ => compared.Workload
+        });
+    }
+
+    /// <summary>
+    /// What the tool declares that the level does not take. It is shown under the table that would hold it.
+    /// </summary>
+    private static RenderFragment NotTaken(string? sentence) =>
+        @<text>
+            @if (sentence is not null)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">@sentence</MudText>
+            }
+        </text>;
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string ToolDialog = "tool";
+    private const string OwnerDialog = "owner";
+    private const string DeprecateDialog = "deprecate";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string PublishVersionDialog = "publish-version";
+    private const string DeprecateVersionDialog = "deprecate-version";
+    private const string WithdrawVersionDialog = "withdraw-version";
+    private const string ReactivateVersionDialog = "reactivate-version";
+    private const string NewVersionDialog = "new-version";
+    private const string RenameDraftDialog = "rename-draft";
+    private const string DraftNotesDialog = "draft-notes";
+    private const string DiscardDraftDialog = "discard-draft";
+    private const string SourceDialog = "edit-source";
+    private const string SlotSourceDialog = "edit-slot-source";
+    private const string DraftToolDialog = "edit-tool";
+    private const string SlotLevelDialog = "edit-slot-level";
+    private const string InputsDialog = "edit-input";
+    private const string SlotInputsDialog = "edit-slot-input";
+    private const string OutputsDialog = "edit-output";
+    private const string SlotOutputsDialog = "edit-slot-output";
+    private const string TargetsDialog = "edit-target";
+    private const string RunsOnDialog = "edit-environments";
+    private const string FallbacksDialog = "edit-fallback";
+    private const string DimensionsDialog = "edit-dimension";
+    private const string DriftIgnoresDialog = "edit-drift-ignore";
+
+    /// <summary>The row in the URL when a new row is being added.</summary>
+    private const string NewRow = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => WithEntity(Rename)),
+            [DescriptionDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => WithEntity(EditDescription)),
+            [ToolDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => WithEntity(ChangeTool)),
+            [OwnerDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => WithEntity(ChangeOwner)),
+            [DeprecateDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => WithEntity(Deprecate)),
+            [ArchiveDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => WithEntity(Restore)),
+            [NewVersionDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => WithEntity(NewVersion)),
+            [PublishVersionDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForVersion(PublishDraft)),
+            [DeprecateVersionDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => ForVersion(DeprecateVersion)),
+            [WithdrawVersionDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => ForVersion(WithdrawVersion)),
+            [ReactivateVersionDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForVersion(ReactivateVersion)),
+            [RenameDraftDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(RenameDraft)),
+            [DraftNotesDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(EditNotes)),
+            [DiscardDraftDialog] = new(PermissionNames.InfrastructureBlueprintsArchive, () => ForDraft(DiscardDraft)),
+            [SourceDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(version => EditSource(version, ToolLevel(version)))),
+            [SlotSourceDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(version => EditSource(version, EnvironmentLevels.Slot))),
+            [DraftToolDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(EditTool)),
+            [SlotLevelDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(EditSlotLevel)),
+            // One row each, addressed as "<tag>|<row>" — an id, a name or a position — and "<tag>|new" for one to add.
+            [InputsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow((version, row) => EditInput(version, ToolLevel(version), row))),
+            [SlotInputsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow((version, row) => EditInput(version, EnvironmentLevels.Slot, row))),
+            [OutputsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow((version, row) => EditOutput(version, ToolLevel(version), row))),
+            [SlotOutputsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow((version, row) => EditOutput(version, EnvironmentLevels.Slot, row))),
+            [TargetsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow(EditTarget)),
+            [RunsOnDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraft(EditEnvironments)),
+            [FallbacksDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow(EditFallback)),
+            [DimensionsDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow(EditDimension)),
+            [DriftIgnoresDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, () => ForDraftRow(EditIgnoreRule))
+        };
+
+    // ── Status readings ──
+    //
+    // From the status string rather than inferred from a flag. isRunnable is a conjunction and says nothing
+    // about which half of it failed, so the version tab reads the two apart: an artifact nothing can fetch
+    // and a version nobody may pin are different problems with different owners.
+    //
+    // Which acts a version offers is the same reading, made where the version is opened beside the list.
+
+    /// <summary>Whether this version may still legitimately be pinned — published or deprecated.</summary>
+    private static bool IsResolvableStatus(IGetBlueprint_Blueprint_Versions version) =>
+        version.Status == VersionStatus.Published
+        || version.Status == VersionStatus.Deprecated;
+
+    /// <summary>True when no version has ever been checked.</summary>
+    /// <remarks>
+    /// Separates the two ways a blueprint ends up with nothing runnable. "Checked and the artifacts are gone" is an
+    /// outage that somebody should act on. "Nothing has looked yet" is the state every version starts in until its
+    /// first check answers. So this case gets its own sentence. A shared warning would be a false alarm on every new
+    /// blueprint.
+    /// </remarks>
+    private bool NothingProbed =>
+        Versions.All(version => version.AvailabilityCheckedAt is null);
+
+    private static bool IsArchived(IGetBlueprint_Blueprint blueprint) =>
+        blueprint.Status == BlueprintStatus.Archived;
+
+    private static bool IsActive(IGetBlueprint_Blueprint blueprint) =>
+        blueprint.Status == BlueprintStatus.Active;
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetBlueprint_Blueprint blueprint)
+    {
+        var archived = IsArchived(blueprint);
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.InfrastructureBlueprintsWrite,
+                Opens(RenameDialog)),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.InfrastructureBlueprintsWrite,
+                Opens(DescriptionDialog)),
+            // Disabled rather than hidden on an archived blueprint: the domain refuses new versions
+            // outright, and an absent entry would read as an action this platform does not have.
+            new("New version", LembosIcons.Ui.Add, PermissionNames.InfrastructureBlueprintsWrite,
+                Opens(NewVersionDialog),
+                DisabledReason: archived ? "Archived blueprints cannot take new versions." : null),
+            new("Change tool", LembosIcons.Ui.ChangeType, PermissionNames.InfrastructureBlueprintsWrite,
+                Opens(ToolDialog)),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.InfrastructureBlueprintsWrite,
+                Opens(OwnerDialog))
+        };
+
+        // Deprecate is offered only from Active: the domain refuses it on a blueprint that is already
+        // deprecated or archived, and offering it there would be an action that exists to be refused.
+        if (IsActive(blueprint))
+        {
+            actions.Add(new EntityAction("Deprecate", LembosIcons.Ui.History,
+                PermissionNames.InfrastructureBlueprintsArchive, Opens(DeprecateDialog), Destructive: true));
+        }
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.InfrastructureBlueprintsArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    // ── Blueprint commands ──
+
+    private Task Rename(IGetBlueprint_Blueprint blueprint) =>
+        RenameAsync(blueprint.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenameBlueprint.ExecuteAsync(
+                new RenameBlueprintInput
+                {
+                    Id = blueprint.Id,
+                    Name = name,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
+                })));
+
+    private Task EditDescription(IGetBlueprint_Blueprint blueprint) =>
+        EditDescriptionAsync(blueprint.QualifiedName, blueprint.Description,
+            "Read by whoever is choosing between this blueprint and another one.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateBlueprintDescription.ExecuteAsync(
+                new UpdateBlueprintDescriptionInput
+                {
+                    Id = blueprint.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
+                })));
+
+    private Task ChangeTool(IGetBlueprint_Blueprint blueprint) =>
+        ShowDialogAsync<ChangeBlueprintToolType>(
+            $"Change tool of {blueprint.QualifiedName}", new DialogParameters
+            {
+                { nameof(ChangeBlueprintToolType.Id), blueprint.Id },
+                { nameof(ChangeBlueprintToolType.CurrentTool), blueprint.ToolType }
+            });
+
+    private Task ChangeOwner(IGetBlueprint_Blueprint blueprint) =>
+        ChangeOwnerAsync(blueprint.QualifiedName,
+            blueprint.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangeBlueprintOwner.ExecuteAsync(
+                    new ChangeBlueprintOwnerInput
+                    {
+                        Id = blueprint.Id,
+                        OwnerId = ownerId,
+                        ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
+                    })));
+
+    private Task Deprecate(IGetBlueprint_Blueprint blueprint) =>
+        ReasonAsync(
+            title: $"Deprecate {blueprint.QualifiedName}?",
+            message: "The blueprint stays in the catalogue and stops being something new work should choose.",
+            consequence: "Every published version is deprecated with it. Anything already pinned to one keeps resolving.",
+            confirmLabel: "Deprecate",
+            success: "Blueprint deprecated.",
+            command: async reason => MutationOutcome.From(await Orchestrator.DeprecateBlueprint
+                .ExecuteAsync(new DeprecateBlueprintInput { Id = blueprint.Id, Reason = reason })));
+
+    private Task Archive(IGetBlueprint_Blueprint blueprint) =>
+        ReasonAsync(
+            title: $"Archive {blueprint.QualifiedName}?",
+            message: "The blueprint stays described here and is taken out of use.",
+            consequence: "No further versions can be published against it. Existing pins keep resolving — archiving describes intent; it does not turn anything off.",
+            confirmLabel: "Archive",
+            success: "Blueprint archived.",
+            command: async reason => MutationOutcome.From(await Orchestrator.ArchiveBlueprint
+                .ExecuteAsync(new ArchiveBlueprintInput { Id = blueprint.Id, Reason = reason })));
+
+    private Task Restore(IGetBlueprint_Blueprint blueprint) =>
+        RestoreAsync(blueprint.QualifiedName,
+            message: "The blueprint may be used again, and can take new versions.",
+            // Stated because it surprises people: restoring says the blueprint is usable, not that a version
+            // somebody deprecated for cause is trustworthy again. Reactivating those is a per-version call.
+            consequence: "Versions deprecated along the way stay deprecated. Reactivating one is a separate decision.",
+            success: "Blueprint restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreBlueprint
+                .ExecuteAsync(new RestoreBlueprintInput { Id = blueprint.Id })));
+
+    // ── Version commands ──
+
+    private Task PublishDraft(IGetBlueprint_Blueprint_Versions version) =>
+        Entity is not { } blueprint
+            ? Task.CompletedTask
+            : ShowDialogAsync<PublishDraftSheet>($"Publish '{version.VersionTag}'?", new DialogParameters<PublishDraftSheet>
+            {
+                { sheet => sheet.VersionTag, version.VersionTag },
+                {
+                    sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingBlueprintVersion
+                        .ExecuteAsync(new PublishExistingBlueprintVersionInput { Id = blueprint.Id, VersionId = version.Id }))
+                }
+            });
+
+    private Task DeprecateVersion(IGetBlueprint_Blueprint_Versions version) =>
+        Entity is not { } blueprint
+            ? Task.CompletedTask
+            : DeprecateVersionAsync(version,
+                message: "Discouraged, not broken: it stays resolvable for anything already pinned to it.",
+                deprecate: async reason => MutationOutcome.From(await Orchestrator.DeprecateBlueprintVersion
+                    .ExecuteAsync(new DeprecateBlueprintVersionInput
+                    {
+                        Id = blueprint.Id,
+                        VersionId = version.Id,
+                        Reason = reason
+                    })));
+
+    private Task WithdrawVersion(IGetBlueprint_Blueprint_Versions version) =>
+        Entity is not { } blueprint
+            ? Task.CompletedTask
+            : WithdrawVersionAsync(version,
+                message: "Taken out of service. Nothing may resolve from it.",
+                consequence: "Anything still pinned to this version becomes a finding rather than a working configuration. Deprecate instead if it should keep resolving for what already uses it.",
+                withdraw: async reason => MutationOutcome.From(await Orchestrator.WithdrawBlueprintVersion
+                    .ExecuteAsync(new WithdrawBlueprintVersionInput
+                    {
+                        Id = blueprint.Id,
+                        VersionId = version.Id,
+                        Reason = reason
+                    })));
+
+    private Task ReactivateVersion(IGetBlueprint_Blueprint_Versions version) =>
+        Entity is not { } blueprint
+            ? Task.CompletedTask
+            : ConfirmAsync(
+                title: $"Reactivate '{version.VersionTag}'?",
+                message: "The version returns to service and may be pinned again.",
+                consequence: null,
+                confirmLabel: "Reactivate",
+                success: $"Version '{version.VersionTag}' reactivated.",
+                command: async () => MutationOutcome.From(await Orchestrator.ReactivateBlueprintVersion
+                    .ExecuteAsync(new ReactivateBlueprintVersionInput
+                    {
+                        Id = blueprint.Id,
+                        VersionId = version.Id
+                    })));
+
+    // ── A draft, section by section ──
+    //
+    // Each sheet saves its own section and closes; the page then re-reads the version, so what it shows is what
+    // the server stored.
+
+    private static bool IsDraft(IGetBlueprint_Blueprint_Versions version) =>
+        version.Status == VersionStatus.Draft;
+
+    private static IReadOnlyList<IReadinessSectionFields> ReadinessOf(IGetBlueprint_Blueprint_Versions version) =>
+        version.Readiness ?? [];
+
+    private static IReadOnlyList<IInputDefinitionFields> InputsAt(IGetBlueprint_Blueprint_Versions version, string? level) =>
+        LevelContract.InputsAt(version, level);
+
+    private static IReadOnlyList<IOutputDefinitionFields> OutputsAt(IGetBlueprint_Blueprint_Versions version, string? level) =>
+        LevelContract.OutputsAt(version, level);
+
+    private static IBlueprintCandidateFields? CandidateAt(
+        IGetBlueprint_Blueprint_Versions version, string? level) =>
+        version.Candidate is { } candidate && candidate.Level == level ? candidate : null;
+
+    /// <summary>
+    /// The level that the version's own tool builds. For an environment blueprint this is the foundation. It is null
+    /// for a workload blueprint, whose version has no levels.
+    /// </summary>
+    private static string? ToolLevel(IGetBlueprint_Blueprint_Versions version) =>
+        version is IEnvironmentBlueprintVersionContract ? EnvironmentLevels.Foundation : null;
+
+    private static string DescribeCandidate(IBlueprintCandidateFields candidate)
+    {
+        var where = $"{candidate.Source.Address}{(candidate.Source.Path is { Length: > 0 } path ? $" · {path}" : string.Empty)}@{BlueprintSourceTypes.At(candidate.Source)}";
+
+        return candidate.RequestedAt is not null
+            ? $"Checking {where}. It becomes the source once the platform finds it."
+            : $"{where} was not saved: the check found it {StatusPresentation.Label(candidate.Status ?? AvailabilityStatus.Unknown).ToLowerInvariant()}"
+              + (candidate.Message is { Length: > 0 } message ? $" — {message}" : ".");
+    }
+
+    /// <summary>The versions that a new version may start from, newest first, each with its status.</summary>
+    private IReadOnlyList<VersionSeed> SeedChoices =>
+        [.. Versions.Select(version => new VersionSeed(version.Id, version.VersionTag, version.Status))];
+
+    private async Task NewVersion(IGetBlueprint_Blueprint blueprint)
+    {
+        string? drafted = null;
+
+        // The version pinned to today, else the newest published: unrunnable is a statement about the
+        // artifact, not about whether the version is worth copying.
+        var startFrom = blueprint.LatestRunnableVersion?.Id
+                        ?? Versions.FirstOrDefault(version => IsResolvableStatus(version))?.Id;
+
+        await ShowDialogAsync<NewVersionSheet>($"New version of {blueprint.QualifiedName}", new DialogParameters
+        {
+            { nameof(NewVersionSheet.Versions), SeedChoices },
+            { nameof(NewVersionSheet.StartFrom), startFrom },
+            { nameof(NewVersionSheet.CopiedHelp), "Its source, tool, inputs, outputs and targets. Its source is checked again." },
+            {
+                nameof(NewVersionSheet.Draft),
+                (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
+                    await Orchestrator.DraftBlueprintVersion.ExecuteAsync(new DraftBlueprintVersionInput
+                    {
+                        Id = blueprint.Id,
+                        VersionTag = draft.Tag,
+                        CopyFromVersionId = draft.CopyFrom,
+                        Description = draft.Notes
+                    })))
+            },
+            { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
+        });
+
+        if (drafted is not null)
+            OnVersionChanged(drafted);
+    }
+
+    private async Task RenameDraft(IGetBlueprint_Blueprint_Versions version)
+    {
+        string? renamed = null;
+
+        await ShowDialogAsync<RenameDraftSheet>($"Rename '{version.VersionTag}'", new DialogParameters
+        {
+            { nameof(RenameDraftSheet.CurrentTag), version.VersionTag },
+            { nameof(RenameDraftSheet.Description), "The tag an environment or a spec pins once this is published." },
+            {
+                nameof(RenameDraftSheet.Rename),
+                (Func<string, Task<MutationOutcome>>)(async tag => MutationOutcome.From(
+                    await Orchestrator.RenameBlueprintDraftVersion.ExecuteAsync(
+                        new RenameBlueprintDraftVersionInput
+                        {
+                            Id = Id,
+                            VersionId = version.Id,
+                            VersionTag = tag,
+                            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                        })))
+            },
+            { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
+        });
+
+        if (renamed is not null)
+            OnVersionChanged(renamed);
+    }
+
+    private Task EditNotes(IGetBlueprint_Blueprint_Versions version) =>
+        EditDescriptionAsync(version.VersionTag, version.Description,
+            "What changes in this version, for whoever chooses between it and another.",
+            async notes => MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftNotes.ExecuteAsync(
+                new UpdateBlueprintDraftNotesInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Description = notes,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                })));
+
+    private Task DiscardDraft(IGetBlueprint_Blueprint_Versions version) =>
+        ConfirmAsync(
+            title: $"Discard '{version.VersionTag}'?",
+            message: "The draft is removed and its tag is free again.",
+            consequence: "Nothing can have pinned a draft, so nothing breaks — and nothing of it can be recovered.",
+            confirmLabel: "Discard",
+            success: $"Draft '{version.VersionTag}' discarded.",
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardBlueprintDraftVersion.ExecuteAsync(
+                new DiscardBlueprintDraftVersionInput { Id = Id, VersionId = version.Id })),
+            confirmColor: Color.Error);
+
+    private async Task EditSource(IGetBlueprint_Blueprint_Versions version, string? level)
+    {
+        await ShowDialogAsync<EditDraftSource>(
+            level == EnvironmentLevels.Slot ? $"{version.VersionTag} · slot level source" : $"{version.VersionTag} · source",
+            new DialogParameters
+            {
+                { nameof(EditDraftSource.BlueprintId), Id },
+                { nameof(EditDraftSource.VersionId), version.Id },
+                { nameof(EditDraftSource.Level), level }
+            });
+    }
+
+    private Task EditTool(IGetBlueprint_Blueprint_Versions version) =>
+        ShowDialogAsync<EditDraftTool>($"{version.VersionTag} · tool", new DialogParameters
+        {
+            { nameof(EditDraftTool.BlueprintId), Id },
+            { nameof(EditDraftTool.VersionId), version.Id },
+            { nameof(EditDraftTool.Tool), ToolOf(version) },
+            { nameof(EditDraftTool.ToolVersion), version.Tool.Version },
+            { nameof(EditDraftTool.State), (version.Tool as IModuleToolFields)?.State },
+            { nameof(EditDraftTool.Reached), (version.Tool as IModuleToolFields)?.Providers }
+        });
+
+    private Task EditSlotLevel(IGetBlueprint_Blueprint_Versions version) =>
+        ShowDialogAsync<EditDraftSlotLevel>($"{version.VersionTag} · slot level", new DialogParameters
+        {
+            { nameof(EditDraftSlotLevel.BlueprintId), Id },
+            { nameof(EditDraftSlotLevel.VersionId), version.Id },
+            { nameof(EditDraftSlotLevel.Tool), ToolOf(version) }
+        });
+
+    private static string ToolAt(IGetBlueprint_Blueprint_Versions version, string? level) =>
+        level == EnvironmentLevels.Slot && version is IEnvironmentBlueprintVersionContract { SlotTool: { } slot } ? slot.Type.ToString() : ToolOf(version);
+
+    private Task EditInput(IGetBlueprint_Blueprint_Versions version, string? level, string row) =>
+        ShowDialogAsync<EditBlueprintInput>(
+            $"{version.VersionTag} · {(row == NewRow ? "add an input" : row)}{(level == EnvironmentLevels.Slot ? " · slot level" : "")}",
+            new DialogParameters
+            {
+                { nameof(EditBlueprintInput.BlueprintId), Id },
+                { nameof(EditBlueprintInput.VersionId), version.Id },
+                { nameof(EditBlueprintInput.Level), level },
+                { nameof(EditBlueprintInput.BlueprintType), Entity?.Type.ToString() ?? string.Empty },
+                { nameof(EditBlueprintInput.Tool), ToolAt(version, level) },
+                { nameof(EditBlueprintInput.InputName), row == NewRow ? null : row },
+                { nameof(EditBlueprintInput.Compared), ComparedAt(version, level) }
+            },
+            MaxWidth.Medium);
+
+    /// <summary>
+    /// Opens one rule of what a draft's drift check does not count. The row names the rule by its kind and name, or by
+    /// its resource type and address. It is "new" for a rule to add.
+    /// </summary>
+    private Task EditIgnoreRule(IGetBlueprint_Blueprint_Versions version, string row) =>
+        ShowDialogAsync<EditDriftIgnore>(
+            $"{version.VersionTag} · {(row == NewRow ? $"leave {EditDriftIgnore.WordsFor(version.Tool.Type).Left.ToLowerInvariant()} out of drift" : $"not counted in {row}")}",
+            new DialogParameters
+            {
+                { nameof(EditDriftIgnore.BlueprintId), Id },
+                { nameof(EditDriftIgnore.VersionId), version.Id },
+                { nameof(EditDriftIgnore.Tool), version.Tool.Type },
+                { nameof(EditDriftIgnore.Ignores), EditDriftIgnore.RulesOf(version.Tool) ?? [] },
+                { nameof(EditDriftIgnore.Opened), row == NewRow ? null : row }
+            },
+            MaxWidth.Small);
+
+    private Task EditOutput(IGetBlueprint_Blueprint_Versions version, string? level, string row) =>
+        ShowDialogAsync<EditBlueprintOutput>(
+            $"{version.VersionTag} · {(row == NewRow ? "add an output" : row)}{(level == EnvironmentLevels.Slot ? " · slot level" : "")}",
+            new DialogParameters
+            {
+                { nameof(EditBlueprintOutput.BlueprintId), Id },
+                { nameof(EditBlueprintOutput.VersionId), version.Id },
+                { nameof(EditBlueprintOutput.Level), level },
+                { nameof(EditBlueprintOutput.Tool), ToolAt(version, level) },
+                { nameof(EditBlueprintOutput.IsEnvironment), Entity?.Type == BlueprintType.Environment },
+                { nameof(EditBlueprintOutput.OutputName), row == NewRow ? null : row },
+                { nameof(EditBlueprintOutput.Compared), ComparedAt(version, level) }
+            },
+            MaxWidth.Medium);
+
+    private Task EditEnvironments(IGetBlueprint_Blueprint_Versions version) =>
+        ShowDialogAsync<EditDraftRunsOn>($"{version.VersionTag} · runs on", new DialogParameters
+        {
+            { nameof(EditDraftRunsOn.BlueprintId), Id },
+            { nameof(EditDraftRunsOn.VersionId), version.Id },
+            { nameof(EditDraftRunsOn.Current), (IReadOnlyList<Guid>)[.. (version as IWorkloadBlueprintVersionContract)?.RunsOnBlueprints.Select(blueprint => blueprint.Id) ?? []] }
+        });
+
+    private Task EditFallback(IGetBlueprint_Blueprint_Versions version, string row) =>
+        ShowDialogAsync<EditDraftFallbacks>(
+            row == NewRow ? $"{version.VersionTag} · add a fallback" : $"{version.VersionTag} · fallback for {row}",
+            RowParameters(version, row),
+            MaxWidth.Medium);
+
+    private Task EditDimension(IGetBlueprint_Blueprint_Versions version, string row) =>
+        ShowDialogAsync<EditDraftDimensions>(
+            row == NewRow ? $"{version.VersionTag} · require a dimension" : $"{version.VersionTag} · dimension {row}",
+            RowParameters(version, row),
+            MaxWidth.Medium);
+
+    private Task EditTarget(IGetBlueprint_Blueprint_Versions version, string row)
+    {
+        var parameters = RowParameters(version, row);
+        parameters.Add(nameof(EditDraftTargets.IsEnvironment), Entity?.Type == BlueprintType.Environment);
+
+        return ShowDialogAsync<EditDraftTargets>(
+            row == NewRow ? $"{version.VersionTag} · generate a target" : $"{version.VersionTag} · generated target",
+            parameters,
+            MaxWidth.Medium);
+    }
+
+    /// <summary>
+    /// The parameters of a sheet that edits one row: the draft, and the row it is for, or no row when it adds one.
+    /// </summary>
+    private DialogParameters RowParameters(IGetBlueprint_Blueprint_Versions version, string row) => new()
+    {
+        { "BlueprintId", Id },
+        { "VersionId", version.Id },
+        { "Row", row == NewRow ? null : row },
+        { "Adding", row == NewRow }
+    };
+
+    /// <summary>The type of the version's own tool, which every version has.</summary>
+    private static string ToolOf(IGetBlueprint_Blueprint_Versions version) => version.Tool.Type.ToString();
+
+    // ── State ──
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Versions, TabKeys.Activity, TabKeys.Audit];
+
+    /// <summary>
+    /// A blueprint's Activity: the checks of its versions' artifacts, and the readings of their sources.
+    /// </summary>
+    private static readonly IReadOnlyList<ActivityKind> ActivityKinds =
+    [
+        new("checks", "Checks", [WorkflowType.CheckConnection]),
+        new("readings", "Readings", [WorkflowType.InspectModule, WorkflowType.InspectChart])
+    ];
+
+    /// <summary>
+    /// Increased when work on the blueprint's versions is announced, so that the Activity tab reads its rows again.
+    /// </summary>
+    private int _activityRevision;
+
+    /// <summary>
+    /// What the last check found of a version's own artifact, on its own. For an environment blueprint this is the
+    /// foundation's artifact. The version's availability is one answer made from both levels. Shown on the foundation,
+    /// it would make a slot level's failure look like the foundation's.
+    /// </summary>
+    private static (AvailabilityStatus Status, string? Message) OwnArtifact(IGetBlueprint_Blueprint_Versions version) =>
+        version is IEnvironmentBlueprintVersionContract { FoundationArtifact: { } found }
+            ? (found.Availability, found.Message)
+            : (version.AvailabilityStatus, version.AvailabilityMessage);
+
+    /// <summary>What the last check found of the slot level's artifact, or Unknown if it was never checked.</summary>
+    private static (AvailabilityStatus Status, string? Message) SlotArtifact(IEnvironmentBlueprintVersionContract version) =>
+        version.SlotArtifact is { } found ? (found.Availability, found.Message) : (AvailabilityStatus.Unknown, null);
+
+    protected override EntityType Type => EntityTypes.Blueprints;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    // ── The status band ──
+
+    /// <summary>The newest version an environment or a spec may pin, or why there is none.</summary>
+    /// <remarks>
+    /// Having no runnable version does not only mean "no versions yet". It can also mean that every version is
+    /// published and none can be fetched now. Such a blueprint looks healthy in a list and builds nothing. So the page
+    /// tells the three cases apart instead of showing one warning for all of them.
+    /// </remarks>
+    private string RunnableFigure =>
+        Entity?.LatestRunnableVersion?.VersionTag
+        ?? (Versions.Count == 0 ? "nothing published" : "none runnable");
+
+    private string? RunnableNote =>
+        Entity?.LatestRunnableVersion is not null
+            ? null
+            : Versions.Count == 0 ? null
+            // Nothing has looked is a different fact from looked and found the artifact gone, and the
+            // difference is the whole point of the availability axis.
+            : NothingProbed ? "nothing checked yet"
+            : "artifacts cannot be fetched";
+
+    /// <summary>What is notable about the set of versions, or nothing when the ordinary case holds.</summary>
+    private string? VersionsNote
+    {
+        get
+        {
+            var drafts = Versions.Count(version => version.Status == VersionStatus.Draft);
+
+            return drafts switch
+            {
+                0 => null,
+                1 => "1 draft",
+                _ => $"{drafts} drafts"
+            };
+        }
+    }
+
+    /// <summary>
+    /// The versions counted when the page says whether the artifacts these versions name can still be fetched.
+    /// </summary>
+    /// <remarks>
+    /// These are the versions that something could still resolve through. That is neither every version nor only the
+    /// published ones.
+    /// <para>
+    /// A <b>draft</b> that names an artifact nobody has checked is in the state every draft starts in. Reporting it
+    /// beside a real outage would be a false alarm on every blueprint that somebody has not finished writing. A
+    /// <b>withdrawn</b> version is out of service, and nothing may pin it. So a missing artifact is the expected result
+    /// of withdrawing it, not a finding. Counting it would report an artifact problem on this blueprint when the only
+    /// version that cannot be fetched is one the platform took away on purpose. A <b>deprecated</b> version still
+    /// resolves, so it counts.
+    /// </para>
+    /// </remarks>
+    private IReadOnlyList<IGetBlueprint_Blueprint_Versions> Publishable =>
+    [
+        .. Versions.Where(version =>
+            version.Status != VersionStatus.Draft
+            && version.Status != VersionStatus.Withdrawn)
+    ];
+
+    private string ArtifactFigure
+    {
+        get
+        {
+            if (Publishable.Count == 0)
+                return "none published";
+
+            if (NothingProbed)
+                return "not checked";
+
+            var gone = Publishable.Count(version => !version.IsRunnable);
+
+            return gone == 0 ? "all fetchable" : $"{gone} cannot be fetched";
+        }
+    }
+
+    /// <summary>When a check last ran, or what a check found other than a missing artifact.</summary>
+    /// <remarks>
+    /// A digest mismatch is reported here, not as a figure of its own. It means that the artifact under a pinned
+    /// reference has changed. That answers the same question for the reader ("can I trust what this builds from"),
+    /// reached by a different route.
+    /// </remarks>
+    private string? ArtifactNote
+    {
+        get
+        {
+            if (Publishable.Any(version => version.HasDigestMismatch))
+                return "a pinned digest no longer matches";
+
+            return Versions
+                .Select(version => version.AvailabilityCheckedAt)
+                .OfType<DateTimeOffset>()
+                .DefaultIfEmpty()
+                .Max() is { Ticks: > 0 } probed
+                ? $"checked {RelativeTime.Ago(probed)}"
+                : null;
+        }
+    }
+
+    private Color ArtifactTone =>
+        Publishable.Any(version => version.HasDigestMismatch)
+        || (Publishable.Count > 0 && !NothingProbed && Publishable.Any(version => !version.IsRunnable))
+            ? Color.Warning
+            : Color.Default;
+
+    /// <summary>Newest first: the version somebody wants is almost always the latest one.</summary>
+    protected override IReadOnlyList<IGetBlueprint_Blueprint_Versions> Versions =>
+        Entity?.Versions?.Reverse().ToArray() ?? [];
+
+
+    protected override string TagOf(IGetBlueprint_Blueprint_Versions version) => version.VersionTag;
+
+    protected override object? StatusOf(IGetBlueprint_Blueprint_Versions version) => version.Status;
+
+    protected override string? NotesOf(IGetBlueprint_Blueprint_Versions version) => version.Description;
+
+    /// <summary>
+    /// A version in one line: when and by whom it was published or started, what uses it, and why it was deprecated or
+    /// withdrawn.
+    /// </summary>
+    protected override string? SummaryOf(IGetBlueprint_Blueprint_Versions version) =>
+        VersionLine.Of(version.Audit, version.Status,
+            VersionLine.UsedBy(version.UsedBy, (Entity?.Type ?? BlueprintType.Component).ToString().ToLowerInvariant()));
+
+    /// <summary>The newest version that is runnable — the one placement resolves to.</summary>
+    protected override IGetBlueprint_Blueprint_Versions? Current =>
+        Versions.FirstOrDefault(version => version.IsLatestRunnable);
+
+    protected override string CurrentLabel => "current";
+
+    /// <summary>How many versions fit below the facts before the card fills the page.</summary>
+    private const int VersionsPerPage = 8;
+
+    /// <summary>The artifact coordinate, short enough for a table cell.</summary>
+    private static string Coordinate(IGetBlueprint_Blueprint_Versions version)
+    {
+        return version.Tool.Source is { } source ? BlueprintSourceTypes.Coordinate(source) : "—";
+    }
+
+    // ── Checks ──
+
+    /// <summary>
+    /// Why a draft cannot be published yet, or null when it can. The server works this out. The page only shows it.
+    /// </summary>
+    private static string? PublishBlocker(IGetBlueprint_Blueprint_Versions version) =>
+        Readiness.Blocker(version.Readiness);
+
+    /// <summary>Every version starts as Unknown. After a check, anything but Available is a failure.</summary>
+    private static CheckOutcome AvailabilityOutcome(AvailabilityStatus status) => status switch
+    {
+        AvailabilityStatus.Available => CheckOutcome.Found,
+        AvailabilityStatus.Unknown => CheckOutcome.Unknown,
+        _ => CheckOutcome.Failed
+    };
+
+    private async Task<MutationOutcome> RequestCheck(IGetBlueprint_Blueprint_Versions version)
+    {
+        var outcome = MutationOutcome.From(await Orchestrator.RequestBlueprintVersionCheck.ExecuteAsync(
+            new RequestBlueprintVersionCheckInput { Id = Id, VersionId = version.Id }));
+
+        if (outcome.Succeeded)
+            await RefreshQuietlyAsync();
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Each version of the blueprint. A check is about a version, not about the blueprint, so its checks and readings
+    /// are announced on the version (ADR013). The page follows every version, whichever version is in view. So when the
+    /// answer that a draft's readiness waits for arrives, Publish turns on, and the Activity tab reads its rows again.
+    /// </summary>
+    protected override IEnumerable<Guid> ParentsOf(IGetBlueprint_Blueprint blueprint) =>
+        blueprint.Versions.Select(version => version.Id);
+
+    protected override async Task OnActivitySettledAsync()
+    {
+        await base.OnActivitySettledAsync();
+        _activityRevision++;
+
+        // A check reads the level's source again: what the tool declares may have moved with no row changing.
+        await CompareAsync();
+    }
+
+    protected override async Task<(string?, IGetBlueprint_Blueprint?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetBlueprint.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Blueprint);
+    }
+}

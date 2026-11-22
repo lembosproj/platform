@@ -1,0 +1,438 @@
+@*
+    One environment version, whole — read the way an environment blueprint version is, and written where it is read
+    (ADR017). A draft shows the cards a published version shows; each offers Edit while it is a draft, and each edit
+    saves its own section, so there is no form to lose and nothing to save at the end. Publishing is the one act that
+    cannot be taken back, and it is offered once nothing stands in its way.
+
+    The blueprint's inputs and outputs are read in the blueprint's own layout, with what this version supplies and
+    declares beside them, each in a panel that opens on its own — the Overview's layout; each slot, below them, says
+    the same of itself. What a slot actually holds — the values its run
+    resolved, the outputs it produced — is a fact about the instance, and is on the slot in the Overview.
+*@
+
+@if (Selected is null)
+{
+    <NoVersionYet Message="Nothing says what this environment runs on or is made of, so no slot can be built until a version is published."
+                  Permission="@PermissionNames.DeliveryEnvironmentsWrite" OnNewVersion="@OnNewVersion" />
+}
+else
+{
+    <VersionSwitcher Options="@Options" Selected="@Selected.VersionTag" SelectedChanged="@SelectedChanged"
+                     Open="@VersionOpen" OnClose="@OnVersionClosed">
+        <Actions>
+            <NewVersionButton Permission="@PermissionNames.DeliveryEnvironmentsWrite" OnClick="@OnNewVersion" />
+        </Actions>
+        <ChildContent>
+            <MudStack Spacing="3">
+                <VersionHead Tag="@Selected.VersionTag">
+                    <Chips>
+                        <StatusChip Value="@Selected.Status" />
+                        @if (Selected.IsEffective)
+                        {
+                            <MudTooltip Text="What new rollouts resolve from.">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">in force</MudChip>
+                            </MudTooltip>
+                        }
+                    </Chips>
+                    <Actions>
+                        <VersionActs Status="@Selected.Status" PublishBlocker="@PublishBlocker"
+                                     WritePermission="@PermissionNames.DeliveryEnvironmentsWrite"
+                                     ArchivePermission="@PermissionNames.DeliveryEnvironmentsArchive"
+                                     OnRename="@(() => Edit(EnvironmentVersionSections.Rename))"
+                                     OnDiscard="@(() => Edit(EnvironmentVersionSections.Discard))"
+                                     OnPublish="@(() => OnPublish.InvokeAsync(Selected))"
+                                     OnDeprecate="@(() => OnDeprecate.InvokeAsync(Selected))"
+                                     OnWithdraw="@(() => OnWithdraw.InvokeAsync(Selected))" />
+                    </Actions>
+                </VersionHead>
+
+                <VersionNotes Notes="@Selected.Description" IsDraft="@IsDraft"
+                              Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                              OnEdit="@(() => Edit(EnvironmentVersionSections.Notes))" />
+
+                @if (IsDraft)
+                {
+                    <ReadinessCard Items="@ReadinessOf" />
+                }
+                else if (!Selected.IsEffective)
+                {
+                    <NotInForceNotice CurrentTag="@Environment.EffectiveVersion?.VersionTag"
+                                      CurrentHref="@(Environment.EffectiveVersion is { } current ? VersionHref(current.VersionTag) : null)" />
+                }
+
+                @if (_problem is { } problem)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@problem</MudAlert>
+                }
+
+                <MudGrid>
+                    @* Two cards for what the environment is: what builds it, and where it runs. *@
+                    <MudItem xs="12" md="6" Class="d-flex">
+                        <DetailCard Title="Built from">
+                            <Actions>@EditAction(EnvironmentVersionSections.BlueprintVersion)</Actions>
+                            <ChildContent>
+                                <PropertyList>
+                                    <Property Name="Blueprint version">
+                                        @if (_environmentBlueprint is { } blueprint)
+                                        {
+                                            <EntityRef Type="@EntityTypes.Blueprints" Id="@blueprint.Id"
+                                                       Name="@($"{blueprint.QualifiedName} {_blueprintVersion?.VersionTag}")" />
+                                        }
+                                        else
+                                        {
+                                            <EntityRef Id="@Selected.BlueprintVersionId" />
+                                        }
+                                    </Property>
+                                    @if (_blueprintVersion is IEnvironmentBlueprintVersionContract blueprintVersion)
+                                    {
+                                        <Property Name="Slots">
+                                            <MudText Typo="Typo.body2">
+                                                @(blueprintVersion.SlotTool is null
+                                                    ? "Served by the foundation alone."
+                                                    : "Each builds the slot level on top of the foundation.")
+                                            </MudText>
+                                        </Property>
+                                        <Property Name="Generates">
+                                            <MudText Typo="Typo.body2">
+                                                @(blueprintVersion.GeneratesTargets is { Count: > 0 } generated
+                                                    ? string.Join(", ", generated.Select(generation => $"{Article.Before(ExecutionTargetTypes.Label(generation.Type))} per {(generation.Level == "Slot" ? "slot" : "environment")}"))
+                                                    : "No execution targets — work deploys into the slot's registered target.")
+                                            </MudText>
+                                        </Property>
+                                    }
+                                </PropertyList>
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    <MudItem xs="12" md="6" Class="d-flex">
+                        <DetailCard Title="Runs on">
+                            <Actions>
+                                @if (IsDraft)
+                                {
+                                    <CardAction Label="Add target" Icon="@LembosIcons.Ui.Add"
+                                                Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                                                OnClick="@EditCallback(EnvironmentVersionSections.AddTarget)" />
+                                }
+                                @EditAction(EnvironmentVersionSections.Hosting)
+                            </Actions>
+                            <ChildContent>
+                                <PropertyList>
+                                    @* One row per target, under the key a module asks for it by; a draft's open their own sheet. *@
+                                    @foreach (var entry in Selected.Targets)
+                                    {
+                                        <Property Name="@entry.Key">
+                                            <EnvironmentTargetLine Target="@entry"
+                                                                   OnEdit="@(IsDraft ? EditTargetCallback(entry.Key) : default)" />
+                                        </Property>
+                                    }
+                                    <Property Name="Cross-target slots">
+                                        <MudText Typo="Typo.body2">@(Selected.AllowsCrossTargetSlots ? "Permitted" : "Refused")</MudText>
+                                    </Property>
+                                    <Property Name="Required capabilities">
+                                        @if (Selected.RequiredCapabilities is { Count: > 0 } capabilities)
+                                        {
+                                            <TagList Tags="@capabilities" />
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">None required.</MudText>
+                                        }
+                                    </Property>
+                                </PropertyList>
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    @if (_loading && _blueprintVersion is null)
+                    {
+                        <MudItem xs="12">
+                            <DetailCard Title="Environment inputs and outputs"><LoadingSkeleton Rows="2" /></DetailCard>
+                        </MudItem>
+                    }
+                    else if (_blueprintVersion is { } contract)
+                    {
+                        @*
+                            What the version supplies to the foundation and declares for it, each a panel of its
+                            own, before the slots — the Overview's layout. A draft's open, since that is where it is
+                            edited, a row at a time in a sheet of its own (ADR017).
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Environment inputs and outputs">
+                                <LevelPanels @key="Selected.Id" Expanded="@IsDraft" InputsCount="@InputsAt(contract, EnvironmentLevels.Foundation).Count"
+                                             OutputsTitle="Declared outputs" OutputsCount="@ToDeclare(contract).Count">
+                                    <Inputs>
+                                        <InputsTable Inputs="@InputsAt(contract, EnvironmentLevels.Foundation)"
+                                                     Supplied="@(EnvironmentDraftInputs.SuppliedJson(Selected.InputValues) ?? "{}")"
+                                                     Resolved="@(_foundation?.InputsJson ?? "{}")" ResolvedAbsent="—" ResolvedInValue="true"
+                                                     Sources="@ValueSource.Of(Selected.InputValues, [], (string?)null)"
+                                                     RowActions="@(IsDraft ? InputActions(null) : null)"
+                                                     Empty="The blueprint's foundation takes nothing." />
+                                    </Inputs>
+                                    <Outputs>
+                                        @*
+                                            Only what the blueprint leaves to each environment: a module's or a fallback's
+                                            output is nothing a version supplies, and listing them buried the few it does.
+                                            What every output reads as now is on the Overview.
+                                        *@
+                                        <OutputsTable Outputs="@ToDeclare(contract)" Values="@Declared" Compact="true"
+                                                      Sensitive="@DeclaredSensitive" ValuesLabel="Declared" ValuesAbsent=""
+                                                      RowActions="@(IsDraft ? OutputActions(null) : null)"
+                                                      Empty="Nothing to declare: the blueprint publishes every output itself." />
+                                    </Outputs>
+                                </LevelPanels>
+                            </DetailCard>
+                        </MudItem>
+                    }
+
+                    <MudItem xs="12">
+                        <DetailCard Title="@($"Slots ({Selected.Slots.Count})")">
+                            <Actions>
+                                @if (IsDraft)
+                                {
+                                    <CardAction Label="Add slot" Icon="@LembosIcons.Ui.Add" Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                                                OnClick="@EditCallback(EnvironmentVersionSections.AddSlot)" />
+                                }
+                            </Actions>
+                            <ChildContent>
+                                @if (Selected.Slots.Count == 0)
+                                {
+                                    <InlineEmpty Text="No slot declared. A slot has to be declared and built before work has anywhere to run." />
+                                }
+                                @*
+                                    Every slot open, as on the Overview: what this version declares of it — where it runs
+                                    when not where the version does — then what it supplies for the slot level and what it
+                                    publishes differently, each a panel of its own with Edits on its rows.
+                                *@
+                                <div class="slot-cards">
+                                    @foreach (var slot in Selected.Slots)
+                                    {
+                                        <section class="slot-card" @key="slot.Name">
+                                            <div class="slot-card-head">
+                                                <code class="contract-code">@slot.Name</code>
+                                                @foreach (var dimension in slot.Dimensions ?? [])
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@dimension.Key=@dimension.Value</MudChip>
+                                                }
+                                                @* Not whether new work may land here: that is the slot instance's, on the Slot allocation tab, and
+                                                   changing it publishes nothing. *@
+                                                @if (SlotCaption(slot.DependsOn, IsRealised(slot.Name)) is { Length: > 0 } caption)
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@caption</MudText>
+                                                }
+                                                @if (IsDraft)
+                                                {
+                                                    @* The slot itself — name, dimensions, target — from its own sheet. *@
+                                                    <div class="slot-card-edit">
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                                    Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                                                                    OnClick="@EditSlotCallback(slot.Name)" />
+                                                    </div>
+                                                }
+                                            </div>
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                                                @if (slot.Targets is { Count: > 0 } own)
+                                                {
+                                                    <text>Names </text>
+                                                    @for (var at = 0; at < own.Count; at++)
+                                                    {
+                                                        var entry = own[at];
+                                                        @(at > 0 ? ", " : "")<code>@SlotKey(entry)</code><text> on </text><EntityRef Type="@EntityTypes.ExecutionTargets" Id="@entry.TargetId" Name="@entry.Target?.QualifiedName" />
+                                                    }
+                                                    <text>; the version's targets otherwise.</text>
+                                                }
+                                                else
+                                                {
+                                                    <text>Runs on the version's targets.</text>
+                                                }
+                                            </MudText>
+
+                                            @if (_blueprintVersion is { } declaring)
+                                            {
+                                                <LevelPanels @key="Selected.Id" Expanded="@IsDraft" ShowInputs="@(declaring is IEnvironmentBlueprintVersionContract { SlotTool: not null })"
+                                                             InputsCount="@InputsAt(declaring, "Slot").Count"
+                                                             OutputsTitle="Declared outputs" OutputsCount="@SlotDeclarations(declaring, slot).Count">
+                                                    <Inputs>
+                                                        <InputsTable Inputs="@InputsAt(declaring, "Slot")"
+                                                                     Supplied="@(EnvironmentDraftInputs.SuppliedJson(slot.InputValues) ?? "{}")"
+                                                                     Resolved="@(_slotValues.GetValueOrDefault(slot.Name)?.InputsJson ?? "{}")"
+                                                                     ResolvedAbsent="—" ResolvedInValue="true"
+                                                                     Sources="@ValueSource.Of(slot.InputValues ?? [], [], (string?)null)"
+                                                                     RowActions="@(IsDraft ? InputActions(slot.Name) : null)"
+                                                                     Empty="The slot level takes nothing." />
+                                                    </Inputs>
+                                                    <Outputs>
+                                                        @*
+                                                            What this slot publishes for the outputs left to the environment: the version's
+                                                            value for every slot, and this slot's own where it differs — a payment provider
+                                                            per country, say. A slot's value wins for what runs in that slot.
+                                                        *@
+                                                        @if (SlotDeclarations(declaring, slot) is { Count: > 0 } declarations)
+                                                        {
+                                                            @SlotDeclarationsTable(slot.Name, declarations)
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                                Nothing to declare: the blueprint publishes every output itself.
+                                                            </MudText>
+                                                        }
+                                                    </Outputs>
+                                                </LevelPanels>
+                                            }
+                                        </section>
+                                    }
+                                </div>
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    @* The order a release reaches the slots in: an order across them, set for all at once. *@
+                    <MudItem xs="12" md="6" Class="d-flex">
+                        <DetailCard Title="Rollout order">
+                            <Actions>@EditAction(EnvironmentVersionSections.SlotOrder)</Actions>
+                            <ChildContent>
+                                @if (Selected.Slots.Count < 2)
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">One slot: a release reaches it at once.</MudText>
+                                }
+                                else if (RoundsOf(Selected) is { Count: > 1 } rounds)
+                                {
+                                    <PropertyList>
+                                        @for (var index = 0; index < rounds.Count; index++)
+                                        {
+                                            var round = rounds[index];
+                                            <Property Name="@($"Round {index + 1}")">
+                                                <code class="contract-code">@string.Join(", ", round)</code>
+                                            </Property>
+                                        }
+                                    </PropertyList>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        No slot depends on another: a release reaches them all at once.
+                                    </MudText>
+                                }
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+                </MudGrid>
+            </MudStack>
+        </ChildContent>
+    </VersionSwitcher>
+}
+
+@code {
+    /// <summary>
+    /// An output's own Edit button at the end of its row, for the version's value or one slot's own value.
+    /// </summary>
+    private RenderFragment<IOutputDefinitionFields> OutputActions(string? slotName) => output => @<text>
+        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentsWrite">
+            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {output.Name}")"
+                           OnClick="@EditOutputCallback(slotName, output.Name)" />
+        </PermissionView>
+    </text>;
+
+    /// <summary>
+    /// An input's own Edit button at the end of its row, for the version's input or one slot's input at the slot level.
+    /// </summary>
+    /// <remarks>
+    /// Shown only where the blueprint version leaves a place of the input to the environment. An input that the
+    /// blueprint answers whole, such as a reference or a template, has nothing to edit. Its row already says where its
+    /// value comes from.
+    /// </remarks>
+    private RenderFragment<IInputDefinitionFields> InputActions(string? slotName) => input => @<text>
+        @if (input.Providers.Contains("Environment"))
+        {
+            <PermissionView Permission="@PermissionNames.DeliveryEnvironmentsWrite">
+                <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {input.Name}")"
+                               OnClick="@EditInputCallback(slotName, input.Name)" />
+            </PermissionView>
+        }
+    </text>;
+
+    /// <summary>A card's Edit, while the version is a draft.</summary>
+    private RenderFragment EditAction(string section) => @<text>
+        @if (IsDraft)
+        {
+            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                        OnClick="@EditCallback(section)" />
+        }
+    </text>;
+
+    /// <summary>
+    /// A slot's declared outputs, one row each: the version's value beside the slot's own value, where the slot
+    /// publishes one. Each row has its Edit button while the version is a draft.
+    /// </summary>
+    private RenderFragment SlotDeclarationsTable(string slotName, IReadOnlyList<SlotDeclaration> declarations) => @<div class="slot-declarations">
+    <ContractEditor>
+        <MudSimpleTable Dense="true" Elevation="0">
+            @* The columns the inputs and outputs tables keep, the two values sharing what is left. *@
+            <colgroup>
+                <col style="width:28%" />
+                <col style="width:16%" />
+                <col style="width:auto" />
+                <col style="width:auto" />
+                @if (IsDraft)
+                {
+                    <col style="width:3rem" />
+                }
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Version</th>
+                    <th>This slot</th>
+                    @if (IsDraft)
+                    {
+                        <th style="width:3rem"></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in declarations)
+                {
+                    <tr @key="row.Name">
+                        <td>
+                            <code class="contract-code">@row.Name</code>
+                            @if (!row.Asked)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">not asked for</MudText>
+                            }
+                        </td>
+                        <td><SchemaType Schema="@row.TypeSchema" Brief="true" /></td>
+                        <td>@DeclaredValue(row.Version)</td>
+                        <td>
+                            @if (row.Override is not null)
+                            {
+                                @DeclaredValue(row.Override)
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">as the version</MudText>
+                            }
+                        </td>
+                        @if (IsDraft)
+                        {
+                            <td>
+                                <PermissionView Permission="@PermissionNames.DeliveryEnvironmentsWrite">
+                                    <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {row.Name} for {slotName}")"
+                                                   OnClick="@EditOutputCallback(slotName, row.Name)" />
+                                </PermissionView>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </ContractEditor>
+    </div>;
+
+    /// <summary>
+    /// A declared value: its JSON in short form. A sensitive value is never shown, and a dash means there is no value.
+    /// </summary>
+    private static RenderFragment DeclaredValue(DeclaredOutputValue? value) =>
+        @<SchemaValue Json="@value?.Json" Sensitive="@(value?.Sensitive ?? false)" Absent="—" />;
+}

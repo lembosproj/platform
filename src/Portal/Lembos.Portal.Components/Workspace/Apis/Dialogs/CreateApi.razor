@@ -1,0 +1,97 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating an API: one command, so one form.
+
+    No specification here. An Api and its contract have separate lifecycles — the interface is declared, then
+    versions of its specification are drafted and published against it — and folding the first version into
+    this form would make the two look like one act. It is also the one field that cannot be corrected later
+    by editing, since a published contract is immutable.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="API created." OnSubmit="@Submit"
+                  Description="An API is a versioned contract. Declare it here; publish specification versions against it afterwards.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)"
+                   HelperText="How the contract is written. It decides how the specification is read.">
+            @foreach (var type in ApiTypes.All)
+            {
+                <MudSelectItem T="string" Value="@type">
+                    <BrandIcon Brand="@ProviderBrands.Of(type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(type)" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(LifecycleField)" ErrorText="@errors.First(LifecycleField)"
+                   HelperText="What a consumer should assume about stability.">
+            @foreach (var stage in LifecycleStages.All)
+            {
+                <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>
+            }
+        </MudSelect>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+
+        @* Optional, unlike a component's. A shared contract can be catalogued before anyone owns it. *@
+        <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)"
+                              Error="@errors.Has(SystemField)" ErrorText="@errors.First(SystemField)"
+                              HelperText="Which system exposes this. Optional — a shared contract may have none yet." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this interface is for, and who is expected to call it." />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string TypeField = "Type";
+    private const string LifecycleField = "Lifecycle";
+    private const string OwnerField = "OwnerId";
+    private const string SystemField = "SoftwareSystemId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Preselects the system, when created from a system's own page.</summary>
+    [Parameter] public SoftwareSystemOption? System { get; set; }
+
+    private string _name = string.Empty;
+    private string _type = ApiTypes.OpenApi;
+    private string _lifecycle = LifecycleStages.Experimental;
+    private string? _description;
+    private GroupOption? _owner;
+    private SoftwareSystemOption? _system;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized() => _system = System;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateApi.ExecuteAsync(new CreateApiInput
+        {
+            Name = _name,
+            Type = _type,
+            Lifecycle = _lifecycle,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            SoftwareSystemId = _system?.Id,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Tags = [.. _tags],
+            Links = LinkEditor.Complete(_links)
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

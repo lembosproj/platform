@@ -1,0 +1,381 @@
+/*
+    One card: a table of work, then — on a wide and tall screen — the table narrowed to a list beside the workflow open,
+    the Versions tab's shape (VersionSwitcher), so moving between a kind's versions and its work is the same gesture. On a
+    smaller one the workflow opens as a sheet over the table instead. A `page-fill` column: the card reaches the bottom of
+    the window, and the list and the workflow beside it each scroll inside it.
+*/
+.activity {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+.activity-table,
+.activity-split {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.activity-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.activity-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .75rem .5rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* ── The kinds of work, each with how many there are ── */
+
+.activity-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    padding: .625rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.activity-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    padding: .25rem .75rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 999px;
+    color: var(--mud-palette-text-primary);
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.activity-kind:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+.activity-kind:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.activity-kind-on {
+    border-color: var(--mud-palette-text-secondary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.activity-kind-count {
+    color: var(--mud-palette-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── The rows ── */
+
+/*
+    The rows share their columns, so the counts and the statuses line up down the table and the status column is only as
+    wide as its longest word: nothing is left empty after it.
+*/
+.activity-rows {
+    display: grid;
+    /* Sized by their content: the rows' padding counts into the first and last columns. */
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.activity-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.activity-row-main {
+    position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: 1rem;
+    padding: .75rem 1rem;
+}
+
+.activity-row-main:hover,
+.activity-row-open > .activity-row-main {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.activity-row-open > .activity-row-main {
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
+}
+
+.activity ::deep .activity-row-icon {
+    color: var(--mud-palette-text-secondary);
+}
+
+.activity-row-description {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.activity-row-tagline {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.activity-row-title {
+    overflow: hidden;
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The title is the row's link: it covers the whole row, under the row's one button. */
+.activity-row-title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.activity-row-title:focus-visible {
+    outline: none;
+}
+
+.activity-row-main:has(.activity-row-title:focus-visible) {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+/* What kind of work it is, beside its title. */
+.activity-row-chip {
+    flex: 0 0 auto;
+    padding: 0 .5rem;
+    border-radius: 4px;
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-secondary);
+    font-size: .6875rem;
+    line-height: 1.25rem;
+}
+
+.activity-row-notes {
+    margin-top: .125rem;
+    overflow: hidden;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.activity-row-summary {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.activity-row-facts {
+    color: var(--mud-palette-text-secondary);
+    font-family: var(--mud-typography-default-family);
+    font-size: .8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.activity-row-status {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    font-size: .8125rem;
+    white-space: nowrap;
+}
+
+.activity-tone-success {
+    color: var(--mud-palette-success);
+}
+
+.activity-tone-error {
+    color: var(--mud-palette-error);
+}
+
+.activity-tone-warning {
+    color: var(--mud-palette-warning);
+}
+
+.activity-tone-info {
+    color: var(--mud-palette-info);
+}
+
+.activity-tone-default {
+    color: var(--mud-palette-text-secondary);
+}
+
+/* ── The workflow open, with its own way back in the corner ── */
+
+.activity-detail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.25rem;
+    border-left: 1px solid var(--mud-palette-lines-default);
+}
+
+/* On the line of the head's buttons (Retry, the attempts), whose tops sit at the pane's padding: centred on them. */
+.activity-close {
+    position: absolute;
+    top: 1.125rem;
+    right: .75rem;
+    z-index: 1;
+}
+
+/* The first row of the workflow makes room for the close button beside it. */
+.activity-detail ::deep > :not(.activity-close) > :first-child {
+    padding-right: 2rem;
+}
+
+.activity-scrim {
+    display: none;
+}
+
+/*
+    A wide and tall screen: the workflow beside the list, which narrows to a column of compact rows — the title and what
+    it is, who and when, then the counts and the status on one line under them.
+*/
+@media (min-width: 100rem) and (min-height: 56.25rem) {
+    .activity-split {
+        grid-template-columns: 22rem minmax(0, 1fr);
+    }
+
+    .activity-split .activity-kinds {
+        display: none;
+    }
+
+    .activity-split .activity-rows {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .activity-split .activity-row,
+    .activity-split .activity-row-main {
+        grid-column: auto;
+    }
+
+    .activity-split .activity-row {
+        display: block;
+    }
+
+    .activity-split .activity-row-main {
+        grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+        grid-template-areas:
+            "icon description description"
+            ". summary status";
+        row-gap: .125rem;
+        column-gap: .5rem;
+        padding: .5rem .75rem;
+    }
+
+    .activity-split ::deep .activity-row-icon {
+        grid-area: icon;
+    }
+
+    .activity-split .activity-row-description {
+        grid-area: description;
+    }
+
+    .activity-split .activity-row-summary {
+        grid-area: summary;
+        justify-content: flex-start;
+    }
+
+    .activity-split .activity-row-status {
+        grid-area: status;
+        font-size: .75rem;
+    }
+
+    .activity-split .activity-row-summary:empty {
+        display: none;
+    }
+}
+
+/*
+    A smaller screen: the workflow is a sheet over the table, the window's whole height, as a dialog is (ADR017). Beside
+    the list, under the page's header, a 14-inch laptop left a log a dozen lines. The sheet is measured on the window, so
+    the navigation rail open or closed changes nothing: it starts where the list's column ends with the rail closed (the
+    rail, the page's gutter, the column), and is never narrower than seven tenths of the window. On a tablet or a phone
+    (under 1280 pixels) it takes the whole width: the strip of table left beside it was too narrow to read. The scrim
+    behind it and Escape lead back to the table (Lembos.Components.Sheets.js).
+    Over the rail and the app bar, as a dialog's sheet is, and just under dialogs, which a step's acts open over it.
+*/
+@media (max-width: 99.98rem), (max-height: 56.24rem) {
+    .activity-detail {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: calc(var(--mud-zindex-dialog) - 1);
+        width: max(70vw, calc(100vw - var(--mud-drawer-width-mini-left) - clamp(.5rem, 1.75vw, 3rem) - 22rem - 2px));
+        border-left: 0;
+        background: var(--mud-palette-surface);
+        box-shadow: var(--mud-elevation-24);
+    }
+
+    /* Slides in only when it opens while the tab is on screen, not each time the tab is drawn (SheetSlideIn). */
+    .activity-detail-slides {
+        animation: lembos-sheet-in .15s cubic-bezier(0.39, 0.575, 0.565, 1) both;
+    }
+
+    .activity-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: calc(var(--mud-zindex-dialog) - 2);
+        background: var(--mud-palette-overlay-dark);
+    }
+}
+
+@media (max-width: 79.98rem) {
+    .activity-detail {
+        width: 100vw;
+    }
+}
+
+@media (max-width: 959.98px) {
+    .activity-detail {
+        padding: 1rem;
+    }
+
+    /* No columns to share on a phone: each row is the title, then its counts and status under it. */
+    .activity-rows {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .activity-row {
+        display: block;
+    }
+
+    .activity-row-main {
+        grid-template-columns: 1.5rem minmax(0, 1fr);
+        row-gap: .25rem;
+    }
+
+    .activity-row-summary,
+    .activity-row-status {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+}

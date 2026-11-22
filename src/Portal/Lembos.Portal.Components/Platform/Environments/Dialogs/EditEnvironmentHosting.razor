@@ -1,0 +1,44 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    What every target a draft names must advertise, and whether a slot may name targets of its own. The targets
+    themselves — each a choice, not a filter, so the same version lands in one place — are named one per sheet.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Hosting saved." OnSubmit="@Submit"
+                  Description="What its targets must advertise, and whether a slot may run elsewhere.">
+    <ChildContent Context="errors">
+        <TagEditor Label="Required capabilities" Values="@_capabilities" ValuesChanged="@(values => _capabilities = values)"
+                   HelperText="Claims every target must advertise — pci-dss, gpu. Checked at publish." />
+
+        @* Off by default, so spreading one environment across accounts is something an author turns on. *@
+        <MudSwitch T="bool" @bind-Value="_crossTarget" Color="Color.Primary" Label="Let a slot name targets of its own" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    [Parameter, EditorRequired] public Guid EnvironmentId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    [Parameter] public IReadOnlyList<string> RequiredCapabilities { get; set; } = [];
+
+    [Parameter] public bool AllowsCrossTargetSlots { get; set; }
+
+    private IReadOnlyList<string> _capabilities = [];
+    private bool _crossTarget;
+
+    protected override void OnInitialized() =>
+        (_capabilities, _crossTarget) = (RequiredCapabilities, AllowsCrossTargetSlots);
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetEnvironmentDraftHosting.ExecuteAsync(new SetEnvironmentDraftHostingInput
+        {
+            Id = EnvironmentId,
+            VersionId = VersionId,
+            RequiredCapabilities = [.. _capabilities],
+            AllowsCrossTargetSlots = _crossTarget,
+            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
+        }));
+}

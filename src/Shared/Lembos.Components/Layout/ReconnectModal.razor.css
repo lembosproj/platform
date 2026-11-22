@@ -1,0 +1,114 @@
+/* Styling for the Blazor reconnect dialog.
+
+   This file was missing, and the effect was not a subtly plain modal — it was a broken one. Blazor opens the
+   element with showModal() and switches a data-state attribute between "connecting", "retrying" and
+   "failed", but nothing hid the states that were not current, so all three messages rendered stacked at
+   once. The dialog also fell back to the browser's default <dialog> appearance: an unpositioned bordered box
+   in the corner rather than a centred surface.
+
+   Everything below is themed from MudBlazor's palette variables so the dialog follows the active theme
+   instead of pinning colours that only work in one of them. */
+
+#components-reconnect-modal {
+    /* A modal dialog is centred by the UA rule `dialog { margin: auto }` against its `inset: 0`. A global
+       margin reset in the app's stylesheets overrides that, leaving margin at 0 and the dialog pinned to the
+       top-left corner — which is where this one was appearing. Restated here so the reset cannot win. */
+    margin: auto;
+    /* 2rem all round left the dialog looking hollow: three short lines of text floating in a box far wider
+       and taller than they need. 1.25rem is enough to keep the content off the border without the message
+       and its button drifting apart. */
+    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    background-color: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    box-shadow: var(--mud-elevation-8);
+    min-width: 16rem;
+    max-width: min(90vw, 24rem);
+}
+
+/* showModal() centres the dialog and provides the backdrop; this only sets its shade so the page behind
+   reads as unavailable rather than merely tinted. */
+#components-reconnect-modal::backdrop {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+/* One state at a time. Without this the dialog shows "Reconnecting…", "Reconnect failed…" and
+   "Failed to reconnect." simultaneously, which is what it did. */
+#components-reconnect-modal > div {
+    display: none;
+}
+
+#components-reconnect-modal[data-state="connecting"] #reconnect-connecting,
+#components-reconnect-modal[data-state="retrying"] #reconnect-retrying,
+#components-reconnect-modal[data-state="failed"] #reconnect-failed {
+    display: block;
+}
+
+/* The retry button belongs to MudButton, not to this component, so a plain descendant selector here is
+   rewritten to `button[b-…]` by CSS isolation and matches nothing — which is why the previous margin rule
+   had no effect at all. `::deep` is what reaches into a child component's markup. The MudStack already
+   centres and spaces it; all this adds is a minimum width so a four-letter label does not render as a
+   cramped chip. */
+#components-reconnect-modal ::deep #components-reconnect-button {
+    min-width: 8rem;
+}
+
+/* Two dots travelling left to right while a reconnect is in flight — motion is what distinguishes
+   "still trying" from "hung", which is the one thing the user wants to know here. */
+.components-rejoining-animation {
+    position: relative;
+    height: 1.5rem;
+    width: 4rem;
+}
+
+.components-rejoining-animation div {
+    position: absolute;
+    top: 0.25rem;
+    height: 1rem;
+    width: 1rem;
+    border-radius: 50%;
+    background-color: var(--mud-palette-primary);
+    animation: components-rejoining-pulse 1.6s cubic-bezier(0, 0.4, 0.6, 1) infinite;
+}
+
+.components-rejoining-animation div:last-child {
+    animation-delay: -0.8s;
+}
+
+@keyframes components-rejoining-pulse {
+    0% {
+        left: 0;
+        opacity: 0;
+        transform: scale(0.3);
+    }
+
+    25% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    75% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    100% {
+        left: 3rem;
+        opacity: 0;
+        transform: scale(0.3);
+    }
+}
+
+/* Respects a reduced-motion preference: the dots hold still and simply stay visible, so the dialog still
+   reads as active without animating. */
+@media (prefers-reduced-motion: reduce) {
+    .components-rejoining-animation div {
+        animation: none;
+        opacity: 1;
+    }
+
+    .components-rejoining-animation div:last-child {
+        left: 3rem;
+    }
+}

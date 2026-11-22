@@ -1,0 +1,17 @@
+@*
+    What a credential's issuer said of it: whether it accepts it, and who it says the credential is — the name a reader
+    checks against the one they meant to register.
+*@
+
+<div class="d-flex align-center flex-wrap" style="gap:.375rem">
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Answered</MudText>
+    <StatusChip Value="@Status" Outlined="true" />
+    @if (AuthenticatedAs is { Length: > 0 } who)
+    {
+        <MudText Typo="Typo.caption">as <code class="text-break">@who</code></MudText>
+    }
+</div>
+@if (Message is { Length: > 0 } message)
+{
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space: pre-wrap;">@message</MudText>
+}

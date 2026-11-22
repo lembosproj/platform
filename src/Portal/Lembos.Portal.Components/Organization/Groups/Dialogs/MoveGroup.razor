@@ -1,0 +1,46 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Re-parenting a group.
+
+    The one action on this page that changes what the group *grants* rather than what it says about itself.
+    Reach inherits downward, so moving a group under another hands every member of the new ancestors
+    authority over everything this group owns — which is why the dialog says so rather than presenting the
+    move as a filing decision.
+
+    Also the mutation most likely to be refused: a group cannot become its own ancestor. The refusal is the
+    useful part, and EntityFormDialog keeps the form open on it.
+*@
+
+<EntityFormDialog ConfirmLabel="Move" SuccessMessage="Group moved." OnSubmit="@Submit"
+                  Description="Members of the new parent, and of everything above it, will reach whatever this group owns.">
+    <ChildContent Context="errors">
+        <GroupPicker Label="Parent" MineOnly="false" Value="@_parent"
+                     ValueChanged="@(value => _parent = value)"
+                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                     HelperText="Clear it to make this a top-level group." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ParentField = "ParentGroupId";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>The group's current parent, so the picker opens on it rather than empty.</summary>
+    [Parameter] public GroupOption? CurrentParent { get; set; }
+
+    private GroupOption? _parent;
+
+    protected override void OnInitialized() => _parent = CurrentParent;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        // Null is a value here rather than an omission: it detaches the group to the top level, which is a
+        // move somebody may well want, so it is sent as it stands rather than guarded against.
+        var result = await Orchestrator.ChangeGroupParent.ExecuteAsync(
+            new ChangeGroupParentInput { Id = Id, ParentGroupId = _parent?.Id });
+
+        return MutationOutcome.From(result);
+    }
+}

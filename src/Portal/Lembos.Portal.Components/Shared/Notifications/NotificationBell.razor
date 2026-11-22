@@ -1,0 +1,157 @@
+@implements IDisposable
+@inject InboxFeed Inbox
+@inject IOrchestratorClient Orchestrator
+
+@*
+    The bell beside the account: how many notifications the person has not read, and — opened — the latest few, each
+    opening beside the inbox, which says how it stands and leads on to where it is answered, and the way to the
+    whole inbox. A glance rather than a second inbox: filtering,
+    paging and marking one unread again are the notifications page's.
+
+    The few are read when it opens, not kept: the count is what has to be live, and a list nobody has opened is a list
+    nobody needs current.
+*@
+
+<span class="notification-bell">
+<MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" PopoverClass="mud-elevation-1"
+         OpenChanged="@OnOpenChangedAsync">
+    <ActivatorContent>
+        @* The badge around the button, not inside it: the button's ripple clips whatever is outside it, which cut off a
+           two-character count. Its stylesheet sets it on the glyph's corner rather than the button's. *@
+        <MudBadge Content="@BadgeText" Visible="@(Inbox.Unread is > 0)" Color="Color.Error" Overlap="true" Bordered="true">
+            <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.Ui.Notifications" Color="Color.Inherit"
+                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = Label })" />
+        </MudBadge>
+    </ActivatorContent>
+    <ChildContent>
+        <div class="notification-glance">
+            <div class="d-flex align-center px-4 pt-3 pb-2" style="gap:.5rem">
+                <MudText Typo="Typo.subtitle2">Notifications</MudText>
+                @if (Inbox.Unread is > 0)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@BadgeText unread</MudText>
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="@MarkAllReadAsync"
+                               Disabled="@_marking">Mark all read</MudButton>
+                }
+            </div>
+            <MudDivider />
+
+            @if (_loading)
+            {
+                <div class="d-flex justify-center pa-4"><MudProgressCircular Indeterminate="true" Size="Size.Small" /></div>
+            }
+            else if (_error is { } error)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Error" Class="pa-4">@error</MudText>
+            }
+            else if (_latest.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">
+                    Nothing yet. What waits on your decision, and what fails in what you answer for, appears here.
+                </MudText>
+            }
+            else
+            {
+                @foreach (var item in _latest)
+                {
+                    var (icon, color) = NotificationTopics.Mark(item.Topic);
+                    <MudMenuItem Href="@NotificationLinks.Details(item.Id)" Class="notification-glance-item">
+                        <div class="d-flex align-start" style="gap:.75rem">
+                            <MudIcon Icon="@icon" Color="@color" Size="Size.Small" Class="mt-1" />
+                            <div class="flex-grow-1" style="min-width:0">
+                                <MudText Typo="Typo.body2" Class="@(item.ReadAt is null ? "notification-glance-unread" : null)">
+                                    @item.Title
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @RelativeTime.Ago(item.RaisedAt)@(item.Settlement is { } settlement ? $" · {settlement}" : null)
+                                </MudText>
+                            </div>
+                        </div>
+                    </MudMenuItem>
+                }
+            }
+
+            <MudDivider />
+            <MudMenuItem Href="/notifications" Class="notification-glance-all">See all notifications</MudMenuItem>
+        </div>
+    </ChildContent>
+</MudMenu>
+</span>
+
+@code {
+    private const int Few = 5;
+
+    private IReadOnlyList<INotificationFields> _latest = [];
+    private bool _loading;
+    private bool _marking;
+    private string? _error;
+
+    private string Label => Inbox.Unread switch
+    {
+        null or 0 => "Notifications",
+        1 => "Notifications, 1 unread",
+        var count => $"Notifications, {count} unread"
+    };
+
+    /// <summary>
+    /// One digit, then "5+". The badge sits on the glyph's corner with room for one digit, and the head of the panel
+    /// shows the same text. The label says how many, and the notifications page counts them all.
+    /// </summary>
+    private string? BadgeText => Inbox.Unread is > 5 ? "5+" : Inbox.Unread?.ToString();
+
+    protected override void OnInitialized() => Inbox.Changed += OnChangedAsync;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await Inbox.EnsureStartedAsync();
+    }
+
+    private async Task OnOpenChangedAsync(bool open)
+    {
+        if (!open)
+            return;
+
+        _loading = true;
+        _error = null;
+        StateHasChanged();
+
+        var result = await Orchestrator.ListNotifications.ExecuteAsync(null, null, null, 0, Few, CancellationToken.None);
+
+        _error = result.IsErrorResult() ? result.Errors[0].Message : null;
+        _latest = result.Data?.Notifications?.Items ?? [];
+        _loading = false;
+    }
+
+    private Task MarkAllReadAsync() =>
+        MarkAsync(() => Orchestrator.MarkAllNotificationsRead.ExecuteAsync(CancellationToken.None),
+            data => data.MarkAllNotificationsRead);
+
+    private async Task MarkAsync<TData>(Func<Task<IOperationResult<TData>>> send, Func<TData, int> unread) where TData : class
+    {
+        _marking = true;
+
+        try
+        {
+            var result = await send();
+
+            if (result.IsErrorResult())
+            {
+                _error = result.Errors[0].Message;
+                return;
+            }
+
+            await Inbox.SetAsync(unread(result.Data!));
+            await OnOpenChangedAsync(open: true);
+        }
+        finally
+        {
+            _marking = false;
+        }
+    }
+
+    private Task OnChangedAsync() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Inbox.Changed -= OnChangedAsync;
+}

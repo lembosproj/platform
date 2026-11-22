@@ -1,0 +1,42 @@
+@*
+    Who provides one place in an input, as a select grouped by who has to act (ContractPresentation.Owner): the
+    user's side — the spec — or the platform's — the blueprint's own answer, which nobody may move, or the
+    environment. Only the sides that can answer a blueprint of this type are offered; the server
+    refuses the rest.
+*@
+
+<MudSelect T="string" Value="@Binding.Provider" ValueChanged="@Choose" Variant="Variant.Text" Margin="Margin.Dense"
+           Dense="true" Disabled="@Disabled" Style="min-width:8rem" aria-label="@Label"
+           ToStringFunc="@ContractPresentation.ProviderLabel" RelativeWidth="DropdownWidth.Adaptive">
+    @* A subheader inside a select renders below it while closed, so the group rides in each option instead. *@
+    <MudSelectItem T="string" Value="@ContractPresentation.Spec">@Option("Spec", "User")</MudSelectItem>
+    <MudSelectItem T="string" Value="@string.Empty">@Option("Blueprint", "Platform")</MudSelectItem>
+    @if (ContractPresentation.MayLeaveToEnvironment(BlueprintType))
+    {
+        <MudSelectItem T="string" Value="@ContractPresentation.Environment">@Option("Environment", "Platform")</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter, EditorRequired] public BindingDraft Binding { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string BlueprintType { get; set; } = string.Empty;
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Provider";
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private static RenderFragment Option(string provider, string owner) =>
+        @<span class="d-flex justify-space-between" style="gap:1rem; width:100%">
+            <span>@provider</span>
+            <span class="mud-text-secondary">@owner</span>
+        </span>;
+
+    private Task Choose(string? provider)
+    {
+        Binding.Provider = provider ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+}

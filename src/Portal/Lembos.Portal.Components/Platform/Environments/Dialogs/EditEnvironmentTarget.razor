@@ -1,0 +1,70 @@
+@inherits EnvironmentDraftSheet
+@inject IDialogService Dialogs
+
+@*
+    One execution target a draft names, or a new one (ADR011): which registered target, the alias a module asks for it by
+    where it takes several of one provider — aws.network — and the region its provider is pinned to, offered only where
+    the provider takes one. Which key a level keeps its state under is the blueprint's to say; here is only which
+    target answers it.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else if (TargetKey is not null && Stored is null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                This draft no longer names a target for @TargetKey.
+            </MudAlert>
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudStack Spacing="3">
+                <MudSelect T="Guid?" @bind-Value="_targetId" Label="Execution target" Variant="Variant.Text" Margin="Margin.Dense"
+                           Dense="true" Required="true">
+                    @foreach (var target in Choices)
+                    {
+                        <MudSelectItem T="Guid?" Value="@target.Id">@target.QualifiedName — @ExecutionTargetTypes.Label(target.Type)</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudTextField @bind-Value="_alias" Label="Alias" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                              Placeholder="network" Class="contract-code-field"
+                              HelperText="Where a module takes several of one provider — aws.network. Empty for the provider's own." />
+                @if (Chosen is { TakesRegion: true })
+                {
+                    <MudTextField @bind-Value="_region" Label="Region" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                                  Placeholder="us-east-1" Class="contract-code-field"
+                                  HelperText="Pins its provider here. Empty takes each slot's region dimension." />
+                }
+            </MudStack>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Done" Disabled="@Busy">Cancel</MudButton>
+        @if (Loaded && Stored is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@RemoveTarget">Remove</MudButton>
+        }
+        <MudButton StartIcon="@(TargetKey is null ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || !Loaded || _targetId is null)" OnClick="@SaveTarget">
+            @(TargetKey is null ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

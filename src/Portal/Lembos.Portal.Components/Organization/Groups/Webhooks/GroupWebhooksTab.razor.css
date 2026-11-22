@@ -1,0 +1,14 @@
+.group-webhook ::deep .webhook-url {
+    overflow-wrap: anywhere;
+}
+
+/* What the endpoint answered the test event is kept to two lines, the whole of it in the tooltip: a server's error page
+   would otherwise push the webhook's settings off the pane. */
+.group-webhook ::deep .webhook-answer {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}

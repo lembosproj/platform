@@ -1,0 +1,533 @@
+# ── A subject's Activity, and one workflow's details (ADR012, ADR017) ──
+#
+# The Activity tab lists a subject's work at its instances, a row per workflow, and opens one workflow's details beside
+# the list. Every title, count, wait and act is the server's: the tab only draws them.
+#
+# Each nested selection the Portal reads is a fragment of its own, so the generated types are named the same on every
+# machine (see the note at the top of Workflows.graphql).
+
+# A page of a subject's workflows, newest first, and how many there are of each type for the filters. Types and
+# statuses are the server's names for them, as strings.
+query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $skip: Int, $take: Int) {
+  activity(subjectId: $subjectId, types: $types, statuses: $statuses, skip: $skip, take: $take) {
+    totalCount
+    items {
+      ...ActivityRowFields
+    }
+  }
+  activityCounts(subjectId: $subjectId) {
+    ...ActivityCountsFields
+  }
+}
+
+fragment ActivityCountsFields on ActivityCounts {
+  total
+  byType {
+    ...ActivityCountFields
+  }
+}
+
+fragment ActivityCountFields on ActivityCount {
+  type
+  count
+}
+
+# One row: what the workflow is, who started it and when, what it plans to change, and how it stands.
+fragment ActivityRowFields on WorkflowSummary {
+  id
+  type
+  title
+  status
+  attempt
+  createdAt
+  endedAt
+  versionId
+  versionTag
+  slots
+  keepsSlot
+  # What a check or a reading found, once it ended: the row says it in place of its status.
+  answer {
+    ...WorkflowAnswerFields
+  }
+  failure {
+    ...FailedStepFields
+  }
+  startedBy {
+    ...ActorFields
+  }
+  changes {
+    ...ChangeCountsFields
+  }
+  waitingOn {
+    ...WaitingStepFields
+  }
+  # A release a person gave up: the row says "Abandoned" in place of "Cancelled".
+  abandoned {
+    ...AbandonmentFields
+  }
+}
+
+# Who gave a release up, when and why.
+fragment AbandonmentFields on Abandonment {
+  at
+  reason
+  by {
+    ...ActorFields
+  }
+}
+
+# What is added, changed and destroyed, and whether every step that plans named its changes.
+fragment ChangeCountsFields on ChangeCounts {
+  add
+  change
+  destroy
+  isComplete
+}
+
+# The step a workflow waits on, why, and what it reports meanwhile: the placements still in a slot, the queue ahead.
+fragment WaitingStepFields on WaitingStep {
+  groupKey
+  stepKey
+  type
+  reason
+  report {
+    type
+    ...AwaitEmptyReportFields
+    ...AwaitQueueReportFields
+    ...GraceReportFields
+  }
+}
+
+# The step a workflow's details wait on, and why.
+fragment WorkflowWaitFields on WaitingStep {
+  groupKey
+  stepKey
+  type
+  reason
+}
+
+# Where the latest attempt failed, and why.
+fragment FailedStepFields on FailedStep {
+  groupKey
+  stepKey
+  label
+  error
+}
+
+# ── A preview beside its update ──
+
+# Each environment update beside the preview of its version, and each preview beside the update that published it:
+# whether they planned the same at every level, and what differs. Asked for a page of rows, and for the workflow open.
+query GetPreviewComparisons($workflowIds: [UUID!]!) {
+  previewComparisons(workflowIds: $workflowIds) {
+    ...PreviewComparisonFields
+  }
+}
+
+fragment PreviewComparisonFields on PreviewComparison {
+  previewId
+  updateId
+  matches
+  levels {
+    ...LevelComparisonFields
+  }
+}
+
+# One level, the foundation or a slot: what each side planned there, and the resources they act on differently where
+# both named every change.
+fragment LevelComparisonFields on LevelComparison {
+  level
+  slotName
+  matches
+  byResource
+  preview {
+    ...ChangeCountsFields
+  }
+  update {
+    ...ChangeCountsFields
+  }
+  differences {
+    ...ChangeDifferenceFields
+  }
+}
+
+fragment ChangeDifferenceFields on ChangeDifference {
+  address
+  preview
+  update
+}
+
+# ── One workflow's details ──
+
+# One workflow at an instance, showing its latest attempt unless another is named.
+query GetWorkflowDetails($id: UUID!, $attempt: Int) {
+  workflow(id: $id, attempt: $attempt) {
+    ...WorkflowDetailFields
+  }
+}
+
+# A workflow a link leads to that is no longer kept: what it was, when it was made and why it went — asked only where
+# the workflow itself is not found, so a link from a notification or a webhook says it was removed.
+query GetRemovedWorkflow($id: UUID!) {
+  removedWorkflow(id: $id) {
+    type
+    madeAt
+    why
+  }
+}
+
+fragment WorkflowDetailFields on Workflow {
+  id
+  type
+  title
+  subjectType
+  subjectId
+  status
+  # Which attempt the executions are of.
+  attempt
+  createdAt
+  endedAt
+  versionTag
+  # Worked out by the server for the person reading.
+  canRetry
+  canAbandon
+  answer {
+    ...WorkflowAnswerFields
+  }
+  abandoned {
+    ...AbandonmentFields
+  }
+  startedBy {
+    ...ActorFields
+  }
+  changes {
+    ...ChangeCountsFields
+  }
+  # Without its report: StrawberryShake reads every report in one operation with one reader, so a second, smaller
+  # selection of reports here would leave the steps' reports below without their fields.
+  waitingOn {
+    ...WorkflowWaitFields
+  }
+  attempts {
+    ...WorkflowAttemptFields
+  }
+  graph {
+    ...WorkflowGraphFields
+  }
+  groups {
+    ...WorkflowGroupFields
+  }
+  executions {
+    ...WorkflowExecutionFields
+  }
+  ...DrainWorkflowFields
+  ...TeardownWorkflowFields
+}
+
+fragment WorkflowAttemptFields on Attempt {
+  sequence
+  status
+  createdAt
+  endedAt
+  reason
+}
+
+# ── The graph, as the server lays it out ──
+
+# A start node, a node per group, the edges from what each group waits for, and the boxes a release groups its
+# environments in, by stage.
+fragment WorkflowGraphFields on WorkflowGraph {
+  nodes {
+    ...WorkflowGraphNodeFields
+  }
+  edges {
+    ...WorkflowGraphEdgeFields
+  }
+  boxes {
+    ...WorkflowGraphBoxFields
+  }
+}
+
+fragment WorkflowGraphNodeFields on WorkflowGraphNode {
+  key
+  label
+  boxKey
+  groupKey
+}
+
+fragment WorkflowGraphEdgeFields on WorkflowGraphEdge {
+  from
+  to
+}
+
+fragment WorkflowGraphBoxFields on WorkflowGraphBox {
+  key
+  parentKey
+  title
+  caption
+}
+
+# ── Groups and what they did ──
+
+# A group in its kind's shape, with its steps.
+fragment WorkflowGroupFields on StepGroup {
+  type
+  key
+  label
+  dependsOn
+  steps {
+    ...WorkflowGroupStepFields
+  }
+  ...InstanceStepGroupFields
+  ...TeardownStepGroupFields
+  ...DrainStepGroupFields
+  ...DestinationStepGroupFields
+}
+
+fragment WorkflowGroupStepFields on Step {
+  key
+  type
+  label
+}
+
+# What a group did in the attempt shown. Its live log is published under its id; each step's transcript is read by the
+# step execution's id.
+fragment WorkflowExecutionFields on GroupExecution {
+  id
+  groupKey
+  status
+  interruptions
+  reachedAt
+  startedAt
+  endedAt
+  waitingOn
+  canBeCancelled
+  isStopping
+  cancellationReason
+  # What a destination waits to be built, named as its waiting step names it, so the notice links it there.
+  awaitsDependency {
+    type
+    id
+    name
+  }
+  changes {
+    ...ChangeCountsFields
+  }
+  # What the deployment it made published; a sensitive value comes back as its name alone.
+  outputs {
+    ...GroupOutputFields
+  }
+  steps {
+    ...WorkflowStepFields
+  }
+}
+
+fragment GroupOutputFields on OutputValue {
+  name
+  json
+  sensitive
+}
+
+fragment WorkflowStepFields on StepExecution {
+  id
+  stepKey
+  type
+  status
+  startedAt
+  completedAt
+  error
+  reason
+  # Worked out by the server for the person reading.
+  canApprove
+  canReject
+  transcript {
+    ...StepTranscriptFields
+  }
+  report {
+    type
+    ...ResolvedConfigurationReportFields
+    ...PlanReportFields
+    ...PlanChangesFields
+    ...DiffReportFields
+    ...DiffChangesFields
+    ...ApplyChangesFields
+    ...DestroyChangesFields
+    ...UpgradeChangesFields
+    ...UninstallChangesFields
+    ...PolicyReportFields
+    ...PublishedOutputsFields
+    ...ReleaseStatusFields
+    ...GraceReportFields
+    ...DecommissionReportFields
+    ...AwaitEmptyReportFields
+    ...AwaitQueueReportFields
+    ...AwaitDestinationReportFields
+    ...ExitDestinationReportFields
+    ...ProbeTargetReportFields
+    ...VerifyIdentityReportFields
+    ...ProbeSourceAccessReportFields
+    ...ReadDirectoryReportFields
+    ...FetchArtifactReportFields
+    ...ReadInterfaceReportFields
+    ...RecordInterfaceReportFields
+    ...ImportInterfaceReportFields
+    ...DriftReportFields
+  }
+}
+
+# What a check or a reading found: whether all is well, and in a few words. The server works it out from the reports.
+fragment WorkflowAnswerFields on WorkflowAnswer {
+  passed
+  drifted
+  text
+}
+
+# What a drift check found: each resource changed or gone, and each still as the tool left it, with how many more of
+# each it did not name.
+fragment DriftReportFields on DriftReport {
+  omitted
+  drifted {
+    ...DriftedResourceFields
+  }
+  unchangedOmitted
+  unchanged {
+    ...UnchangedResourceFields
+  }
+}
+
+# One resource a drift check found as the tool left it, with what it holds as one JSON object by name; values the tool
+# marks sensitive are named in `sensitive` and left out. Where something a rule leaves out changed, `before` is what the
+# tool left and `leftOut` names each change and its rule: shown, not counted.
+fragment UnchangedResourceFields on UnchangedResource {
+  address
+  values
+  sensitive
+  kubernetes {
+    ...KubernetesObjectFields
+  }
+  before
+  leftOut {
+    ...LeftOutChangeFields
+  }
+}
+
+# A change a drift check found and did not count, because a rule of the blueprint version leaves it out.
+fragment LeftOutChangeFields on LeftOutChange {
+  path
+  rule
+}
+
+# One resource changed, gone or extra outside Lembos, as its tool's check reported it: its address, the attributes or
+# fields that changed, and their values in the state and as found, each side one JSON object; for a chart's object, the
+# whole object as its release applies it and as found, and what names it. Values Terraform marks sensitive are in
+# neither side: they are named in `sensitive`; a Secret's values read "(sensitive value)". A side too long to keep is
+# null, and the log has it. `leftOut` names what else changed that a rule leaves out: in both sides, not counted.
+fragment DriftedResourceFields on DriftedResource {
+  address
+  change
+  attributes
+  before
+  after
+  sensitive
+  kubernetes {
+    ...KubernetesObjectFields
+  }
+  leftOut {
+    ...LeftOutChangeFields
+  }
+}
+
+# Each resource or object a plan or a diff would act on, with how many more it did not name.
+fragment PlanChangesFields on PlanReport {
+  omitted
+  changes {
+    ...PlannedChangeFields
+  }
+}
+
+fragment DiffChangesFields on DiffReport {
+  omitted
+  changes {
+    ...PlannedChangeFields
+  }
+}
+
+fragment PlannedChangeFields on PlannedChange {
+  address
+  action
+  kubernetes {
+    ...KubernetesObjectFields
+  }
+}
+
+# What names a Kubernetes object a chart renders, drawn in its own columns.
+fragment KubernetesObjectFields on KubernetesObject {
+  apiVersion
+  kind
+  namespace
+  name
+}
+
+# What the step that changes an instance did to each resource or object its plan named, how it ended and how long it
+# took, with how many more the plan acted on.
+fragment ApplyChangesFields on ApplyReport {
+  omitted
+  changes {
+    ...AppliedChangeFields
+  }
+}
+
+fragment DestroyChangesFields on DestroyReport {
+  omitted
+  changes {
+    ...AppliedChangeFields
+  }
+}
+
+fragment UpgradeChangesFields on UpgradeReport {
+  omitted
+  changes {
+    ...AppliedChangeFields
+  }
+}
+
+fragment UninstallChangesFields on UninstallReport {
+  omitted
+  changes {
+    ...AppliedChangeFields
+  }
+}
+
+fragment AppliedChangeFields on AppliedChange {
+  address
+  action
+  outcome
+  seconds
+  error
+  kubernetes {
+    ...KubernetesObjectFields
+  }
+}
+
+# Stops every group of a release that has not ended. Refused once the release reached production.
+mutation AbandonRelease($input: AbandonReleaseInput!) {
+  abandonRelease(input: $input) {
+    id
+  }
+}
+
+# What still stands in a slot a drain waits to empty, for the drain's step: the server's drain plan, its occupants only.
+query GetDrainOccupants($environmentId: UUID!, $slotName: String!) {
+  slotDrainPlan(environmentId: $environmentId, slotName: $slotName) {
+    isOverdue
+    occupants {
+      workloadInstanceId
+      subjectType
+      subjectName
+      lifecycle
+      action
+      blocked
+      detail
+    }
+  }
+}

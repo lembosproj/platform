@@ -1,0 +1,159 @@
+@page "/account/second-factor/enrol"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticatorEnrolment Enrolment
+@inject AdministratorSecondFactor Administrators
+@inject IWorkflowTriggerWriter Triggers
+@inject IdentityRedirectManager RedirectManager
+@inject ILogger<EnrolAuthenticator> Logger
+
+@*
+    Where an administrator's sign-in goes — by password, or through a provider linked to a locally managed
+    account — when the account has no authenticator and the rule says it must (AdministratorSecondFactor).
+
+    Reached only from the framework's two-factor cookie, which is all a correct password earned: there is no
+    session yet, so nothing but this page and the code step can be reached. Confirming a code turns the
+    second factor on and finishes the sign-in in the same response, and the recovery codes are shown on the
+    way out — the one moment the person is certainly looking.
+*@
+
+<AccountPage Title="Set up an authenticator" Heading="Set up an authenticator">
+
+<StatusMessage Message="@_errorMessage"/>
+
+@if (_recoveryCodes is not null)
+{
+    <MudText Align="Align.Center" Class="mb-3">
+        Your authenticator is set up. From now on, signing in with your password asks for its code.
+    </MudText>
+
+    <RecoveryCodeList Codes="@_recoveryCodes"/>
+
+    <MudStaticButton Class="mt-6" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                     Href="@SignInCompletion.LocalOrHome(ReturnUrl)" FullWidth="true">
+        I have saved them — continue
+    </MudStaticButton>
+}
+else if (_key is not null)
+{
+    <MudText Align="Align.Center" Class="mb-4">
+        Administrators sign in here with a code from an authenticator app as well as their password.
+        Set one up to continue.
+    </MudText>
+
+    <AuthenticatorSetup Key="@_key"/>
+
+    <EditForm EditContext="_editContext" method="post" OnValidSubmit="@ConfirmAsync" FormName="enrol-authenticator">
+        <DataAnnotationsValidator/>
+
+        <MudStaticTextField For="() => Input.Code" @bind-Value="Input.Code"
+                            Label="The six-digit code the app now shows" Variant="Variant.Text" Margin="Margin.Dense"
+                            Class="my-4" UserAttributes="@(new Dictionary<string, object?>
+                                                             { { "autocomplete", "one-time-code" }, { "inputmode", "numeric" }, { "aria-required", "true" } })"
+                            FullWidth="true"/>
+
+        <MudStaticButton Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                         FormAction="FormAction.Submit" FullWidth="true">
+            Turn on and continue
+        </MudStaticButton>
+    </EditForm>
+
+    <MudText Align="Align.Center" Class="mt-4">
+        <MudLink Href="/account/login" Typo="Typo.button">Back to sign-in</MudLink>
+    </MudText>
+}
+
+</AccountPage>
+
+@code {
+    private string? _errorMessage;
+    private EditContext _editContext = null!;
+    private ApplicationUser? _user;
+    private AuthenticatorKey? _key;
+    private IReadOnlyList<string>? _recoveryCodes;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromForm] private InputModel Input { get; set; } = null!;
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery] private bool RememberMe { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new InputModel();
+        _editContext = new EditContext(Input);
+
+        _user = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+        if (_user is null)
+        {
+            RedirectManager.RedirectToWithStatus(
+                string.IsNullOrEmpty(ReturnUrl) ? "account/login" : $"account/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}",
+                "Error: Your sign-in took too long to finish. Sign in again.", HttpContext);
+            return;
+        }
+
+        // Somebody who already has one is asked for its code, not offered a second key.
+        if (await UserManager.GetTwoFactorEnabledAsync(_user))
+        {
+            RedirectManager.RedirectTo("account/second-factor",
+                new Dictionary<string, object?> { ["returnUrl"] = ReturnUrl, ["rememberMe"] = RememberMe });
+            return;
+        }
+
+        // Enrolment before a session is what the rule grants and nothing else does. Anybody else who reaches
+        // this page holding the two-factor cookie enrols from their account page, signed in.
+        if (!await Administrators.MustEnrolAsync(UserManager, _user))
+        {
+            RedirectManager.RedirectTo("account/login");
+            return;
+        }
+
+        _key = await Enrolment.KeyAsync(_user);
+    }
+
+    private async Task ConfirmAsync()
+    {
+        // No key means initialisation redirected — the form can still be posted, and a redirect does not stop
+        // the handler from running — so whatever was posted is not an enrolment this page offered.
+        if (_user is null || _key is null)
+            return;
+
+        var change = await Enrolment.ConfirmAsync(_user, Input.Code);
+        if (!change.Succeeded)
+        {
+            _errorMessage = $"Error: {change.Error}";
+            return;
+        }
+
+        // The sign-in the framework would have finished had the account had a code to ask for: a session
+        // marked as two-factor, the pending cookie gone, and the failures the password left behind cleared.
+        await SignInManager.SignInWithClaimsAsync(_user, RememberMe, [new Claim("amr", "mfa")]);
+        await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        await UserManager.ResetAccessFailedCountAsync(_user);
+
+        if (await SignInCompletion.CompleteAsync(HttpContext, UserManager, Triggers, _user, Logger) is { } refused)
+        {
+            _errorMessage = refused;
+            return;
+        }
+
+        Logger.LogInformation("Administrator {UserId} enrolled an authenticator at sign-in.", _user.Id);
+        _recoveryCodes = change.RecoveryCodes;
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Enter the code your app shows.")]
+        [StringLength(16)]
+        public string Code { get; set; } = "";
+    }
+
+}

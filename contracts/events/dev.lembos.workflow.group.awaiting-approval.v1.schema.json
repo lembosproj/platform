@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lembos.dev/schemas/events/dev.lembos.workflow.group.awaiting-approval.v1.json",
+  "title": "dev.lembos.workflow.group.awaiting-approval",
+  "description": "A group waits for the people policy asks for to approve it: an instance step group's plan before it is applied, or a release going into an environment. Version 1.",
+  "type": "object",
+  "properties": {
+    "workflowId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attempt": {
+      "description": "The attempt of the workflow, starting at 1; a retry is the next.",
+      "type": "integer"
+    },
+    "groupExecutionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "group": {
+      "description": "The group's key within its workflow, such as slot-eu-1, or enter-prod for a release going into an environment.",
+      "type": "string"
+    },
+    "workflowType": {
+      "description": "What the workflow does: Provision.",
+      "type": "string"
+    },
+    "subject": {
+      "description": "What the workflow acts on: a component, a resource, or an environment.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "environment": {
+      "description": "Something the event names: its entity type, its id, and what it was called when the event happened.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "slot": {
+      "description": "The slot it works in; null for a release going into an environment.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "approvalsAsked": {
+      "description": "How many approvals it asks for, across its requirements.",
+      "type": "integer"
+    },
+    "owner": {
+      "description": "The group that owns what the event is about.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "link": {
+      "description": "The workflow in the Portal.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "workflowId",
+    "attempt",
+    "groupExecutionId",
+    "group",
+    "workflowType",
+    "subject",
+    "environment",
+    "slot",
+    "approvalsAsked",
+    "owner",
+    "link"
+  ]
+}

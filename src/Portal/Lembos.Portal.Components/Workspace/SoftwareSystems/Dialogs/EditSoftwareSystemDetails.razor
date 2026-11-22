@@ -1,0 +1,61 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@* Description, tags and links travel together because one contract carries all three. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Details updated." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3" AutoFocus="true"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this system is for." />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)"
+                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string DescriptionField = "Description";
+    private const string TagsField = "Tags";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentDescription { get; set; }
+
+    [Parameter] public IReadOnlyList<string>? CurrentTags { get; set; }
+
+    /// <summary>
+    /// Sent back whole. The command replaces the entire metadata object, so this must carry every link the
+    /// system should still have — not just the ones that changed.
+    /// </summary>
+    [Parameter] public IReadOnlyList<EntityLinkInput>? CurrentLinks { get; set; }
+
+    private string? _description;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized()
+    {
+        _description = CurrentDescription;
+        _tags = CurrentTags ?? [];
+        _links = CurrentLinks ?? [];
+    }
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.UpdateSoftwareSystemMetadata.ExecuteAsync(
+            new UpdateSoftwareSystemMetadataInput
+            {
+                Id = Id,
+                Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+                Tags = [.. _tags],
+                Links = LinkEditor.Complete(_links),
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

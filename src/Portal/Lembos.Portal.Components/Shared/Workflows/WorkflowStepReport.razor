@@ -1,0 +1,394 @@
+@*
+    What one step found, in its type's shape (ADR012): a plan's changes, policy's verdicts and the approvals they ask for,
+    where the configuration resolved to, what a wait waits on and where it stands in line, what the instance published,
+    what a check or a reading of a source found, and what a drift check found changed outside Lembos.
+    Each report is the server's; this only draws it, and a step with no report draws nothing.
+
+    A plan names what it changes and not how, because a value can be secret: the log has what the tool printed. A drift
+    check is the one report with values, as Terraform's output shows them, a value it marks sensitive left out.
+*@
+
+@switch (Step.Report)
+{
+    case IResolvedConfigurationReportFields resolved:
+        <dl class="wf-report-facts">
+            <dt>Target</dt>
+            <dd>
+                @if (resolved.ExecutionTarget is { } target)
+                {
+                    <MudLink Href="@EntityTypes.ExecutionTargets.HrefFor(target.Id)" Typo="Typo.body2">@target.QualifiedName</MudLink>
+                }
+                else if (resolved.ExecutionTargetId is null)
+                {
+                    <span class="mud-text-secondary">None: nothing it reaches needs a target.</span>
+                }
+                else
+                {
+                    <span class="mud-text-secondary">A target you cannot see.</span>
+                }
+            </dd>
+            @switch (resolved.ToolContext)
+            {
+                case IModuleContextFields module:
+                    <dt>State</dt>
+                    <dd><TerraformStateLabel State="@module.State" /></dd>
+                    @if (module.Providers.Count > 0)
+                    {
+                        <dt>Providers</dt>
+                        <dd>
+                            <ul class="wf-report-list">
+                                @foreach (var provider in module.Providers)
+                                {
+                                    <li @key="provider.Key">
+                                        <code>@provider.Key</code>
+                                        @if (provider.Target is { } reached)
+                                        {
+                                            <span> on </span>
+                                            <MudLink Href="@EntityTypes.ExecutionTargets.HrefFor(reached.Id)" Typo="Typo.body2">@reached.QualifiedName</MudLink>
+                                        }
+                                        @if (provider.Region is { Length: > 0 } region)
+                                        {
+                                            <span class="mud-text-secondary"> · @region</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </dd>
+                    }
+                    break;
+
+                case IHelmContextFields helm:
+                    <dt>Release</dt>
+                    <dd><code>@helm.Release</code> in <code>@helm.Namespace</code></dd>
+                    break;
+            }
+        </dl>
+        break;
+
+    @* What a plan or a diff counts is said over it, beside the step's name; here, each thing it would act on. *@
+    case IPlanReportFields plan:
+        @Changes(Step.Report as IPlanChangesFields is { } listed ? (listed.Changes, listed.Omitted) : (null, 0), plan.HasChanges, Frame)
+        break;
+
+    case IDiffReportFields diff:
+        @Changes(Step.Report as IDiffChangesFields is { } named ? (named.Changes, named.Omitted) : (null, 0), diff.HasChanges, Frame)
+        break;
+
+    @* What an apply or a destroy did is said over it; here, each resource the plan named and how its change ended. *@
+    case IApplyChangesFields { Changes: { Count: > 0 } applied } apply:
+        @Applied(applied, apply.Omitted, Frame)
+        break;
+
+    case IDestroyChangesFields { Changes: { Count: > 0 } destroyed } destroy:
+        @Applied(destroyed, destroy.Omitted, Frame)
+        break;
+
+    case IUpgradeChangesFields { Changes: { Count: > 0 } upgraded } upgrade:
+        @Applied(upgraded, upgrade.Omitted, Frame)
+        break;
+
+    case IUninstallChangesFields { Changes: { Count: > 0 } removed } uninstall:
+        @Applied(removed, uninstall.Omitted, Frame)
+        break;
+
+    case IPolicyReportFields policy:
+        <div class="wf-report-line">
+            <span>@Checkpoints(policy.Checkpoints)</span>
+            @if (policy.Blocks)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error">blocks</MudChip>
+            }
+        </div>
+        @* A step passed over because no policy applies already says so in its notice. *@
+        @if (policy.Verdicts.Count == 0)
+        {
+            @if (Step.Status != StepStatus.Inactive)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">No policy applies here.</MudText>
+            }
+        }
+        else
+        {
+            @if (ApprovalRows(policy) is { Count: > 0 } rows)
+            {
+                <section class="wf-policy-part" aria-label="Approvals">
+                    <div class="wf-policy-part-head">Approvals</div>
+                    <ul class="wf-verdicts">
+                        @foreach (var row in rows)
+                        {
+                            <li class="wf-verdict wf-approval-row" @key="@($"approval-{row.PolicyId}")">
+                                <span class="@($"wf-outcome wf-outcome-{row.Tone}")">@row.Count</span>
+                                <span class="wf-verdict-text">
+                                    <MudLink Href="@EntityTypes.Policies.HrefFor(row.PolicyId)" Typo="Typo.body2">@row.PolicyName</MudLink>
+                                    <span class="mud-text-secondary">@row.Asks</span>
+                                    @foreach (var given in row.Given)
+                                    {
+                                        <span class="wf-approval-given">
+                                            <ActorLink Actor="@given.By" /> agreed @WorkflowPresentation.When(given.At)@(given.Comment is { Length: > 0 } comment ? $": {comment}" : ".")
+                                        </span>
+                                    }
+                                    @* The server's reason, as an approval sent now would be refused: a row with no act said nothing. *@
+                                    @if (CanAct && row.CannotApproveBecause is { Length: > 0 } whyNot)
+                                    {
+                                        <span class="wf-approval-why">@whyNot</span>
+                                    }
+                                </span>
+                                @if (Deciding(row))
+                                {
+                                    <PermissionView Permission="@PermissionNames.AutomationWorkflowsApprove">
+                                        @* Undecided is a choice of its own, where every row starts and can always go back to: with only
+                                           Approve and Reject, a Reject picked on a row whose Approve is off could not be taken back. *@
+                                        <MudRadioGroup T="string" Value="@ChoiceOf(row.PolicyId)" ValueChanged="@ChoiceChanged(row.PolicyId)"
+                                                       Class="wf-approval-acts" aria-label="@($"Your decision for {row.PolicyName}")">
+                                            <MudRadio T="string" Value="@Undecided" Disabled="@Acting" Size="Size.Small"
+                                                      Color="Color.Default" Dense="true">Undecided</MudRadio>
+                                            <MudRadio T="string" Value="@Approves" Disabled="@(!row.CanApprove || Acting)" Size="Size.Small"
+                                                      Color="Color.Primary" Dense="true">Approve</MudRadio>
+                                            <MudRadio T="string" Value="@Rejects" Disabled="@(!row.CanReject || Acting)" Size="Size.Small"
+                                                      Color="Color.Error" Dense="true">Reject</MudRadio>
+                                        </MudRadioGroup>
+                                    </PermissionView>
+                                }
+                            </li>
+                        }
+                    </ul>
+
+                    @* Every row the reader decides is sent together, once, so no single press decides anything. *@
+                    @if (rows.Any(Deciding))
+                    {
+                        <PermissionView Permission="@PermissionNames.AutomationWorkflowsApprove">
+                            <div class="wf-decide">
+                                <MudTextField T="string" @bind-Value="_note" Immediate="true" Lines="2" Variant="Variant.Text"
+                                              Margin="Margin.Dense" Disabled="@Acting" Required="@RefusesAny"
+                                              Label="@(RefusesAny ? "Reason" : "Comment")"
+                                              HelperText="@(RefusesAny ? $"Required. {RejectConsequence}" : "Optional. Kept with each approval.")" />
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="@(RefusesAny ? Color.Error : Color.Primary)"
+                                           Disabled="@(!CanSubmit)" OnClick="@SubmitAsync">
+                                    Submit decisions
+                                </MudButton>
+                            </div>
+                        </PermissionView>
+                    }
+                </section>
+            }
+
+            @if (policy.Checks.Count > 0)
+            {
+                <section class="wf-policy-part" aria-label="Checks">
+                    <div class="wf-policy-part-head">Checks</div>
+                    <ul class="wf-verdicts">
+                        @foreach (IPolicyVerdictFields verdict in policy.Checks)
+                        {
+                            <li class="wf-verdict" @key="@($"check-{verdict.PolicyId}-{verdict.RuleSummary}")">
+                                <span class="@($"wf-outcome wf-outcome-{Tone(verdict)}")">@Outcome(verdict)</span>
+                                <span class="wf-verdict-text">
+                                    <MudLink Href="@EntityTypes.Policies.HrefFor(verdict.PolicyId)" Typo="Typo.body2">@verdict.PolicyName</MudLink>
+                                    <span class="mud-text-secondary">@(verdict.Message is { Length: > 0 } message ? message : verdict.RuleSummary)</span>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+        @if (policy.Approvals?.RejectedBecause is { Length: > 0 } because)
+        {
+            <div class="wf-report-line">Rejected: @because</div>
+        }
+        break;
+
+    @* A check's and a reading's steps: a component per kind of answer, each with the fields its answer has. *@
+    case IVerifyIdentityReportFields identity:
+        <IdentityReport Status="@identity.Status" Message="@identity.Message" AuthenticatedAs="@identity.AuthenticatedAs" />
+        break;
+
+    case IProbeTargetReportFields probed:
+        <VerificationReport Status="@probed.Status" Message="@probed.Message" />
+        break;
+
+    case IProbeSourceAccessReportFields presented:
+        <VerificationReport Status="@presented.Status" Message="@presented.Message" />
+        break;
+
+    case IReadDirectoryReportFields directory:
+        <VerificationReport Status="@directory.Status" Message="@directory.Message" />
+        break;
+
+    case IFetchArtifactReportFields fetched:
+        <FetchReport Availability="@fetched.Availability" Digest="@fetched.Digest" Message="@fetched.Message" />
+        break;
+
+    case IReadInterfaceReportFields reading:
+        <InterfaceReport State="@reading.State" Message="@reading.Message"
+                         Inputs="@reading.Inputs" Outputs="@reading.Outputs" Providers="@reading.Providers" />
+        break;
+
+    case IRecordInterfaceReportFields recording:
+        <RecordReport Recorded="@recording.Recorded" Batches="@recording.Batches" />
+        break;
+
+    case IDriftReportFields drift:
+        <DriftReport Report="@drift" />
+        break;
+
+    case IImportInterfaceReportFields import:
+        <ImportReport Imported="@import.Imported" Message="@import.Summary" />
+        break;
+
+    case IPublishedOutputsFields or IReleaseStatusFields:
+        <OutputTable Rows="@OutputRows" Empty="Nothing was published." Plain="true" />
+        break;
+
+    case IGraceReportFields grace:
+        <div class="wf-report-line">Not before @WorkflowPresentation.When(grace.NotBefore).</div>
+        break;
+
+    @* How many still stand is the step's reason while it waits; said here only where the step gives none. *@
+    case IAwaitEmptyReportFields empty when Step.Reason is { Length: > 0 }:
+        @if (empty.Deadline is { } due)
+        {
+            <div class="wf-report-line mud-text-secondary">The drain asked for it to be empty by @WorkflowPresentation.When(due).</div>
+        }
+        break;
+
+    case IAwaitEmptyReportFields empty:
+        <div class="wf-report-line">
+            @(empty.Standing switch { 0 => "The slot is empty.", 1 => "1 placement still stands in the slot.", var n => $"{n} placements still stand in the slot." })
+            @if (empty.Deadline is { } deadline)
+            {
+                <span class="mud-text-secondary"> The drain asked for it to be empty by @WorkflowPresentation.When(deadline).</span>
+            }
+        </div>
+        break;
+
+    @* Where the provision stands in its environment's line. Which work it waits for is the step's reason. *@
+    case IAwaitQueueReportFields queue when InLine(queue, Step.Status) is { } position:
+        <div class="wf-report-line">@position</div>
+        break;
+
+    case IAwaitDestinationReportFields destination when destination.Discipline is { } discipline:
+        <div class="wf-report-line">
+            @(discipline switch
+            {
+                ReleaseQueueDiscipline.NewestWins => "The newest release here goes first; an older one waiting is replaced.",
+                ReleaseQueueDiscipline.InOrder => "Releases go in here in the order they were made.",
+                _ => "Releases go in here alongside each other."
+            })
+        </div>
+        break;
+
+    case IExitDestinationReportFields exit:
+        <div class="wf-report-line">
+            @(exit.Deployed == 1 ? "Deployed to 1 slot." : $"Deployed to {exit.Deployed} slots.")
+            @(exit.TakenAway switch { 0 => null, 1 => " Took away 1 placement.", var n => $" Took away {n} placements." })
+        </div>
+        break;
+
+    case IDecommissionReportFields ended:
+        <div class="wf-report-line">
+            The instance was ended.
+            @(ended.StateVersionsDeleted switch { 0 => null, 1 => "1 state version was deleted.", var n => $"{n} state versions were deleted." })
+        </div>
+        break;
+}
+
+@code {
+    /// <summary>
+    /// How a list of changes is framed: in the pane's height, at its whole height, or in a box of its own.
+    /// </summary>
+    private string? Frame => Whole ? "wf-changes-whole" : Fills ? "wf-changes-fill" : null;
+
+    private IReadOnlyList<OutputRow> OutputRows =>
+        [.. Outputs.Select(output => new OutputRow(output.Name, output.Json ?? "null", output.Sensitive))];
+
+    /// <summary>Each resource the plan names, with how many more it did not.</summary>
+    private static RenderFragment Changes(
+        (IReadOnlyList<IPlannedChangeFields>? Listed, int Omitted) changes, bool hasChanges, string? frame) => __builder =>
+    {
+        if (!hasChanges)
+            return;
+
+        if (changes.Listed is not { } listed)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">It did not name what it changes. Its log does.</MudText>
+            return;
+        }
+
+        @ChangeTable([.. listed.Select(change => new ChangesTable.ChangeRow(change.Address, change.Action, change.Kubernetes, null, null))], changes.Omitted, frame)
+    };
+
+    /// <summary>
+    /// Each resource an apply or a destroy acted on, drawn as the plan's changes are, with how its change ended and how
+    /// long it took. A failure stands out, and what was not reached is drawn quieter.
+    /// </summary>
+    private static RenderFragment Applied(IEnumerable<IAppliedChangeFields> changes, int omitted, string? frame) =>
+        ChangeTable(
+            [.. changes.Select(ChangesTable.ChangeRow.Applied)],
+            omitted, frame);
+
+    /// <summary>A step's changes, drawn as every list of changes is (<see cref="ChangesTable"/>).</summary>
+    private static RenderFragment ChangeTable(IReadOnlyList<ChangesTable.ChangeRow> rows, int omitted, string? frame) => __builder =>
+    {
+        <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" />
+    };
+
+    /// <summary>Which rules the step asks: "Asks the plan-time and pre-deploy rules that apply here."</summary>
+    private static string Checkpoints(IReadOnlyList<PolicyEvaluationPhase> phases) =>
+        phases.Count == 0
+            ? "Asks no rules here."
+            : $"Asks the {Joined([.. phases.Select(Rules)])} rules that apply here.";
+
+    private static string Rules(PolicyEvaluationPhase phase) => phase switch
+    {
+        PolicyEvaluationPhase.PlanTime => "plan-time",
+        PolicyEvaluationPhase.PreDeploy => "pre-deploy",
+        PolicyEvaluationPhase.PromotionTime => "promotion-time",
+        _ => "decommission"
+    };
+
+    private static string Joined(IReadOnlyList<string> words) =>
+        words.Count == 1 ? words[0] : $"{string.Join(", ", words.Take(words.Count - 1))} and {words[^1]}";
+
+    /// <summary>
+    /// Where a provision is in its environment's line. It is second in line while one provision waits ahead of it, and
+    /// first while only other work holds a level. Once its turn came, this says whether it came at once. Null for a
+    /// step that was not reached.
+    /// </summary>
+    private static string? InLine(IAwaitQueueReportFields queue, StepStatus status) => status switch
+    {
+        StepStatus.Succeeded => queue.Waited
+            ? "Its turn came once the work ahead of it had finished."
+            : "Its turn came at once: nothing was ahead of it.",
+        StepStatus.Waiting when queue.Ahead > 0 =>
+            $"{Ordinal(queue.Ahead + 1)} in line: {(queue.Ahead == 1 ? "1 provision" : $"{queue.Ahead} provisions")} of this environment ahead of it.",
+        StepStatus.Waiting when queue.Busy > 0 =>
+            $"First in line. Other work holds {(queue.Busy == 1 ? "1 level" : $"{queue.Busy} levels")} it builds.",
+        _ => null
+    };
+
+    private static string Ordinal(int number) => (number % 100, number % 10) switch
+    {
+        (11 or 12 or 13, _) => $"{number}th",
+        (_, 1) => $"{number}st",
+        (_, 2) => $"{number}nd",
+        (_, 3) => $"{number}rd",
+        _ => $"{number}th"
+    };
+
+    /// <summary>What a rule that checks the work did to it, as one word.</summary>
+    private static string Outcome(IPolicyVerdictFields verdict) => verdict switch
+    {
+        { Undecided: true } => "undecided",
+        { IsBlocking: true } => "blocks",
+        { Outcome: PolicyOutcome.Fail } => "fails",
+        { Outcome: PolicyOutcome.Warn } => "warns",
+        _ => "passes"
+    };
+
+    private static string Tone(IPolicyVerdictFields verdict) => verdict switch
+    {
+        { IsBlocking: true } or { Outcome: PolicyOutcome.Fail } => "fail",
+        { Undecided: true } or { Outcome: PolicyOutcome.Warn } => "warn",
+        _ => "pass"
+    };
+}

@@ -1,0 +1,15 @@
+/*
+    Beside OutputValue rather than beside the table, because scoped CSS reaches the elements written in its
+    own file and this markup moved here. Keyed on the same class name the table used, so nothing else had to
+    change — and so a rule that used to work is not silently doing nothing now.
+*/
+.output-value {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-size: var(--mud-typography-body2-size);
+    color: var(--mud-palette-text-secondary);
+}
+
+/* No line clamp. The cut is made in the text instead — see IsClamped — because a clamp measured in lines is
+   a different amount of value on every window width, and on a wide screen it hid nothing while still
+   offering a button to show it. */

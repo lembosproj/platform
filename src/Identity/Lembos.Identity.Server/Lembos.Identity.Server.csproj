@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+        <UserSecretsId>lembos-identity-1450cc21-4de6-41cf-a9ce-61cb944f53f3</UserSecretsId>
+        <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>
+        <MudDebugAnalyzer>false</MudDebugAnalyzer>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
+        <PackageReference Include="Aspire.StackExchange.Redis" />
+        <PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" />
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+        <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+        <!-- Design-time only: the EF tooling needs it to generate migrations, the running service does not. -->
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+        <PackageReference Include="Net.Codecrete.QrCodeGenerator" />
+        <PackageReference Include="OpenIddict.AspNetCore" />
+        <PackageReference Include="OpenIddict.EntityFrameworkCore" />
+        <PackageReference Include="OpenIddict.Quartz" />
+        <PackageReference Include="Quartz.Extensions.Hosting" />
+        <PackageReference Include="Extensions.MudBlazor.StaticInput" />
+    </ItemGroup>
+
+    <!--
+    Identity owns authentication state and nothing else: accounts, credentials, sessions, and the tokens it
+    issues. It never references the Orchestrator's contracts — that would let it read platform business state,
+    which per ADR002 only the Orchestrator may do.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Components\Lembos.Components.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.Mail\Lembos.Mail.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults.Api\Lembos.ServiceDefaults.Api.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults.Data\Lembos.ServiceDefaults.Data.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.WorkflowTriggers\Lembos.WorkflowTriggers.csproj" />
+    </ItemGroup>
+
+    <!--
+    The guards are internal because nothing outside this service composes them. Testing them through a
+    public seam would mean widening the surface to suit the test, which is the wrong trade for a rule whose
+    whole value is that no caller can go around it.
+    -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Identity.Server.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

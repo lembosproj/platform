@@ -1,0 +1,91 @@
+@inherits LembosComponentBase
+
+@*
+    What a webhook was sent in the last 30 days, newest first, and what its endpoint answered (ADR020) — under the webhook
+    open beside its group's list, since "did they get it" is asked about one webhook.
+
+    It follows the webhook, under which each delivery is announced, so an attempt the Worker records while it is open
+    shows up here without a refresh.
+
+    "Send again" sends the same event under the same id, to the URL as it is now — a receiver that keeps the ids it has
+    handled takes it once.
+*@
+
+<div class="d-flex align-baseline" style="gap:.5rem">
+    <MudText Typo="Typo.subtitle2">Deliveries</MudText>
+    @if (!Busy && Error is null)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@_total</MudText>
+    }
+</div>
+<MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+    The last 30 days, newest first. Each event is retried while its endpoint answers with a timeout, 429 or a server
+    error, and given up on when it refuses it.
+</MudText>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@(!Busy && Error is null && Deliveries.Count == 0)"
+              EmptyTitle="Nothing sent in the last 30 days"
+              EmptyIcon="@LembosIcons.Ui.Webhook"
+              EmptyDescription="Each event of the types it is sent is listed here as it happens, with what its endpoint answered. The test event is not: its answer is the webhook's state.">
+    <ChildContent>
+        @* A stacked row each rather than a table: the pane beside the list is narrower than five columns of ids and times. *@
+        <ul class="webhook-deliveries">
+            @foreach (var delivery in Deliveries)
+            {
+                <li class="delivery">
+                    <div class="d-flex align-center" style="gap:.5rem">
+                        @Status(delivery.Status, delivery.Attempts)
+                        <code class="delivery-type">@WebhookEvents.Short(delivery.EventType)</code>
+                        <MudSpacer />
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary text-nowrap">
+                            <Timestamp Value="@delivery.CreatedAt" />
+                        </MudText>
+                        @if (delivery.Status != WebhookDeliveryStatuses.Pending)
+                        {
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                <MudTooltip Text="Send again, under the same id">
+                                    <MudIconButton Icon="@LembosIcons.Ui.Refresh" Size="Size.Small" Color="Color.Primary"
+                                                   Disabled="@(_sending == delivery.Id)"
+                                                   aria-label="@($"Send {WebhookEvents.Short(delivery.EventType)} again")"
+                                                   OnClick="@(() => SendAgainAsync(delivery))" />
+                                </MudTooltip>
+                            </PermissionView>
+                        }
+                    </div>
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                        @delivery.SubjectType.Replace('-', ' ')
+                        <EntityRef Id="@delivery.SubjectId" Type="@WebhookEvents.SubjectPage(delivery.SubjectType)" />
+                        · @Answer(delivery.LastStatusCode) · @Attempts(delivery.Attempts)
+                        @if (delivery.Attempts > 1 && delivery.SentAt is { } sentAt)
+                        {
+                            <text> · sent </text><Timestamp Value="@sentAt" />
+                        }
+                    </MudText>
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary delivery-id"
+                             title="@($"Its webhook-id header, the same on every attempt: {delivery.EventId}")">
+                        id <code>@delivery.EventId</code>
+                    </MudText>
+                    @if (delivery.LastError is { Length: > 0 } error)
+                    {
+                        <MudText Typo="Typo.caption" Class="delivery-error mud-text-secondary" title="@error">@error</MudText>
+                    }
+                </li>
+            }
+        </ul>
+
+        <Pager Count="@Pages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// A delivery's chip, coloured for what it means to the reader: queued, retrying, accepted, or given up on.
+    /// </summary>
+    private static RenderFragment Status(string status, int attempts) => @<text>
+        @{
+            var (label, color) = WebhookDeliveryStatuses.Of(status, attempts);
+        }
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@color">@label</MudChip>
+    </text>;
+}

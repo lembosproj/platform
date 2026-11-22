@@ -1,0 +1,6 @@
+/* JSON is read by alignment, so it is written in a face where the columns line up. */
+.json-authoring-code ::deep textarea {
+    font-family: var(--mud-typography-monospace, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: .8125rem;
+    line-height: 1.5;
+}

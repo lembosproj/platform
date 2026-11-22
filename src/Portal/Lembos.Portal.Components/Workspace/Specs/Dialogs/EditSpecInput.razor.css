@@ -1,0 +1,37 @@
+/* The layer's rule for this input: how, and for a list of objects merged, the key. */
+/* The layer's rule: how, what that means, then the key a merged list of objects is matched on. */
+.spec-rule {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    margin-bottom: .75rem;
+}
+
+.spec-rule ::deep .spec-rule-key {
+    max-width: 14rem;
+}
+
+.spec-rule ::deep .spec-rule-modes {
+    display: flex;
+    gap: 0 .75rem;
+}
+
+.spec-list-mode {
+    margin-bottom: .5rem;
+}
+
+/* The ways a list is answered, in a row. */
+.spec-list-mode ::deep .spec-list-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+}
+
+/* The list above, a chip an item: a way to change that one item here. */
+.spec-above {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    margin-bottom: .5rem;
+}

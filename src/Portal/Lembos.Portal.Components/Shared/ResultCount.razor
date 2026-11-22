@@ -1,0 +1,34 @@
+@*
+    How many there are, above the table.
+
+    A total is not decoration on a catalogue: "24 components" and "2 components" are the difference between a
+    filter that narrowed and a filter that eliminated, and without it a reader cannot tell a short page from
+    the last page. Hidden while the request is in flight, so a stale count is never shown beside fresh rows.
+*@
+
+@if (!Busy && Total > 0)
+{
+    <MudText Typo="Typo.body2" Class="@($"mud-text-secondary {Class}")">
+        @Total @(Total == 1 ? Noun : Plural)
+    </MudText>
+}
+
+@code {
+    [Parameter] public int Total { get; set; }
+
+    /// <summary>
+    /// The spacing below the count when it sits above a list. Empty when it sits in a list's header bar.
+    /// </summary>
+    [Parameter] public string Class { get; set; } = "mb-2";
+
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>
+    /// The noun in the singular. The plural is this plus an s, unless <see cref="Plural"/> says otherwise.
+    /// </summary>
+    [Parameter, EditorRequired] public string Noun { get; set; } = string.Empty;
+
+    [Parameter] public string? PluralOverride { get; set; }
+
+    private string Plural => PluralOverride ?? Noun + "s";
+}

@@ -1,0 +1,174 @@
+@*
+    The state Lembos keeps (ADR012): for one address, for one instance's state handed in, or for everything built in a
+    slot — the latest version, how many are kept, and the work holding the lock while one does, named and a link away.
+    Never the state itself, which only a group's tool reads.
+
+    A lock outliving its work leaves every plan after it refused, so releasing it by hand is offered here, to whoever
+    may, with what it costs said first.
+*@
+
+@inherits LembosComponentBase
+@inject IOrchestratorClient Orchestrator
+
+@if (_files is null)
+{
+    <MudProgressLinear Indeterminate="true" Size="Size.Small" />
+}
+else if (_files.Count == 0)
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Nothing kept yet: the first plan here writes it.</MudText>
+}
+else
+{
+    @foreach (var file in _files)
+    {
+        <div class="kept-state">
+            <div class="kept-state-line">
+                @if (Labelled)
+                {
+                    <span class="kept-state-what">@What(file)</span>
+                }
+                @if (file.Versions.FirstOrDefault() is { } latest)
+                {
+                    <span class="mud-text-secondary">
+                        serial @latest.Serial, written <Timestamp Value="@latest.WrittenAt" /> ·
+                        @file.Versions.Count @(file.Versions.Count == 1 ? "version" : "versions") kept
+                    </span>
+                }
+                else
+                {
+                    <span class="mud-text-secondary">nothing written yet</span>
+                }
+            </div>
+
+            @if (file.Lock is { } held)
+            {
+                <div class="kept-state-line">
+                    <MudIcon Icon="@LembosIcons.Ui.Lock" Size="Size.Small" Color="Color.Warning" />
+                    <span>
+                        Locked by
+                        @if (held.Holder is { } holder && WorkflowLinks.Of(holder) is { } holderHref)
+                        {
+                            <MudLink Href="@holderHref" Typo="Typo.body2">@Holder(holder)</MudLink>
+                        }
+                        else
+                        {
+                            <text>work that is gone</text>
+                        }
+                        @(held.Operation is { } operation ? $"to {Operation(operation)}" : null)
+                        <Timestamp Value="@held.LockedAt" />
+                    </span>
+                    <PermissionView Permission="@PermissionNames.DeliveryStatesUnlock">
+                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Warning" Class="px-0"
+                                   OnClick="@(() => Unlock(file))">
+                            Force unlock
+                        </MudButton>
+                    </PermissionView>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+
+    private IReadOnlyList<IStateFileFields>? _files;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // A slot's or a foundation's state is written by the environment's own work, which the environment announces.
+        // Its id and the slot's name do not change, so the page re-rendering never sets them again: without following
+        // it, a build finished under the reader and the state kept its old serial until a reload.
+        if (File is null && Address is null && EnvironmentId is { } environmentId)
+            Follow(environmentId);
+
+        await Load();
+    }
+
+    protected override Task OnActivitySettledAsync() => Load();
+
+    private async Task Load()
+    {
+        if (File is { } given)
+        {
+            _files = [given];
+        }
+        else if (Address is { } address)
+        {
+            var result = await Orchestrator.GetStateFile.ExecuteAsync(address, ComponentCancellationToken);
+            _files = result.Data?.StateFile is { } file ? [file] : [];
+        }
+        else if (EnvironmentId is { } environmentId && SlotName is { } slot)
+        {
+            var result = await Orchestrator.GetSlotStateFiles.ExecuteAsync(environmentId, slot, ComponentCancellationToken);
+            _files = [.. result.Data?.SlotStateFiles ?? []];
+        }
+        else if (EnvironmentId is { } foundationOf)
+        {
+            var result = await Orchestrator.GetFoundationStateFile.ExecuteAsync(foundationOf, ComponentCancellationToken);
+            _files = result.Data?.FoundationStateFile is { } file ? [file] : [];
+        }
+        else
+        {
+            _files = [];
+        }
+    }
+
+    private async Task Unlock(IStateFileFields file)
+    {
+        var dialog = await Dialogs.ShowAsync<ConfirmDialog>("Force unlock", new DialogParameters<ConfirmDialog>
+        {
+            {
+                confirm => confirm.Message,
+                $"Release the lock {(file.Lock!.Holder is { } holder ? Holder(holder) : "work that is gone")} holds on "
+                + $"{(Labelled ? What(file) : "this state")}?"
+            },
+            {
+                confirm => confirm.Consequence,
+                "Only for work that ended without releasing it. Released under work still going, the next plan writes "
+                + "beside it, and the record of what stands is lost."
+            },
+            { confirm => confirm.ConfirmLabel, "Force unlock" },
+            { confirm => confirm.ConfirmColor, Color.Warning },
+            { confirm => confirm.SuccessMessage, "Lock released." },
+            {
+                confirm => confirm.OnConfirm,
+                async () => MutationOutcome.From(await Orchestrator.ForceUnlockState.ExecuteAsync(
+                    new ForceUnlockStateInput { Address = file.Address }))
+            }
+        });
+
+        if (await dialog.Result is { Canceled: false })
+        {
+            if (File is not null)
+                await Unlocked.InvokeAsync();
+            else
+                await Load();
+        }
+    }
+
+    /// <summary>
+    /// The work holding a lock, in a few words: its type, where it works, and its attempt where it is not the first.
+    /// </summary>
+    private static string Holder(IGroupExecutionSummaryFields holder) =>
+        $"{WorkflowPresentation.TypeTag(holder.WorkflowType)}"
+        + (holder.SlotName is { } slot ? $" in {slot}" : null)
+        + (holder.Attempt > 1 ? $", attempt {holder.Attempt}" : null);
+
+    /// <summary>
+    /// What a state keeps, as the server says: a level, or the workload placed in the slot, by its name.
+    /// </summary>
+    private static string What(IStateFileFields file) => file.Keeps switch
+    {
+        { Level: InstanceType.Foundation } => "The foundation",
+        { Level: InstanceType.Slot } => "The slot's level",
+        { SubjectName: { } name } => name,
+        { Level: InstanceType.Resource } => "A resource that is gone",
+        { } => "A component that is gone",
+        null => file.Address
+    };
+
+    /// <summary>Terraform's operation, in a word.</summary>
+    private static string Operation(string operation) =>
+        operation.StartsWith("OperationType", StringComparison.Ordinal) ? operation["OperationType".Length..].ToLowerInvariant() : operation;
+}

@@ -1,0 +1,53 @@
+@*
+    One level's inputs and outputs, each a panel that opens on its own: a heading with how many, then the table. Shared
+    by an environment's Overview, which reads what a level holds, and its version view, which reads what a version
+    supplies and declares — so the two pages are laid out alike.
+*@
+
+<MudExpansionPanels MultiExpansion="true" Elevation="0" Outlined="true" Dense="true">
+    @if (Inputs is not null && ShowInputs)
+    {
+        <MudExpansionPanel Expanded="@Expanded">
+            <TitleContent>@Heading(InputsTitle, Counted(InputsCount, "input"))</TitleContent>
+            <ChildContent>@Inputs</ChildContent>
+        </MudExpansionPanel>
+    }
+    @if (Outputs is not null)
+    {
+        <MudExpansionPanel Expanded="@Expanded">
+            <TitleContent>@Heading(OutputsTitle, Counted(OutputsCount, "output"))</TitleContent>
+            <ChildContent>@Outputs</ChildContent>
+        </MudExpansionPanel>
+    }
+</MudExpansionPanels>
+
+@code {
+    /// <summary>The inputs table, or null where the level has no inputs to show.</summary>
+    [Parameter] public RenderFragment? Inputs { get; set; }
+
+    [Parameter] public int InputsCount { get; set; }
+
+    [Parameter] public string InputsTitle { get; set; } = "Inputs";
+
+    /// <summary>
+    /// Whether the level takes inputs at all. A slot takes inputs only where the blueprint has a slot level.
+    /// </summary>
+    [Parameter] public bool ShowInputs { get; set; } = true;
+
+    [Parameter] public RenderFragment? Outputs { get; set; }
+
+    [Parameter] public int OutputsCount { get; set; }
+
+    [Parameter] public string OutputsTitle { get; set; } = "Outputs";
+
+    /// <summary>Whether the panels start open. They do on a draft, where they are edited.</summary>
+    [Parameter] public bool Expanded { get; set; }
+
+    private static string Counted(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    private static RenderFragment Heading(string title, string count) =>
+        @<div class="d-flex align-baseline" style="gap:.5rem">
+            <MudText Typo="Typo.body2"><b>@title</b></MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@count</MudText>
+        </div>;
+}

@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>Lembos.Components</RootNamespace>
+        <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
+    </PropertyGroup>
+
+    <!--
+    The chrome both browser apps share: layout, theming, navigation, notifications. A Razor class library
+    rather than duplicated pages, because Identity and Portal are one product to whoever uses them — a sign-in
+    screen that looks like a different application is how a phishing page looks.
+    -->
+    <PropertyGroup>
+        <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>
+        <MudDebugAnalyzer>false</MudDebugAnalyzer>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser" />
+    </ItemGroup>
+
+    <!--
+    The brand mark as a raster, embedded in the assembly rather than only served as a static asset. Email is
+    the consumer: the on-screen logo is inline SVG, which Gmail and Outlook strip, and a remote <img> is
+    blocked by default in most clients. Embedding lets a message carry the logo with it as an inline
+    attachment, so it renders without the recipient having to allow anything.
+    -->
+    <ItemGroup>
+        <EmbeddedResource Include="wwwroot\android-icon-192x192.png" LogicalName="Lembos.Components.Logo.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+        <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+        <PackageReference Include="Microsoft.Net.Http.Headers" />
+        <PackageReference Include="MudBlazor" />
+        <PackageReference Include="Blazored.LocalStorage" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- PhosphorGlyphs is checked against the SVGs it was copied from, which only the tests hold. -->
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Portal.Components.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

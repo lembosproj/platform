@@ -1,0 +1,59 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Declaring a policy: its name, what kind of guardrail it is, and what it governs. What it checks is written
+    on a version afterwards, the same way a blueprint is declared and then versioned — a policy with no
+    version in force governs nothing, so creating one is safe.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Policy created." OnSubmit="@Submit"
+                  Description="A named guardrail. Declare it here; write what it checks on a version, which is what comes into force.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            NamespaceHelper="Who owns the rule — for example platform."
+                            NameHelper="What it guards — for example signed-artifacts-only." />
+
+        <MudSelect T="string" @bind-Value="_category" Label="Category" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(CategoryField)" ErrorText="@errors.First(CategoryField)">
+            @foreach (var category in PolicyVocabulary.Categories)
+            {
+                <MudSelectItem T="string" Value="@category">@PolicyVocabulary.Label(category)</MudSelectItem>
+            }
+        </MudSelect>
+
+        <PolicyScopeField @bind-Value="_scope" />
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="2"
+                      HelperText="Why it exists — the sentence somebody refused by it will read." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string CategoryField = "Category";
+    private const string OwnerField = "OwnerId";
+    private const string GeneralField = "";
+
+    private string _name = string.Empty;
+    private string _category = "Generic";
+    private IReadOnlyList<string> _scope = [];
+    private GroupOption? _owner;
+    private string? _description;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.CreatePolicy.ExecuteAsync(new CreatePolicyInput
+        {
+            Name = _name,
+            Category = _category,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Scope = _scope.Count == 0 ? null : new PolicyScopeInput { EntityTypes = [.. _scope] }
+        }));
+}

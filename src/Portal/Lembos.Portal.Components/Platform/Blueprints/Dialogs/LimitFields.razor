@@ -1,0 +1,134 @@
+@*
+    What the blueprint narrows one place of an input to, beyond what the tool's type takes (ADR014): a field for each
+    limit the place's kind takes — a string's length and pattern, a number's range and step, a list's length and
+    whether its items may repeat, a map's number of entries — and the values it may take, for any kind. Each is
+    blank until written; the server refuses one that widens what the type says.
+*@
+
+@if (Offered)
+{
+    @if (Heading is { Length: > 0 } heading)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@heading</MudText>
+    }
+    <BuilderFields Columns="@Columns">
+        @switch (Kind)
+        {
+            case SchemaTypeDraft.Text:
+                @Bound("Min length", LimitValues.MinLength, $"The least length of {Name}", "characters")
+                @Bound("Max length", LimitValues.MaxLength, $"The most length of {Name}", "characters")
+                <BuilderField Label="Pattern (regex)" Wide="true">
+                    <MudTextField T="string" Value="@At(LimitValues.Pattern)" ValueChanged="@Set(LimitValues.Pattern)" Variant="Variant.Text"
+                                  Margin="Margin.Dense" Immediate="true" Class="contract-code-field" Placeholder="^[a-z-]+$"
+                                  aria-label="@($"A pattern {Name} matches")" />
+                </BuilderField>
+                break;
+
+            case SchemaTypeDraft.Integer or SchemaTypeDraft.Number:
+                @Bound("Minimum", LimitValues.Minimum, $"The least value of {Name}", null)
+                @Bound("Maximum", LimitValues.Maximum, $"The most value of {Name}", null)
+                @Bound("In steps of", LimitValues.MultipleOf, $"The step {Name} moves in", null)
+                break;
+
+            case SchemaTypeDraft.List:
+                @Bound("Min items", LimitValues.MinItems, $"The least number of items of {Name}", null)
+                @Bound("Max items", LimitValues.MaxItems, $"The most number of items of {Name}", null)
+                @if (!Unique)
+                {
+                    <BuilderField Label="Repeats">
+                        <MudCheckBox T="bool" Value="@(At(LimitValues.UniqueItems).Length > 0)" ValueChanged="@NoRepeats" Size="Size.Small" Dense="true"
+                                     Color="Color.Primary" Label="none" aria-label="@($"No item of {Name} repeats")" />
+                    </BuilderField>
+                }
+                break;
+
+            case SchemaTypeDraft.Map:
+                @Bound("Min entries", LimitValues.MinProperties, $"The least number of entries of {Name}", null)
+                @Bound("Max entries", LimitValues.MaxProperties, $"The most number of entries of {Name}", null)
+                break;
+        }
+
+        @if (Kind is not (SchemaTypeDraft.List or SchemaTypeDraft.Map or SchemaTypeDraft.Object or SchemaTypeDraft.Boolean))
+        {
+            <BuilderField Label="Allowed values" Wide="true">
+                <ValueChips Values="@At(LimitValues.Enum)" ValuesChanged="@SetValues" Placeholder="Add an allowed value"
+                            Empty="@(Values.Length > 0 ? "Any of the set." : "Any value of its type.")"
+                            HelperText="@(Values.Length > 0 ? $"Some of: {Values}" : null)"
+                            Label="@($"A value {Name} may take")" />
+            </BuilderField>
+        }
+    </BuilderFields>
+}
+
+@code {
+    /// <summary>The limits typed at the place, by keyword. The fields write into it as the author types.</summary>
+    [Parameter, EditorRequired] public Dictionary<string, string> Limits { get; set; } = null!;
+
+    /// <summary>The place's kind, as its type's draft names it.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = SchemaTypeDraft.Text;
+
+    /// <summary>
+    /// The values that the type already limits the place to, as written. The allowed values must be some of these.
+    /// </summary>
+    [Parameter] public string Values { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the type already says that a list's items do not repeat. No limit could say that more strictly.
+    /// </summary>
+    [Parameter] public bool Unique { get; set; }
+
+    /// <summary>What the place is called, for the fields' labels.</summary>
+    [Parameter] public string Name { get; set; } = "it";
+
+    /// <summary>
+    /// A line above the fields that says what they belong to, such as "Each item", when they are not the place's own.
+    /// </summary>
+    [Parameter] public string? Heading { get; set; }
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>
+    /// Whether the kind takes a limit at all. A boolean takes none, and an object names its members instead.
+    /// </summary>
+    private bool Offered => Kind is not (SchemaTypeDraft.Boolean or SchemaTypeDraft.Object or SchemaTypeDraft.Json or SchemaTypeDraft.Tuple);
+
+    private string At(string keyword) => Limits.GetValueOrDefault(keyword) ?? string.Empty;
+
+    private EventCallback<string?> Set(string keyword) =>
+        EventCallback.Factory.Create<string?>(this, text =>
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                Limits.Remove(keyword);
+            else
+                Limits[keyword] = text;
+
+            return Changed.InvokeAsync();
+        });
+
+    private EventCallback<bool> NoRepeats => EventCallback.Factory.Create<bool>(this, on =>
+    {
+        if (on)
+            Limits[LimitValues.UniqueItems] = "true";
+        else
+            Limits.Remove(LimitValues.UniqueItems);
+
+        return Changed.InvokeAsync();
+    });
+
+    /// <summary>
+    /// Three columns when a kind takes three short limits: a number's range and step, or a list's length and repeats.
+    /// </summary>
+    private int Columns => Kind is SchemaTypeDraft.Integer or SchemaTypeDraft.Number || Kind == SchemaTypeDraft.List && !Unique ? 3 : 2;
+
+    private Task SetValues(string values) => Set(LimitValues.Enum).InvokeAsync(values);
+
+    /// <summary>
+    /// One bound of a range, in a field of its own. The lowest bound sits beside the highest on one line.
+    /// </summary>
+    private RenderFragment Bound(string label, string keyword, string spoken, string? unit) =>
+        // The unit is the label's to say where it has one: a placeholder is gone once a bound is typed.
+        @<BuilderField Label="@(unit is null ? label : $"{label} ({unit})")">
+            <MudTextField T="string" Value="@At(keyword)" ValueChanged="@Set(keyword)" Variant="Variant.Text" Margin="Margin.Dense"
+                          Immediate="true" Placeholder="none" aria-label="@spoken" />
+        </BuilderField>;
+}

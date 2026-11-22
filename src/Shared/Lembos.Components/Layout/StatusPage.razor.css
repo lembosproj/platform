@@ -1,0 +1,4 @@
+/* Under the mark the empty state needs none of its own top margin: the logo already opens the panel. */
+.status-page-body ::deep .empty-state {
+    padding-top: 0;
+}

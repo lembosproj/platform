@@ -1,0 +1,8 @@
+{
+  "appHost": {
+    "path": "src/AppHost/Lembos.AppHost/Lembos.AppHost.csproj"
+  },
+  "sdk": {
+    "version": "17.0.0"
+  }
+}

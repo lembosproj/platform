@@ -1,0 +1,124 @@
+# The audit trail for one entity.
+#
+# One operation for both readers of it: the handful of recent entries a detail page shows, and the paged,
+# filtered view behind "See all". They differ only in the arguments they pass, and splitting them would mean
+# two selections free to disagree about which fields an entry has.
+#
+# `description` is the entry's line: the event's own sentence, written when the entry was. `payload` is selected
+# for the reader who opens an entry to see the raw facts behind it — the event's own fields, names, states and
+# versions, never credential material, which no event carries — and is read under the same permission as the rest.
+# `subjectType` with `subjectId` asks for the subject and everything delivered for it — its specs, runs, releases
+# and workload instances, which write their own entries — so a component's trail is its deployment history rather
+# than its renames. `entityId` alone is still the one entity.
+query ListAuditLog(
+  $entityId: UUID
+  $entityType: String
+  $eventName: String
+  $actorId: UUID
+  $actorType: ActorType
+  $from: DateTime
+  $to: DateTime
+  $subjectType: String
+  $subjectId: UUID
+  $skip: Int
+  $take: Int
+) {
+  auditLog(
+    entityId: $entityId
+    entityType: $entityType
+    eventName: $eventName
+    actorId: $actorId
+    actorType: $actorType
+    from: $from
+    to: $to
+    subjectType: $subjectType
+    subjectId: $subjectId
+    skip: $skip
+    take: $take
+  ) {
+    totalCount
+    items {
+      id
+      eventName
+      description
+      entityType
+      entityName
+      entityId
+      timestamp
+      # Correlated events came from one act — a deployment that touched six entities writes six entries with
+      # one correlation id, and without it they read as six unrelated things happening at the same moment.
+      correlationId
+      payload
+      payloadType
+      actor {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# The platform-wide log, with each entry's payload.
+#
+# A separate operation from the trail above: a trail sits beside a catalogue page and is about one thing, while
+# this is the log itself, reached by somebody who came to read what changed across everything. `entityName` is what
+# the entity was called when the entry was written, so a row names it after it is renamed or gone.
+query ListAuditEntries(
+  $entityId: UUID
+  $entityType: String
+  $eventName: String
+  $actorId: UUID
+  $actorType: ActorType
+  $from: DateTime
+  $to: DateTime
+  $skip: Int
+  $take: Int
+) {
+  auditLog(
+    entityId: $entityId
+    entityType: $entityType
+    eventName: $eventName
+    actorId: $actorId
+    actorType: $actorType
+    from: $from
+    to: $to
+    skip: $skip
+    take: $take
+  ) {
+    totalCount
+    items {
+      id
+      eventName
+      description
+      entityType
+      entityName
+      entityId
+      timestamp
+      correlationId
+      payload
+      payloadType
+      # The workflow a workflow's or a group execution's entry is about, with its subject, and the group in its attempt:
+      # what the entry links to. The server works it out, from the payload or the group execution.
+      workflow {
+        subjectType
+        subjectId
+        workflowId
+        attempt
+        groupKey
+      }
+      actor {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# What the trail keeps, for the audit page and every Audit tab to say, and where their date pickers stop: `since`,
+# the first moment entries can still be found for — the cutoff, or earlier where the floor keeps older entries.
+query GetAuditRetention {
+  auditRetention {
+    since
+    notice
+  }
+}
+
+# The Worker's retention sweep (ADR003): which entries are due, and removing a batch of them.

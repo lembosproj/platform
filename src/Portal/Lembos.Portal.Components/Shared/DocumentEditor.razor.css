@@ -1,0 +1,101 @@
+.document-editor {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.document-editor-bar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 1.5rem;
+}
+
+/* No height of its own. The editor carries its own floor and ceiling — see the sizing note in editor.js —
+   and a height here would describe a box its wrapper is free to grow past, which is how a document ends up
+   drawn outside the field it was typed into. */
+.document-editor-host {
+    width: 100%;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    overflow: hidden;
+}
+
+.document-editor-invalid {
+    border-color: var(--mud-palette-error);
+}
+
+.document-editor-hidden {
+    display: none;
+}
+
+.document-editor-body {
+    position: relative;
+}
+
+/* The host while its editor is built: over the waiting rendering, at its width, taking no room and not seen. */
+.document-editor-building {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    visibility: hidden;
+}
+
+/* The document as the editor draws it, until the editor is built: CodeMirror's monospace at the page's size, its line
+   height, the padding of its lines, and the gutter its line numbers take — measured from the editor — in the colours of
+   each of its two themes. The lines wrap, as the editor's do. */
+.document-editor-waiting {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 2px 4px calc(55px + 6px);
+    overflow: hidden;
+    font-family: monospace;
+    font-size: .875rem;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: #1f2328;
+    background: linear-gradient(to right, #f6f8fa 0 55px, #d0d7de 55px 56px, #ffffff 56px);
+}
+
+.document-editor-waiting-dark {
+    color: #abb2bf;
+    background: #282c34;
+}
+
+/* The editor's colours for each piece of a JSON document: the light theme's (light-theme.js), then One Dark's. The
+   pieces are built by code, so they carry no scope of this file and are reached through ::deep. */
+.document-editor-waiting ::deep .document-editor-name {
+    color: #953800;
+}
+
+.document-editor-waiting ::deep .document-editor-string {
+    color: #0a3069;
+}
+
+.document-editor-waiting ::deep .document-editor-number,
+.document-editor-waiting ::deep .document-editor-bool,
+.document-editor-waiting ::deep .document-editor-null {
+    color: #0550ae;
+}
+
+.document-editor-waiting-dark ::deep .document-editor-name {
+    color: #e06c75;
+}
+
+.document-editor-waiting-dark ::deep .document-editor-string {
+    color: #98c379;
+}
+
+.document-editor-waiting-dark ::deep .document-editor-number {
+    color: #e5c07b;
+}
+
+.document-editor-waiting-dark ::deep .document-editor-bool {
+    color: #d19a66;
+}
+
+.document-editor-waiting-dark ::deep .document-editor-null {
+    color: #c678dd;
+}

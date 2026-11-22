@@ -1,0 +1,13 @@
+/* One click selects the whole key, for a browser that refuses the clipboard: a key copied short verifies nothing the
+   platform signs, and nobody notices until the endpoint has refused an event it should have taken. */
+.signing-key {
+    flex: 1;
+    min-width: 0;
+    padding: .5rem .75rem;
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-action-default-hover);
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .8125rem;
+    overflow-wrap: anywhere;
+    user-select: all;
+}

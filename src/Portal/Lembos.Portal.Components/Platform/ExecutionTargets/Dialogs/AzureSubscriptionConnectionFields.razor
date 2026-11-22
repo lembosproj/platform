@@ -1,0 +1,41 @@
+@inherits TargetConnectionFieldsBase<AzureSubscriptionConnectionDraft>
+
+@*
+    An Azure subscription, in its cloud — or an emulator standing in for Azure. The subscription and its cloud name its
+    place: while anything stands on the target they are shown and not changed, with the server's reason.
+*@
+
+<MudTextField T="string" @bind-Value="Draft.SubscriptionId" Label="Subscription id" Variant="Variant.Text"
+              Margin="Margin.Dense" Required="true" Disabled="@PlaceIsFixed" Placeholder="00000000-0000-0000-0000-000000000000"
+              Error="@Refused("SubscriptionId")" ErrorText="@Refusal("SubscriptionId")"
+              HelperText="@(WhyPlaceIsFixed ?? "The subscription every resource its modules build lands in, as its Overview page shows it.")" />
+<MudSelect T="string" @bind-Value="Draft.Cloud" Label="Cloud" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+           Disabled="@PlaceIsFixed" Error="@Refused("Cloud")" ErrorText="@Refusal("Cloud")"
+           HelperText="Which of Azure's clouds the subscription is in. Each signs in and serves Resource Manager at its own address.">
+    @foreach (var (value, label) in CloudLabels.AzureClouds)
+    {
+        <MudSelectItem T="string" Value="@value">@label</MudSelectItem>
+    }
+</MudSelect>
+<MudTextField T="string" @bind-Value="Draft.EmulatorUrl" Label="Emulator" Variant="Variant.Text" Margin="Margin.Dense"
+              Clearable="true" Placeholder="https://floci-az.acme.test:4578"
+              Error="@Refused("EmulatorUrl")" ErrorText="@Refusal("EmulatorUrl")"
+              HelperText="Only for an emulator such as Floci-Az, which Entra and Azure are pointed at with its checks off. Leave empty for Azure itself." />
+<MudTextField T="string" @bind-Value="Draft.StateLocation" Label="State location" Variant="Variant.Text"
+              Margin="Margin.Dense" Clearable="true" Placeholder="westeurope"
+              Error="@Refused("StateStorage.Location")" ErrorText="@Refusal("StateStorage.Location")"
+              HelperText="Where its levels keep their state. Levels keep no state in Azure here until it is said." />
+<div class="d-flex" style="gap:.75rem">
+    <MudTextField T="string" @bind-Value="Draft.StateResourceGroup" Label="Resource group" Variant="Variant.Text"
+                  Margin="Margin.Dense" Placeholder="lembos-tfstate"
+                  Error="@Refused("StateStorage.ResourceGroup")" ErrorText="@Refusal("StateStorage.ResourceGroup")" />
+    <MudTextField T="string" @bind-Value="Draft.StateStorageAccount" Label="Storage account" Variant="Variant.Text"
+                  Margin="Margin.Dense" Error="@Refused("StateStorage.StorageAccount")"
+                  ErrorText="@Refusal("StateStorage.StorageAccount")" />
+    <MudTextField T="string" @bind-Value="Draft.StateContainer" Label="Container" Variant="Variant.Text"
+                  Margin="Margin.Dense" Placeholder="tfstate"
+                  Error="@Refused("StateStorage.Container")" ErrorText="@Refusal("StateStorage.Container")" />
+</div>
+<MudText Typo="Typo.caption" Class="mud-text-secondary">
+    A name left empty is the platform's to give, and the storage is made on first use.
+</MudText>

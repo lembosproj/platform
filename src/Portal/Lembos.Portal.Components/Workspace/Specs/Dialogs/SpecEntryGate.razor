@@ -1,0 +1,55 @@
+@*
+    What a release is asked on its way into one environment, as things stand now (ADR015): a freeze or a suspension
+    that holds every release, and each promotion-time policy that applies there with what it asks — in the server's
+    words, worked out by the gate's own evaluation, so nothing here decides what a policy asks. A release asks again
+    when it reaches the gate, so this says what holds now rather than promising what a release will meet.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (Gate.Frozen is { } frozen)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@frozen</MudAlert>
+        }
+        @if (Gate.Suspended is { } suspended)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@suspended</MudAlert>
+        }
+
+        @if (Gate.Policies.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2">Policies asked on the way in</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                Promotion-time policies that apply to this @Subject in @EnvironmentName.
+            </MudText>
+
+            @foreach (var policy in Policies)
+            {
+                <section class="gate-policy" aria-label="@policy.PolicyName">
+                    <div class="gate-policy-head">
+                        <EntityRef Id="@policy.PolicyId" Type="@EntityTypes.Policies" Name="@policy.PolicyName" />
+                        <span class="mud-text-secondary">@policy.VersionTag</span>
+                        @if (policy.Refuses)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">refuses</MudChip>
+                        }
+                    </div>
+                    <ul class="gate-policy-asks">
+                        @foreach (var ask in policy.Asks)
+                        {
+                            <li>@ask</li>
+                        }
+                    </ul>
+                </section>
+            }
+        }
+
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+            As things stand now. A release is asked again when it reaches this gate.
+        </MudText>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>

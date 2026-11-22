@@ -1,0 +1,17 @@
+@using Lembos.Portal.Components.Organization.Groups.Webhooks
+
+@*
+    A group's own endpoint, sent the events it picks, signed (ADR020).
+
+    Nothing but the signed test event goes there until its endpoint accepts that, so a mistyped URL is found now rather
+    than by a receiver that never hears anything. The signing key comes back this once, and is handed on through Issued
+    for the sheet after this one to show: this form closes on success like every other.
+*@
+
+<EntityFormDialog ConfirmLabel="Add and send a test event" SuccessMessage="Added. A test event is on its way to it."
+                  OnSubmit="@Submit"
+                  Description="Requests are signed with a key of its own, shown once it is added. Its endpoint is sent a test event first, and nothing else goes there until it accepts one.">
+    <ChildContent Context="errors">
+        <WebhookForm Draft="@_draft" Catalog="@Catalog" GroupId="@GroupId" GroupName="@GroupName" Errors="@errors" />
+    </ChildContent>
+</EntityFormDialog>

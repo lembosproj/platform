@@ -1,0 +1,109 @@
+@*
+    A map answered an entry at a time: its key, then how it is answered and the answer as the map's value type asks —
+    as an object's member is, with the key written rather than declared. An entry that is an object with declared
+    fields is answered a field at a time, as a list's object item is: each field its own value, read from a different
+    output where it must be — or the entry whole, from a secret or a dependency that publishes all of it.
+*@
+
+<div class="map-answers">
+    @foreach (var entry in Entries)
+    {
+        @if (MapEntry.HasMembers(ValueSchema))
+        {
+            <div class="map-entry-fields" @key="entry">
+                <div class="map-entry">
+                    <MudTextField T="string" Value="@entry.Key" ValueChanged="@KeyChanged(entry)" Variant="Variant.Text"
+                                  Margin="Margin.Dense" Immediate="true" Placeholder="key" Class="contract-code-field" aria-label="Key" />
+                    <MudRadioGroup T="string" Value="@ModeOf(entry)" ValueChanged="@ModeChanged(entry)" Class="map-entry-mode"
+                                   aria-label="@($"How {entry.Key} is answered")">
+                        <MudRadio T="string" Value="@Fields" Size="Size.Small" Color="Color.Primary">Fields</MudRadio>
+                        @* Read whole only where a dependency publishes something the entry could be. *@
+                        @if (Targets.Any(target => target.Offers(ValueSchema!.RawJson)) || entry.Answer.Mode == Answer.Dependency)
+                        {
+                            <MudRadio T="string" Value="@Answer.Dependency" Size="Size.Small" Color="Color.Primary">Dependency</MudRadio>
+                        }
+                        <MudRadio T="string" Value="@Answer.Secret" Size="Size.Small" Color="Color.Primary">Secret</MudRadio>
+                    </MudRadioGroup>
+                    @RemoveAct(entry)
+                </div>
+                @if (entry.ByMember)
+                {
+                    <ObjectAnswers Schema="@(ValueSchema!)" Answers="@entry.Members" Targets="@Targets" UnsetLabel="@null"
+                                   OnChange="@OnChange" />
+                }
+                else
+                {
+                    <AnswerField Answer="@entry.Answer" Schema="@ValueSchema" Targets="@Targets" Label="@entry.Key" OnChange="@OnChange"
+                                 ShowMode="false" />
+                }
+            </div>
+        }
+        else
+        {
+            <div class="map-entry" @key="entry">
+                <MudTextField T="string" Value="@entry.Key" ValueChanged="@KeyChanged(entry)" Variant="Variant.Text"
+                              Margin="Margin.Dense" Immediate="true" Placeholder="key" Class="contract-code-field" aria-label="Key" />
+                <AnswerField Answer="@entry.Answer" Schema="@ValueSchema" Targets="@Targets" Label="@entry.Key" OnChange="@OnChange"
+                             UnsetLabel="@(StandingOf?.Invoke(entry.Key) is { Source: not null } ? UnsetLabel : null)"
+                             Standing="@StandingOf?.Invoke(entry.Key)" />
+                @RemoveAct(entry)
+            </div>
+        }
+    }
+
+    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+               Class="align-self-start mt-1" OnClick="@AddEntry">
+        Add entry
+    </MudButton>
+</div>
+
+@code {
+    private const string Fields = "fields";
+
+    private Task AddEntry()
+    {
+        Entries.Add(MapEntry.New(ValueSchema));
+        return OnChange.InvokeAsync();
+    }
+
+    private RenderFragment RemoveAct(MapEntry entry) => __builder =>
+    {
+        if (CanRemove?.Invoke(entry) ?? true)
+        {
+            <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Color="Color.Error"
+                           aria-label="@($"Remove {entry.Key}")" OnClick="@RemoveEntry(entry)" />
+        }
+        else
+        {
+            <span style="width:1.75rem"></span>
+        }
+    };
+
+    private static string ModeOf(MapEntry entry) => entry.ByMember ? Fields : entry.Answer.Mode;
+
+    private EventCallback<string> ModeChanged(MapEntry entry) => EventCallback.Factory.Create<string>(this, mode =>
+    {
+        entry.Answer.Mode = mode == Fields ? Answer.Unset : mode;
+
+        if (mode == Answer.Dependency && entry.Answer.Target is null
+            && Targets.FirstOrDefault(target => target.Offers(ValueSchema!.RawJson)) is { } first)
+        {
+            entry.Answer.Target = first.Key;
+            entry.Answer.Output = first.OutputsFor(ValueSchema!.RawJson).FirstOrDefault();
+        }
+
+        return OnChange.InvokeAsync();
+    });
+
+    private EventCallback RemoveEntry(MapEntry entry) => EventCallback.Factory.Create(this, () =>
+    {
+        Entries.Remove(entry);
+        return OnChange.InvokeAsync();
+    });
+
+    private EventCallback<string?> KeyChanged(MapEntry entry) => EventCallback.Factory.Create<string?>(this, key =>
+    {
+        entry.Key = key?.Trim() ?? string.Empty;
+        return OnChange.InvokeAsync();
+    });
+}

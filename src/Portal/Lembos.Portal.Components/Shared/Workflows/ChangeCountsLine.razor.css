@@ -1,0 +1,25 @@
+.change-counts {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .375rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.change-count-add {
+    color: var(--mud-palette-success);
+}
+
+.change-count-change {
+    color: var(--mud-palette-warning);
+}
+
+.change-count-destroy {
+    color: var(--mud-palette-error);
+}
+
+.change-count-partial {
+    color: var(--mud-palette-text-secondary);
+}

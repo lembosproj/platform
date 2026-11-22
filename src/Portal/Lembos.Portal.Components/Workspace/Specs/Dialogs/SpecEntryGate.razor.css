@@ -1,0 +1,17 @@
+.gate-policy {
+    padding: .5rem 0;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.gate-policy-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.gate-policy-asks {
+    margin: .25rem 0 0;
+    padding-left: 1.25rem;
+    font-size: .875rem;
+}

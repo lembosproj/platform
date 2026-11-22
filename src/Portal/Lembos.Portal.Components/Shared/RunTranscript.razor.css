@@ -1,0 +1,95 @@
+/*
+    A run reads as a list of phases, the way a build does. The row is the unit: status, name, how long —
+    and the transcript underneath it only for the phase somebody is actually looking at, because four
+    open transcripts is four scroll positions and no sense of where the run got to.
+*/
+
+.run-phase {
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.run-phase:last-child {
+    border-bottom: none;
+}
+
+.run-phase-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .25rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.run-phase-head:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+/* The phase producing output right now, marked in the margin rather than by colouring the whole row —
+   a run has one of these at a time and it is what a reader's eye should land on. */
+.run-phase-live .run-phase-head {
+    box-shadow: inset 2px 0 0 0 var(--mud-palette-info);
+}
+
+.run-phase-name {
+    /* A phase name is short; what must not happen is it pushing the duration off the end of the row. */
+    overflow-wrap: anywhere;
+}
+
+.run-phase-body {
+    padding: 0 .25rem .75rem;
+}
+
+/* The two halves of a run, and the line between them is the decision. Everything above it is a question;
+   everything below it has already happened, and for a production run the two are days apart. */
+.run-stage + .run-stage {
+    margin-top: 1rem;
+    border-top: 2px solid var(--mud-palette-lines-default);
+}
+
+.run-stage-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .25rem 0;
+}
+
+/* One phase, picked from the steps sheet's list: its name as the heading, and the log under it at full height. */
+.run-focus {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.run-focus-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.run-focus-head ::deep .run-focus-name {
+    overflow-wrap: anywhere;
+}
+
+/* A bare log that fills takes the height its parent passes down, and never less than a screenful of lines. */
+.run-bare {
+    display: flex;
+    flex-direction: column;
+}
+
+.run-bare-fill {
+    flex: 1 1 0;
+    min-height: 18rem;
+}
+
+/* A log of one line, said as a note. */
+.run-note {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .375rem .625rem;
+    border-radius: 6px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}

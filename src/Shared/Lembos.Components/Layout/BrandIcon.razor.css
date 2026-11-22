@@ -1,0 +1,36 @@
+/* Inline, not a flex row: a label that wraps in a narrow column flows under the mark like the text it is, rather
+   than stacking into a column of its own beside it. */
+.brand-icon {
+    --brand-size: 1.375em;
+}
+
+.brand-lead {
+    white-space: nowrap;
+}
+
+.brand-icon-medium {
+    --brand-size: 1.75em;
+}
+
+.brand-icon-large {
+    --brand-size: 2.5em;
+}
+
+.brand-icon ::deep .brand-glyph {
+    display: inline-block;
+    width: var(--brand-size);
+    height: var(--brand-size);
+    /* The text's size, not MudIcon's own, so em is the surrounding line's for a fallback glyph too. */
+    font-size: inherit;
+    vertical-align: -.3em;
+}
+
+/* Every mark in the same square: a wide one fits its width there, so it reads at the size of the square marks beside
+   it and the labels in a column start at one edge. */
+.brand-icon img.brand-glyph {
+    object-fit: contain;
+}
+
+.brand-icon ::deep .brand-glyph-labelled {
+    margin-right: .375em;
+}

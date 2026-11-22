@@ -1,0 +1,23 @@
+/* The picked subjects as a row of chips above the field that adds another, so what is narrowed reads before how to add. */
+.webhook-subjects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    margin-top: .75rem;
+}
+
+/* The type beside the search it scopes, narrow enough that the name being searched for has the room. */
+.webhook-subject-add {
+    display: flex;
+    align-items: flex-end;
+    gap: .75rem;
+}
+
+.webhook-subject-add ::deep .webhook-subject-type {
+    flex: 0 0 8.5rem;
+}
+
+.webhook-subject-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}

@@ -1,0 +1,120 @@
+@*
+    A component's builds, newest first: what its pipeline registered, and so what a release of it can carry. The
+    commit and ref say which push a row came from — a team checking that its pipeline publishes looks for its own
+    commit at the top. Paged on the server, and the page is in the URL like every list tab's.
+*@
+@inherits LembosComponentBase
+
+@using Lembos.Portal.Components.Platform.Artifacts
+
+<ListPanel Title="Artifacts of this component" Count="@(_busy || _error is not null ? null : _total)">
+    <ChildContent>
+        <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
+                      IsEmpty="@(!_busy && _error is null && _items.Count == 0)"
+                      EmptyTitle="No artifacts yet"
+                      EmptyIcon="@LembosIcons.Artifact"
+                      EmptyDescription="Nothing has registered an artifact of this component. A pipeline registers one after each push; Platform → Artifacts records one by hand.">
+            <ChildContent>
+                <MudTable Items="@_items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Tag</MudTh>
+                        <MudTh>Digest</MudTh>
+                        <MudTh>Commit</MudTh>
+                        <MudTh>Published</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="artifact">
+                        <MudTd DataLabel="Build">
+                            <a class="row-link" href="@EntityTypes.Artifacts.HrefFor(artifact.Id)">@(artifact.Tag ?? ArtifactNames.ShortDigest(artifact.Digest))</a>
+                        </MudTd>
+                        <MudTd DataLabel="Digest">
+                            <MudTooltip Text="@artifact.Digest">
+                                <code>@ArtifactNames.ShortDigest(artifact.Digest)</code>
+                            </MudTooltip>
+                        </MudTd>
+                        <MudTd DataLabel="Commit">
+                            <MudTooltip Text="@artifact.Provenance.SourceCommit">
+                                <code>@ShortCommit(artifact.Provenance.SourceCommit)</code>
+                            </MudTooltip>
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@artifact.Provenance.SourceRef</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Published"><Timestamp Value="@artifact.PublishedAt" /></MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@artifact.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ListPanel>
+
+@code {
+    private const int PageSize = 25;
+    private const string PageParam = "page";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid ComponentId { get; set; }
+
+    private IReadOnlyList<IListComponentArtifacts_Artifacts_Items> _items = [];
+    private int _total;
+    private int _page = 1;
+    private bool _busy = true;
+    private string? _error;
+
+    /// <summary>
+    /// What the list on screen was asked for, so a navigation that changed none of it fetches nothing.
+    /// </summary>
+    private string? _loadedQuery;
+
+    private string Query => $"{ComponentId}|{_page}";
+
+    private int TotalPages => InMemoryPage.CountFor(_total, PageSize);
+
+    // Git's own short form; the full commit is in the tooltip and on the build's page.
+    private static string ShortCommit(string commit) => commit.Length > 12 ? commit[..12] : commit;
+
+    protected override void OnQueryParamsChanged(QueryParamState query) =>
+        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        if (_loadedQuery is not null && _loadedQuery != Query)
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedQuery != Query)
+            await LoadAsync();
+    }
+
+    private void OnPageChanged(int page) =>
+        SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    private async Task LoadAsync()
+    {
+        _busy = _items.Count == 0;
+        _error = null;
+        _loadedQuery = Query;
+
+        var result = await Orchestrator.ListComponentArtifacts.ExecuteAsync(
+            ComponentId, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+
+        if (result.IsErrorResult())
+        {
+            _error = result.Errors[0].Message;
+        }
+        else
+        {
+            _items = result.Data?.Artifacts?.Items ?? [];
+            _total = result.Data?.Artifacts?.TotalCount ?? _items.Count;
+        }
+
+        _busy = false;
+    }
+}

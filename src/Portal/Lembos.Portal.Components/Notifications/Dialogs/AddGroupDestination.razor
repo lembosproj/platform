@@ -1,0 +1,81 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    A group's address — an email address, a Slack or Teams channel — for the notifications its members get to go there
+    too, once, for the team. Connected first: a code is sent there, and nothing else goes there until somebody enters it,
+    so a team's notifications cannot be routed somewhere that does not answer, or into a channel whoever set it cannot
+    read. A Teams channel is given by its link, the one thing Teams lets anybody copy that names both the channel and its
+    team.
+*@
+
+<EntityFormDialog ConfirmLabel="Add and send a code" SuccessMessage="Added. A code is on its way there." OnSubmit="@Submit"
+                  Description="@_type.Description">
+    <ChildContent Context="errors">
+        @* The type's own field: an email address, a Slack channel's id, a Teams channel's link. *@
+        <DynamicComponent Type="@_type.Fields" Parameters="@FieldParameters(errors)" />
+
+        <MudText Typo="Typo.subtitle2" Class="mt-4">Topics</MudText>
+        @foreach (var topic in NotificationTopics.Options)
+        {
+            <MudCheckBox T="bool" Value="@_topics.Contains(topic.Value)" ValueChanged="@TopicChanged(topic.Value)"
+                         Label="@topic.Text" Size="Size.Small" Color="Color.Primary" Dense="true" />
+        }
+        @if (errors.Has(TopicsField))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@errors.First(TopicsField)</MudText>
+        }
+
+        <MudSwitch T="bool" @bind-Value="_includeSubgroups" Color="Color.Primary" Class="mt-3"
+                   Label="@($"Also what {GroupName}'s subgroups own")" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TopicsField = "Topics";
+
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+
+    [Parameter, EditorRequired] public string GroupName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// A <c>NotificationChannel</c> the installation offers: <c>Email</c>, <c>Slack</c> or <c>Teams</c>.
+    /// </summary>
+    [Parameter, EditorRequired] public string Channel { get; set; } = NotificationChannels.Email;
+
+    private GroupAddressTypeDescriptor _type = GroupAddressTypes.All[0];
+    private GroupAddressDraft _draft = GroupAddressTypes.All[0].NewDraft();
+    private bool _includeSubgroups = true;
+    private readonly HashSet<string> _topics = [.. NotificationTopics.Options.Select(topic => topic.Value)];
+
+    protected override void OnParametersSet()
+    {
+        if (GroupAddressTypes.Of(Channel) is var type && type != _type)
+            (_type, _draft) = (type, type.NewDraft());
+    }
+
+    private Dictionary<string, object> FieldParameters(IReadOnlyDictionary<string, string[]>? errors)
+    {
+        var parameters = new Dictionary<string, object> { ["Draft"] = _draft };
+
+        if (errors is not null)
+            parameters["Errors"] = errors;
+
+        return parameters;
+    }
+
+    private EventCallback<bool> TopicChanged(string topic) =>
+        EventCallback.Factory.Create<bool>(this, on => { if (on) _topics.Add(topic); else _topics.Remove(topic); });
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.AddGroupNotificationDestination.ExecuteAsync(new AddGroupNotificationDestinationInput
+        {
+            GroupId = GroupId,
+            Address = _draft.ToInput(),
+            Topics = [.. NotificationTopics.Options.Select(topic => topic.Value).Where(_topics.Contains)],
+            IncludeSubgroups = _includeSubgroups
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

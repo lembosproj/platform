@@ -1,0 +1,84 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing a person.
+
+    An autocomplete rather than a select, for the same reason the group picker is one: an organisation has
+    more people than a dropdown can hold, and the server already narrows by name and address.
+
+    Unscoped, unlike GroupPicker. That control is filtered to the principal's own groups because ownership
+    reach makes most of the others end in a refusal on save; adding somebody to a group has no equivalent
+    rule, so a filtered list here would hide candidates that would have been accepted.
+*@
+
+<MudAutocomplete T="UserOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.Name ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 HelperText="@HelperText" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@LembosIcons.User" Size="Size.Small" Color="Color.Secondary" />
+            <div>
+                <MudText Typo="Typo.body2">@option.Name</MudText>
+                @* The address, always — not only when the names collide. Two people called Alex Morgan are
+                   indistinguishable in a list that shows the name alone, and the reader has no way to know
+                   that is what they are looking at. *@
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@option.Email</MudText>
+            </div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">
+            Nobody active matches. Archived accounts are not offered.
+        </MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    /// <summary>How many to offer. Enough to choose from, few enough to read.</summary>
+    private const int Limit = 20;
+
+    [Parameter] public string Label { get; set; } = "Person";
+
+    [Parameter] public UserOption? Value { get; set; }
+
+    [Parameter] public EventCallback<UserOption?> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>
+    /// Ids already chosen, which the list leaves out.
+    /// </summary>
+    /// <remarks>
+    /// The list is filtered on the client, because the query has no "not in these" argument. The alternative is to
+    /// offer somebody who is already in the group, and that produces a refusal for a choice that the screen could see
+    /// was wrong.
+    /// </remarks>
+    [Parameter] public IReadOnlyCollection<Guid>? Exclude { get; set; }
+
+    private async Task<IEnumerable<UserOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.SearchUsers.ExecuteAsync(
+            string.IsNullOrWhiteSpace(term) ? null : term, Limit, cancellationToken);
+
+        // An empty list on failure rather than an exception: this runs on every keystroke, and a throw here
+        // becomes an unhandled error in the middle of a form the reader was halfway through filling in. The
+        // command itself will still refuse a missing or invalid choice, with a message.
+        if (result.IsErrorResult())
+            return [];
+
+        var excluded = Exclude ?? [];
+
+        return (result.Data?.Users?.Items ?? [])
+            .Where(user => !excluded.Contains(user.Id))
+            .Select(user => new UserOption(user.Id, user.Name, user.Email));
+    }
+}

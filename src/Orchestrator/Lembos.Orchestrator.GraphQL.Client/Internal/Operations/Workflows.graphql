@@ -1,0 +1,110 @@
+# ── What the worker reads and reports of a workflow's steps (ADR012) ──
+#
+# A step is started before its work and completed by the command that records what the work found, which names the
+# step. These end the steps that work does not reach, or could not do.
+
+# One attempt and where each of its steps stands: what a check or an inspect is routed from, and what an activity run
+# again reads to leave a step that already ended alone.
+query GetWorkflowAttempt($workflowId: UUID!, $attempt: Int!) {
+  workflowAttempt(workflowId: $workflowId, attempt: $attempt) {
+    id
+    subjectType
+    subjectId
+    # The level an inspect reads, held on it so the worker reads the version without reading its subject.
+    ... on InspectModuleWorkflow {
+      blueprintVersionId
+      level
+    }
+    ... on InspectChartWorkflow {
+      blueprintVersionId
+      level
+    }
+    attempts {
+      sequence
+      status
+    }
+    executions {
+      id
+      groupKey
+      steps {
+        stepKey
+        status
+        reason
+        # What a fetch found, which the steps after it are decided from when the fetch's activity is run again.
+        report {
+          ...FetchedArtifactFields
+        }
+      }
+    }
+  }
+}
+
+fragment FetchedArtifactFields on FetchArtifactReport {
+  availability
+  message
+  digest
+}
+
+mutation StartWorkflowStep($input: StartWorkflowStepInput!) {
+  startWorkflowStep(input: $input)
+}
+
+mutation FailWorkflowStep($input: FailWorkflowStepInput!) {
+  failWorkflowStep(input: $input)
+}
+
+mutation MarkWorkflowStepInactive($input: MarkWorkflowStepInactiveInput!) {
+  markWorkflowStepInactive(input: $input)
+}
+
+# ── Sweeps ──
+
+# The group executions with a step running that nothing has written since a time: what the liveness sweep asks Temporal
+# about.
+query GetQuietGroupExecutions($quietSince: DateTime!, $take: Int!) {
+  quietGroupExecutions(quietSince: $quietSince, take: $take) {
+    id
+    workflowId
+    attempt
+    groupKey
+    groupType
+    isStopping
+    concurrencyToken
+  }
+}
+
+mutation SettleQuietGroupExecution($input: SettleQuietGroupExecutionInput!) {
+  settleQuietGroupExecution(input: $input)
+}
+
+# The live placements a scheduled drift check is due at, never checked first: what the drift sweep starts a check at.
+query GetDriftChecksDue($take: Int!) {
+  driftChecksDue(take: $take) {
+    instanceId
+  }
+}
+
+# Starts the drift check the sweep found due at a placement; nothing where it is no longer due or other work holds it.
+mutation StartDueDriftCheck($input: StartDueDriftCheckInput!) {
+  startDueDriftCheck(input: $input)
+}
+
+# The drift checks retention removes now, oldest first: what the drift check retention sweep removes.
+query GetDriftChecksPastRetention($take: Int!) {
+  driftChecksPastRetention(take: $take)
+}
+
+mutation ForgetDriftChecks($input: ForgetDriftChecksInput!) {
+  forgetDriftChecks(input: $input)
+}
+
+query GetStepTranscriptsPastRetention($take: Int!) {
+  stepTranscriptsPastRetention(take: $take) {
+    groupExecutionId
+    stepKey
+  }
+}
+
+mutation RemoveStepTranscript($input: RemoveStepTranscriptInput!) {
+  removeStepTranscript(input: $input)
+}

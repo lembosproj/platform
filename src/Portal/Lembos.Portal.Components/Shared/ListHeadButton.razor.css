@@ -1,0 +1,4 @@
+/* Its name on one line: broken over two, the button stood taller than the head it sits in. */
+.list-head-button ::deep .mud-button-root {
+    white-space: nowrap;
+}

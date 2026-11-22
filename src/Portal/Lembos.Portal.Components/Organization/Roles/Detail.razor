@@ -1,0 +1,288 @@
+@page "/organization/roles/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetRole_Role>
+
+@* Aliased: the folder's namespace ends in Dialogs, and so does the dialog service inherited from
+   LembosPageBase — so an unqualified Dialogs.X binds to the service and fails to resolve. *@
+@using Forms = Lembos.Portal.Components.Organization.Roles.Dialogs
+
+@*
+    Organization slice. A role is its permission set, so that is the page — the overview says what the role
+    is and the permissions tab says what it actually does, grouped by scope because sixty strings in one
+    column is a list nobody reads to the end of.
+*@
+
+<PageTitle>@(EntityName ?? "Role") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such role"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to roles
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } role)
+        {
+            <PageHeader Title="@role.Name" Description="@role.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@role.Status" Outlined="true" />
+                    @if (role.IsBuiltIn)
+                    {
+                        @*
+                            No action menu at all, and a reason in its place.
+
+                            Every command on a role is refused for a built-in one — the permission set
+                            Administrator carries is what makes the seeded admin able to recover the system.
+                            An empty menu would read as a permission the reader lacks; a full one would offer
+                            six actions that each end in the same refusal.
+                        *@
+                        <MudTooltip Text="Built-in roles are the platform's own guarantees. Editing them is refused, whoever asks.">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                     Icon="@LembosIcons.BuiltInRole">
+                                Built-in — not editable
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        @if (role.AwaitsIdentitySync)
+                        {
+                            <NotYetInEffectChip Explanation="A change to what this role grants has not reached sign-in yet. Until it does, its holders' tokens carry the role as it was." />
+                        }
+                        <EntityActionMenu Items="@ActionsFor(role)" />
+                    }
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@role.Name" />
+                                    <Property Name="Status"><StatusChip Value="@role.Status" /></Property>
+                                    <Property Name="Origin"
+                                              Value="@(role.IsBuiltIn ? "Built-in" : "Custom")" />
+                                    <Property Name="Permissions"
+                                              Value="@role.PermissionCount.ToString()" />
+                                    @* Derived from what it grants, so it is stated here rather than chosen
+                                       anywhere: the way to make a role assignable to people is to take the
+                                       machine-only permissions out of it. *@
+                                    <Property Name="Held by"
+                                              Value="@(role.MachineOnly ? "Service accounts only" : "People and service accounts")" />
+                                    <AuditProperties CreatedAt="@role.Audit?.CreatedAt"
+                                                     CreatedBy="@role.Audit?.CreatedBy"
+                                                     ModifiedAt="@role.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@role.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Permissions", role.PermissionCount)" ToolTip="@Counts.Whole(role.PermissionCount)"
+                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                    <ListPanel Title="Permissions" Count="@role.PermissionCount" Padded="true">
+                        <Actions>
+                            @if (!role.IsBuiltIn)
+                            {
+                                <PermissionView Permission="@PermissionNames.OrganizationRolesManage">
+                                    <MudButton StartIcon="@LembosIcons.Ui.Edit" Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               OnClick="@(() => OpenDialogByKey(PermissionsDialog))">
+                                        Edit permissions
+                                    </MudButton>
+                                </PermissionView>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            @if (Scopes.Count == 0)
+                            {
+                                @* A role that grants nothing is assignable and useless, and the two states
+                                   are told apart here rather than by an empty list that reads as loading. *@
+                                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                                    This role grants nothing. Holding it is the same as holding no role at all.
+                                </MudAlert>
+                            }
+                            else
+                            {
+                                @foreach (var scope in Scopes)
+                                {
+                                    <div class="mb-4">
+                                        <MudText Typo="Typo.overline" Class="mud-text-secondary">
+                                            @scope.Key
+                                        </MudText>
+                                        <div class="d-flex flex-wrap mt-1" style="gap:.375rem">
+                                            @foreach (var permission in scope)
+                                            {
+                                                @if (Permission.IsInternalValue(permission))
+                                                {
+                                                    <MudTooltip Text="Only a service account may hold this. No person is given it, whatever their role.">
+                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                                 Icon="@LembosIcons.ServiceAccount" IconColor="Color.Warning">
+                                                            @permission
+                                                        </MudChip>
+                                                    </MudTooltip>
+                                                }
+                                                else
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                                                        @permission
+                                                    </MudChip>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@role.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string PermissionsDialog = "permissions";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Permissions, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Roles;
+
+    protected override string? EntityName => Entity?.Name;
+
+    /// <summary>
+    /// The permissions grouped by scope, in <c>scope:resource:action</c> order.
+    /// </summary>
+    /// <remarks>
+    /// The permissions are parsed from the string rather than fetched as structured data. The role carries them as
+    /// strings, and a second request only to learn how to split at a colon would gain nothing. Anything that does not
+    /// split is shown whole under its own heading rather than dropped. A permission the reader cannot see is worse than
+    /// one displayed oddly.
+    /// </remarks>
+    private IReadOnlyList<IGrouping<string, string>> Scopes =>
+    [
+        .. (Entity?.Permissions ?? [])
+        .GroupBy(
+            permission => permission.Split(':') is [{ Length: > 0 } scope, ..] ? scope : "other",
+            StringComparer.OrdinalIgnoreCase)
+        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+    ];
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.OrganizationRolesManage, () => WithEntity(Rename)),
+            [DescriptionDialog] = new(PermissionNames.OrganizationRolesManage, () => WithEntity(EditDescription)),
+            [PermissionsDialog] = new(PermissionNames.OrganizationRolesManage, () => WithEntity(EditPermissions)),
+            [ArchiveDialog] = new(PermissionNames.OrganizationRolesManage, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.OrganizationRolesManage, () => WithEntity(Restore))
+        };
+
+    /// <summary>
+    /// A built-in role takes no commands from this page.
+    /// </summary>
+    /// <remarks>
+    /// The action menu is not rendered for a built-in role, but the dialog keys are still addresses. Without this
+    /// check, a hand-typed <c>?dialog=rename</c> on a built-in role would open a form whose every outcome is a refusal.
+    /// </remarks>
+    protected override bool CanAct(IGetRole_Role role) => !role.IsBuiltIn;
+
+    /// <summary>
+    /// The commands a custom role offers, all behind the one permission its contracts declare.
+    /// </summary>
+    /// <remarks>
+    /// The menu offers archive or restore, never both with one of them refused. The aggregate is in one state or the
+    /// other, and a menu that lists both describes a thing that could be in neither.
+    /// </remarks>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetRole_Role role)
+    {
+        var archived = role.Status == RoleStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.OrganizationRolesManage, Opens(RenameDialog)),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.OrganizationRolesManage,
+                Opens(DescriptionDialog)),
+            new("Edit permissions", LembosIcons.Permission, PermissionNames.OrganizationRolesManage,
+                Opens(PermissionsDialog))
+        };
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.OrganizationRolesManage, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    protected override async Task<(string?, IGetRole_Role?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetRole.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Role);
+    }
+
+    private Task Rename(IGetRole_Role role) =>
+        ShowDialogAsync<Forms.RenameRole>($"Rename {role.Name}", new DialogParameters
+        {
+            { nameof(Forms.RenameRole.Id), role.Id },
+            { nameof(Forms.RenameRole.CurrentName), role.Name }
+        });
+
+    private Task EditDescription(IGetRole_Role role) =>
+        EditDescriptionAsync(role.Name, role.Description,
+            "What this role is for.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateRoleDescription.ExecuteAsync(
+                new UpdateRoleDescriptionInput
+                {
+                    Id = role.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(role.Id)
+                })));
+
+    private Task EditPermissions(IGetRole_Role role) =>
+        ShowDialogAsync<Forms.EditRolePermissions>($"What {role.Name} grants", new DialogParameters
+        {
+            { nameof(Forms.EditRolePermissions.Id), role.Id },
+            { nameof(Forms.EditRolePermissions.CurrentPermissions), role.Permissions }
+        }, MaxWidth.Medium);
+
+    private Task Archive(IGetRole_Role role) =>
+        ArchiveAsync(role.Name,
+            message: "The role stays on record and grants nothing while archived.",
+            consequence: "Anyone holding it loses these permissions until it is restored.",
+            success: "Role archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveRole
+                .ExecuteAsync(new ArchiveRoleInput { Id = role.Id })));
+
+    private Task Restore(IGetRole_Role role) =>
+        RestoreAsync(role.Name,
+            message: "The role grants its permissions again.",
+            consequence: "Everyone still holding it regains them immediately.",
+            success: "Role restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreRole
+                .ExecuteAsync(new RestoreRoleInput { Id = role.Id })));
+
+}

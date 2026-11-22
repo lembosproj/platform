@@ -1,0 +1,10 @@
+.builder-field {
+    min-width: 0;
+}
+
+/* Sits close over its field, as a form's label does, and says what the field sets without competing with its value. */
+::deep .builder-field-label {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+    margin-bottom: -.25rem;
+}

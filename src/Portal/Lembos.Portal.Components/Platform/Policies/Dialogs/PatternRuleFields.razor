@@ -1,0 +1,10 @@
+@inherits PolicyRuleFieldsBase<PatternRuleDraft>
+
+@* A pattern is typed even for a fact whose values are a closed set: it is held to what it can match, not to the set. *@
+
+<BuilderFields>
+    <BuilderField Label="Pattern" Wide="true">
+        <MudTextField T="string" @bind-Value="Draft.Pattern" Variant="Variant.Text" Margin="Margin.Dense"
+                      HelperText="* stands for any run of characters." aria-label="Pattern" />
+    </BuilderField>
+</BuilderFields>

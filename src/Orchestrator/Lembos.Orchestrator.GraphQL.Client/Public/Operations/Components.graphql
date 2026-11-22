@@ -1,0 +1,234 @@
+# What the Portal's catalog listing needs, and nothing else. The selection is the contract now: adding a
+# column to that table means adding a field here, and the build checks it against the schema.
+query ListComponents(
+  $search: String
+  $lifecycle: String
+  $status: String
+  $softwareSystemId: UUID
+  $blueprintId: UUID
+  $skip: Int
+  $take: Int
+  # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
+  $ownerIds: [UUID!]
+) {
+  components(
+    search: $search
+    lifecycle: $lifecycle
+    status: $status
+    softwareSystemId: $softwareSystemId
+    blueprintId: $blueprintId
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      lifecycle
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+      softwareSystem {
+        id
+        name
+      }
+    }
+  }
+}
+
+# The detail page. A separate operation rather than a bigger shared selection: the list renders four columns
+# and this renders the whole aggregate, and one document serving both would make the list fetch what only the
+# detail shows.
+query GetComponent($id: UUID!) {
+  component(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    lifecycle
+    status
+    metadata {
+      description
+      tags
+      links {
+        title
+        url
+        icon
+        type
+      }
+    }
+    owner {
+      id
+      name
+    }
+    softwareSystem {
+      id
+      name
+      qualifiedName
+      # The domain the system is in, the outermost box of the relations map.
+      businessDomain {
+        id
+        qualifiedName
+      }
+    }
+    blueprint {
+      id
+      qualifiedName
+      toolType
+      type
+      # Enough to name the version a spec version says it was written against, which the delivery
+      # query can only report as an id — a spec deliberately stores a reference, not a tag. A raw
+      # GUID on the page would be a fact nobody can read. Status and runnability so a new spec draft is offered them.
+      versions {
+        id
+        versionTag
+        status
+        isRunnable
+      }
+      # What a new spec draft is built against when it copies nothing.
+      latestRunnableVersion {
+        id
+      }
+    }
+    # A component may be part of another one. Shown because "why is this deployed when nobody deploys it"
+    # is usually answered by the parent.
+    parent {
+      id
+      qualifiedName
+    }
+    dependencies {
+      targetId
+      targetType
+      type
+      # All three, and the caller uses whichever answers. A dependency points at one kind, and each field
+      # states the permission its own kind needs — so a reader who may see resources but not APIs still gets
+      # the part they are entitled to rather than being refused the whole dependency.
+      targetComponent {
+        id
+        qualifiedName
+        lifecycle
+        status
+      }
+      targetApi {
+        id
+        qualifiedName
+        lifecycle
+        status
+      }
+      targetResource {
+        id
+        qualifiedName
+        status
+      }
+    }
+    # The other direction: what declares a dependency on this. Read from every dependent's own declaration, so
+    # the picture drawn from here has the edges the dependents drew — a component that could not say who used it
+    # was half a graph.
+    dependents {
+      sourceId
+      sourceType
+      sourceQualifiedName
+      sourceStatus
+      type
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# ── Commands ──
+#
+# One mutation per user action. A component's name, its metadata, its lifecycle, the system it belongs to,
+# the component it is part of, the blueprint it is built from and the group that owns it are seven
+# independent contracts — a single Save spanning them could not describe a partial failure.
+
+mutation CreateComponent($input: CreateComponentInput!) {
+  createComponent(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameComponent($input: RenameComponentInput!) {
+  renameComponent(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateComponentMetadata($input: UpdateComponentMetadataInput!) {
+  updateComponentMetadata(input: $input) {
+    id
+  }
+}
+
+# Lifecycle is not a label: governance policies match on it, so moving a component to production is the act
+# that brings a different set of guardrails to bear on everything that happens to it afterwards.
+mutation ChangeComponentLifecycle($input: ChangeComponentLifecycleInput!) {
+  changeComponentLifecycle(input: $input) {
+    id
+    lifecycle
+  }
+}
+
+mutation ChangeComponentSoftwareSystem($input: ChangeComponentSoftwareSystemInput!) {
+  changeComponentSoftwareSystem(input: $input) {
+    id
+  }
+}
+
+mutation ChangeComponentParent($input: ChangeComponentParentInput!) {
+  changeComponentParent(input: $input) {
+    id
+  }
+}
+
+# Changing what a component is built from. The most consequential of these: everything already provisioned
+# from the old blueprint stays as it is until the next deployment reconciles it.
+mutation ChangeComponentBlueprint($input: ChangeComponentBlueprintInput!) {
+  changeComponentBlueprint(input: $input) {
+    id
+  }
+}
+
+mutation ChangeComponentOwner($input: ChangeComponentOwnerInput!) {
+  changeComponentOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveComponent($input: ArchiveComponentInput!) {
+  archiveComponent(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreComponent($input: RestoreComponentInput!) {
+  restoreComponent(input: $input) {
+    id
+    status
+  }
+}
+
+# Replaces the whole dependency set. There is no add or remove — an edge is not an aggregate, so the only
+# thing a component can be told is what its edges are now.
+mutation ReplaceComponentDependencies($input: ReplaceComponentDependenciesInput!) {
+  replaceComponentDependencies(input: $input) {
+    id
+  }
+}

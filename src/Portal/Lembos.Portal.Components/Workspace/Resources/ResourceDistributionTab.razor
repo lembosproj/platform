@@ -1,0 +1,232 @@
+@inherits LembosComponentBase
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Where this resource stands: a row per slot it holds — what it follows, and whether what was built agrees. The
+    component's Distribution tab, for a resource (ADR005).
+
+    Nothing here acts on a placement. Where it stands is its spec's to say, and a placement is made, provisioned
+    again and ended by the release that walks the spec's path, on the Activity tab — a second way in, from this tab,
+    was work no release asked for.
+*@
+<ListPanel Title="Instances" Count="@(Busy || Error is not null ? null : Total)">
+    <Note>
+        <CardNote Title="Instances"
+                  Summary="one per slot, with what it follows">
+            <MudText Typo="Typo.body2">
+                An instance is the record of the resource in one slot of one
+                environment: the spec version it is asked to follow, and what
+                Lembos last applied there. It is out of date when the two differ;
+                it has drifted when what stands was changed outside Lembos, as a
+                drift check finds it.
+            </MudText>
+        </CardNote>
+    </Note>
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@(Error ?? _fetchError)"
+                      IsEmpty="@(!Busy && Error is null && Total == 0)"
+                      EmptyTitle="Not placed anywhere"
+                      EmptyIcon="@LembosIcons.WorkloadInstance"
+                      EmptyDescription="Where this stands is its spec's to say. A release of the version in force places it and provisions it there.">
+            @* A placement in a draining slot is its owner's to move; one past its deadline is said apart. *@
+            <DrainAlerts Placements="@Draining" />
+
+            @if (Delivery is { LeavingPlacements.Count: > 0 } leavingFrom)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@LembosIcons.Ui.Drain">
+                    <MudText Typo="Typo.body2">
+                        <strong>Leaving.</strong>
+                        @(leavingFrom.LeavingPlacements.Count == 1 ? "One placement is" : $"{leavingFrom.LeavingPlacements.Count} placements are") no
+                        longer named by the version in force: @Where(leavingFrom.LeavingPlacements). Its next release takes
+                        @(leavingFrom.LeavingPlacements.Count == 1 ? "it" : "them") away, as the version's page says.
+                    </MudText>
+                </MudAlert>
+            }
+
+            @* A row per slot, each opening the workload instance it names, led by its state — the component's
+               Distribution tab, row for row. *@
+            <MudTable Items="@Rows" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Slot</MudTh>
+                    <MudTh>Environment</MudTh>
+                    <MudTh>Pinned</MudTh>
+                    <MudTh>Observed</MudTh>
+                    <MudTh>Lifecycle</MudTh>
+                </HeaderContent>
+                <RowTemplate Context="instance">
+                    <MudTd DataLabel="Slot">
+                        <div class="d-flex align-center" style="gap:.75rem">
+                            <ToneIcon Icon="@LembosIcons.WorkloadInstance" Color="@StateColor(instance)" Size="Size.Small" />
+                            <a class="row-link" href="@EntityTypes.WorkloadInstances.HrefFor(instance.Id)">@instance.SlotName</a>
+                        </div>
+                        @if (instance.IsOverdue)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-error-text">
+                                overdue
+                                @if (instance.SlotDrainingUntil is { } due)
+                                {
+                                    <text>· was due </text><Timestamp Value="@due" />
+                                }
+                            </MudText>
+                        }
+                        else if (instance.MustLeave)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-warning-text">
+                                must leave
+                                @if (instance.SlotDrainingUntil is { } deadline)
+                                {
+                                    <text>by </text><Timestamp Value="@deadline" />
+                                }
+                            </MudText>
+                        }
+                        @if (!instance.MustLeave && Delivery!.Leaving(instance) is { } leaving)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-warning-text">
+                                @(leaving.Action == "Kept" ? "no longer named · kept" : "no longer named · leaves with the next release")
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Environment">
+                        @if (instance.Environment is { } environment)
+                        {
+                            <MudLink Href="@EntityTypes.Environments.HrefFor(environment.Id)" Typo="Typo.body2">
+                                @environment.QualifiedName
+                            </MudLink>
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@environment.Stage</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Restricted</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Pinned">
+                        @* The spec version a placement follows, which names the blueprint version too. *@
+                        <MudText Typo="Typo.body2">@Delivery!.From(instance)</MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Observed">
+                        @* Never collapse unbuilt into "no drift". *@
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StateColor(instance)">
+                            @(instance.HasDrifted ? "drifted"
+                              : instance.IsOutOfDate ? "out of date"
+                              : instance.AwaitingFirstObservation ? "not built yet"
+                              : "no drift")
+                        </MudChip>
+                        @if (instance.ObservedAt is { } observed)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                <Timestamp Value="@observed" />
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
+                </RowTemplate>
+            </MudTable>
+
+            <Pager Count="@InMemoryPage.CountFor(Total, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
+        </RequestState>
+    </ChildContent>
+</ListPanel>
+
+@code {
+    [Parameter] public ResourceDeliveryContext? Delivery { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter, EditorRequired] public Guid ResourceId { get; set; }
+
+
+
+    protected override Task OnParametersSetAsync() => FetchAsync();
+
+    private IReadOnlyList<IResourcePlacement> Instances => Delivery?.Instances ?? [];
+
+    /// <summary>
+    /// The placements whose slot is draining. They are read from the first fifty placements, which nearly always
+    /// hold every placement.
+    /// </summary>
+    private IReadOnlyList<DrainingPlacement> Draining =>
+    [
+        .. Instances
+            .Where(instance => instance.MustLeave)
+            .Select(instance => new DrainingPlacement(
+                instance.Id, Where([instance]), instance.SlotDrainingUntil, instance.IsOverdue))
+    ];
+
+    private static string Where(IEnumerable<IResourcePlacement> placements) =>
+        string.Join(", ", placements.Select(instance => $"{instance.Environment?.QualifiedName ?? "an environment"} · {instance.SlotName}"));
+
+    // ── Paging ──
+    //
+    // As the component's: the delivery read holds the first fifty, which is nearly always every placement, and the
+    // tab pages what it has; past that it reads each page from the server.
+
+    private const int PageSize = 25;
+    private const string PageParam = "page";
+
+    private int _page = 1;
+    private IReadOnlyList<IResourcePlacement>? _fetched;
+    private string? _fetchError;
+    private (IReadOnlyList<IResourcePlacement> Held, int Page)? _fetchedFor;
+
+    /// <summary>Every placement, as the server counts them.</summary>
+    private int Total => Delivery?.PlacedCount ?? 0;
+
+    private bool HoldsAll => Instances.Count >= Total;
+
+    /// <summary>The page on screen, grouped by environment, as the component's rows are.</summary>
+    private IEnumerable<IResourcePlacement> Rows =>
+        HoldsAll
+            ? InMemoryPage.Of([.. ByEnvironment(Instances)], _page, PageSize)
+            : ByEnvironment(_fetched ?? []);
+
+    private static IEnumerable<IResourcePlacement> ByEnvironment(IEnumerable<IResourcePlacement> placements) =>
+        placements
+            .OrderBy(instance => instance.Environment?.QualifiedName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(instance => instance.SlotName, StringComparer.OrdinalIgnoreCase);
+
+    protected override void OnQueryParamsChanged(QueryParamState query) =>
+        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        if (!query.WasChanged(PageParam))
+            return;
+
+        await FetchAsync();
+        StateHasChanged();
+    }
+
+    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    private async Task FetchAsync()
+    {
+        if (Delivery is null || HoldsAll)
+        {
+            _fetched = null;
+            _fetchError = null;
+            return;
+        }
+
+        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _page)
+            return;
+
+        _fetchedFor = (Instances, _page);
+
+        var result = await Orchestrator.ListResourcePlacements.ExecuteAsync(
+            ResourceId, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+
+        _fetchError = result.IsErrorResult() ? result.Errors[0].Message : null;
+        _fetched = result.Data?.Placements?.Items ?? [];
+    }
+
+    /// <remarks>
+    /// Drift is a warning, never an error, because nothing failed (ADR017). Out of date is information, as not built
+    /// yet is. A deploy would change it.
+    /// </remarks>
+    private static Color StateColor(IResourcePlacement instance) =>
+        instance.HasDrifted ? Color.Warning
+        : instance.IsOutOfDate || instance.AwaitingFirstObservation ? Color.Info
+        : Color.Success;
+}

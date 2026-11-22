@@ -1,0 +1,114 @@
+# The Organization's Roles slice.
+#
+# A role is a named permission set, editable at runtime — which is why the Portal never keys a UI decision
+# on a role name. What a role grants is data, and a screen that assumed "Administrator" meant something
+# would be wrong the moment somebody re-scoped it.
+
+query ListRoles($search: String, $status: String, $isBuiltIn: Boolean, $skip: Int, $take: Int) {
+  roles(search: $search, status: $status, isBuiltIn: $isBuiltIn, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      name
+      description
+      status
+      isBuiltIn
+      permissionCount
+      machineOnly
+    }
+  }
+}
+
+query GetRole($id: UUID!) {
+  role(id: $id) {
+    id
+    name
+    description
+    status
+    isBuiltIn
+    permissions
+    permissionCount
+    machineOnly
+    awaitsIdentitySync
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# Every permission the platform defines — the vocabulary a role may draw on.
+#
+# Comes from the closed set in code rather than from a table, so this is the whole truth about what can be
+# granted: an editor built from it cannot offer a permission nothing checks, which is the way a role comes
+# to look configured and grant nothing.
+query ListPermissions {
+  permissions {
+    value
+    scope
+    resource
+    action
+  }
+}
+
+# ── Commands ──
+#
+# Every one of these is refused for a built-in role, at the application layer rather than in the aggregate —
+# the permission set Administrator carries is what makes the seeded admin able to recover the system. The
+# Portal offers no actions at all on a built-in role rather than offering them and collecting the refusal.
+
+mutation CreateRole($input: CreateRoleInput!) {
+  createRole(input: $input) {
+    id
+    name
+  }
+}
+
+mutation UpdateRoleName($input: UpdateRoleNameInput!) {
+  updateRoleName(input: $input) {
+    id
+    name
+  }
+}
+
+mutation UpdateRoleDescription($input: UpdateRoleDescriptionInput!) {
+  updateRoleDescription(input: $input) {
+    id
+  }
+}
+
+# Replace rather than add-and-remove. The editor holds the whole set, so sending it whole is one command
+# with one outcome — where a diff applied as N grants and M revokes is a sequence that can stop halfway and
+# leave a role granting something nobody chose.
+mutation ReplaceRolePermissions($input: ReplaceRolePermissionsInput!) {
+  replaceRolePermissions(input: $input) {
+    id
+    permissionCount
+  }
+}
+
+mutation ArchiveRole($input: ArchiveRoleInput!) {
+  archiveRole(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreRole($input: RestoreRoleInput!) {
+  restoreRole(input: $input) {
+    id
+    status
+  }
+}
+
+# The role as Identity needs to hold it: what it is called and what it grants.
+#
+# Separate from GetRole above, which carries the audit slot and description a screen shows. A sync that
+# asked for those would break the moment either changed shape, for fields it never reads.

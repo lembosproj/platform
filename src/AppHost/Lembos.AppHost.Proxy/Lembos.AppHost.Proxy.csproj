@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>Lembos.AppHost.Proxy</RootNamespace>
+        <UserSecretsId>lembos-apphost-proxy</UserSecretsId>
+    </PropertyGroup>
+
+    <!--
+    The gateway holds no routing table of its own. Everything under ReverseProxy: arrives from the app host,
+    which derives it from the platform contract — so "which hostname reaches which service" has one answer,
+    in the contract, rather than one here and one there that drift.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Yarp.ReverseProxy" />
+        <!--
+        Resolves a cluster destination of "http://identity" through the same service discovery every other
+        Lembos service uses, rather than a host and port written down at configuration time. That is the whole
+        reason the gateway can front services whose ports the host allocates afresh on every run.
+        -->
+        <PackageReference Include="Microsoft.Extensions.ServiceDiscovery.Yarp" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+    </ItemGroup>
+
+</Project>

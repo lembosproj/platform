@@ -1,0 +1,7 @@
+@inherits GroupAddressFieldsBase<EmailAddressDraft>
+
+@* An email address the group's notifications are sent to. *@
+
+<MudTextField T="string" @bind-Value="Draft.Email" Label="Email address" Variant="Variant.Text" Margin="Margin.Dense"
+              InputType="InputType.Email" Required="true" AutoFocus="true"
+              Error="@Refused("Email")" ErrorText="@Refusal("Email")" />

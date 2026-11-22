@@ -1,0 +1,224 @@
+﻿@page "/account/login"
+
+@using System.ComponentModel.DataAnnotations
+@using Lembos.Core.Organization
+@using Lembos.Identity.Server.Configuration
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Options
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IWorkflowTriggerWriter Triggers
+@inject UserManagementConfig UserManagement
+@inject IOptions<IdentityServerConfig> Configuration
+@inject ILogger<Login> Logger
+@inject IdentityRedirectManager RedirectManager
+
+@*
+    Signing in.
+
+    Local credentials are offered only where they can exist. When a directory owns who exists, the accounts it
+    provisions hold no password and no passkey — DirectorySourcedUserManager refuses both, because a local
+    credential would keep working after the directory removed the person — so a password form in that mode
+    invites everybody to type something that cannot be right, and reads as a broken sign-in rather than as the
+    wrong way in.
+
+    The escape hatch is deliberate and narrow. The bootstrap administrator is seeded locally so a fresh
+    installation can be configured before any directory is connected, and they keep their password afterwards;
+    without "?local=true" a misconfigured directory would leave the one account able to fix it with no way to
+    sign in.
+*@
+
+<AccountPage Title="Log In" Heading="Log in to Lembos">
+
+<StatusMessage Message="@_errorMessage"/>
+
+@if (LocalSignInOffered)
+{
+    <EditForm EditContext="_editContext" method="post" OnSubmit="@LoginUser" FormName="login">
+        <DataAnnotationsValidator/>
+
+        <MudStaticTextField For="() => Input.Email" @bind-Value="Input.Email"
+                            Label="Email address" Variant="Variant.Text" Margin="Margin.Dense"
+                            InputType="InputType.Email"
+                            Class="mt-4" UserAttributes="@(new Dictionary<string, object?>
+                                                             { { "autocomplete", "email webauthn" }, { "aria-required", "true" } })"
+                            FullWidth="true"/>
+
+        <MudStaticTextField For="() => Input.Password" @bind-Value="Input.Password"
+                            Label="Password" Variant="Variant.Text" Margin="Margin.Dense"
+                            InputType="InputType.Password"
+                            Class="my-4" UserAttributes="@(new Dictionary<string, object?>
+                                                             { { "autocomplete", "current-password" }, { "aria-required", "true" } })"
+                            FullWidth="true"/>
+
+        <div Class="d-flex justify-space-between align-center">
+            <MudStaticCheckBox For="@(() => Input.RememberMe)" @bind-Value="Input.RememberMe" Class="ml-n3"
+                               Label="Remember me"/>
+
+            <MudText>
+                <MudLink Href="/account/forgot-password" Typo="Typo.button">
+                    Forgot password?
+                </MudLink>
+            </MudText>
+        </div>
+
+        <MudStaticButton Class="mt-4" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                         FormAction="FormAction.Submit" FullWidth="true">
+            Log in
+        </MudStaticButton>
+
+        <PasskeySubmit Operation="PasskeyOperation.Request" Name="Input.Passkey" EmailName="Input.Email">
+            <span class="mud-button-label">Log in with a passkey</span>
+        </PasskeySubmit>
+    </EditForm>
+}
+else
+{
+    @* Said rather than left to be inferred from a page with one button on it: somebody who expected to type a
+       password should learn why they cannot, in a sentence, before they go looking for the form. *@
+    <MudText Align="Align.Center" Class="mb-2">
+        Accounts here are managed by your organisation's directory. Continue with the provider below.
+    </MudText>
+}
+
+<ExternalLoginPicker/>
+
+</AccountPage>
+
+@code {
+    private string? _errorMessage;
+    private EditContext _editContext = null!;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromForm] private InputModel Input { get; set; } = null!;
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    /// <summary>Asks for the local form in a directory-sourced installation.</summary>
+    /// <remarks>
+    /// Not a security boundary and not treated as one: the form it reveals is the same form, and the sign-in
+    /// behind it is guarded per account by the manager rather than by this page. It exists so the locally
+    /// seeded administrator is not locked out of an installation whose directory is misconfigured.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "local")] private bool? Local { get; set; }
+
+    /// <summary>Whether a password or passkey is worth offering at all.</summary>
+    private bool LocalSignInOffered => !UserManagement.IsDirectorySourced || Local is true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new InputModel();
+
+        _editContext = new EditContext(Input);
+
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            // Clear the existing external cookie to ensure a clean login process
+            await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        }
+    }
+
+    private async Task LoginUser()
+    {
+        // Checked on the way in, not only when rendering. A form that is not drawn can still be posted to, and
+        // a rule that lives in markup is a rule that applies to whoever did not skip the page.
+        if (!LocalSignInOffered)
+        {
+            Logger.LogWarning("Refused a local sign-in attempt: this installation's accounts are directory-sourced.");
+
+            _errorMessage = "Error: Accounts here are managed by your organisation's directory. "
+                + "Use the provider on the sign-in page.";
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(Input.Passkey?.Error))
+        {
+            _errorMessage = Input.Passkey.Error switch
+            {
+                "ErrorPasskeyMissing" => "Error: No passkey was provided by the authenticator.",
+                "ErrorPasskeyFeaturesMissing" => "Error: Some passkey features are missing. Please update your browser.",
+                _ => $"Error: {Input.Passkey.Error}"
+            };
+            return;
+        }
+
+        SignInResult result;
+        if (!string.IsNullOrEmpty(Input.Passkey?.CredentialJson))
+        {
+            // Never asked for a code, and the administrator rule does not reach it: a passkey is two factors
+            // on its own — the device that holds the key, and the device's own check of the person, by
+            // fingerprint, face or PIN, before it will sign. Identity's passkey options require that check
+            // (UserVerificationRequirement defaults to "required" and the assertion is refused without it),
+            // and the framework signs a passkey in with the second factor bypassed for that reason.
+            result = await SignInManager.PasskeySignInAsync(Input.Passkey.CredentialJson);
+        }
+        else
+        {
+            // If doing a password sign-in, validate the form.
+            if (!_editContext.Validate())
+            {
+                return;
+            }
+
+            // Count failures towards lockout: this form is the cheapest place to guess a password from.
+            result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe,
+                lockoutOnFailure: true);
+        }
+
+        if (result.Succeeded)
+        {
+            var user = await UserManager.FindByEmailAsync(Input.Email);
+            if (await SignInCompletion.CompleteAsync(HttpContext, UserManager, Triggers, user, Logger) is { } refused)
+            {
+                _errorMessage = refused;
+                return;
+            }
+
+            Logger.LogInformation("User logged in.");
+            RedirectManager.RedirectTo(ReturnUrl);
+        }
+        else if (result.RequiresTwoFactor)
+        {
+            // The password was right and nobody is signed in yet: the framework holds the account in its
+            // two-factor cookie until a code — or, for an administrator without an authenticator, enrolment —
+            // finishes the sign-in. Only a password reaches here; a passkey never asks.
+            await ContinueToSecondFactorAsync();
+        }
+        else if (result.IsLockedOut)
+        {
+            Logger.LogWarning("User account locked out.");
+            RedirectManager.RedirectTo("account/lockout");
+        }
+        else
+        {
+            _errorMessage = "Error: Invalid login attempt.";
+        }
+    }
+
+    private async Task ContinueToSecondFactorAsync()
+    {
+        if (await UserManager.FindByEmailAsync(Input.Email) is not { } user)
+            return;
+
+        _errorMessage = await SignInCompletion.ContinueToSecondFactorAsync(HttpContext, UserManager, user,
+            RedirectManager, Configuration.Value, Logger, ReturnUrl, Input.RememberMe);
+    }
+
+    private sealed class InputModel
+    {
+        [Required] [EmailAddress] public string Email { get; set; } = "";
+
+        [Required]
+        [DataType(DataType.Password)]
+        [StringLength(100, MinimumLength = 6,
+            ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.")]
+        public string Password { get; set; } = "";
+
+        public bool RememberMe { get; set; }
+
+        public PasskeyModel? Passkey { get; set; }
+    }
+
+}

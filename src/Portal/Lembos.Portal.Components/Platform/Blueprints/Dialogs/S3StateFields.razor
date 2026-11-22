@@ -1,0 +1,29 @@
+@*
+    State in S3: the key of the AWS account that keeps it, where in the bucket, and how it is locked. The bucket is the
+    account's own — named on its target, or made there — since bucket names are global and a blueprint runs in many
+    accounts.
+*@
+
+<StateKeyField @bind-Value="Draft.S3Key" Reached="@Reached" TargetTypes="@AwsAccounts" Placeholder="aws"
+               HelperText="The key of the AWS account whose bucket keeps it. Each environment answers it with an account of its own." />
+
+<MudTextField @bind-Value="Draft.Prefix" Label="Prefix" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+              Class="contract-code-field" Placeholder="platform"
+              HelperText="Where in the bucket this level's state sits. Empty keeps it at the bucket's root." />
+
+<MudSwitch T="bool" @bind-Value="Draft.Lockfile" Color="Color.Primary" Label="Lock with a lockfile" />
+
+@if (!Draft.Lockfile)
+{
+    <MudTextField @bind-Value="Draft.LockTable" Label="Lock table" Variant="Variant.Text" Margin="Margin.Dense"
+                  Immediate="true" Class="contract-code-field" Placeholder="lembos-tfstate-locks"
+                  HelperText="The DynamoDB table it is locked in, made on first use. Empty takes the platform's." />
+}
+
+@code {
+    private static readonly ExecutionTargetType[] AwsAccounts = [ExecutionTargetType.AwsAccount];
+
+    [Parameter, EditorRequired] public TerraformStateDraft Draft { get; set; } = null!;
+
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+}

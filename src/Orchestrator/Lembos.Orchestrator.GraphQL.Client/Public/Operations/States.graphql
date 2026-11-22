@@ -1,0 +1,60 @@
+# The state the platform keeps: what says which version a group wrote, and which work holds it — never its content,
+# which only a group's tool reads.
+
+query GetStateFile($address: String!) {
+  stateFile(address: $address) {
+    ...StateFileFields
+  }
+}
+
+# Every state kept for what is built in one slot: its slot's level and the workloads placed there.
+query GetSlotStateFiles($environmentId: UUID!, $slotName: String!) {
+  slotStateFiles(environmentId: $environmentId, slotName: $slotName) {
+    ...StateFileFields
+  }
+}
+
+# The state kept for an environment's foundation, which every slot shares.
+query GetFoundationStateFile($environmentId: UUID!) {
+  foundationStateFile(environmentId: $environmentId) {
+    ...StateFileFields
+  }
+}
+
+# Releases a lock a run left behind, whatever holds it. Audited.
+mutation ForceUnlockState($input: ForceUnlockStateInput!) {
+  forceUnlockState(input: $input) {
+    ...StateFileFields
+  }
+}
+
+fragment StateFileFields on StateFile {
+  id
+  address
+  lastWrittenAt
+  # What it is the state of, worked out by the server from its address: a level, or a workload named.
+  keeps {
+    level
+    slotName
+    subjectName
+  }
+  lock {
+    id
+    holderId
+    lockedAt
+    who
+    operation
+    # The work holding it, named and opened rather than shown as an id; null where that work is gone.
+    holder {
+      ...GroupExecutionSummaryFields
+    }
+  }
+  versions {
+    serial
+    lineage
+    bytes
+    digest
+    writtenById
+    writtenAt
+  }
+}

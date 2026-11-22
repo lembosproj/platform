@@ -1,0 +1,113 @@
+@inherits SpecDraftSheet
+
+@*
+    A layer added to a draft's inputs: an environment it runs in, or one slot there. Saved as it is added — saying
+    nothing yet, so it reads the layers above until a value is set in it — and kept until it is removed. Opened from a
+    place on the version's path, it starts on that place's layer.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else if (Addable.Count == 0)
+        {
+            <InlineEmpty Text="Every environment it runs in, and every slot there, already has a layer." />
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+            }
+
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+                What an environment reads instead of every environment's values — or one slot there, over its environment's.
+            </MudText>
+
+            <MudSelect T="Guid?" Value="@_environmentId" ValueChanged="@EnvironmentChanged" Label="Environment" Variant="Variant.Text" Margin="Margin.Dense"
+                       Dense="true" Required="true">
+                @foreach (var environmentId in Addable.Select(layer => layer.EnvironmentId!.Value).Distinct())
+                {
+                    <MudSelectItem T="Guid?" Value="@environmentId">@(EnvironmentName(environmentId) ?? "One environment")</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_environmentId is { } chosen)
+            {
+                <MudSelect T="string" @bind-Value="_slot" Label="For" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Class="mt-3"
+                           HelperText="The whole environment, or one slot of it.">
+                    @foreach (var layer in Addable.Where(layer => layer.EnvironmentId == chosen))
+                    {
+                        <MudSelectItem T="string" Value="@(layer.SlotName ?? WholeEnvironment)">
+                            @(layer.SlotName ?? "Every slot")
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || Chosen is null)" OnClick="@SaveLayer">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private const string WholeEnvironment = "";
+
+    private Guid? _environmentId;
+    private string? _slot;
+
+    protected override void OnFirstRead(ISpecVersionFields version)
+    {
+        if (LayerKey is { Length: > 0 } key && SpecLayer.Parse(key) is var asked && Addable.Contains(asked))
+            (_environmentId, _slot) = (asked.EnvironmentId, asked.SlotName ?? WholeEnvironment);
+    }
+
+    /// <summary>Every layer the version could have and does not yet.</summary>
+    private IReadOnlyList<SpecLayer> Addable =>
+        Version is { } version ? [.. SpecLayer.Possible(version).Except(SpecLayer.Of(version))] : [];
+
+    /// <summary>
+    /// A new environment starts on its widest layer that is still free: the whole environment, which is what most
+    /// overrides are. So the common case is one pick and Save.
+    /// </summary>
+    private void EnvironmentChanged(Guid? id)
+    {
+        _environmentId = id;
+        _slot = Addable.Where(layer => layer.EnvironmentId == id)
+            .Select(layer => layer.SlotName ?? WholeEnvironment)
+            .OrderBy(slot => slot.Length > 0)
+            .FirstOrDefault();
+    }
+
+    private SpecLayer? Chosen =>
+        _environmentId is { } id && _slot is not null
+            ? Addable.FirstOrDefault(layer => layer.EnvironmentId == id && (layer.SlotName ?? WholeEnvironment) == _slot)
+            : null;
+
+    private async Task SaveLayer()
+    {
+        var layer = Chosen!;
+
+        var input = layer.With(SpecId, Version!);
+        input.ExpectedConcurrencyToken = SpecVersion;
+
+        if (await Act(async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(input))))
+        {
+            // The layer saved goes back to the tab, which opens it.
+            Dialog.Close(DialogResult.Ok(layer.Key));
+        }
+    }
+}

@@ -1,0 +1,111 @@
+@*
+    What the last connection check found, and the way to ask again.
+
+    Shared by everything the platform checks — an execution target, a blueprint version's artifact — because
+    the reading is the same for all of them and getting it wrong is the same lie: an answer shown without when
+    it was taken, or a stale answer shown while a new check is running. So the time is always beside the
+    answer, and while a check is outstanding the line says so instead of repeating the old one as if it were
+    current.
+*@
+
+<div class="d-flex flex-column gap-1">
+    @if (Pending)
+    {
+        <div class="d-flex align-center gap-2" role="status">
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+            <MudText Typo="Typo.body2">Checking…</MudText>
+        </div>
+        @if (CheckedAt is not null)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Last found @Status <Timestamp Value="@CheckedAt.Value" />
+            </MudText>
+        }
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Color="@Tone">@Status</MudText>
+        @if (CheckedAt is { } checkedAt)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Checked <Timestamp Value="@checkedAt" />
+            </MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Never checked</MudText>
+        }
+    }
+
+    @if (!Pending && Message is { Length: > 0 } message)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary" Style="white-space: pre-wrap;">@message</MudText>
+    }
+
+    @if (Request is not null && DisabledReason is null)
+    {
+        <PermissionView Permission="@Permission">
+            <div>
+                @* Offered while a check is outstanding too: a check whose worker died never answers, and asking
+                   again is the only way out of "checking" that does not need somebody with a database. *@
+                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                           StartIcon="@LembosIcons.Ui.Refresh" Disabled="@_asking"
+                           OnClick="@Ask" Class="px-0">
+                    @(Pending ? "Check again" : "Check now")
+                </MudButton>
+            </div>
+        </PermissionView>
+    }
+
+    @if (_refusal is { } refusal)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error">@refusal</MudText>
+    }
+</div>
+
+@code {
+    /// <summary>The last answer, in the words of the subject's vocabulary.</summary>
+    [Parameter, EditorRequired] public string Status { get; set; } = null!;
+
+    /// <summary>The colour for the answer. Only a failure gets one.</summary>
+    [Parameter] public Color Tone { get; set; } = Color.Default;
+
+    [Parameter] public DateTimeOffset? CheckedAt { get; set; }
+
+    /// <summary>What the check said, which for a failure is the part a reader acts on.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>Whether a check has been asked for and has not answered.</summary>
+    [Parameter] public bool Pending { get; set; }
+
+    /// <summary>The permission the request-a-check command declares.</summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = null!;
+
+    /// <summary>Asks for a check. When the server refuses, the outcome holds the server's message.</summary>
+    [Parameter] public Func<Task<MutationOutcome>>? Request { get; set; }
+
+    /// <summary>Why asking again is not offered, such as a retired subject. Null means that it is offered.</summary>
+    [Parameter] public string? DisabledReason { get; set; }
+
+    private bool _asking;
+    private string? _refusal;
+
+    private async Task Ask()
+    {
+        if (Request is null)
+            return;
+
+        _asking = true;
+        _refusal = null;
+
+        try
+        {
+            var outcome = await Request();
+            _refusal = outcome.Succeeded ? null : outcome.Message;
+        }
+        finally
+        {
+            _asking = false;
+        }
+    }
+}

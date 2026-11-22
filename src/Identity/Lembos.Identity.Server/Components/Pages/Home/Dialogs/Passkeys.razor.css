@@ -1,0 +1,32 @@
+/* The account page's row vocabulary, without the hover: a passkey row is not itself the thing to click, its
+   buttons are. ::deep throughout, because the renaming row is a <form> rendered by EditForm, which does not
+   carry this file's scope. */
+.passkey-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0 -.5rem;
+}
+
+.passkey-rows ::deep .passkey-row {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .5rem;
+}
+
+.passkey-rows ::deep .passkey-row-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.passkey-rows ::deep .passkey-row-title {
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.passkey-rows ::deep .passkey-row-detail {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}

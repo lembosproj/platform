@@ -1,0 +1,259 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    What the blueprint answers at one place, edited in its cell: a shape from a select, and its text.
+
+    A reference is chosen from the vocabulary the server resolves, each name with what it reads. A name that
+    depends on the destination is marked: where it cannot be read the value is left out, and the module's own
+    default stands — so it suits a default somebody may move better than a value nobody may. A fixed value is
+    entered as its type asks.
+
+    Only shapes that can be the place's value are offered, as the server checks: a template makes a string, and
+    the derivation and a secret a map. A secret is where it lives — a vault path that may interpolate the vocabulary,
+    a key and an optional version — never its value. Beside a provider, an answer is a default, so the empty choice
+    says "No default".
+*@
+
+@* Stacked, on a builder sheet's two columns: what comes before — who provides it — over the first, the shape over
+   the second, each labelled, and the answer under both, so their edges meet the sheet's other fields. *@
+<div class="@(Stacked ? null : "d-flex flex-wrap align-start")"
+     style="@(Stacked ? "display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 1.25rem; align-items:start" : "gap:.25rem")">
+    @if (Stacked && Before is not null)
+    {
+        <div style="min-width:0">@Before</div>
+    }
+    else
+    {
+        @Before
+    }
+    <div style="@(Stacked ? "min-width:0" : "flex:none; min-width:7.5rem; max-width:8.5rem")">
+    @if (Stacked && ShapeLabel is { Length: > 0 } shapeLabel)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" Style="margin-bottom:-.25rem">@shapeLabel</MudText>
+    }
+    <MudSelect T="string" Value="@Binding.Shape" ValueChanged="@Reshape" Variant="Variant.Text"
+               Margin="Margin.Dense" Dense="true" Disabled="@(DisabledReason is not null)"
+               aria-label="What the blueprint answers">
+        <MudSelectItem T="string" Value="@BindingDraft.None">@(Binding.Provider.Length > 0 ? "No default" : "Nothing")</MudSelectItem>
+        <MudSelectItem T="string" Value="@BindingDraft.Reference">Reference</MudSelectItem>
+        @if (Fits(BindingDraft.Template))
+        {
+            <MudSelectItem T="string" Value="@BindingDraft.Template">Template</MudSelectItem>
+        }
+        <MudSelectItem T="string" Value="@BindingDraft.Literal">Fixed value</MudSelectItem>
+        @if (Derivations.Any() && Fits(BindingDraft.Derived))
+        {
+            <MudSelectItem T="string" Value="@BindingDraft.Derived">Derived</MudSelectItem>
+        }
+        @if (Fits(BindingDraft.Secret))
+        {
+            <MudSelectItem T="string" Value="@BindingDraft.Secret">Secret</MudSelectItem>
+        }
+    </MudSelect>
+    </div>
+
+    @* Stacked, the answer takes the line under its shape: a template is read whole, not cut at the field's end. *@
+    <div style="@(Stacked ? "grid-column:1 / -1; min-width:0" : "flex:1; min-width:12rem")">
+        @switch (Binding.Shape)
+        {
+            case BindingDraft.None when DisabledReason is { } reason:
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@reason</MudText>
+                break;
+
+            case BindingDraft.Reference:
+                @* The list is as wide as its longest name rather than the field: a name cut off is a name that
+                   cannot be told from its neighbours, and environment.outputs.* differ only at the end. *@
+                <MudAutocomplete T="string" @bind-Value="Binding.Text" Variant="Variant.Text"
+                                 Margin="Margin.Dense" SearchFunc="@Search" CoerceValue="true"
+                                 ResetValueOnEmptyText="false" MaxItems="null" Dense="true"
+                                 RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"
+                                 Class="contract-code-field" Placeholder="component.name"
+                                 HelperText="@ReferenceHelp" aria-label="Reference">
+                    <ItemTemplate Context="name">
+                        <div style="max-width:34rem">
+                            <code style="white-space:nowrap; font-size:.8125rem">@name</code>
+                            @if (Describe(name) is { Length: > 0 } description)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block"
+                                         Style="white-space:normal; line-height:1.3">@description</MudText>
+                            }
+                        </div>
+                    </ItemTemplate>
+                </MudAutocomplete>
+                break;
+
+            case BindingDraft.Template:
+                @* The names a reference offers, offered inside each {{ }} as it is typed. *@
+                <TemplateField Value="@Binding.Text" ValueChanged="@TemplateChanged" Names="@ReferenceNames" Describe="@Describe"
+                               Placeholder="{{ component.name }}.{{ environment.outputs.ingress_domain }}"
+                               HelperText="Type {{ to pick a name." />
+                break;
+
+            case BindingDraft.Literal:
+                <SchemaValueEditor TypeSchema="@TypeSchema" @bind-Value="Binding.Text" />
+                break;
+
+            case BindingDraft.Derived:
+                <MudSelect T="string" @bind-Value="Binding.Text" Variant="Variant.Text" Margin="Margin.Dense"
+                           Dense="true" aria-label="Derivation">
+                    @foreach (var name in Derivations)
+                    {
+                        <MudSelectItem T="string" Value="@name">@name</MudSelectItem>
+                    }
+                </MudSelect>
+                break;
+
+            case BindingDraft.Secret:
+                <SecretFields VaultPath="@Binding.Text" VaultPathChanged="@VaultPathChanged" Key="@Binding.SecretKey"
+                              KeyChanged="@SecretKeyChanged" Version="@Binding.SecretVersion"
+                              VersionChanged="@SecretVersionChanged" Label="the answer" />
+                break;
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public BindingDraft Binding { get; set; } = null!;
+
+    [Parameter] public IReadOnlyList<IGetValueVocabulary_ValueVocabulary> Vocabulary { get; set; } = [];
+
+    /// <summary>The type of what is answered, so a fixed value is entered as that type.</summary>
+    [Parameter] public string? TypeSchema { get; set; }
+
+    /// <summary>
+    /// Why nothing may be answered here, for example because the input is answered whole. When it is null, the shapes
+    /// are offered.
+    /// </summary>
+    [Parameter] public string? DisabledReason { get; set; }
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>
+    /// Puts the answer on its own line below the shape. A builder sheet uses this, because a line there is narrow.
+    /// </summary>
+    [Parameter] public bool Stacked { get; set; }
+
+    /// <summary>
+    /// What is chosen on the shape's line, before the shape. In a builder sheet it is who provides the place.
+    /// </summary>
+    [Parameter] public RenderFragment? Before { get; set; }
+
+    /// <summary>
+    /// When stacked, the label of the shape's column: "Default" beside a provider, "Value" when alone.
+    /// </summary>
+    [Parameter] public string? ShapeLabel { get; set; }
+
+    private const string DerivedPrefix = "derived:";
+
+    /// <summary>
+    /// Whether a shape can be this place's value. The shape that the place already has always fits, so nothing written
+    /// is hidden. A type schema that names no <c>type</c> accepts anything, as the server reads it.
+    /// </summary>
+    private bool Fits(string shape)
+    {
+        if (Binding.Shape == shape || TypesOf(TypeSchema) is not { } types)
+            return true;
+
+        return shape switch
+        {
+            BindingDraft.Template => types.Contains("string"),
+            BindingDraft.Derived or BindingDraft.Secret => types.Contains("object"),
+            _ => true
+        };
+    }
+
+    private static IReadOnlySet<string>? TypesOf(string? typeSchema)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(typeSchema) || JsonNode.Parse(typeSchema) is not JsonObject schema
+                ? null
+                : schema["type"] switch
+                {
+                    JsonValue single when single.TryGetValue<string>(out var name) => new HashSet<string> { name },
+                    JsonArray many => [.. many.Select(node => node?.ToString()).OfType<string>()],
+                    _ => null
+                };
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private IEnumerable<string> Derivations =>
+        Vocabulary.Where(entry => entry.Name.StartsWith(DerivedPrefix, StringComparison.Ordinal))
+            .Select(entry => entry.Name[DerivedPrefix.Length..]);
+
+    private IEnumerable<IGetValueVocabulary_ValueVocabulary> References =>
+        Vocabulary.Where(entry => !entry.Name.StartsWith(DerivedPrefix, StringComparison.Ordinal));
+
+    private Task Reshape(string? shape)
+    {
+        // A text written for one shape rarely means anything in another; starting empty is the honest default.
+        if (shape != Binding.Shape)
+        {
+            Binding.Text = string.Empty;
+            Binding.SecretKey = string.Empty;
+            Binding.SecretVersion = string.Empty;
+        }
+
+        Binding.Shape = shape ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+
+    private Task VaultPathChanged(string? path)
+    {
+        Binding.Text = path ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+
+    private Task SecretKeyChanged(string? key)
+    {
+        Binding.SecretKey = key ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+
+    private Task SecretVersionChanged(string? version)
+    {
+        Binding.SecretVersion = version ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+
+    /// <summary>
+    /// The names that match what is typed. Each one is a whole name, because a blueprint reads an environment's outputs
+    /// and dimensions only by the names that its contract lists.
+    /// </summary>
+    private Task<IEnumerable<string>> Search(string? text, CancellationToken cancellation)
+    {
+        var typed = text?.Trim() ?? string.Empty;
+
+        var names = References
+            .Select(entry => entry.Name)
+            .Where(name => name.Contains(typed, StringComparison.OrdinalIgnoreCase));
+
+        return Task.FromResult(names);
+    }
+
+    private IReadOnlyList<string> ReferenceNames => [.. References.Select(entry => entry.Name)];
+
+    private Task TemplateChanged(string? template)
+    {
+        Binding.Text = template ?? string.Empty;
+        return Changed.InvokeAsync();
+    }
+
+    private IGetValueVocabulary_ValueVocabulary? Entry(string? name) =>
+        name is null ? null : References.FirstOrDefault(entry => entry.Name == name);
+
+    private string Describe(string name) =>
+        Entry(name) is { } entry
+            ? entry.AlwaysResolvable ? entry.Description : $"{entry.Description} Absent on some runs."
+            : string.Empty;
+
+    private string? ReferenceHelp =>
+        Entry(Binding.Text) is { AlwaysResolvable: false }
+            ? "Absent on some runs — a run started by hand has no spec: left out where it cannot be read."
+            : null;
+}

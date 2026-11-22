@@ -1,0 +1,42 @@
+﻿@using Lembos.Identity.Server.Configuration
+@using Microsoft.Extensions.Options
+@using OpenIddict.Client
+
+@inject OpenIddictClientService ClientService
+@inject IOptions<IdentityServerConfig> Configuration
+
+@if (_externalProviders.Length != 0)
+{
+    <MudText Class="mb-4" Align="Align.Center">or</MudText>
+
+    <form name="external-login" action="account/perform-external-login" method="post">
+        <AntiforgeryToken/>
+        <input type="hidden" name="returnUrl" value="@ReturnUrl"/>
+        @foreach (var provider in _externalProviders)
+        {
+            <button
+                class="mud-button-root mud-button mud-button-outlined mud-button-outlined-default mud-button-outlined-size-medium mud-width-full mb-4"
+                name="provider" value="@provider.ProviderName" type="submit">
+                <span class="mud-button-label">
+                    <BrandIcon Brand="@ExternalProviderBrand.Of(Configuration.Value, provider.ProviderName)" Fallback="@LembosIcons.Ui.OpenInNew"
+                               Label="@($"Continue with {provider.ProviderDisplayName ?? provider.ProviderName ?? "External"}")"/>
+                </span>
+            </button>
+        }
+    </form>
+}
+
+@code {
+    private OpenIddictClientRegistration[] _externalProviders = [];
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _externalProviders =
+        [
+            .. (await ClientService.GetClientRegistrationsAsync())
+            .Where(r => !string.IsNullOrEmpty(r.ProviderName))
+        ];
+    }
+}

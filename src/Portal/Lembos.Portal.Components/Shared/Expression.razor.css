@@ -1,0 +1,19 @@
+.expression {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+    line-height: 1.6;
+    padding: .1rem .375rem;
+    border-radius: 4px;
+    color: var(--mud-palette-error);
+    background: var(--mud-palette-action-disabled-background);
+    white-space: pre-wrap;
+    word-break: break-word;
+    /* A template longer than its cell wraps, and each line keeps the pill's padding and background. */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+.expression-muted {
+    color: var(--mud-palette-text-secondary);
+    background: var(--mud-palette-action-default-hover);
+}

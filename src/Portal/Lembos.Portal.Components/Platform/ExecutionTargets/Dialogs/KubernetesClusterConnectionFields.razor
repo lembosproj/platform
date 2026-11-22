@@ -1,0 +1,13 @@
+@inherits TargetConnectionFieldsBase<KubernetesClusterConnectionDraft>
+
+@*
+    A cluster, reached at its API server — or wherever its kubeconfig says. The server names its place: while
+    anything stands on the target it is shown and not changed, with the server's reason.
+*@
+
+<ClusterServerFields @bind-ServerUrl="Draft.ServerUrl" @bind-CertificateAuthority="Draft.CertificateAuthority"
+                     ServerDisabled="@PlaceIsFixed"
+                     ServerHelp="@(WhyPlaceIsFixed ?? "The cluster's API server. Not needed when the kubeconfig carries it.")"
+                     AuthorityHelp="Base64 PEM. Not needed when the kubeconfig carries it."
+                     ServerError="@Refused("ServerUrl")" ServerErrorText="@Refusal("ServerUrl")"
+                     AuthorityError="@Refused("CertificateAuthority")" AuthorityErrorText="@Refusal("CertificateAuthority")" />

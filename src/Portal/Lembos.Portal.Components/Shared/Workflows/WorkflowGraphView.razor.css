@@ -1,0 +1,321 @@
+/* ── An environment's box: its gates, or a circle, on either side of its work (the box itself is GraphDrawing's) ── */
+
+.wf-box-fold {
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-primary);
+    font: inherit;
+    font-size: .75rem;
+    cursor: pointer;
+}
+
+/* A side with no gate: where the lines into or out of the environment pass. */
+.wf-port {
+    flex: 0 0 auto;
+    width: .625rem;
+    height: .625rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 50%;
+    background: var(--mud-palette-surface);
+}
+
+/*
+    The way in and the way out sit across the box's border, half outside, as a release's stage drew its conditions: the
+    box's padding, its border and half the mark's width. In the row rather than placed over it, so the lines stay level
+    with the work.
+*/
+.graph-box-row > .wf-gate:first-child {
+    margin-left: calc(-1.5625rem - 1px);
+}
+
+.graph-box-row > .wf-gate:last-child {
+    margin-right: calc(-1.5625rem - 1px);
+}
+
+/*
+    An edge with no gate keeps a slot as wide as a gate, with the circle in its middle or nothing: so the work sits as far
+    from each side of its box whatever stands there. Without it, a box's right side, a circle or nothing, sat closer to
+    the work than its entry gate on the left.
+*/
+.wf-edge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+}
+
+.graph-box-row > .wf-edge:first-child {
+    margin-left: calc(-1.5625rem - 1px);
+}
+
+/* Pushed to the far edge: a head wider than the work (a long name, the box's acts) widens the box past its row. */
+.graph-box-row > .wf-edge:last-child {
+    margin-right: calc(-1.5625rem - 1px);
+    margin-left: auto;
+}
+
+/* ── Gates: narrow upright pills ── */
+
+.wf-gate {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.625rem;
+    min-height: 2.5rem;
+    padding: .3125rem 0;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 999px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font-size: .6875rem;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.wf-gate-mark {
+    display: inline-flex;
+    color: var(--wf-tone, var(--mud-palette-text-secondary));
+}
+
+/* Its name, for a screen reader; a sighted reader has the tooltip. */
+.wf-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.wf-gate-quiet,
+.wf-gate-idle {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-gate-idle {
+    border-style: dashed;
+}
+
+.wf-card {
+    display: flex;
+    align-items: stretch;
+    gap: .5rem;
+    width: 11.5rem;
+    padding: .4375rem .5rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: .8125rem;
+    line-height: 1.3;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/*
+    How it stands, as a colour each card and gate carries: a light tint of it, and a border a little stronger. A mark on
+    every card made each a line taller. The one open takes the same colour stronger, so it reads as its own state picked.
+*/
+.wf-card-done,
+.wf-gate-done {
+    --wf-tone: var(--mud-palette-success);
+}
+
+.wf-card-run,
+.wf-gate-run {
+    --wf-tone: var(--mud-palette-info);
+}
+
+.wf-card-wait,
+.wf-gate-wait {
+    --wf-tone: var(--mud-palette-warning);
+}
+
+/* Stopped on purpose, or overtaken: muted, so amber means only that somebody or something is waited for. */
+.wf-card-stop,
+.wf-gate-stop {
+    --wf-tone: var(--mud-palette-text-secondary);
+}
+
+.wf-card-fail,
+.wf-gate-fail {
+    --wf-tone: var(--mud-palette-error);
+}
+
+/*
+    A path's entry gate before anything runs (ADR015): one that asks something in the info colour, one where every
+    release stops now in the warning colour. Tinted as a gate that stands is, but never pulsing: nothing is under way.
+*/
+.wf-gate-asks {
+    --wf-tone: var(--mud-palette-info);
+}
+
+.wf-gate-holds {
+    --wf-tone: var(--mud-palette-warning);
+}
+
+.wf-card-done,
+.wf-card-run,
+.wf-card-wait,
+.wf-card-stop,
+.wf-card-fail,
+.wf-gate-done,
+.wf-gate-run,
+.wf-gate-wait,
+.wf-gate-stop,
+.wf-gate-fail,
+.wf-gate-asks,
+.wf-gate-holds {
+    border-color: color-mix(in srgb, var(--wf-tone) 50%, transparent);
+    background: color-mix(in srgb, var(--wf-tone) 10%, var(--mud-palette-surface));
+}
+
+/* At work, or held for somebody to act: it pulses in its colour, so what moves or waits is found at a glance. */
+.wf-card-run,
+.wf-card-wait,
+.wf-gate-run,
+.wf-gate-wait {
+    animation: wf-pulse 1.8s ease-in-out infinite;
+}
+
+.wf-card-run.wf-graph-selected,
+.wf-card-wait.wf-graph-selected,
+.wf-gate-run.wf-graph-selected,
+.wf-gate-wait.wf-graph-selected {
+    animation-name: wf-pulse-open;
+}
+
+@keyframes wf-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--wf-tone) 30%, transparent); }
+}
+
+/* The one open keeps its ring while it pulses. */
+@keyframes wf-pulse-open {
+    0%, 100% { box-shadow: 0 0 0 1px var(--wf-tone); }
+    50% { box-shadow: 0 0 0 1px var(--wf-tone), 0 0 0 5px color-mix(in srgb, var(--wf-tone) 30%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wf-card-run,
+    .wf-card-wait,
+    .wf-gate-run,
+    .wf-gate-wait {
+        animation: none;
+    }
+}
+
+/* Passed over, or not reached: no tint, and an outline that says it did not run. */
+.wf-card-quiet {
+    border-style: dotted;
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-card-idle {
+    border-style: dashed;
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-card-fold {
+    width: 14rem;
+}
+
+.wf-card-tile {
+    display: flex;
+    flex: 0 0 2rem;
+    align-items: center;
+    justify-content: center;
+    height: 2rem;
+    border-radius: 6px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-card-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Where a card leads, at its far end, as a box's acts sit at the end of its head. */
+.wf-card-mark {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    color: var(--mud-palette-text-secondary);
+}
+
+
+.wf-card-name {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.wf-card-kind {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-card-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .125rem .375rem;
+    font-size: .75rem;
+}
+
+.wf-card-note {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-change {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.wf-change-add {
+    color: var(--mud-palette-success);
+}
+
+.wf-change-change {
+    color: var(--mud-palette-warning);
+}
+
+.wf-change-destroy {
+    color: var(--mud-palette-error);
+}
+
+/* ── Picked, hovered, focused ── */
+
+.wf-graph-item[href]:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+/* A node of a path not yet walked opens nothing, so it does not answer the pointer as a link does. */
+.wf-graph-item:not([href]):not(button) {
+    cursor: default;
+}
+
+/* What an environment's box offers, at the end of its head: a draft's stage is edited from there. */
+.wf-box-acts {
+    margin-left: auto;
+    align-self: center;
+}
+
+.wf-graph-item:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.wf-graph-selected {
+    border-color: var(--wf-tone, var(--mud-palette-primary));
+    box-shadow: 0 0 0 1px var(--wf-tone, var(--mud-palette-primary));
+    background: color-mix(in srgb, var(--wf-tone, var(--mud-palette-primary)) 24%, var(--mud-palette-surface));
+}

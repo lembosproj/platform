@@ -1,0 +1,112 @@
+@inherits LembosComponentBase
+
+@*
+    A subject's Activity (ADR012, ADR017): its work at its instances, a row per workflow, newest first — and one
+    workflow's details, opened from its row.
+
+    The shape of the Versions tab, so moving between a kind's versions and its work is the same gesture: one card, a
+    table first, then on a wide and tall screen the table narrowed to a column beside the workflow open, with its own way
+    back in the corner. On a smaller screen the workflow opens as a sheet over the table instead, as wide as it is beside
+    the list and the window's whole height. The address says what is open, so
+    a notification, the home page or an email opens the same thing on every screen. Every title, count, wait and status
+    is the server's.
+*@
+
+<div class="@($"activity page-fill {(OpenWorkflow is null ? "activity-table" : "activity-split")}")">
+    <div class="activity-list">
+        <div class="activity-head">
+            <MudText Typo="Typo.subtitle2">@Title</MudText>
+            @if (_total is { } total)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary" title="@Counts.Whole(total)">@Counts.Short(total)</MudText>
+            }
+            <MudSpacer />
+            <FilterMenu Label="Status" Value="@_status" ValueChanged="@NarrowToStatus" Options="@StatusOptions" />
+            <CascadingValue Name="@ListHeadButton.BesideDetailsValue" Value="@(OpenWorkflow is not null)">
+                @HeadActions
+            </CascadingValue>
+        </div>
+
+        @* Over the table, hidden from the column beside a workflow, which is for moving between workflows. *@
+        @if (_counts is { } counts)
+        {
+            <nav class="activity-kinds" aria-label="Kinds of work">
+                <a class="@KindClass(null)" href="@KindHref(null)" aria-current="@(_type is null ? "true" : null)">
+                    @DefaultLabel <span class="activity-kind-count">@counts.Total</span>
+                </a>
+                @foreach (var kind in Kinds)
+                {
+                    <a class="@KindClass(kind.Key)" href="@KindHref(kind.Key)" aria-current="@(_type == kind.Key ? "true" : null)"
+                       @key="kind.Key">
+                        @kind.Label <span class="activity-kind-count">@CountOf(counts, kind)</span>
+                    </a>
+                }
+            </nav>
+        }
+
+        <RequestState Busy="@(_rows is null && _error is null)" Error="@_error" OnRetry="@ReloadAsync"
+                      IsEmpty="@(_rows is { Count: 0 })"
+                      EmptyTitle="@(Narrows ? "Nothing matches" : "Nothing yet")"
+                      EmptyIcon="@LembosIcons.Ui.Activity"
+                      EmptyDescription="@(Narrows ? "No work here matches these filters." : Empty)">
+            <ChildContent>
+                <div class="activity-rows" role="list" aria-label="@Title">
+                    @foreach (var row in _rows ?? [])
+                    {
+                        var open = row.Id == OpenWorkflow;
+                        var standing = WorkflowPresentation.Standing(row.Type, row.Status, row.WaitingOn?.Type, row.Answer, row.Abandoned is not null);
+
+                        <div class="@($"activity-row{(open ? " activity-row-open" : null)}")" role="listitem" @key="row.Id">
+                            <div class="activity-row-main">
+                                <MudIcon Icon="@WorkflowPresentation.Icon(row.Type)" Size="Size.Small" Class="activity-row-icon" />
+                                <span class="activity-row-description">
+                                    <span class="activity-row-tagline">
+                                        @* The whole row is this link: it is drawn over the row, under its one button. *@
+                                        <a class="activity-row-title" href="@RowHref(row.Id)" aria-current="@(open ? "true" : null)">@row.Title</a>
+                                        <span class="activity-row-chip">@WorkflowPresentation.TypeTag(row.Type)</span>
+                                    </span>
+                                    <span class="activity-row-notes" title="@Meta(row)">@Meta(row)</span>
+                                </span>
+                                <span class="activity-row-summary">
+                                    @if (_compared.GetValueOrDefault(row.Id) is { } compared
+                                         && WorkflowPresentation.Agreement(row.Type, compared.Matches) is { } agreement)
+                                    {
+                                        <span class="@($"activity-row-facts activity-tone-{agreement.Tone}")"
+                                              title="@WorkflowPresentation.Compared(row.Type, compared)">@agreement.Text</span>
+                                    }
+                                    @if (Facts(row) is { Length: > 0 } facts)
+                                    {
+                                        <span class="activity-row-facts">@facts</span>
+                                    }
+                                    @if (row.Changes is IChangeCountsFields changes)
+                                    {
+                                        <ChangeCountsLine Counts="@changes" />
+                                    }
+                                </span>
+                                <span class="@($"activity-row-status activity-tone-{standing.Tone}")">
+                                    <MudIcon Icon="@standing.Icon" Size="Size.Small" />
+                                    <span>@standing.Text</span>
+                                </span>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <Pager Count="@Pages" Selected="@_page" SelectedChanged="@ToPage" />
+            </ChildContent>
+        </RequestState>
+    </div>
+
+    @if (OpenWorkflow is { } workflowId)
+    {
+        @* Behind the workflow where it is a sheet: a click on the table around it closes it, as on a dialog's backdrop. *@
+        <a class="activity-scrim" href="@BackHref" tabindex="-1" aria-hidden="true"></a>
+        <div class="@($"activity-detail{(_slideIn.Slides ? " activity-detail-slides" : null)}")" data-sheet>
+            <div class="activity-close">
+                <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" Href="@BackHref" data-sheet-close
+                               aria-label="@($"Back to all of {Title.ToLowerInvariant()}")" title="@($"Back to all of {Title.ToLowerInvariant()}")" />
+            </div>
+            <WorkflowDetails WorkflowId="@workflowId" Attempt="@_attempt" Group="@_group" Step="@_step"
+                             SubjectId="@SubjectId" Revision="@Revision" OnChanged="@ActedAsync" />
+        </div>
+    }
+</div>

@@ -1,0 +1,89 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating a component: one command, so one form.
+
+    Four of these fields are required and none of them is guessable, which is why they are asked for here
+    rather than left to be corrected afterwards — a component with no blueprint cannot be provisioned, and a
+    component in no system is not delivered with anything.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Component created." OnSubmit="@Submit"
+                  Description="A component is a deployable unit of software, and the blueprint it is built from.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(LifecycleField)" ErrorText="@errors.First(LifecycleField)"
+                   HelperText="Governance policies match on this, so it decides which guardrails apply.">
+            @foreach (var stage in LifecycleStages.All)
+            {
+                <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>
+            }
+        </MudSelect>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+
+        <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)" Required="true"
+                              Error="@errors.Has(SystemField)" ErrorText="@errors.First(SystemField)"
+                              HelperText="Which system this is delivered with." />
+
+        @* Component blueprints only. A component built from a resource blueprint is a mistake the domain
+           refuses, and one nobody could anticipate from the names. *@
+        <BlueprintPicker Type="Component" Value="@_blueprint" ValueChanged="@(value => _blueprint = value)"
+                         Required="true"
+                         Error="@errors.Has(BlueprintField)" ErrorText="@errors.First(BlueprintField)" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this component does." />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string LifecycleField = "Lifecycle";
+    private const string OwnerField = "OwnerId";
+    private const string SystemField = "SoftwareSystemId";
+    private const string BlueprintField = "BlueprintId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Preselects the system, when created from a system's own page.</summary>
+    [Parameter] public SoftwareSystemOption? System { get; set; }
+
+    private string _name = string.Empty;
+    private string _lifecycle = LifecycleStages.Experimental;
+    private string? _description;
+    private GroupOption? _owner;
+    private SoftwareSystemOption? _system;
+    private BlueprintOption? _blueprint;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized() => _system = System;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateComponent.ExecuteAsync(new CreateComponentInput
+        {
+            Name = _name,
+            Lifecycle = _lifecycle,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            SoftwareSystemId = _system?.Id ?? Guid.Empty,
+            BlueprintId = _blueprint?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Tags = [.. _tags],
+            Links = LinkEditor.Complete(_links)
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

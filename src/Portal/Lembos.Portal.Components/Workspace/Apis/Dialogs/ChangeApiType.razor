@@ -1,0 +1,47 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Changing how an API's contract is written.
+
+    Its own command because it changes how every published version is read: an OpenAPI document and a gRPC
+    service definition are not interchangeable, and the explorer only understands one of them. Changing it
+    does not rewrite the specifications already published against this interface.
+*@
+
+<EntityFormDialog ConfirmLabel="Change type" SuccessMessage="Type changed." OnSubmit="@Submit"
+                  Description="This decides how the specification is read. Versions already published are not rewritten.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(TypeField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))">
+            @foreach (var type in ApiTypes.All)
+            {
+                <MudSelectItem T="string" Value="@type">
+                    <BrandIcon Brand="@ProviderBrands.Of(type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(type)" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TypeField = "Type";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentType { get; set; }
+
+    private string _type = ApiTypes.OpenApi;
+
+    protected override void OnInitialized() => _type = CurrentType ?? ApiTypes.OpenApi;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeApiType.ExecuteAsync(
+            new ChangeApiTypeInput { Id = Id, Type = _type });
+
+        return MutationOutcome.From(result);
+    }
+}

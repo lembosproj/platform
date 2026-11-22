@@ -1,0 +1,10 @@
+@*
+    What importing a reading into the draft did, in the server's words — or why it did nothing, which the sheet that
+    asked for it says too.
+*@
+
+<div class="d-flex align-center flex-wrap" style="gap:.375rem">
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Import</MudText>
+    <MudText Typo="Typo.caption" Color="@(Imported ? Color.Default : Color.Warning)">@(Imported ? "imported" : "nothing imported")</MudText>
+</div>
+<MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space: pre-wrap;">@Message</MudText>

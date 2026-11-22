@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+    The generated client. Strawberry Shake reads the committed schema and the .graphql documents beside it
+    and emits a typed client at build time — so a document that asks for a field the schema does not have
+    fails to compile here rather than at the first request in production.
+
+    It references nothing of the server's. That is the point of the schema being the published artifact:
+    a consumer builds against the file, not against the Orchestrator's assemblies.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <!-- The generator emits code this solution's analysers would otherwise fail the build over. -->
+        <NoWarn>$(NoWarn);CS8618;CS8669;SS0001</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="StrawberryShake.Server" />
+    </ItemGroup>
+
+    <!--
+    Two clients, from the two schemas (ADR009), each folder holding its schema, its .graphqlrc.json and its documents.
+    OrchestratorClient (Public/) is what the Portal's pages and a team's pipeline program call as the person or the
+    machine they are. OrchestratorInternalClient (Internal/) is generated internal: the platform's own machines see it,
+    and nothing that references this package for the public client can call an operation only they may.
+    -->
+    <ItemGroup>
+        <InternalsVisibleTo Include="Lembos.Platform.Worker" />
+        <InternalsVisibleTo Include="Lembos.Platform.Worker.Tests" />
+        <InternalsVisibleTo Include="Lembos.Portal.WebApp" />
+        <InternalsVisibleTo Include="Lembos.IntegrationTests" />
+    </ItemGroup>
+
+</Project>

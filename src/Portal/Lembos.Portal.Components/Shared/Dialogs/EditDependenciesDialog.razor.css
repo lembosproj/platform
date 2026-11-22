@@ -1,0 +1,24 @@
+/* Relation, kind, target and the control that removes the row. The target takes the remaining width because
+   it holds a qualified name, which is the long value and the one that has to be readable. */
+.dependency-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.6fr) auto;
+    gap: .5rem;
+    align-items: start;
+}
+
+/* A resource's rows have neither relation nor kind — both are fixed by the domain — so the target takes
+   the row. */
+.dependency-row:has(> :nth-child(2):last-of-type) {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+@media (max-width: 599.98px) {
+    .dependency-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .dependency-row > :nth-child(3) {
+        grid-column: 1 / -1;
+    }
+}

@@ -1,0 +1,27 @@
+/* One card per slot, stacked, each led by its summary line and closed by a rule rather than a box in a box. */
+.slot-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.slot-card + .slot-card {
+    border-top: 1px solid var(--mud-palette-lines-default);
+    padding-top: 1rem;
+}
+
+.slot-card-head {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: .75rem;
+}
+
+.slot-card-manage {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.slot-card-values {
+    margin-top: .75rem;
+}

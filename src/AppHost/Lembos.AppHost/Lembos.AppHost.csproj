@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>Lembos.AppHost</RootNamespace>
+        <UserSecretsId>lembos-apphost</UserSecretsId>
+        <IsAspireHost>true</IsAspireHost>
+        <NoWarn>$(NoWarn);ASPIRE010;ASPIRECERTIFICATES001;ASPIRERESOURCETRAITS001</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.AppHost.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The app host's build targets and AddDotnetProject; its dashboard and DCP come from the Aspire CLI bundle. -->
+        <PackageReference Include="Aspire.Hosting.AppHost" />
+        <PackageReference Include="Aspire.Hosting.Dotnet" />
+        <PackageReference Include="Aspire.Hosting.Redis" />
+        <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+        <PackageReference Include="AWSSDK.IdentityManagement" />
+        <PackageReference Include="CommunityToolkit.Aspire.Hosting.Floci" />
+        <PackageReference Include="CommunityToolkit.Aspire.Hosting.MailPit" />
+        <!--
+        For the Temporal resource's health check, which asks the server the same question the worker asks it.
+        Explicit rather than inherited through the Worker project reference: the app host would otherwise
+        depend on a package it never declares, and removing that project reference would break this file.
+        -->
+        <PackageReference Include="Temporalio" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!--
+        The development gateway. A resource declaration like the four below it, and named for the app host
+        rather than for the platform because it is part of how this repository is run rather than part of what
+        it deploys — behind an ingress there is nothing for it to do.
+
+        Marked as resources so each still generates its Projects.* metadata, which AddDotnetProject is given the
+        project's path from; not referenced as assemblies, since nothing here calls into them.
+        -->
+        <ProjectReference Include="..\Lembos.AppHost.Proxy\Lembos.AppHost.Proxy.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\Identity\Lembos.Identity.Server\Lembos.Identity.Server.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.Api\Lembos.Orchestrator.Api.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\Portal\Lembos.Portal.WebApp\Lembos.Portal.WebApp.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\Worker\Lembos.Platform.Worker\Lembos.Platform.Worker.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <!--
+    The chart's setup tool, as a library rather than a resource: the app host runs its reconciler against
+    user secrets before declaring a parameter, so secrets are made by one set of rules for both deployments.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Setup\Lembos.Setup\Lembos.Setup.csproj" IsAspireProjectResource="false" />
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" IsAspireProjectResource="false" />
+    </ItemGroup>
+
+</Project>

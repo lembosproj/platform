@@ -1,0 +1,96 @@
+@*
+    A kind's versions, and the one open — the same workspace a subject's work gets on its Activity tab.
+
+    ── A table first ──
+
+    Every version as a row: its tag, what it is to the kind ("in force") and a line of its notes, then when and by whom
+    it was published and where it is in use (VersionLine) — what tells two versions apart, where what a version is made
+    of read the same on every row — and its status. Nothing is opened for the
+    reader unless the address names a version: "which versions are there, and which is current" comes before any
+    one of them, and a version history accumulates — a strip was right at three versions and wrong at forty.
+
+    ── Then the version beside the list ──
+
+    Picking a row opens the version: beside the list, narrowed down the side of the same card, on a wide and tall
+    screen; as a sheet over the table on a smaller one, as a workflow opens on Activity. Picking the open row again
+    leaves it open; closing it, the scrim behind the sheet or Escape goes back to the table.
+
+    The selection is the page's, and the page keeps it in the URL (VersionedEntityDetailPageBase); this only draws
+    it and reports a change. The version's own content is drawn once, wherever the layout puts it.
+*@
+
+<div class="@($"versions page-fill {(Open ? "versions-split" : "versions-table")}")">
+    <div class="versions-list">
+        <div class="versions-head">
+            <MudText Typo="Typo.subtitle2">@Label</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Options.Count</MudText>
+            <MudSpacer />
+            <CascadingValue Name="@ListHeadButton.BesideDetailsValue" Value="@Open">
+                @Actions
+            </CascadingValue>
+        </div>
+
+        @if (Options.Count > 0)
+        {
+            <div class="versions-columns" aria-hidden="true">
+                <span>@NameColumn</span>
+                <span>Details</span>
+                <span>Status</span>
+            </div>
+        }
+
+        <div class="versions-rows" role="list" aria-label="@Label">
+            @foreach (var option in Options)
+            {
+                var open = Open && option.Value == Selected;
+
+                <div class="@($"versions-row{(open ? " versions-row-open" : null)}")" role="listitem" @key="option.Value">
+                    <button type="button" class="versions-row-main" aria-expanded="@open.ToString().ToLowerInvariant()"
+                            @onclick="@(() => OpenAsync(option.Value))">
+                        <span class="versions-row-description">
+                            <span class="versions-row-tagline">
+                                <span class="versions-row-title">@option.Label</span>
+                                @if (option.Detail is { Length: > 0 } detail)
+                                {
+                                    @* Beside the tag it qualifies — "1.0.0 in force" — rather than a line of its own. *@
+                                    <span class="versions-row-chip">@detail</span>
+                                }
+                            </span>
+                            @if (option.Notes is { Length: > 0 } notes)
+                            {
+                                <span class="versions-row-notes" title="@notes">@notes</span>
+                            }
+                        </span>
+                        <span class="versions-row-summary" title="@option.Summary">@option.Summary</span>
+                        <span class="versions-row-status">
+                            <StatusChip Value="@option.Status" />
+                        </span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (Open)
+    {
+        @* Behind the version where it is a sheet: a click on the table around it closes it, as on a dialog's backdrop. *@
+        <div class="versions-scrim" aria-hidden="true" @onclick="@CloseAsync"></div>
+        <div class="@($"versions-detail{(_slideIn.Slides ? " versions-detail-slides" : null)}")" data-sheet>
+            <div class="versions-close">
+                <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" aria-label="@BackLabel"
+                               title="@BackLabel" OnClick="@CloseAsync" data-sheet-close />
+            </div>
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// Opens a version. The version that is already open stays open, and only the close button goes back to the table.
+    /// </summary>
+    private Task OpenAsync(string value) =>
+        Open && value == Selected ? Task.CompletedTask : SelectedChanged.InvokeAsync(value);
+
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

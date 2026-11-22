@@ -1,0 +1,31 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Tags, replaced wholesale — which is what the contract does, so the editor has to open on every tag the
+   group should still have rather than only the ones being changed. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Tags updated." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)"
+                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TagsField = "Tags";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public IReadOnlyList<string>? CurrentTags { get; set; }
+
+    private IReadOnlyList<string> _tags = [];
+
+    protected override void OnInitialized() => _tags = CurrentTags ?? [];
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ReplaceGroupTags.ExecuteAsync(
+            new ReplaceGroupTagsInput { Id = Id, Tags = [.. _tags] });
+
+        return MutationOutcome.From(result);
+    }
+}

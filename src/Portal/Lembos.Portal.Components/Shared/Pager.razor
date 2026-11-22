@@ -1,0 +1,22 @@
+@*
+    Paging, rendered only when there is more than one page.
+
+    A pager showing "1" on its own is a control that cannot do anything — it invites a click, spends a line,
+    and tells the reader nothing they did not already see.
+*@
+
+@if (Count > 1)
+{
+    <div class="d-flex justify-center mt-4">
+        <MudPagination Count="@Count" Selected="@Selected" SelectedChanged="@SelectedChanged"
+                       Variant="Variant.Text" Rectangular="true" />
+    </div>
+}
+
+@code {
+    [Parameter] public int Count { get; set; }
+
+    [Parameter] public int Selected { get; set; }
+
+    [Parameter] public EventCallback<int> SelectedChanged { get; set; }
+}

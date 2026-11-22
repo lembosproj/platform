@@ -1,0 +1,21 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+
+@* The shared chrome (AppChrome), with the Portal's modules in the drawer and its account menu pointing at Identity. *@
+
+<AppChrome>
+    <NavigationMenu>
+        <PortalNavigation />
+    </NavigationMenu>
+    <Actions>
+        <PermissionView Permission="@PermissionNames.OrganizationNotificationsRead">
+            <NotificationBell />
+        </PermissionView>
+    </Actions>
+    <AccountMenu>
+        <ProfileMenu SignInHref="/account/login" ManageAccountHref="@ManageAccountHref" />
+    </AccountMenu>
+    <ChildContent>
+        @Body
+    </ChildContent>
+</AppChrome>

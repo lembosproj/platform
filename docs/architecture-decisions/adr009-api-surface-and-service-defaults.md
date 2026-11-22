@@ -1,0 +1,453 @@
+---
+id: adr-009
+title: "ADR009: API Surface and Service Defaults"
+# prettier-ignore
+description: Architecture Decision Record (ADR) for how the Orchestrator is exposed — one GraphQL schema over the Application layer, exported as the published artifact — and how cross-cutting host concerns, the services' TLS and health listeners among them, are packaged for reuse.
+---
+
+## Context
+
+[ADR008](./adr008-orchestrator-application-layer.md) stops below the transport: hundreds of requests,
+each a command or query that is also a mediator request, each declaring the permission it needs.
+Something has to expose them.
+
+The **callers are programs**, not people writing requests by hand. A Portal, a Worker, a CLI, and
+eventually an SDK consume this surface and need a definition to generate against.
+
+The **surface is large and grows with the model.** Anything requiring per-operation transport code is
+a per-operation chance to omit one, and an omission is invisible: an unreachable command looks like a
+command nobody has called.
+
+The **entities reference each other constantly.** A component has an owner, a blueprint, a system,
+and a parent. "Show me this component and who owns it" is the normal question, and a surface that
+answers with an id makes every normal question two requests.
+
+---
+
+## Decision
+
+### Two GraphQL schemas from one assembly, served by Hot Chocolate
+
+The Orchestrator serves two schemas, both built from the one GraphQL assembly. There is no REST surface and
+no OpenAPI document.
+
+- **The public schema, at `/graphql`,** is the contract a person's tools, a team's pipeline and the community
+  build against. It leaves out every field whose permission is internal (ADR006) and every subscription, so
+  what the platform's own machines do — and changes whenever they change — never becomes a promise to anybody
+  else.
+- **The internal schema, at `/internal/graphql`,** is all of it: the public operations, the internal ones, and
+  the subscriptions. The platform's own machines are served it — the Worker, and the Portal's watcher — on a
+  listener of their own.
+
+The two schemas are served on two listeners of the one process. The public listener is what an ingress publishes;
+the **internal listener** is a second port (`Internal:Port`, which the app host declares and the platform contract
+sends, 8431 locally) that no ingress or route publishes, behind a Service of its own that a network policy opens to
+the Worker and the Portal alone. Each listener answers for its own schema only, and a 404 for the other's — told by
+the port the connection arrived on (`InternalListener`), which the caller cannot write, as Identity's internal
+listener is. Who may be served each schema is ADR006's: a declared machine's token the internal one alone, and
+nobody else's. The Worker and the Portal's watcher reach it as a named endpoint, `https://_internal.orchestrator`. A
+host composed without the contract — a test, the schema export — has one listener and serves both schemas on it,
+saying so in a warning; the caller rule holds there all the same.
+
+The permission decides which schema a field is in, as it already decides who may call it, so there is no
+second list of what is internal: `[Operation<T>]` and `[FieldPermission]` mark a field whose permission is in the
+`internal` scope, and `PublicSurface.Interceptor` drops the marked fields — and the subscriptions — from the
+public schema, with what only they used (`RemoveUnreachableTypes`). The subscription classes extend
+`Subscription` rather than declaring `[SubscriptionType]`, which would add the root to both schemas; the
+internal one adds it, and the public one has none. Each subscription is a stream held open on a pod, which is
+the Portal's to hold for its pages: what the community is pushed is the webhook catalog (ADR020).
+`SchemaSurfaceTests` asserts the public schema has nothing internal and the internal one has everything the
+public one has.
+
+A caller that can traverse asks once for what it needs. A caller that cannot either round-trips per
+reference or gets a response type shaped for one screen, which is what makes a surface grow two shapes
+of every aggregate — a full one and a summary — because a list cannot afford the full one and nothing
+else can trim it. Here there is one read model per aggregate, and its expensive parts resolve only
+when selected.
+
+One protocol, one error shape, one auth integration, one generated client.
+
+### The schema cannot silently lose an operation
+
+A hand-authored surface has nothing that makes a field appear when a command is added, and a missing
+field is invisible. So it is asserted.
+
+Every root field carries `[Operation<TRequest>]` naming the command or query it dispatches.
+`SchemaSurfaceTests` asserts that every public `ICommand` and `IQuery` in the Application assembly is named
+exactly once, that no `[Operation<T>]` names something that is not a request, and that nothing is
+exposed twice.
+
+Operations without a field yet are listed in `PendingOperations.txt`, checked in both directions: a
+request neither exposed nor listed fails, and a listed request that *is* exposed fails as a stale
+entry. Adding a request forces a choice — give it a field, or write down that you did not. A command only the
+Orchestrator sends itself, from a local trigger handler ([ADR007](./adr007-execution-and-synchronization.md)), is
+`internal` to `Application`: it is no contract, so it has no field. It still declares its permission, and the
+startup check and the pipeline hold it to that as they hold every other request.
+
+### Authorization is enforced in two places
+
+**Root fields go through the mediator**, so `PermissionBehavior`, `ValidationBehavior`,
+`UnitOfWorkBehavior`, and `TelemetryBehavior` run as ADR008 specifies. The
+field's `@authorize` policy is read off the request's own `[RequiresPermission]` by a descriptor
+attribute, so a permission is written once, next to its handler.
+
+**Nested fields do not.** `api.owner` is resolved by a DataLoader straight over a read store: no
+behavior runs. Every nested field states its own permission, and they are deliberately not all the
+parent's — reading an Api does not entitle you to read the group that owns it. A caller holding
+`catalog:apis:read` but not `organization:groups:read` gets the Api and an error on `owner`, which is
+correct rather than a leak.
+
+**An interface's worked-out field is resolved by each type.** A domain type per value is served as an interface with an
+object type each ([ADR003](./adr003-domain-modeling.md)): `BlueprintVersion` has a type per blueprint type, with
+`WorkloadBlueprintVersion` between, while `Blueprint`, whose types hold the same fields, is one type. A type that
+inherits an interface's resolver does not inherit its `@authorize`, so it would serve the field to anyone. So a field
+worked out per request — a blueprint version's `readiness`, a workload version's `runsOnBlueprints` — is declared on
+the interface, so a reader asks for it of any version, with a resolver that refuses; every type resolves it with its
+own permission.
+
+`SchemaSurfaceTests` asserts that every resolver declares a permission, that every type resolves each field its
+interface declares, and that every root field carries an authorize directive **in the built schema**. The last matters
+separately: a directive configured but never applied looks identical in source and gates nothing.
+
+### Mutations return the aggregate and take the command as input
+
+`createApi(input: CreateApiInput!): Api`. The mutation dispatches the command and re-reads through the
+same query a caller would use, so the payload is the read model.
+
+**The id it re-reads is the input's, not the command's return value.** Most commands return the
+affected aggregate's id and the two match, but drafting commands — `DraftApiSpecVersion`,
+`DraftBlueprintVersion`, `PublishEnvironmentVersion` — return the *child's*
+id, which is the one thing the caller cannot derive. Re-reading that would answer null.
+
+There is **no payload envelope**. Hot Chocolate's mutation conventions wrap arguments into a generated
+input type unconditionally, and every resolver here already takes one input object; applying them
+yields `createApi(input: { input: { … } })` plus a wrapper type carrying nothing. What the convention
+otherwise buys is typed error unions, which are deferred
+([LEP 0001](../../leps/0001-deferred-capability-register/README.md)). Adding an envelope later is a breaking
+change to every mutation, and that is the cost of this decision.
+
+**An abstract record between a union and its variants is an interface too.** It implements the union's interface, and
+its variants' types implement both: `ModuleTool implements BlueprintTool`, so a client reads every module tool with one
+fragment on `ModuleTool`.
+
+**A value with one shape per type is written as `@oneOf`.** It is read as an interface with a type per case, and an
+input cannot be an interface, so on the way in it is an object with one member per case, of which exactly one is set:
+`expression: { template: "{{ component.name }}.example.com" }`, `reference: { environmentOutput: "tier" }`. The
+member's name says the case, and its value holds what that case holds — the same parts the case's type is read with.
+Nullable fields with "exactly one" left to the server would let a caller send two, and an editor read back which one
+was meant. The directive is set in the GraphQL project, because the Application layer references no Hot Chocolate,
+and the mapping there refuses any other count too, for a caller that is not GraphQL.
+
+Every other value with a type each is written the same way: a credential is a member named for its type
+(`credential: { awsRole: { roleArn } }`), a target's connection a member named for its target's type, an artifact's
+source `git` or `oci`, a notification's address and a policy rule likewise. So a caller cannot send a field its type
+does not have, such as a state bucket to a Kubernetes cluster. Read, every policy rule type also says the
+`operator` it reads as, so a page words each rule alike.
+
+### A rule with one definition is never reimplemented in a resolver
+
+Several aggregates expose "which version is in force": `Blueprint.LatestRunnable`,
+`Policy.EffectiveVersion`, `InstanceSpec.EffectiveVersion`, `Environment.EffectiveVersion`. Each is a
+domain property, and the obvious resolver — pick the newest published version — is wrong for two of them:
+
+```csharp
+public PolicyVersion? EffectiveVersion => Status == PolicyStatus.Active ? LatestPublished : null;
+```
+
+That is null whenever the policy itself is not active. A resolver picking the newest published version
+would report a suspended policy as enforcing. So the aggregate's answer travels on the version DTO as
+a flag the read store sets while it still holds the aggregate, and the resolver picks the flagged one.
+Both `versions` and `effectiveVersion` share one batched load.
+
+### What a field costs is decided by where it lives
+
+A read model carries what arrives with its own row: its columns and the converted JSON columns beside
+them. Everything else — cross-aggregate references, child collections — is a field on the schema type,
+resolved through a DataLoader batched across the page it appears on.
+
+That is what lets one read model serve both `component(id:)` and `components`.
+`components { items { name } }` is one query; adding `owner { name }` makes it two for twenty-five
+rows, not twenty-six. A collection nobody selects costs nothing, which a stored column cannot do.
+
+The line is where the data already is, not how it looks. `component.dependencies` stays on the read
+model because it is a converted column that arrives with the entity.
+
+### A request is priced, and a caller outside the platform has a window
+
+A request is refused unexecuted when its field or type cost passes 5,000 (`OperationCost.Maximum`) or it
+nests deeper than 16. Each root list declares `@listSize(assumedSize: 50)`, so a list is priced at a page
+whatever `take` asks for: 5,000 buys about nine related fields on a page-sized list and refuses a list
+inside a list. Depth bounds what cost cannot see — the catalogue's cycles, cheap per level and unbounded
+in levels.
+
+A price per request says nothing about a caller sending requests in a loop, so a caller has windows as
+well: fixed ones, per principal, counted by each replica (`RateLimitConfig`). One window counts the summed field cost
+of a caller's queries, and one counts their changes. The defaults are in
+[Rate limits](../platform-configuration.md#rate-limits).
+
+- **Charged once the operation is resolved**, by a request middleware, so the charge is the cost the
+  analysis computed and the window is the operation's own. A request the cost limits refused spends
+  nothing.
+- **Field cost, with a floor.** Field cost prices resolvers, which is what reaches the database. A list
+  whose rows resolve nothing further prices at almost nothing and still costs a round trip, so every query is charged
+  a minimum.
+- **Mutations by root field**, because one document can alias the same change as often as it likes. A
+  document asking for more than a whole window is refused as too large rather than told to wait.
+- **The platform is not limited.** The Portal acting for a person — a token issued to its client, which no
+  browser is ever given — its watcher, and the declared service accounts
+  (`BuiltInServiceAccounts.Declares`) are exempt: a window that refused them would be an outage the
+  platform caused itself. That includes a declared account acting for somebody, such as the agent runner, recognised
+  by the client its delegated token names. A team's own account acting for somebody is limited like that person's
+  script, and so is everything else: a script or the CLI signed in as somebody, a pipeline on a team's service account,
+  an integration somebody built. An operator exempts a client they have sized by its id in `RateLimit:ExemptClients`,
+  read from the token's `client_id`.
+- **A principal's window is its own** whichever client it calls through, and what it does through the
+  Portal spends none of it.
+
+A refusal is the error `RATE_LIMITED`, written for a caller and saying when to retry, with `retryAfter` in
+seconds as an extension. Over `application/graphql-response+json` and Server-Sent Events it is also a `429`
+with `Retry-After` (`OrchestratorResponseFormatter`): a refused subscription answered `200` reads to a
+client as the stream opening. A caller asking for `application/json` gets `200`, because such a client
+stops at any other status before it reads the body.
+
+**Unauthenticated requests are limited per address, ahead of authentication.** Identity leaves
+introspection unmetered because this API is its only caller, so a loop of invented tokens here would be a
+load test of Identity. A request answered `401` spends its address's window, and an address that has spent it is
+refused before its next token is introspected. A `500` spends nothing: an Identity outage is nobody's guess, and
+counting it would leave every Portal pod, one address for everybody on it, refused for a window after the outage
+ended.
+
+Rejected: a shared counter in Redis, which puts a round trip on every request to make exact a bound that
+only has to be a bound; and windows per address for authenticated callers, which would make everybody on a
+Portal pod one caller. Pinned by `RateLimitTests`, in the API tests and in the integration suite.
+
+### Errors are GraphQL errors
+
+| Exception                        | Code                  | Why                                                                                     |
+|----------------------------------|-----------------------|-----------------------------------------------------------------------------------------|
+| `ValidationException`            | `VALIDATION`          | malformed input, with per-field errors as an extension                                  |
+| `UnauthenticatedException`       | `UNAUTHENTICATED`     | no principal                                                                            |
+| `ForbiddenException`             | `FORBIDDEN`           | one of the three authorization layers refused                                           |
+| `NotFoundException`              | `NOT_FOUND`           | the entity does not exist                                                               |
+| `RuleViolationException`         | `CONFLICT`            | well-formed, and the model refuses it in the current state                              |
+| `DbUpdateConcurrencyException`   | `PRECONDITION_FAILED` | someone else changed it first                                                           |
+| `StaleConcurrencyTokenException` | `PRECONDITION_FAILED` | changed since the caller read it ([ADR008](./adr008-orchestrator-application-layer.md)) |
+| `RateLimitedException`           | `RATE_LIMITED`        | a window is spent; the same request succeeds later                                      |
+
+Every exception the schema maps is the Application's own. A domain rejection
+(`OrchestratorDomainException`) is translated to `RuleViolationException` at the Application's edge, so the
+schema never names a domain type; the concurrency failure is the host's, added through `HostErrorMappings`.
+
+`CONFLICT` and `PRECONDITION_FAILED` matter most. A domain rejection is not a validation failure: the request was well-formed
+and retrying it unchanged will be refused again. A concurrency failure **is** worth retrying once the
+caller has re-read, so it must not share a code with the rejection. A caller that cannot tell them
+apart either gives up on a retryable failure or retries a permanent one forever.
+
+All three authorization layers answer alike. A caller cannot act differently on which one refused, and
+naming the layer describes the shape of the guardrails to whoever is probing them.
+
+Unrecognised exceptions are not mapped. They log with the exception and answer generically; the
+message never reaches the response, because an unexpected exception's message can contain anything.
+
+The concurrency case is supplied by the host rather than matched in the schema layer, which has no
+business referencing a persistence library.
+
+### Paging is offset, and says so
+
+The read stores narrow with `Skip`/`Take` over an ordered query, so list fields expose a
+`CollectionSegment` — `skip`, `take`, `totalCount`. A cursor minted over an offset is a cursor that
+lies: it looks stable across inserts and is not. Cursor paging has to start in the read stores rather
+than be faked at the transport.
+
+### The exported schemas are the published artifacts
+
+Both schemas are committed where the platform's own client is generated from them, in
+`Lembos.Orchestrator.GraphQL.Client`: `Public/schema.graphql` and `Internal/schema.graphql`. The public one is also
+copied to `contracts/orchestrator.schema.graphql`, which is what consumers generate their clients from. The internal
+one promises nothing to anybody outside the platform, so it is not published. Both are produced by `schema export`
+from the same composition that serves traffic, so neither can describe something the service does not do.
+
+Files rather than an assembly, which lets the Portal and the Worker reference no server project. Their
+operations are `.graphql` documents checked against a schema at build time, so a document asking for
+a missing field fails the consumer's build rather than its first request. One client project generates two
+clients, each from a folder of its own holding its schema, its configuration and its documents:
+`OrchestratorClient` (`Public/`), which the Portal's pages and a team's pipeline program call, and
+`OrchestratorInternalClient` (`Internal/`), generated `internal` and visible to the Worker and the Portal alone, which
+calls it as its watcher (ADR013) — so nothing that references the package for the public client can call an operation
+only the platform's machines may. The schemas
+live inside the project because the generator rebuilds a client only when a file of the project changes; read from
+`contracts/`, a re-exported schema left the client generated from the old one.
+
+`pr-validation` re-exports and fails on a dirty tree, which makes a schema change a reviewable diff
+rather than something a rename does silently.
+
+### Closed sets leave as enums and arrive as strings
+
+A status, a lifecycle or any other field whose values are a closed set the domain owns is a GraphQL **enum** on the
+way out. StrawberryShake generates a C# enum from it, so a renamed or added value is a build error in every consumer
+that handles it, rather than a word one page silently fails to colour.
+
+The enums are the domain's own, defined once in `Lembos.Core` under the module they belong to
+(`Lembos.Core.Automation.AttemptStatus`) and used by the domain, the read models and the schema alike. A contract copy
+in the application layer would be a second list kept in step with the first by a test. Values are `SCREAMING_CASE` on
+the wire (`SUCCEEDED`), the GraphQL convention, and generated C# restores the PascalCase name. Where an enum's
+name is already a type in the schema, `OrchestratorNaming` renames it.
+
+The Portal keeps only presentation, as one exhaustive `switch` per enum, which the compiler checks
+([ADR017](./adr017-portal-page-conventions.md)). The list a filter or a form field offers comes from `Enum.GetNames`,
+so its words match what the server parses. The Portal suppresses CS8524, a switch missing an *unnamed* value such as
+`(AttemptStatus)42`, because the generated parser refuses unknown words; a discard arm would also silence CS8509, the
+error a new named value is meant to raise.
+
+**On the way in, closed sets are strings**, parsed in `RequestMapping` with an error naming the accepted values
+([ADR008](./adr008-orchestrator-application-layer.md)). An enum input would reject a bad value before the handler,
+with a message that names neither the field's purpose nor the alternatives. A record that is both an input and an
+output (a release graph's nodes and edges, a placement rule's selectors, a slot's declaration) therefore keeps string
+fields in both directions until it is split into two shapes.
+
+Three sets of fields stay strings because they are not one closed set: an entity-type name (`subjectType` on a
+workload instance, `targetType` on a reference, `EntityActivity.type`), a field whose set belongs to another contract
+(`EntityActivity.change`, the Portal's and the Orchestrator's shared vocabulary in `Lembos.Core`), and free text
+(`EntityLink.type`). The catalogue's lifecycle and an environment's stage are closed, but they are value objects with
+aliases and an ordering, so they are strings too.
+
+### Authorization is unconditional; authentication is not
+
+Authorization services are registered whether or not an Identity section is configured, because **the
+schema depends on them**. Every field declares a permission policy, so a missing provider makes the
+schema fail to build rather than fail open.
+
+Only token validation is conditional. Without an Identity section the API starts behind a scheme that
+authenticates nobody, so every request answers 401 until Identity is deployed. That is not the same as
+running without authentication: an API with a mode where the token check is skipped has a mode where
+every guardrail above it is skipped too.
+
+Tokens are validated by **introspection**, so a revoked token stops working when Identity says so rather
+than when it expires. What that costs is a round trip per request, and the API bounds it rather than giving
+it up: an introspected principal is reused for `Identity:IntrospectionCacheLifetime` — thirty seconds by
+default, never past the token's own expiry — before Identity is asked again. A revocation therefore takes
+effect within that window. Zero switches the reuse off.
+
+### Service defaults are split by dependency weight
+
+| Project                                | Holds                                                                                                                     | Taken by                               |
+|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
+| `Lembos.ServiceDefaults`               | OpenTelemetry, health checks, service discovery, HTTP resilience, forwarded headers, CORS, security headers, listener TLS | every service                          |
+| `Lembos.ServiceDefaults.Api`           | ProblemDetails mapping, resource-server authentication, permission policies                                               | services with an API                   |
+| `Lembos.ServiceDefaults.Data`          | migrate-at-startup and seeding                                                                                            | services owning a relational store     |
+| `Lembos.ServiceDefaults.Temporal`      | Temporal client and worker wiring, with tracing and the credential the frontend checks                                    | services starting or running workflows |
+| `Lembos.WorkflowTriggers`              | the trigger table, its writer and dispatcher ([ADR007](./adr007-execution-and-synchronization.md))                        | services that start workflows          |
+| `Lembos.WorkflowTriggers.Abstractions` | the trigger row, the writer and the in-process handler contract, with no dependencies                                     | layers that owe workflows              |
+
+The four hosting packages live together under `src/ServiceDefaults/`, apart from the services that take
+them. The trigger packages are a building block rather than a default — a table, a store and a dispatcher,
+named for what they carry — so they live under `src/Shared/` beside `Lembos.Core`.
+
+The split follows what a consumer would otherwise be forced to depend on. The line that matters is the
+second row: an API is an OAuth *resource server*, validating tokens and enforcing permission claims,
+while Portal is an OAuth *client*, performing a code flow and forwarding tokens. Bundling
+resource-server auth with the API defaults means Portal never references OpenIddict to get health
+checks.
+
+ProblemDetails is there even though GraphQL answers errors in its body, because a bad path or a health
+endpoint failure still has to answer with a document rather than a stack trace.
+
+Three decisions inside those packages:
+
+- **Activity sources are passed in, not discovered.** A source nobody subscribes to produces null
+  activities and records nothing, so what a service traces is stated where it is composed.
+- **Permission policies are built on demand.** Registering one per permission could fall out of step
+  with the closed set; a field asking for a permission outside it fails to build a policy rather than
+  building one nothing satisfies.
+- **There is no administrator bypass** in the permission handler. Administrator is a role whose
+  permission set happens to be every permission a person may hold, so it satisfies a policy the way any role does. A
+  bypass would stop the claim set being the single answer to "what may this principal do".
+
+### Every listener encrypts, and the services refuse one that does not
+
+Every request a service answers carries a credential — a bearer token, a session cookie, a client secret on
+its way to the token endpoint — and a cluster network is not a trust boundary: anything running on it can
+read a plain-HTTP hop. So TLS is a service default rather than an afterthought of a deployment.
+`ListenersConfig` names the certificate every HTTPS listener presents, re-read when its file changes so a renewed one
+is served without a restart. Outside Development a service **refuses to finish starting** with a plain listener other
+than its management port, checked against the addresses the server actually bound, because only the bound address
+cannot be argued with.
+
+The certificates are the chart's: its setup job issues one for every service from a CA of its own, and every caller
+verifies it against that CA. Terminating TLS at the ingress and speaking plain HTTP behind it would leave exactly the
+hop this exists for. **A service mesh is the supported alternative**, stated rather than inferred:
+`Listeners:EncryptedByMesh` says a sidecar or node proxy encrypts every hop to the pod, because the service cannot see
+the mesh. Under the app host neither applies: the gateway terminates TLS on a loopback hop whose both ends the host
+started, which is what the Development exemption is for.
+
+### The health endpoints have a port of their own
+
+`/health` names each dependency's state, so on the public listener it tells anybody who can reach the
+ingress which database is down. `HealthChecks:Port` gives the endpoints a management listener in plain
+HTTP, checked against the port the connection arrived on — a property of the socket, where a Host header is not. On
+that port nothing else answers, so it can never become a plain-HTTP way into GraphQL or the token endpoint, and on
+every other port the endpoints do not exist. The kubelet probes the pod directly, and the NetworkPolicies admit nobody
+else to it. Unset, the endpoints answer on every listener, which is what a host under the app host wants.
+
+### A Temporal caller presents a credential
+
+The frontend is where workflows are started, signalled and terminated, and every cross-service write is one
+([ADR007](./adr007-execution-and-synchronization.md)). An anonymous caller is therefore anybody who can dial
+it. `TemporalConfig` carries what the frontend checks — a client certificate under mutual TLS, or a Temporal Cloud API
+key — with the CA the frontend's certificate chains to, and outside Development a service with neither refuses to
+start, naming both keys.
+
+### Migrations are applied at startup
+
+The service applies pending migrations before reporting ready, and refuses to start if they fail.
+Running against a schema it was not built for corrupts data rather than merely failing.
+
+Two replicas starting together both attempt it, which Postgres serialises through the migration
+history table's lock. Design-time tooling is detected and skipped, so a migration can be generated
+without a database running.
+
+---
+
+## Consequences
+
+### Positive
+
+- A caller traverses instead of round-tripping. `component { owner { name } blueprint { name } }` is
+  one request and three queries.
+- One read model per aggregate, so there is no question which shape to use for which screen.
+- The published artifact is a file, so a consumer references nothing of the server's.
+- A document asking for a missing field fails the consumer's build, not its first request.
+- What the community builds against carries no operation it can never call, and the Worker's operations
+  change with the Worker without anybody else's client noticing.
+- The permission on a field comes from the request it dispatches, so the two cannot disagree.
+- A request too costly or too deep is refused before it reaches the database, and a loop of invented tokens cannot
+  become a load test of Identity.
+- A deployment that forgot a certificate or a Temporal credential does not come up half-protected: the
+  service names the key and stops.
+
+### Negative
+
+- **The surface is hand-authored.** Every operation is a resolver, and nothing makes one appear when a
+  command is added. `SchemaSurfaceTests` turns that from silent into loud, which is the best available
+  answer and still a cost a derived surface would not have. A rename in the Application layer also renames a schema
+  type; the exported-schema gate makes it a visible diff, and it is still a hazard a hand-written schema document
+  would not have.
+- **Cost is estimated, not measured.** The analysis prices a list at its assumed size and a resolver at
+  a flat rate, so the budgets bound the shape of a request rather than what it does to the database, and
+  a caller's window is sized in the estimate's units.
+- **Windows are per replica.** Behind N replicas a caller can spend up to N windows, so scaling the API out
+  raises every caller's effective budget with it.
+- **The exemption trusts the Portal's client.** Anything that obtained a token issued to it — its secret
+  handed elsewhere, another client registered under its id — would be exempt too.
+- **No payload envelope, and offset paging.** Typed domain errors and cursor paging are deferred
+  ([LEP 0001](../../leps/0001-deferred-capability-register/README.md)). Adding an envelope breaks every mutation, and a
+  caller paging across concurrent inserts sees rows twice or not at all.
+- **Every listener is TLS**, so the ingress controller has to speak HTTPS to the services and verify them.
+  The chart configures ingress-nginx and Traefik, and Gateway API through `BackendTLSPolicy`; another
+  controller takes its equivalent from the deployment's own ingress annotations.
+- **The public schema has no subscriptions.** A person's own tool cannot hold a stream; a CLI following a step pages
+  its transcript by query (`stepTranscript`).
+
+---
+
+← [ADR008: Orchestrator Application Layer](./adr008-orchestrator-application-layer.md) · [Index](./README.md) · [ADR010: Directory-Sourced Onboarding](./adr010-directory-sourced-onboarding.md) →

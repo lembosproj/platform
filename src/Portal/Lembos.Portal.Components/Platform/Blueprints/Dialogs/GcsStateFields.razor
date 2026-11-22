@@ -1,0 +1,20 @@
+@*
+    State in Cloud Storage: the key of the GCP project that keeps it, and where in its bucket. The bucket is the
+    project's own — named on its target, or made there — since bucket names are global and a blueprint runs in many
+    projects.
+*@
+
+<StateKeyField @bind-Value="Draft.GcsKey" Reached="@Reached" TargetTypes="@Projects" Placeholder="gcp"
+               HelperText="The key of the GCP project whose bucket keeps it, locked by a lock object beside it. Each environment answers it with a project of its own." />
+
+<MudTextField @bind-Value="Draft.GcsPrefix" Label="Prefix" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+              Class="contract-code-field" Placeholder="platform"
+              HelperText="Where in the bucket this level's state sits. Empty keeps it at the bucket's root." />
+
+@code {
+    private static readonly ExecutionTargetType[] Projects = [ExecutionTargetType.GcpProject];
+
+    [Parameter, EditorRequired] public TerraformStateDraft Draft { get; set; } = null!;
+
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+}

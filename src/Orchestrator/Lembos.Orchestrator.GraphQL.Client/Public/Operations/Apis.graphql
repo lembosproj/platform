@@ -1,0 +1,249 @@
+# The Catalog's Apis slice.
+#
+# An Api is a contract with a history, which is what makes it different from the other catalog kinds: the
+# list answers "which interfaces exist and how ready are they", and the detail answers "what did a consumer
+# who integrated against v1 actually agree to". Both selections are sized for exactly that.
+query ListApis(
+  $search: String
+  $type: String
+  $lifecycle: String
+  $status: String
+  $softwareSystemId: UUID
+  $skip: Int
+  $take: Int
+  $ownerIds: [UUID!]
+) {
+  apis(
+    search: $search
+    type: $type
+    lifecycle: $lifecycle
+    status: $status
+    softwareSystemId: $softwareSystemId
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      lifecycle
+      status
+      # Which version a consumer would integrate against today. Null means every version is still a draft —
+      # an Api that exists and offers nothing, which is worth seeing without opening the row.
+      latestPublishedVersionTag
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+      softwareSystem {
+        id
+        name
+      }
+    }
+  }
+}
+
+query GetApi($id: UUID!) {
+  api(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    type
+    lifecycle
+    status
+    latestPublishedVersionTag
+    metadata {
+      description
+      tags
+      links {
+        title
+        url
+        icon
+        type
+      }
+    }
+    owner {
+      id
+      name
+    }
+    softwareSystem {
+      id
+      name
+      qualifiedName
+    }
+    # The whole history, not just the current one. A published contract stays readable after the next lands,
+    # because "what did this look like when that integration was written" is a question consumers ask.
+    specVersions {
+      id
+      versionTag
+      status
+      description
+      contentType
+      url
+      # Two different questions, and the names are easy to read as one. isResolvable means this version may
+      # still legitimately be pinned — published *or* deprecated, because anything already pinned to it must
+      # keep working. isPreferred means it is what something new should choose. Neither says anything about
+      # whether the URL below actually fetches; nothing in the schema does.
+      isResolvable
+      isPreferred
+      contentHash
+      # Where each section of a draft stands — the server's reading, null on a version that is not a draft.
+      readiness {
+        ...ReadinessSectionFields
+      }
+    }
+    # The other direction: what declares a dependency on this. Read from every dependent's own declaration, so
+    # the picture drawn from here has the edges the dependents drew — a API that could not say who used it
+    # was half a graph.
+    dependents {
+      sourceId
+      sourceType
+      sourceQualifiedName
+      sourceStatus
+      type
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# ── Commands ──
+
+mutation CreateApi($input: CreateApiInput!) {
+  createApi(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameApi($input: RenameApiInput!) {
+  renameApi(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateApiMetadata($input: UpdateApiMetadataInput!) {
+  updateApiMetadata(input: $input) {
+    id
+  }
+}
+
+# The type decides how the contract is read — an OpenAPI document and a gRPC service definition are not
+# interchangeable — so this is its own command rather than a field in a form.
+mutation ChangeApiType($input: ChangeApiTypeInput!) {
+  changeApiType(input: $input) {
+    id
+    type
+  }
+}
+
+mutation ChangeApiLifecycle($input: ChangeApiLifecycleInput!) {
+  changeApiLifecycle(input: $input) {
+    id
+    lifecycle
+  }
+}
+
+mutation ChangeApiSoftwareSystem($input: ChangeApiSoftwareSystemInput!) {
+  changeApiSoftwareSystem(input: $input) {
+    id
+  }
+}
+
+mutation ChangeApiOwner($input: ChangeApiOwnerInput!) {
+  changeApiOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveApi($input: ArchiveApiInput!) {
+  archiveApi(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreApi($input: RestoreApiInput!) {
+  restoreApi(input: $input) {
+    id
+    status
+  }
+}
+
+# ── Specification versions ──
+#
+# A draft is a working copy, started empty or from another version and saved a section at a time where it is read
+# (ADR017); nothing is integrating against it. Publishing freezes the content — consumers wrote code against exactly
+# those bytes — so correcting a published version means publishing a new one rather than editing it.
+
+# One version's document, for the version view to render and its Edit to start from. Its own field rather than a
+# filter over specVersions: a spec document is the largest thing an Api carries, and reading one version's body
+# through the list would put every version's body on the wire.
+query GetApiSpecVersion($id: UUID!, $versionTag: String!) {
+  api(id: $id) {
+    id
+    specVersion(versionTag: $versionTag) {
+      id
+      versionTag
+      status
+      content
+      contentType
+      url
+      description
+    }
+  }
+}
+
+mutation DraftApiSpecVersion($input: DraftApiSpecVersionInput!) {
+  draftApiSpecVersion(input: $input) {
+    id
+  }
+}
+
+# Content and URL are sent whole rather than as a patch — two carriers of one thing, so a draft that pointed at a URL
+# and now carries a body has to lose the URL, which an omitted field could not say.
+mutation SetApiSpecDraftDocument($input: SetApiSpecDraftDocumentInput!) {
+  setApiSpecDraftDocument(input: $input) {
+    id
+  }
+}
+
+mutation SetApiSpecDraftNotes($input: SetApiSpecDraftNotesInput!) {
+  setApiSpecDraftNotes(input: $input) {
+    id
+  }
+}
+
+mutation RenameApiSpecDraft($input: RenameApiSpecDraftInput!) {
+  renameApiSpecDraft(input: $input) {
+    id
+  }
+}
+
+mutation DiscardApiSpecDraft($input: DiscardApiSpecDraftInput!) {
+  discardApiSpecDraft(input: $input) {
+    id
+  }
+}
+
+mutation PublishApiSpecDraftVersion($input: PublishApiSpecDraftVersionInput!) {
+  publishApiSpecDraftVersion(input: $input) {
+    id
+    latestPublishedVersionTag
+  }
+}

@@ -1,0 +1,9 @@
+.instances-artifact {
+    display: inline-block;
+    max-width: 12rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    font-size: var(--mud-typography-body2-size);
+}

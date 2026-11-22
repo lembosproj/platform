@@ -1,0 +1,316 @@
+# The drift view, and the platform's actual work queue.
+#
+# A workload instance is one building block in one slot of one environment: what it should be running against
+# what it is running. Four facts are carried separately here and must stay that way — hasDrifted (a drift check found
+# what stands changed outside Lembos), isOutOfDate (what runs is not the versions it is asked to run: a deploy would
+# change it), awaitingFirstObservation (nothing has reported yet), and health. A Pending instance is not drifted, it
+# has simply not been acted on; an out-of-date one is what Lembos applied; and an unhealthy instance running exactly the
+# right versions is an application problem rather than a convergence one. Collapsing any pair of these sends somebody
+# to fix the wrong thing.
+query ListWorkloadInstances(
+  $type: String
+  $lifecycle: String
+  $health: String
+  $environmentId: UUID
+  $subjectId: UUID
+  $driftedOnly: Boolean
+  $skip: Int
+  $take: Int
+  $ownerIds: [UUID!]
+) {
+  workloadInstances(
+    type: $type
+    lifecycle: $lifecycle
+    health: $health
+    environmentId: $environmentId
+    subjectId: $subjectId
+    driftedOnly: $driftedOnly
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      type
+      subjectType
+      subjectId
+      # Named, so a row says which workload it is: a component's instance or a resource's.
+      ...ComponentInstanceSubjectFields
+      ...ResourceInstanceSubjectFields
+      environmentId
+      environment {
+        id
+        qualifiedName
+        stage
+      }
+      slotName
+      lifecycle
+      hasDrifted
+      isOutOfDate
+      awaitingFirstObservation
+      isHealthy
+      observed {
+        health
+      }
+      observedAt
+    }
+  }
+}
+
+# The detail page. Desired and observed are fetched whole so they can be put side by side: drift is the
+# comparison, so a page that showed only the verdict would say two things disagree without saying which.
+query GetWorkloadInstance($id: UUID!) {
+  workloadInstance(id: $id) {
+    id
+    type
+    subjectType
+    subjectId
+    ...ComponentInstanceSubjectFields
+    ...ResourceInstanceSubjectFields
+    slotName
+    lifecycle
+    hasDrifted
+    isOutOfDate
+    awaitingFirstObservation
+    isHealthy
+    environmentId
+    environment {
+      id
+      qualifiedName
+      stage
+      status
+    }
+    owner {
+      id
+      name
+    }
+    # The three things drift is computed from are the blueprint version, the artifact and the inputs — on both
+    # sides, so the page compares exactly what the domain compares, each named rather than identified. The two
+    # desired-only pins say which spec version and which environment version produced this intent.
+    desired {
+      blueprintVersionId
+      blueprintVersionTag
+      artifactId
+      artifact {
+        id
+        tag
+        digest
+      }
+      inputsJson
+      instanceSpecVersionId
+      specVersionTag
+      environmentVersionId
+      environmentVersionTag
+    }
+    observed {
+      blueprintVersionId
+      blueprintVersionTag
+      artifactId
+      artifact {
+        id
+        tag
+        digest
+      }
+      inputsJson
+      # Excluded from the drift comparison on purpose, and carried anyway: it is the other half of what a
+      # reader needs, and who said so matters when two reporters disagree.
+      health
+      reportedBy
+    }
+    desiredSetAt
+    observedAt
+    lastHealthyAt
+    latestGroupExecution {
+      ...GroupExecutionSummaryFields
+    }
+    # Why it may not be torn down now, as a teardown asked for now would be refused; null where it may.
+    cannotBeTornDownBecause
+    # The Terraform state Lembos keeps for it; null for a chart, or a level that keeps its state in its target.
+    keptState {
+      ...StateFileFields
+    }
+    # What stands, for the spec version it was deployed from beside the one it is asked to run, and the tool that
+    # applied it, whose syntax its inputs are written in.
+    deployment {
+      specVersionTag
+      toolType
+    }
+    # Whether it has drifted — what the latest drift check found standing there — and whether it is out of date: its
+    # versions, and its inputs against the values what stands was applied with. Each the server's, as is whether a
+    # check can be asked for.
+    drift {
+      hasDrifted
+      isOutOfDate
+      versionsDiffer
+      inputsKnown
+      inputsUnknownBecause
+      inputsDiffer
+      inputs {
+        name
+        applied
+        now
+        change
+        definition {
+          ...InputDefinitionFields
+        }
+      }
+      unresolved
+      latestCheck {
+        workflowId
+        attempt
+        checkedAt
+        count
+        foundDrift
+        report {
+          ...DriftReportFields
+        }
+      }
+      canBeChecked
+      cannotBeCheckedBecause
+      # The deployment that stands, and what the latest deployment here that changed anything set, as its work reported
+      # it: what stands before any check has read it.
+      deployed {
+        workflowId
+        attempt
+        deployedAt
+        # What its work recorded standing — each resource of the state, each object of the release — with what each
+        # holds and what that deployment did to it; null for work that ran before it was kept.
+        standing {
+          ...StandingResourceFields
+        }
+        standingOmitted
+        lastChanged {
+          workflowId
+          attempt
+          deployedAt
+          omitted
+          changes {
+            ...AppliedChangeFields
+          }
+        }
+      }
+      # What the deployment that stands published, as the run in `deployed` recorded it: each output its version
+      # declares, the value a sensitive one's never sent, and the type its tool reported with it.
+      outputs {
+        noneBecause
+        outputs {
+          ...InstanceOutputFields
+        }
+      }
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# ── What a workload instance is of ──
+#
+# Each type of instance names its own subject, gated on that catalog's read: a row reads whichever its type has, and a
+# reader who cannot read that catalog gets nothing rather than the other kind.
+fragment ComponentInstanceSubjectFields on ComponentInstance {
+  component {
+    id
+    qualifiedName
+  }
+}
+
+fragment ResourceInstanceSubjectFields on ResourceInstance {
+  resource {
+    id
+    qualifiedName
+  }
+}
+
+# ── What stood at a placement ──
+
+# What stood at one placement, newest first: what made each deployment, the build it ran, and how it ended. The server
+# says which a rollback may return to (canBeReturnedTo), so "Roll back to this" is offered only where it is accepted.
+query GetPlacementDeployments($id: UUID!) {
+  workloadInstance(id: $id) {
+    id
+    slotName
+    deployments {
+      ...PlacementDeploymentFields
+    }
+  }
+}
+
+fragment PlacementDeploymentFields on Deployment {
+  groupExecutionId
+  deployedAt
+  blueprintVersionId
+  specVersionId
+  specVersionTag
+  artifactId
+  artifact {
+    id
+    coordinate
+    tag
+    digest
+  }
+  # The work that made it, so its row opens that work where it is followed.
+  madeBy {
+    ...GroupExecutionSummaryFields
+  }
+  ending
+  endedAt
+  canBeReturnedTo
+}
+
+# ── Taking a placement away ──
+#
+# The other direction of a release: a teardown workflow that destroys what stands at a placement and then ends it
+# (ADR005, ADR012). It waits out the grace a resource's retention declares, asks decommission policy, and may wait for
+# a person to agree. A refusal is an ordinary error with a message for the person: while a resource's retention protects
+# it, while a component depends on the resource, or while other work runs at the placement.
+mutation TearDownWorkloadInstance($input: TearDownWorkloadInstanceInput!) {
+  tearDownWorkloadInstance(input: $input) {
+    id
+  }
+}
+
+# Asks whether what stands at a placement is still what its tool left there: a drift check, which changes nothing and
+# opens in its subject's Activity. Refused while other work holds the placement.
+mutation RequestDriftCheck($input: RequestDriftCheckInput!) {
+  requestDriftCheck(input: $input) {
+    id
+  }
+}
+
+# Keeps a placement whose teardown ended without taking it away, so it reads as standing again.
+mutation KeepPlacement($input: KeepPlacementInput!) {
+  keepPlacement(input: $input)
+}
+
+# One resource or object a deployment left standing, as its tool recorded it: what names it, what it holds, the values
+# kept out of sight, and what that deployment did to it.
+fragment StandingResourceFields on StandingResource {
+  address
+  values
+  sensitive
+  action
+  kubernetes {
+    ...KubernetesObjectFields
+  }
+}
+
+# One output of the version an instance stands at, and what its run recorded for it.
+fragment InstanceOutputFields on InstanceOutput {
+  definition {
+    ...OutputDefinitionFields
+  }
+  recorded
+  json
+  sensitive
+  reportedTypeSchema
+}

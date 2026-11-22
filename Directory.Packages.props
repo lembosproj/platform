@@ -1,0 +1,165 @@
+<Project>
+  <!--
+  ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+  █████ ▀██ ██ ▄▄▄█▄▄ ▄▄█████▀ ██ ▄▄ ████ ▄▄ ██
+  █▀▀██ █ █ ██ ▄▄▄███ ████████ ██ ▀▄ █▀▀█ ▀▄ ██
+  █▄▄██ ██▄ ██ ▀▀▀███ ███████▀ ▀█ ▀▀ █▄▄█ ▀▀ ██
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <AspnetVersion>10.0.15</AspnetVersion>
+    <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
+    <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
+    <MicrosoftExtensionsLatesVersion>10.11.1</MicrosoftExtensionsLatesVersion>
+    <AspireVersion>17.0.0</AspireVersion>
+    <CommunityToolkitAspireVersion>17.0.0</CommunityToolkitAspireVersion>
+    <OpenIddictVersion>7.9.0</OpenIddictVersion>
+    <EfCoreVersion>10.0.15</EfCoreVersion>
+    <DispatchRVersion>2.3.1</DispatchRVersion>
+    <TemporalVersion>1.22.0</TemporalVersion>
+    <HotChocolateVersion>16.7.6</HotChocolateVersion>
+    <OpenTelemetryVersion>1.21.0</OpenTelemetryVersion>
+  </PropertyGroup>
+  <ItemGroup Label="GraphQL">
+    <PackageVersion Include="HotChocolate.AspNetCore" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.AspNetCore.Authorization" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.Data" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.Diagnostics" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.Types.Analyzers" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.Subscriptions.Redis" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="HotChocolate.Types.OffsetPagination" Version="$(HotChocolateVersion)" />
+    <PackageVersion Include="StrawberryShake.Server" Version="$(HotChocolateVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="System Packages">
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.0" />
+  </ItemGroup>
+  <ItemGroup Label="Aspire Packages">
+    <PackageVersion Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Redis" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Hosting.Testing" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.Npgsql" Version="$(AspireVersion)" />
+    <!-- Held at Aspire 17.0.0-preview.1.26567.5. Lift once a stable 17 is out. -->
+    <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(AspireVersion)-preview.1.26567.5" />
+    <PackageVersion Include="Aspire.StackExchange.Redis" Version="$(AspireVersion)" />
+    <PackageVersion Include="Aspire.StackExchange.Redis.DistributedCaching" Version="$(AspireVersion)" />
+    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.MailPit" Version="$(CommunityToolkitAspireVersion)" />
+    <PackageVersion Include="CommunityToolkit.Aspire.Hosting.Floci" Version="$(CommunityToolkitAspireVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Microsoft ASP.NET Core Packages">
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.StackExchangeRedis" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Http.Abstractions" Version="$(AspnetCoreVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="$(AspnetVersion)" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="$(AspnetVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Microsoft Extensions Packages">
+    <PackageVersion Include="Microsoft.Extensions.Caching.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="$(MicrosoftExtensionsLatesVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="$(MicrosoftExtensionsLatesVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery.Yarp" Version="$(MicrosoftExtensionsLatesVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <!--
+    The container implementation, not just the abstractions. Referenced explicitly by the tests that build a
+    real provider: it arrives transitively through EF Core, and depending on that would make an unrelated EF
+    upgrade break composition testing.
+    -->
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="$(MicrosoftExtensionsVersion)" />
+    <!--
+    The reverse proxy the development gateway is built from. Pinned to the version
+    Microsoft.Extensions.ServiceDiscovery.Yarp is compiled against: the destination resolver it contributes
+    implements a YARP interface, so a proxy newer than the resolver expects fails at composition rather than
+    at restore.
+    -->
+    <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup Label="Microsoft EF/OpenAPI Packages">
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="$(EfCoreVersion)" />
+    <PackageVersion Include="Microsoft.Net.Http.Headers" Version="$(MicrosoftExtensionsVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="OpenTelemetry Packages">
+    <PackageVersion Include="OpenTelemetry" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="$(OpenTelemetryVersion)" />
+    <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="$(OpenTelemetryVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Temporal Packages">
+    <PackageVersion Include="Temporalio" Version="$(TemporalVersion)" />
+    <PackageVersion Include="Temporalio.Extensions.Hosting" Version="$(TemporalVersion)" />
+    <!-- Emits workflow and activity spans onto the same traces the API already produces. -->
+    <PackageVersion Include="Temporalio.Extensions.OpenTelemetry" Version="$(TemporalVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Misc Packages">
+    <PackageVersion Include="FluentValidation" Version="12.2.0" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
+    <!-- The authenticator enrolment's QR code, drawn on the server as an SVG path: no script, nothing for the
+         sign-in pages' content policy to allow. MIT, and no dependencies. -->
+    <PackageVersion Include="Net.Codecrete.QrCodeGenerator" Version="3.2.1" />
+  </ItemGroup>
+  <ItemGroup Label="OpenIddict Packages">
+    <PackageVersion Include="OpenIddict.AspNetCore" Version="$(OpenIddictVersion)" />
+    <PackageVersion Include="MailKit" Version="4.18.2" />
+    <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="$(OpenIddictVersion)" />
+    <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
+    <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
+    <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.7.3" />
+  </ItemGroup>
+  <ItemGroup Label="Mediator Packages">
+    <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="UI Packages">
+    <PackageVersion Include="MudBlazor" Version="9.14.0" />
+    <PackageVersion Include="Blazored.LocalStorage" Version="4.5.0" />
+    <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.1.0" />
+  </ItemGroup>
+  <ItemGroup Label="Platform Packages">
+    <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.17.1" />
+    <PackageVersion Include="Google.Apis.Auth" Version="1.78.0" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.2" />
+    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.3" />
+    <!--
+    Roles made in the AWS emulator, as an account's owner would make them: the app host's, which the sample's accounts
+    are reached as, and the integration suite's, which its transcript store assumes.
+    -->
+    <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.0.103.17" />
+    <PackageVersion Include="KubernetesClient" Version="21.0.8" />
+    <PackageVersion Include="SSH.NET" Version="2026.0.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <!--
+    OpenPGP, for one thing: checking that a Terraform release's checksum file carries HashiCorp's signature
+    before the binary it names runs against somebody's cloud account. .NET has no OpenPGP of its own, and a
+    checksum from the same host as the archive proves only that the download was not corrupted.
+    -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+  </ItemGroup>
+  <ItemGroup Label="Transitive pins">
+    <!--
+    Nothing here references WebUtilities. StrawberryShake.Transport.Http 16.7.3 brings 10.0.0, which carries a
+    known vulnerability (GHSA-x33c-w48q-qrgc) that the audit above turns into a failed build. Transitive pinning
+    lifts it to the patched line; drop this entry once StrawberryShake depends on a fixed version itself.
+    -->
+    <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="$(AspnetVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Test Packages">
+    <PackageVersion Include="bunit" Version="2.15.2" />
+  </ItemGroup>
+</Project>

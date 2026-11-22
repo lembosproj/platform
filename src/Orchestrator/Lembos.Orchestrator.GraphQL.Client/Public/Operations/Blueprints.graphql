@@ -1,0 +1,894 @@
+# The Platform slice's list page. A blueprint is what a component or resource is built from, in versions,
+# so the tool and the latest runnable version are what distinguish two rows — a blueprint with no
+# runnable version is published and unusable, which is worth seeing without opening it.
+query ListBlueprints(
+  $search: String
+  $toolType: String
+  $type: String
+  $status: String
+  $skip: Int
+  $take: Int
+  # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
+  $ownerIds: [UUID!]
+) {
+  blueprints(
+    search: $search
+    toolType: $toolType
+    type: $type
+    status: $status
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      toolType
+      status
+      latestRunnableVersion {
+        versionTag
+      }
+    }
+  }
+}
+
+# The detail page. A blueprint's versions are the page rather than a footnote to it: a version carries the
+# artifact coordinate, the tool that applies it, and the inputs and outputs it declares — and whether the
+# artifact is still fetchable, which nothing else in the schema answers. A draft is edited in the same view.
+query GetBlueprint($id: UUID!) {
+  blueprint(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    type
+    toolType
+    status
+    description
+    # Both carried, because they are not the same fact and the header shows only the latter status. A
+    # blueprint archived after being deprecated still has the sentence that explains the deprecation.
+    deprecationReason
+    archiveReason
+    owner {
+      id
+      name
+    }
+    # The version a profile would resolve to today. Null is a real answer — published and unusable — and it
+    # is the one worth saying loudly.
+    latestRunnableVersion {
+      id
+      versionTag
+    }
+    versions {
+      id
+      versionTag
+      status
+      description
+      # When and by whom it was started and published, and how many subjects use it in force: what its row says.
+      audit {
+        ...VersionAuditFields
+      }
+      usedBy
+      # Two axes, deliberately separate. status says whether the version is *permitted*; availabilityStatus
+      # says whether its artifact is actually there. isRunnable is the conjunction, and it is what a profile
+      # resolves on — collapsing them would make an upstream outage look like a governance decision.
+      isRunnable
+      isLatestRunnable
+      availabilityStatus
+      availabilityCheckedAt
+      availabilityMessage
+      # Set while an answer about the artifact is on its way; closed by the check made for it, answered or not. The
+      # checks themselves are the blueprint's Activity.
+      checkRequestedAt
+      resolvedDigest
+      # True when a pinned digest and the probed one disagree: the artifact moved under a reference that was
+      # meant to be immutable, which is a supply-chain signal rather than a stale field.
+      hasDigestMismatch
+      # Where each section of a draft stands — the server's reading, null on a version that is not a draft.
+      readiness {
+        ...ReadinessSectionFields
+      }
+      ...BlueprintVersionContract
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# ── Commands ──
+
+mutation CreateBlueprint($input: CreateBlueprintInput!) {
+  createBlueprint(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameBlueprint($input: RenameBlueprintInput!) {
+  renameBlueprint(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateBlueprintDescription($input: UpdateBlueprintDescriptionInput!) {
+  updateBlueprintDescription(input: $input) {
+    id
+    description
+  }
+}
+
+# Advisory at the blueprint level — each version pins its own tool and version — so this changes what the
+# catalogue can be filtered by rather than how anything already published is applied.
+mutation ChangeBlueprintToolType($input: ChangeBlueprintToolTypeInput!) {
+  changeBlueprintToolType(input: $input) {
+    id
+    toolType
+  }
+}
+
+mutation ChangeBlueprintOwner($input: ChangeBlueprintOwnerInput!) {
+  changeBlueprintOwner(input: $input) {
+    id
+  }
+}
+
+# Deprecating carries a reason because it deprecates every published version with it: nothing new chooses any
+# version of this blueprint, while everything already pinned keeps resolving.
+mutation DeprecateBlueprint($input: DeprecateBlueprintInput!) {
+  deprecateBlueprint(input: $input) {
+    id
+    status
+    deprecationReason
+  }
+}
+
+mutation ArchiveBlueprint($input: ArchiveBlueprintInput!) {
+  archiveBlueprint(input: $input) {
+    id
+    status
+    archiveReason
+  }
+}
+
+mutation RestoreBlueprint($input: RestoreBlueprintInput!) {
+  restoreBlueprint(input: $input) {
+    id
+    status
+  }
+}
+
+# ── Versions ──
+#
+# Draft → Published → Deprecated → Withdrawn, and content is frozen at publish: a workload instance that pins a
+# version must keep resolving to the same content, so a published version is superseded rather than corrected.
+# Drafting is the only way in: a version is published once a check has found its artifact, and only a stored
+# draft has been checked.
+
+mutation DraftBlueprintVersion($input: DraftBlueprintVersionInput!) {
+  draftBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+# Removed outright, freeing its tag: nothing can have pinned a draft.
+mutation DiscardBlueprintDraftVersion($input: DiscardBlueprintDraftVersionInput!) {
+  discardBlueprintDraftVersion(input: $input) {
+    id
+  }
+}
+
+mutation PublishExistingBlueprintVersion($input: PublishExistingBlueprintVersionInput!) {
+  publishExistingBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+# Tries the version's artifact again — after a credential was given its source, or when somebody
+# suspects a published one has moved.
+mutation RequestBlueprintVersionCheck($input: RequestBlueprintVersionCheckInput!) {
+  requestBlueprintVersionCheck(input: $input) {
+    id
+  }
+}
+
+# Discouraged, not broken: still resolvable for anything already pinned to it.
+mutation DeprecateBlueprintVersion($input: DeprecateBlueprintVersionInput!) {
+  deprecateBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+# Out of service entirely. Anything still pinned to a withdrawn version is a finding rather than a working
+# configuration, which is why this one asks for a reason and the reader is told what it costs.
+mutation WithdrawBlueprintVersion($input: WithdrawBlueprintVersionInput!) {
+  withdrawBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+mutation ReactivateBlueprintVersion($input: ReactivateBlueprintVersionInput!) {
+  reactivateBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+# ── A draft, section by section ──
+#
+# One mutation per sheet: each saves its own section, so two people editing different parts of a draft do not
+# overwrite each other. Each answers with the blueprint; the page re-reads what it shows.
+
+mutation RenameBlueprintDraftVersion($input: RenameBlueprintDraftVersionInput!) {
+  renameBlueprintDraftVersion(input: $input) {
+    id
+  }
+}
+
+mutation UpdateBlueprintDraftNotes($input: UpdateBlueprintDraftNotesInput!) {
+  updateBlueprintDraftNotes(input: $input) {
+    id
+  }
+}
+
+mutation UpdateBlueprintDraftTool($input: UpdateBlueprintDraftToolInput!) {
+  updateBlueprintDraftTool(input: $input) {
+    id
+  }
+}
+
+# A source is proposed, checked by the fleet that would run it, and becomes the draft's only once the check
+# finds it. The sheet follows the candidate until it is promoted or refused.
+mutation ProposeBlueprintDraftSource($input: ProposeBlueprintDraftSourceInput!) {
+  proposeBlueprintDraftSource(input: $input) {
+    id
+  }
+}
+
+# For a source host that is down, not an artifact that is missing. Publishing still waits for a check.
+mutation SaveBlueprintDraftSourceUnchecked($input: SaveBlueprintDraftSourceUncheckedInput!) {
+  saveBlueprintDraftSourceUnchecked(input: $input) {
+    id
+  }
+}
+
+mutation UpdateBlueprintDraftComposition($input: UpdateBlueprintDraftCompositionInput!) {
+  updateBlueprintDraftComposition(input: $input) {
+    id
+  }
+}
+
+mutation AddInputDefinition($input: AddInputDefinitionInput!) {
+  addInputDefinition(input: $input) {
+    id
+  }
+}
+
+mutation UpdateInputDefinition($input: UpdateInputDefinitionInput!) {
+  updateInputDefinition(input: $input) {
+    id
+  }
+}
+
+mutation RemoveInputDefinitions($input: RemoveInputDefinitionsInput!) {
+  removeInputDefinitions(input: $input) {
+    id
+  }
+}
+
+mutation AddOutputDefinition($input: AddOutputDefinitionInput!) {
+  addOutputDefinition(input: $input) {
+    id
+  }
+}
+
+mutation UpdateOutputDefinition($input: UpdateOutputDefinitionInput!) {
+  updateOutputDefinition(input: $input) {
+    id
+  }
+}
+
+mutation RemoveOutputDefinition($input: RemoveOutputDefinitionInput!) {
+  removeOutputDefinition(input: $input) {
+    id
+  }
+}
+
+# The environment blueprints a component or resource draft is designed against — the set, replaced whole. What
+# it may read as environment.outputs.* and where it may be placed both follow from it (ADR014).
+# What a draft's drift check does not count — a chart's fields, or a module's attributes: the whole list, in place of
+# the draft's.
+mutation SetBlueprintDraftDriftIgnores($input: SetBlueprintDraftDriftIgnoresInput!) {
+  setBlueprintDraftDriftIgnores(input: $input) {
+    id
+  }
+}
+
+mutation SetBlueprintDraftRunsOn($input: SetBlueprintDraftRunsOnInput!) {
+  setBlueprintDraftRunsOn(input: $input) {
+    id
+  }
+}
+
+# What an environment blueprint draft answers for an output name it stopped publishing, so readers written
+# before the rename keep resolving.
+mutation SetOutputFallback($input: SetOutputFallbackInput!) {
+  setOutputFallback(input: $input) {
+    id
+  }
+}
+
+mutation RemoveOutputFallback($input: RemoveOutputFallbackInput!) {
+  removeOutputFallback(input: $input) {
+    id
+  }
+}
+
+# A slot dimension an environment blueprint draft requires of every slot, so it and what runs on it may read it as
+# environment.slot.dimensions.<name>.
+mutation SetBlueprintDraftDimension($input: SetBlueprintDraftDimensionInput!) {
+  setBlueprintDraftDimension(input: $input) {
+    id
+  }
+}
+
+mutation RemoveBlueprintDraftDimension($input: RemoveBlueprintDraftDimensionInput!) {
+  removeBlueprintDraftDimension(input: $input) {
+    id
+  }
+}
+
+# The environment blueprints a draft may be designed against, for the sheet that names them.
+query ListEnvironmentBlueprints {
+  blueprints(type: "Environment", status: "Active", take: 50) {
+    items {
+      id
+      qualifiedName
+      description
+      latestRunnableVersion {
+        versionTag
+      }
+    }
+  }
+}
+
+# What one version holds, for a sheet editing it: re-read after every act rather than patched locally, so what
+# the sheet shows is what the server stored.
+query GetBlueprintVersionContract($versionId: UUID!) {
+  blueprintByVersion(versionId: $versionId) {
+    id
+    qualifiedName
+    type
+    toolType
+    versions {
+      ...BlueprintVersionContract
+    }
+  }
+}
+
+# The names an input may read at a level, with what each reads and whether every run can answer it — the
+# picker offers exactly what the server will accept. With the version, the environment outputs it may read are
+# listed by name: the contract of the environment blueprints it runs on.
+query GetValueVocabulary($blueprintType: String!, $level: String, $versionId: UUID) {
+  valueVocabulary(blueprintType: $blueprintType, level: $level, versionId: $versionId) {
+    name
+    description
+    alwaysResolvable
+  }
+}
+
+# What a draft's target generation may say: each type of target's rules — the exchanges it is reached by and the
+# fields each gives its target — and the names each level may read those fields from, so the sheet offers exactly
+# what the server accepts.
+query GetTargetGenerationChoices($versionId: UUID!) {
+  executionTargetTypes {
+    ...ExecutionTargetTypeRulesFields
+  }
+  foundation: targetGenerationVocabulary(versionId: $versionId, level: "Foundation") {
+    ...GenerationNameFields
+  }
+  slot: targetGenerationVocabulary(versionId: $versionId, level: "Slot") {
+    ...GenerationNameFields
+  }
+}
+
+# How each row of a version stands to what its tool declares, level by level — a workload's one, an environment's
+# foundation and slot — in one document: what the version's tables say on each row, and what a row's sheet leaves to
+# the tool. A level never read answers null.
+query GetToolComparison($versionId: UUID!) {
+  workload: sourceInterface(versionId: $versionId) {
+    ...LevelToolComparisonFields
+  }
+  foundation: sourceInterface(versionId: $versionId, level: "Foundation") {
+    ...LevelToolComparisonFields
+  }
+  slot: sourceInterface(versionId: $versionId, level: "Slot") {
+    ...LevelToolComparisonFields
+  }
+}
+
+# ── Fragments ──
+
+# A name a target generation may read, and what it reads.
+fragment GenerationNameFields on VocabularyEntry {
+  name
+  description
+}
+
+fragment LevelToolComparisonFields on SourceInterface {
+  id
+  comparison {
+    ...ToolComparisonFields
+  }
+}
+
+fragment ToolComparisonFields on ToolComparison {
+  ofSource
+  inputs {
+    ...ToolInputComparisonFields
+  }
+  outputs {
+    ...ToolOutputComparisonFields
+  }
+}
+
+fragment ToolInputComparisonFields on ToolInputComparison {
+  name
+  comparison
+  aspects
+  declared {
+    ...ObservedInputFields
+  }
+}
+
+fragment ObservedInputFields on ObservedInput {
+  typeSchema
+  required
+  description
+  default
+}
+
+fragment ToolOutputComparisonFields on ToolOutputComparison {
+  name
+  comparison
+  aspects
+  declared {
+    ...ObservedOutputFields
+  }
+}
+
+fragment ObservedOutputFields on ObservedOutput {
+  typeSchema
+  description
+  sensitive
+}
+
+# Everything a version declares, shared by the page and the sheets that edit it.
+fragment BlueprintVersionContract on BlueprintVersion {
+  id
+  versionTag
+  status
+  checkRequestedAt
+  availabilityStatus
+  tool {
+    ...BlueprintToolFields
+  }
+  # A source on trial: what the author proposed, and what its check found if it refused it.
+  candidate {
+    ...BlueprintCandidateFields
+  }
+  ...EnvironmentBlueprintVersionContract
+  ...WorkloadBlueprintVersionContract
+}
+
+# What only an environment blueprint's version holds: what it builds at each slot, the targets it generates, what it
+# answers for names it stopped publishing, and the dimensions it requires of every slot.
+fragment EnvironmentBlueprintVersionContract on EnvironmentBlueprintVersion {
+  slotTool {
+    ...BlueprintToolFields
+  }
+  # What the last check found of each level's artifact on its own: the version's availabilityStatus is made from both.
+  foundationArtifact {
+    availability
+    message
+  }
+  slotArtifact {
+    availability
+    message
+  }
+  generatesTargets {
+    ...TargetGenerationFields
+  }
+  outputFallbacks {
+    ...OutputFallbackFields
+  }
+  dimensions {
+    ...DimensionDefinitionFields
+  }
+}
+
+# What only a component's or resource's version holds: the environment blueprints it runs on.
+fragment WorkloadBlueprintVersionContract on WorkloadBlueprintVersion {
+  runsOnBlueprints {
+    id
+    qualifiedName
+  }
+}
+
+# How a level is built and applied, one shape per tool: its artifact, the tool and its pin, what only that tool says of
+# the level, and what the level takes and returns — its tool's, in the order an author reads them.
+fragment BlueprintToolFields on BlueprintTool {
+  type
+  version
+  source {
+    ...BlueprintSource
+  }
+  inputs {
+    ...InputDefinitionFields
+  }
+  outputs {
+    ...OutputDefinitionFields
+  }
+  ...ModuleToolFields
+  ...HelmToolFields
+}
+
+# What only a chart says: the fields its drift check does not count in its objects.
+fragment HelmToolFields on HelmTool {
+  driftIgnores {
+    ...ObjectDriftIgnoreFields
+  }
+}
+
+fragment ObjectDriftIgnoreFields on ObjectDriftIgnore {
+  kind
+  name
+  paths
+}
+
+# The attributes a module's drift check does not count in its resources: a type, one resource of it or every one.
+fragment ResourceDriftIgnoreFields on ResourceDriftIgnore {
+  type
+  address
+  attributes
+}
+
+fragment ModuleToolFields on ModuleTool {
+  # Where the level keeps its state: with the platform, or in a backend under a key each environment answers.
+  state {
+    ...TerraformStateFields
+  }
+  # The key its runs work against — its state's, else its module's first; null where it reaches no target.
+  runsUnder
+  # What the level's module needs of providers, as a check last read it — read off the module, never written.
+  providers {
+    ...ProviderReadingFields
+  }
+  driftIgnores {
+    ...ResourceDriftIgnoreFields
+  }
+}
+
+# Where a Terraform level keeps its state, one shape per backend.
+fragment TerraformStateFields on TerraformState {
+  type
+  ...S3StateFields
+  ...KubernetesStateFields
+  ...AzureRmStateFields
+  ...GcsStateFields
+}
+
+fragment S3StateFields on S3State {
+  key
+  prefix
+  lock {
+    type
+    ...DynamoTableLockFields
+  }
+}
+
+fragment DynamoTableLockFields on DynamoTableLock {
+  table
+}
+
+fragment KubernetesStateFields on KubernetesState {
+  key
+  namespace
+}
+
+fragment AzureRmStateFields on AzureRmState {
+  key
+  prefix
+}
+
+fragment GcsStateFields on GcsState {
+  key
+  prefix
+}
+
+# A module read for what it needs of providers: every requirement, or why it could not be read.
+fragment ProviderReadingFields on ProviderReading {
+  type
+  ...ProvidersReadFields
+  ...ProvidersUnreadableFields
+}
+
+fragment ProvidersReadFields on ProvidersRead {
+  requirements {
+    ...ProviderRequirementFields
+  }
+}
+
+fragment ProvidersUnreadableFields on ProvidersUnreadable {
+  reason
+}
+
+# One provider configuration the module needs, and how the platform answers it: a target's, nothing, the module's own,
+# or nothing the platform reaches.
+fragment ProviderRequirementFields on ProviderRequirement {
+  type
+  localName
+  alias
+  source
+  ...TargetedProviderRequirementFields
+}
+
+fragment TargetedProviderRequirementFields on TargetedProviderRequirement {
+  targetType
+  # The key an environment answers it under.
+  key
+}
+
+# Where a version's artifact lives, in its type's own fields: a git repository at a ref, or an OCI artifact at a tag.
+fragment BlueprintSource on BlueprintArtifactSource {
+  type
+  address
+  digest
+  path
+  ...GitSourceFields
+  ...OciSourceFields
+}
+
+fragment GitSourceFields on GitSource {
+  url
+  ref
+}
+
+fragment OciSourceFields on OciSource {
+  registry
+  package
+  tag
+}
+
+fragment InputDefinitionFields on InputDefinition {
+  name
+  typeSchema
+  required
+  description
+  declaredDefault
+  # The sides supplying some place of it; each binding says which.
+  providers
+  # Rendered for a reader; the bindings are what an editor changes.
+  value
+  bindings {
+    ...InputBindingFields
+  }
+  # What the blueprint narrows it to beyond the tool's type, and the type a value is held to with them: what a form
+  # for a value is built from.
+  limits {
+    ...InputLimitFields
+  }
+  checkedTypeSchema
+}
+
+fragment InputLimitFields on InputLimit {
+  path
+  keyword
+  word
+  value
+}
+
+# The nested selections below are fragments of their own because a selection nested inside a shared fragment is named
+# after whichever operation the generator reads first, and that order differs between machines; code reads them
+# through these fragments' interfaces, which are named the same everywhere.
+fragment BlueprintCandidateFields on BlueprintCandidateSource {
+  level
+  requestedAt
+  status
+  message
+  checkedAt
+  source {
+    ...BlueprintSource
+  }
+}
+
+fragment TargetGenerationFields on TargetGeneration {
+  level
+  type
+  method
+  connection {
+    field
+    reference
+  }
+}
+
+fragment InputBindingFields on InputBinding {
+  path
+  provider
+  expression {
+    ...ValueExpressionFields
+  }
+}
+
+# How one value is said, with a fragment per case: a reader matches on the case's own interface, and every selection of
+# an expression goes through this one fragment so the client keeps one reader for the type.
+fragment ValueExpressionFields on ValueExpression {
+  written
+  ...LiteralExpressionFields
+  ...ReferenceExpressionFields
+  ...TemplateExpressionFields
+  ...DerivationExpressionFields
+  ...SecretExpressionFields
+}
+
+fragment LiteralExpressionFields on LiteralExpression {
+  json
+}
+
+fragment ReferenceExpressionFields on ReferenceExpression {
+  reference {
+    ...ValueReferenceFields
+  }
+}
+
+fragment TemplateExpressionFields on TemplateExpression {
+  text
+}
+
+fragment DerivationExpressionFields on DerivationExpression {
+  name
+}
+
+fragment SecretExpressionFields on SecretExpression {
+  secret {
+    ...SecretReferenceFields
+  }
+}
+
+# What a reference reads, as written, and in its scope's own words — what an editor sends back to keep it.
+fragment ValueReferenceFields on ValueReference {
+  written
+  ...DependencyReferenceFields
+  ...ArtifactReferenceFields
+  ...ContextReferenceFields
+  ...EnvironmentOutputReferenceFields
+}
+
+fragment ArtifactReferenceFields on ArtifactReference {
+  name
+}
+
+fragment ContextReferenceFields on ContextReference {
+  name
+}
+
+fragment EnvironmentOutputReferenceFields on EnvironmentOutputReference {
+  name
+}
+
+fragment DependencyReferenceFields on DependencyReference {
+  entryType
+  entryId
+  output
+}
+
+# A pointer into a vault, never the secret.
+fragment SecretReferenceFields on SecretReference {
+  vaultPath
+  key
+  version
+}
+
+fragment OutputDefinitionFields on OutputDefinition {
+  name
+  typeSchema
+  description
+  source {
+    ...OutputSourceFields
+  }
+}
+
+# Where an output comes from, with a fragment per source: a reader matches on the source's own interface, and every
+# selection of a source goes through this one fragment so the client keeps one reader for the type.
+fragment OutputSourceFields on OutputSource {
+  sensitive
+  ...OwnOutputFields
+  ...DeclaredOutputFields
+  ...ReferenceOutputFields
+  ...TemplateOutputFields
+  ...SecretOutputFields
+  ...ExtractOutputFields
+}
+
+fragment OwnOutputFields on OwnOutput {
+  sensitive
+}
+
+fragment DeclaredOutputFields on DeclaredOutput {
+  sensitive
+}
+
+fragment ReferenceOutputFields on ReferenceOutput {
+  reference {
+    ...ValueReferenceFields
+  }
+}
+
+fragment TemplateOutputFields on TemplateOutput {
+  text
+}
+
+fragment SecretOutputFields on SecretOutput {
+  name
+  key
+}
+
+fragment ExtractOutputFields on ExtractOutput {
+  apiVersion
+  kind
+  name
+  path
+}
+
+fragment DimensionDefinitionFields on DimensionDefinition {
+  name
+  description
+}
+
+fragment OutputFallbackFields on OutputFallback {
+  name
+  fallback
+}
+
+# Importing from a draft level's source: asked for, then followed until the reading it waits on lands.
+mutation ImportFromSource($input: ImportFromSourceInput!) {
+  importFromSource(input: $input) {
+    id
+  }
+}
+
+# Where reading a draft level's source stands — its latest inspect, step by step — and what the last import did, which
+# a sheet waiting on one reports.
+query GetSourceInterface($versionId: UUID!, $level: String) {
+  sourceInterface(versionId: $versionId, level: $level) {
+    id
+    state
+    # A reading asked for that no inspect has finished, and one asked for that none has been made for yet.
+    readPending
+    isInspectWaiting
+    importPending
+    importsInputs
+    importsOutputs
+    lastImportMessage
+    lastImportSucceeded
+    lastImportAt
+  }
+}
+
+# The tool-version picker's list. Offered rather than typed, because the Orchestrator checks nothing about a
+# pin — a version that was never released is a 404 at the first run.
+query GetToolReleases($tool: String!) {
+  toolReleases(tool: $tool) {
+    version
+  }
+}

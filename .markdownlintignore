@@ -1,0 +1,10 @@
+# The one ignore list. The Markdownlint workflow and the ci-check skill run markdownlint with no --ignore of
+# their own, so this file is what every run honours; markdownlint-cli reads it without being told to.
+#
+# .claude/ holds vendored skills that are not held to this repository's rules. node_modules is matched at
+# any depth because the Portal's JavaScript bundles install one under src/, and a glob rooted at the top
+# would miss it.
+.claude/
+.dotnet/
+leps/NNNN-template/
+**/node_modules/**

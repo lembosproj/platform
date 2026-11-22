@@ -1,0 +1,93 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing the blueprint something is built from.
+
+    A blueprint with no runnable version is published and unusable — permitted by the platform, and a trap
+    for whoever picks it, because the component it creates cannot be provisioned and nothing says so until
+    somebody tries. The option is offered and marked rather than hidden: it is a legitimate choice while a
+    version is being prepared, and hiding it would leave the reader unable to find a blueprint they know
+    exists.
+*@
+
+<MudAutocomplete T="BlueprintOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 HelperText="@Helper" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center justify-space-between" style="gap:.5rem; width:100%">
+            <div class="d-flex align-center" style="gap:.5rem">
+                <MudIcon Icon="@LembosIcons.Blueprint" Size="Size.Small"
+                         Color="@EntityTypes.Blueprints.Color" />
+                <div>
+                    <MudText Typo="Typo.body2">@option.QualifiedName</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@option.Tool</MudText>
+                </div>
+            </div>
+
+            @if (!option.Runnable)
+            {
+                <MudTooltip Text="Published, but no version can currently be run. Anything built from it cannot be provisioned yet.">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
+                        not runnable
+                    </MudChip>
+                </MudTooltip>
+            }
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">No blueprint matches.</MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int Limit = 20;
+
+    [Parameter] public string Label { get; set; } = "Blueprint";
+
+    [Parameter] public BlueprintOption? Value { get; set; }
+
+    [Parameter] public EventCallback<BlueprintOption?> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>
+    /// Narrows the list to blueprints that build one type of thing: "Component" or "Resource".
+    /// </summary>
+    /// <remarks>
+    /// The domain refuses a component built from a resource blueprint, and the reader cannot know that in advance
+    /// from the names. Set it on a create form. Leave it null on a filter, where the reader wants to see everything.
+    /// </remarks>
+    [Parameter] public string? Type { get; set; }
+
+    private string? Helper => HelperText ?? "The blueprint this is built from. It cannot be changed casually later.";
+
+    private async Task<IEnumerable<BlueprintOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.ListBlueprints.ExecuteAsync(
+            search: string.IsNullOrWhiteSpace(term) ? null : term,
+            toolType: null,
+            type: Type,
+            // Active only: a picker offers something to use, and an archived blueprint is one the platform
+            // has stopped offering.
+            status: "Active",
+            skip: 0,
+            take: Limit,
+            ownerIds: null,
+            cancellationToken: cancellationToken);
+
+        return result.IsErrorResult()
+            ? []
+            : (result.Data?.Blueprints?.Items ?? []).Select(blueprint => new BlueprintOption(
+                blueprint.Id, blueprint.QualifiedName, blueprint.ToolType,
+                blueprint.LatestRunnableVersion is not null));
+    }
+}

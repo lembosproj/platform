@@ -1,0 +1,227 @@
+@*
+    One output built in a sheet of its own, as the input's is (InputBuilder): what it is on one line — its name, its type
+    and whether it is sensitive — then what it is for and what its type asks, then how it is published: who publishes
+    it and what that way needs, each a labelled field — a name to read, a template, a secret and its key. An object's
+    properties are cards of their own, closed until opened, nested ones inside theirs. Changing a type redraws what
+    follows.
+
+    Where the level's tool declares the output (Declared), what it declares reads as the tool's: its name, whether it is
+    sensitive, and its type and properties where it declares a type — an import takes them again (ADR018).
+
+    What a source needs depends on the tool: Helm publishes nothing, so each output says where the platform reads it;
+    a tool with outputs of its own reports them, and is offered no other source. Only an environment blueprint offers
+    one each environment declares.
+*@
+
+<div class="builder">
+    @if (DeclaredNote is { Length: > 0 } note)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">@note</MudText>
+    }
+
+    <div class="builder-title">
+        <div class="builder-title-name">
+            @if (ToolsName)
+            {
+                <code class="builder-tools">@Draft.Name</code>
+            }
+            else
+            {
+                <MudTextField @bind-Value="Draft.Name" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                              AutoFocus="@(Draft.OpenedAs is null)" Placeholder="name" Class="contract-code-field" aria-label="Name" />
+            }
+        </div>
+        <TypeKindSelect Type="@Draft.Type" Kinds="@SchemaTypeDraft.KindsFor(Tool)" ReadOnly="@ToolsType" Changed="@Refresh"
+                        Label="@($"The type of {NameOrIt}")" />
+        @if (!ToolsType && Draft.Type.CanBeNullable)
+        {
+            <ToggleChip Value="@Draft.Type.Nullable" ValueChanged="@NullableCallback(Draft.Type)" OnText="nullable" OffText="not null"
+                        OnColor="Color.Secondary" Label="@($"Whether null is a value of {NameOrIt}")" />
+        }
+        @* A secret is sensitive by what it is; the others say so here — the tool, where it declares the output. *@
+        @if (ToolsName || Draft.Source is OutputDraft.Own or OutputDraft.Declared)
+        {
+            <ToggleChip Value="@Draft.Sensitive" ValueChanged="@SensitiveChanged" OnText="sensitive" OffText="not sensitive"
+                        OnColor="Color.Warning" ReadOnly="@ToolsName" ReadOnlyTitle="Declared by the tool"
+                        Label="@($"Whether {NameOrIt} is kept out of sight")" />
+        }
+    </div>
+
+    <BuilderFields>
+        <BuilderField Label="Description" Wide="true">
+            <MudTextField @bind-Value="Draft.Description" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Lines="1" Sizing="InputSizing.Auto"
+                          MaxLines="4" Placeholder="what it is for" aria-label="Description" />
+        </BuilderField>
+    </BuilderFields>
+
+    @if (!ToolsType)
+    {
+        <TypeBuilder Type="@Draft.Type" Kinds="@SchemaTypeDraft.KindsFor(Tool)" Changed="@Refresh" />
+    }
+
+    <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">Published</MudText>
+
+    <BuilderFields>
+        @* A line of its own, at a column's width: what each way of publishing needs starts on the line under it. *@
+        <BuilderField Label="Publisher" Wide="true">
+            <div style="width:calc(50% - .625rem)">
+            <MudSelect T="string" Value="@Draft.Source" ValueChanged="@SourceChanged" Variant="Variant.Text" Margin="Margin.Dense"
+                       Dense="true" aria-label="Publisher" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@SourceLabel">
+                @foreach (var (source, label, publisher) in Sources)
+                {
+                    @* Which way the platform reads one rides beside it, as the provider select shows who has to act. *@
+                    <MudSelectItem T="string" Value="@source">
+                        <span class="d-flex justify-space-between" style="gap:1rem; width:100%">
+                            <span>@label</span>
+                            @if (publisher != label)
+                            {
+                                <span class="mud-text-secondary">@publisher</span>
+                            }
+                        </span>
+                    </MudSelectItem>
+                }
+            </MudSelect>
+            </div>
+            @if (SourceHelp is { } help)
+            {
+                <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block">@help</MudText>
+            }
+        </BuilderField>
+
+        @switch (Draft.Source)
+        {
+            case OutputDraft.Reference:
+                <BuilderField Label="Read from" Wide="true">
+                    <MudTextField @bind-Value="Draft.ReadFrom" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                                  Class="contract-code-field" Placeholder="values.master.service.port"
+                                  HelperText="values.*, release.*, or any name an input reads." aria-label="Read from" />
+                </BuilderField>
+                break;
+
+            case OutputDraft.Template:
+                <BuilderField Label="Template" Wide="true">
+                    <MudTextField @bind-Value="Draft.ReadFrom" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                                  Class="contract-code-field" aria-label="Template" Lines="1" Sizing="InputSizing.Auto" MaxLines="4"
+                                  Placeholder="{{ release.name }}-master.{{ release.namespace }}.svc" />
+                </BuilderField>
+                break;
+
+            case OutputDraft.Secret:
+                <BuilderField Label="Secret">
+                    <MudTextField @bind-Value="Draft.SecretName" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                                  Class="contract-code-field" Placeholder="{{ release.name }}" aria-label="Secret name" />
+                </BuilderField>
+                <BuilderField Label="Key">
+                    <MudTextField @bind-Value="Draft.SecretKey" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                                  Class="contract-code-field" Placeholder="key" HelperText="Empty for the whole secret."
+                                  aria-label="Key in the secret" />
+                </BuilderField>
+                break;
+
+            case OutputDraft.Extract:
+                @* Read once from the cluster after the chart is installed and its own tests have passed. *@
+                <BuilderField Label="API version">
+                    <MudTextField @bind-Value="Draft.ObjectApiVersion" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense"
+                                  Immediate="true" Class="contract-code-field" Placeholder="networking.k8s.io/v1" aria-label="API version" />
+                </BuilderField>
+                <BuilderField Label="Kind">
+                    <MudTextField @bind-Value="Draft.ObjectKind" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense"
+                                  Immediate="true" Class="contract-code-field" Placeholder="Ingress" aria-label="Kind" />
+                </BuilderField>
+                <BuilderField Label="Object name">
+                    <MudTextField @bind-Value="Draft.ObjectName" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense"
+                                  Immediate="true" Class="contract-code-field" Placeholder="{{ release.name }}" aria-label="Object name" />
+                </BuilderField>
+                <BuilderField Label="Field" Wide="true">
+                    <MudTextField @bind-Value="Draft.FieldPath" @bind-Value:after="Notify" Variant="Variant.Text" Margin="Margin.Dense"
+                                  Immediate="true" Class="contract-code-field" Placeholder=".status.loadBalancer.ingress[0].hostname"
+                                  HelperText="Read once the chart is installed and its tests have passed. Never a Secret."
+                                  aria-label="Field path" />
+                </BuilderField>
+                break;
+        }
+    </BuilderFields>
+
+    @if (Draft.Tree() is { Count: > 0 } tree)
+    {
+        <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">@(Draft.Type.Type == SchemaTypeDraft.Object ? "Properties" : "Each item")</MudText>
+        @Cards(tree, -1)
+    }
+
+    @if (Draft.Problem() is { } problem)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block mt-3">@problem</MudText>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// The cards directly inside the card at <paramref name="parent"/>, or the sheet's top-level cards when it is -1,
+    /// then the row that adds a card. Each card is a property. Its head shows its name and type. An open card shows
+    /// what its type asks for and the cards inside it.
+    /// </summary>
+    private RenderFragment Cards(IReadOnlyList<TypeRow> tree, int parent) =>
+        @<div class="builder-cards">
+            @foreach (var at in PropertyCards.ChildrenOf(tree, parent))
+            {
+                var row = tree[at];
+
+                @if (row.Property is { } property)
+                {
+                    <BuilderCard @key="property.Key" Open="@_cards.IsOpen(property)" OnToggle="@ToggleCallback(row)"
+                                 Title="@(property.Name.Length > 0 ? property.Name : "the new property")" Summary="@Summary(row)">
+                        <Head>
+                            @if (ToolsType)
+                            {
+                                <code class="builder-tools">@property.Name</code>
+                            }
+                            else
+                            {
+                                <MudTextField T="string" Value="@property.Name" ValueChanged="@NameChanged(property)" Variant="Variant.Text"
+                                              Margin="Margin.Dense" Immediate="true" Placeholder="property" Class="contract-code-field"
+                                              AutoFocus="@(property.Name.Length == 0)" aria-label="Property name" />
+                            }
+                        </Head>
+                        <Badges>
+                            <TypeKindSelect Type="@property.Type" Kinds="@SchemaTypeDraft.KindsFor(Tool)" ReadOnly="@ToolsType"
+                                            Changed="@Refreshed" Label="@($"The type of {property.Name}")" />
+                            @if (!ToolsType && property.Type.CanBeNullable)
+                            {
+                                <ToggleChip Value="@property.Type.Nullable" ValueChanged="@NullableCallback(property.Type)" OnText="nullable"
+                                            OffText="not null" OnColor="Color.Secondary" Label="@($"Whether null is a value of {property.Name}")" />
+                            }
+                        </Badges>
+                        <Actions>
+                            @if (!ToolsType)
+                            {
+                                <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" aria-label="@($"Remove the property {property.Name}")"
+                                               OnClick="@RemoveCallback(row)" />
+                            }
+                        </Actions>
+                        <ChildContent>
+                            @if (!ToolsType)
+                            {
+                                <TypeBuilder Type="@property.Type" Kinds="@SchemaTypeDraft.KindsFor(Tool)" Changed="@Refreshed" />
+                            }
+                            @if (PropertyCards.ChildrenOf(tree, at).Count > 0)
+                            {
+                                @Cards(tree, at)
+                            }
+                        </ChildContent>
+                    </BuilderCard>
+                }
+                else if (!ToolsType)
+                {
+                    @* At the object's foot, as its own last word: what else it takes, beside adding a property. *@
+                    <div class="d-flex align-center flex-wrap" style="gap:.75rem" @key="@($"add:{row.Path}")">
+                        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" OnClick="@AddCallback(row)">
+                            @row.AddLabel
+                        </MudButton>
+                        <ToggleChip Value="@row.Owner.OpenKeys" ValueChanged="@OpenKeysCallback(row.Owner)" OnText="takes other keys"
+                                    OffText="no other keys" OnColor="Color.Success"
+                                    Label="Whether it takes keys beyond its properties" />
+                    </div>
+                }
+            }
+        </div>;
+}

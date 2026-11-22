@@ -1,0 +1,37 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+<EntityFormDialog ConfirmLabel="Change owner" SuccessMessage="Owner changed." OnSubmit="@Submit"
+                  Description="The owning group is accountable for this system and answers for what is delivered in it.">
+    <ChildContent Context="errors">
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string OwnerField = "OwnerId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public GroupOption? CurrentOwner { get; set; }
+
+    private GroupOption? _owner;
+
+    protected override void OnInitialized() => _owner = CurrentOwner;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeSoftwareSystemOwner.ExecuteAsync(
+            new ChangeSoftwareSystemOwnerInput
+            {
+                Id = Id,
+                OwnerId = _owner?.Id ?? Guid.Empty,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

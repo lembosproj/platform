@@ -1,0 +1,100 @@
+/* The list's own width decides how many pairs sit abreast, not the window's: a card in half a row is narrow on any
+   screen. */
+.properties-frame {
+    container-type: inline-size;
+    /* A size container takes no width from what it holds, so it is given the width it sits in, even in a flex row. */
+    width: 100%;
+    min-width: 0;
+}
+
+/* Terms in a fixed column so the values line up down the page; wraps to stacked pairs when there is not
+   room for two columns, rather than crushing the value column to a few characters. */
+.properties {
+    display: grid;
+    grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+    gap: .5rem 1.5rem;
+    margin: 0;
+}
+
+/* The pair's wrapper takes no box here, so term and value sit on the list's grid as before. */
+.properties ::deep .property {
+    display: contents;
+}
+
+.properties ::deep dt {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.properties ::deep dd {
+    margin: 0;
+    min-width: 0;
+    /* Digests, qualified names and URLs all land here and none of them contain spaces. Without this one of
+       them widens the grid and puts the whole page into a horizontal scroll. */
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 599.98px) {
+    .properties {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0 0;
+    }
+
+    .properties ::deep dd {
+        margin-bottom: .75rem;
+    }
+}
+
+/*
+    Two pairs abreast, for a list that has room for them: each pair a term column and a value wide enough for a name.
+
+    Four grid columns rather than two grids: a nested grid per pair would let the two halves disagree about
+    where the value column starts, which is the one alignment this component exists to keep.
+*/
+@container (min-width: 44rem) {
+    .properties-2up {
+        grid-template-columns:
+            minmax(7rem, max-content) minmax(0, 1fr)
+            minmax(7rem, max-content) minmax(0, 1fr);
+        column-gap: 2.5rem;
+    }
+}
+
+/*
+    ── Tiles ──
+
+    A pair per tile, term over value, as many abreast as the width holds. The tint is the text colour at a few
+    percent rather than a palette grey, so it lifts off the surface by the same amount in both themes.
+*/
+.properties.properties-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: .625rem;
+}
+
+.properties.properties-tiles ::deep .property {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    padding: .625rem .875rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
+}
+
+.properties.properties-tiles ::deep dt {
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.properties.properties-tiles ::deep dd {
+    margin-bottom: 0;
+}
+
+@media (max-width: 599.98px) {
+    .properties.properties-tiles {
+        grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+        gap: .5rem;
+    }
+}

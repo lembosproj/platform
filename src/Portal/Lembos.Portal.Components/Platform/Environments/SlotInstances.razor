@@ -1,0 +1,254 @@
+@*
+    What one slot hosts: every component and resource placed in it, filtered by kind, lifecycle, health and drift,
+    each row the workload instance it names. On the Slot allocation tab, under the slot whose acts decide what happens to
+    them — "what would draining this take" is answered by reading this list beside the Drain button.
+
+    Paged and filtered on the server; a production slot can carry hundreds of instances. The facets and the page are
+    in the URL, so "what has drifted in eu-west" is a link.
+*@
+@inherits LembosComponentBase
+
+<ListPanel Title="Hosted instances" Count="@(_busy ? null : _total)">
+    <Actions>
+        @if (IsFiltered)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                       OnClick="@ClearFilters">Clear filters</MudButton>
+        }
+    </Actions>
+    <Toolbar>
+        <FilterMenu Label="Type" Value="@_type" ValueChanged="@OnTypeChanged" Options="@TypeOptions" />
+        <FilterMenu Label="Lifecycle" Value="@_lifecycle" ValueChanged="@OnLifecycleChanged"
+                    Options="@([.. InstanceLifecycles.All.Select(lifecycle => (lifecycle, lifecycle))])" />
+        <FilterMenu Label="Health" Value="@_health" ValueChanged="@OnHealthChanged"
+                    Options="@([.. HealthStatuses.All.Select(health => (health, health))])" />
+        <FilterToggle Label="Drifted only" Value="@_driftedOnly" ValueChanged="@OnDriftedOnlyChanged" />
+    </Toolbar>
+    <ChildContent>
+        <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
+                      IsEmpty="@(!_busy && _error is null && _items.Count == 0)"
+                      EmptyTitle="@(IsFiltered ? "Nothing matches" : "Nothing runs here yet")"
+                      EmptyDescription="@(IsFiltered
+                          ? "No component or resource in this slot matches the filters."
+                          : "No component or resource has been placed in this slot. Publishing a spec version whose intent names it places one.")"
+                      EmptyIcon="@LembosIcons.WorkloadInstance">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@_items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>What</MudTh>
+                        <MudTh>Artifact</MudTh>
+                        <MudTh>Lifecycle</MudTh>
+                        <MudTh>Health</MudTh>
+                        <MudTh>Last observed</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="instance">
+                        <MudTd DataLabel="What">
+                            <div class="d-flex align-center" style="gap:.75rem">
+                                <ToneIcon Icon="@SubjectType(instance).Icon" Color="@SubjectType(instance).Color"
+                                          Size="Size.Small" />
+                                <div style="min-width:0">
+                                    @* The row is the instance; the component or resource it is an instance of is
+                                       a link of its own beneath. *@
+                                    <a class="row-link" href="@EntityTypes.WorkloadInstances.HrefFor(instance.Id)">
+                                        @SubjectName(instance)
+                                    </a>
+                                    @if (instance.HasDrifted)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning">drifted</MudChip>
+                                    }
+                                    else if (instance.IsOutOfDate)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">out of date</MudChip>
+                                    }
+                                    @if (SubjectHref(instance) is { } href)
+                                    {
+                                        <MudLink Href="@href" Typo="Typo.caption" Class="d-block">
+                                            @SubjectType(instance).Singular.ToLowerInvariant()
+                                        </MudLink>
+                                    }
+                                </div>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="Artifact">
+                            @if (instance.Desired.Artifact is { } artifact)
+                            {
+                                @* One line, cut short: a digest-shaped tag is sixty characters and squeezed every other column to
+                                   a word per line. The whole of it is in the tooltip. *@
+                                <span class="instances-artifact" title="@(artifact.Tag ?? artifact.Digest)">
+                                    @(artifact.Tag ?? artifact.Digest[..Math.Min(19, artifact.Digest.Length)])
+                                </span>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="Health">
+                            @if (instance.AwaitingFirstObservation)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">not reported yet</MudText>
+                            }
+                            else
+                            {
+                                <StatusChip Value="@instance.Observed.Health" />
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Last observed">
+                            @if (instance.ObservedAt is not null)
+                            {
+                                <Timestamp Value="@instance.ObservedAt" />
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">never</MudText>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ListPanel>
+
+@code {
+    private const int PageSize = 25;
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid EnvironmentId { get; set; }
+
+    /// <summary>The slot whose instances these are.</summary>
+    [Parameter, EditorRequired] public string Slot { get; set; } = string.Empty;
+
+    /// <summary>Changes whenever the page learns that the environment changed. The list is then read again.</summary>
+    [Parameter] public int Revision { get; set; }
+
+    private const string TypeParam = "type";
+    private const string LifecycleParam = "lifecycle";
+    private const string HealthParam = "health";
+    private const string DriftParam = "drift";
+    private const string DriftedOnly = "drifted";
+    private const string PageParam = "page";
+
+    private IReadOnlyList<IGetEnvironmentWorkloads_WorkloadInstances_Items> _items = [];
+    private int _total;
+    private int _page = 1;
+    private bool _busy = true;
+    private string? _error;
+
+    private string? _type;
+    private string? _lifecycle;
+    private string? _health;
+    private bool _driftedOnly;
+
+    private int _loadedRevision = -1;
+
+    /// <summary>
+    /// The query that the list on screen was read with, so a navigation that changes none of it fetches nothing.
+    /// </summary>
+    private string? _loadedQuery;
+
+    private string Query => $"{EnvironmentId}|{Revision}|{Slot}|{_type}|{_lifecycle}|{_health}|{_driftedOnly}|{_page}";
+
+    private static readonly IReadOnlyList<(string, string)> TypeOptions =
+        [(InstanceTypes.Component, "Component"), (InstanceTypes.Resource, "Resource")];
+
+    private bool IsFiltered =>
+        _type is not null || _lifecycle is not null || _health is not null || _driftedOnly;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize));
+
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        _type = query.Get(TypeParam) is { Length: > 0 } type ? type : null;
+        _lifecycle = query.Get(LifecycleParam) is { Length: > 0 } lifecycle ? lifecycle : null;
+        _health = query.Get(HealthParam) is { Length: > 0 } health ? health : null;
+        _driftedOnly = query.Get(DriftParam) == DriftedOnly;
+        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        if (_loadedRevision >= 0 && _loadedQuery != Query)
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedRevision == Revision && _loadedQuery == Query)
+            return;
+
+        _loadedRevision = Revision;
+        await LoadAsync();
+    }
+
+    /// <summary>
+    /// Goes back to the first page. Keeping the page number across a narrower filter would show an empty page, although
+    /// results exist.
+    /// </summary>
+    private void Filter(string key, string? value) =>
+        SetQueryParams(new Dictionary<string, string?> { [key] = value, [PageParam] = null });
+
+    private void OnTypeChanged(string? value) => Filter(TypeParam, value);
+    private void OnLifecycleChanged(string? value) => Filter(LifecycleParam, value);
+    private void OnHealthChanged(string? value) => Filter(HealthParam, value);
+    private void OnDriftedOnlyChanged(bool value) => Filter(DriftParam, value ? DriftedOnly : null);
+
+    private void ClearFilters() =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [TypeParam] = null,
+            [LifecycleParam] = null,
+            [HealthParam] = null,
+            [DriftParam] = null,
+            [PageParam] = null
+        });
+
+    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    private async Task LoadAsync()
+    {
+        _busy = _items.Count == 0;
+        _error = null;
+        _loadedQuery = Query;
+
+        var result = await Orchestrator.GetEnvironmentWorkloads.ExecuteAsync(
+            EnvironmentId, Slot, _type, _lifecycle, _health, _driftedOnly ? true : null,
+            (_page - 1) * PageSize, PageSize);
+
+        if (result.IsErrorResult())
+        {
+            _error = result.Errors[0].Message;
+        }
+        else
+        {
+            _items = result.Data?.WorkloadInstances?.Items ?? [];
+            _total = result.Data?.WorkloadInstances?.TotalCount ?? _items.Count;
+        }
+
+        _busy = false;
+    }
+
+    private static string SubjectName(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+        WorkloadSubject.Of(instance)?.QualifiedName ?? $"{instance.SubjectType} {EntityRef.ShortId(instance.SubjectId)}";
+
+    private static EntityType SubjectType(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+        WorkloadSubject.Of(instance)?.Type ?? InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
+
+    private static string? SubjectHref(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+        WorkloadSubject.Of(instance)?.Href;
+}

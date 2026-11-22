@@ -1,0 +1,125 @@
+@implements IAsyncDisposable
+@inject PortalInterop Interop
+@inject LayoutService Layout
+
+@*
+    An OpenAPI document, rendered as browsable reference.
+
+    The renderer is fetched on first use rather than by the host document — it is most of a megabyte, and
+    before this it loaded on every page in the Portal including the one that redirects to sign-in.
+
+    Interactive-only. The explorer is a custom element built by script, so there is nothing for the server to
+    prerender; the placeholder below is what a statically rendered pass emits, and it is replaced as soon as
+    the circuit is live.
+*@
+
+@*
+    Framed like every other rendered document. The specification tab shows an OpenAPI contract through this
+    and every other contract type as source; arriving in two different containers made them look like two
+    different kinds of thing, which is a distinction the content does not make.
+*@
+<DocumentFrame Label="@Label" Fill="@Fill">
+    <ChildContent>
+        <div id="@_containerId" class="openapi @(Fill ? "openapi-filled" : "")"></div>
+
+        @if (!_rendered)
+        {
+            <div class="d-flex justify-center align-center pa-8" role="status" aria-live="polite">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true"
+                                     aria-label="Loading the specification" />
+            </div>
+        }
+    </ChildContent>
+</DocumentFrame>
+
+@code {
+    /// <summary>What the document is, shown in the frame's bar.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>
+    /// Where the specification lives, for the renderer to fetch itself.
+    /// </summary>
+    /// <remarks>
+    /// <b>No caller passes this, and it is kept on purpose.</b> The Portal's CSP names no external host in
+    /// <c>connect-src</c>, so the browser refuses any cross-origin fetch before it is sent. For such a document this
+    /// parameter could only produce a failure, and the failure message would blame the spec host. The server reads
+    /// documents and passes them in <see cref="Spec"/>.
+    /// <para>
+    /// It stays because the renderer still supports it, and a caller that serves a same-origin document has a real use
+    /// for it. A cross-origin document must be read by the server.
+    /// </para>
+    /// </remarks>
+    [Parameter] public string? SpecUrl { get; set; }
+
+    /// <summary>The specification held inline, when the schema carries it.</summary>
+    [Parameter] public string? Spec { get; set; }
+
+    [Parameter] public string? ContentType { get; set; }
+
+    /// <summary>Raised when the renderer itself could not be loaded, so the page can say so.</summary>
+    [Parameter] public EventCallback<string> OnFailed { get; set; }
+
+    /// <summary>
+    /// Takes the height the page gives it instead of growing to the document, for a page that is one
+    /// specification.
+    /// </summary>
+    /// <remarks>
+    /// This puts the scroll on this panel again. See the note beside <c>.openapi</c> for why that was once the wrong
+    /// answer, and what changed.
+    /// </remarks>
+    [Parameter] public bool Fill { get; set; }
+
+    private readonly string _containerId = $"openapi-{Guid.NewGuid():N}";
+
+    private bool _rendered;
+    private string? _renderedKey;
+
+    protected override void OnInitialized() => Layout.MajorUpdateOccurred += OnThemeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Keyed on what is being shown and in which theme, so this re-renders when the reader switches
+        // themes or moves to another spec version — and does not re-render on every unrelated state change,
+        // which would tear down and rebuild the explorer under someone mid-scroll.
+        var key = $"{SpecUrl}|{Spec?.Length}|{ContentType}|{Layout.IsDarkMode}";
+
+        if (!RendererInfo.IsInteractive || key == _renderedKey)
+            return;
+
+        _renderedKey = key;
+
+        try
+        {
+            var result = await Interop.RenderOpenApiAsync(
+                _containerId, SpecUrl, Spec, ContentType, Layout.IsDarkMode);
+
+            _rendered = true;
+
+            if (!result.Ok)
+            {
+                // Torn down as well as reported. Left in place the element occupies most of the viewport
+                // with its own barely-legible failure notice, under the page's explanation of the same
+                // thing — two accounts of one failure, one of which the reader cannot read.
+                await Interop.DisposeOpenApiAsync(_containerId);
+                await OnFailed.InvokeAsync(result.Message ?? "The specification could not be loaded.");
+            }
+        }
+        catch (Exception exception)
+        {
+            // The bundle itself failed to load. Reported rather than swallowed: a permanent spinner is the
+            // one outcome that tells the reader nothing at all.
+            _rendered = true;
+            await OnFailed.InvokeAsync(exception.Message);
+        }
+
+        StateHasChanged();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs args) => InvokeAsync(StateHasChanged);
+
+    public async ValueTask DisposeAsync()
+    {
+        Layout.MajorUpdateOccurred -= OnThemeChanged;
+        await Interop.DisposeOpenApiAsync(_containerId);
+    }
+}

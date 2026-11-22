@@ -1,0 +1,113 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    The environment blueprints a component or resource draft is designed against (ADR014).
+
+    Naming them closes environment.outputs.* to what they all publish, and confines placement to environments
+    built from one of them. Naming none leaves both open, which is where every version starts.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Environments saved." OnSubmit="@Submit"
+                  Description="What this version may read as environment.outputs.*, and where it may be placed, follow from these.">
+    <ChildContent Context="errors">
+        @if (errors.First(GeneralField) is { Length: > 0 } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@refusal</MudAlert>
+        }
+
+        @if (_error is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+        else if (!_loaded)
+        {
+            <LoadingSkeleton Shape="LoadingShape.Form" Rows="2" />
+        }
+        else if (_candidates.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                No environment blueprint is active yet. Design the landing zones first; this version reads what they
+                publish.
+            </MudText>
+        }
+        else
+        {
+            <MudStack Spacing="0">
+                @foreach (var candidate in _candidates)
+                {
+                    <MudCheckBox T="bool" Value="@_chosen.Contains(candidate.Id)" Color="Color.Primary" Dense="true"
+                                 ValueChanged="@(on => Toggle(candidate.Id, on))">
+                        <MudText Typo="Typo.body2">
+                            <code>@candidate.QualifiedName</code>
+                            <span class="mud-text-secondary">
+                                @(candidate.LatestRunnableVersion is { } runnable
+                                    ? $" · {runnable.VersionTag} runnable"
+                                    : " · nothing runnable yet — it publishes nothing to read")
+                            </span>
+                        </MudText>
+                    </MudCheckBox>
+                }
+            </MudStack>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                @(_chosen.Count switch
+                {
+                    0 => "None: any environment.outputs.* name may be read, and nothing checks it before a run.",
+                    1 => "Reads only what this landing zone publishes, and is placed only on environments built from it.",
+                    _ => "Reads only what every one of these publishes, and is placed only on environments built from one of them."
+                })
+            </MudText>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>The environment blueprints the draft names now.</summary>
+    [Parameter] public IReadOnlyList<Guid> Current { get; set; } = [];
+
+    private IReadOnlyList<IListEnvironmentBlueprints_Blueprints_Items> _candidates = [];
+    private readonly HashSet<Guid> _chosen = [];
+    private bool _loaded;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _chosen.UnionWith(Current);
+
+        var result = await Orchestrator.ListEnvironmentBlueprints.ExecuteAsync();
+
+        if (result.IsErrorResult())
+        {
+            _error = result.Errors[0].Message;
+            return;
+        }
+
+        _candidates = [.. (result.Data?.Blueprints?.Items ?? []).OrderBy(candidate => candidate.QualifiedName, StringComparer.Ordinal)];
+        _loaded = true;
+    }
+
+    private void Toggle(Guid id, bool on)
+    {
+        if (on)
+            _chosen.Add(id);
+        else
+            _chosen.Remove(id);
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetBlueprintDraftRunsOn.ExecuteAsync(
+            new SetBlueprintDraftRunsOnInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                RunsOn = [.. _chosen],
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+}

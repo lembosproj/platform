@@ -1,0 +1,55 @@
+@*
+    The environment half of a rule: which environments it matches. One environment outranks a stage, which
+    outranks an environment type — the order specificity counts them in — so they are listed that way.
+*@
+
+<MudStack Spacing="2">
+    <MudSelect T="Guid?" Label="Environment" Value="@Model.EnvironmentId"
+               ValueChanged="@(value => Set(() => Model.EnvironmentId = value))"
+               Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
+               ToStringFunc="@(id => id is { } value ? Names.Environment(value) : string.Empty)"
+               HelperText="One environment. The most specific thing a rule can name.">
+        @foreach (var environment in Names.Environments.OrderBy(environment => environment.QualifiedName, StringComparer.Ordinal))
+        {
+            <MudSelectItem T="Guid?" Value="@environment.Id">@environment.QualifiedName</MudSelectItem>
+        }
+    </MudSelect>
+
+    <MudSelect T="string" Label="Stage" Value="@Model.Stage"
+               ValueChanged="@(value => Set(() => Model.Stage = value))"
+               Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
+               ToStringFunc="@EnvironmentStages.Label">
+        @foreach (var stage in EnvironmentStages.All)
+        {
+            <MudSelectItem T="string" Value="@stage">@EnvironmentStages.Label(stage)</MudSelectItem>
+        }
+    </MudSelect>
+
+    <MudSelect T="string" Label="Environment type" Value="@Model.EnvironmentType"
+               ValueChanged="@(value => Set(() => Model.EnvironmentType = value))"
+               Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true">
+        @foreach (var type in EnvironmentTypes.All)
+        {
+            <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (Model.IsEmpty)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">Nothing chosen: matches every environment.</MudText>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public EnvironmentSelectorModel Model { get; set; } = null!;
+
+    [Parameter, EditorRequired] public PlacementVocabulary Names { get; set; } = null!;
+
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private Task Set(Action change)
+    {
+        change();
+        return Changed.InvokeAsync();
+    }
+}

@@ -1,0 +1,10 @@
+/* Every group's addresses in the same columns, so the cards stacked down the tab read as one list rather than each
+   table sized to its own longest address. */
+.group-destinations ::deep table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.group-destinations ::deep td {
+    overflow-wrap: anywhere;
+}

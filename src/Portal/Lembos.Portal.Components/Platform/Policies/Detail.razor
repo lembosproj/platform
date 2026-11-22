@@ -1,0 +1,795 @@
+@page "/platform/policies/{Id:guid}"
+@attribute [Authorize]
+@inherits VersionedEntityDetailPageBase<IGetPolicy_Policy, IGetPolicy_Policy_Versions>
+
+@using Forms = Lembos.Portal.Components.Platform.Policies.Dialogs
+
+@*
+    One guardrail: what it governs, what it checks, and whether it is checking anything right now.
+
+    A policy is a name, a category and a scope; what it checks is on its versions, and one version is in force.
+    So the band leads with the version in force and what it does when a rule fails — enforce, warn or only
+    record — because "Active" with no version in force is a guardrail that guards nothing, and reads as one
+    that does.
+
+    Versions sit on their own tab as a rail with the version in view beside it, the arrangement the blueprint
+    and environment pages use. Its acts — publish a draft, deprecate, withdraw — sit on the version they act on.
+*@
+
+<PageTitle>@(EntityName ?? "Policy") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such policy"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="The link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to policies</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } policy)
+        {
+            <PageHeader Title="@policy.QualifiedName" Description="@policy.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@PolicyVocabulary.Label(policy.Category)</MudChip>
+                    <StatusChip Value="@policy.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(policy)" />
+                </Actions>
+            </PageHeader>
+
+            @if (policy.Status == PolicyStatus.Suspended)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Suspended: not evaluated until resumed. Everything it would have refused goes ahead.
+                </MudAlert>
+            }
+            else if (policy.Status == PolicyStatus.Archived)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Archived: kept for the record and never evaluated.
+                </MudAlert>
+            }
+
+            <StatusBand>
+                <StatFigure Label="In force" Value="@(InForce?.VersionTag ?? "None")"
+                            Detail="@(InForce is null ? "guards nothing" : null)"
+                            Hint="The version whose rules are evaluated. With none, the policy checks nothing."
+                            Href="@(InForce is { } v ? VersionHref(v.VersionTag) : null)"
+                            Tone="@(InForce is null ? Color.Warning : Color.Default)" />
+
+                <StatFigure Label="On failure" Value="@(InForce is { } inForce ? PolicyVocabulary.Label(inForce.Enforcement) : "—")"
+                            Hint="@(PolicyVocabulary.ExplainEnforcement(InForce?.Enforcement) is { Length: > 0 } e ? e : "What happens when a rule fails.")" />
+
+                <StatFigure Label="Evaluated" Value="@(InForce is { } version ? PolicyVocabulary.Label(version.EvaluationPhase) : "—")"
+                            Hint="@(PolicyVocabulary.ExplainPhase(InForce?.EvaluationPhase) is { Length: > 0 } p ? p : "When the rules are checked.")" />
+
+                <StatFigure Label="Rules" Value="@((InForce?.Rules.Count ?? 0).ToString())"
+                            Hint="What the version in force requires. Every one must hold." />
+
+                <StatFigure Label="Approvers" Value="@(InForce?.ApprovalRequirement?.Approvers.ToString() ?? "—")"
+                            Hint="How many distinct people must agree to what it covers. Never the requester." />
+
+                <StatFigure Label="Governs" Value="@PolicyVocabulary.Scope(policy.Scope.EntityTypes, policy.Scope.SpecificEntities)"
+                            Hint="The entity types this policy is evaluated against. Empty governs every type." />
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@policy.Owner?.Id" Name="@policy.Owner?.Name" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@policy.Name" />
+                                    <Property Name="Namespace" Value="@policy.Namespace" />
+                                    <Property Name="Category" Value="@PolicyVocabulary.Label(policy.Category)" />
+                                    <Property Name="Status"><StatusChip Value="@policy.Status" /></Property>
+                                    <Property Name="Governs">
+                                        <MudText Typo="Typo.body2">@PolicyVocabulary.Scope(policy.Scope.EntityTypes, policy.Scope.SpecificEntities)</MudText>
+                                        @foreach (var named in policy.Scope.SpecificEntities ?? [])
+                                        {
+                                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary"><code>@named</code></MudText>
+                                        }
+                                    </Property>
+                                    <AuditProperties CreatedAt="@policy.Audit?.CreatedAt"
+                                                     CreatedBy="@policy.Audit?.CreatedBy"
+                                                     ModifiedAt="@policy.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@policy.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <DetailCard Title="What it checks" Icon="@LembosIcons.PolicyRule" IconColor="Color.Tertiary">
+                                @if (InForce is not { } version)
+                                {
+                                    <InlineEmpty Text="No version in force, so nothing is checked. Publish one from Versions." />
+                                }
+                                else
+                                {
+                                    <MudStack Spacing="3">
+                                        @ConditionsText(version)
+                                        @RulesOnly(version)
+                                        @ApprovalText(version)
+                                        @if (version.ReleaseQueue is { } discipline)
+                                        {
+                                            <MudText Typo="Typo.body2">
+                                                Releases meeting at a destination: @PolicyVocabulary.Label(discipline).ToLowerInvariant()
+                                                <span class="mud-text-secondary">— @PolicyVocabulary.ExplainQueue(discipline.ToString())</span>
+                                            </MudText>
+                                        }
+                                    </MudStack>
+                                }
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Versions", policy.Versions.Count)" ToolTip="@Counts.Whole(policy.Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                    @if (Selected is null)
+                    {
+                        <NoVersionYet Message="Nothing says what this policy checks, so it decides nothing until a version is published."
+                                      Permission="@PermissionNames.GovernancePoliciesWrite"
+                                      Disabled="@(policy.Status == PolicyStatus.Archived)"
+                                      OnNewVersion="@Opens(NewVersionDialog)" />
+                    }
+                    else
+                    {
+                    <VersionSwitcher Options="@VersionOptions" Selected="@Selected?.VersionTag" SelectedChanged="@OnVersionChanged"
+                                     Open="@VersionOpen" OnClose="@CloseVersion">
+                        <Actions>
+                            <NewVersionButton Permission="@PermissionNames.GovernancePoliciesWrite"
+                                              Disabled="@(policy.Status == PolicyStatus.Archived)"
+                                              OnClick="@Opens(NewVersionDialog)" />
+                        </Actions>
+                        <ChildContent>
+                            @if (Selected is { } selected)
+                            {
+                                var draft = selected.Status == VersionStatus.Draft;
+
+                                <MudStack Spacing="3">
+                                    <VersionHead Tag="@selected.VersionTag">
+                                        <Chips>
+                                            <StatusChip Value="@selected.Status" />
+                                            @if (selected.IsEffective)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">in force</MudChip>
+                                            }
+                                        </Chips>
+                                        <Actions>
+                                            <VersionActs Status="@selected.Status" PublishBlocker="@Readiness.Blocker(selected.Readiness)"
+                                                         WritePermission="@PermissionNames.GovernancePoliciesWrite"
+                                                         ArchivePermission="@PermissionNames.GovernancePoliciesWrite"
+                                                         OnRename="@(() => OpenVersionDialog(RenameDraftDialog, selected))"
+                                                         OnDiscard="@(() => OpenVersionDialog(DiscardDraftDialog, selected))"
+                                                         OnPublish="@(() => OpenVersionDialog(PublishVersionDialog, selected))"
+                                                         OnDeprecate="@(() => OpenVersionDialog(DeprecateVersionDialog, selected))"
+                                                         OnWithdraw="@(() => OpenVersionDialog(WithdrawVersionDialog, selected))" />
+                                        </Actions>
+                                    </VersionHead>
+
+                                    <VersionNotes Notes="@selected.Description" IsDraft="@draft"
+                                                  Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                  OnEdit="@(() => OpenVersionDialog(DraftNotesDialog, selected))" />
+
+                                    @if (draft)
+                                    {
+                                        <ReadinessCard Items="@(selected.Readiness ?? [])" />
+                                    }
+                                    else if (!selected.IsEffective)
+                                    {
+                                        <NotInForceNotice CurrentTag="@InForce?.VersionTag"
+                                                          CurrentHref="@(InForce is { } current ? VersionHref(current.VersionTag) : null)" />
+                                    }
+
+                                    @* One card per section, each its own sheet while a draft (ADR017). What a failure does
+                                       and who must agree sit side by side; when it applies and what it requires are read
+                                       together underneath, since each means something only beside the other. *@
+                                    <MudGrid>
+                                        <MudItem xs="12" md="6" Class="d-flex">
+                                            <DetailCard Title="Enforcement">
+                                                <Actions>
+                                                    @if (draft)
+                                                    {
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                                    OnClick="@(() => OpenVersionDialog(EnforcementDialog, selected))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    <PropertyList>
+                                                        <Property Name="On failure">
+                                                            <MudText Typo="Typo.body2">@selected.Enforcement</MudText>
+                                                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@PolicyVocabulary.ExplainEnforcement(selected.Enforcement)</MudText>
+                                                        </Property>
+                                                        <Property Name="Evaluated">
+                                                            <MudText Typo="Typo.body2">@PolicyVocabulary.Label(selected.EvaluationPhase)</MudText>
+                                                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@PolicyVocabulary.ExplainPhase(selected.EvaluationPhase)</MudText>
+                                                        </Property>
+                                                    </PropertyList>
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+
+                                        <MudItem xs="12" md="6" Class="d-flex">
+                                            <DetailCard Title="Approval">
+                                                <Actions>
+                                                    @if (draft)
+                                                    {
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                                    OnClick="@(() => OpenVersionDialog(ApprovalDialog, selected))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    @ApprovalText(selected)
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+
+                                        <MudItem xs="12">
+                                            <DetailCard Title="Applies when">
+                                                <Actions>
+                                                    @if (draft)
+                                                    {
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                                    OnClick="@(() => OpenVersionDialog(ConditionsDialog, selected))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    @ConditionsText(selected)
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+
+                                        <MudItem xs="12">
+                                            <DetailCard Title="Requires">
+                                                <Actions>
+                                                    @if (draft)
+                                                    {
+                                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                                    OnClick="@(() => OpenVersionDialog(RulesDialog, selected))" />
+                                                    }
+                                                </Actions>
+                                                <ChildContent>
+                                                    @RulesOnly(selected)
+                                                </ChildContent>
+                                            </DetailCard>
+                                        </MudItem>
+
+                                        @* Only where a queue can be said — a promotion-time version — or where one was
+                                           said anyway, which the band refuses. *@
+                                        @if (selected.EvaluationPhase == PolicyEvaluationPhase.PromotionTime || selected.ReleaseQueue is not null)
+                                        {
+                                            <MudItem xs="12">
+                                                <DetailCard Title="Release queue">
+                                                    <Actions>
+                                                        @if (draft)
+                                                        {
+                                                            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.GovernancePoliciesWrite"
+                                                                        OnClick="@(() => OpenVersionDialog(ReleaseQueueDialog, selected))" />
+                                                        }
+                                                    </Actions>
+                                                    <ChildContent>
+                                                        @if (selected.ReleaseQueue is { } discipline)
+                                                        {
+                                                            <MudText Typo="Typo.body2">
+                                                                @PolicyVocabulary.Label(discipline)
+                                                                <span class="mud-text-secondary">— @PolicyVocabulary.ExplainQueue(discipline.ToString())</span>
+                                                            </MudText>
+                                                        }
+                                                        else
+                                                        {
+                                                            <InlineEmpty Text="Says nothing; the newest wins." />
+                                                        }
+                                                    </ChildContent>
+                                                </DetailCard>
+                                            </MudItem>
+                                        }
+                                    </MudGrid>
+                                </MudStack>
+                            }
+                        </ChildContent>
+                    </VersionSwitcher>
+                    }
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@policy.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string CategoryDialog = "category";
+    private const string ScopeDialog = "scope";
+    private const string OwnerDialog = "owner";
+    private const string NewVersionDialog = "new-version";
+    private const string SuspendDialog = "suspend";
+    private const string ResumeDialog = "resume";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string PublishVersionDialog = "publish-version";
+    private const string RenameDraftDialog = "rename-draft";
+    private const string DiscardDraftDialog = "discard-draft";
+    private const string DraftNotesDialog = "draft-notes";
+    private const string EnforcementDialog = "edit-enforcement";
+    private const string ConditionsDialog = "edit-conditions";
+    private const string RulesDialog = "edit-rules";
+    private const string ApprovalDialog = "edit-approval";
+    private const string ReleaseQueueDialog = "edit-release-queue";
+    private const string DeprecateVersionDialog = "deprecate-version";
+    private const string WithdrawVersionDialog = "withdraw-version";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Versions, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Policies;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(Rename)),
+            [DescriptionDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(EditDescription)),
+            [CategoryDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(ChangeCategory)),
+            [ScopeDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(EditScope)),
+            [OwnerDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(ChangeOwner)),
+            [NewVersionDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(NewVersion)),
+            [SuspendDialog] = new(PermissionNames.GovernancePoliciesArchive, () => WithEntity(Suspend)),
+            [ResumeDialog] = new(PermissionNames.GovernancePoliciesArchive, () => WithEntity(Resume)),
+            [ArchiveDialog] = new(PermissionNames.GovernancePoliciesArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.GovernancePoliciesArchive, () => WithEntity(Restore)),
+            [PublishVersionDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(policy => ForDraft(version => Publish(policy, version)))),
+            [RenameDraftDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(RenameDraft)),
+            [DiscardDraftDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(DiscardDraft)),
+            [DraftNotesDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(EditNotes)),
+            [EnforcementDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(EditEnforcement)),
+            [ConditionsDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(version => EditRules(version, conditions: true))),
+            [RulesDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(version => EditRules(version, conditions: false))),
+            [ApprovalDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(EditApproval)),
+            [ReleaseQueueDialog] = new(PermissionNames.GovernancePoliciesWrite, () => ForDraft(EditReleaseQueue)),
+            [DeprecateVersionDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(policy => ForVersion(version => Deprecate(policy, version)))),
+            [WithdrawVersionDialog] = new(PermissionNames.GovernancePoliciesWrite, () => WithEntity(policy => ForVersion(version => Withdraw(policy, version))))
+        };
+
+    protected override async Task<(string?, IGetPolicy_Policy?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetPolicy.ExecuteAsync(Id, cancellation);
+
+        _setFacts = [.. (result.Data?.PolicyFacts ?? []).Where(fact => fact.IsSet).Select(fact => fact.Field)];
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Policy);
+    }
+
+
+    protected override IReadOnlyList<IGetPolicy_Policy_Versions> Versions => [.. (Entity?.Versions ?? []).Reverse()];
+
+    protected override string TagOf(IGetPolicy_Policy_Versions version) => version.VersionTag;
+
+    protected override object? StatusOf(IGetPolicy_Policy_Versions version) => version.Status;
+
+    protected override string? NotesOf(IGetPolicy_Policy_Versions version) => version.Description;
+
+    /// <summary>A version in a line: how it enforces, when it is asked, and how much it asks.</summary>
+    protected override string? SummaryOf(IGetPolicy_Policy_Versions version) =>
+        Summarise(
+            StatusPresentation.Label(version.Enforcement).ToLowerInvariant(),
+            $"at {StatusPresentation.Label(version.EvaluationPhase).ToLowerInvariant()}",
+            version.Rules.Count switch { 0 => null, 1 => "1 rule", var count => $"{count} rules" },
+            version.ApprovalRequirement is { Approvers: > 0 } approval ? $"{approval.Approvers} approver{(approval.Approvers == 1 ? "" : "s")}" : null,
+            version.ReleaseQueue is { } queue ? $"queue: {PolicyVocabulary.Label(queue).ToLowerInvariant()}" : null);
+
+    protected override IGetPolicy_Policy_Versions? Current => InForce;
+
+    /// <summary>The version in force, with its rules. The effective-version selection carries only its id.</summary>
+    private IGetPolicy_Policy_Versions? InForce =>
+        Entity?.Versions.FirstOrDefault(version => version.IsEffective);
+
+    // ── How a version reads ──
+    //
+    // The same three pieces on the overview and on a version's cards: when it applies, what it requires, who must agree.
+    // Each fact, operator and value reads as a phrase — "environment.stage is prod" — because that is how somebody
+    // refused by it will repeat it.
+
+    /// <summary>
+    /// When a version applies: its conditions, joined as they are evaluated, or everything in its scope.
+    /// </summary>
+    private RenderFragment ConditionsText(IGetPolicy_Policy_Versions version) => @<text>
+        @if (version.Conditions is not { Count: > 0 } conditions)
+        {
+            <InlineEmpty Text="Applies to everything in its scope." />
+        }
+        else
+        {
+            <div class="policy-phrases">
+                @foreach (var (condition, index) in conditions.Select((condition, index) => (condition, index)))
+                {
+                    @if (index > 0)
+                    {
+                        <span class="policy-and">and</span>
+                    }
+                    @Phrase(condition)
+                }
+            </div>
+        }
+    </text>;
+
+    /// <summary>
+    /// What a version requires: each rule as a phrase, with the message that somebody it refuses reads.
+    /// </summary>
+    private RenderFragment RulesOnly(IGetPolicy_Policy_Versions version) => @<text>
+        @if (version.ExternalEvaluatorRef is { } external)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">
+                Delegates to <code class="policy-fact">@external</code>, which is never consulted — so it decides nothing it covers.
+            </MudAlert>
+        }
+
+        @if (version.Rules.Count == 0)
+        {
+            <InlineEmpty Text="@(version.ApprovalRequirement is not null || version.ReleaseQueue is not null
+                ? "No rules — it asks for people to agree, or how releases queue."
+                : "No rules.")" />
+        }
+        else
+        {
+            <div class="policy-rules">
+                @foreach (var rule in version.Rules)
+                {
+                    <div class="policy-rule">
+                        <div class="policy-phrases">@Phrase(rule)</div>
+                        @if (rule.Message is { Length: > 0 } message)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Refused with: “@message”</MudText>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </text>;
+
+    /// <summary>Who must agree to an intent that a version covers, as a sentence.</summary>
+    private static RenderFragment ApprovalText(IGetPolicy_Policy_Versions version) => @<text>
+        @if (version.ApprovalRequirement is not { } approval)
+        {
+            <InlineEmpty Text="Nobody has to agree." />
+        }
+        else
+        {
+            <div class="policy-approval">
+                <span class="policy-approval-count">@approval.Approvers</span>
+                <MudText Typo="Typo.body2">
+                    @(approval.Approvers == 1 ? "person must agree" : "people must agree"),
+                    @ApprovalVocabulary.ScopeGroups(approval.Scope), holding <code class="policy-fact">@PermissionNames.AutomationWorkflowsApprove</code>
+                    — never the person who asked.
+                </MudText>
+            </div>
+        }
+    </text>;
+
+    /// <summary>Facts supplied as several values, which a phrase reads with "has".</summary>
+    private HashSet<string> _setFacts = [];
+
+    /// <summary>
+    /// One rule as a phrase: its fact, its operator, and what its type compares. A presence rule compares nothing.
+    /// </summary>
+    private RenderFragment Phrase(IPolicyRuleFields rule) => @<span class="policy-phrase">
+        <code class="policy-fact">@rule.Fact</code>
+        <span class="policy-op">@PolicyVocabulary.Operator(rule.Operator, _setFacts.Contains(rule.Fact))</span>
+        @if (Compared(rule) is { } compared)
+        {
+            <code class="policy-value">@compared</code>
+        }
+    </span>;
+
+    private static string? Compared(IPolicyRuleFields rule) => rule switch
+    {
+        IComparisonRuleFields comparison => comparison.Value,
+        IMembershipRuleFields membership => string.Join(", ", membership.Values),
+        IPatternRuleFields pattern => pattern.Pattern,
+        _ => null
+    };
+
+    // ── Acts ──
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetPolicy_Policy policy)
+    {
+        var archived = policy.Status == PolicyStatus.Archived;
+        var suspended = policy.Status == PolicyStatus.Suspended;
+        var gone = archived ? "Restore it first — an archived policy is not changed." : null;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.GovernancePoliciesWrite, Opens(RenameDialog), DisabledReason: gone),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.GovernancePoliciesWrite, Opens(DescriptionDialog), DisabledReason: gone),
+            new("Change category", LembosIcons.Ui.ChangeType, PermissionNames.GovernancePoliciesWrite, Opens(CategoryDialog), DisabledReason: gone),
+            new("Change scope", LembosIcons.Ui.FilterList, PermissionNames.GovernancePoliciesWrite, Opens(ScopeDialog), DisabledReason: gone),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.GovernancePoliciesWrite, Opens(OwnerDialog), DisabledReason: gone),
+            new("New version", LembosIcons.Ui.Add, PermissionNames.GovernancePoliciesWrite, Opens(NewVersionDialog), DisabledReason: gone)
+        };
+
+        if (suspended)
+        {
+            actions.Add(new EntityAction("Resume", LembosIcons.Ui.Run, PermissionNames.GovernancePoliciesArchive, Opens(ResumeDialog)));
+        }
+        else if (!archived)
+        {
+            actions.Add(new EntityAction("Suspend", LembosIcons.Ui.Hold, PermissionNames.GovernancePoliciesArchive,
+                Opens(SuspendDialog), Destructive: true));
+        }
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.GovernancePoliciesArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    private Task Rename(IGetPolicy_Policy policy) =>
+        RenameAsync(policy.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenamePolicy.ExecuteAsync(new RenamePolicyInput
+            {
+                Id = policy.Id,
+                Name = name,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
+            })));
+
+    private Task EditDescription(IGetPolicy_Policy policy) =>
+        EditDescriptionAsync(policy.QualifiedName, policy.Description,
+            "Why this policy exists — the sentence somebody refused by it will read.",
+            async description => MutationOutcome.From(await Orchestrator.UpdatePolicyDescription.ExecuteAsync(
+                new UpdatePolicyDescriptionInput
+                {
+                    Id = policy.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
+                })));
+
+    private Task ChangeCategory(IGetPolicy_Policy policy) =>
+        ShowDialogAsync<Forms.ChangePolicyCategory>($"Category of {policy.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangePolicyCategory.Id), policy.Id },
+            { nameof(Forms.ChangePolicyCategory.CurrentCategory), policy.Category }
+        });
+
+    private Task EditScope(IGetPolicy_Policy policy) =>
+        ShowDialogAsync<Forms.EditPolicyScope>($"What {policy.QualifiedName} governs", new DialogParameters
+        {
+            { nameof(Forms.EditPolicyScope.Id), policy.Id },
+            { nameof(Forms.EditPolicyScope.EntityTypes), policy.Scope.EntityTypes ?? [] },
+            { nameof(Forms.EditPolicyScope.SpecificEntities), policy.Scope.SpecificEntities ?? [] }
+        });
+
+    private Task ChangeOwner(IGetPolicy_Policy policy) =>
+        ChangeOwnerAsync(policy.QualifiedName,
+            policy.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangePolicyOwner.ExecuteAsync(new ChangePolicyOwnerInput
+                {
+                    Id = policy.Id,
+                    OwnerId = ownerId,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
+                })));
+
+    /// <summary>
+    /// Starts a version from a tag and the version it starts from. That is the version in force, because a new version
+    /// is nearly always an amendment of it. Everything after that is saved on the page where the version is read.
+    /// </summary>
+    private async Task NewVersion(IGetPolicy_Policy policy)
+    {
+        string? drafted = null;
+
+        await ShowDialogAsync<NewVersionSheet>($"New version of {policy.QualifiedName}", new DialogParameters
+        {
+            { nameof(NewVersionSheet.Versions), (IReadOnlyList<VersionSeed>)[.. Versions.Select(version => new VersionSeed(version.Id, version.VersionTag, version.Status))] },
+            { nameof(NewVersionSheet.StartFrom), (InForce ?? Versions.FirstOrDefault())?.Id },
+            { nameof(NewVersionSheet.TagHelp), "The tag an evaluation names — 1.4.0, v2, 2026-01." },
+            { nameof(NewVersionSheet.CopiedHelp), "Its enforcement, conditions, rules, approval and release queue." },
+            {
+                nameof(NewVersionSheet.Draft),
+                (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
+                    await Orchestrator.DraftPolicyVersion.ExecuteAsync(new DraftPolicyVersionInput
+                    {
+                        Id = policy.Id,
+                        VersionTag = draft.Tag,
+                        CopyFromVersionId = draft.CopyFrom,
+                        Description = draft.Notes
+                    })))
+            },
+            { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
+        });
+
+        if (drafted is not null)
+            OnVersionChanged(drafted);
+    }
+
+    private Task Publish(IGetPolicy_Policy policy, IGetPolicy_Policy_Versions version) =>
+        ShowDialogAsync<PublishDraftSheet>($"Publish '{version.VersionTag}'?", new DialogParameters<PublishDraftSheet>
+        {
+            { sheet => sheet.VersionTag, version.VersionTag },
+            {
+                sheet => sheet.Consequence,
+                version.Enforcement == PolicyEnforcement.Enforce
+                    ? "It comes into force and enforces from now on: anything its rules fail is refused. Published content is frozen."
+                    : "It comes into force and is evaluated from now on. Published content is frozen."
+            },
+            {
+                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingPolicyVersion.ExecuteAsync(
+                    new PublishExistingPolicyVersionInput { Id = policy.Id, VersionId = version.Id }))
+            }
+        });
+
+    // ── A draft, section by section (ADR017) ──
+    //
+    // Each sheet saves its own section and closes; the page then re-reads the version, so what it shows is what the
+    // server stored.
+
+    private async Task RenameDraft(IGetPolicy_Policy_Versions version)
+    {
+        string? renamed = null;
+
+        await ShowDialogAsync<RenameDraftSheet>($"Rename '{version.VersionTag}'", new DialogParameters
+        {
+            { nameof(RenameDraftSheet.CurrentTag), version.VersionTag },
+            { nameof(RenameDraftSheet.Description), "The tag an evaluation names once this is published." },
+            {
+                nameof(RenameDraftSheet.Rename),
+                (Func<string, Task<MutationOutcome>>)(async tag => MutationOutcome.From(
+                    await Orchestrator.RenamePolicyDraft.ExecuteAsync(
+                        new RenamePolicyDraftInput
+                        {
+                            Id = Id,
+                            VersionId = version.Id,
+                            VersionTag = tag,
+                            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                        })))
+            },
+            { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
+        });
+
+        if (renamed is not null)
+            OnVersionChanged(renamed);
+    }
+
+    private Task DiscardDraft(IGetPolicy_Policy_Versions version) =>
+        ConfirmAsync(
+            title: $"Discard '{version.VersionTag}'?",
+            message: "The draft is removed and its tag is free again.",
+            consequence: "A draft has judged nothing, so nothing refers to it — and nothing of it can be recovered.",
+            confirmLabel: "Discard",
+            success: $"Draft '{version.VersionTag}' discarded.",
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardPolicyDraft.ExecuteAsync(
+                new DiscardPolicyDraftInput { Id = Id, VersionId = version.Id })),
+            confirmColor: Color.Error);
+
+    private Task EditNotes(IGetPolicy_Policy_Versions version) =>
+        EditDescriptionAsync(version.VersionTag, version.Description,
+            "What changes in this version, for whoever reads why something was refused.",
+            async notes => MutationOutcome.From(await Orchestrator.SetPolicyDraftNotes.ExecuteAsync(
+                new SetPolicyDraftNotesInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Description = notes,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                })));
+
+    private Task EditEnforcement(IGetPolicy_Policy_Versions version) =>
+        ShowDialogAsync<Forms.EditPolicyEnforcement>($"{version.VersionTag} · enforcement", new DialogParameters
+        {
+            { nameof(Forms.EditPolicyEnforcement.Id), Id },
+            { nameof(Forms.EditPolicyEnforcement.VersionId), version.Id },
+            { nameof(Forms.EditPolicyEnforcement.Enforcement), version.Enforcement.ToString() },
+            { nameof(Forms.EditPolicyEnforcement.EvaluationPhase), version.EvaluationPhase.ToString() }
+        });
+
+    private Task EditRules(IGetPolicy_Policy_Versions version, bool conditions) =>
+        ShowDialogAsync<Forms.EditPolicyRules>(
+            $"{version.VersionTag} · {(conditions ? "applies when" : "requires")}", new DialogParameters
+            {
+                { nameof(Forms.EditPolicyRules.Id), Id },
+                { nameof(Forms.EditPolicyRules.VersionId), version.Id },
+                { nameof(Forms.EditPolicyRules.Conditions), conditions },
+                {
+                    nameof(Forms.EditPolicyRules.Current),
+                    (IReadOnlyList<IPolicyRuleFields>)(conditions ? [.. version.Conditions ?? []] : [.. version.Rules])
+                }
+            }, MaxWidth.Medium);
+
+    private Task EditApproval(IGetPolicy_Policy_Versions version) =>
+        ShowDialogAsync<Forms.EditPolicyApproval>($"{version.VersionTag} · approval", new DialogParameters
+        {
+            { nameof(Forms.EditPolicyApproval.Id), Id },
+            { nameof(Forms.EditPolicyApproval.VersionId), version.Id },
+            { nameof(Forms.EditPolicyApproval.Approvers), version.ApprovalRequirement?.Approvers ?? 0 },
+            { nameof(Forms.EditPolicyApproval.Scope), version.ApprovalRequirement?.Scope }
+        });
+
+    private Task EditReleaseQueue(IGetPolicy_Policy_Versions version) =>
+        ShowDialogAsync<Forms.EditPolicyReleaseQueue>($"{version.VersionTag} · release queue", new DialogParameters
+        {
+            { nameof(Forms.EditPolicyReleaseQueue.Id), Id },
+            { nameof(Forms.EditPolicyReleaseQueue.VersionId), version.Id },
+            { nameof(Forms.EditPolicyReleaseQueue.Discipline), version.ReleaseQueue is { } queue ? QueueName(queue) : null }
+        });
+
+    /// <summary>The discipline's name as the server spells it, for the sheet that sends it back as a string.</summary>
+    private static string QueueName(ReleaseQueueDiscipline discipline) => discipline switch
+    {
+        ReleaseQueueDiscipline.InOrder => "InOrder",
+        ReleaseQueueDiscipline.Alongside => "Alongside",
+        _ => "NewestWins"
+    };
+
+    private Task Deprecate(IGetPolicy_Policy policy, IGetPolicy_Policy_Versions version) =>
+        ReasonAsync(
+            title: $"Deprecate {version.VersionTag}?",
+            message: "Marks this version as one to move off.",
+            consequence: version.IsEffective ? "It stays in force until another version is published." : null,
+            confirmLabel: "Deprecate",
+            success: "Version deprecated.",
+            command: async reason => MutationOutcome.From(await Orchestrator.DeprecatePolicyVersion.ExecuteAsync(
+                new DeprecatePolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason })));
+
+    private Task Withdraw(IGetPolicy_Policy policy, IGetPolicy_Policy_Versions version) =>
+        ReasonAsync(
+            title: $"Withdraw {version.VersionTag}?",
+            message: "Takes this version out of use entirely.",
+            consequence: version.IsEffective
+                ? "It is the version in force. Withdrawn, the policy has nothing in force and checks nothing until another is published."
+                : null,
+            confirmLabel: "Withdraw",
+            success: "Version withdrawn.",
+            command: async reason => MutationOutcome.From(await Orchestrator.WithdrawPolicyVersion.ExecuteAsync(
+                new WithdrawPolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason })));
+
+    private Task Suspend(IGetPolicy_Policy policy) =>
+        ReasonAsync(
+            title: $"Suspend {policy.QualifiedName}?",
+            message: "The policy stops being evaluated until it is resumed.",
+            consequence: "Everything it would have refused goes ahead. Meant for a noisy guardrail during an incident, not for retiring one.",
+            confirmLabel: "Suspend",
+            success: "Policy suspended.",
+            command: async reason => MutationOutcome.From(await Orchestrator.SuspendPolicy.ExecuteAsync(
+                new SuspendPolicyInput { Id = policy.Id, Reason = reason })));
+
+    private Task Resume(IGetPolicy_Policy policy) =>
+        ConfirmAsync(
+            title: $"Resume {policy.QualifiedName}?",
+            message: "The policy is evaluated again.",
+            consequence: null,
+            confirmLabel: "Resume",
+            success: "Policy resumed.",
+            command: async () => MutationOutcome.From(await Orchestrator.ResumePolicy.ExecuteAsync(
+                new ResumePolicyInput { Id = policy.Id })));
+
+    private Task Archive(IGetPolicy_Policy policy) =>
+        ReasonAsync(
+            title: $"Archive {policy.QualifiedName}?",
+            message: "The policy is retired: kept for the record and never evaluated.",
+            consequence: "Everything it would have refused goes ahead.",
+            confirmLabel: "Archive",
+            success: "Policy archived.",
+            command: async reason => MutationOutcome.From(await Orchestrator.ArchivePolicy.ExecuteAsync(
+                new ArchivePolicyInput { Id = policy.Id, Reason = reason })));
+
+    private Task Restore(IGetPolicy_Policy policy) =>
+        RestoreAsync(policy.QualifiedName,
+            message: "The policy is evaluated again.",
+            success: "Policy restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestorePolicy.ExecuteAsync(
+                new RestorePolicyInput { Id = policy.Id })));
+
+}

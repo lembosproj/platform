@@ -1,0 +1,38 @@
+@*
+    One execution target on one line: what it is and where it points on the left, its status on the right.
+    Indented by level — the registered account, what the foundation generated in it, what a slot level
+    generated under that — so the nesting reads without a tree control.
+*@
+
+<div class="target-line target-line-depth-@Depth">
+    <div class="target-line-what">
+        <MudLink Href="@EntityTypes.ExecutionTargets.HrefFor(Target.Id)" Typo="Typo.body2">
+            @Target.QualifiedName
+        </MudLink>
+        <span class="target-line-detail">
+            <BrandIcon Brand="@ProviderBrands.Of(Target.Type)" Fallback="@LembosIcons.ExecutionTarget"
+                       Label="@($"{ExecutionTargetTypes.Label(Target.Type)} · {EnvironmentStanding.OriginOf(Target)}")" />
+        </span>
+        @if (ShowsServer && ExecutionTargetConnections.ServerOf(Target) is { } server)
+        {
+            <span class="target-line-detail">
+                @server@(ExecutionTargetConnections.NamespaceOf(Target) is { } ns ? $" · namespace {ns}" : null)
+            </span>
+        }
+    </div>
+    <StatusChip Value="@Target.Status" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IGetEnvironment_Environment_ExecutionTargets Target { get; set; } = null!;
+
+    /// <summary>
+    /// The blueprint level that the target belongs to: 0 for the account, 1 and 2 for what was generated under it.
+    /// </summary>
+    [Parameter] public int Depth { get; set; }
+
+    /// <summary>
+    /// Whether to show where the target points. That is what a reader looks at a slot's own targets for.
+    /// </summary>
+    [Parameter] public bool ShowsServer { get; set; } = true;
+}

@@ -1,0 +1,105 @@
+.cmp-open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: .75rem 0 1rem;
+}
+
+.cmp-levels {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.cmp-level {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.cmp-level-head {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+}
+
+.cmp-verdict {
+    font-size: .8125rem;
+}
+
+.cmp-tone-success {
+    color: var(--mud-palette-success);
+}
+
+.cmp-tone-warning {
+    color: var(--mud-palette-warning);
+}
+
+.cmp-tone-default {
+    color: var(--mud-palette-text-secondary);
+}
+
+/* The two sides' counts in two short lines, their labels in one column. */
+.cmp-planned {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .25rem 1rem;
+    margin: 0;
+    font-size: .8125rem;
+}
+
+.cmp-planned dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.cmp-planned dd {
+    margin: 0;
+}
+
+.cmp-none {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+/* As a step's changes are drawn (WorkflowStepReport): a plain table, a long address wrapping, no lines between rows. */
+.cmp-differences ::deep .cmp-table table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.cmp-differences ::deep .cmp-table th,
+.cmp-differences ::deep .cmp-table td {
+    border-bottom: 0;
+}
+
+.cmp-differences ::deep .cmp-address {
+    overflow-wrap: anywhere;
+}
+
+.cmp-differences ::deep .cmp-action {
+    width: 7.5rem;
+    white-space: nowrap;
+}
+
+.cmp-change {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .375rem;
+}
+
+.cmp-mark {
+    font-family: monospace;
+    font-weight: 600;
+}
+
+.cmp-change-add {
+    color: var(--mud-palette-success);
+}
+
+.cmp-change-change {
+    color: var(--mud-palette-warning);
+}
+
+.cmp-change-destroy {
+    color: var(--mud-palette-error);
+}

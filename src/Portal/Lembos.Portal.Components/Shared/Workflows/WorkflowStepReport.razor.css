@@ -1,0 +1,158 @@
+.wf-report-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem;
+    font-size: .875rem;
+}
+
+.wf-report-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: .25rem 1rem;
+    margin: 0;
+    font-size: .875rem;
+}
+
+.wf-report-facts dt {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-report-facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.wf-report-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: .875rem;
+}
+
+.wf-report-list li + li {
+    margin-top: .25rem;
+}
+
+/* ── What a plan changes, as a plan prints it ── */
+
+.wf-change {
+    font-family: var(--mud-typography-default-family);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.wf-change-add {
+    color: var(--mud-palette-success);
+}
+
+.wf-change-change {
+    color: var(--mud-palette-warning);
+}
+
+.wf-change-destroy {
+    color: var(--mud-palette-error);
+}
+
+.wf-outcome-done {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-outcome-failed {
+    color: var(--mud-palette-error);
+}
+
+.wf-outcome-quiet {
+    color: var(--mud-palette-text-disabled);
+}
+
+/* ── Policy's verdicts: its approvals, a row per policy with its acts, then its checks ── */
+
+.wf-policy-part {
+    margin-top: .5rem;
+}
+
+.wf-policy-part-head {
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+}
+
+/* A row's acts sit at its right, beside what it asks: a row of its own under it read as acting on the whole step. */
+.wf-verdict.wf-approval-row {
+    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    align-items: start;
+}
+
+.wf-approval-given {
+    font-size: .8125rem;
+}
+
+.wf-approval-acts {
+    display: inline-flex;
+    gap: .375rem;
+}
+
+/* Why the reader may not agree here, under what the row asks. */
+.wf-approval-why {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+/* One form under the rows: what is said with the decisions, and the one act that sends them. */
+.wf-decide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .5rem 1rem;
+    margin-top: .5rem;
+}
+
+.wf-decide ::deep .mud-input-control {
+    flex: 1 1 18rem;
+}
+
+.wf-verdicts {
+    margin: .25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wf-verdict {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: .5rem;
+    padding: .25rem 0;
+    font-size: .875rem;
+}
+
+.wf-verdict-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wf-outcome {
+    align-self: start;
+    padding: 0 .375rem;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: .75rem;
+    text-align: center;
+}
+
+.wf-outcome-pass {
+    color: var(--mud-palette-success);
+}
+
+.wf-outcome-warn {
+    color: var(--mud-palette-warning);
+}
+
+.wf-outcome-fail {
+    color: var(--mud-palette-error);
+}
+
+.wf-verdict .wf-outcome-quiet {
+    color: var(--mud-palette-text-secondary);
+}

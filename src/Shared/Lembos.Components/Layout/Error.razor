@@ -1,0 +1,18 @@
+<StatusPage Title="Something went wrong"
+            Description="An error occurred while processing your request. Trying again usually works.">
+    <ChildContent>
+        @* For whoever has to find this failure in the logs. Selectable, so it can be pasted into a report. *@
+        @if (ShowRequestId)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Request <code>@RequestId</code>
+            </MudText>
+        }
+    </ChildContent>
+</StatusPage>
+
+@code {
+    [Parameter] public string? RequestId { get; set; }
+
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+}

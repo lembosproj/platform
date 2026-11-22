@@ -1,0 +1,520 @@
+@page "/organization/groups/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetGroup_Group>
+
+@* Aliased: the folder's namespace ends in Dialogs, and so does the dialog service inherited from
+   LembosPageBase — so an unqualified Dialogs.X binds to the service and fails to resolve. *@
+@using Forms = Lembos.Portal.Components.Organization.Groups.Dialogs
+@using Lembos.Portal.Components.Organization.Groups.Webhooks
+
+@*
+    Organization slice. A group is two things at once — a position in a hierarchy and a set of people — and
+    they answer different questions, so they get a tab each rather than being stacked into one list.
+
+    Both are authorization facts rather than filing. Reach inherits downward: everything this group owns is
+    reachable by its members and by the members of every group above it.
+*@
+
+<PageTitle>@(EntityName ?? "Group") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such group"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to groups
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } group)
+        {
+            <PageHeader Title="@group.Name" Description="@group.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@group.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(group)" />
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    @* A root of the hierarchy — a fact, not a missing field. *@
+                                    <RelatedLink Label="Parent" Type="@Type" Id="@group.Parent?.Id" Name="@group.Parent?.Name"
+                                                 EmptyText="Top level" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@group.Name" />
+                                    <Property Name="Status"><StatusChip Value="@group.Status" /></Property>
+                                    <Property Name="Members" Value="@group.MemberCount.ToString()" />
+                                    <AuditProperties CreatedAt="@group.Audit?.CreatedAt"
+                                                     CreatedBy="@group.Audit?.CreatedBy"
+                                                     ModifiedAt="@group.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@group.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@group.Tags" Links="@LinksOf(group)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <DetailCard Title="Hierarchy" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                                <Actions><MapHelp /></Actions>
+                                <ChildContent>
+                                    @*
+                                        Groups only. Members are people rather than a place in the
+                                        hierarchy, and drawing them here would make the picture answer a
+                                        question the Members tab already answers — a group of thirty would
+                                        be thirty leaves around the one node the reader came to look at.
+                                    *@
+                                    <RequestState Busy="@_childrenBusy" Error="@_childrenError"
+                                                  OnRetry="@LoadChildren">
+                                        <RelationsMap Data="@Graph" Note="@GraphNote"
+                                                      EmptyDescription="Nothing is nested under this group, and it sits at the top level." />
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Members", group.MemberCount)" ToolTip="@Counts.Whole(group.MemberCount)" Icon="@LembosIcons.User" IconColor="Color.Secondary">
+                    <ListPanel Title="Members" Count="@group.MemberCount">
+                        <Actions>
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsManage">
+                                <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Text"
+                                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(AddMemberDialog))">
+                                    Add member
+                                </MudButton>
+                            </PermissionView>
+                        </Actions>
+                        <ChildContent>
+                            @*
+                                Its own request, and its own failure. Reading the membership needs the
+                                permission to read users, which reading a group does not imply — so a reader
+                                who may see the shape of the organisation but not its people gets this card
+                                reporting why, rather than a detail page that renders nothing.
+                            *@
+                            <RequestState Busy="@_membersBusy" Error="@_membersError" OnRetry="@LoadMembers"
+                                          IsEmpty="@(!_membersBusy && _membersError is null && Members.Count == 0)"
+                                          EmptyTitle="Nobody in this group yet"
+                                          EmptyIcon="@LembosIcons.User"
+                                          EmptyDescription="A group with no members owns things nobody reaches.">
+                                <ChildContent>
+                                    <MudTable Items="@Members" Hover="true" Dense="true" Elevation="0"
+                                              Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Name</MudTh>
+                                            <MudTh>Email</MudTh>
+                                            <MudTh>Status</MudTh>
+                                            <MudTh />
+                                        </HeaderContent>
+                                        <RowTemplate Context="member">
+                                            @* To the person, not to their membership: the question a reader
+                                               has about a name in this table — who is this, what else are
+                                               they in, is their account still active — is answered on their
+                                               own page rather than here. *@
+                                            <MudTd DataLabel="Name">
+                                                <a class="row-link" href="@EntityTypes.Users.HrefFor(member.Id)">@member.Name</a>
+                                            </MudTd>
+                                            <MudTd DataLabel="Email">@member.Email</MudTd>
+                                            <MudTd DataLabel="Status"><StatusChip Value="@member.Status" /></MudTd>
+                                            <MudTd Class="text-right">
+                                                <PermissionView Permission="@PermissionNames.OrganizationGroupsManage">
+                                                    <MudTooltip Text="Remove from this group">
+                                                        <MudIconButton Icon="@LembosIcons.Ui.Delete" aria-label="Remove from this group"
+                                                                       Size="Size.Small" Color="Color.Default"
+                                                                       OnClick="@(() => OpenDialogByKey(RemoveMemberDialog, member.Id.ToString()))" />
+                                                    </MudTooltip>
+                                                </PermissionView>
+                                            </MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Subgroups", _children?.TotalCount ?? 0)" ToolTip="@Counts.Whole(_children?.TotalCount ?? 0)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                    <ListPanel Title="Subgroups" Count="@_children?.TotalCount">
+                        <Actions>
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
+                                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(CreateChildDialog))">
+                                    New subgroup
+                                </MudButton>
+                            </PermissionView>
+                        </Actions>
+                        <ChildContent>
+                            <RequestState Busy="@_childrenBusy" Error="@_childrenError" OnRetry="@LoadChildren"
+                                          IsEmpty="@(!_childrenBusy && _childrenError is null && Children.Count == 0)"
+                                          EmptyTitle="No subgroups"
+                                          EmptyIcon="@LembosIcons.Group"
+                                          EmptyDescription="Groups nested under this one appear here. Their owners are reachable by this group's members.">
+                                <ChildContent>
+                                    <MudTable Items="@Children" Hover="true" Dense="true" Elevation="0"
+                                              Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Name</MudTh>
+                                            <MudTh>Members</MudTh>
+                                            <MudTh>Status</MudTh>
+                                        </HeaderContent>
+                                        <RowTemplate Context="child">
+                                            <MudTd DataLabel="Name">
+                                                <a class="row-link" href="@Type.HrefFor(child.Id)">@child.Name</a>
+                                                @if (!string.IsNullOrWhiteSpace(child.Description))
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                        @child.Description
+                                                    </MudText>
+                                                }
+                                            </MudTd>
+                                            <MudTd DataLabel="Members">@child.MemberCount</MudTd>
+                                            <MudTd DataLabel="Status"><StatusChip Value="@child.Status" /></MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+
+                                    @if (GraphNote is { } note)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-2">@note</MudText>
+                                    }
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                @* Its own request and its own refusal: reading them takes reach to the group, which reading the group does
+                   not (ADR020), so a reader outside its chain is told why here rather than shown a group with none. *@
+                <MudTabPanel Text="@Counts.Labelled("Webhooks", WebhookCount(group))" ToolTip="@Counts.Whole(WebhookCount(group))" Icon="@LembosIcons.Ui.Webhook" IconColor="Color.Secondary">
+                    <GroupWebhooksTab GroupId="@group.Id" GroupName="@group.Name" CountChanged="@OnWebhookCountChanged" />
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@group.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// How many subgroups to fetch.
+    /// </summary>
+    /// <remarks>
+    /// One bounded fetch rather than server-side paging, because the map on the overview needs every row anyway.
+    /// Paging the table on the server would fetch the same data twice, in two different ways. The reader is told about
+    /// the bound when the fetch reaches it.
+    /// </remarks>
+    private const int ChildrenLimit = 50;
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string TagsDialog = "tags";
+    private const string LinksDialog = "links";
+    private const string MoveDialog = "move";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string AddMemberDialog = "add-member";
+    private const string CreateChildDialog = "new-subgroup";
+    private const string RemoveMemberDialog = "remove-member";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IListChildGroups_Groups? _children;
+    private int? _webhooksRead;
+    private IReadOnlyList<IListGroupMembers_Group_Members> _members = [];
+
+    private bool _childrenBusy = true;
+    private string? _childrenError;
+
+    private bool _membersBusy = true;
+    private string? _membersError;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Members, TabKeys.Subgroups, TabKeys.Webhooks, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Groups;
+
+    protected override string? EntityName => Entity?.Name;
+
+    private IReadOnlyList<IListGroupMembers_Group_Members> Members => _members;
+
+    private IReadOnlyList<IListChildGroups_Groups_Items> Children => _children?.Items ?? [];
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.OrganizationGroupsWrite, () => WithEntity(Rename)),
+            [DescriptionDialog] = new(PermissionNames.OrganizationGroupsWrite, () => WithEntity(EditDescription)),
+            [TagsDialog] = new(PermissionNames.OrganizationGroupsWrite, () => WithEntity(EditTags)),
+            [LinksDialog] = new(PermissionNames.OrganizationGroupsWrite, () => WithEntity(EditLinks)),
+            [MoveDialog] = new(PermissionNames.OrganizationGroupsManage, () => WithEntity(Move)),
+            [ArchiveDialog] = new(PermissionNames.OrganizationGroupsManage, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.OrganizationGroupsManage, () => WithEntity(Restore)),
+            [AddMemberDialog] = new(PermissionNames.OrganizationGroupsManage, () => WithEntity(AddMember)),
+            [CreateChildDialog] = new(PermissionNames.OrganizationGroupsWrite, () => WithEntity(CreateChild)),
+            [RemoveMemberDialog] = new(PermissionNames.OrganizationGroupsManage, () => ForSubject(Members, member => member.Id.ToString(), RemoveMember))
+        };
+
+    /// <summary>
+    /// The commands this group offers, each behind the permission its own contract declares.
+    /// </summary>
+    /// <remarks>
+    /// Two permissions rather than one, and the contracts decide the split. Describing a group needs
+    /// <c>groups:write</c>. Moving it, archiving it and changing who is in it need <c>groups:manage</c>, because those
+    /// three change what the group grants rather than what it says about itself.
+    /// <para>
+    /// The menu offers archive or restore, never both with one of them refused. The aggregate is in one state or the
+    /// other, and a menu that lists both describes a thing that could be in neither.
+    /// </para>
+    /// </remarks>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetGroup_Group group)
+    {
+        var archived = group.Status == GroupStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.OrganizationGroupsWrite, Opens(RenameDialog)),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.OrganizationGroupsWrite,
+                Opens(DescriptionDialog)),
+            new("Edit tags", LembosIcons.Ui.ChangeType, PermissionNames.OrganizationGroupsWrite,
+                Opens(TagsDialog)),
+            new("Edit links", LembosIcons.Ui.Link, PermissionNames.OrganizationGroupsWrite, Opens(LinksDialog)),
+            new("Move", LembosIcons.Ui.Move, PermissionNames.OrganizationGroupsManage, Opens(MoveDialog)),
+            new("Add member", LembosIcons.Ui.PersonAdd, PermissionNames.OrganizationGroupsManage,
+                Opens(AddMemberDialog))
+        };
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.OrganizationGroupsManage, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    protected override async Task<(string?, IGetGroup_Group?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetGroup.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Group);
+    }
+
+    /// <summary>
+    /// Loads both lists at the same time. They are independent, and in sequence the page would wait twice.
+    /// </summary>
+    protected override async Task OnEntityLoadedAsync()
+    {
+        _webhooksRead = null;
+        await Task.WhenAll(LoadChildren(), LoadMembers());
+    }
+
+    /// <summary>
+    /// How many webhooks the Webhooks tab last read, once it has read them. After a webhook is added or removed there,
+    /// this is fresher than the group's own count. Zero for a reader outside the group's chain, who is not told how
+    /// many webhooks the group has (ADR020).
+    /// </summary>
+    private int WebhookCount(IGetGroup_Group group) => _webhooksRead ?? group.WebhookCount ?? 0;
+
+    private void OnWebhookCountChanged(int count) => _webhooksRead = count;
+
+    private async Task LoadChildren()
+    {
+        _childrenBusy = true;
+        _childrenError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.ListChildGroups.ExecuteAsync(
+                Id, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
+
+            _childrenError = result.IsErrorResult() ? result.Errors[0].Message : null;
+            _children = result.Data?.Groups;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _childrenBusy = false;
+        StateHasChanged();
+    }
+
+    private async Task LoadMembers()
+    {
+        _membersBusy = true;
+        _membersError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.ListGroupMembers.ExecuteAsync(Id, ComponentCancellationToken);
+
+            _membersError = result.IsErrorResult() ? result.Errors[0].Message : null;
+            _members = result.Data?.Group?.Members ?? [];
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _membersBusy = false;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// The group's part of the hierarchy: its parent, and its subgroups.
+    /// </summary>
+    private RelationsGraphData Graph
+    {
+        get
+        {
+            if (Entity is not { } group)
+                return RelationsGraphData.Empty;
+
+            return GraphBuilder
+                .Around(group.Id, group.Name, EntityTypes.Groups)
+                .Within(group.Parent?.Id, group.Parent?.Name, EntityTypes.Groups)
+                .HoldingAll(_children?.Items, EntityTypes.Groups,
+                    child => child.Id, child => child.Name)
+                .Build();
+        }
+    }
+
+    /// <summary>Says so when the fetch reached its bound, rather than quietly showing only part of it.</summary>
+    private string? GraphNote
+    {
+        get
+        {
+            var shown = Children.Count;
+            var total = _children?.TotalCount ?? 0;
+
+            return total > shown ? $"Showing {shown} of {total}." : null;
+        }
+    }
+
+    private Task Rename(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.RenameGroup>($"Rename {group.Name}", new DialogParameters
+        {
+            { nameof(Forms.RenameGroup.Id), group.Id },
+            { nameof(Forms.RenameGroup.CurrentName), group.Name }
+        });
+
+    private Task EditDescription(IGetGroup_Group group) =>
+        EditDescriptionAsync(group.Name, group.Description,
+            "Who these people are.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateGroupDescription.ExecuteAsync(
+                new UpdateGroupDescriptionInput
+                {
+                    Id = group.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(group.Id)
+                })));
+
+    private Task EditTags(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.EditGroupTags>($"Tags for {group.Name}", new DialogParameters
+        {
+            { nameof(Forms.EditGroupTags.Id), group.Id },
+            { nameof(Forms.EditGroupTags.CurrentTags), group.Tags }
+        });
+
+    private Task EditLinks(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.EditGroupLinks>($"Links for {group.Name}", new DialogParameters
+        {
+            { nameof(Forms.EditGroupLinks.Id), group.Id },
+            { nameof(Forms.EditGroupLinks.CurrentLinks), LinkInputsOf(group) }
+        });
+
+    private Task Move(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.MoveGroup>($"Move {group.Name}", new DialogParameters
+        {
+            { nameof(Forms.MoveGroup.Id), group.Id },
+            {
+                nameof(Forms.MoveGroup.CurrentParent),
+                group.Parent is { } parent ? new GroupOption(parent.Id, parent.Name, null) : null
+            }
+        });
+
+    private Task AddMember(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.AddGroupMember>($"Add someone to {group.Name}", new DialogParameters
+        {
+            { nameof(Forms.AddGroupMember.Id), group.Id },
+            {
+                nameof(Forms.AddGroupMember.ExistingMembers),
+                (IReadOnlyCollection<Guid>)[.. Members.Select(member => member.Id)]
+            }
+        });
+
+    private Task CreateChild(IGetGroup_Group group) =>
+        ShowDialogAsync<Forms.CreateGroup>($"New group under {group.Name}", new DialogParameters
+        {
+            {
+                nameof(Forms.CreateGroup.Parent),
+                new GroupOption(group.Id, group.Name, group.Description)
+            }
+        });
+
+    /// <summary>
+    /// Removes one person, after the reader confirms.
+    /// </summary>
+    /// <remarks>
+    /// This dialog is not routed through the URL like the others. The key would have to carry the member's id, and a
+    /// stale id would open a confirmation about somebody who has already left. Each row opens its own dialog instead.
+    /// This is the one place where an address costs more than it is worth.
+    /// </remarks>
+    private Task RemoveMember(IListGroupMembers_Group_Members member) =>
+        ConfirmAsync(
+            title: $"Remove {member.Name}?",
+            message: $"They stop being a member of {EntityName}.",
+            consequence: "They lose reach over everything this group owns, unless another of their groups also reaches it.",
+            confirmLabel: "Remove",
+            success: "Member removed.",
+            command: async () => MutationOutcome.From(await Orchestrator.RemoveGroupMember
+                .ExecuteAsync(new RemoveGroupMemberInput { Id = Id, UserId = member.Id })));
+
+    private Task Archive(IGetGroup_Group group) =>
+        ArchiveAsync(group.Name,
+            message: "The group stays on record and stops being offered as an owner for new things.",
+            consequence: "Anything it already owns keeps pointing at it, and its members keep reaching those things.",
+            success: "Group archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveGroup
+                .ExecuteAsync(new ArchiveGroupInput { Id = group.Id })));
+
+    private Task Restore(IGetGroup_Group group) =>
+        RestoreAsync(group.Name,
+            message: "The group becomes available again as an owner for new things.",
+            success: "Group restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreGroup
+                .ExecuteAsync(new RestoreGroupInput { Id = group.Id })));
+
+    /// <summary>
+    /// The group's links in the shape the command takes them.
+    /// </summary>
+    /// <remarks>
+    /// The command replaces the whole set, so the editor has to open on every link the group should still
+    /// have — not only the ones being changed.
+    /// </remarks>
+    private static List<EntityLinkInput> LinkInputsOf(IGetGroup_Group group) =>
+        group.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    private static IReadOnlyList<(string?, string)> LinksOf(IGetGroup_Group group) =>
+        group.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+}

@@ -1,0 +1,112 @@
+@page "/workspace/components"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListComponents_Components_Items>
+
+@*
+    ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+    THE WORKED EXAMPLE. Every list page in the Portal follows this shape. This is it in code, and
+    it is the file to copy from.
+
+      1. Sends a *document*, not a URL. The operation is a .graphql file checked against the published schema
+         at build time, so asking for a field that does not exist is a build error rather than a null at run
+         time — and the page fetches exactly the fields it renders.
+      2. Renders through RequestState, so loading, failed and empty are three visibly different outcomes. A
+         spinner that never resolves and an empty table that was a failed fetch are the two commonest ways a
+         UI lies.
+      3. Shows the failure the server sent, which is already caller-facing.
+      4. Gates actions on permission, never on role.
+      5. Pages server-side, and returns to page 1 when a filter narrows.
+      6. Keeps its filter and page in the URL, so what you are looking at is what you can send someone.
+
+    Points 2, 5 and 6 live in EntityListPageBase now rather than in each page, because they are the ones that
+    must not vary. What is left here is what is genuinely this slice's: the operation, and the columns.
+    ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+*@
+
+<PageTitle>Components · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.CatalogComponentsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New component
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Lifecycle" Value="@Facet(LifecycleFacet)" ValueChanged="@(value => SetFacet(LifecycleFacet, value))"
+                    Options="@([.. Lifecycles.Select(stage => (stage, stage))])" />
+
+        <FilterPopover Label="In system" ValueText="@_systemFilter?.QualifiedName"
+                       OnClear="@(() => OnSystemFilterChanged(null))">
+            <SoftwareSystemPicker Label="In system" Value="@_systemFilter"
+                                  ValueChanged="@OnSystemFilterChanged"
+                                  HelperText="Show only what belongs to this system." />
+        </FilterPopover>
+
+        @* Archived rows are hidden by default, so this is how you find one to restore. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="component" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Component">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Software system</MudTh>
+                        <MudTh>Owner</MudTh>
+                        <MudTh>Lifecycle</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="component">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(component.Id)">@component.QualifiedName</a>
+                            @if (!string.IsNullOrWhiteSpace(component.Metadata?.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @component.Metadata.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Software system">
+                            @if (component.SoftwareSystem is { } system)
+                            {
+                                <MudLink Href="@EntityTypes.SoftwareSystems.HrefFor(system.Id)">@system.Name</MudLink>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Owner">@(component.Owner?.Name ?? "—")</MudTd>
+                        <MudTd DataLabel="Lifecycle"><StatusChip Value="@component.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@component.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>

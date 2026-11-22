@@ -1,0 +1,119 @@
+/*
+    A column taking the step pane's height and passing it on, so a log or a list of changes reaches the bottom: the head
+    and the notice as tall as they are, the body the rest.
+*/
+.wf-frame,
+.wf-frame-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: .625rem;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* ── The head: how it stands, what it found, how long; then the switch and the acts at its end ── */
+
+.wf-step-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    min-height: 2rem;
+}
+
+.wf-step-title {
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.wf-frame-time {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.wf-frame-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-left: auto;
+}
+
+/* ── The one line to know first: an error, a wait, or why it did not run, opening to the whole of it ── */
+
+.wf-step-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    padding: .375rem .625rem;
+    border: 1px solid color-mix(in srgb, var(--wf-notice) 45%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--wf-notice) 8%, transparent);
+    color: var(--wf-notice);
+    font-size: .8125rem;
+}
+
+.wf-step-notice-error {
+    --wf-notice: var(--mud-palette-error);
+}
+
+.wf-step-notice-wait {
+    --wf-notice: var(--mud-palette-warning);
+}
+
+.wf-step-notice-quiet {
+    --wf-notice: var(--mud-palette-text-secondary);
+}
+
+.wf-step-notice ::deep .wf-step-notice-icon {
+    flex: 0 0 auto;
+    margin-top: .0625rem;
+}
+
+.wf-step-notice-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wf-step-notice-open .wf-step-notice-text {
+    max-height: 40vh;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.wf-step-notice-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+/* "More" only where it shows more: a line cut short, as the script marks it, or an account of several lines. */
+.wf-step-notice-more {
+    display: none;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.wf-step-notice-more:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.wf-step-notice[data-clipped] .wf-step-notice-more,
+.wf-step-notice[data-lines] .wf-step-notice-more,
+.wf-step-notice-open .wf-step-notice-more {
+    display: inline;
+}

@@ -1,0 +1,126 @@
+@inherits OwningComponentBase
+
+@using System.Globalization
+@using Microsoft.AspNetCore.Identity
+
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+@*
+    What is allowed to act as the person, as a table across the page like the sessions above it.
+
+    Not the same list as the applications they sign in to: these are the ones that can obtain a token in their
+    name and act with their authority narrowed to the application's own — an agent doing something because they
+    asked it to. A different type of permission, with its own answer to "who can do this, and how do I stop them".
+
+    Withdrawing is the point of the card. The grant is given at a consent prompt, which is a moment; taking it back
+    has to be a place. Owns its services for the reason the Passkeys sheet gives.
+*@
+
+<DetailCard Title="Acting on your behalf" Icon="@LembosIcons.Ui.Linked" IconColor="Color.Secondary">
+    @if (_agents is null)
+    {
+        <MudProgressCircular Indeterminate="true" Size="Size.Small"/>
+    }
+    else if (_agents.Count == 0)
+    {
+        @* Said plainly rather than left as an empty table. "Nothing can act as you" is the reassuring answer to the
+           question this card exists to ask, and an empty table reads as one that failed to load. *@
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Nothing is allowed to act as you. An application asks you before it can.
+        </MudText>
+    }
+    else
+    {
+        <div class="delegations">
+            <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="delegations-table">
+                <thead>
+                    <tr>
+                        <th>Application</th>
+                        <th>Client</th>
+                        <th>Allowed since</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var agent in _agents)
+                    {
+                        <tr>
+                            <td>
+                                <span class="delegations-application">
+                                    <AppLogo ClientId="@agent.ClientId"/>
+                                    <span>@agent.Name</span>
+                                </span>
+                            </td>
+                            <td class="delegations-muted">@agent.ClientId</td>
+                            <td class="delegations-muted">@Day(agent.Since)</td>
+                            <td class="delegations-action">
+                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+                                           OnClick="@(() => WithdrawAsync(agent))" Disabled="@_changing">
+                                    Withdraw
+                                </MudButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        </div>
+
+        @* Stated where it is relevant, because "withdrawn" and "stopped at once" are not the same thing, and the
+           difference is the type of surprise that costs trust: a token already issued carries the grant with it. *@
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+            Withdrawing takes effect from the application's next request for a token. One it already holds works until
+            it expires, a few minutes at most.
+        </MudText>
+    }
+</DetailCard>
+
+@code {
+    private UserManager<ApplicationUser> _users = null!;
+    private DelegationGrants _grants = null!;
+    private IReadOnlyList<GrantedAgent>? _agents;
+    private bool _changing;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _users = ScopedServices.GetRequiredService<UserManager<ApplicationUser>>();
+        _grants = ScopedServices.GetRequiredService<DelegationGrants>();
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() =>
+        _agents = await _grants.DetailsForSubjectAsync(await _users.GetUserIdAsync(User));
+
+    private async Task WithdrawAsync(GrantedAgent agent)
+    {
+        if (_changing) return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Withdraw",
+            $"Stop {agent.Name} acting on your behalf? It will have to ask you again before it can.",
+            yesText: "Withdraw", cancelText: "Keep");
+        if (confirmed is not true) return;
+
+        _changing = true;
+        try
+        {
+            Snackbar.Add(await _grants.RevokeAsync(await _users.GetUserIdAsync(User), agent.ClientId)
+                    ? $"{agent.Name} can no longer act on your behalf."
+                    : $"{agent.Name} was already not allowed to.",
+                Severity.Success);
+        }
+        finally
+        {
+            // Read back rather than removed in place: the grant store is the truth about what can act as this
+            // person, and a card that reported a withdrawal the store refused would be worse than the row again.
+            await LoadAsync();
+            _changing = false;
+        }
+    }
+
+    private static string Day(DateTimeOffset? at) =>
+        at is { } time ? time.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "—";
+}

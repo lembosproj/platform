@@ -1,0 +1,97 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Recording a build: what a pipeline does on every successful build, offered here for the builds that did
+    not come through one.
+
+    The digest is the identity, and the tag is a label somebody can move later — so the digest is required and
+    the tag is not. The source commit is required too: an artifact nobody can trace to source is one nobody can
+    decide to quarantine with confidence.
+*@
+
+<EntityFormDialog ConfirmLabel="Publish" SuccessMessage="Artifact published." OnSubmit="@Submit"
+                  Description="Records a build of a component so it can be deployed. Usually written by the pipeline that built it.">
+    <ChildContent Context="errors">
+        <CatalogTargetPicker Type="@EntityTypes.Components" Label="Component" Value="@_component"
+                             ValueChanged="@(value => _component = value)"
+                             Error="@errors.Has(ComponentField)" ErrorText="@errors.First(ComponentField)" />
+
+        <MudTextField @bind-Value="_repository" Label="Repository" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" Error="@errors.Has(RepositoryField)" ErrorText="@errors.First(RepositoryField)"
+                      HelperText="Where in an OCI registry it was pushed, for example ghcr.io/northwind/checkout-bff" />
+
+        <div class="d-flex" style="gap:.75rem">
+            <MudTextField @bind-Value="_digest" Label="Digest" Variant="Variant.Text" Margin="Margin.Dense"
+                          Required="true" Error="@errors.Has(DigestField)" ErrorText="@errors.First(DigestField)"
+                          HelperText="sha256:… — what identifies it." />
+            <MudTextField @bind-Value="_tag" Label="Tag" Variant="Variant.Text" Margin="Margin.Dense"
+                          Style="max-width:12rem" HelperText="Optional. Can move." />
+        </div>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Where it came from</MudText>
+
+        <div class="d-flex" style="gap:.75rem">
+            <MudTextField @bind-Value="_sourceRepository" Label="Source repository" Variant="Variant.Text"
+                          Margin="Margin.Dense" Required="true"
+                          Error="@errors.Has(SourceRepositoryField)" ErrorText="@errors.First(SourceRepositoryField)" />
+            <MudTextField @bind-Value="_sourceCommit" Label="Commit" Variant="Variant.Text" Margin="Margin.Dense"
+                          Required="true" Style="max-width:14rem"
+                          Error="@errors.Has(SourceCommitField)" ErrorText="@errors.First(SourceCommitField)" />
+        </div>
+
+        <div class="d-flex" style="gap:.75rem">
+            <MudTextField @bind-Value="_sourceRef" Label="Ref" Variant="Variant.Text" Margin="Margin.Dense"
+                          HelperText="Optional — the branch or tag built." />
+            <MudTextField @bind-Value="_buildRef" Label="Build" Variant="Variant.Text" Margin="Margin.Dense"
+                          HelperText="Optional — a link to the CI run." />
+        </div>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ComponentField = "ComponentId";
+    private const string RepositoryField = "Repository";
+    private const string DigestField = "Digest";
+    private const string SourceRepositoryField = "Provenance.SourceRepository";
+    private const string SourceCommitField = "Provenance.SourceCommit";
+    private const string OwnerField = "OwnerId";
+    private const string GeneralField = "";
+
+    /// <summary>The component to publish for, when opened from one.</summary>
+    [Parameter] public CatalogTargetOption? Component { get; set; }
+
+    private CatalogTargetOption? _component;
+    private string _repository = string.Empty;
+    private string _digest = string.Empty;
+    private string? _tag;
+    private string _sourceRepository = string.Empty;
+    private string _sourceCommit = string.Empty;
+    private string? _sourceRef;
+    private string? _buildRef;
+    private GroupOption? _owner;
+
+    protected override void OnInitialized() => _component = Component;
+
+    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.PublishArtifact.ExecuteAsync(new PublishArtifactInput
+        {
+            ComponentId = _component?.Id ?? Guid.Empty,
+            Repository = _repository.Trim(),
+            Digest = _digest.Trim(),
+            Tag = Trimmed(_tag),
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Provenance = new ArtifactProvenanceInput
+            {
+                SourceRepository = _sourceRepository.Trim(),
+                SourceCommit = _sourceCommit.Trim(),
+                SourceRef = Trimmed(_sourceRef),
+                BuildRef = Trimmed(_buildRef)
+            }
+        }));
+}

@@ -1,0 +1,79 @@
+@inherits SpecDraftSheet
+
+@*
+    The blueprint version a draft runs everywhere it lands, and the schema its values are read and checked against —
+    the spec pins the blueprint, the blueprint the chart. Changing it keeps the values as written: one the version
+    chosen no longer takes is named under Inputs, where it can be fixed, so comparing two versions loses nothing.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else if (Blueprint is not { Versions.Count: > 0 } blueprint)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                There is no blueprint version to write against — one has to be published there first.
+            </MudAlert>
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+            }
+
+            <MudSelect T="Guid?" @bind-Value="_builtAgainst" Label="Built against" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true"
+                       HelperText="@($"The version of {blueprint.QualifiedName} it runs, and that its values are checked against. They are kept as they are when it changes.")">
+                @foreach (var version in blueprint.Versions)
+                {
+                    <MudSelectItem T="Guid?" Value="@version.Id">@Label(version)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (blueprint.Versions.FirstOrDefault(version => version.Id == _builtAgainst) is { IsRunnable: false })
+            {
+                @* Worth saying, not worth refusing: an upstream outage is not a reason to stop writing a spec. *@
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                    Its artifact is not fetchable right now. It is fine to write against; nothing deploys through it until the
+                    platform can fetch it again.
+                </MudText>
+            }
+
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        <MudButton StartIcon="@(LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Busy || !Loaded || _builtAgainst is null)"
+                   OnClick="@SaveChoice">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private Guid? _builtAgainst;
+
+    protected override void OnFirstRead(ISpecVersionFields version) => _builtAgainst = version.BlueprintVersionId;
+
+    private static string Label(ISpecBlueprintVersionFields version) =>
+        $"{version.VersionTag} · {StatusPresentation.Label(version.Status).ToLowerInvariant()}{(version.IsRunnable ? "" : " · not fetchable")}";
+
+    private Task SaveChoice() =>
+        Save(async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftBlueprint.ExecuteAsync(
+            new SetInstanceSpecDraftBlueprintInput
+            {
+                Id = SpecId,
+                VersionId = VersionId,
+                BlueprintVersionId = _builtAgainst!.Value,
+                ExpectedConcurrencyToken = SpecVersion
+            })));
+}

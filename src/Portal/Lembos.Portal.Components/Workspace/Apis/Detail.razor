@@ -1,0 +1,796 @@
+@page "/workspace/apis/{Id:guid}"
+@attribute [Authorize]
+@inherits VersionedEntityDetailPageBase<IGetApi_Api, IGetApi_Api_SpecVersions>
+
+@using Forms = Lembos.Portal.Components.Workspace.Apis.Dialogs
+
+@*
+    An Api is the one catalog kind whose content is a contract with a history, so this page has a tab a
+    component's does not: the specification, browsable, and every version that was ever published.
+
+    "What did this look like when that integration was written" is a question consumers actually ask, and it
+    is answerable only because a published version is frozen — so the version list is not a changelog, it is
+    the set of contracts currently in force somewhere.
+*@
+
+<PageTitle>@(EntityName ?? "API") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such API"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to APIs</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } api)
+        {
+            <PageHeader Title="@api.QualifiedName" Description="@api.Metadata?.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                        <BrandIcon Brand="@ProviderBrands.Of(api.Type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(api.Type)" />
+                    </MudChip>
+                    <StatusChip Value="@api.Lifecycle" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(api)" />
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    @*
+                        What it belongs to, as places to go, then its own facts in one grid. The versions are
+                        their own tab, as on every other versioned kind.
+                    *@
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@api.Owner?.Id" Name="@api.Owner?.Name" />
+                                    <RelatedLink Label="Software system" Type="@EntityTypes.SoftwareSystems"
+                                                 Id="@api.SoftwareSystem?.Id" Name="@api.SoftwareSystem?.QualifiedName" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@api.Name" />
+                                    <Property Name="Namespace" Value="@api.Namespace" />
+                                    <Property Name="Type">
+                                        <MudText Typo="Typo.body2">
+                                            <BrandIcon Brand="@ProviderBrands.Of(api.Type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(api.Type)" />
+                                        </MudText>
+                                    </Property>
+                                    <Property Name="Lifecycle">
+                                        <StatusChip Value="@api.Lifecycle" />
+                                    </Property>
+                                    <Property Name="Status">
+                                        <StatusChip Value="@api.Status" />
+                                    </Property>
+                                    <Property Name="Published version">
+                                        @if (api.LatestPublishedVersionTag is { Length: > 0 } tag)
+                                        {
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@tag</MudChip>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Color="Color.Warning">
+                                                None — every version is still a draft.
+                                            </MudText>
+                                        }
+                                    </Property>
+                                    <AuditProperties CreatedAt="@api.Audit?.CreatedAt"
+                                                     CreatedBy="@api.Audit?.CreatedBy"
+                                                     ModifiedAt="@api.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@api.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@api.Metadata?.Tags" Links="@LinksOf(api)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        @* The map, last on the tab, as on a component's: who provides this and who consumes it. *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Relations" Icon="@LembosIcons.CatalogDependency" IconColor="Color.Info">
+                                <Actions><MapHelp /></Actions>
+                                <ChildContent>
+                                    <RelationsMap Data="@GraphFor(api)"
+                                                  EmptyDescription="Nothing provides or consumes this API yet." />
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                @*
+                    The versions as every versioned kind has them: a table of every version, and the one picked
+                    opened beside it — here with its document, which is what a version of a contract is.
+                *@
+                <MudTabPanel Text="@Counts.Labelled("Versions", Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                    @if (Selected is null)
+                    {
+                        <NoVersionYet Message="Nothing says what this contract offers until a version of it is written and published."
+                                      Permission="@PermissionNames.CatalogApisWrite"
+                                      Disabled="@(api.Status == ApiStatus.Archived)"
+                                      OnNewVersion="@(() => OpenDialogByKey(DraftDialog))" />
+                    }
+                    else
+                    {
+                    <VersionSwitcher Options="@VersionOptions" Selected="@SelectedTag" SelectedChanged="@OnVersionChanged"
+                                     Open="@VersionOpen" OnClose="@CloseVersion">
+                        <Actions>
+                            <NewVersionButton Permission="@PermissionNames.CatalogApisWrite"
+                                              Disabled="@(api.Status == ApiStatus.Archived)"
+                                              OnClick="@(() => OpenDialogByKey(DraftDialog))" />
+                        </Actions>
+                        <ChildContent>
+                            @if (Selected is { } selected)
+                            {
+                                <div class="spec">
+                                    <VersionHead Tag="@selected.VersionTag">
+                                        <Chips>
+                                            <StatusChip Value="@selected.Status" />
+                                            @if (selected.IsPreferred)
+                                            {
+                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">current</MudChip>
+                                            }
+                                        </Chips>
+                                        <Actions>
+                                            @* A spec version has no deprecate or withdraw in the schema, so neither is
+                                               handed in and neither is offered. *@
+                                            <VersionActs Status="@selected.Status" PublishBlocker="@Readiness.Blocker(selected.Readiness)"
+                                                         WritePermission="@PermissionNames.CatalogApisWrite"
+                                                         ArchivePermission="@PermissionNames.CatalogApisArchive"
+                                                         OnRename="@(() => OpenVersionDialog(RenameDraftDialog, selected))"
+                                                         OnDiscard="@(() => OpenVersionDialog(DiscardDraftDialog, selected))"
+                                                         OnPublish="@(() => OpenVersionDialog(PublishDraftDialog, selected))" />
+                                        </Actions>
+                                    </VersionHead>
+
+                                    <VersionNotes Notes="@selected.Description" IsDraft="@IsDraft(selected)"
+                                                  Permission="@PermissionNames.CatalogApisWrite"
+                                                  OnEdit="@(() => OpenVersionDialog(DraftNotesDialog, selected))" />
+
+                                    @if (IsDraft(selected))
+                                    {
+                                        @* Held to its content: a card grows to fill a flex column, and this column's
+                                           free space is the document's. *@
+                                        <div class="spec-band">
+                                            <ReadinessCard Items="@(selected.Readiness ?? [])" />
+                                        </div>
+                                    }
+
+                                    @* The document is the version's one section: its head carries the way to the
+                                       original and, on a draft, the Edit that saves it. *@
+                                    <div class="version-head">
+                                        <MudText Typo="Typo.subtitle2">The document</MudText>
+                                        <div class="d-flex align-center flex-wrap" style="gap:.5rem 1rem">
+                                            @if (selected.Url is { Length: > 0 } specUrl)
+                                            {
+                                                @*
+                                                    Always offered, whether or not the explorer manages to render.
+
+                                                    The document is fetched by the server, but a reader comparing what
+                                                    is shown with what is published needs the original a click away.
+                                                *@
+                                                <MudLink Href="@specUrl" Target="_blank" rel="noopener noreferrer" Typo="Typo.body2">
+                                                    <span class="d-inline-flex align-center" style="gap:.25rem">
+                                                        <MudIcon Icon="@LembosIcons.Ui.OpenInNew" Size="Size.Small" />
+                                                        Open the source document
+                                                    </span>
+                                                </MudLink>
+                                            }
+                                            @if (IsDraft(selected))
+                                            {
+                                                <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                                            Permission="@PermissionNames.CatalogApisWrite"
+                                                            OnClick="@(() => OpenVersionDialog(DocumentDialog, selected))" />
+                                            }
+                                        </div>
+                                    </div>
+
+                                    @*
+                                        The body is fetched per version, not with the list. A spec document is the
+                                        largest thing an Api carries, so the list query leaves it out deliberately
+                                        and this tab asks for the one version being read.
+                                    *@
+                                    @if (_specBusy)
+                                    {
+                                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="24rem" />
+                                    }
+                                    else if (_renderFailure is { Length: > 0 } failure)
+                                    {
+                                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@failure</MudAlert>
+                                    }
+                                    else if (IsBrowsable)
+                                    {
+                                        @* Keyed on the version so switching versions rebuilds the explorer rather than
+                                           leaving the previous document on screen under the new version's label.
+
+                                           Both carriers are passed. The explorer prefers the inline document, which is
+                                           the only one that works when the spec's origin is private — and avoids a
+                                           second round trip, from the reader's browser, when it is not. *@
+                                        <OpenApiExplorer @key="@($"{Selected.Id}:{Selected.ContentHash}")" Spec="@_specContent"
+                                                         Label="@(Selected.ContentType ?? api.Type.ToString())"
+                                                         ContentType="@Selected.ContentType"
+                                                         Fill="true"
+                                                         OnFailed="@(message => _renderFailure = message)" />
+                                    }
+                                    else if (_specContent is { Length: > 0 } source)
+                                    {
+                                        @*
+                                            Not browsable, but readable. The explorer only understands OpenAPI, and
+                                            for the other four types the contract someone came for is the document
+                                            itself — an AsyncAPI channel list, a proto service, a GraphQL schema, a
+                                            WSDL. Rendering it as source answers the question; a link to it does not.
+                                        *@
+                                        <CodeViewer Content="@source" Label="@(Selected.ContentType ?? api.Type.ToString())"
+                                                    ContentType="@(Selected.ContentType ?? api.Type.ToString())"
+                                                    Fill="true" />
+                                    }
+                                    else if (Selected.Url is { Length: > 0 })
+                                    {
+                                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+                                            @*
+                                                Says what was attempted and what came of it. "Not browsable here" on
+                                                its own reads as a feature nobody built, when the actual state is
+                                                usually that the document was reachable and something specific
+                                                stopped it being shown.
+                                            *@
+                                            <MudText Typo="Typo.body2">
+                                                @api.Type contracts are not browsable here, and the source could not
+                                                be shown inline. It is linked above.
+                                            </MudText>
+                                            @if (_sourceNote is { Length: > 0 } note)
+                                            {
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">@note</MudText>
+                                            }
+                                        </MudAlert>
+                                    }
+                                    else
+                                    {
+                                        @* Distinct from "no specification published": a version exists, and it is
+                                           empty. Rendering that as a missing spec would hide a published version
+                                           that nothing can be built against. *@
+                                        <MudAlert Severity="@(IsDraft(selected) ? Severity.Info : Severity.Warning)" Variant="Variant.Outlined">
+                                            @(IsDraft(selected)
+                                                ? "No document yet. Edit it to paste the contract, or to link to where it lives."
+                                                : "This version carries no document — neither an inline body nor a source URL.")
+                                        </MudAlert>
+                                    }
+                                </div>
+                            }
+                        </ChildContent>
+                    </VersionSwitcher>
+                    }
+                </MudTabPanel>
+
+                @*
+                    Who provides and who consumes this contract. An API declares no dependencies of its own — the
+                    edges are on the components — so this is the one place the question is answerable from here.
+                *@
+                <MudTabPanel Text="@Counts.Labelled("Used by", Dependents.Count)" ToolTip="@Counts.Whole(Dependents.Count)"
+                             Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
+                    <CatalogEntryTable Title="Used by" Entries="@Dependents" Types="@DependentTypes"
+                                       Selected="@DependentsType"
+                                       SelectedChanged="@(kind => DependentsType = kind)"
+                                       Page="@_dependentsPage"
+                                       PageChanged="@(page => _dependentsPage = page)"
+                                       EmptyTitle="Nothing uses this"
+                                       EmptyDescription="No component declares that it provides or consumes this API." />
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@api.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DetailsDialog = "details";
+    private const string TypeDialog = "type";
+    private const string LifecycleDialog = "lifecycle";
+    private const string MoveDialog = "move";
+    private const string OwnerDialog = "owner";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string DraftDialog = "new-version";
+    private const string RenameDraftDialog = "rename-draft";
+    private const string DiscardDraftDialog = "discard-draft";
+    private const string DraftNotesDialog = "draft-notes";
+    private const string DocumentDialog = "edit-document";
+    private const string PublishDraftDialog = "publish-version";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(Rename)),
+            [DetailsDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(EditDetails)),
+            [TypeDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(ChangeType)),
+            [LifecycleDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(ChangeLifecycle)),
+            [MoveDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(Move)),
+            [OwnerDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(ChangeOwner)),
+            [ArchiveDialog] = new(PermissionNames.CatalogApisArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.CatalogApisArchive, () => WithEntity(Restore)),
+            [DraftDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(DraftVersion)),
+            [RenameDraftDialog] = new(PermissionNames.CatalogApisWrite, () => ForDraft(RenameDraft)),
+            [DiscardDraftDialog] = new(PermissionNames.CatalogApisWrite, () => ForDraft(DiscardDraft)),
+            [DraftNotesDialog] = new(PermissionNames.CatalogApisWrite, () => ForDraft(EditNotes)),
+            [DocumentDialog] = new(PermissionNames.CatalogApisWrite, () => ForDraft(EditDocument)),
+            [PublishDraftDialog] = new(PermissionNames.CatalogApisWrite, () => ForDraft(PublishDraftVersion))
+        };
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetApi_Api api)
+    {
+        var archived = api.Status == ApiStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.CatalogApisWrite, Opens(RenameDialog)),
+            new("Edit details", LembosIcons.Ui.Edit, PermissionNames.CatalogApisWrite, Opens(DetailsDialog)),
+            new("New version", LembosIcons.Ui.Add, PermissionNames.CatalogApisWrite, Opens(DraftDialog)),
+            new("Change type", LembosIcons.Ui.ChangeType, PermissionNames.CatalogApisWrite, Opens(TypeDialog)),
+            new("Change lifecycle", LembosIcons.Ui.History, PermissionNames.CatalogApisWrite,
+                Opens(LifecycleDialog)),
+            new("Move to system", LembosIcons.Ui.Move, PermissionNames.CatalogApisWrite, Opens(MoveDialog)),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.CatalogApisWrite, Opens(OwnerDialog))
+        };
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.CatalogApisArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    private Task Rename(IGetApi_Api api) =>
+        RenameAsync(api.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenameApi.ExecuteAsync(new RenameApiInput
+            {
+                Id = api.Id,
+                Name = name,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
+            })));
+
+    private Task EditDetails(IGetApi_Api api) =>
+        ShowDialogAsync<EditMetadataDialog>($"Edit {api.QualifiedName}", new DialogParameters
+        {
+            { nameof(EditMetadataDialog.CurrentDescription), api.Metadata?.Description },
+            { nameof(EditMetadataDialog.CurrentTags), api.Metadata?.Tags },
+            { nameof(EditMetadataDialog.CurrentLinks), LinkInputsOf(api) },
+            {
+                nameof(EditMetadataDialog.DescriptionHelper),
+                "What this interface is for, and who is expected to call it."
+            },
+            {
+                nameof(EditMetadataDialog.Save),
+                new Func<string?, List<string>, List<EntityLinkInput>, Task<MutationOutcome>>(
+                    async (description, tags, links) => MutationOutcome.From(
+                        await Orchestrator.UpdateApiMetadata.ExecuteAsync(
+                            new UpdateApiMetadataInput
+                            {
+                                Id = api.Id,
+                                Description = description,
+                                Tags = tags,
+                                Links = links,
+                                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
+                            })))
+            }
+        });
+
+    private Task ChangeType(IGetApi_Api api) =>
+        ShowDialogAsync<Forms.ChangeApiType>($"Change type of {api.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeApiType.Id), api.Id },
+            { nameof(Forms.ChangeApiType.CurrentType), api.Type }
+        });
+
+    private Task ChangeLifecycle(IGetApi_Api api) =>
+        ShowDialogAsync<Forms.ChangeApiLifecycle>($"Change lifecycle of {api.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeApiLifecycle.Id), api.Id },
+            { nameof(Forms.ChangeApiLifecycle.CurrentLifecycle), api.Lifecycle }
+        });
+
+    private Task Move(IGetApi_Api api) =>
+        ShowDialogAsync<MoveToSystemDialog>($"Move {api.QualifiedName}", new DialogParameters
+        {
+            { nameof(MoveToSystemDialog.Type), Type },
+            // Optional for an API alone among the three: a shared contract may belong to no system.
+            { nameof(MoveToSystemDialog.Required), false },
+            {
+                nameof(MoveToSystemDialog.CurrentSystem),
+                api.SoftwareSystem is { } system
+                    ? new SoftwareSystemOption(system.Id, system.QualifiedName, null)
+                    : null
+            },
+            {
+                nameof(MoveToSystemDialog.Move),
+                new Func<Guid?, Task<MutationOutcome>>(async systemId => MutationOutcome.From(
+                    await Orchestrator.ChangeApiSoftwareSystem.ExecuteAsync(
+                        new ChangeApiSoftwareSystemInput { Id = api.Id, SoftwareSystemId = systemId })))
+            }
+        });
+
+    private Task ChangeOwner(IGetApi_Api api) =>
+        ChangeOwnerAsync(api.QualifiedName,
+            api.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangeApiOwner.ExecuteAsync(
+                    new ChangeApiOwnerInput
+                    {
+                        Id = api.Id,
+                        OwnerId = ownerId,
+                        ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
+                    })));
+
+    // ── A draft, section by section (ADR017) ──
+    //
+    // Each sheet saves its own section and closes; the page then re-reads the version, so what it shows is what the
+    // server stored.
+
+    private static bool IsDraft(IGetApi_Api_SpecVersions version) => version.Status == VersionStatus.Draft;
+
+    /// <summary>
+    /// Opens the sheet that starts a version. It asks for a tag and for the version whose document the new one starts
+    /// from: the one marked current, else the newest. Everything after that is saved where the version is read.
+    /// </summary>
+    private async Task DraftVersion(IGetApi_Api api)
+    {
+        string? drafted = null;
+
+        await ShowDialogAsync<NewVersionSheet>($"New version of {api.QualifiedName}", new DialogParameters
+        {
+            { nameof(NewVersionSheet.Versions), (IReadOnlyList<VersionSeed>)[.. Versions.Select(version => new VersionSeed(version.Id, version.VersionTag, version.Status))] },
+            { nameof(NewVersionSheet.StartFrom), (Current ?? Versions.FirstOrDefault())?.Id },
+            { nameof(NewVersionSheet.TagHelp), "The tag consumers will pin to — 3.2.0, v2, 2026-01." },
+            { nameof(NewVersionSheet.CopiedHelp), "Its document, inline or linked." },
+            {
+                nameof(NewVersionSheet.Draft),
+                (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
+                    await Orchestrator.DraftApiSpecVersion.ExecuteAsync(new DraftApiSpecVersionInput
+                    {
+                        Id = api.Id,
+                        VersionTag = draft.Tag,
+                        CopyFromVersionId = draft.CopyFrom,
+                        Description = draft.Notes
+                    })))
+            },
+            { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
+        });
+
+        if (drafted is not null)
+            OnVersionChanged(drafted);
+    }
+
+    private async Task RenameDraft(IGetApi_Api_SpecVersions version)
+    {
+        string? renamed = null;
+
+        await ShowDialogAsync<RenameDraftSheet>($"Rename '{version.VersionTag}'", new DialogParameters
+        {
+            { nameof(RenameDraftSheet.CurrentTag), version.VersionTag },
+            { nameof(RenameDraftSheet.Description), "The tag consumers will pin to once this is published." },
+            {
+                nameof(RenameDraftSheet.Rename),
+                (Func<string, Task<MutationOutcome>>)(async tag => MutationOutcome.From(
+                    await Orchestrator.RenameApiSpecDraft.ExecuteAsync(
+                        new RenameApiSpecDraftInput
+                        {
+                            Id = Id,
+                            VersionId = version.Id,
+                            VersionTag = tag,
+                            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                        })))
+            },
+            { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
+        });
+
+        if (renamed is not null)
+            OnVersionChanged(renamed);
+    }
+
+    private Task DiscardDraft(IGetApi_Api_SpecVersions version) =>
+        ConfirmAsync(
+            title: $"Discard '{version.VersionTag}'?",
+            message: "The draft is removed and its tag is free again.",
+            consequence: "Nothing can integrate against a draft, so nothing breaks — and nothing of it can be recovered.",
+            confirmLabel: "Discard",
+            success: $"Draft '{version.VersionTag}' discarded.",
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardApiSpecDraft.ExecuteAsync(
+                new DiscardApiSpecDraftInput { Id = Id, VersionId = version.Id })),
+            confirmColor: Color.Error);
+
+    private Task EditNotes(IGetApi_Api_SpecVersions version) =>
+        EditDescriptionAsync(version.VersionTag, version.Description,
+            "What changes in this version, for whoever integrates against it.",
+            async notes => MutationOutcome.From(await Orchestrator.SetApiSpecDraftNotes.ExecuteAsync(
+                new SetApiSpecDraftNotesInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Description = notes,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                })));
+
+    private Task EditDocument(IGetApi_Api_SpecVersions version) =>
+        ShowDialogAsync<Forms.EditApiSpecDocument>($"{version.VersionTag} · document", new DialogParameters
+        {
+            { nameof(Forms.EditApiSpecDocument.Id), Id },
+            { nameof(Forms.EditApiSpecDocument.VersionId), version.Id },
+            { nameof(Forms.EditApiSpecDocument.VersionTag), version.VersionTag }
+        }, MaxWidth.Large);
+
+    private Task PublishDraftVersion(IGetApi_Api_SpecVersions version) =>
+        ShowDialogAsync<PublishDraftSheet>($"Publish '{version.VersionTag}'?", new DialogParameters<PublishDraftSheet>
+        {
+            { sheet => sheet.VersionTag, version.VersionTag },
+            {
+                sheet => sheet.Consequence,
+                "Consumers integrate against exactly these bytes, so a published version can no longer be edited — only superseded."
+            },
+            {
+                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishApiSpecDraftVersion
+                    .ExecuteAsync(new PublishApiSpecDraftVersionInput { Id = Id, VersionTag = version.VersionTag }))
+            }
+        });
+
+    private Task Archive(IGetApi_Api api) =>
+        ArchiveAsync(api.QualifiedName,
+            message: "The interface stays in the catalogue and stops being offered as something to integrate against.",
+            consequence: "Anything already calling it keeps calling it. Archiving describes intent; it does not turn anything off.",
+            success: "API archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveApi
+                .ExecuteAsync(new ArchiveApiInput { Id = api.Id })));
+
+    private Task Restore(IGetApi_Api api) =>
+        RestoreAsync(api.QualifiedName,
+            message: "The interface becomes available again as something to integrate against.",
+            success: "API restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreApi
+                .ExecuteAsync(new RestoreApiInput { Id = api.Id })));
+
+    /// <summary>
+    /// The API's links in the shape the metadata command takes them.
+    /// </summary>
+    /// <remarks>
+    /// Carried through an edit rather than dropped: the command replaces the whole metadata object.
+    /// </remarks>
+    private static List<EntityLinkInput> LinkInputsOf(IGetApi_Api api) =>
+        api.Metadata?.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    [Inject] private PortalInterop Interop { get; set; } = null!;
+
+    /// <summary>Reads a catalogued specification on the server. See the note in LoadSpecAsync.</summary>
+    [Inject] private ISpecDocumentFetcher Specs { get; set; } = null!;
+
+    /// <summary>The largest source document this page will inline.</summary>
+    /// <remarks>
+    /// Whatever is fetched crosses the circuit to the browser to be rendered. So the limit is about the connection,
+    /// not about what a reader can scroll. A contract above the limit is linked instead.
+    /// </remarks>
+    private const int MaxInlinedSpecBytes = 512 * 1024;
+
+    private string? _renderFailure;
+
+    /// <summary>The selected version's document body, once fetched.</summary>
+    private string? _specContent;
+
+    /// <summary>
+    /// Which version <see cref="_specContent"/> belongs to.
+    /// </summary>
+    /// <remarks>
+    /// Kept so that the fetch is skipped when the selection has not changed. LoadSpecAsync also runs for tab changes
+    /// and for the reload that follows a save. Fetching the same document again on each of those would put a skeleton
+    /// over a document already on screen.
+    /// </remarks>
+    private string? _specContentFor;
+
+    private bool _specBusy;
+
+    /// <summary>Why the source could not be inlined, when it could not.</summary>
+    /// <remarks>
+    /// Kept apart from <c>_renderFailure</c>: failing to inline a document is not the same as failing to
+    /// render one. The version is still published, the link still works, and saying so is a smaller claim
+    /// than an error.
+    /// </remarks>
+    private string? _sourceNote;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Versions, TabKeys.UsedBy, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Apis;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    /// <summary>Newest first: the version someone wants is almost always the latest one.</summary>
+    protected override IReadOnlyList<IGetApi_Api_SpecVersions> Versions =>
+        Entity?.SpecVersions?.Reverse().ToArray() ?? [];
+
+    private string? SelectedTag => Selected?.VersionTag;
+
+
+    protected override string TagOf(IGetApi_Api_SpecVersions version) => version.VersionTag;
+
+    /// <summary>The version the API's owner marks as the one to integrate against.</summary>
+    protected override IGetApi_Api_SpecVersions? Current => Versions.FirstOrDefault(version => version.IsPreferred);
+
+    protected override string CurrentLabel => "current";
+
+    protected override object? StatusOf(IGetApi_Api_SpecVersions version) => version.Status;
+
+    protected override string? NotesOf(IGetApi_Api_SpecVersions version) => version.Description;
+
+    protected override string? SummaryOf(IGetApi_Api_SpecVersions version) => version.ContentType;
+
+    /// <summary>Whether this is a contract the explorer understands at all.</summary>
+    private bool IsOpenApi =>
+        Entity?.Type is { } and ApiType.OpenApi;
+
+    /// <summary>Whether the explorer can render what this version carries.</summary>
+    /// <remarks>
+    /// Either carrier will do: the document inline or its URL. If only the URL counted, a version that holds its
+    /// document inline would render nothing at all. That is the case whenever the spec's origin is not publicly
+    /// fetchable.
+    /// </remarks>
+    private bool IsBrowsable =>
+        IsOpenApi && (_specContent is { Length: > 0 } || Selected?.Url is { Length: > 0 });
+
+    protected override void OnVersionChanged(string? tag)
+    {
+        // Cleared before navigating, so a version that fails to render does not carry its error onto the
+        // next one and report a failure that belongs to a document nobody is looking at any more.
+        _renderFailure = null;
+        base.OnVersionChanged(tag);
+    }
+
+    /// <summary>Fetches the selected version's body, which the entity's own document does not carry.</summary>
+    private async Task LoadSpecAsync()
+    {
+        if (Selected?.VersionTag is not { Length: > 0 } tag)
+        {
+            _specContent = null;
+            _specContentFor = null;
+            return;
+        }
+
+        // Keyed on the content too, so a document saved under the same tag is read again.
+        var reading = $"{tag}@{Selected?.ContentHash}";
+
+        if (string.Equals(_specContentFor, reading, StringComparison.Ordinal))
+            return;
+
+        _specBusy = true;
+        _specContent = null;
+        _renderFailure = null;
+        _sourceNote = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.GetApiSpecVersion.ExecuteAsync(Id, tag);
+
+            if (result.IsErrorResult())
+            {
+                // The server's own words, per the page conventions — a refusal here is as likely to be a
+                // permission as a fault, and "something went wrong" cannot tell the reader which.
+                _renderFailure = result.Errors[0].Message;
+                return;
+            }
+
+            _specContent = result.Data?.Api?.SpecVersion?.Content;
+
+            // Nothing inline, so read the document the version points at — here, on the server.
+            //
+            // For every type now, not only the ones the explorer cannot render. The browser used to fetch
+            // its own URL and cannot: the Portal's CSP names no external host in connect-src, so the
+            // request is refused before it leaves. Every catalogued specification reported itself
+            // unreachable, and the message blamed the host — which was answering fine.
+            //
+            // Doing it here also survives a host that serves no CORS headers, which no CSP would have
+            // fixed, and means one read per document rather than one per reader.
+            if (string.IsNullOrEmpty(_specContent) && Selected?.Url is { Length: > 0 } source)
+            {
+                var fetched = await Specs.FetchAsync(source, MaxInlinedSpecBytes, ComponentCancellationToken);
+
+                if (fetched is { Ok: true, Text.Length: > 0 })
+                    _specContent = fetched.Text;
+                else
+                    _sourceNote = fetched.Message;
+            }
+
+            // Recorded even when the body came back null, so an empty version is not re-fetched on every
+            // tab change in the hope of a different answer.
+            _specContentFor = reading;
+        }
+        finally
+        {
+            _specBusy = false;
+
+            // Rendered explicitly rather than relying on the caller. One of the two hooks that reach here
+            // runs from OnAfterRenderAsync, which is the one lifecycle method Blazor does not re-render
+            // after — so without this the skeleton stays on screen over a document that has already arrived.
+            StateHasChanged();
+        }
+    }
+
+    protected override async Task OnEntityLoadedAsync()
+    {
+        await base.OnEntityLoadedAsync();
+        await LoadSpecAsync();
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        // Guarded inside LoadSpecAsync rather than here: this hook fires for the tab and dialog parameters
+        // too, and only the version actually changes what is on screen.
+        if (Entity is not null)
+            await LoadSpecAsync();
+    }
+
+    protected override async Task<(string?, IGetApi_Api?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetApi.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Api);
+    }
+
+    private static IReadOnlyList<(string?, string)> LinksOf(IGetApi_Api api) =>
+        api.Metadata?.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+
+    /// <summary>
+    /// The API drawn inside the component that provides it, because an API is part of what provides it. What consumes
+    /// it is drawn on its left. A second provider is drawn with the consumers, and its line says that it provides. With
+    /// no provider, the API is drawn inside its system.
+    /// </summary>
+    private static RelationsGraphData GraphFor(IGetApi_Api api)
+    {
+        var builder = GraphBuilder.Around(api.Id, api.QualifiedName, EntityTypes.Apis);
+        var providers = (api.Dependents ?? []).Where(dependent => dependent.Type == "Provides").ToList();
+
+        if (providers.FirstOrDefault() is { } provider)
+            builder.Within(provider.SourceId, provider.SourceQualifiedName, EntityTypes.Components);
+        else
+            builder.Within(api.SoftwareSystem?.Id, api.SoftwareSystem?.QualifiedName, EntityTypes.SoftwareSystems);
+
+        foreach (var dependent in (api.Dependents ?? []).Except(providers.Take(1)))
+            builder.DependedOnBy(dependent.SourceId, dependent.SourceType, dependent.Type, dependent.SourceQualifiedName);
+
+        return builder.Build();
+    }
+
+    /// <summary>The components that provide or consume this API, as they declared it.</summary>
+    private IReadOnlyList<CatalogEntry> Dependents =>
+    [
+        .. (Entity?.Dependents ?? []).Select(dependent => new CatalogEntry(
+            dependent.SourceId,
+            EntityTypes.BySlug(dependent.SourceType + "s") ?? EntityTypes.Components,
+            dependent.SourceQualifiedName,
+            dependent.Type,
+            null,
+            dependent.SourceStatus))
+    ];
+
+    private static readonly EntityType[] DependentTypes = [EntityTypes.Components];
+
+    private string DependentsType { get; set; } = CatalogEntryTable.AllTypes;
+
+    private int _dependentsPage = 1;
+}

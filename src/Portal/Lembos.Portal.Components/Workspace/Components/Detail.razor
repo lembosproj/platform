@@ -1,0 +1,1096 @@
+@page "/workspace/components/{Id:guid}"
+@attribute [Authorize]
+@inherits VersionedEntityDetailPageBase<IGetComponent_Component, IGetComponentDelivery_Spec_Versions>
+
+@using Forms = Lembos.Portal.Components.Workspace.Components.Dialogs
+@using SpecSheets = Lembos.Portal.Components.Workspace.Specs.Dialogs
+@using Lembos.Portal.Components.Workspace.Specs
+@using Lembos.Portal.Components.Organization.Groups.Webhooks
+
+@*
+    ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+    THE WORKED DETAIL PAGE. Same discipline as the list, plus the state a list does not have: the id in the
+    URL names nothing. That is a request that *succeeded* and returned null — shown as a failure it invites a
+    retry that can never work, and shown as a spinner it never resolves. It is its own state, and it says the
+    link is stale.
+    ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+*@
+
+<PageTitle>@(EntityName ?? "Component") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such component"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to components
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } component)
+        {
+            var delivery = new ComponentDeliveryContext(
+                component, Spec, Instances, Admitted, Stages, _placedTotal);
+
+            <PageHeader Title="@component.QualifiedName" Description="@component.Metadata?.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@component.Lifecycle" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(component)" />
+                </Actions>
+            </PageHeader>
+
+            @*
+                What this component is doing, above the tabs.
+
+                Identity is deliberately absent — the title and the facts card between them say the name,
+                the namespace and the owner twice already, and a band repeating them would spend the one
+                row that is definitely read on the facts least likely to be why anybody opened the page.
+
+                Every figure here is a step of the delivery sequence, in its order. That is not decoration:
+                read left to right the band is "this is the chart, this is the declaration, this is where
+                it is placed, this is what happened last, this is what is actually there" — which is the
+                sequence the Running tab draws in full, and the thing this page previously left the reader
+                to assemble from five tabs.
+            *@
+            <StatusBand>
+                <StatFigure Label="Blueprint"
+                            Value="@(component.Blueprint?.QualifiedName ?? "not shown")"
+                            Detail="@component.Blueprint?.ToolType.ToString()"
+                            Hint="The chart this component deploys from."
+                            Href="@(component.Blueprint is { } blueprint
+                                      ? EntityTypes.Blueprints.HrefFor(blueprint.Id)
+                                      : null)" />
+
+                <StatFigure Label="Spec" Value="@delivery.SpecFigure" Detail="@delivery.SpecNote"
+                            Hint="The declaration anything deploying now reads: which blueprint, and the values for it."
+                            Href="@SpecFigureHref"
+                            Tone="@(delivery.EffectiveVersion is null ? Color.Warning : Color.Default)" />
+
+                <StatFigure Label="Placed" Value="@delivery.PlacedFigure" Detail="@delivery.PlacedNote"
+                            Hint="Where this is meant to run. A placement says where; it installs nothing."
+                            Href="@TabHref(TabKeys.Distribution)"
+                            Tone="@delivery.PlacedTone" />
+
+                <StatFigure Label="Last rollout" Value="@delivery.LastRolloutFigure" Detail="@delivery.LastRolloutAge"
+                            Hint="The most recent install this component asked for, wherever it went."
+                            Href="@(delivery.LatestRollout is { } rollout ? WorkflowLinks.Group(Type.HrefFor(Id), rollout.WorkflowId, rollout.Attempt, rollout.GroupKey) : null)"
+                            Tone="@delivery.LastRolloutTone" />
+            </StatusBand>
+
+            @*
+                Tabbed like every other catalogue detail page. The facts and the map are what a reader came
+                for, so they stay first and together; the trail is a different question — who changed this —
+                and giving it a tab keeps it one click away without it competing with the description.
+            *@
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        @*
+                            What this component belongs to and is built from, first and as places to go: the
+                            relations are the one kind of fact on this page that leads somewhere, and as rows of
+                            text among the others the owner was a name nobody could click through to.
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@component.Owner?.Id" Name="@component.Owner?.Name" />
+                                    <RelatedLink Label="Software system" Type="@EntityTypes.SoftwareSystems"
+                                                 Id="@component.SoftwareSystem?.Id"
+                                                 Name="@component.SoftwareSystem?.QualifiedName" />
+                                    @* Null can mean the reader may not read blueprints rather than that there is
+                                       none — the field carries its own authorize rule — so not "no blueprint". *@
+                                    <RelatedLink Label="Blueprint" Type="@EntityTypes.Blueprints"
+                                                 Id="@component.Blueprint?.Id" Name="@component.Blueprint?.QualifiedName"
+                                                 Detail="@component.Blueprint?.ToolType.ToString()"
+                                                 EmptyText="Not shown" />
+                                    @if (component.Parent is { } parent)
+                                    {
+                                        <RelatedLink Label="Part of" Type="@EntityTypes.Components"
+                                                     Id="@parent.Id" Name="@parent.QualifiedName" />
+                                    }
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@component.Name" />
+                                    <Property Name="Namespace" Value="@component.Namespace" />
+                                    <Property Name="Lifecycle">
+                                        <StatusChip Value="@component.Lifecycle" />
+                                    </Property>
+                                    <Property Name="Status">
+                                        <StatusChip Value="@component.Status" />
+                                    </Property>
+
+                                    <AuditProperties CreatedAt="@component.Audit?.CreatedAt"
+                                                     CreatedBy="@component.Audit?.CreatedBy"
+                                                     ModifiedAt="@component.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@component.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@component.Metadata?.Tags" Links="@Links(component)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        @* Who is told of its runs and releases, between what it is and what it is linked to. *@
+                        <PermissionView Permission="@PermissionNames.OrganizationGroupsRead">
+                            <EntityWebhooks Of="@EntityTypes.Components" Id="@component.Id" />
+                        </PermissionView>
+
+                        @*
+                            The map, last on the tab: the tiles above already state every relation in words, and
+                            what the map adds is the shape, which is a second reading rather than the first.
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Relations" Icon="@LembosIcons.CatalogDependency" IconColor="Color.Info">
+                                <Actions><MapHelp /></Actions>
+                                <ChildContent>
+                                    <RelationsMap Data="@GraphFor(component)"
+                                                  EmptyDescription="This component is not linked to anything the catalogue can draw." />
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Dependencies", Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
+                             Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
+                    @*
+                        What has to exist before this can run. The same table the groupings use,
+                        because it answers the same shape of question — and because a dependency on a
+                        deprecated API is the thing most worth noticing here, which a bare list of
+                        names would not show.
+                    *@
+                    <CatalogEntryTable Title="Depends on" Entries="@Dependencies" Types="@DependableTypes"
+                                       Sizing="@DependencySizing.First"
+                                       Selected="@DependenciesType"
+                                       SelectedChanged="@OnDependenciesTypeChanged"
+                                       Page="@_dependenciesPage"
+                                       PageChanged="@(page => _dependenciesPage = page)"
+                                       EmptyTitle="Nothing declared"
+                                       EmptyDescription="This component declares no dependencies. It can be deployed without anything else being provisioned first.">
+                        <Actions>
+                            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
+                                        Permission="@PermissionNames.CatalogComponentsWrite"
+                                        OnClick="@(() => OpenDialogByKey(DependenciesDialog))" />
+                        </Actions>
+                    </CatalogEntryTable>
+
+                    @*
+                        The other direction, read from the dependents' own declarations. Not editable here: an
+                        edge belongs to the thing that declares it, and the way to remove one is on that page.
+                    *@
+                    <CatalogEntryTable Title="Used by" Entries="@Dependents" Types="@DependentTypes"
+                                       Sizing="@DependencySizing.Second"
+                                       Selected="@DependentsType"
+                                       SelectedChanged="@(kind => DependentsType = kind)"
+                                       Page="@_dependentsPage"
+                                       PageChanged="@(page => _dependentsPage = page)"
+                                       EmptyTitle="Nothing depends on this"
+                                       EmptyDescription="No other component declares this one as a dependency." />
+                </MudTabPanel>
+
+                @*
+                    ── The developer's half of delivery ──
+
+                    These rows also appear on the Platform module's estate lists, filtered differently. That is
+                    two front doors rather than a duplication: "where is my service running" and "what has
+                    drifted anywhere" are different questions, and answering the first by sending somebody to
+                    the second with a filter to fill in is the cognitive load this module exists to remove.
+                *@
+                @*
+                    The spec, as the set of its versions — the shape the environment and the blueprint use.
+
+                    It rendered one version behind a MudSelect, with the list of versions on the Overview
+                    and the acts on that list. Three faults in one arrangement: the select hid the set a
+                    reader picking from it is trying to compare, the Overview carried a second listing of
+                    that same set, and Publish and Withdraw sat at the end of a row a tab away from the
+                    declaration they act on.
+
+                    Called "Version" rather than "Spec", which named the aggregate rather than the thing a
+                    reader comes here for. What is on this tab is one version of the component's delivery
+                    decision — the chart, the values, where it wants to run and which path it walks — and
+                    "spec" was a name for the container those live in, which nobody arrives asking about.
+
+                    Plural with its count, like every other counted tab: the tab renders one, and the rail
+                    beside it is how the rest are reached.
+                *@
+                <MudTabPanel Text="@Counts.Labelled("Versions", SpecVersions.Count)" ToolTip="@Counts.Whole(SpecVersions.Count)" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
+                    <SpecVersionsTab Busy="@DeliveryBusy" Error="@DeliveryError" HasSpec="@(Spec is not null)"
+                                     Selected="@Selected" InForce="@Current" Options="@VersionOptions"
+                                     SelectedChanged="@OnVersionChanged" VersionOpen="@VersionOpen" OnVersionClosed="@CloseVersion"
+                                     WritePermission="@PermissionNames.CatalogComponentsWrite"
+                                     ArchivePermission="@PermissionNames.CatalogComponentsArchive"
+                                     BlueprintId="@component.Blueprint?.Id" BlueprintName="@component.Blueprint?.QualifiedName"
+                                     BlueprintVersionTag="@BlueprintTagOf" EnvironmentName="@delivery.EnvironmentName"
+                                     VersionHref="@VersionHref" OnAct="@OnSpecAct" EntryGates="@(Spec?.EntryGates ?? [])"
+                                     SubjectId="@component.Id" OnChanged="@SpecChangedAsync" />
+                </MudTabPanel>
+
+                @*
+                    ── Two tabs, because these are two questions ──
+
+                    **Distribution** is where this is: a row per slot it has been placed in, with what is pinned
+                    there and whether what runs agrees. No time axis, and nothing for the places it is not.
+
+                    **Activity** is how it got there: each release along its path, each rollback and teardown, as
+                    the work it was. It has a time axis and no geography beyond the path's own stops.
+
+                    Where it *wants* to run, and which rule refused it, is the version's to say — on the Version
+                    tab, beside the intent that asked.
+                *@
+                <MudTabPanel Text="@Counts.Labelled("Distribution", delivery.PlacedCount)" ToolTip="@Counts.Whole(delivery.PlacedCount)"
+                             Icon="@LembosIcons.WorkloadInstance" IconColor="Color.Warning">
+                    <ComponentDistributionTab Delivery="@delivery" Busy="@DeliveryBusy" Error="@DeliveryError"
+                                              OnRetry="@OnEntityLoadedAsync" VersionHref="@VersionHref"
+                                              OnRolledBack="@RolledBackAsync" />
+                </MudTabPanel>
+
+                @*
+                    The builds a pipeline registered, before the releases that carry them: a release is chosen
+                    from this list, and a team wiring its pipeline checks here that the push arrived.
+                *@
+                <MudTabPanel Text="Artifacts" Icon="@LembosIcons.Artifact" IconColor="Color.Tertiary">
+                    <ComponentArtifactsTab ComponentId="@Id" />
+                </MudTabPanel>
+
+                @*
+                    What has happened to this component, a row per workflow: its releases along their paths, its
+                    rollbacks and its placements' teardowns. A row opens the workflow's details beside the rows, or as a
+                    sheet over them on a smaller screen. New release starts one from here.
+                *@
+                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                    @if (SuspensionNotice is { } suspended)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@suspended</MudAlert>
+                    }
+                    <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_revision"
+                                 Empty="No release has carried this component yet, and nothing of it has been rolled back or torn down. A release ships a build along the path its spec version declares."
+                                 OnChanged="@RefreshDeliveryAsync">
+                        <HeadActions>
+                            @if (Spec is not null)
+                            {
+                                <NewReleaseButton ComponentId="@Id" ComponentName="@component.QualifiedName" OnCreated="@OpenWorkflowAsync" />
+                            }
+                        </HeadActions>
+                    </ActivityTab>
+                </MudTabPanel>
+
+                @* The trail of who changed what. "Audit" on every detail page, and "Activity" is the work that ran —
+                   two tabs called the same thing is how a reader stops trusting either. *@
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@component.Id" SubjectType="component" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Dependencies, TabKeys.Versions, TabKeys.Distribution, TabKeys.Artifacts, TabKeys.Activity, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Components;
+
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    protected override async Task<(string?, IGetComponent_Component?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetComponent.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Component);
+    }
+
+    private static IReadOnlyList<(string?, string)> Links(IGetComponent_Component component) =>
+        component.Metadata?.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+
+    // ── Delivery ──
+    //
+    // A second request rather than a deeper selection on GetComponent. These are paged collections with their
+    // own totals and their own read permissions, and folding them into the component's own document would
+    // make one query that grows without bound as the component gets more successful — and would refuse the
+    // whole component to a reader who may not see runs.
+    //
+    // The page holds what was read; ComponentDeliveryContext is what the tabs read out of it.
+
+    private IGetComponentDelivery_Spec? Spec { get; set; }
+
+    /// <summary>
+    /// The spec's versions, newest first — the order the version table reads them in.
+    /// </summary>
+    /// <remarks>
+    /// Reversed rather than sorted, like every other version list in the Portal. The read store returns them ordered
+    /// by tag. Sorting them again here would apply a version-string comparison that the aggregate does not promise.
+    /// </remarks>
+    private IReadOnlyList<IGetComponentDelivery_Spec_Versions> SpecVersions =>
+        Spec?.Versions?.Reverse().ToArray() ?? [];
+
+    protected override IReadOnlyList<IGetComponentDelivery_Spec_Versions> Versions => SpecVersions;
+
+    protected override string TagOf(IGetComponentDelivery_Spec_Versions version) => version.VersionTag;
+
+    protected override object? StatusOf(IGetComponentDelivery_Spec_Versions version) => version.Status;
+
+    protected override string? NotesOf(IGetComponentDelivery_Spec_Versions version) => version.Description;
+
+    /// <summary>A version in a line: when and by whom it was published, and how many slots run it now.</summary>
+    protected override string? SummaryOf(IGetComponentDelivery_Spec_Versions version) =>
+        VersionLine.Of(version.Audit, version.Status, VersionLine.Running(version.RunningIn));
+
+    private string? BlueprintTagOf(Guid blueprintVersionId) =>
+        Entity?.Blueprint?.Versions?.FirstOrDefault(candidate => candidate.Id == blueprintVersionId)?.VersionTag;
+
+    protected override IGetComponentDelivery_Spec_Versions? Current =>
+        SpecVersions.FirstOrDefault(version => version.IsEffective);
+
+
+    private IReadOnlyList<IComponentPlacement> Instances { get; set; } = [];
+
+    private int? _placedTotal;
+
+    /// <summary>Where the placement rules admit this component, whether or not it is placed there.</summary>
+    private IReadOnlyList<IGetComponentDelivery_Admitted> Admitted { get; set; } = [];
+
+    /// <summary>The stage vocabulary, in promotion order, as the server declares it.</summary>
+    private IReadOnlyList<IGetComponentDelivery_Stages> Stages { get; set; } = [];
+
+    /// <summary>
+    /// Where the spec figure leads: the version in force, or the Versions tab when there is nothing to read.
+    /// </summary>
+    private string SpecFigureHref =>
+        Current is { } effective
+            ? VersionHref(effective.VersionTag)
+            : TabHref(TabKeys.Versions);
+
+    // ── The Activity tab ──
+
+    /// <summary>The kinds of this component's work, which the Activity's chips narrow to.</summary>
+    private static readonly IReadOnlyList<ActivityKind> ActivityKinds =
+    [
+        new("releases", "Releases", [WorkflowType.Release]),
+        new("teardowns", "Teardowns", [WorkflowType.Teardown]),
+        new("drift-checks", "Drift checks", [WorkflowType.DriftCheck])
+    ];
+
+    /// <summary>Raised on each quiet re-read, so the Activity tab reads its rows and the open workflow again.</summary>
+    private int _revision;
+
+    /// <summary>
+    /// Opens a workflow on the Activity tab: a release just made, or a rollback just asked for from a placement's
+    /// deployments. The details pick its group and step.
+    /// </summary>
+    private async Task OpenWorkflowAsync(Guid workflowId)
+    {
+        // One navigation, which also takes out a dialog's key, so the dialog's own close cannot write it back.
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [TabParam] = TabKeys.Activity,
+            [WorkflowLinks.WorkflowParam] = workflowId.ToString(),
+            [WorkflowLinks.AttemptParam] = null,
+            [WorkflowLinks.GroupParam] = null,
+            [WorkflowLinks.StepParam] = null,
+            [DialogParam] = null,
+            [DialogSubjectParam] = null
+        });
+
+        await RefreshDeliveryAsync();
+    }
+
+    /// <summary>
+    /// Someone asked for a rollback from a placement's deployments. Its release workflow opens on the Activity tab.
+    /// </summary>
+    private Task RolledBackAsync(Guid workflowId) => OpenWorkflowAsync(workflowId);
+
+    /// <summary>
+    /// Reads the delivery again quietly, and tells the Activity tab to read its rows and the open workflow again.
+    /// </summary>
+    private async Task RefreshDeliveryAsync()
+    {
+        await ReloadDeliveryAsync(ComponentCancellationToken);
+        _revision++;
+    }
+
+    private bool DeliveryBusy { get; set; } = true;
+
+    private string? DeliveryError { get; set; }
+
+    /// <summary>
+    /// Fetches the component's spec, instances and rollouts once the component itself is loaded.
+    /// </summary>
+    /// <remarks>
+    /// A failure here affects these tabs rather than the page. A reader who may see the component but not its
+    /// rollouts should get the component with an explained gap, not a detail page that reports itself as broken. The
+    /// same reasoning gives each dependency field its own permission on the main query.
+    /// </remarks>
+    protected override async Task OnEntityLoadedAsync()
+    {
+        DeliveryBusy = true;
+        DeliveryError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.GetComponentDelivery.ExecuteAsync(Id, ComponentCancellationToken);
+
+            if (result.IsErrorResult())
+            {
+                DeliveryError = result.Errors[0].Message;
+            }
+            else
+            {
+                Spec = result.Data?.Spec;
+                Instances = result.Data?.Instances?.Items ?? [];
+                _placedTotal = result.Data?.Instances?.TotalCount;
+                Admitted = result.Data?.Admitted ?? [];
+                Stages = result.Data?.Stages ?? [];
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        DeliveryBusy = false;
+        StateHasChanged();
+    }
+
+
+    /// <summary>
+    /// Opens the settings of this component's releases: whether they are suspended, and where (ADR015).
+    /// </summary>
+    private Task ReleaseSettings(IGetComponent_Component component) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ShowDialogAsync<Forms.ReleaseSettings>($"Release settings for {component.QualifiedName}", new DialogParameters
+            {
+                { nameof(Forms.ReleaseSettings.SpecId), spec.Id },
+                { nameof(Forms.ReleaseSettings.Suspended), spec.ReleasesSuspendedAt is not null },
+                { nameof(Forms.ReleaseSettings.Reason), spec.ReleaseSuspensionReason },
+                { nameof(Forms.ReleaseSettings.SuspendedEnvironments), spec.SuspendedEnvironmentIds ?? [] },
+                { nameof(Forms.ReleaseSettings.SuspendedStages), spec.SuspendedStages ?? [] },
+                {
+                    nameof(Forms.ReleaseSettings.Environments),
+                    (IReadOnlyList<(Guid, string)>)[.. Admitted
+                        .Where(entry => entry.IsAdmitted)
+                        .DistinctBy(entry => entry.EnvironmentId)
+                        .Select(entry => (entry.EnvironmentId, entry.EnvironmentName))]
+                },
+                {
+                    // A stage says more than its environments only where it has several this component may reach;
+                    // with one, picking the environment is the same. In promotion order.
+                    nameof(Forms.ReleaseSettings.Stages),
+                    (IReadOnlyList<string>)[.. Stages
+                        .Where(stage => Admitted
+                            .Where(entry => entry.IsAdmitted && entry.Stage == stage.Value)
+                            .Select(entry => entry.EnvironmentId)
+                            .Distinct()
+                            .Count() > 1)
+                        .Select(stage => stage.Value)]
+                }
+            });
+
+    /// <summary>
+    /// The notice about this component's suspended releases, shown above every release: since when, where, and why.
+    /// </summary>
+    private string? SuspensionNotice =>
+        Spec is not { ReleasesSuspendedAt: { } since } spec
+            ? null
+            : $"Releases suspended {RelativeTime.Ago(since)}{SuspendedWhere(spec)} — "
+              + $"{spec.ReleaseSuspensionReason?.TrimEnd('.')}. Nothing new starts there and nothing waiting is "
+              + "agreed to until they are resumed.";
+
+    private string SuspendedWhere(IGetComponentDelivery_Spec spec)
+    {
+        var places = (spec.SuspendedEnvironmentIds ?? [])
+            .Select(id => Admitted.FirstOrDefault(entry => entry.EnvironmentId == id)?.EnvironmentName ?? id.ToString()[..8])
+            .Concat((spec.SuspendedStages ?? []).Select(stage => $"every {stage} environment"))
+            .ToList();
+
+        return places.Count == 0 ? string.Empty : $" into {string.Join(", ", places)}";
+    }
+
+
+    // ── Keeping up ──
+
+    /// <summary>
+    /// What this page reads again on activity, beyond the component itself: the release that carries it and the
+    /// delivery tabs.
+    /// </summary>
+    /// <remarks>
+    /// A release that carries this component ends a moment after the run that ended it, and the path is drawn from
+    /// the release. So the page reads the release again as well as the component. It does this on the release's runs
+    /// too, because a release's status partly comes from its runs: queued while no worker has picked them up,
+    /// awaiting approval while a plan waits for review. If the page read again only on events of the release, its row
+    /// would show "Queued" beside a graph whose run was already executing. The rollouts and the instances they placed
+    /// (the distribution matrix) are the delivery tabs. Its release workflows are read with the releases. The server
+    /// announces all of it on this component's id, so once a burst of activity ends, the page reads the three again.
+    /// </remarks>
+    protected override async Task OnActivitySettledAsync()
+    {
+        await base.OnActivitySettledAsync();
+        await RefreshDeliveryAsync();
+    }
+
+    /// <summary>The system this component is drawn under, so its rename shows here too.</summary>
+    protected override IEnumerable<Guid> ParentsOf(IGetComponent_Component component) =>
+        component.SoftwareSystem is { } system ? [system.Id] : [];
+
+    /// <summary>
+    /// A row of the Versions tab was saved. The page reads the delivery again quietly, so the tab, and a sheet it may
+    /// still be closing, stays mounted rather than going through the page's busy state.
+    /// </summary>
+    private async Task SpecChangedAsync()
+    {
+        await ReloadDeliveryAsync(ComponentCancellationToken);
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Re-reads the delivery tabs without the busy state.
+    /// </summary>
+    /// <remarks>
+    /// Quiet on purpose. A rollout announces itself several times a second while helm is printing, and a
+    /// spinner that appeared on each of them would make a page that is keeping up look like one that is
+    /// struggling. A failed refresh leaves what is on screen, which is a moment stale rather than wrong.
+    /// </remarks>
+    private async Task ReloadDeliveryAsync(CancellationToken ct)
+    {
+        try
+        {
+            var result = await Orchestrator.GetComponentDelivery.ExecuteAsync(Id, ct);
+
+            if (result.IsErrorResult())
+                return;
+
+            Spec = result.Data?.Spec;
+            Instances = result.Data?.Instances?.Items ?? [];
+            _placedTotal = result.Data?.Instances?.TotalCount;
+            Admitted = result.Data?.Admitted ?? [];
+            Stages = result.Data?.Stages ?? [];
+        }
+        catch (OperationCanceledException)
+        {
+            // The page navigated away mid-refresh.
+        }
+    }
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DetailsDialog = "details";
+    private const string LifecycleDialog = "lifecycle";
+    private const string MoveDialog = "move";
+    private const string ParentDialog = "parent";
+    private const string BlueprintDialog = "blueprint";
+    private const string OwnerDialog = "owner";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string DependenciesDialog = "dependencies";
+    private const string SpecOwnerDialog = "spec-owner";
+    private const string ReleaseSettingsDialog = "release-settings";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(Rename)),
+            [DetailsDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(EditDetails)),
+            [LifecycleDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(ChangeLifecycle)),
+            [MoveDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(Move)),
+            [ParentDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(ChangeParent)),
+            [BlueprintDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(ChangeBlueprint)),
+            [OwnerDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(ChangeOwner)),
+            [ArchiveDialog] = new(PermissionNames.CatalogComponentsArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.CatalogComponentsArchive, () => WithEntity(Restore)),
+            [DependenciesDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(EditDependencies)),
+            [SpecActs.DeclareSpec] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(DeclareSpec)),
+            [SpecOwnerDialog] = new(PermissionNames.CatalogComponentsWrite, ChangeSpecOwner),
+            [SpecActs.NewVersion] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(StartSpecDraft)),
+            [SpecActs.RenameDraft] = new(PermissionNames.CatalogComponentsWrite, () => ForVersion(RenameSpecDraft)),
+            [SpecActs.DiscardDraft] = new(PermissionNames.CatalogComponentsArchive, () => ForVersion(DiscardSpecDraft)),
+            [SpecActs.Notes] = new(PermissionNames.CatalogComponentsWrite, () => ForVersion(EditSpecNotes)),
+            [SpecActs.BuiltAgainst] = new(PermissionNames.CatalogComponentsWrite, () => ForVersion(version => EditSpecSection(SpecActs.BuiltAgainst, version))),
+            [SpecActs.Publish] = new(PermissionNames.CatalogComponentsWrite, () => ForVersion(PublishSpecDraft)),
+            [SpecActs.Deprecate] = new(PermissionNames.CatalogComponentsArchive, () => ForVersion(DeprecateSpecVersion)),
+            [SpecActs.Withdraw] = new(PermissionNames.CatalogComponentsArchive, () => ForVersion(WithdrawSpecVersion)),
+            [ReleaseSettingsDialog] = new(PermissionNames.DeliveryReleasesPromote, () => WithEntity(ReleaseSettings))
+        };
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetComponent_Component component)
+    {
+        var archived = component.Status == ComponentStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.CatalogComponentsWrite, Opens(RenameDialog)),
+            new("Edit details", LembosIcons.Ui.Edit, PermissionNames.CatalogComponentsWrite, Opens(DetailsDialog)),
+            new("Change lifecycle", LembosIcons.Ui.ChangeType, PermissionNames.CatalogComponentsWrite,
+                Opens(LifecycleDialog)),
+            new("Move to system", LembosIcons.Ui.Move, PermissionNames.CatalogComponentsWrite, Opens(MoveDialog)),
+            new("Change parent", LembosIcons.Ui.Move, PermissionNames.CatalogComponentsWrite, Opens(ParentDialog)),
+            new("Change blueprint", LembosIcons.Blueprint, PermissionNames.CatalogComponentsWrite,
+                Opens(BlueprintDialog)),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.CatalogComponentsWrite,
+                Opens(OwnerDialog))
+        };
+
+        // Only once there is a spec to own. The spec is a separate aggregate with its own owner — ADR006 puts
+        // developer intent in the developer's hands rather than in whoever owns the catalogue entry — and
+        // offering this before one is declared would be an action with no subject.
+        if (Spec is not null)
+        {
+            actions.Add(new EntityAction("Change spec owner", LembosIcons.InstanceSpec,
+                PermissionNames.CatalogComponentsWrite, Opens(SpecOwnerDialog)));
+
+            // Suspending releases, and where: a setting of the spec's releases, kept with the page's other settings
+            // rather than over the work it holds back.
+            actions.Add(new EntityAction("Release settings", LembosIcons.Ui.Settings,
+                PermissionNames.DeliveryReleasesPromote, Opens(ReleaseSettingsDialog)));
+        }
+
+        // One or the other, never both: the aggregate is in one state, and a menu listing both describes a
+        // thing that could be in neither.
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.CatalogComponentsArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    private Task Rename(IGetComponent_Component component) =>
+        RenameAsync(component.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenameComponent.ExecuteAsync(
+                new RenameComponentInput
+                {
+                    Id = component.Id,
+                    Name = name,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
+                })));
+
+    private Task EditDetails(IGetComponent_Component component) =>
+        ShowDialogAsync<EditMetadataDialog>($"Edit {component.QualifiedName}", new DialogParameters
+        {
+            { nameof(EditMetadataDialog.CurrentDescription), component.Metadata?.Description },
+            { nameof(EditMetadataDialog.CurrentTags), component.Metadata?.Tags },
+            { nameof(EditMetadataDialog.CurrentLinks), LinkInputsOf(component) },
+            { nameof(EditMetadataDialog.DescriptionHelper), "What this component does." },
+            {
+                nameof(EditMetadataDialog.Save),
+                new Func<string?, List<string>, List<EntityLinkInput>, Task<MutationOutcome>>(
+                    async (description, tags, links) => MutationOutcome.From(
+                        await Orchestrator.UpdateComponentMetadata.ExecuteAsync(
+                            new UpdateComponentMetadataInput
+                            {
+                                Id = component.Id,
+                                Description = description,
+                                Tags = tags,
+                                Links = links,
+                                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
+                            })))
+            }
+        });
+
+    private Task ChangeLifecycle(IGetComponent_Component component) =>
+        ShowDialogAsync<Forms.ChangeComponentLifecycle>($"Change lifecycle of {component.QualifiedName}",
+            new DialogParameters
+            {
+                { nameof(Forms.ChangeComponentLifecycle.Id), component.Id },
+                { nameof(Forms.ChangeComponentLifecycle.CurrentLifecycle), component.Lifecycle }
+            });
+
+    private Task Move(IGetComponent_Component component) =>
+        ShowDialogAsync<MoveToSystemDialog>($"Move {component.QualifiedName}", new DialogParameters
+        {
+            { nameof(MoveToSystemDialog.Type), Type },
+            {
+                nameof(MoveToSystemDialog.CurrentSystem),
+                component.SoftwareSystem is { } system
+                    ? new SoftwareSystemOption(system.Id, system.QualifiedName, null)
+                    : null
+            },
+            {
+                nameof(MoveToSystemDialog.Move),
+                new Func<Guid?, Task<MutationOutcome>>(async systemId => MutationOutcome.From(
+                    await Orchestrator.ChangeComponentSoftwareSystem.ExecuteAsync(
+                        new ChangeComponentSoftwareSystemInput
+                        {
+                            Id = component.Id,
+                            SoftwareSystemId = systemId ?? Guid.Empty
+                        })))
+            }
+        });
+
+    private Task ChangeParent(IGetComponent_Component component) =>
+        ShowDialogAsync<Forms.ChangeComponentParent>($"Change what {component.QualifiedName} is part of", new DialogParameters
+        {
+            { nameof(Forms.ChangeComponentParent.Id), component.Id },
+            {
+                nameof(Forms.ChangeComponentParent.CurrentParent),
+                component.Parent is { } parent
+                    ? new CatalogTargetOption(parent.Id, parent.QualifiedName, CatalogTargetTypes.Component)
+                    : null
+            }
+        });
+
+    private Task ChangeBlueprint(IGetComponent_Component component) =>
+        ShowDialogAsync<Forms.ChangeComponentBlueprint>($"Change blueprint of {component.QualifiedName}",
+            new DialogParameters
+            {
+                { nameof(Forms.ChangeComponentBlueprint.Id), component.Id },
+                {
+                    nameof(Forms.ChangeComponentBlueprint.CurrentBlueprint),
+                    component.Blueprint is { } blueprint
+                        ? new BlueprintOption(blueprint.Id, blueprint.QualifiedName, blueprint.ToolType, true)
+                        : null
+                }
+            });
+
+    private Task ChangeOwner(IGetComponent_Component component) =>
+        ChangeOwnerAsync(component.QualifiedName,
+            component.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangeComponentOwner.ExecuteAsync(
+                    new ChangeComponentOwnerInput
+                    {
+                        Id = component.Id,
+                        OwnerId = ownerId,
+                        ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
+                    })));
+
+    /// <summary>
+    /// Opens the editor for the whole dependency set.
+    /// </summary>
+    /// <remarks>
+    /// The dialog starts from what the detail query already resolved, so it opens on names rather than ids. A target
+    /// that the reader may not read resolves to none of the three. Dropping it from the editor would delete it without
+    /// a word on save, so the editor keeps those rows as they are.
+    /// </remarks>
+    private Task EditDependencies(IGetComponent_Component component) =>
+        ShowDialogAsync<EditDependenciesDialog>($"Dependencies of {component.QualifiedName}", new DialogParameters
+        {
+            { nameof(EditDependenciesDialog.Id), component.Id },
+            { nameof(EditDependenciesDialog.Type), Type },
+            { nameof(EditDependenciesDialog.Current), DependencyDrafts(component) },
+            {
+                nameof(EditDependenciesDialog.Save),
+                new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(
+                    async dependencies => MutationOutcome.From(
+                        await Orchestrator.ReplaceComponentDependencies.ExecuteAsync(
+                            new ReplaceComponentDependenciesInput
+                            {
+                                Id = component.Id,
+                                Dependencies = dependencies
+                            })))
+            }
+        });
+
+    /// <summary>The current dependencies in the shape the editor holds them.</summary>
+    private static List<CatalogDependencyDraft> DependencyDrafts(IGetComponent_Component component) =>
+    [
+        .. (component.Dependencies ?? []).Select(dependency =>
+        {
+            var target = dependency.TargetComponent is { } c
+                ? new CatalogTargetOption(c.Id, c.QualifiedName, CatalogTargetTypes.Component)
+                : dependency.TargetApi is { } a
+                    ? new CatalogTargetOption(a.Id, a.QualifiedName, CatalogTargetTypes.Api)
+                    : dependency.TargetResource is { } r
+                        ? new CatalogTargetOption(r.Id, r.QualifiedName, CatalogTargetTypes.Resource)
+                        // Unreadable to this principal. Kept, named by its type, so saving does not delete
+                        // an edge the reader was never shown.
+                        : new CatalogTargetOption(dependency.TargetId, dependency.TargetType,
+                            dependency.TargetType);
+
+            return new CatalogDependencyDraft
+            {
+                Type = dependency.Type,
+                TargetType = CatalogTargetTypes.ToEntityType(target.TargetType),
+                Target = target
+            };
+        })
+    ];
+
+    // ── Spec commands ──
+    //
+    // The developer's half of delivery, and the only aggregate on this page that is not the component
+    // itself. Publishing is the component's write permission; deprecating and withdrawing are its archive
+    // one — which is what the contracts say, and the reason the version table is handed both.
+
+    private Task DeclareSpec(IGetComponent_Component component) =>
+        ShowDialogAsync<Forms.DeclareInstanceSpec>($"Declare a spec for {component.QualifiedName}",
+            new DialogParameters
+            {
+                { nameof(Forms.DeclareInstanceSpec.SubjectId), component.Id },
+                {
+                    nameof(Forms.DeclareInstanceSpec.DefaultOwner),
+                    component.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null
+                }
+            });
+
+    private Task ChangeSpecOwner() =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ShowDialogAsync<ChangeOwnerDialog>($"Change who owns the spec for {EntityName}",
+                new DialogParameters
+                {
+                    { nameof(ChangeOwnerDialog.Type), Type },
+                    {
+                        nameof(ChangeOwnerDialog.CurrentOwner),
+                        spec.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null
+                    },
+                    {
+                        nameof(ChangeOwnerDialog.ChangeOwner),
+                        new Func<Guid, Task<MutationOutcome>>(async ownerId => MutationOutcome.From(
+                            await Orchestrator.ChangeInstanceSpecOwner.ExecuteAsync(
+                                new ChangeInstanceSpecOwnerInput
+                                {
+                                    Id = spec.Id,
+                                    OwnerId = ownerId,
+                                    // The spec as it was when the sheet opened; the page may have re-read it since.
+                                    ExpectedConcurrencyToken = spec.Audit.ConcurrencyToken
+                                })))
+                    }
+                });
+
+    private void OnSpecAct(SpecAct act) => OpenDialogByKey(act.Key, act.Version?.VersionTag);
+
+    // A draft, section by section (ADR017): each sheet saves its own section and the page re-reads the version, so
+    // what it shows is what the server stored.
+
+    /// <summary>
+    /// Adds a version to the spec.
+    /// </summary>
+    /// <remarks>
+    /// It works from the spec rather than the component, and does nothing when there is no spec. The action that
+    /// opens it is shown only where a spec exists. So reaching this with none means a URL typed by hand, which should
+    /// land on the tab rather than on an error about an aggregate that the reader never mentioned.
+    /// <para>
+    /// The blueprint versions the picker offers come from the component's blueprint, because a version is written
+    /// against one of them. A component whose blueprint could not be read offers the picker nothing.
+    /// </para>
+    /// </remarks>
+    private async Task StartSpecDraft(IGetComponent_Component component)
+    {
+        if (Spec is not { } spec)
+            return;
+
+        string? drafted = null;
+
+        await ShowDialogAsync<NewVersionSheet>($"New version of {component.QualifiedName}", SpecDrafting.NewVersion(
+            Orchestrator, spec.Id, SpecVersions, Current,
+            [.. (component.Blueprint?.Versions ?? []).Select(version => new BlueprintVersionChoice(version.Id, version.VersionTag, version.Status, version.IsRunnable))],
+            component.Blueprint?.LatestRunnableVersion?.Id,
+            tag => drafted = tag));
+
+        if (drafted is not null)
+            OnVersionChanged(drafted);
+    }
+
+    private async Task RenameSpecDraft(IGetComponentDelivery_Spec_Versions version)
+    {
+        if (Spec is not { } spec)
+            return;
+
+        string? renamed = null;
+
+        await ShowDialogAsync<RenameDraftSheet>($"Rename '{version.VersionTag}'",
+            SpecDrafting.Rename(Orchestrator, spec.Id, spec.Audit.ConcurrencyToken, version, tag => renamed = tag));
+
+        if (renamed is not null)
+            OnVersionChanged(renamed);
+    }
+
+    private Task DiscardSpecDraft(IGetComponentDelivery_Spec_Versions version) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ConfirmAsync(
+                title: $"Discard '{version.VersionTag}'?",
+                message: "The draft is removed and its tag is free again.",
+                consequence: "Nothing can resolve through a draft, so nothing breaks — and nothing of it can be recovered.",
+                confirmLabel: "Discard",
+                success: $"Draft '{version.VersionTag}' discarded.",
+                command: SpecDrafting.Discard(Orchestrator, spec.Id, version),
+                confirmColor: Color.Error);
+
+    private Task EditSpecNotes(IGetComponentDelivery_Spec_Versions version) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : EditDescriptionAsync(version.VersionTag, version.Description, "What changes in this version, and why.",
+                SpecDrafting.Notes(Orchestrator, spec.Id, spec.Audit.ConcurrencyToken, version));
+
+    private Task EditSpecSection(string key, IGetComponentDelivery_Spec_Versions version) =>
+        SpecDrafting.Section(key) is not { } section
+            ? Task.CompletedTask
+            : ShowDialogAsync<SpecSheets.EditSpecBlueprint>($"{version.VersionTag} · {section.Title}", SpecDrafting.Sheet(Id, false, version), section.Width);
+
+    private Task PublishSpecDraft(IGetComponentDelivery_Spec_Versions version) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ShowDialogAsync<PublishDraftSheet>($"Publish '{version.VersionTag}'?", SpecDrafting.Publish(Orchestrator, spec.Id, version));
+
+    private Task DeprecateSpecVersion(IGetComponentDelivery_Spec_Versions version) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ReasonAsync(
+                title: $"Deprecate '{version.VersionTag}'?",
+                message: "Discouraged, not broken: anything already resolving through it keeps working.",
+                consequence: null,
+                confirmLabel: "Deprecate",
+                success: $"Version '{version.VersionTag}' deprecated.",
+                command: async reason => MutationOutcome.From(
+                    await Orchestrator.DeprecateInstanceSpecVersion.ExecuteAsync(
+                        new DeprecateInstanceSpecVersionInput
+                        {
+                            Id = spec.Id,
+                            VersionId = version.Id,
+                            Reason = reason
+                        })));
+
+    private Task WithdrawSpecVersion(IGetComponentDelivery_Spec_Versions version) =>
+        Spec is not { } spec
+            ? Task.CompletedTask
+            : ReasonAsync(
+                title: $"Withdraw '{version.VersionTag}'?",
+                message: "Taken out of service. Nothing may resolve through it.",
+                consequence: "Anything still running from this version becomes a finding rather than a working configuration. Deprecate instead if it should keep resolving for what already uses it.",
+                confirmLabel: "Withdraw",
+                success: $"Version '{version.VersionTag}' withdrawn.",
+                command: async reason => MutationOutcome.From(
+                    await Orchestrator.WithdrawInstanceSpecVersion.ExecuteAsync(
+                        new WithdrawInstanceSpecVersionInput
+                        {
+                            Id = spec.Id,
+                            VersionId = version.Id,
+                            Reason = reason
+                        })));
+
+    private Task Archive(IGetComponent_Component component) =>
+        ArchiveAsync(component.QualifiedName,
+            message: "The component stays in the catalogue and stops being offered as somewhere to deploy.",
+            consequence: "Anything already running keeps running. Archiving describes intent; it does not tear anything down.",
+            success: "Component archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveComponent
+                .ExecuteAsync(new ArchiveComponentInput { Id = component.Id })));
+
+    private Task Restore(IGetComponent_Component component) =>
+        RestoreAsync(component.QualifiedName,
+            message: "The component becomes available again as somewhere to deploy.",
+            success: "Component restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreComponent
+                .ExecuteAsync(new RestoreComponentInput { Id = component.Id })));
+
+    /// <summary>
+    /// The component's links in the shape the metadata command takes them.
+    /// </summary>
+    /// <remarks>
+    /// Carried through an edit rather than dropped: the command replaces the whole metadata object, so
+    /// omitting them would delete every link as a side effect of changing a description.
+    /// </remarks>
+    private static List<EntityLinkInput> LinkInputsOf(IGetComponent_Component component) =>
+        component.Metadata?.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    /// <summary>The kinds a component may depend on.</summary>
+    private static readonly EntityType[] DependableTypes =
+        [EntityTypes.Components, EntityTypes.Apis, EntityTypes.Resources];
+
+    private string DependenciesType { get; set; } = CatalogEntryTable.AllTypes;
+
+    private int _dependenciesPage = 1;
+
+    private void OnDependenciesTypeChanged(string kind)
+    {
+        DependenciesType = kind;
+        _dependenciesPage = 1;
+    }
+
+    /// <summary>
+    /// What this component depends on, whichever kind each target is.
+    /// </summary>
+    /// <remarks>
+    /// A dependency points at exactly one kind. The query asks for all three targets because each field carries its
+    /// own read permission. So a reader who may read resources but not APIs sees the resources, rather than being
+    /// refused the whole list. A target that resolved to none of the three is one the reader may not read. It is kept,
+    /// named by its type, so the count stays correct.
+    /// </remarks>
+    private IReadOnlyList<CatalogEntry> Dependencies =>
+    [
+        .. (Entity?.Dependencies ?? []).Select(dependency =>
+            dependency.TargetComponent is { } target
+                ? new CatalogEntry(target.Id, EntityTypes.Components, target.QualifiedName,
+                    dependency.Type, target.Lifecycle, target.Status)
+                : dependency.TargetApi is { } api
+                    ? new CatalogEntry(api.Id, EntityTypes.Apis, api.QualifiedName,
+                        dependency.Type, api.Lifecycle, api.Status)
+                    : dependency.TargetResource is { } resource
+                        ? new CatalogEntry(resource.Id, EntityTypes.Resources, resource.QualifiedName,
+                            dependency.Type, null, resource.Status)
+                        : new CatalogEntry(dependency.TargetId,
+                            EntityTypes.BySlug(dependency.TargetType + "s") ?? EntityTypes.Resources,
+                            $"{dependency.TargetType} · {EntityRef.ShortId(dependency.TargetId)}…",
+                            dependency.Type, null, "Not shown"))
+    ];
+
+    /// <summary>
+    /// The component's place in the catalogue, from the fields this page already fetched.
+    /// </summary>
+    private static RelationsGraphData GraphFor(IGetComponent_Component component)
+    {
+        var builder = GraphBuilder
+            .Around(component.Id, component.QualifiedName, EntityTypes.Components)
+            // Innermost box first: a nested component sits inside its parent, which sits inside the system.
+            .Within(component.Parent?.Id, component.Parent?.QualifiedName, EntityTypes.Components)
+            .Within(component.SoftwareSystem?.Id, component.SoftwareSystem?.QualifiedName,
+                EntityTypes.SoftwareSystems)
+            .Within(component.SoftwareSystem?.BusinessDomain?.Id, component.SoftwareSystem?.BusinessDomain?.QualifiedName,
+                EntityTypes.BusinessDomains)
+            // Inside it, as part of what it is: the blueprint that designs it, and (below) the APIs it provides.
+            .BuiltFrom(component.Blueprint?.Id, component.Blueprint?.QualifiedName, EntityTypes.Blueprints);
+
+        foreach (var dependency in component.Dependencies ?? [])
+        {
+            builder.DependsOn(dependency.TargetId, dependency.TargetType, dependency.Type,
+                // Whichever resolved. A dependency points at one kind, so at most one answers.
+                dependency.TargetComponent?.QualifiedName
+                ?? dependency.TargetApi?.QualifiedName
+                ?? dependency.TargetResource?.QualifiedName);
+        }
+
+        // The other direction: the components that declared this one as something they depend on.
+        foreach (var dependent in component.Dependents ?? [])
+            builder.DependedOnBy(dependent.SourceId, dependent.SourceType, dependent.Type, dependent.SourceQualifiedName);
+
+        return builder.Build();
+    }
+
+    private (ListSizing First, ListSizing Second) DependencySizing =>
+        ListSizings.Stacked(Dependencies.Count, Dependents.Count);
+
+    /// <summary>What declares a dependency on this component, as the dependents declared it.</summary>
+    private IReadOnlyList<CatalogEntry> Dependents =>
+    [
+        .. (Entity?.Dependents ?? []).Select(dependent => new CatalogEntry(
+            dependent.SourceId,
+            EntityTypes.BySlug(dependent.SourceType + "s") ?? EntityTypes.Components,
+            dependent.SourceQualifiedName,
+            dependent.Type,
+            null,
+            dependent.SourceStatus))
+    ];
+
+    private static readonly EntityType[] DependentTypes = [EntityTypes.Components];
+
+    private string DependentsType { get; set; } = CatalogEntryTable.AllTypes;
+
+    private int _dependentsPage = 1;
+}

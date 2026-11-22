@@ -1,0 +1,41 @@
+@inject BrowserTimeProvider Time
+
+@*
+    An instant, in the reader's own time zone.
+
+    Every timestamp this platform stores is UTC and every one it displays is read by someone whose clock is
+    not the server's. Rendered as-is it is wrong by their offset — invisible in development, where both are
+    the same machine, and silently wrong everywhere else. On a control plane those are the timestamps someone
+    correlates an incident against.
+
+    The relative form is what a reader actually wants ("2 hours ago"); the absolute one is in the tooltip,
+    because "2 hours ago" is useless the moment you need to compare it against a log.
+*@
+
+@if (Value is { } instant)
+{
+    var local = Time.ToLocal(instant);
+
+    <MudTooltip Text="@local.ToString("f")">
+        <span>@Relative(instant)</span>
+    </MudTooltip>
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary" HtmlTag="span">&#8212;</MudText>
+}
+
+@code {
+    [Parameter] public DateTimeOffset? Value { get; set; }
+
+    private string Relative(DateTimeOffset instant)
+    {
+        var now = Time.GetUtcNow();
+
+        // Ahead of now, or old enough that "40 d ago" no longer helps anyone compare it against a log: the date,
+        // in the reader's own zone. Everything else is the wording every page uses.
+        return instant > now.AddMinutes(1) || now - instant >= TimeSpan.FromDays(31)
+            ? Time.ToLocal(instant).ToString(instant > now ? "f" : "d")
+            : RelativeTime.Ago(instant, now);
+    }
+}

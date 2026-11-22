@@ -1,0 +1,24 @@
+@*
+    One target an environment names, on one line: the target, and the region its provider is pinned to. A draft's
+    opens its own sheet.
+*@
+
+<div class="d-flex align-center flex-wrap gap-2">
+    <EntityRef Type="@EntityTypes.ExecutionTargets" Id="@Target.TargetId" Name="@Target.Target?.QualifiedName" />
+    @if (Target.Region is { } region)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@region</MudText>
+    }
+    @if (OnEdit.HasDelegate)
+    {
+        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@PermissionNames.DeliveryEnvironmentsWrite"
+                    OnClick="@OnEdit" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IEnvironmentTargetFields Target { get; set; } = null!;
+
+    /// <summary>Opens the target's sheet. Not set on a version that is not a draft.</summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+}

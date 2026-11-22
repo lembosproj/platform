@@ -1,0 +1,25 @@
+# What a team's pipeline asks, through Lembos.Integrations.Ci: which component it built, and to register the build.
+#
+# A pipeline names its component the way its repository does — `ordering/order-api` — because component ids are
+# minted per installation and a workflow written against one would break on the next. The id is asked for once and
+# the publish carries it.
+
+query ResolvePipelineComponent($name: String!) {
+  componentByName(name: $name) {
+    id
+    qualifiedName
+  }
+}
+
+# The coordinate and component come back so the job log says what was registered against what; a re-run answers
+# with the artifact already registered, its first publish time included.
+mutation PublishPipelineArtifact($input: PublishArtifactInput!) {
+  publishArtifact(input: $input) {
+    id
+    coordinate
+    publishedAt
+    component {
+      qualifiedName
+    }
+  }
+}

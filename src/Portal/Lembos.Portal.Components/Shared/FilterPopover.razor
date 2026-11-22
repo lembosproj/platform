@@ -1,0 +1,36 @@
+@*
+    A facet whose value is typed or searched for — a repository, a capability, the system something is in — as a
+    pill like the others, opening on the field that sets it.
+
+    The pill says what is set ("System: checkout/payments"); the field lives in the popover, so the filter row stays
+    a row of pills whatever kind of control is behind each one. Clearing is in the popover rather than a cross on
+    the pill, for FilterMenu's reason: a pill that changes shape as it is used makes the row jump.
+*@
+
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
+         OpenChanged="@(open => _open = open)">
+    <ActivatorContent Context="menu">
+        <button type="button" class="@($"filter-pill{(Active ? " filter-pill-on" : null)}")"
+                aria-label="@($"{Label}: {Shown}")" title="@($"{Label}: {Shown}")"
+                aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="@(args => menu.ToggleAsync(args))">
+            <span class="filter-pill-label">@Label</span>
+            <span class="filter-pill-value">@Shown</span>
+            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+        </button>
+    </ActivatorContent>
+    <ChildContent>
+        <div class="filter-popover">
+            @ChildContent
+            <div class="filter-popover-acts">
+                @if (Active && OnClear.HasDelegate)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@ClearAsync">Clear</MudButton>
+                }
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@CloseAsync">
+                    Done
+                </MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</MudMenu>

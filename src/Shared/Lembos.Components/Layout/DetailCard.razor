@@ -1,0 +1,47 @@
+@*
+    One titled panel on a detail page. Outlined rather than raised: a detail page is half a dozen of these,
+    and six shadows stacked beside each other read as six things floating at different heights.
+*@
+
+@*
+    h-100 so cards sharing a row end level, and w-100 because they usually do not.
+
+    A grid item carrying d-flex — which is what makes the height match — turns the card into a flex child,
+    and a flex child is sized by its content unless told otherwise. A card full of facts happened to look
+    right; one showing an empty state shrank to the width of the words "Nothing here yet" and sat in the
+    corner of a full-width row looking like a rendering fault.
+*@
+@*
+    Inside a detail page's tab it is not a card at all: the tab is already the box, so the shared stylesheet drops
+    the border and draws the title as the box's header bar, the content beneath it (see `.detail-card` there).
+    The classes are what that rule reaches; out of a tab they change nothing.
+*@
+<MudPaper Outlined="true" Elevation="0" Class="detail-card pa-4 h-100 w-100 flex-grow-1">
+    <div class="detail-card-head d-flex align-center justify-space-between mb-3" style="gap:.5rem">
+        <div class="d-flex align-center" style="gap:.625rem">
+            @if (Icon is not null)
+            {
+                <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Small" />
+            }
+            <MudText Typo="Typo.subtitle2">@Title</MudText>
+        </div>
+        @if (Actions is not null)
+        {
+            <div class="d-flex align-center" style="gap:.25rem">@Actions</div>
+        }
+    </div>
+    <div class="detail-card-body">@ChildContent</div>
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>A glyph for the section, on a tile of <see cref="IconColor"/>, before the title.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    [Parameter] public Color IconColor { get; set; } = Color.Primary;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

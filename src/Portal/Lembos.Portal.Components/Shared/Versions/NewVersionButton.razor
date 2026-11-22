@@ -1,0 +1,19 @@
+@*
+    "New version", at the head of the set it adds to — and, on a page with none yet, under what that means. One act, so
+    a version is started from the same place on every versioned page, and drawn as every list head's act is
+    (ListHeadButton): its icon alone beside an open version.
+*@
+
+<PermissionView Permission="@Permission">
+    <ListHeadButton Label="New version" Disabled="@Disabled" OnClick="@OnClick" />
+</PermissionView>
+
+@code {
+    /// <summary>The permission that starting a draft requires.</summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = string.Empty;
+
+    /// <summary>True where the thing accepts no new version, for example because it is archived.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public EventCallback OnClick { get; set; }
+}

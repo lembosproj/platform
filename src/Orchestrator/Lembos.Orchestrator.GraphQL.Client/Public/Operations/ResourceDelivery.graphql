@@ -1,0 +1,110 @@
+# Where a resource stands and what decides it (ADR005): its spec, the placements that spec made, and the
+# acts on them — provisioning one placement by hand, previewing it, and taking it away.
+query GetResourceDelivery($resourceId: UUID!) {
+  spec: instanceSpecForResource(resourceId: $resourceId) {
+    id
+    # What a sheet opened on the spec expects its version to still be (ADR008).
+    audit {
+      concurrencyToken
+    }
+    owner {
+      id
+      name
+    }
+    effectiveVersion {
+      id
+      versionTag
+    }
+    # What a release is asked at each environment's entry gate now, which a version's path marks and opens.
+    entryGates {
+      ...EntryGateFields
+    }
+    # Every version, for the Version tab's rail — and so a placement or a run can name the one it follows.
+    versions {
+      ...SpecVersionFields
+      # When and by whom it was started and published, and how many placements run it now: what its row says.
+      audit {
+        ...VersionAuditFields
+      }
+      runningIn
+      # The path its releases walk: the one declared, else the server's from where it stands (ADR015) — what a
+      # release's stages are drawn from.
+      releasePath {
+        ...ReleaseGraphFields
+      }
+    }
+  }
+  # What a version's intent and a placement name by id. 50 is the schema's page cap.
+  environments(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+  # The blueprint's versions, so a pin or a provenance reads as a tag.
+  resource(id: $resourceId) {
+    id
+    blueprint {
+      id
+      qualifiedName
+      versions {
+        id
+        versionTag
+        status
+        isRunnable
+      }
+      # What a new spec draft is built against when it copies nothing.
+      latestRunnableVersion {
+        id
+      }
+    }
+  }
+  instances: workloadInstances(subjectId: $resourceId, type: "Resource", take: 50) {
+    totalCount
+    items {
+      ...ResourcePlacement
+    }
+  }
+}
+
+# One placement as the Distribution tab draws it — shared by the delivery read, whose first page the band and the
+# other tabs use, and the tab's own paged read, so a row reads the same whichever fetched it.
+fragment ResourcePlacement on WorkloadInstance {
+  id
+  environmentId
+  environment {
+    id
+    qualifiedName
+    stage
+  }
+  slotName
+  lifecycle
+  hasDrifted
+  isOutOfDate
+  awaitingFirstObservation
+  # Whether the slot it stands in is draining — then this placement has to leave, by its owner's hand — and the day
+  # it was asked to be gone by. Said by the server, so the tab, the band and the home page read one fact.
+  mustLeave
+  slotDrainingUntil
+  # Whether that day has passed with the placement still here: the server's reading, never the page's.
+  isOverdue
+  latestGroupExecution {
+    ...GroupExecutionSummaryFields
+  }
+  observedAt
+  desired {
+    blueprintVersionId
+    instanceSpecVersionId
+  }
+}
+
+# One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
+# more slots than that is listed page by page rather than cut short.
+query ListResourcePlacements($resourceId: UUID!, $skip: Int, $take: Int) {
+  placements: workloadInstances(subjectId: $resourceId, type: "Resource", skip: $skip, take: $take) {
+    totalCount
+    items {
+      ...ResourcePlacement
+    }
+  }
+}

@@ -1,0 +1,127 @@
+@inject IOrchestratorClient Orchestrator
+@inject IDialogService Dialogs
+
+@*
+    Where a registered target is, in its type's own fields, starting from where it is now (ADR011).
+
+    Not an edit like any other: what was built through a target is in its place, so what names that place — an AWS
+    account, a cluster's server — is shown and not changed while anything stands on it, with the server's reason. How
+    the same place is reached — an emulator, a CA, a state bucket — can change, after a confirmation that says what
+    follows, since every session from then on goes there.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Connection saved." OnSubmit="@Submit"
+                  CanSubmit="@(_draft is not null && _problem is null)"
+                  Description="Every session from now on reaches the target through this connection. A change is checked straight away.">
+    <ChildContent Context="errors">
+        @if (_problem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReadAsync" />
+        }
+        else if (_draft is null || _use is null)
+        {
+            <LoadingSkeleton Shape="LoadingShape.Form" Rows="3" />
+        }
+        else
+        {
+            <DynamicComponent Type="@TargetTypes.Of(_draft.Type)!.Fields" Parameters="@FieldParameters(errors)" />
+
+            @if (errors.First("") is { } refusal)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@refusal</MudAlert>
+            }
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    private TargetConnectionDraft? _draft;
+    private IGetExecutionTargetConnection_ExecutionTargetUse? _use;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync() => ReadAsync();
+
+    private async Task ReadAsync()
+    {
+        _problem = null;
+        var result = await Orchestrator.GetExecutionTargetConnection.ExecuteAsync(Id);
+
+        if (result.IsErrorResult())
+        {
+            _problem = result.Errors[0].Message;
+            return;
+        }
+
+        if (result.Data?.ExecutionTarget is not { } target || TargetTypes.Of(target.Type.ToString()) is not { } type)
+        {
+            _problem = "This target is gone, or is of a type whose connection is not edited here.";
+            return;
+        }
+
+        _draft = type.NewDraft();
+        _draft.Load(target);
+        _use = result.Data.ExecutionTargetUse;
+    }
+
+    private Dictionary<string, object> FieldParameters(IReadOnlyDictionary<string, string[]>? errors)
+    {
+        var parameters = new Dictionary<string, object> { ["Draft"] = _draft! };
+
+        if (errors is not null)
+            parameters["Errors"] = errors;
+
+        if (_use?.WhyPlaceIsFixed is { } why)
+            parameters["WhyPlaceIsFixed"] = why;
+
+        return parameters;
+    }
+
+    /// <summary>
+    /// Asks the reader first, saying what follows. The change is sent only on a yes, so that a refusal still shows on
+    /// the sheet's fields.
+    /// </summary>
+    private async Task<MutationOutcome> Submit()
+    {
+        var confirm = await Dialogs.ShowAsync<ConfirmDialog>($"Save where {Name} is?", new DialogParameters<ConfirmDialog>
+        {
+            { sheet => sheet.Message, "Every session from now on reaches it through this connection, and a change is checked straight away." },
+            { sheet => sheet.Consequence, Consequence },
+            { sheet => sheet.ConfirmLabel, "Save" },
+            { sheet => sheet.OnConfirm, () => Task.FromResult(MutationOutcome.Ok) }
+        });
+
+        if (await confirm.Result is not { Canceled: false })
+            return new MutationOutcome(Succeeded: false);
+
+        return MutationOutcome.From(await Orchestrator.UpdateExecutionTargetConnection.ExecuteAsync(
+            new UpdateExecutionTargetConnectionInput { Id = Id, Connection = _draft!.ToInput() }));
+    }
+
+    /// <summary>What reaches the target through this connection besides new work: what is already on it.</summary>
+    private string? Consequence
+    {
+        get
+        {
+            var parts = new List<string>(2);
+
+            if (_use is { Instances: > 0 } use)
+            {
+                parts.Add($"{(use.Instances == 1 ? "1 instance stands" : $"{use.Instances} instances stand")} on it: what is "
+                          + "done to them next — an update, a drift check, a teardown — goes through this connection.");
+            }
+
+            if (_use is { GeneratedTargets.Count: > 0 } generated)
+            {
+                parts.Add($"{string.Join(", ", generated.GeneratedTargets)} "
+                          + $"{(generated.GeneratedTargets.Count == 1 ? "is" : "are")} reached through it, and go"
+                          + $"{(generated.GeneratedTargets.Count == 1 ? "es" : "")} through it too.");
+            }
+
+            return parts.Count == 0 ? null : string.Join(" ", parts);
+        }
+    }
+}

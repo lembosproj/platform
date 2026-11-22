@@ -1,0 +1,16 @@
+@* Generic loading indicator styled as a centered dialog card with the Lembos logo. *@
+
+<div class="loading-overlay">
+    <MudPaper Class="loading-card" Elevation="2">
+        <MudStack AlignItems="AlignItems.Center" Spacing="4">
+            <div class="loading-logo">
+                <LembosLogo Style="width:96px;height:96px;"/>
+            </div>
+            <MudText Typo="Typo.body1" Align="Align.Center" Color="Color.Tertiary">@(Message ?? "Loading…")</MudText>
+        </MudStack>
+    </MudPaper>
+</div>
+
+@code {
+    [Parameter] public string? Message { get; set; }
+}

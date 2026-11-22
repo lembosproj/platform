@@ -1,0 +1,618 @@
+@*
+    What a version takes, read as a tree: each input, then its type's members below it, each with what the
+    blueprint answers there.
+
+    Who provides a place and what the blueprint answers are two columns, because they combine (ADR014): a
+    provider alone must supply it, an answer alone is closed, and both mean a default the provider may move. Each
+    bound place says its own provider, and a member saying what the row above says is left blank. The owner column
+    is for scanning what each side owes: User, Platform or Combined, once per input.
+*@
+
+@if (Inputs.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Empty</MudText>
+}
+else
+{
+    @* The class on a plain element of this file: scoped styles do not reach a component's own markup. *@
+    <div class="@(Full ? "contract-full" : "contract-fit")">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="contract-tree">
+        @if (Full)
+        {
+            @* Read in full, the table still keeps to its card: the short columns hold a word's width, and the name,
+               the value and the default share the rest — a long value wraps or is cut, never pushing the card
+               sideways. *@
+            <colgroup>
+                <col class="contract-name" />
+                <col class="contract-type" />
+                <col class="contract-owner" />
+                <col class="contract-provider" />
+                <col />
+                <col />
+                @if (RowActions is not null)
+                {
+                    <col style="width:3rem" />
+                }
+            </colgroup>
+        }
+        else
+        {
+            @* Read beside a version, the table keeps to its card: fixed columns, and a long value cut rather than
+               pushing the card sideways — the whole of it is on hover. *@
+            <colgroup>
+                <col style="width:28%" />
+                <col style="width:16%" />
+                @if (Supplied is not null)
+                {
+                    <col style="@(ResolvedColumn ? "width:30%" : ComparedColumn ? "width:28%" : "width:auto")" />
+                }
+                @if (ResolvedColumn || ComparedColumn)
+                {
+                    <col style="width:auto" />
+                }
+                @if (RowActions is not null)
+                {
+                    <col style="width:3rem" />
+                }
+            </colgroup>
+        }
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Type</th>
+                @if (Full)
+                {
+                    <th>Owner</th>
+                    <th>Provider</th>
+                    @* A reference or a template is read in full, wrapped rather than behind an ellipsis. *@
+                    <th>Value</th>
+                    <th>Default</th>
+                }
+                @if (Supplied is not null)
+                {
+                    <th>@ValueLabel</th>
+                }
+                @if (ResolvedColumn)
+                {
+                    <th>@ResolvedLabel</th>
+                }
+                @if (ComparedColumn)
+                {
+                    <th>@ComparedLabel</th>
+                }
+                @if (RowActions is not null)
+                {
+                    <th style="width:3rem"></th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var input in Inputs)
+            {
+                var tree = ContractTree.Of(input);
+
+                @foreach (var row in ContractTree.Visible(tree, ClosedFor(input.Name)))
+                {
+                    // A list read item by item below its own row: the item type's members are drawn under each item,
+                    // not once under the list as though it were an object.
+                    if (IsItemMember(input, tree, row))
+                        continue;
+
+                    var listed = ItemsOf(input, tree, row);
+
+                    // A member of an input answered whole by an expression is not what the module is given; its default
+                    // would read as though it were.
+                    var underWhole = row.Depth > 0 && AnsweredWhole(input);
+                    var resolved = Resolved is null ? null : SchemaText.ValueAt(Resolved, input.Name, row.Path);
+                    var supplied = Supplied is null ? null : SchemaText.ValueAt(Supplied, input.Name, row.Path);
+
+                    // Open keys — a map's, or an object that declares no members — exist only in its value, so they are
+                    // read a row each under it; declared members already say their own values below. What it resolved to
+                    // where that is known, else what is written: a map of bindings read from dependencies resolves to
+                    // nothing on Common, which reads only literals, and drawn whole it read as JSON nobody could follow.
+                    // Written above and not known yet, a layer below reads the entries as written there. On the blueprint's
+                    // own page, a map it answers reads as its entries too, as a spec's does, not as a line of JSON.
+                    var entriesKnown = !row.HasChildren && SchemaText.Entries(resolved) is { Count: > 0 };
+                    var entries = row.HasChildren ? []
+                        : entriesKnown ? SchemaText.Entries(resolved)
+                        : SchemaText.Entries(supplied) is { Count: > 0 } here ? here
+                        : resolved is null && Written is not null ? SchemaText.Entries(SchemaText.ValueAt(Written, input.Name, row.Path))
+                        : Full ? AnsweredEntries(row)
+                        : [];
+
+                    // A row with entries, or items, opens and closes like one with members.
+                    var shown = entries.Count > 0 || listed is { Count: > 0 } ? row with { HasChildren = true } : row;
+
+                    <tr @key="@($"{input.Name}:{row.Path}")" class="@RowClass(input, row)">
+                        <td>
+                            <ContractTreeName Row="@shown" Open="@IsOpen(input.Name, shown)" OnToggle="@ToggleFor(input.Name, shown)"
+                                              Remark="@(row.Depth == 0 ? Changes?.GetValueOrDefault(input.Name) ?? Remarks?.GetValueOrDefault(input.Name) : null)" />
+                        </td>
+                        <td>
+                            <SchemaType Text="@row.Type" Brief="true" />
+                            @if (Full && LimitWords.At(input.Limits, row.Path) is { } limited)
+                            {
+                                @* The blueprint's own narrowing, beside the tool's type it narrows (ADR014). *@
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" title="Limited by the blueprint">@limited</MudText>
+                            }
+                        </td>
+                        @if (Full)
+                        {
+                            <td><ProviderChip Label="@row.Owner" /></td>
+                            <td><ProviderChip Label="@row.Provider" /></td>
+                            <td>
+                                @if (entries.Count > 0)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@EntryCount(entries.Count)</MudText>
+                                    @IfDefault(row)
+                                }
+                                else if (row.Answer is { Shape: ContractTree.Literal } literal && CollectionCount(literal.Text, row.HasChildren) is not null)
+                                {
+                                    @* A list it answers by its count, the whole of it on hover, as the default column reads one. *@
+                                    @CollectionDefault(literal.Text, row.HasChildren)
+                                    @IfDefault(row)
+                                }
+                                else
+                                {
+                                    <ContractValue Answer="@row.Answer" IsDefault="@row.IsDefault" />
+                                }
+                            </td>
+                            <td>
+                                @if (row.Default is { } fallback)
+                                {
+                                    @CollectionDefault(fallback, row.HasChildren)
+                                }
+                            </td>
+                        }
+                        @if (Supplied is not null)
+                        {
+                            <td>
+                                @* Known, the value the place is given comes first and where it comes from after it; not
+                                   known yet, what is written there stands in for it — what this side supplies, or else
+                                   what the blueprint answers. A list's or a map's own row counts what is read below it. *@
+                                @if (underWhole)
+                                {
+                                }
+                                else if (row.HasChildren && ResolvedInValue && SecretAt(resolved) is { } pointer)
+                                {
+                                    @* Resolved to the reference a module mounts: the pointer, never a value, read as written. *@
+                                    @Known(null, pointer, SourceOf(input, row.Path, row))
+                                }
+                                else if (row.HasChildren && WrittenWhole(supplied))
+                                {
+                                    @* An object answered whole by an expression — a secret, a dependency's output — has no
+                                       members written here: the expression is what it is given, said by its source where
+                                       it is written here and in full where it is inherited from above. *@
+                                    var whole = SourceOf(input, row.Path, row);
+                                    @Known(null, whole is { Word: ValueSource.Ref or ValueSource.Template or ValueSource.Derived or ValueSource.Secret } ? null : Answer.Parse(supplied)!.GetValue<string>(), whole)
+                                }
+                                else if (ResolvedInValue && listed is not null && Count(resolved) is { } resolvedCount)
+                                {
+                                    @Known(null, ItemCount(resolvedCount), SourceOf(input, row.Path, row))
+                                }
+                                else if (ResolvedInValue && entries.Count > 0)
+                                {
+                                    @Known(null, EntryCount(entries.Count), SourceOf(input, row.Path, row))
+                                }
+                                else if (ResolvedInValue && resolved is not null && !row.HasChildren)
+                                {
+                                    @Known(resolved, null, SourceOf(input, row.Path, row))
+                                }
+                                else if (ResolvedInValue && resolved is null && supplied is null && row.Answer is null && row.Default is { } standingBelow)
+                                {
+                                    @Known(standingBelow, null, new ValueSource(ValueSource.Default))
+                                }
+                                else if (listed is not null && Count(supplied) is { } suppliedItems)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@ItemCount(suppliedItems)</MudText>
+                                }
+                                else if (supplied is not null && !row.HasChildren && SchemaText.Entries(supplied) is { Count: > 0 } suppliedEntries && shown.HasChildren)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@EntryCount(suppliedEntries.Count)</MudText>
+                                }
+                                else if (ResolvedInValue && supplied is not null && !row.HasChildren
+                                         && SourceOf(input, row.Path, row) is { Word: ValueSource.Ref or ValueSource.Template or ValueSource.Derived or ValueSource.Secret } written)
+                                {
+                                    @* Written as an expression and not known yet: the expression is where it comes from. *@
+                                    @Known(null, null, written)
+                                }
+                                else if (supplied is not null && (!row.HasChildren || row.Depth == 0 && entries.Count > 0))
+                                {
+                                    <SchemaValue Json="@supplied" />
+                                }
+                                else if (supplied is null && Resolved is null && row.Answer is null && row.Default is { } standing)
+                                {
+                                    @* Nothing supplied and nothing answered: the default stands, read here and set nowhere. *@
+                                    <SchemaValue Json="@standing" Secondary="true" />
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">default</MudText>
+                                }
+                                else if (supplied is null && NotGiven is not null)
+                                {
+                                    @* Applied values are the whole of what the tool was given: what the blueprint answers
+                                       there was not, so only the input's own row says anything. *@
+                                    @if (row.Depth == 0)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@NotGiven</MudText>
+                                    }
+                                }
+                                else if (supplied is null)
+                                {
+                                    <ContractValue Answer="@row.Answer" IsDefault="@row.IsDefault" Muted="@ResolvedInValue" />
+                                }
+
+                                @if (Notes?.GetValueOrDefault(row.Depth == 0 ? input.Name : $"{input.Name}.{row.Path}") is { } note)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@note</MudText>
+                                }
+                            </td>
+                        }
+                        @if (ResolvedColumn)
+                        {
+                            <td>
+                                @if (listed is not null && Count(resolved) is { } resolvedItems)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@ItemCount(resolvedItems)</MudText>
+                                }
+                                else if (resolved is null && Supplied is not null && row.Default is { } fallback)
+                                {
+                                    <SchemaValue Json="@fallback" Secondary="true" />
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">default</MudText>
+                                }
+                                else if (resolved is null)
+                                {
+                                    @if (row.Depth == 0 && ResolvedAbsent is { Length: > 0 } absent)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@absent</MudText>
+                                    }
+                                }
+                                else if (entries.Count > 0)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@EntryCount(entries.Count)</MudText>
+                                }
+                                else if (!row.HasChildren)
+                                {
+                                    <SchemaValue Json="@resolved" />
+                                }
+                            </td>
+                        }
+                        @if (ComparedColumn)
+                        {
+                            <td>@ComparedAt(input, row.Path, row, row.HasChildren)</td>
+                        }
+                        @if (RowActions is not null)
+                        {
+                            @* On the input's own row only: a value is set for the input whole, and its members are read
+                               below it, not edited one by one. *@
+                            <td>
+                                @if (row.Depth == 0)
+                                {
+                                    @RowActions(input)
+                                }
+                                else if (MemberActions is not null && IsCollection(input, row))
+                                {
+                                    @MemberActions(new MemberRow(input, row.Path))
+                                }
+                            </td>
+                        }
+                    </tr>
+
+                    @if (listed is { } items && IsOpen(input.Name, shown))
+                    {
+                        @for (var index = 0; index < items.Count; index++)
+                        {
+                            var at = index;
+                            var itemPath = ItemPath(row, at);
+                            var plain = IsPlain(items[at]);
+                            var itemOpen = !plain && IsItemOpen(input.Name, itemPath);
+
+                            <tr @key="@($"{input.Name}:{itemPath}")">
+                                <td>
+                                    <div class="d-flex align-start" style="@($"{TreeIndent.Of(row.Depth + 1)}; gap:.25rem")">
+                                        @if (plain)
+                                        {
+                                            <span style="display:inline-block; width:1.25rem; flex:none"></span>
+                                        }
+                                        else
+                                        {
+                                            <MudIconButton Icon="@(itemOpen ? LembosIcons.Ui.Expanded : LembosIcons.Ui.Collapsed)"
+                                                           Size="Size.Small" Class="pa-0" Style="margin-top:-2px; flex:none"
+                                                           aria-label="@($"{(itemOpen ? "Hide" : "Show")} item {at + 1} of {row.Name}")"
+                                                           aria-expanded="@(itemOpen ? "true" : "false")"
+                                                           OnClick="@ToggleItem(input.Name, itemPath)" />
+                                        }
+                                        <code class="mud-text-secondary">@(plain ? $"#{at + 1}" : ItemLabel(items[at], at, MembersOf(tree, row)))</code>
+                                    </div>
+                                </td>
+                                <td></td>
+                                @if (Supplied is not null)
+                                {
+                                    <td>
+                                        @{ var suppliedItem = SchemaText.ValueAt(Supplied, input.Name, itemPath); }
+                                        @{ var resolvedItem = ResolvedInValue && Resolved is not null ? SchemaText.ValueAt(Resolved, input.Name, itemPath) : null; }
+                                        @if (plain && resolvedItem is not null)
+                                        {
+                                            @Known(resolvedItem, null, SourceOf(input, itemPath, null))
+                                        }
+                                        else if (plain && suppliedItem is not null)
+                                        {
+                                            <SchemaValue Json="@suppliedItem" />
+                                        }
+                                    </td>
+                                }
+                                @if (ResolvedColumn)
+                                {
+                                    <td>
+                                        @if (plain && SchemaText.ValueAt(Resolved, input.Name, itemPath) is { } resolvedItem)
+                                        {
+                                            <SchemaValue Json="@resolvedItem" />
+                                        }
+                                    </td>
+                                }
+                                @if (ComparedColumn)
+                                {
+                                    <td>@ComparedAt(input, itemPath, null, !plain)</td>
+                                }
+                                @if (RowActions is not null)
+                                {
+                                    <td></td>
+                                }
+                            </tr>
+
+                            @foreach (var member in itemOpen ? MembersOf(tree, row) : [])
+                            {
+                                var memberPath = itemPath + member.Path[ItemPrefix(row).Length..];
+                                var memberSupplied = Supplied is null ? null : SchemaText.ValueAt(Supplied, input.Name, memberPath);
+                                var memberResolved = Resolved is null ? null : SchemaText.ValueAt(Resolved, input.Name, memberPath);
+
+                                <tr @key="@($"{input.Name}:{memberPath}")">
+                                    <td>
+                                        <div style="@TreeIndent.Of(member.Depth + 1, 1.5)">
+                                            <code class="mud-text-secondary">@member.Name</code>
+                                        </div>
+                                    </td>
+                                    <td><SchemaType Text="@member.Type" Brief="true" /></td>
+                                    @if (Supplied is not null)
+                                    {
+                                        <td>
+                                            @if (!member.HasChildren && ResolvedInValue && memberResolved is not null)
+                                            {
+                                                @Known(memberResolved, null, SourceOf(input, memberPath, null))
+                                            }
+                                            else if (!member.HasChildren && memberSupplied is not null)
+                                            {
+                                                <SchemaValue Json="@memberSupplied" />
+                                            }
+                                        </td>
+                                    }
+                                    @if (ResolvedColumn)
+                                    {
+                                        <td>@if (memberResolved is not null && !member.HasChildren) { <SchemaValue Json="@memberResolved" /> }</td>
+                                    }
+                                    @if (ComparedColumn)
+                                    {
+                                        <td>@ComparedAt(input, memberPath, member, member.HasChildren)</td>
+                                    }
+                                    @if (RowActions is not null)
+                                    {
+                                        <td></td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    }
+
+                    @foreach (var (key, value) in IsOpen(input.Name, shown) ? entries : [])
+                    {
+                        var entryPath = $"{(row.Path.Length == 0 ? "" : row.Path + ".")}{key}";
+                        var fields = FieldsOf(input, row, value);
+
+                        <tr @key="@($"{input.Name}:{row.Path}:entry:{key}")">
+                            <td>
+                                <div style="@TreeIndent.Of(row.Depth + 1, 1.5)">
+                                    <code class="contract-code mud-text-secondary">@key</code>
+                                </div>
+                            </td>
+                            <td>
+                                <MudText Typo="Typo.body2">
+                                    @(row.Depth == 0 && SchemaText.IsMap(input.TypeSchema) ? SchemaText.MapValueType(input.TypeSchema) : string.Empty)
+                                </MudText>
+                            </td>
+                            @if (Full)
+                            {
+                                @* The blueprint's answer, under Value; its owner, provider and default are the map's. *@
+                                <td></td>
+                                <td></td>
+                                <td>
+                                    @if (fields.Count > 0)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@FieldCount(fields.Count)</MudText>
+                                    }
+                                    else
+                                    {
+                                        <SchemaValue Json="@value" />
+                                    }
+                                </td>
+                                <td></td>
+                            }
+                            else if (fields.Count > 0)
+                            {
+                                @* An entry that is an object is its fields, each read on its own row below. *@
+                                @if (!ResolvedInValue && Supplied is not null)
+                                {
+                                    <td></td>
+                                }
+                                <td><MudText Typo="Typo.caption" Class="mud-text-secondary">@FieldCount(fields.Count)</MudText></td>
+                            }
+                            else if (ResolvedInValue)
+                            {
+                                <td>@Known(value, null, SourceOf(input, entryPath, null))</td>
+                            }
+                            else
+                            {
+                                @if (Supplied is not null)
+                                {
+                                    <td></td>
+                                }
+                                <td><SchemaValue Json="@value" /></td>
+                            }
+                            @if (ComparedColumn)
+                            {
+                                <td>@ComparedAt(input, entryPath, null, fields.Count > 0)</td>
+                            }
+                            @if (RowActions is not null)
+                            {
+                                <td></td>
+                            }
+                        </tr>
+
+                        @foreach (var (field, fieldValue) in fields)
+                        {
+                            var fieldSource = entriesKnown ? SourceOf(input, $"{entryPath}.{field}", null) : Unknown(SourceOf(input, $"{entryPath}.{field}", null));
+
+                            <tr @key="@($"{input.Name}:{row.Path}:entry:{key}:{field}")">
+                                <td>
+                                    <div style="@TreeIndent.Of(row.Depth + 2, 1.5)">
+                                        <code class="contract-code mud-text-secondary">@field</code>
+                                    </div>
+                                </td>
+                                <td><MudText Typo="Typo.body2">@FieldType(input, field)</MudText></td>
+                                @if (Full)
+                                {
+                                    <td></td>
+                                    <td></td>
+                                    <td><SchemaValue Json="@fieldValue" /></td>
+                                    <td></td>
+                                }
+                                else if (ResolvedInValue)
+                                {
+                                    @* Read from a dependency, a template or a secret: where it comes from is what it is
+                                       until it is placed, not the expression written as a string. *@
+                                    <td>@(IsExpression(fieldSource) ? Known(null, null, fieldSource) : Known(fieldValue, null, fieldSource))</td>
+                                }
+                                else
+                                {
+                                    @if (Supplied is not null)
+                                    {
+                                        <td></td>
+                                    }
+                                    <td><SchemaValue Json="@fieldValue" /></td>
+                                }
+                                @if (ComparedColumn)
+                                {
+                                    <td>@ComparedAt(input, $"{entryPath}.{field}", null, false)</td>
+                                }
+                                @if (RowActions is not null)
+                                {
+                                    <td></td>
+                                }
+                            </tr>
+                        }
+                    }
+                }
+            }
+        </tbody>
+    </MudSimpleTable>
+    </div>
+}
+
+@code {
+    /// <summary>Whether what is supplied at a place is written as one expression rather than as members.</summary>
+    private static bool WrittenWhole(string? supplied) => Answer.Parse(supplied) is System.Text.Json.Nodes.JsonValue;
+
+    /// <summary>
+    /// Whether an input is answered as a whole by an expression. It is written as one expression, or it resolved to a
+    /// secret.
+    /// </summary>
+    private bool AnsweredWhole(IInputDefinitionFields input) =>
+        WrittenWhole(Supplied is null ? null : SchemaText.ValueAt(Supplied, input.Name, string.Empty))
+        || ResolvedInValue && SecretAt(Resolved is null ? null : SchemaText.ValueAt(Resolved, input.Name, string.Empty)) is not null;
+
+    /// <summary>
+    /// The secret that a place resolved to, as one line. Null where it resolved to anything else (ADR014).
+    /// </summary>
+    private static string? SecretAt(string? resolved) =>
+        Answer.Parse(resolved) is System.Text.Json.Nodes.JsonObject { Count: 1 } whole
+        && whole["secretRef"] is System.Text.Json.Nodes.JsonObject reference
+        && reference["vault"]?.GetValue<string>() is { } vault
+        && reference["key"]?.GetValue<string>() is { } key
+            ? ContractPresentation.DescribeSecret(vault, key, reference["version"]?.GetValue<string>())
+            : null;
+
+    /// <summary>The entries of a map that the blueprint answers with a value. Empty for any other answer.</summary>
+    private static IReadOnlyList<(string Key, string Json)> AnsweredEntries(ContractRow row) =>
+        row.Answer is { Shape: ContractTree.Literal } literal ? SchemaText.Entries(literal.Text) : [];
+
+    /// <summary>The word "default" after an answer that a provider may change, as ContractValue shows it.</summary>
+    private static RenderFragment IfDefault(ContractRow row) =>
+        @<text>
+            @if (row.IsDefault)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">default</MudText>
+            }
+        </text>;
+
+    private static RenderFragment Known(string? json, string? text, ValueSource? source) =>
+        @<SourcedValue Json="@json" Text="@text" Source="@source" />;
+
+    /// <summary>
+    /// A place's value in <see cref="Compared"/>, for an input in <see cref="Changes"/> only. A list is shown by its
+    /// count of items and a map by its count of entries, as the Value column counts them, with the whole value on
+    /// hover. An object with declared members shows nothing, because its members are shown below. Where the place has
+    /// no value, this shows the default that would apply. Else it shows that the input is not given, but only where the
+    /// Value column has something.
+    /// </summary>
+    private RenderFragment ComparedAt(IInputDefinitionFields input, string path, ContractRow? row, bool hasMembers)
+    {
+        if (Changes?.ContainsKey(input.Name) != true)
+            return @<text></text>;
+
+        var now = SchemaText.ValueAt(Compared, input.Name, path);
+
+        if (now is null)
+        {
+            return row?.Default is { } fallback
+                ? @<text><SchemaValue Json="@fallback" Secondary="true" /><MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">default</MudText></text>
+                : ShownAt(input, path) is not null && NotGiven is { } absent
+                    ? @<MudText Typo="Typo.caption" Class="mud-text-secondary">@absent</MudText>
+                    : @<text></text>;
+        }
+
+        if (SecretAt(now) is { } pointer)
+            return @<MudText Typo="Typo.caption" Class="mud-text-secondary">@pointer</MudText>;
+
+        var counted = Answer.Parse(now) switch
+        {
+            System.Text.Json.Nodes.JsonArray items => ItemCount(items.Count),
+            System.Text.Json.Nodes.JsonObject when hasMembers => null,
+            System.Text.Json.Nodes.JsonObject entries => EntryCount(entries.Count),
+            _ => null
+        };
+
+        if (counted is not null)
+        {
+            return @<MudTooltip Placement="Placement.Top">
+                       <ChildContent><MudText Typo="Typo.caption" Class="mud-text-secondary">@counted</MudText></ChildContent>
+                       <TooltipContent>
+                           <div style="max-width:28rem; white-space:pre-wrap; text-align:left; font-family:'Roboto Mono', monospace; font-size:.75rem">@Pretty(now)</div>
+                       </TooltipContent>
+                   </MudTooltip>;
+        }
+
+        return hasMembers ? @<text></text> : @<SchemaValue Json="@now" />;
+    }
+
+    /// <summary>
+    /// A blueprint's default as the value column shows it. A list or a map is shown by its count, with the whole value
+    /// on hover. Written out in full, a list of objects would run past its cell as a line of JSON. Anything else is
+    /// shown as itself.
+    /// </summary>
+    private static RenderFragment CollectionDefault(string json, bool hasMembers) =>
+        CollectionCount(json, hasMembers) is { } count
+            ? @<MudTooltip Placement="Placement.Top">
+                  <ChildContent><MudText Typo="Typo.caption" Class="mud-text-secondary">@count</MudText></ChildContent>
+                  <TooltipContent>
+                      <div style="max-width:28rem; white-space:pre-wrap; text-align:left; font-family:'Roboto Mono', monospace; font-size:.75rem">@Pretty(json)</div>
+                  </TooltipContent>
+              </MudTooltip>
+            : @<SchemaValue Json="@json" Secondary="true" />;
+}

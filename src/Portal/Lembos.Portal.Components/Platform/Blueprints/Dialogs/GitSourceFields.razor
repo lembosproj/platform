@@ -1,0 +1,20 @@
+@inherits SourceFieldsBase<GitSourceDraft>
+
+@* A git repository, at a branch, a tag or a commit. *@
+
+<MudTextField T="string" @bind-Value="Draft.Url" @bind-Value:after="OnChanged" Label="Repository"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="true" Immediate="true" Disabled="@Disabled"
+              Placeholder="https://github.com/acme/blueprints" Error="@Refused("Url")" ErrorText="@Refusal("Url")"
+              HelperText="The repository URL. SSH form is accepted." />
+<MudTextField T="string" @bind-Value="Draft.Ref" @bind-Value:after="OnChanged" Label="Ref"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="true" Immediate="true" Disabled="@Disabled"
+              Placeholder="main" Error="@Refused("Ref")" ErrorText="@Refusal("Ref")"
+              HelperText="A branch, a tag, or a commit SHA." />
+<MudTextField T="string" @bind-Value="Draft.Path" @bind-Value:after="OnChanged" Label="Path"
+              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" Disabled="@Disabled"
+              Placeholder="charts/postgres" Error="@Refused("Path")" ErrorText="@Refusal("Path")"
+              HelperText="The directory inside the repository. Optional." />
+<MudTextField T="string" @bind-Value="Draft.Digest" @bind-Value:after="OnChanged" Label="Digest"
+              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" Disabled="@Disabled"
+              Placeholder="sha256:…" Error="@Refused("Digest")" ErrorText="@Refusal("Digest")"
+              HelperText="@DigestHelp" />

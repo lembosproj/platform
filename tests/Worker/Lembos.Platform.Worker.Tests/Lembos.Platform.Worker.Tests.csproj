@@ -1,0 +1,33 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <!-- The checksum files the tested Terraform and Helm releases published; see TestedToolchains. -->
+  <ItemGroup>
+    <None Update="Tools/Execution/Toolchain/Published/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Worker\Lembos.Platform.Worker\Lembos.Platform.Worker.csproj" />
+    <!--
+    Referenced for its *configuration*, not to be started. The GitHub App credentials are set out of band
+    with `aspire secret set`, which puts them in the app host's user secrets — so reading them means
+    building the app host's configuration, and nothing more. No resource is ever started here.
+
+    Aliased because both this and the worker have top-level statements, so each contributes a global
+    `Program` and the two collide.
+    -->
+    <ProjectReference Include="..\..\..\src\AppHost\Lembos.AppHost\Lembos.AppHost.csproj"
+                      IsAspireProjectResource="false" Aliases="apphost" />
+  </ItemGroup>
+
+</Project>

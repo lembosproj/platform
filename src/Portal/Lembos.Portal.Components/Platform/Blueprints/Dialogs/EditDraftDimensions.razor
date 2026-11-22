@@ -1,0 +1,333 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    The slot dimensions an environment blueprint draft requires of every slot (ADR014), edited where they are read:
+    one row at a time opened in place, and "Add dimension" opening a blank row at the end.
+
+    A slot's dimensions are named per environment version. Requiring one here holds every environment built from
+    the version to name it in each slot, so the version's slot level, the targets it generates and everything that
+    runs on it may read it as environment.slot.dimensions.<name>. Carried into the next draft.
+
+    A dimension is its name, so an open row rewords it and never renames it: a renamed key is another dimension,
+    and what reads the old one is refused until it reads the new. Each row saves with one command and the table is
+    re-read after it, as the inputs and outputs sheets do.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            Publishing an environment version refuses a slot that does not carry each of these.
+        </MudText>
+
+        @if (_refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => _refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @if (!_loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            <ContractEditor>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th style="min-width:10rem">Dimension</th>
+                            <th style="min-width:20rem">Description</th>
+                            <th style="width:5rem"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var dimension in _dimensions)
+                        {
+                            if (Single && !(_editing is { IsNew: false } current && current.Name == dimension.Name))
+                            {
+                                continue;
+                            }
+
+                            @if (_editing is { IsNew: false } open && open.Name == dimension.Name)
+                            {
+                                <tr @key="@($"editing:{dimension.Name}")" class="contract-editing">
+                                    <td><code class="contract-code">@dimension.Name</code></td>
+                                    <td>@DescriptionField(open)</td>
+                                    <td>@if (!Single) { @RowActions(open) }</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                <tr @key="@dimension.Name">
+                                    <td><code class="contract-code">@dimension.Name</code></td>
+                                    <td><MudText Typo="Typo.body2">@(dimension.Description ?? "—")</MudText></td>
+                                    <td>
+                                        <div class="d-flex justify-end">
+                                            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small"
+                                                           Disabled="@(_busy || _editing is not null)"
+                                                           aria-label="@($"Edit {dimension.Name}")"
+                                                           OnClick="@(() => Open(dimension))" />
+                                            <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small"
+                                                           Disabled="@(_busy || _editing is not null)"
+                                                           aria-label="@($"Stop requiring {dimension.Name}")"
+                                                           OnClick="@(() => Remove(dimension.Name))" />
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+
+                        @if (_editing is { IsNew: true } adding)
+                        {
+                            <tr @key="@("adding")" class="contract-editing">
+                                <td>
+                                    <MudTextField @bind-Value="adding.Name" Variant="Variant.Text" Margin="Margin.Dense"
+                                                  Immediate="true" AutoFocus="true" Placeholder="region"
+                                                  Class="contract-code-field" aria-label="Dimension" />
+                                </td>
+                                <td>@DescriptionField(adding)</td>
+                                <td>@if (!Single) { @RowActions(adding) }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+
+                @if (_dimensions.Count == 0 && _editing is null && !Single)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                        None. Nothing built on this version reads a slot's dimensions by name.
+                    </MudText>
+                }
+
+                @if (!Single)
+                {
+                    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                               Class="mt-2" Disabled="@(_busy || _editing is not null)" OnClick="@Add">
+                        Add dimension
+                    </MudButton>
+                }
+            </ContractEditor>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @if (Single)
+        {
+            @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+            <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+            @if (!Adding)
+            {
+                <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@_busy"
+                           OnClick="@(() => ConfirmRemoveRow($"Stop requiring {Row}?", "An environment version built on this one no longer has to name it in each slot, and what reads it is refused at publish."))">Remove</MudButton>
+            }
+            <MudButton StartIcon="@(Adding ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                       Disabled="@(_busy || _editing is null || string.IsNullOrWhiteSpace(_editing.Name))" OnClick="@Save">
+                @(Adding ? "Add" : "Save")
+            </MudButton>
+        }
+        else
+        {
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled" OnClick="@Done"
+                   Disabled="@(_busy || _editing is not null)">
+            Done
+        </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    private IReadOnlyList<IDimensionDefinitionFields> _dimensions = [];
+
+    /// <summary>
+    /// The one row that is open for editing, or null. Only one row is open at a time, so a save is always about one
+    /// dimension.
+    /// </summary>
+    private DimensionDraft? _editing;
+
+    private bool _loaded;
+    private bool _busy;
+    private bool _changed;
+    private string? _refusal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+
+        if (Adding)
+            Add();
+        else if (Row is not null && _dimensions.FirstOrDefault(dimension => dimension.Name == Row) is { } row)
+            Open(row);
+    }
+
+    private async Task<MutationOutcome> RemoveRowCommand() => MutationOutcome.From(
+        await Orchestrator.RemoveBlueprintDraftDimension.ExecuteAsync(
+            new RemoveBlueprintDraftDimensionInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = Row!,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+
+    // ── One row, in a sheet of its own (ADR017) ──
+    //
+    // Opened from the row on the version page — or "Add" on its card — the sheet holds just that row's editor, saves or
+    // removes it with one command, and closes once the server has taken it. Removing asks first.
+
+    /// <summary>The row the sheet is opened for. It is null for a new row, with <see cref="Adding"/> set.</summary>
+    [Parameter] public string? Row { get; set; }
+
+    [Parameter] public bool Adding { get; set; }
+
+    [Inject] private IDialogService Dialogs { get; set; } = null!;
+
+    private bool Single => Row is not null || Adding;
+
+    private async Task ConfirmRemoveRow(string title, string message)
+    {
+        var confirm = await Dialogs.ShowAsync<ConfirmDialog>(title, new DialogParameters<ConfirmDialog>
+        {
+            { sheet => sheet.Message, message },
+            { sheet => sheet.ConfirmLabel, "Remove" },
+            { sheet => sheet.ConfirmColor, Color.Error },
+            { sheet => sheet.OnConfirm, RemoveRowCommand }
+        });
+
+        if (await confirm.Result is { Canceled: false })
+            Dialog.Close(DialogResult.Ok(true));
+    }
+
+
+    private void Open(IDimensionDefinitionFields dimension)
+    {
+        _refusal = null;
+        _editing = new DimensionDraft { Name = dimension.Name, Description = dimension.Description };
+    }
+
+    private void Add()
+    {
+        _refusal = null;
+        _editing = new DimensionDraft { IsNew = true };
+    }
+
+    private void Cancel() => _editing = null;
+
+    private async Task Reload()
+    {
+        var result = await Orchestrator.GetBlueprintVersionContract.ExecuteAsync(VersionId);
+
+        if (result.IsErrorResult())
+        {
+            _refusal = result.Errors[0].Message;
+            return;
+        }
+
+        var version = result.Data?.BlueprintByVersion?.Versions.FirstOrDefault(candidate => candidate.Id == VersionId);
+
+        _dimensions = [.. (version as IEnvironmentBlueprintVersionContract)?.Dimensions ?? []];
+        _loaded = true;
+    }
+
+    private Task Save()
+    {
+        if (_editing is not { } draft)
+            return Task.CompletedTask;
+
+        return Act(async () => MutationOutcome.From(await Orchestrator.SetBlueprintDraftDimension.ExecuteAsync(
+            new SetBlueprintDraftDimensionInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = draft.Name.Trim(),
+                Description = string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description.Trim(),
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            })), closesEditor: true);
+    }
+
+    private Task Remove(string name) => Act(async () => MutationOutcome.From(
+        await Orchestrator.RemoveBlueprintDraftDimension.ExecuteAsync(
+            new RemoveBlueprintDraftDimensionInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = name,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            })));
+
+    /// <summary>Sends one command, then shows the table as the server now holds it.</summary>
+    private async Task Act(Func<Task<MutationOutcome>> command, bool closesEditor = false)
+    {
+        _busy = true;
+        _refusal = null;
+
+        try
+        {
+            var outcome = await command();
+
+            if (!outcome.Succeeded)
+            {
+                _refusal = outcome.Message;
+                return;
+            }
+
+            if (Single)
+            {
+                Dialog.Close(DialogResult.Ok(true));
+                return;
+            }
+
+            if (closesEditor)
+                _editing = null;
+
+            // Open still, so the next command must not expect the version this one moved past.
+            Edited.Saved(BlueprintId);
+
+            _changed = true;
+            await Reload();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Done()
+    {
+        if (_changed)
+            Dialog.Close(DialogResult.Ok(true));
+        else
+            Dialog.Cancel();
+    }
+
+    private RenderFragment DescriptionField(DimensionDraft draft) =>
+        @<MudTextField @bind-Value="draft.Description" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                       Placeholder="The AWS region the slot's landing zone is built in." aria-label="Description" />;
+
+    private RenderFragment RowActions(DimensionDraft draft) =>
+        @<div class="d-flex justify-end">
+            <MudIconButton Icon="@LembosIcons.Ui.Check" Size="Size.Small" Color="Color.Primary"
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(draft.Name))"
+                           aria-label="@(draft.IsNew ? "Add this dimension" : "Save this dimension")" OnClick="@Save" />
+            <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" Disabled="@_busy"
+                           aria-label="Discard these changes" OnClick="@Cancel" />
+        </div>;
+
+    /// <summary>A dimension as an open row holds it.</summary>
+    private sealed class DimensionDraft
+    {
+        public bool IsNew { get; init; }
+
+        public string Name { get; set; } = string.Empty;
+
+        public string? Description { get; set; }
+    }
+}

@@ -1,0 +1,7 @@
+query GetAuditEntriesPastRetention($take: Int!) {
+  auditEntriesPastRetention(take: $take)
+}
+
+mutation RemoveAuditEntriesPastRetention($input: RemoveAuditEntriesPastRetentionInput!) {
+  removeAuditEntriesPastRetention(input: $input)
+}

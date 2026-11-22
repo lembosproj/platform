@@ -1,0 +1,51 @@
+@*
+    The frame a rendered document sits in: an outlined panel with a bar naming what it is.
+
+    Shared rather than written twice. The API specification tab renders an OpenAPI contract through the
+    explorer and every other contract type as source, and before this the two arrived in visibly different
+    containers — one framed and labelled, one bare. They are the same thing to a reader, so looking like
+    two different things was the frame making a distinction the content does not.
+
+    Styled from the shared stylesheet rather than from a scoped file beside this one, because the frame is a
+    MudPaper. Blazor stamps its scope attribute onto elements written here and not onto components, so a
+    scoped rule for the frame itself matches nothing — which is not an error anywhere, it is simply a panel
+    that quietly does not have the border, the clipping or the height it was written to have.
+*@
+
+<MudPaper Outlined="true" Elevation="0"
+          Class="@(Fill ? "document-frame document-frame-fill" : "document-frame")">
+    <div class="document-frame-bar">
+        @if (!string.IsNullOrWhiteSpace(Label))
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@Label</MudChip>
+        }
+        <MudSpacer />
+        @Actions
+    </div>
+
+    @ChildContent
+</MudPaper>
+
+@code {
+    /// <summary>What the document is: a content type or a file name. Shown in the bar.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Controls that act on the document, at the right of the bar.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// Takes the height its parent gives it, not the height of what it holds.
+    /// </summary>
+    /// <remarks>
+    /// For a page that is one document. The frame reaches the bottom of the screen, and the document scrolls inside
+    /// it. The frame only passes the height on. Filling it is the renderer's job, so each renderer has a matching fill
+    /// of its own.
+    /// <para>
+    /// It needs a parent with a height to take. On a page that does not use a filling column, this does nothing, and
+    /// the frame is as tall as its content.
+    /// </para>
+    /// </remarks>
+    [Parameter] public bool Fill { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

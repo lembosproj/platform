@@ -1,0 +1,96 @@
+@inherits EnvironmentDraftSheet
+
+@*
+    The order a release reaches a draft's slots in, set for all of them at once — an order across the slots, not a
+    property of one: each slot names the slots it depends on, and the slots depending on none go first, together. Each
+    row says where its slot lands, read by the rule every path uses, so the sheet shows what a release will do rather
+    than what the author meant.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                A release reaches the slots that depend on nothing first, together, and each other slot once every
+                slot it depends on is deployed.
+            </MudText>
+
+            @if (_dependsOn.Count > 1)
+            {
+                <MudRadioGroup T="string" Value="@Shape" ValueChanged="@ShapeChanged" Class="order-shapes">
+                    <MudRadio T="string" Value="@Together" Size="Size.Small" Color="Color.Primary">All together</MudRadio>
+                    <MudRadio T="string" Value="@InTurn" Size="Size.Small" Color="Color.Primary">One after another</MudRadio>
+                    @if (Shape == Picked)
+                    {
+                        <MudRadio T="string" Value="@Picked" Size="Size.Small" Color="Color.Primary">As picked below</MudRadio>
+                    }
+                </MudRadioGroup>
+            }
+
+            @if (Cycle is { } cycle)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="my-2">
+                    Slot '@cycle' depends on itself through the slots it depends on.
+                </MudAlert>
+            }
+
+            <div class="order-rows" role="list">
+                @foreach (var slot in Version.Slots)
+                {
+                    var name = slot.Name;
+                    <div class="order-row" role="listitem" @key="name">
+                        <code class="contract-code">@name</code>
+                        @if (_dependsOn.Count > 1)
+                        {
+                            <MudSelect T="string" MultiSelection="true" SelectedValues="@SelectedFor(name)"
+                                       SelectedValuesChanged="@DependsOnChanged(name)" Placeholder="Nothing"
+                                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                                       aria-label="@($"Slots {name} depends on")">
+                                @foreach (var other in Version.Slots)
+                                {
+                                    var candidate = other.Name;
+                                    if (candidate != name)
+                                    {
+                                        <MudSelectItem T="string" Value="@candidate" Disabled="@WouldCycle(name, candidate)">
+                                            @candidate
+                                        </MudSelectItem>
+                                    }
+                                }
+                            </MudSelect>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Placement(name)</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">The only slot: every release reaches it at once.</MudText>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Done" Disabled="@Busy">Cancel</MudButton>
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || !Loaded || _dependsOn.Count < 2 || Cycle is not null)" OnClick="@SaveOrder">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>

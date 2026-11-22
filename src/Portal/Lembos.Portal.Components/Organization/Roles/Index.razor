@@ -1,0 +1,156 @@
+@page "/organization/roles"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListRoles_Roles_Items>
+
+@using Forms = Lembos.Portal.Components.Organization.Roles.Dialogs
+
+@* Organization slice. A role is a named permission set, editable at runtime — so the count of what it
+   grants is a column rather than something behind the name. Two roles called "Reviewer" and "Auditor" tell
+   the reader nothing about which is broader; "4 permissions" against "19" does. *@
+
+<PageTitle>Roles · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.OrganizationRolesManage">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New role
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* The distinction that decides whether a role can be edited at all. *@
+        <FilterMenu Label="Origin" Value="@Facet(BuiltInFacet)" ValueChanged="@(value => SetFacet(BuiltInFacet, value))"
+                    Options="@([("true", "Built-in"), ("false", "Custom")])" />
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="role" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Role">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Permissions</MudTh>
+                        <MudTh>Origin</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="role">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(role.Id)">@role.Name</a>
+                            @if (!string.IsNullOrWhiteSpace(role.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @role.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Permissions">@role.PermissionCount</MudTd>
+                        <MudTd DataLabel="Origin">
+                            @if (role.IsBuiltIn)
+                            {
+                                @* Said plainly, because it is the fact that decides whether any of the
+                                   actions on the detail page will be offered. *@
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                         Icon="@LembosIcons.BuiltInRole">
+                                    Built-in
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Custom</MudText>
+                            }
+                            @if (role.MachineOnly)
+                            {
+                                @* Beside the origin, because it is the other fact that decides who the role
+                                   can be given to — and a custom role becomes one by what it grants. *@
+                                <MudTooltip Text="Grants a permission only a service account may hold. It cannot be given to a person.">
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                             Icon="@LembosIcons.ServiceAccount">
+                                        Machines only
+                                    </MudChip>
+                                </MudTooltip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@role.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+    private const string BuiltInFacet = "origin";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Roles;
+
+    protected override IReadOnlyList<string> Facets => [StatusFacet, BuiltInFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every role."
+            : "Roles are named permission sets. The built-in ones are seeded; the rest are yours.";
+
+    /// <summary>
+    /// The origin facet as the query wants it.
+    /// </summary>
+    /// <remarks>
+    /// Null for anything that does not parse, rather than a default to one of the two values. The value arrives from
+    /// the address bar. A hand-edited value should show every role rather than silently filter to whichever half the
+    /// parser happened to pick.
+    /// </remarks>
+    private bool? BuiltInFilter => bool.TryParse(Facet(BuiltInFacet), out var value) ? value : null;
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.OrganizationRolesManage, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateRole>(
+            "New role",
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListRoles_Roles_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListRoles.ExecuteAsync(
+            Search, Facet(StatusFacet), BuiltInFilter, Skip, PageSize, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListRoles_Roles_Items>(
+                result.Data?.Roles?.TotalCount ?? 0,
+                result.Data?.Roles?.Items ?? []));
+    }
+}

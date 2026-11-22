@@ -1,0 +1,182 @@
+@inherits LembosComponentBase
+
+@*
+    One workflow at an instance, whole (ADR012): what it is and who started it, how it stands, its graph, and the group
+    picked in the graph with its steps in the order they run. The same view for every type — a provision, a preview, a release, a
+    teardown, a drain — because the server says what each is and the view only draws it.
+
+    It reads the workflow itself, by the address it is given, and again whenever the page hears that something of the
+    subject moved. The attempt shown is the address's too: an earlier attempt is history, with its own steps and logs,
+    and nothing on it can be acted on.
+*@
+
+<RequestState Busy="@(_workflow is null && _error is null && !_notFound)" Error="@_error" OnRetry="@ReloadAsync"
+              IsEmpty="@_notFound"
+              EmptyTitle="@NotFoundTitle"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="@NotFoundDescription">
+    <BusyContent>
+        <WorkflowDetailsSkeleton />
+    </BusyContent>
+    <ChildContent>
+        @if (_workflow is { } workflow)
+        {
+            var latest = workflow.Attempts.Count == 0 || workflow.Attempt == workflow.Attempts.Max(attempt => attempt.Sequence);
+
+            <div class="wf-details">
+                <VersionHead Tag="@workflow.Title">
+                    <Chips>
+                        @{
+                            var standing = WorkflowPresentation.Standing(
+                                workflow.Type,
+                                AttemptStatusOf(workflow) ?? AttemptStatus.Running,
+                                latest ? workflow.WaitingOn?.Type : null,
+                                latest ? workflow.Answer : null,
+                                latest && workflow.Abandoned is not null);
+                        }
+                        <span class="@($"wf-standing wf-tone-{standing.Tone}")">
+                            <MudIcon Icon="@standing.Icon" Size="Size.Small" />
+                            @standing.Text
+                        </span>
+                        @if (workflow.Changes is IChangeCountsFields changes)
+                        {
+                            <ChangeCountsLine Counts="@changes" />
+                        }
+                    </Chips>
+                    <Actions>
+                        @if (workflow.CanRetry && latest)
+                        {
+                            <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_acting"
+                                           StartIcon="@LembosIcons.Ui.Replayed" OnClick="@RetryAsync">
+                                    Retry
+                                </MudButton>
+                            </PermissionView>
+                        }
+                        @if (workflow.CanAbandon && latest)
+                        {
+                            <PermissionView Permission="@PermissionNames.DeliveryReleasesWrite">
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Disabled="@_acting"
+                                           OnClick="@(() => OpenDialogByKey(AbandonDialog, workflow.Id.ToString()))">
+                                    Abandon
+                                </MudButton>
+                            </PermissionView>
+                        }
+                        @* The attempt shown, as one chip beside the close button; it opens every attempt, newest first, as links: an
+                           earlier one shows its own steps and logs. A row of attempts pushed the graph down for a choice made once. *@
+                        @if (workflow.Attempts.Count > 1)
+                        {
+                            <div class="wf-attempt-menu">
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
+                                           EndIcon="@LembosIcons.Ui.Dropdown" OnClick="@ToggleAttempts"
+                                           UserAttributes="@(new Dictionary<string, object?> { ["aria-haspopup"] = "true", ["aria-expanded"] = _attemptsOpen ? "true" : "false" })">
+                                    Attempt @workflow.Attempt of @workflow.Attempts.Count
+                                </MudButton>
+                                @if (_attemptsOpen)
+                                {
+                                    <div class="wf-attempt-backdrop" aria-hidden="true" @onclick="@ToggleAttempts"></div>
+                                    <nav class="wf-attempt-list" aria-label="Attempts">
+                                        @foreach (var attempt in workflow.Attempts.OrderByDescending(attempt => attempt.Sequence))
+                                        {
+                                            var shown = attempt.Sequence == workflow.Attempt;
+
+                                            <a class="@($"wf-attempt-item{(shown ? " wf-attempt-item-shown" : null)}")" href="@AttemptHref(attempt.Sequence, workflow)"
+                                               aria-current="@(shown ? "true" : null)" @onclick="@CloseAttempts" @key="attempt.Sequence">
+                                                <span>Attempt @attempt.Sequence</span>
+                                                <StatusChip Value="@attempt.Status" />
+                                            </a>
+                                        }
+                                    </nav>
+                                }
+                            </div>
+                        }
+                    </Actions>
+                </VersionHead>
+
+                <div class="wf-head-meta">
+                    <MudIcon Icon="@WorkflowPresentation.Icon(workflow.Type)" Size="Size.Small" />
+                    <span>@WorkflowPresentation.TypeLabel(workflow.Type)</span>
+                    <span>·</span>
+                    <span>
+                        @WorkflowPresentation.StartedVerb(workflow.Type, BuildsVersion(workflow)).ToLowerInvariant()
+                        <ActorLink Actor="@workflow.StartedBy" Fallback="the platform" />@(FromVersion(workflow) is { } from ? $" {from}" : null)
+                    </span>
+                    <span>·</span>
+                    <span title="@workflow.CreatedAt.ToLocalTime().ToString("f")">@RelativeTime.Ago(workflow.CreatedAt)</span>
+                    @if (ShownAttempt(workflow) is { } shownAttempt)
+                    {
+                        @* The attempt's own time, from when it began: attempt 3 read "running for 14m 12s" a second after it
+                           began when this counted from the workflow's creation. *@
+                        <span>·</span>
+                        <span>@(shownAttempt.EndedAt is null ? "running for" : "took") @WorkflowPresentation.Took(shownAttempt.CreatedAt, shownAttempt.EndedAt, DateTimeOffset.UtcNow)</span>
+                    }
+
+                    @if (SubjectHref(workflow) is { } subject && workflow.SubjectId != SubjectId)
+                    {
+                        <span>·</span>
+                        <MudLink Href="@subject" Typo="Typo.body2">open its @workflow.SubjectType</MudLink>
+                    }
+                </div>
+
+                @* An apply beside the preview of its version, or a preview beside the apply that published it. *@
+                @if (_comparison is { } comparison)
+                {
+                    <div class="@($"wf-compared{(comparison.Matches is false ? " wf-compared-differs" : null)}")">
+                        <MudIcon Icon="@LembosIcons.Work.Compare" Size="Size.Small" />
+                        <span>@WorkflowPresentation.Compared(workflow.Type, comparison)</span>
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="wf-compared-open"
+                                   OnClick="@(() => OpenDialogByKey(CompareDialog, workflow.Id.ToString()))">
+                            Compare
+                        </MudButton>
+                    </div>
+                }
+
+                @if (latest && workflow.Abandoned is { } abandoned)
+                {
+                    @* Why it was given up, where the reader looks first: it was only on the groups it cancelled. *@
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Abandoned by <ActorLink Actor="@abandoned.By" Fallback="somebody" />
+                        <span title="@abandoned.At.ToLocalTime().ToString("f")">@RelativeTime.Ago(abandoned.At)</span>: @abandoned.Reason
+                    </MudText>
+                }
+
+                @if (Description(workflow) is { Length: > 0 } description)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@description</MudText>
+                }
+
+
+                @if (OpenGroup is { } picked)
+                {
+                    var title = GroupTitle(workflow, picked);
+
+                    <WorkflowPicker Expanded="@_graphOpen" OnToggle="@ToggleGraph" Controls="@_graphId" Label="@($"{title}. Choose another from the graph")">
+                        @RunTranscript.Mark(ExecutionOf(workflow, picked)?.Status ?? StepStatus.Pending, starting: false)
+                        <span class="wf-picked-group">@title</span>
+                    </WorkflowPicker>
+                }
+
+                <div id="@_graphId" class="@($"wf-graph-pane{(_graphOpen || OpenGroup is null ? " wf-graph-pane-open" : null)}{(_graphOpen && OpenGroup is not null ? " wf-graph-pane-picking" : null)}")">
+                    <WorkflowGraphView Graph="@workflow.Graph" Work="@WorkOf(workflow)" Selected="@OpenGroup"
+                                       HrefFor="@(key => GroupHref(key, null))" Label="@workflow.Title" />
+                </div>
+
+                @if (OpenGroup is { } open && GroupOf(workflow, open) is { } group)
+                {
+                    <WorkflowGroupView Group="@group" Title="@GroupTitle(workflow, open)" Where="@GroupBox(workflow, open)"
+                                       Execution="@ExecutionOf(workflow, open)"
+                                       LabelsByKey="@Labels(workflow)"
+                                       OpenStep="@OpenStepOf(workflow, open)"
+                                       StepHref="@(step => GroupHref(open, step))"
+                                       IsLatestAttempt="@latest"
+                                       EnvironmentId="@(workflow.SubjectType == EntityTypes.Environments.TypeName ? workflow.SubjectId : null)"
+                                       OnChanged="@ActedAsync" />
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Pick a box in the graph to see its steps.</MudText>
+                }
+            </div>
+        }
+    </ChildContent>
+</RequestState>

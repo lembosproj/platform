@@ -1,0 +1,37 @@
+@*
+    A line for each declared target that is not in service, saying why — so an absent cluster reads as a build
+    not yet run, or as the field a level did not publish, rather than as nothing at all.
+*@
+
+@foreach (var generation in Generations.Where(candidate => candidate.State != TargetGenerationState.Generated))
+{
+    <MudAlert Severity="@(generation.State == TargetGenerationState.Unresolved ? Severity.Warning : Severity.Info)"
+              Variant="Variant.Outlined" Dense="true" Class="mt-2">
+        <MudText Typo="Typo.body2">
+            No @ExecutionTargetTypes.Label(generation.Type) @(generation.SlotName is null ? "shared by every slot" : "for this slot") yet —
+            @(generation.State switch
+            {
+                TargetGenerationState.AwaitingBuild => generation.SlotName is null
+                    ? "the foundation has not been built."
+                    : "the level that makes it has not been built here.",
+                TargetGenerationState.Pending => "every field resolves; the next build report makes it.",
+                _ => "the last build did not produce what its connection reads:"
+            })
+        </MudText>
+        @if (generation.Unresolved.Count > 0)
+        {
+            <ul class="generation-unresolved">
+                @foreach (var field in generation.Unresolved)
+                {
+                    <li><code>@field</code></li>
+                }
+            </ul>
+        }
+    </MudAlert>
+}
+
+@code {
+    /// <summary>The declared targets to account for — the foundation's, or one slot's.</summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<IGetEnvironment_Environment_TargetGenerations> Generations { get; set; } = [];
+}

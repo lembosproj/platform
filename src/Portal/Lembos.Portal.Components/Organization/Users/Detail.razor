@@ -1,0 +1,630 @@
+@page "/organization/users/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetUser_User>
+
+@* Aliased: the folder's namespace ends in Dialogs, and so does the dialog service inherited from
+   LembosPageBase — so an unqualified Dialogs.X binds to the service and fails to resolve. *@
+@using Forms = Lembos.Portal.Components.Organization.Users.Dialogs
+
+@*
+    Organization slice. A person is three questions: who they are, what they belong to, and what they may
+    do — and only the first of those is theirs. The groups they are in decide what they reach; the roles
+    they hold decide what they may do at all.
+
+    Who owns the first question depends on how this installation is configured. In directory-sourced mode
+    the name and the address are the directory's, so the actions that would change them are shown disabled
+    with the reason rather than hidden: an absent rename says the platform cannot rename anybody, which is
+    a different and wrong claim.
+*@
+
+<PageTitle>@(EntityName ?? "User") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such user"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="They may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to users
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } user)
+        {
+            <PageHeader Title="@user.Name" Description="@user.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@user.Status" Outlined="true" />
+                    @if (user.AwaitsIdentitySync)
+                    {
+                        <NotYetInEffectChip Explanation="A role or status change has not reached sign-in yet. Until it does, this person's tokens carry their access as it was." />
+                    }
+                    <EntityActionMenu Items="@ActionsFor(user)" />
+                </Actions>
+            </PageHeader>
+
+            @if (Policy.Notice is { } notice)
+            {
+                @* Once, at the top, rather than repeated on each disabled control. The menu entries carry
+                   the short reason; this is the whole rule, for a reader who wants to know why the screen
+                   behaves this way rather than what one button does. *@
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4"
+                          Icon="@LembosIcons.Ui.Info">
+                    @notice
+                </MudAlert>
+            }
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@user.Name" />
+                                    <Property Name="Email" Value="@user.Email" />
+                                    <Property Name="Status"><StatusChip Value="@user.Status" /></Property>
+                                    <Property Name="Owned by"
+                                              Value="@(Policy.CanManage ? "This platform" : "External directory")" />
+                                    <AuditProperties CreatedAt="@user.Audit?.CreatedAt"
+                                                     CreatedBy="@user.Audit?.CreatedBy"
+                                                     ModifiedAt="@user.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@user.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@user.Tags" Links="@LinksOf(user)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                        @*
+                            What they belong to and what they hold, on the page they land on.
+
+                            No relations map here, unlike a group or a domain. A person is not a position in
+                            a hierarchy — they are a member of several, and the interesting fact is the two
+                            flat lists rather than a picture of where they sit. Drawing one would need a
+                            focus node with no containment and two unrelated fans off it, which is a diagram
+                            of the data structure rather than of anything the reader was asking about.
+
+                            Both are also behind their own tabs, which is not duplication doing nothing: the
+                            tabs page and remove, and these summarise. Somebody arriving to answer "who is
+                            this and what can they do" gets it without a click; somebody arriving to change
+                            it goes to the tab.
+                        *@
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Groups" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                                <Actions>
+                                    @if (Groups.Count > 0)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small"
+                                                   Color="Color.Primary"
+                                                   EndIcon="@LembosIcons.Ui.ArrowForward"
+                                                   OnClick="@(() => OnTabChanged(TabKeys.Groups))">
+                                            All @Groups.Count
+                                        </MudButton>
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
+                                                  OnRetry="@LoadMemberships"
+                                                  IsEmpty="@(!_membershipsBusy && _membershipsError is null && Groups.Count == 0)"
+                                                  EmptyTitle="In no groups"
+                                                  EmptyIcon="@LembosIcons.Group"
+                                                  EmptyDescription="They reach nothing that is owned.">
+                                        <ChildContent>
+                                            <div class="d-flex flex-wrap" style="gap:.375rem">
+                                                @foreach (var group in Groups.Take(SummaryLimit))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small"
+                                                             Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.Group" IconColor="Color.Secondary"
+                                                             Href="@EntityTypes.Groups.HrefFor(group.Id)">
+                                                        @group.Name
+                                                    </MudChip>
+                                                }
+                                                @if (Groups.Count > SummaryLimit)
+                                                {
+                                                    <MudText Typo="Typo.caption"
+                                                             Class="mud-text-secondary align-self-center">
+                                                        and @(Groups.Count - SummaryLimit) more
+                                                    </MudText>
+                                                }
+                                            </div>
+                                        </ChildContent>
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Roles" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
+                                <Actions>
+                                    @if (Roles.Count > 0)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small"
+                                                   Color="Color.Primary"
+                                                   EndIcon="@LembosIcons.Ui.ArrowForward"
+                                                   OnClick="@(() => OnTabChanged(TabKeys.Roles))">
+                                            All @Roles.Count
+                                        </MudButton>
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
+                                                  OnRetry="@LoadMemberships"
+                                                  IsEmpty="@(!_membershipsBusy && _membershipsError is null && Roles.Count == 0)"
+                                                  EmptyTitle="Holds no roles"
+                                                  EmptyIcon="@LembosIcons.Role"
+                                                  EmptyDescription="They can sign in and do nothing.">
+                                        <ChildContent>
+                                            <div class="d-flex flex-wrap" style="gap:.375rem">
+                                                @foreach (var role in Roles.Take(SummaryLimit))
+                                                {
+                                                    <MudChip T="string" Size="Size.Small"
+                                                             Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.Role" IconColor="Color.Secondary"
+                                                             Href="@EntityTypes.Roles.HrefFor(role.Id)">
+                                                        @role.Name
+                                                    </MudChip>
+                                                }
+                                                @if (Roles.Count > SummaryLimit)
+                                                {
+                                                    <MudText Typo="Typo.caption"
+                                                             Class="mud-text-secondary align-self-center">
+                                                        and @(Roles.Count - SummaryLimit) more
+                                                    </MudText>
+                                                }
+                                            </div>
+
+                                            @* The union, summarised as a number. The chips above say which
+                                               roles; this says how much they add up to, which is the
+                                               question an administrator is actually holding. *@
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3">
+                                                @EffectiveCount effective
+                                                @(EffectiveCount == 1 ? "permission" : "permissions")
+                                                across their active roles.
+                                            </MudText>
+                                        </ChildContent>
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Groups", Groups.Count)" ToolTip="@Counts.Whole(Groups.Count)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                    <ListPanel Title="Groups" Count="@Groups.Count">
+                        <ChildContent>
+                            @*
+                                Read-only here, deliberately. Membership is written from the group's side —
+                                that is where the command lives and where the consequence is legible ("these
+                                people reach what this group owns"). Offering it from both sides would be two
+                                routes to one contract, and the weaker route is the one that shows a person a
+                                list of groups with no sense of what joining one grants.
+                            *@
+                            <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
+                                          OnRetry="@LoadMemberships"
+                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Groups.Count == 0)"
+                                          EmptyTitle="In no groups"
+                                          EmptyIcon="@LembosIcons.Group"
+                                          EmptyDescription="They reach nothing that is owned. Add them from a group's own page.">
+                                <ChildContent>
+                                    <MudTable Items="@Groups" Hover="true" Dense="true" Elevation="0"
+                                              Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Name</MudTh>
+                                            <MudTh>Status</MudTh>
+                                        </HeaderContent>
+                                        <RowTemplate Context="group">
+                                            <MudTd DataLabel="Name">
+                                                <a class="row-link" href="@EntityTypes.Groups.HrefFor(group.Id)">@group.Name</a>
+                                                @if (!string.IsNullOrWhiteSpace(group.Description))
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                        @group.Description
+                                                    </MudText>
+                                                }
+                                            </MudTd>
+                                            <MudTd DataLabel="Status"><StatusChip Value="@group.Status" /></MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Roles", Roles.Count)" ToolTip="@Counts.Whole(Roles.Count)" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
+                    <ListPanel Title="Roles" Count="@Roles.Count">
+                        <Actions>
+                            <PermissionView Permission="@PermissionNames.OrganizationUsersManage">
+                                <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
+                                           Color="Color.Primary"
+                                           OnClick="@(() => OpenDialogByKey(AssignRoleDialog))">
+                                    Assign role
+                                </MudButton>
+                            </PermissionView>
+                        </Actions>
+                        <ChildContent>
+                            <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
+                                          OnRetry="@LoadMemberships"
+                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Roles.Count == 0)"
+                                          EmptyTitle="Holds no roles"
+                                          EmptyIcon="@LembosIcons.Role"
+                                          EmptyDescription="They can sign in and do nothing. A role is what grants anything at all.">
+                                <ChildContent>
+                                    <MudTable Items="@Roles" Hover="true" Dense="true" Elevation="0"
+                                              Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Name</MudTh>
+                                            <MudTh>Permissions</MudTh>
+                                            <MudTh>Status</MudTh>
+                                            <MudTh />
+                                        </HeaderContent>
+                                        <RowTemplate Context="role">
+                                            <MudTd DataLabel="Name">
+                                                <a class="row-link" href="@EntityTypes.Roles.HrefFor(role.Id)">@role.Name</a>
+                                            </MudTd>
+                                            <MudTd DataLabel="Permissions">@role.PermissionCount</MudTd>
+                                            <MudTd DataLabel="Status"><StatusChip Value="@role.Status" /></MudTd>
+                                            <MudTd Class="text-right">
+                                                <PermissionView Permission="@PermissionNames.OrganizationUsersManage">
+                                                    <MudTooltip Text="Take this role away">
+                                                        <MudIconButton Icon="@LembosIcons.Ui.Delete" aria-label="Take this role away"
+                                                                       Size="Size.Small" Color="Color.Default"
+                                                                       OnClick="@(() => OpenDialogByKey(RemoveRoleDialog, role.Id.ToString()))" />
+                                                    </MudTooltip>
+                                                </PermissionView>
+                                            </MudTd>
+                                        </RowTemplate>
+                                    </MudTable>
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Permissions", EffectiveCount)" ToolTip="@Counts.Whole(EffectiveCount)"
+                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                    <ListPanel Title="Effective permissions" Count="@EffectiveCount" Padded="true">
+                        <ChildContent>
+                            <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
+                                          OnRetry="@LoadMemberships"
+                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Permissions.Count == 0)"
+                                          EmptyTitle="Grants nothing"
+                                          EmptyIcon="@LembosIcons.Permission"
+                                          EmptyDescription="No active role grants them anything. Assigning a role is what changes this.">
+                                <ChildContent>
+                                    @*
+                                        The union across their active roles, as the server computed it —
+                                        archived roles excluded and duplicates collapsed. Shown apart from
+                                        the roles because "what can this person actually do" is the question
+                                        an administrator arrives with, and answering it by asking them to add
+                                        up three role pages is not answering it.
+                                    *@
+                                    @foreach (var scope in Permissions)
+                                    {
+                                        <div class="mb-4">
+                                            <MudText Typo="Typo.overline" Class="mud-text-secondary">
+                                                @scope.Key
+                                            </MudText>
+                                            <div class="d-flex flex-wrap mt-1" style="gap:.375rem">
+                                                @foreach (var permission in scope)
+                                                {
+                                                    <MudChip T="string" Size="Size.Small"
+                                                             Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                                                        @permission
+                                                    </MudChip>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@user.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string EmailDialog = "email";
+    private const string DescriptionDialog = "description";
+    private const string TagsDialog = "tags";
+    private const string LinksDialog = "links";
+    private const string AssignRoleDialog = "assign-role";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string ActivateDialog = "activate";
+    private const string ResendInvitationDialog = "resend-invitation";
+    private const string RemoveRoleDialog = "remove-role";
+
+    /// <summary>
+    /// How many chips the overview cards show before summarising the rest as a count.
+    /// </summary>
+    /// <remarks>
+    /// A summary that grows without bound is not a summary. Somebody in fourteen groups would push the audit card and
+    /// everything below it off the first screen. That is the opposite of why this is on the landing tab.
+    /// </remarks>
+    private const int SummaryLimit = 6;
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>Who owns the people on this platform, and the sentences that say so.</summary>
+    [Inject] private UserManagementPolicy Policy { get; set; } = null!;
+
+    private IGetUserMemberships_User? _memberships;
+    private bool _membershipsBusy = true;
+    private string? _membershipsError;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Groups, TabKeys.Roles, TabKeys.Permissions, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Users;
+
+    protected override string? EntityName => Entity?.Name;
+
+    private IReadOnlyList<IGetUserMemberships_User_Groups> Groups => _memberships?.Groups ?? [];
+
+    private IReadOnlyList<IGetUserMemberships_User_Roles> Roles => _memberships?.Roles ?? [];
+
+    /// <summary>The effective set, grouped by scope — the same shape the role page uses.</summary>
+    private IReadOnlyList<IGrouping<string, string>> Permissions =>
+    [
+        .. (_memberships?.EffectivePermissions ?? [])
+        .GroupBy(
+            permission => permission.Split(':') is [{ Length: > 0 } scope, ..] ? scope : "other",
+            StringComparer.OrdinalIgnoreCase)
+        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+    ];
+
+    /// <summary>How many permissions they hold in total, across every active role.</summary>
+    private int EffectiveCount => _memberships?.EffectivePermissions?.Count ?? 0;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(Rename, directoryOwned: true)),
+            [EmailDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(ChangeEmail, directoryOwned: true)),
+            [DescriptionDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(EditDescription)),
+            [TagsDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(EditTags)),
+            [LinksDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(EditLinks)),
+            [AssignRoleDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(AssignRole)),
+            [ArchiveDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(Archive, directoryOwned: true)),
+            [RestoreDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(Restore, directoryOwned: true)),
+            [ActivateDialog] = new(PermissionNames.OrganizationUsersManage, () => WithEntity(Activate, directoryOwned: true)),
+            [ResendInvitationDialog] = new(PermissionNames.OrganizationUsersInvite, () => WithEntity(ResendInvitation, directoryOwned: true)),
+            [RemoveRoleDialog] = new(PermissionNames.OrganizationUsersManage, () => ForSubject(Roles, role => role.Id.ToString(), RemoveRole))
+        };
+
+    /// <summary>
+    /// For the dialogs the directory owns, this checks the mode as well as the entity.
+    /// </summary>
+    /// <remarks>
+    /// The menu already does not offer those dialogs, but every dialog key is also an address. Without this check, a
+    /// hand-typed or bookmarked <c>?dialog=rename</c> would open a form whose only outcome is a refusal. The menu is a
+    /// courtesy. This check is the gate.
+    /// </remarks>
+    private Task WithEntity(Func<IGetUser_User, Task> open, bool directoryOwned = false) =>
+        Entity is { } user && (!directoryOwned || Policy.CanManage) ? open(user) : Task.CompletedTask;
+
+    /// <summary>
+    /// The commands this person offers.
+    /// </summary>
+    /// <remarks>
+    /// Two types of gate, and they behave differently on purpose. A permission the reader lacks removes the entry,
+    /// because the entry is not their business. A field the <em>directory</em> owns leaves the entry in place,
+    /// disabled, with the reason. The reader may well hold the permission, and the true answer is that nobody can do it
+    /// in this installation.
+    /// </remarks>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetUser_User user)
+    {
+        var archived = user.Status == PrincipalStatus.Archived;
+        var invited = user.Status == PrincipalStatus.Invited;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.OrganizationUsersManage,
+                Opens(RenameDialog), DisabledReason: Policy.DirectoryOwns("A person's name")),
+            new("Change email", LembosIcons.Ui.Email, PermissionNames.OrganizationUsersManage,
+                Opens(EmailDialog), DisabledReason: Policy.DirectoryOwns("A person's email address")),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.OrganizationUsersManage,
+                Opens(DescriptionDialog)),
+            new("Edit tags", LembosIcons.Ui.ChangeType, PermissionNames.OrganizationUsersManage,
+                Opens(TagsDialog)),
+            new("Edit links", LembosIcons.Ui.Link, PermissionNames.OrganizationUsersManage,
+                Opens(LinksDialog)),
+            new("Assign role", LembosIcons.Role, PermissionNames.OrganizationUsersManage,
+                Opens(AssignRoleDialog))
+        };
+
+        // An invited person has not accepted yet, so activating them is the step that is actually owed —
+        // offered instead of restore, which is for somebody who was archived after being active.
+        if (invited)
+        {
+            actions.Add(new EntityAction("Resend invitation", LembosIcons.Ui.Email,
+                PermissionNames.OrganizationUsersInvite, Opens(ResendInvitationDialog),
+                DisabledReason: Policy.DirectoryOwns("Platform membership")));
+            actions.Add(new EntityAction("Activate", LembosIcons.Ui.Check,
+                PermissionNames.OrganizationUsersManage, Opens(ActivateDialog),
+                DisabledReason: Policy.DirectoryOwns("Platform membership")));
+        }
+
+        actions.Add(archived
+            ? new EntityAction("Restore", LembosIcons.Ui.Restore, PermissionNames.OrganizationUsersManage,
+                Opens(RestoreDialog), Destructive: true,
+                DisabledReason: Policy.DirectoryOwns("Platform membership"))
+            : new EntityAction("Archive", LembosIcons.Ui.Archive, PermissionNames.OrganizationUsersManage,
+                Opens(ArchiveDialog), Destructive: true,
+                DisabledReason: Policy.DirectoryOwns("Platform membership")));
+
+        return actions;
+    }
+
+    protected override async Task<(string?, IGetUser_User?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetUser.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.User);
+    }
+
+    protected override Task OnEntityLoadedAsync() => LoadMemberships();
+
+    /// <summary>
+    /// Groups, roles and the effective set, in one request separate from the profile.
+    /// </summary>
+    /// <remarks>
+    /// Separate because each of those fields needs its own permission. Groups need <c>organization:groups:read</c>
+    /// and roles need <c>organization:roles:read</c>. Permission to read a person implies neither. If these fields were
+    /// in the profile query, a reader who may see people but not the structure around them would get an error for the
+    /// whole document, and a page that renders nothing.
+    /// </remarks>
+    private async Task LoadMemberships()
+    {
+        _membershipsBusy = true;
+        _membershipsError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.GetUserMemberships.ExecuteAsync(Id, ComponentCancellationToken);
+
+            _membershipsError = result.IsErrorResult() ? result.Errors[0].Message : null;
+            _memberships = result.Data?.User;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _membershipsBusy = false;
+        StateHasChanged();
+    }
+
+    private Task Rename(IGetUser_User user) =>
+        ShowDialogAsync<Forms.RenameUser>($"Rename {user.Name}", new DialogParameters
+        {
+            { nameof(Forms.RenameUser.Id), user.Id },
+            { nameof(Forms.RenameUser.CurrentName), user.Name }
+        });
+
+    private Task ChangeEmail(IGetUser_User user) =>
+        ShowDialogAsync<Forms.ChangeUserEmail>($"Change email for {user.Name}", new DialogParameters
+        {
+            { nameof(Forms.ChangeUserEmail.Id), user.Id },
+            { nameof(Forms.ChangeUserEmail.CurrentEmail), user.Email }
+        });
+
+    private Task EditDescription(IGetUser_User user) =>
+        EditDescriptionAsync(user.Name, user.Description,
+            "What they do here.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateUserDescription.ExecuteAsync(
+                new UpdateUserDescriptionInput
+                {
+                    Id = user.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(user.Id)
+                })));
+
+    private Task EditTags(IGetUser_User user) =>
+        ShowDialogAsync<Forms.EditUserTags>($"Tags for {user.Name}", new DialogParameters
+        {
+            { nameof(Forms.EditUserTags.Id), user.Id },
+            { nameof(Forms.EditUserTags.CurrentTags), user.Tags }
+        });
+
+    private Task EditLinks(IGetUser_User user) =>
+        ShowDialogAsync<Forms.EditUserLinks>($"Links for {user.Name}", new DialogParameters
+        {
+            { nameof(Forms.EditUserLinks.Id), user.Id },
+            { nameof(Forms.EditUserLinks.CurrentLinks), LinkInputsOf(user) }
+        });
+
+    private Task AssignRole(IGetUser_User user) =>
+        ShowDialogAsync<Forms.AssignUserRole>($"Assign a role to {user.Name}", new DialogParameters
+        {
+            { nameof(Forms.AssignUserRole.Id), user.Id },
+            {
+                nameof(Forms.AssignUserRole.ExistingRoles),
+                (IReadOnlyCollection<Guid>)[.. Roles.Select(role => role.Id)]
+            }
+        });
+
+    /// <summary>
+    /// Takes a role away, after the reader confirms.
+    /// </summary>
+    /// <remarks>
+    /// This dialog is not routed through the URL like the others. The key would have to carry the role's id, and a
+    /// stale id would open a confirmation about a grant that has already been removed.
+    /// </remarks>
+    private Task RemoveRole(IGetUserMemberships_User_Roles role) =>
+        ConfirmAsync(
+            title: $"Take {role.Name} away from {EntityName}?",
+            message: "They lose everything this role grants.",
+            consequence: "Unless another role they hold grants the same permissions. It takes effect once Identity holds it, usually within seconds; their page says so until then.",
+            confirmLabel: "Remove",
+            success: "Role removed.",
+            command: async () => MutationOutcome.From(await Orchestrator.RemoveRoleFromUser
+                .ExecuteAsync(new RemoveRoleFromUserInput { Id = Id, RoleId = role.Id })));
+
+    private Task ResendInvitation(IGetUser_User user) =>
+        ConfirmAsync(
+            title: $"Send {user.Name} their invitation again?",
+            message: $"A new invitation goes to {user.Email}, with a link that works for a day.",
+            consequence: "An earlier link keeps working until it expires.",
+            confirmLabel: "Send",
+            success: "Invitation on its way.",
+            command: async () => MutationOutcome.From(await Orchestrator.ResendUserInvitation
+                .ExecuteAsync(user.Id)));
+
+    private Task Activate(IGetUser_User user) =>
+        ConfirmAsync(
+            title: $"Activate {user.Name}?",
+            message: "They stop being merely invited and become an active member of the platform.",
+            consequence: null,
+            confirmLabel: "Activate",
+            success: "User activated.",
+            command: async () => MutationOutcome.From(await Orchestrator.ActivateUser
+                .ExecuteAsync(new ActivateUserInput { Id = user.Id })));
+
+    private Task Archive(IGetUser_User user) =>
+        ArchiveAsync(user.Name,
+            message: "They stay on record and stop being an active member of the platform.",
+            consequence: "Everything they authored keeps naming them. Archiving does not revoke a token that has already been issued.",
+            success: "User archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveUser
+                .ExecuteAsync(new ArchiveUserInput { Id = user.Id })));
+
+    private Task Restore(IGetUser_User user) =>
+        RestoreAsync(user.Name,
+            message: "They become an active member of the platform again.",
+            consequence: "They regain whatever their roles and groups grant.",
+            success: "User restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreUser
+                .ExecuteAsync(new RestoreUserInput { Id = user.Id })));
+
+    /// <summary>The links in the shape the command takes them — it replaces the whole set.</summary>
+    private static List<EntityLinkInput> LinkInputsOf(IGetUser_User user) =>
+        user.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    private static IReadOnlyList<(string?, string)> LinksOf(IGetUser_User user) =>
+        user.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+}

@@ -1,0 +1,718 @@
+@page "/organization/service-accounts/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetServiceAccount_ServiceAccount>
+
+@* Aliased: the folder's namespace ends in Dialogs, and so does the dialog service inherited from
+   LembosPageBase — so an unqualified Dialogs.X binds to the service and fails to resolve. *@
+@using Forms = Lembos.Portal.Components.Organization.ServiceAccounts.Dialogs
+
+@*
+    Organization slice. A machine is three questions: how it acts, what it may do, and where. The first is
+    whether it may act unattended at all; the second is its roles; the third is where it reaches, which for a
+    machine is a grant rather than a membership (ADR006) — the whole organisation, or named group subtrees.
+
+    Which of those can change here depends on whose the machine is. One the platform declares is reconciled
+    from code on every start, so only its reach changes and the actions are on the Reach tab alone: an action
+    menu offering nothing would read as a permission the reader lacks rather than as a thing nobody can do.
+    One a team created is this page's to change — its roles, its keys, whether it is in service — and
+    carries a fourth fact, whether Identity holds its newest key yet.
+*@
+
+<PageTitle>@(EntityName ?? "Service account") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such service account"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to service accounts
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } account)
+        {
+            <PageHeader Title="@account.Name" Description="@account.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@account.Status" Outlined="true" />
+                    @if (account.IsDeclared)
+                    {
+                        <MudTooltip Text="Declared by the platform and seeded on startup. Only where it reaches can change here.">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                     Icon="@LembosIcons.BuiltInRole">
+                                Built-in
+                            </MudChip>
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        @if (ServiceAccountVocabulary.Credential(account.IsDeclared, account.AwaitsProvisioning) is { } pending)
+                        {
+                            <MudTooltip Text="@ServiceAccountVocabulary.ExplainPending">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+                                         Icon="@LembosIcons.Ui.Warning">
+                                    @pending
+                                </MudChip>
+                            </MudTooltip>
+                        }
+                        <EntityActionMenu Items="@ActionsFor(account)" />
+                    }
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@account.Name" />
+                                    <Property Name="Status"><StatusChip Value="@account.Status" /></Property>
+                                    <Property Name="Acts"
+                                              Value="@ServiceAccountVocabulary.Acts(account.RequiresDelegation)" />
+                                    <Property Name="Reach"
+                                              Value="@ServiceAccountVocabulary.Reach(account.HasUnboundedReach, account.ReachesWholeOrganization, account.ScopeCount)" />
+                                    <Property Name="Owner">
+                                        @* A MudLink, never row-link: that class stretches its anchor over the nearest
+                                           positioned ancestor, which outside a list row is the page. *@
+                                        @if (account.OwnerGroup is { } owner)
+                                        {
+                                            <MudLink Href="@EntityTypes.Groups.HrefFor(owner.Id)">@owner.Name</MudLink>
+                                        }
+                                        else
+                                        {
+                                            @ServiceAccountVocabulary.Owner(account.IsDeclared, null)
+                                        }
+                                    </Property>
+                                    @if (account.ClientId is { Length: > 0 } clientId)
+                                    {
+                                        <Property Name="Client id"><code>@clientId</code></Property>
+                                    }
+                                    @if (!account.IsDeclared)
+                                    {
+                                        @* The two timestamps a rotation policy is answerable from. The key set is below. *@
+                                        <Property Name="Keys changed">
+                                            <Timestamp Value="@account.CredentialIssuedAt" />
+                                        </Property>
+                                        <Property Name="Confirmed by Identity">
+                                            @if (account.AwaitsProvisioning)
+                                            {
+                                                <MudText Typo="Typo.body2" Color="Color.Warning" HtmlTag="span">Not yet</MudText>
+                                            }
+                                            else
+                                            {
+                                                <Timestamp Value="@account.ProvisionedAt" />
+                                            }
+                                        </Property>
+                                    }
+                                    <AuditProperties CreatedAt="@account.Audit?.CreatedAt"
+                                                     CreatedBy="@account.Audit?.CreatedBy"
+                                                     ModifiedAt="@account.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@account.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3 d-block">
+                                    @ServiceAccountVocabulary.ExplainActs(account.RequiresDelegation)
+                                </MudText>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Roles" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
+                                <Actions>
+                                    @if (Roles.Count > 0)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                                   EndIcon="@LembosIcons.Ui.ArrowForward"
+                                                   OnClick="@(() => OnTabChanged(TabKeys.Roles))">
+                                            All @Roles.Count
+                                        </MudButton>
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    <RequestState Busy="@_rolesBusy" Error="@_rolesError" OnRetry="@LoadRoles"
+                                                  IsEmpty="@(!_rolesBusy && _rolesError is null && Roles.Count == 0)"
+                                                  EmptyTitle="Holds no roles"
+                                                  EmptyIcon="@LembosIcons.Role"
+                                                  EmptyDescription="It can authenticate and do nothing.">
+                                        <ChildContent>
+                                            <div class="d-flex flex-wrap" style="gap:.375rem">
+                                                @foreach (var role in Roles)
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.Role" IconColor="Color.Secondary"
+                                                             Href="@EntityTypes.Roles.HrefFor(role.Id)">
+                                                        @role.Name
+                                                    </MudChip>
+                                                }
+                                            </div>
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3">
+                                                @EffectiveCount effective
+                                                @(EffectiveCount == 1 ? "permission" : "permissions")
+                                                across its active roles.
+                                            </MudText>
+                                        </ChildContent>
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+
+                        @if (!account.IsDeclared)
+                        {
+                            <MudItem xs="12">
+                                <DetailCard Title="Keys" Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                                    <Actions>
+                                        <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                            <MudButton StartIcon="@LembosIcons.Ui.Refresh" Variant="Variant.Text" Size="Size.Small"
+                                                       Color="Color.Primary" OnClick="@(() => OpenDialogByKey(RotateKeyDialog))">
+                                                Rotate key
+                                            </MudButton>
+                                        </PermissionView>
+                                    </Actions>
+                                    <ChildContent>
+                                        @* The whole set, because rotation is "mint, switch, remove" and the reader
+                                           has to see both keys to know which one to take away. *@
+                                        <MudTable Items="@account.Keys" Hover="false" Dense="true" Elevation="0"
+                                                  Breakpoint="Breakpoint.Sm">
+                                            <HeaderContent>
+                                                <MudTh>Key id</MudTh>
+                                                <MudTh>Signs with</MudTh>
+                                                <MudTh>Added</MudTh>
+                                                <MudTh />
+                                            </HeaderContent>
+                                            <RowTemplate Context="key">
+                                                <MudTd DataLabel="Key id"><code>@key.KeyId</code></MudTd>
+                                                <MudTd DataLabel="Signs with">@key.Algorithm</MudTd>
+                                                <MudTd DataLabel="Added"><Timestamp Value="@key.AddedAt" /></MudTd>
+                                                <MudTd Class="text-right">
+                                                    <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                                        <MudTooltip Text="@(account.Keys.Count == 1 && account.Status != PrincipalStatus.Archived
+                                                                              ? "Its only key. Add the next one first, or archive the account."
+                                                                              : "Stop verifying this key")">
+                                                            <MudIconButton Icon="@LembosIcons.Ui.Delete" aria-label="Stop verifying this key"
+                                                                           Size="Size.Small" Color="Color.Default"
+                                                                           Disabled="@(account.Keys.Count == 1 && account.Status != PrincipalStatus.Archived)"
+                                                                           OnClick="@(() => OpenDialogByKey(RemoveKeyDialog, key.KeyId))" />
+                                                        </MudTooltip>
+                                                    </PermissionView>
+                                                </MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-3 d-block">
+                                            A token request carries an assertion signed with one of these keys' private halves,
+                                            naming the key by its id. Rotating mints the next pair and downloads its private key
+                                            once; the old key keeps verifying until it is removed here.
+                                        </MudText>
+                                    </ChildContent>
+                                </DetailCard>
+                            </MudItem>
+                        }
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Reach" Icon="@LembosIcons.ScopeGrant" IconColor="Color.Secondary">
+                                <Actions>
+                                    @if (account.Scopes.Count > 0)
+                                    {
+                                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                                   EndIcon="@LembosIcons.Ui.ArrowForward"
+                                                   OnClick="@(() => OnTabChanged(TabKeys.Reach))">
+                                            All @account.Scopes.Count
+                                        </MudButton>
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    @ReachSummary(account)
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Roles", Roles.Count)" ToolTip="@Counts.Whole(Roles.Count)" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
+                    <ListPanel Title="Roles" Count="@Roles.Count">
+                        <Actions>
+                            @if (!account.IsDeclared)
+                            {
+                                <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                    <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               OnClick="@(() => OpenDialogByKey(AssignRoleDialog))">
+                                        Assign role
+                                    </MudButton>
+                                </PermissionView>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            <RequestState Busy="@_rolesBusy" Error="@_rolesError" OnRetry="@LoadRoles"
+                                          IsEmpty="@(!_rolesBusy && _rolesError is null && Roles.Count == 0)"
+                                          EmptyTitle="Holds no roles"
+                                          EmptyIcon="@LembosIcons.Role"
+                                          EmptyDescription="@(account.IsDeclared
+                                              ? "It can authenticate and do nothing. Its roles are declared by the platform and assigned on startup."
+                                              : "It can authenticate and do nothing. A role is what grants anything at all.")">
+                                <ChildContent>
+                                    <MudTable Items="@Roles" Hover="true" Dense="true" Elevation="0"
+                                              Breakpoint="Breakpoint.Sm">
+                                        <HeaderContent>
+                                            <MudTh>Name</MudTh>
+                                            <MudTh>Permissions</MudTh>
+                                            <MudTh>Status</MudTh>
+                                            @if (!account.IsDeclared)
+                                            {
+                                                <MudTh />
+                                            }
+                                        </HeaderContent>
+                                        <RowTemplate Context="role">
+                                            <MudTd DataLabel="Name">
+                                                <a class="row-link" href="@EntityTypes.Roles.HrefFor(role.Id)">@role.Name</a>
+                                                @if (role.MachineOnly)
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                             Icon="@LembosIcons.ServiceAccount" Class="ml-2">
+                                                        Machines only
+                                                    </MudChip>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(role.Description))
+                                                {
+                                                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                        @role.Description
+                                                    </MudText>
+                                                }
+                                            </MudTd>
+                                            <MudTd DataLabel="Permissions">@role.PermissionCount</MudTd>
+                                            <MudTd DataLabel="Status"><StatusChip Value="@role.Status" /></MudTd>
+                                            @if (!account.IsDeclared)
+                                            {
+                                                <MudTd Class="text-right">
+                                                    <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                                        <MudTooltip Text="Take this role away">
+                                                            <MudIconButton Icon="@LembosIcons.Ui.Delete" aria-label="Take this role away"
+                                                                           Size="Size.Small" Color="Color.Default"
+                                                                           OnClick="@(() => OpenDialogByKey(RemoveRoleDialog, role.Id.ToString()))" />
+                                                        </MudTooltip>
+                                                    </PermissionView>
+                                                </MudTd>
+                                            }
+                                        </RowTemplate>
+                                    </MudTable>
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Permissions", EffectiveCount)" ToolTip="@Counts.Whole(EffectiveCount)"
+                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
+                    <ListPanel Title="Effective permissions" Count="@EffectiveCount" Padded="true">
+                        <ChildContent>
+                            <RequestState Busy="@_rolesBusy" Error="@_rolesError" OnRetry="@LoadRoles"
+                                          IsEmpty="@(!_rolesBusy && _rolesError is null && EffectiveCount == 0)"
+                                          EmptyTitle="Grants nothing"
+                                          EmptyIcon="@LembosIcons.Permission"
+                                          EmptyDescription="No active role grants it anything.">
+                                <ChildContent>
+                                    @if (account.RequiresDelegation)
+                                    {
+                                        @* Said here as well as on the overview, because this is the tab a
+                                           reader opens to answer "what can it do" — and for this account
+                                           the honest answer is "this much, and only alongside a person". *@
+                                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true"
+                                                  Class="mb-4" Icon="@LembosIcons.Ui.Info">
+                                            The most it can ever hold. Acting for a person, it holds only what
+                                            both it and that person hold.
+                                        </MudAlert>
+                                    }
+                                    @foreach (var scope in Permissions)
+                                    {
+                                        <div class="mb-4">
+                                            <MudText Typo="Typo.overline" Class="mud-text-secondary">
+                                                @scope.Key
+                                            </MudText>
+                                            <div class="d-flex flex-wrap mt-1" style="gap:.375rem">
+                                                @foreach (var permission in scope)
+                                                {
+                                                    var machineOnly = Permission.IsInternalValue(permission);
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                                             Icon="@(machineOnly ? LembosIcons.ServiceAccount : LembosIcons.Permission)"
+                                                             IconColor="@(machineOnly ? Color.Warning : Color.Secondary)">
+                                                        @permission
+                                                    </MudChip>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                </ChildContent>
+                            </RequestState>
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Reach", account.Scopes.Count)" ToolTip="@Counts.Whole(account.Scopes.Count)" Icon="@LembosIcons.ScopeGrant"
+                             IconColor="Color.Secondary">
+                    <ListPanel Title="Reach" Count="@account.Scopes.Count">
+                        <Actions>
+                            @* None for the platform principal: its reach is the bypass, not a grant, and the
+                               server refuses to change it — a button that could only fail is not offered. *@
+                            @if (!account.HasUnboundedReach)
+                            {
+                                <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                    @if (account.ReachesWholeOrganization)
+                                    {
+                                        <MudButton StartIcon="@LembosIcons.Ui.Lock" Variant="Variant.Text"
+                                                   Color="Color.Default"
+                                                   OnClick="@(() => OpenDialogByKey(RevokeOrganizationReachDialog))">
+                                            Narrow to its groups
+                                        </MudButton>
+                                    }
+                                    else
+                                    {
+                                        <MudButton StartIcon="@LembosIcons.ScopeGrant" Variant="Variant.Text"
+                                                   Color="Color.Default"
+                                                   OnClick="@(() => OpenDialogByKey(GrantOrganizationReachDialog))">
+                                            Reach the whole organisation
+                                        </MudButton>
+                                    }
+                                    <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
+                                               Color="Color.Primary" OnClick="@(() => OpenDialogByKey(GrantReachDialog))">
+                                        Grant a group
+                                    </MudButton>
+                                </PermissionView>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            @if (account.HasUnboundedReach || account.ReachesWholeOrganization || account.Scopes.Count == 0)
+                            {
+                                <div class="pa-4">@ReachSummary(account)</div>
+                            }
+                            @if (account.Scopes.Count > 0)
+                            {
+                                <MudTable Items="@account.Scopes" Hover="true" Dense="true" Elevation="0"
+                                          Breakpoint="Breakpoint.Sm">
+                                    <HeaderContent>
+                                        <MudTh>Group subtree</MudTh>
+                                        <MudTh />
+                                    </HeaderContent>
+                                    <RowTemplate Context="scope">
+                                        <MudTd DataLabel="Group subtree">
+                                            @if (scope.GroupName is { Length: > 0 } name)
+                                            {
+                                                <a class="row-link" href="@EntityTypes.Groups.HrefFor(scope.GroupId)">@name</a>
+                                            }
+                                            else
+                                            {
+                                                @* Kept rather than dropped: a grant whose group was deleted is
+                                                   the one most worth seeing, and it still reads back so it can
+                                                   be revoked. *@
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                    A deleted group (@scope.GroupId)
+                                                </MudText>
+                                            }
+                                        </MudTd>
+                                        <MudTd Class="text-right">
+                                            <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+                                                <MudTooltip Text="Revoke this group's reach">
+                                                    <MudIconButton Icon="@LembosIcons.Ui.Delete" aria-label="Revoke this group's reach"
+                                                                   Size="Size.Small" Color="Color.Default"
+                                                                   OnClick="@(() => OpenDialogByKey(RevokeReachDialog, scope.GroupId.ToString()))" />
+                                                </MudTooltip>
+                                            </PermissionView>
+                                        </MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+                            }
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@account.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    private const string GrantReachDialog = "grant-reach";
+    private const string RevokeReachDialog = "revoke-reach";
+    private const string GrantOrganizationReachDialog = "reach-organization";
+    private const string RevokeOrganizationReachDialog = "narrow-reach";
+    private const string RotateKeyDialog = "rotate-key";
+    private const string RemoveKeyDialog = "remove-key";
+    private const string AssignRoleDialog = "assign-role";
+    private const string RemoveRoleDialog = "remove-role";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IGetServiceAccountRoles_ServiceAccount? _roles;
+    private bool _rolesBusy = true;
+    private string? _rolesError;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Roles, TabKeys.Permissions, TabKeys.Reach, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.ServiceAccounts;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [GrantReachDialog] = new(PermissionNames.OrganizationServiceAccountsManage, () => WithEntity(GrantReach)),
+            [RevokeReachDialog] = new(PermissionNames.OrganizationServiceAccountsManage,
+                () => ForSubject(Entity?.Scopes ?? [], scope => scope.GroupId.ToString(), RevokeReach)),
+            [GrantOrganizationReachDialog] = new(PermissionNames.OrganizationServiceAccountsManage,
+                () => WithEntity(GrantOrganizationReach)),
+            [RevokeOrganizationReachDialog] = new(PermissionNames.OrganizationServiceAccountsManage,
+                () => WithEntity(RevokeOrganizationReach)),
+            [RotateKeyDialog] = new(PermissionNames.OrganizationServiceAccountsManage, () => WithOwned(RotateKey)),
+            [RemoveKeyDialog] = new(PermissionNames.OrganizationServiceAccountsManage,
+                () => Entity is { IsDeclared: false } account ? ForSubject(account.Keys, key => key.KeyId, RemoveKey) : Task.CompletedTask),
+            [AssignRoleDialog] = new(PermissionNames.OrganizationServiceAccountsManage, () => WithOwned(AssignRole)),
+            [RemoveRoleDialog] = new(PermissionNames.OrganizationServiceAccountsManage,
+                () => Entity is { IsDeclared: false } ? ForSubject(Roles, role => role.Id.ToString(), RemoveRole) : Task.CompletedTask),
+            [ArchiveDialog] = new(PermissionNames.OrganizationServiceAccountsManage, () => WithOwned(Archive)),
+            [RestoreDialog] = new(PermissionNames.OrganizationServiceAccountsManage, () => WithOwned(Restore))
+        };
+
+    protected override string? EntityName => Entity?.Name;
+
+    /// <summary>
+    /// Runs <paramref name="open"/> only for an account a team owns. A declared one refuses every one of
+    /// these commands, so a dialog named in a hand-edited URL does nothing rather than opening to be refused.
+    /// </summary>
+    private Task WithOwned(Func<IGetServiceAccount_ServiceAccount, Task> open) =>
+        WithEntity(account => account.IsDeclared ? Task.CompletedTask : open(account));
+
+    /// <summary>What may be done to a team's machine. A declared account offers none of it.</summary>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetServiceAccount_ServiceAccount account) =>
+    [
+        new("Rotate key", LembosIcons.Ui.Refresh, PermissionNames.OrganizationServiceAccountsManage,
+            Opens(RotateKeyDialog),
+            DisabledReason: account.Status == PrincipalStatus.Archived ? "Restore it before minting it a key." : null),
+        new("Assign role", LembosIcons.Role, PermissionNames.OrganizationServiceAccountsManage, Opens(AssignRoleDialog)),
+        ArchiveOrRestore(account.Status == PrincipalStatus.Archived, PermissionNames.OrganizationServiceAccountsManage,
+            ArchiveDialog, RestoreDialog)
+    ];
+
+    private IReadOnlyList<IGetServiceAccountRoles_ServiceAccount_Roles> Roles => _roles?.Roles ?? [];
+
+    /// <summary>How many permissions it holds in total, across every active role, as the server unioned them.</summary>
+    private int EffectiveCount => _roles?.EffectivePermissions?.Count ?? 0;
+
+    /// <summary>The effective set, grouped by scope — the same shape the user and role pages use.</summary>
+    private IReadOnlyList<IGrouping<string, string>> Permissions =>
+    [
+        .. (_roles?.EffectivePermissions ?? [])
+        .GroupBy(
+            permission => permission.Split(':') is [{ Length: > 0 } scope, ..] ? scope : "other",
+            StringComparer.OrdinalIgnoreCase)
+        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+    ];
+
+    /// <summary>
+    /// Where the account reaches, as one sentence. The summary card and an empty Reach tab show the same sentence.
+    /// </summary>
+    private static RenderFragment ReachSummary(IGetServiceAccount_ServiceAccount account) => __builder =>
+    {
+        if (account.HasUnboundedReach)
+        {
+            <MudText Typo="Typo.body2">
+                Everything. This is the platform's own principal: reach comes from group membership, the
+                platform belongs to no group, and so it is the one principal whose reach is not a grant.
+            </MudText>
+        }
+        else if (account.ReachesWholeOrganization)
+        {
+            <MudText Typo="Typo.body2">
+                The whole organisation, including groups created later — so it can act on any team's work it is
+                asked to. Narrow it to named group subtrees to keep it to part of the estate; any granted below
+                are kept for that, and are not in force while it reaches everything.
+            </MudText>
+        }
+        else if (account.Scopes.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Nothing owned. It holds no grant over any group subtree, so its roles let it act only on what
+                belongs to nobody.
+            </MudText>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap" style="gap:.375rem">
+                @foreach (var scope in account.Scopes)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Icon="@LembosIcons.Group" IconColor="Color.Secondary"
+                             Href="@(scope.GroupName is null ? null : EntityTypes.Groups.HrefFor(scope.GroupId))">
+                        @(scope.GroupName ?? "A deleted group")
+                    </MudChip>
+                }
+            </div>
+        }
+    };
+
+    private Task GrantReach(IGetServiceAccount_ServiceAccount account) =>
+        ShowDialogAsync<Forms.GrantServiceAccountReach>($"Grant {account.Name} a group", new DialogParameters
+        {
+            { nameof(Forms.GrantServiceAccountReach.Id), account.Id }
+        });
+
+    /// <summary>
+    /// Mints the next key pair, downloads its private half once, then refetches.
+    /// </summary>
+    /// <remarks>
+    /// This does not use <see cref="ShowDialogAsync"/>, which refetches as soon as the form closes. The credential
+    /// screen has to come between the form and the refetch. The page refetches after the credential screen, so the
+    /// "pending" caption is there when the reader has finished saving the file.
+    /// </remarks>
+    private Task RotateKey(IGetServiceAccount_ServiceAccount account) =>
+        IssueAsync<Forms.RotateServiceAccountKey>(
+            $"Rotate {account.Name}'s key",
+            new DialogParameters<Forms.RotateServiceAccountKey> { { form => form.Id, account.Id } },
+            (parameters, issued) => parameters.Add(form => form.Issued, issued));
+
+    /// <summary>A form that issues a credential, the credential screen after it, and the refetch after that.</summary>
+    private async Task IssueAsync<TForm>(
+        string title,
+        DialogParameters<TForm> parameters,
+        Action<DialogParameters<TForm>, Action<IssuedCredential>> receive) where TForm : IComponent
+    {
+        IssuedCredential? issued = null;
+        receive(parameters, credential => issued = credential);
+
+        var dialog = await Dialogs.ShowAsync<TForm>(title, parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is not { Canceled: false })
+            return;
+
+        if (issued is { } credential)
+        {
+            var shown = await Dialogs.ShowAsync<Forms.ServiceAccountCredential>(
+                $"{credential.ClientId}'s credential",
+                new DialogParameters<Forms.ServiceAccountCredential> { { form => form.Credential, credential } },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = false, BackdropClick = false });
+
+            await shown.Result;
+        }
+
+        await Load();
+    }
+
+    private Task RemoveKey(IGetServiceAccount_ServiceAccount_Keys key) =>
+        ConfirmAsync(
+            title: $"Stop verifying key {key.KeyId}?",
+            message: "Assertions signed with it are refused once Identity has the change, usually within seconds.",
+            consequence: "Any system still signing with this key stops being able to obtain a token.",
+            confirmLabel: "Remove",
+            success: "Key removed.",
+            command: async () => MutationOutcome.From(await Orchestrator.RemoveServiceAccountKey
+                .ExecuteAsync(new RemoveServiceAccountKeyInput { Id = Id, KeyId = key.KeyId })));
+
+    private Task AssignRole(IGetServiceAccount_ServiceAccount account) =>
+        ShowDialogAsync<Forms.AssignServiceAccountRole>($"Assign {account.Name} a role", new DialogParameters
+        {
+            { nameof(Forms.AssignServiceAccountRole.Id), account.Id },
+            { nameof(Forms.AssignServiceAccountRole.ExistingRoles), (IReadOnlyCollection<Guid>)[.. Roles.Select(role => role.Id)] }
+        });
+
+    private Task RemoveRole(IGetServiceAccountRoles_ServiceAccount_Roles role) =>
+        ConfirmAsync(
+            title: $"Take {role.Name} away from {EntityName}?",
+            message: "It loses everything the role grants, on its next token.",
+            consequence: "Work it was doing under that role is refused from then on.",
+            confirmLabel: "Remove",
+            success: "Role removed.",
+            command: async () => MutationOutcome.From(await Orchestrator.RemoveServiceAccountRole
+                .ExecuteAsync(new RemoveServiceAccountRoleInput { Id = Id, RoleId = role.Id })));
+
+    private Task Archive(IGetServiceAccount_ServiceAccount account) =>
+        ArchiveAsync(account.Name,
+            message: "It stops being able to obtain a token, and the tokens it holds are revoked.",
+            consequence: "Every system using its credential is refused from then on. Its roles and reach are kept for a restore.",
+            success: "Service account archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveServiceAccount
+                .ExecuteAsync(new ArchiveServiceAccountInput { Id = account.Id })));
+
+    private Task Restore(IGetServiceAccount_ServiceAccount account) =>
+        RestoreAsync(account.Name,
+            message: "It can obtain tokens again, with the roles and reach it had.",
+            success: "Service account restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreServiceAccount
+                .ExecuteAsync(new RestoreServiceAccountInput { Id = account.Id })));
+
+    private Task RevokeReach(IGetServiceAccount_ServiceAccount_Scopes scope) =>
+        ConfirmAsync(
+            title: $"Revoke reach over {scope.GroupName ?? "a deleted group"}?",
+            message: $"{EntityName} stops reaching this group's subtree.",
+            consequence: Entity?.ReachesWholeOrganization == true
+                ? "Nothing changes while it reaches the whole organisation; this grant stops applying once it is narrowed."
+                : "Work owned there is refused to it, unless another of its grants also reaches it.",
+            confirmLabel: "Revoke",
+            success: "Reach revoked.",
+            command: async () => MutationOutcome.From(await Orchestrator.RevokeServiceAccountReach
+                .ExecuteAsync(new RevokeServiceAccountReachInput { Id = Id, GroupId = scope.GroupId })));
+
+    private Task GrantOrganizationReach(IGetServiceAccount_ServiceAccount account) =>
+        ConfirmAsync(
+            title: $"Let {account.Name} reach the whole organisation?",
+            message: "It reaches every group, including ones created later.",
+            consequence: "Its roles then apply to any team's work, as the platform's own machines do by default.",
+            confirmLabel: "Reach everything",
+            success: "It reaches the whole organisation.",
+            command: async () => MutationOutcome.From(await Orchestrator.GrantServiceAccountOrganizationReach
+                .ExecuteAsync(new GrantServiceAccountOrganizationReachInput { Id = account.Id })));
+
+    private Task RevokeOrganizationReach(IGetServiceAccount_ServiceAccount account) =>
+        ConfirmAsync(
+            title: $"Narrow {account.Name} to its groups?",
+            message: account.Scopes.Count == 0
+                ? "It holds no group grants, so it will reach nothing owned."
+                : $"It will reach only the {account.Scopes.Count} group {(account.Scopes.Count == 1 ? "subtree" : "subtrees")} granted below.",
+            consequence: "Work owned outside those groups is refused to it — a run, a check or a reconciliation there stops.",
+            confirmLabel: "Narrow",
+            success: "Reach narrowed.",
+            command: async () => MutationOutcome.From(await Orchestrator.RevokeServiceAccountOrganizationReach
+                .ExecuteAsync(new RevokeServiceAccountOrganizationReachInput { Id = account.Id })));
+
+    protected override async Task<(string?, IGetServiceAccount_ServiceAccount?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetServiceAccount.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.ServiceAccount);
+    }
+
+    protected override Task OnEntityLoadedAsync() => LoadRoles();
+
+    /// <summary>
+    /// Loads the account's roles in a request of their own, because those fields need <c>organization:roles:read</c>.
+    /// </summary>
+    private async Task LoadRoles()
+    {
+        _rolesBusy = true;
+        _rolesError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Orchestrator.GetServiceAccountRoles.ExecuteAsync(Id, ComponentCancellationToken);
+
+            _rolesError = result.IsErrorResult() ? result.Errors[0].Message : null;
+            _roles = result.Data?.ServiceAccount;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _rolesBusy = false;
+        StateHasChanged();
+    }
+}

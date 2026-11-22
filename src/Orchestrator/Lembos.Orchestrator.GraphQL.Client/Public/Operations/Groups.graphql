@@ -1,0 +1,188 @@
+# The Organization's Groups slice.
+#
+# Hierarchical, and the hierarchy is security-relevant rather than decorative: ownership reach walks a
+# group's ancestor chain, so a group's parent is part of what it *grants*, not a detail behind it. A flat
+# list that omitted the parent would describe two groups as equivalent when one of them reaches everything
+# the other does and more.
+
+# The owner picker.
+#
+# Filtered to the signed-in principal's own groups. Ownership reach means you may own with a group you
+# belong to or one beneath it, so this is a subset of what would be accepted — but it is the subset a person
+# can reason about, and the alternative was a list of every group in the organisation of which all but a
+# handful produce a refusal on save.
+query SearchGroups($search: String, $memberUserId: UUID, $take: Int) {
+  groups(search: $search, memberUserId: $memberUserId, take: $take) {
+    totalCount
+    items {
+      id
+      name
+      description
+    }
+  }
+}
+
+query ListGroups($search: String, $status: String, $parentGroupId: UUID, $skip: Int, $take: Int) {
+  groups(
+    search: $search
+    status: $status
+    parentGroupId: $parentGroupId
+    skip: $skip
+    take: $take
+  ) {
+    totalCount
+    items {
+      id
+      name
+      description
+      status
+      memberCount
+      parent {
+        id
+        name
+      }
+    }
+  }
+}
+
+query GetGroup($id: UUID!) {
+  group(id: $id) {
+    id
+    name
+    description
+    status
+    tags
+    links {
+      title
+      url
+      icon
+      type
+    }
+    memberCount
+    webhookCount
+    parent {
+      id
+      name
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# The groups nested directly under this one, a page at a time: "what is under this" is the question that grows.
+query ListChildGroups($parentGroupId: UUID!, $skip: Int, $take: Int) {
+  groups(parentGroupId: $parentGroupId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      name
+      description
+      status
+      memberCount
+    }
+  }
+}
+
+# Who is in the group.
+#
+# Its own operation rather than a selection on GetGroup, and the reason is a permission rather than paging:
+# `members` requires organization:users:read, which reading a group does not imply. Folded into the group's
+# own document, a caller entitled to see the shape of the organisation but not its people would get an
+# error for the whole query and a detail page that renders nothing — instead of the group, with the one
+# card they may not see reporting why.
+query ListGroupMembers($id: UUID!) {
+  group(id: $id) {
+    id
+    members {
+      id
+      name
+      email
+      status
+    }
+  }
+}
+
+# ── Commands ──
+#
+# One mutation per user action. A group's name, its description, its tags, its links, its parent and its
+# membership are six independent contracts — the description and the tags are not one "metadata" command
+# here as they are in the catalogue — so the Portal offers six actions rather than one form that could
+# half-succeed with no way to say which half.
+
+mutation CreateGroup($input: CreateGroupInput!) {
+  createGroup(input: $input) {
+    id
+    name
+  }
+}
+
+mutation UpdateGroupName($input: UpdateGroupNameInput!) {
+  updateGroupName(input: $input) {
+    id
+    name
+  }
+}
+
+mutation UpdateGroupDescription($input: UpdateGroupDescriptionInput!) {
+  updateGroupDescription(input: $input) {
+    id
+  }
+}
+
+mutation ReplaceGroupTags($input: ReplaceGroupTagsInput!) {
+  replaceGroupTags(input: $input) {
+    id
+  }
+}
+
+mutation ReplaceGroupLinks($input: ReplaceGroupLinksInput!) {
+  replaceGroupLinks(input: $input) {
+    id
+  }
+}
+
+# Re-parenting is the mutation most likely to be refused — a group cannot become its own ancestor — and the
+# refusal is the useful part: surface *why* a move was refused, not merely that it was.
+#
+# It is also the one that changes what the group grants. Reach inherits downward, so moving a group under
+# another hands every member of the ancestors authority over everything this group owns.
+mutation ChangeGroupParent($input: ChangeGroupParentInput!) {
+  changeGroupParent(input: $input) {
+    id
+  }
+}
+
+mutation AddGroupMember($input: AddGroupMemberInput!) {
+  addGroupMember(input: $input) {
+    id
+  }
+}
+
+mutation RemoveGroupMember($input: RemoveGroupMemberInput!) {
+  removeGroupMember(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveGroup($input: ArchiveGroupInput!) {
+  archiveGroup(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreGroup($input: RestoreGroupInput!) {
+  restoreGroup(input: $input) {
+    id
+    status
+  }
+}

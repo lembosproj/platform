@@ -1,0 +1,43 @@
+/* Measured by its own width rather than the window's: the same head fills a page and sits beside a list. */
+.version-head-frame {
+    container-type: inline-size;
+}
+
+/* Top-aligned, so the acts stay level with the first line of a name that wraps. */
+.version-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+.version-head-title {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.version-head-title ::deep .version-head-tag {
+    overflow-wrap: anywhere;
+}
+
+.version-head-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: .25rem;
+}
+
+/* Too narrow for both: the acts drop under the name, together, rather than squeezing it to a word a line. */
+@container (max-width: 34rem) {
+    .version-head {
+        flex-wrap: wrap;
+    }
+
+    .version-head-actions {
+        flex-wrap: wrap;
+    }
+}

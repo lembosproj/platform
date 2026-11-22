@@ -1,0 +1,177 @@
+@page "/organization/service-accounts"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListServiceAccounts_ServiceAccounts_Items>
+
+@using Forms = Lembos.Portal.Components.Organization.ServiceAccounts.Dialogs
+
+@* Organization slice. The machines that act on the platform: the ones the platform declares and seeds, and
+   the ones a team created for a CI system or an integration. Only the second type is created here, and
+   creating one ends on a screen that downloads its private key once.
+
+   How it acts, where it reaches and whose it is are columns rather than things behind the name, because they
+   are the facts that separate an account that can do something unattended from one that can only ever act
+   for a person, one that reaches a single team from the platform itself, and the platform's own from a
+   team's. *@
+
+<PageTitle>Service accounts · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.OrganizationServiceAccountsManage">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New service account
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        <FilterMenu Label="Acts" Value="@Facet(DelegationFacet)" ValueChanged="@(value => SetFacet(DelegationFacet, value))"
+                    Options="@([("false", "On its own"), ("true", "Only for a person")])" />
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="service account" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.ServiceAccount">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Acts</MudTh>
+                        <MudTh>Reach</MudTh>
+                        <MudTh>Owner</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="account">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(account.Id)">@account.Name</a>
+                            @if (ServiceAccountVocabulary.Credential(account.IsDeclared, account.AwaitsProvisioning) is { } pending)
+                            {
+                                <MudTooltip Text="@ServiceAccountVocabulary.ExplainPending">
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning"
+                                             Class="ml-2">
+                                        @pending
+                                    </MudChip>
+                                </MudTooltip>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(account.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @account.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Acts">@ServiceAccountVocabulary.Acts(account.RequiresDelegation)</MudTd>
+                        <MudTd DataLabel="Reach">@ServiceAccountVocabulary.Reach(account.HasUnboundedReach, account.ReachesWholeOrganization, account.ScopeCount)</MudTd>
+                        <MudTd DataLabel="Owner">
+                            @* A MudLink, never a second row-link: the row's own link is stretched over the whole row by
+                               the list styles, and a second one would take the row to the group instead. *@
+                            @if (account.OwnerGroup is { } owner)
+                            {
+                                <MudLink Href="@EntityTypes.Groups.HrefFor(owner.Id)">@owner.Name</MudLink>
+                            }
+                            else
+                            {
+                                @ServiceAccountVocabulary.Owner(account.IsDeclared, null)
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@account.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+    private const string DelegationFacet = "acts";
+    private const string CreateDialog = "new";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.ServiceAccounts;
+
+    protected override IReadOnlyList<string> Facets => [DelegationFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every service account."
+            : "The platform seeds its own service accounts on startup. An empty list means seeding has not run.";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>
+        {
+            [CreateDialog] = new(PermissionNames.OrganizationServiceAccountsManage, Create)
+        };
+
+    /// <summary>
+    /// Creates the account, then shows its credential once, then reloads.
+    /// </summary>
+    /// <remarks>
+    /// Two dialogs in sequence rather than one, because the form closes on success like every other and the
+    /// private key must not close with it. The list is refetched after the second, so the new row is there when
+    /// the reader has finished copying.
+    /// </remarks>
+    private async Task Create()
+    {
+        IssuedCredential? issued = null;
+
+        var dialog = await Dialogs.ShowAsync<Forms.CreateServiceAccount>(
+            "New service account",
+            new DialogParameters<Forms.CreateServiceAccount> { { form => form.Issued, credential => issued = credential } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is not { Canceled: false })
+            return;
+
+        if (issued is { } credential)
+        {
+            var shown = await Dialogs.ShowAsync<Forms.ServiceAccountCredential>(
+                $"{credential.ClientId}'s credential",
+                new DialogParameters<Forms.ServiceAccountCredential> { { form => form.Credential, credential } },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = false, BackdropClick = false });
+
+            await shown.Result;
+        }
+
+        await Load();
+    }
+
+    /// <summary>
+    /// The delegation facet as the query wants it. Null for anything in the address bar that does not parse as a bool.
+    /// </summary>
+    private bool? DelegationFilter => bool.TryParse(Facet(DelegationFacet), out var value) ? value : null;
+
+    protected override async Task<(string?, PagedItems<IListServiceAccounts_ServiceAccounts_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListServiceAccounts.ExecuteAsync(
+            Search, Facet(StatusFacet), DelegationFilter, Skip, PageSize, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListServiceAccounts_ServiceAccounts_Items>(
+                result.Data?.ServiceAccounts?.TotalCount ?? 0,
+                result.Data?.ServiceAccounts?.Items ?? []));
+    }
+}

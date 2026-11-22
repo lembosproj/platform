@@ -1,0 +1,50 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    The code sent to a new destination, entered back: proof it answers, and that whoever set it reads it — a group's
+    address, Slack channel or Teams channel, or the reader's own Slack or Teams.
+*@
+
+<EntityFormDialog ConfirmLabel="Connect" SuccessMessage="Connected. Notifications go there from now on." OnSubmit="@Submit"
+                  Description="@Description">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_code" Label="Code" Variant="Variant.Text" Margin="Margin.Dense" Required="true"
+                      AutoFocus="true" InputMode="InputMode.numeric" MaxLength="32"
+                      Error="@errors.Has(CodeField)" ErrorText="@errors.First(CodeField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string CodeField = "Code";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? Address { get; set; }
+
+    [Parameter] public DateTimeOffset? CodeExpiresAt { get; set; }
+
+    /// <summary>
+    /// The reader's own channel the code was sent to (their Slack or Teams), rather than a group's destination.
+    /// </summary>
+    [Parameter] public string? MyChannel { get; set; }
+
+    private string _code = string.Empty;
+
+    private string Description => CodeExpiresAt is { } expires
+        ? $"Enter the code sent to {Address}. It works until {expires.LocalDateTime:g}; a new one can be sent from the row."
+        : $"Enter the code sent to {Address}.";
+
+    private async Task<MutationOutcome> Submit()
+    {
+        if (MyChannel is { } channel)
+        {
+            return MutationOutcome.From(await Orchestrator.ConnectMyNotificationChannel.ExecuteAsync(
+                new ConnectMyNotificationChannelInput { Channel = channel, Code = _code.Trim() }));
+        }
+
+        var result = await Orchestrator.ConnectNotificationDestination.ExecuteAsync(
+            new ConnectNotificationDestinationInput { Id = Id, Code = _code.Trim() });
+
+        return MutationOutcome.From(result);
+    }
+}

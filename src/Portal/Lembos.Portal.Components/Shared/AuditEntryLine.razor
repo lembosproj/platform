@@ -1,0 +1,49 @@
+@*
+    An audit entry as a reader reads it: what happened, in the event's own sentence, with the event's name in a chip
+    beside it.
+
+    The sentence comes from the server, frozen when the entry was written (ADR003), and is shown as it came — this
+    never words an event itself. The glyph says what sort of change it was, so a trail is scanned by colour before it
+    is read. The chip is the stable name a filter matches on, and clicking it narrows the list to that event.
+
+    An entry written before sentences were kept has none, and shows the event's name as its line instead. The list
+    around it says once that such entries exist, rather than every row apologising for itself.
+*@
+
+@{
+    var (icon, color) = AuditEventName.ToneOf(EventName);
+}
+
+@* The glyph beside a block rather than in a row of items: a long sentence wraps under itself, and the chip follows
+   its last word instead of dropping to a line of its own under the glyph. *@
+<div class="d-flex align-start" style="gap:.625rem">
+    <ToneIcon Icon="@icon" Color="@color" Size="Size.Small" />
+    <div class="mud-typography-body2" style="min-width:0;padding-top:.125rem">
+        @if (Description is { Length: > 0 } sentence)
+        {
+            <span>@sentence</span>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="my-0 ml-2 mr-0"
+                     Style="vertical-align:middle" OnClick="@OnEventClick" title="@($"Show only {EventName}")">
+                @Humanised(EventName)
+            </MudChip>
+        }
+        else
+        {
+            <MudLink Typo="Typo.body2" OnClick="@OnEventClick" title="@($"Show only {EventName}")">
+                @Humanised(EventName)
+            </MudLink>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string EventName { get; set; } = string.Empty;
+
+    /// <summary>The event's own sentence. It is null on an entry written before sentences were kept.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>Narrows the list to this event.</summary>
+    [Parameter] public EventCallback OnEventClick { get; set; }
+
+    private static string Humanised(string eventName) => AuditEventName.Humanise(eventName);
+}

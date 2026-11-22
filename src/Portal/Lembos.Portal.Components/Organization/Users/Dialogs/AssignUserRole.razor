@@ -1,0 +1,37 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Granting a role.
+
+    Platform-owned in both modes: the directory decides who exists, and this platform decides what they may
+    do here. A directory-sourced installation still assigns its own roles.
+*@
+
+<EntityFormDialog ConfirmLabel="Assign" SuccessMessage="Role assigned." OnSubmit="@Submit"
+                  Description="They gain everything the role grants, on their next token.">
+    <ChildContent Context="errors">
+        <RolePicker Value="@_role" ValueChanged="@(value => _role = value)" Required="true"
+                    Exclude="@ExistingRoles" ForPerson="true"
+                    Error="@errors.Has(RoleField)" ErrorText="@errors.First(RoleField)"
+                    HelperText="Roles they already hold, and roles only a service account may hold, are not offered." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string RoleField = "RoleId";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>What they hold already, so the picker cannot offer a no-op.</summary>
+    [Parameter] public IReadOnlyCollection<Guid>? ExistingRoles { get; set; }
+
+    private RoleOption? _role;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.AssignRoleToUser.ExecuteAsync(
+            new AssignRoleToUserInput { Id = Id, RoleId = _role?.Id ?? Guid.Empty });
+
+        return MutationOutcome.From(result);
+    }
+}

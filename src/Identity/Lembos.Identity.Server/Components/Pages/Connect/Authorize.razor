@@ -1,0 +1,47 @@
+@page "/connect/authorize/consent"
+
+@using Microsoft.Extensions.Primitives
+
+<AccountPage Title="Authorization" Heading="Authorize">
+
+<MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+    @($"Do you want to grant {ApplicationName} access to your data? (scopes requested: {RequestedScopes})")
+</MudText>
+
+<MudStack Spacing="2" Justify="Justify.SpaceEvenly" Row="true">
+    <form method="post" action="@(HttpContext.Request.PathBase)/connect/authorize">
+        @foreach (var parameter in OpenIddictParameters)
+        {
+            <input type="hidden" name="@parameter.Key" value="@parameter.Value"/>
+        }
+        <input type="hidden" name="submit.Deny" value="true"/>
+        <MudStaticButton Size="Size.Medium" Variant="Variant.Filled" Color="Color.Error" FormAction="FormAction.Submit">
+            No
+        </MudStaticButton>
+    </form>
+    <form method="post" action="@(HttpContext.Request.PathBase)/connect/authorize">
+        @foreach (var parameter in OpenIddictParameters)
+        {
+            <input type="hidden" name="@parameter.Key" value="@parameter.Value"/>
+        }
+        <input type="hidden" name="submit.Accept" value="true"/>
+        <MudStaticButton Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                         FormAction="FormAction.Submit">
+            Yes
+        </MudStaticButton>
+    </form>
+</MudStack>
+
+</AccountPage>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    private string ApplicationName => HttpContext.Request.Query["applicationName"].ToString();
+    private string RequestedScopes => HttpContext.Request.Query["requestedScopes"].ToString();
+
+    // Pass through all query parameters except display-only ones added by the endpoint.
+    private IEnumerable<KeyValuePair<string, StringValues>> OpenIddictParameters =>
+        HttpContext.Request.Query.Where(p => p.Key is not "applicationName" and not "requestedScopes");
+
+}

@@ -1,0 +1,22 @@
+/* An input's name in the face it is written in, as the contract tables show one. */
+.spec-input {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+}
+
+/* What an environment reads instead, under the input it is for. */
+.spec-instead td {
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* The layers stacked as an environment's levels are; a slot's indented under its environment (on the panel itself). */
+.spec-layers {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The layer a place on the path opened: marked down its edge, so the eye lands on it among the others. */
+.spec-layers ::deep .spec-layer-opened {
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
+}

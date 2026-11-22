@@ -1,0 +1,37 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    The reader's own Slack, by their member id. The Lembos app sends them a code there, and nothing else is sent until
+    they enter it — so nobody has another person's notifications sent to them.
+*@
+
+<EntityFormDialog ConfirmLabel="Send me a code" SuccessMessage="A code is on its way to your Slack." OnSubmit="@Submit"
+                  Description="The Lembos app messages you a code in Slack. Enter it here to have your notifications sent there.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_memberId" Label="Your Slack member id" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true" Placeholder="U0123456789"
+                      HelperText="On your Slack profile, under ⋮, Copy member ID."
+                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string AddressField = "Address.SlackMember.MemberId";
+
+    [Parameter] public string? MemberId { get; set; }
+
+    private string _memberId = string.Empty;
+
+    protected override void OnParametersSet() => _memberId = MemberId ?? string.Empty;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.SetMyNotificationAddress.ExecuteAsync(
+            new SetMyNotificationAddressInput
+            {
+                Address = new PersonalDestinationAddressInput { SlackMember = new SlackMemberAddressInput { MemberId = _memberId.Trim() } }
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

@@ -1,0 +1,469 @@
+@page "/platform/placement-rules/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetPlacementRule_PlacementRule>
+@using Lembos.Portal.Components.Platform.Environments
+
+@using Forms = Lembos.Portal.Components.Platform.PlacementRules.Dialogs
+
+@*
+    One placement rule: a workload selector, an environment selector, and whether the pair is admitted.
+
+    It admits; it does not place. Which slots a workload occupies is its own spec version's intent, and this
+    rule answers "may" and, at most, "not more than" — the allowed slots are a ceiling, not a choice. Laid out as
+    an execution target's page is: its details first, headed by the rule read as a sentence because that is how
+    anybody checks one, then the two halves side by side with their edits on them, then the ceiling full width.
+
+    Every edit changes what may be placed next and moves nothing already running (ADR005). That is said once,
+    under the sentence, rather than in every dialog as a warning nobody reads by the third.
+*@
+
+<PageTitle>@(EntityName ?? "Placement rule") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such placement rule"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="The link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to placement rules</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } rule)
+        {
+            <PageHeader Title="@rule.Name" Description="@rule.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Color="@(rule.Mode == PlacementMode.Deny ? Color.Error : Color.Default)">@rule.Mode</MudChip>
+                    <StatusChip Value="@rule.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(rule)" />
+                </Actions>
+            </PageHeader>
+
+            @if (rule.Status == PlacementRuleStatus.Suspended)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Suspended: not consulted. Placements it would have decided fall to the next matching rule — or
+                    to none, which refuses them.
+                </MudAlert>
+            }
+            else if (rule.Status == PlacementRuleStatus.Archived)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Archived: kept for the record and never consulted.
+                </MudAlert>
+            }
+
+            <StatusBand>
+                <StatFigure Label="Mode" Value="@rule.Mode.ToString()"
+                            Hint="Whether a workload and environment this rule matches are admitted or refused."
+                            Tone="@(rule.Mode == PlacementMode.Deny ? Color.Warning : Color.Default)" />
+
+                <StatFigure Label="Workloads" Value="@CountOrEvery(_names.Clauses(rule.WorkloadSelector).Count)"
+                            Detail="@(_names.Clauses(rule.WorkloadSelector).Count == 0 ? "every workload" : "clauses")"
+                            Hint="How narrowly the workload half matches. Each clause narrows it further." />
+
+                <StatFigure Label="Environments" Value="@CountOrEvery(_names.Clauses(rule.EnvironmentSelector).Count)"
+                            Detail="@(_names.Clauses(rule.EnvironmentSelector).Count == 0 ? "every environment" : "clauses")"
+                            Hint="How narrowly the environment half matches." />
+
+                <StatFigure Label="Slots" Value="@(rule.AllowedSlots.Count == 0 ? "Any" : rule.AllowedSlots.Count.ToString())"
+                            Detail="@(rule.AllowedSlots.Count == 0 ? null : "the only ones allowed")"
+                            Hint="The ceiling on which slots an admitted workload may occupy. Empty permits any." />
+
+                <StatFigure Label="Rank" Value="@rule.Specificity.ToString()" Detail="@($"priority {rule.Priority}")"
+                            Hint="Specificity decides between matching rules; priority breaks a tie. Higher wins both." />
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <MudText Typo="Typo.subtitle1" Color="@(rule.Mode == PlacementMode.Deny ? Color.Error : Color.Default)">
+                                    @_names.Sentence(rule)@(rule.AllowedSlots.Count > 0 ? $", on {rule.AllowedSlots.Count} slot{(rule.AllowedSlots.Count == 1 ? "" : "s")} only" : "").
+                                </MudText>
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mb-3">
+                                    Changing it changes what may be placed next. Nothing already running moves.
+                                </MudText>
+
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@rule.OwnerId" Name="@_names.Group(rule.OwnerId)" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@NameOf(rule)" />
+                                    <Property Name="Namespace" Value="@NamespaceOf(rule)" HideWhenEmpty="true" />
+                                    <Property Name="Mode" Value="@rule.Mode.ToString()" />
+                                    <Property Name="Status">
+                                        <StatusChip Value="@rule.Status" />
+                                    </Property>
+                                    <Property Name="Specificity" Value="@rule.Specificity.ToString()" />
+                                    <Property Name="Priority" Value="@rule.Priority.ToString()" />
+                                    <AuditProperties CreatedAt="@rule.Audit?.CreatedAt"
+                                                     CreatedBy="@rule.Audit?.CreatedBy"
+                                                     ModifiedAt="@rule.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@rule.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Which workloads" Icon="@LembosIcons.Component" IconColor="Color.Primary">
+                                <Actions>
+                                    @EditButton("Edit", Opens(WorkloadsDialog))
+                                </Actions>
+                                <ChildContent>
+                                    @if (rule.WorkloadSelector is var workloads && _names.Clauses(workloads).Count == 0)
+                                    {
+                                        <InlineEmpty Text="Every workload. Nothing narrows it." />
+                                    }
+                                    else
+                                    {
+                                        <PropertyList>
+                                            @if (workloads.SubjectId is { } subject)
+                                            {
+                                                <Property Name="@(workloads.SubjectType ?? "Subject")">
+                                                    @if (PlacementVocabulary.SubjectHref(workloads.SubjectType, subject) is { } href)
+                                                    {
+                                                        <MudLink Href="@href" Typo="Typo.body2">@_names.Subject(workloads.SubjectType, subject)</MudLink>
+                                                    }
+                                                    else
+                                                    {
+                                                        @_names.Subject(workloads.SubjectType, subject)
+                                                    }
+                                                </Property>
+                                            }
+                                            @if (workloads.SoftwareSystemId is { } system)
+                                            {
+                                                <Property Name="Software system">
+                                                    <MudLink Href="@EntityTypes.SoftwareSystems.HrefFor(system)" Typo="Typo.body2">@_names.System(system)</MudLink>
+                                                </Property>
+                                            }
+                                            @if (workloads.BusinessDomainId is { } domain)
+                                            {
+                                                <Property Name="Business domain">
+                                                    <MudLink Href="@EntityTypes.BusinessDomains.HrefFor(domain)" Typo="Typo.body2">@_names.Domain(domain)</MudLink>
+                                                </Property>
+                                            }
+                                            @if (workloads.OwnerGroupId is { } group)
+                                            {
+                                                <Property Name="Owned by">
+                                                    <MudLink Href="@EntityTypes.Groups.HrefFor(group)" Typo="Typo.body2">@_names.Group(group)</MudLink>
+                                                </Property>
+                                            }
+                                            <Property Name="Built from" Value="@(workloads.BlueprintType is { } type ? $"{type} blueprints" : null)" HideWhenEmpty="true" />
+                                        </PropertyList>
+                                    }
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Into which environments" Icon="@LembosIcons.Environment" IconColor="Color.Info">
+                                <Actions>
+                                    @EditButton("Edit", Opens(EnvironmentsDialog))
+                                </Actions>
+                                <ChildContent>
+                                    @if (rule.EnvironmentSelector is var environments && _names.Clauses(environments).Count == 0)
+                                    {
+                                        <InlineEmpty Text="Every environment. Nothing narrows it." />
+                                    }
+                                    else
+                                    {
+                                        <PropertyList>
+                                            @if (environments.EnvironmentId is { } environment)
+                                            {
+                                                <Property Name="Environment">
+                                                    <MudLink Href="@EntityTypes.Environments.HrefFor(environment)" Typo="Typo.body2">@_names.Environment(environment)</MudLink>
+                                                </Property>
+                                            }
+                                            <Property Name="Stage" Value="@(environments.Stage is { } stage ? EnvironmentStages.Label(stage) : null)" HideWhenEmpty="true" />
+                                            <Property Name="Environment type" Value="@environments.EnvironmentType" HideWhenEmpty="true" />
+                                        </PropertyList>
+                                    }
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <DetailCard Title="@($"Allowed slots ({rule.AllowedSlots.Count})")" Icon="@LembosIcons.Slot" IconColor="Color.Warning">
+                                <Actions>
+                                    @if (rule.Mode != PlacementMode.Deny)
+                                    {
+                                        @EditButton("Edit", Opens(SlotsDialog))
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    @if (rule.Mode == PlacementMode.Deny)
+                                    {
+                                        @* A Deny rule caps nothing: nothing gets through it to cap. *@
+                                        <InlineEmpty Text="None — a Deny rule has nothing to restrict." />
+                                    }
+                                    else if (rule.AllowedSlots.Count == 0)
+                                    {
+                                        <InlineEmpty Text="Any slot. Workloads this admits go wherever their own intent says." />
+                                    }
+                                    else
+                                    {
+                                        <PropertyList>
+                                            @foreach (var environment in rule.AllowedSlots.GroupBy(slot => slot.EnvironmentId))
+                                            {
+                                                <Property Name="@_names.Environment(environment.Key)">
+                                                    @foreach (var slot in environment.OrderBy(slot => slot.SlotName, StringComparer.Ordinal))
+                                                    {
+                                                        <MudLink Href="@EnvironmentLinks.Slot(environment.Key, slot.SlotName)"
+                                                                 Typo="Typo.body2" Class="mr-3">@slot.SlotName</MudLink>
+                                                    }
+                                                </Property>
+                                            }
+                                        </PropertyList>
+                                    }
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@rule.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string WorkloadsDialog = "workloads";
+    private const string EnvironmentsDialog = "environments";
+    private const string SlotsDialog = "slots";
+    private const string PriorityDialog = "priority";
+    private const string ModeDialog = "mode";
+    private const string SuspendDialog = "suspend";
+    private const string ResumeDialog = "resume";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private PlacementVocabulary _names = PlacementVocabulary.Empty;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.PlacementRules;
+
+    protected override string? EntityName => Entity?.Name;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(Rename)),
+            [DescriptionDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(EditDescription)),
+            [WorkloadsDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(EditWorkloads)),
+            [EnvironmentsDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(EditEnvironments)),
+            [SlotsDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(EditSlots)),
+            [PriorityDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(ChangePriority)),
+            [ModeDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, () => WithEntity(ChangeMode)),
+            [SuspendDialog] = new(PermissionNames.DeliveryPlacementRulesArchive, () => WithEntity(Suspend)),
+            [ResumeDialog] = new(PermissionNames.DeliveryPlacementRulesArchive, () => WithEntity(Resume)),
+            [ArchiveDialog] = new(PermissionNames.DeliveryPlacementRulesArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.DeliveryPlacementRulesArchive, () => WithEntity(Restore))
+        };
+
+    protected override async Task<(string?, IGetPlacementRule_PlacementRule?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetPlacementRule.ExecuteAsync(Id, cancellation);
+
+        if (result.IsErrorResult())
+            return (result.Errors[0].Message, null);
+
+        // Read leniently — see PlacementVocabulary.
+        var names = await Orchestrator.ListPlacementVocabulary.ExecuteAsync(cancellation);
+        _names = new PlacementVocabulary(names.Data);
+
+        return (null, result.Data?.PlacementRule);
+    }
+
+    private static string CountOrEvery(int count) => count == 0 ? "All" : count.ToString();
+
+    /// <summary>The rule's own name and its namespace, split apart in the same way as an execution target's.</summary>
+    private static string NameOf(IGetPlacementRule_PlacementRule rule) =>
+        rule.Name.LastIndexOf('/') is var slash and >= 0 ? rule.Name[(slash + 1)..] : rule.Name;
+
+    private static string? NamespaceOf(IGetPlacementRule_PlacementRule rule) =>
+        rule.Name.LastIndexOf('/') is var slash and >= 0 ? rule.Name[..slash] : null;
+
+    /// <summary>The edit on a card: labelled, quiet, and gated like the command it opens.</summary>
+    private RenderFragment EditButton(string label, Func<Task> open) => @<PermissionView Permission="@PermissionNames.DeliveryPlacementRulesWrite">
+        <MudButton StartIcon="@LembosIcons.Ui.Edit" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                   OnClick="@open" Disabled="@IsArchived">
+            @label
+        </MudButton>
+    </PermissionView>;
+
+    private bool IsArchived => Entity is { Status: PlacementRuleStatus.Archived };
+
+    // ── Acts ──
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetPlacementRule_PlacementRule rule)
+    {
+        var archived = rule.Status == PlacementRuleStatus.Archived;
+        var suspended = rule.Status == PlacementRuleStatus.Suspended;
+        var gone = archived ? "Restore it first — an archived rule is not changed." : null;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.DeliveryPlacementRulesWrite,
+                Opens(RenameDialog), DisabledReason: gone),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.DeliveryPlacementRulesWrite,
+                Opens(DescriptionDialog), DisabledReason: gone),
+            new($"Change to {(rule.Mode == PlacementMode.Deny ? PlacementModes.Allow : PlacementModes.Deny)}",
+                LembosIcons.Ui.ChangeType, PermissionNames.DeliveryPlacementRulesWrite, Opens(ModeDialog),
+                DisabledReason: gone),
+            new("Change priority", LembosIcons.Ui.ArrowUp, PermissionNames.DeliveryPlacementRulesWrite,
+                Opens(PriorityDialog), DisabledReason: gone)
+        };
+
+        if (suspended)
+        {
+            actions.Add(new EntityAction("Resume", LembosIcons.Ui.Run,
+                PermissionNames.DeliveryPlacementRulesArchive, Opens(ResumeDialog)));
+        }
+        else if (!archived)
+        {
+            actions.Add(new EntityAction("Suspend", LembosIcons.Ui.Hold,
+                PermissionNames.DeliveryPlacementRulesArchive, Opens(SuspendDialog), Destructive: true));
+        }
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.DeliveryPlacementRulesArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    private Task Rename(IGetPlacementRule_PlacementRule rule) =>
+        RenameAsync(rule.Name, async name => MutationOutcome.From(
+            await Orchestrator.RenamePlacementRule.ExecuteAsync(
+                new RenamePlacementRuleInput
+                {
+                    Id = rule.Id,
+                    Name = name,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(rule.Id)
+                })));
+
+    private Task EditDescription(IGetPlacementRule_PlacementRule rule) =>
+        EditDescriptionAsync(rule.Name, rule.Description,
+            "Why this rule exists. Read by whoever finds it deciding something months from now.",
+            async description => MutationOutcome.From(await Orchestrator.UpdatePlacementRuleDescription.ExecuteAsync(
+                new UpdatePlacementRuleDescriptionInput
+                {
+                    Id = rule.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(rule.Id)
+                })));
+
+    private Task EditWorkloads(IGetPlacementRule_PlacementRule rule) =>
+        ShowDialogAsync<Forms.EditWorkloadSelector>($"Which workloads {rule.Name} matches", new DialogParameters
+        {
+            { nameof(Forms.EditWorkloadSelector.Id), rule.Id },
+            { nameof(Forms.EditWorkloadSelector.Model), Forms.WorkloadSelectorModel.From(rule.WorkloadSelector, _names) }
+        });
+
+    private Task EditEnvironments(IGetPlacementRule_PlacementRule rule) =>
+        ShowDialogAsync<Forms.EditEnvironmentSelector>($"Which environments {rule.Name} matches", new DialogParameters
+        {
+            { nameof(Forms.EditEnvironmentSelector.Id), rule.Id },
+            { nameof(Forms.EditEnvironmentSelector.Model), Forms.EnvironmentSelectorModel.From(rule.EnvironmentSelector) },
+            { nameof(Forms.EditEnvironmentSelector.Names), _names },
+            { nameof(Forms.EditEnvironmentSelector.HasAllowedSlots), rule.AllowedSlots.Count > 0 }
+        });
+
+    private Task EditSlots(IGetPlacementRule_PlacementRule rule) =>
+        ShowDialogAsync<Forms.EditAllowedSlots>($"Slots {rule.Name} allows", new DialogParameters
+        {
+            { nameof(Forms.EditAllowedSlots.Id), rule.Id },
+            { nameof(Forms.EditAllowedSlots.Names), _names },
+            { nameof(Forms.EditAllowedSlots.EnvironmentId), rule.EnvironmentSelector.EnvironmentId },
+            { nameof(Forms.EditAllowedSlots.Stage), rule.EnvironmentSelector.Stage },
+            { nameof(Forms.EditAllowedSlots.EnvironmentType), rule.EnvironmentSelector.EnvironmentType },
+            {
+                nameof(Forms.EditAllowedSlots.Current),
+                (IReadOnlyList<(Guid, string)>)[.. rule.AllowedSlots.Select(slot => (slot.EnvironmentId, slot.SlotName))]
+            }
+        });
+
+    private Task ChangePriority(IGetPlacementRule_PlacementRule rule) =>
+        ShowDialogAsync<Forms.ChangeRulePriority>($"Priority of {rule.Name}", new DialogParameters
+        {
+            { nameof(Forms.ChangeRulePriority.Id), rule.Id },
+            { nameof(Forms.ChangeRulePriority.CurrentPriority), rule.Priority }
+        });
+
+    private Task ChangeMode(IGetPlacementRule_PlacementRule rule)
+    {
+        var toDeny = rule.Mode != PlacementMode.Deny;
+
+        return ConfirmAsync(
+            title: toDeny ? $"Make {rule.Name} a Deny rule?" : $"Make {rule.Name} an Allow rule?",
+            message: toDeny
+                ? "Everything this rule matches is refused instead of admitted."
+                : "Everything this rule matches is admitted instead of refused.",
+            consequence: toDeny && rule.AllowedSlots.Count > 0
+                ? "This rule restricts slots, and a Deny rule cannot — clear its allowed slots first, or this will be refused."
+                : "It changes what may be placed next. Nothing already running moves.",
+            confirmLabel: toDeny ? "Make Deny" : "Make Allow",
+            success: "Mode changed.",
+            command: async () => MutationOutcome.From(await Orchestrator.ChangePlacementRuleMode.ExecuteAsync(
+                new ChangePlacementRuleModeInput
+                {
+                    Id = rule.Id,
+                    Mode = toDeny ? PlacementModes.Deny : PlacementModes.Allow
+                })));
+    }
+
+    private Task Suspend(IGetPlacementRule_PlacementRule rule) =>
+        ReasonAsync(
+            title: $"Suspend {rule.Name}?",
+            message: "The rule stops being consulted until it is resumed.",
+            consequence: "Placements it would have decided fall to the next matching rule — or to none, which refuses them.",
+            confirmLabel: "Suspend",
+            success: "Rule suspended.",
+            command: async reason => MutationOutcome.From(await Orchestrator.SuspendPlacementRule
+                .ExecuteAsync(new SuspendPlacementRuleInput { Id = rule.Id, Reason = reason })));
+
+    private Task Resume(IGetPlacementRule_PlacementRule rule) =>
+        ConfirmAsync(
+            title: $"Resume {rule.Name}?",
+            message: "The rule is consulted again.",
+            consequence: null,
+            confirmLabel: "Resume",
+            success: "Rule resumed.",
+            command: async () => MutationOutcome.From(await Orchestrator.ResumePlacementRule
+                .ExecuteAsync(new ResumePlacementRuleInput { Id = rule.Id })));
+
+    private Task Archive(IGetPlacementRule_PlacementRule rule) =>
+        ReasonAsync(
+            title: $"Archive {rule.Name}?",
+            message: "The rule is kept for the record and never consulted again unless restored.",
+            consequence: "Placements it would have decided fall to the next matching rule. Nothing already running moves.",
+            confirmLabel: "Archive",
+            success: "Rule archived.",
+            command: async reason => MutationOutcome.From(await Orchestrator.ArchivePlacementRule
+                .ExecuteAsync(new ArchivePlacementRuleInput { Id = rule.Id, Reason = reason })));
+
+    private Task Restore(IGetPlacementRule_PlacementRule rule) =>
+        RestoreAsync(rule.Name,
+            message: "The rule is consulted again.",
+            success: "Rule restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestorePlacementRule
+                .ExecuteAsync(new RestorePlacementRuleInput { Id = rule.Id })));
+
+}

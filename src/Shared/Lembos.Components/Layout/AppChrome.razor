@@ -1,0 +1,172 @@
+@*
+    The chrome every Lembos web app wears: app bar, navigation drawer, content column — the Portal's, and
+    Identity's account pages, so that following the Portal's "Manage account" link does not land somewhere that
+    looks like a different product. Each app's layout wraps its pages in this and hands in what differs: its
+    navigation entries and its account menu.
+
+    Inside the shared MainLayout, not instead of it. MainLayout owns the theme and MudBlazor's providers, which
+    must render once per circuit; a component carrying them alongside the chrome would render a second
+    MudThemeProvider wherever a page composed it — two providers disagreeing about dark mode, seen as a theme
+    that flips back on navigation.
+
+    The bar has two arrangements, not one that reflows. On a desktop it is toolbar-like: toggle, search, then
+    the breadcrumb trail saying where you are. On a phone there is no room for a trail, so the bar becomes an
+    identity strip — menu, brand, account — and the theme toggle moves into the drawer, which is the only
+    place left with room for it.
+*@
+
+<MudLayout Class="page-app-layout">
+    <MudAppBar Class="page-appbar" Color="Color.Default" Elevation="0">
+        @*
+            One control, two metaphors, chosen by CSS rather than by measuring the viewport.
+
+            The drawer is a different thing at each width — a rail that widens on a desktop, an overlay that
+            appears on a phone — and one icon cannot describe both. Which is on screen is decided here by the
+            same breakpoint classes the rest of this bar uses, so the right one is in the prerendered markup;
+            picking it from the measured viewport instead would render the desktop icon first and swap it
+            once JavaScript arrived, on every page load.
+        *@
+        <div class="d-md-none">
+            @*
+                No Edge.Start, unlike its desktop counterpart. That pulls a button 12px towards the edge it
+                sits on, and the account button opposite it has no such pull — so the two ends of the bar
+                were tuned differently and the menu button sat closer to its edge than the account did to
+                its own. Left plain, the pair are mirror images, which is the only arrangement that looks
+                deliberate on a bar this narrow.
+            *@
+            <MudTooltip Text="@(_drawerOpen ? "Hide navigation" : "Show navigation")">
+                <MudIconButton OnClick="@ToggleDrawerAsync" Icon="@LembosIcons.Ui.Navigation"
+                               Color="Color.Inherit"
+                               aria-label="@(_drawerOpen ? "Hide navigation" : "Show navigation")" />
+            </MudTooltip>
+        </div>
+
+        <div class="d-none d-md-block">
+            <MudTooltip Text="@ToggleDrawerLabel">
+                <MudIconButton OnClick="@ToggleDrawerAsync" Icon="@ToggleDrawerIcon" Color="Color.Inherit"
+                               Edge="Edge.Start" aria-label="@ToggleDrawerLabel" />
+            </MudTooltip>
+        </div>
+
+        @* Phone: brand centred between the toggle and search, because a trail will not fit. *@
+        <div class="d-flex align-center flex-grow-1 d-md-none">
+            <MudSpacer/>
+            <NavLink ActiveClass="d-flex align-center" href="/">
+                <LembosLogo/>
+                @* Wordmark, not a heading. See the matching note on the drawer header below. *@
+                <MudText Color="Color.Primary" Typo="Typo.h5" HtmlTag="span" Class="page-brand-text">Lembos</MudText>
+            </NavLink>
+            <MudSpacer />
+            @Actions
+            @AccountMenu
+        </div>
+
+        @* Desktop: the trail, which is what the breadcrumb service publishes. *@
+        <div class="d-none d-md-flex align-center flex-grow-1">
+            <MudBreadcrumbs Items="@_breadcrumbs" Class="py-0" />
+            <MudSpacer />
+            <ThemeToggle />
+            @Actions
+            @AccountMenu
+        </div>
+    </MudAppBar>
+
+    @*
+        Mini rather than Responsive: closed is a rail of icons, not nothing. The content column is
+        deliberately uncapped (see .page-content in the shared stylesheet) because these pages are tables, and a table is
+        worth more per column that fits — so the 144px between a 200px drawer and a 56px rail is width the
+        page can actually spend. What the rail buys back is that navigating away from a module no longer
+        costs a round trip through a drawer you cannot see.
+
+        Below Md the variant degrades to Temporary on its own, so the phone still gets the overlay it had.
+    *@
+    @*
+        Open and OpenChanged separately rather than @bind-Open, because the drawer has opinions of its own
+        about when it should be open and we have to hear them. See OnDrawerOpenChanged.
+    *@
+    <MudDrawer Open="@_drawerOpen" OpenChanged="@OnDrawerOpenChanged" Elevation="2" Breakpoint="Breakpoint.Md"
+               ClipMode="DrawerClipMode.Never" Variant="@DrawerVariant.Mini"
+               Style="z-index:1500;" aria-label="Main navigation">
+        @*
+            Phone only: the controls that live in the bar on a desktop. Without this they would be
+            unreachable below the breakpoint rather than merely rearranged.
+        *@
+        <div class="d-block d-md-none">
+            <MudToolBar Gutters="false" Class="page-gray-bg">
+                <MudTooltip Text="Close">
+                    <MudIconButton Icon="@LembosIcons.Ui.Close" Color="Color.Inherit"
+                                   OnClick="@ToggleDrawerAsync" aria-label="Close navigation" />
+                </MudTooltip>
+                <MudSpacer />
+                @*
+                    The theme toggle only, and not the whole set of bar controls.
+
+                    The account menu stays in the bar, where it is reachable without opening the navigation
+                    first; a second one here, in a drawer opened over the bar, would offer the same thing twice
+                    side by side, which reads as two different things. The theme toggle is the one control with
+                    nowhere else to go at this width.
+                *@
+                <ThemeToggle />
+            </MudToolBar>
+        </div>
+
+        @*
+            The header keeps its own padding rather than the drawer's px-4, so that the logo lands on the
+            same centre line as the nav icons below it once the drawer is a rail. MudBlazor hides nav link
+            text in a collapsed mini drawer but knows nothing about anything else in there, so the wordmark
+            is hidden by the shared stylesheet — otherwise it is clipped mid-word by the rail's edge.
+        *@
+        <MudDrawerHeader LinkToIndex="true" Class="d-none d-md-flex align-center page-drawer-header">
+            <LembosLogo/>
+            @* A wordmark, not a heading — hence the span. Left as an h4 it announced itself as a section
+               title ahead of the page's own h1, so the document read as though it began with "Lembos". *@
+            <MudText Color="Color.Primary" Typo="Typo.h4" HtmlTag="span" Class="page-brand-text">Lembos</MudText>
+        </MudDrawerHeader>
+
+        @NavigationMenu
+        <MudSpacer />
+
+        @*
+            The build, at the foot of the drawer.
+
+            Below the spacer, so it sits on the bottom edge rather than under the last nav entry — the drawer
+            is a flex column, and the two together are what pin it there whether the menu has four entries or
+            twelve. It is the first thing worth knowing when a page behaves differently from how somebody
+            remembers it, and asking a reader to find it anywhere else is asking them to already know where
+            it is.
+        *@
+        @* Two forms, swapped by the shared stylesheet with the drawer's state: written out beside the labels, and a
+           chip on the rail — where the line would be clipped to "Vers" — titled with the whole of it. *@
+        <div class="page-drawer-version">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary page-drawer-version-text">Version: @AppVersion</MudText>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip"
+                     title="@($"Version {AppVersion}")">@AppVersion</MudChip>
+        </div>
+    </MudDrawer>
+
+    @*
+        The content column fills the screen rather than stopping at a fixed container width. See .page-content
+        in the shared stylesheet for why the cap is gone rather than merely raised.
+    *@
+    <MudMainContent Class="pt-16">
+        <div class="page-content">
+            @ChildContent
+        </div>
+    </MudMainContent>
+
+    @*
+        Not inline, so the wrapper takes no space — which it did not previously have to.
+
+        MudTooltip wraps its child in an inline element by default, and an inline element occupies a line
+        even at zero height. That was invisible while the content column grew with the page; now that a
+        filling page makes the column exactly the height of the screen, the line is twenty pixels the page
+        scrolls by — which is the second scrollbar the filling layout exists to avoid. The button inside is
+        fixed-positioned whenever it is shown at all, so it never needed the line.
+    *@
+    <MudTooltip Text="Scroll to top" Inline="false">
+        <MudScrollToTop TopOffset="400" Style="z-index:2000;">
+            <MudFab StartIcon="@LembosIcons.Ui.ArrowUp" Color="Color.Primary"
+                    aria-label="Scroll to top" />
+        </MudScrollToTop>
+    </MudTooltip>
+</MudLayout>

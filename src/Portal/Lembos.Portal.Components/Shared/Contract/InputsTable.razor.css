@@ -1,0 +1,79 @@
+/* A module's default is a JSON value, read as code beside the expressions (Shared/Expression) but quieter: it is
+   what stands when nothing is sent, not something the blueprint answers. */
+.contract-code {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+    /* Shortened to a cell's width already, so it never wraps mid-value. */
+    white-space: nowrap;
+}
+
+/* Beside a version: the columns hold their widths, and a cell's content keeps inside it. */
+.contract-fit ::deep table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.contract-fit ::deep td {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+/* Read in full, the table still keeps to its card, at the widths the colgroup gives. Laid out from the content, a long
+   default or a nested name widened the table past the card and the reader scrolled it sideways. A name wraps anywhere,
+   since an identifier has no word to break at, and the columns no longer let it squeeze to a letter. */
+.contract-full {
+    container-type: inline-size;
+}
+
+.contract-full ::deep table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.contract-name {
+    width: 28%;
+}
+
+.contract-type,
+.contract-provider {
+    width: 6.5rem;
+}
+
+.contract-owner {
+    width: 6rem;
+}
+
+.contract-full ::deep td {
+    overflow: hidden;
+}
+
+.contract-full ::deep td:first-child {
+    overflow-wrap: anywhere;
+}
+
+/* Narrow — a version beside the list of versions — the owner goes: the provider beside it says the same of each place.
+   Every row of the full table has the owner third and no cell spans columns, so the position names it. */
+@container (max-width: 48rem) {
+    .contract-owner,
+    .contract-full ::deep th:nth-child(3),
+    .contract-full ::deep td:nth-child(3) {
+        display: none;
+    }
+
+    .contract-type {
+        width: 5rem;
+    }
+
+    .contract-full ::deep th,
+    .contract-full ::deep td {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+}
+
+/* ── What a tool was applied with, and what differs now ── */
+
+/* An input whose value now is not the one applied: a bar at the row's edge, in the colour of the word under its name. */
+tr.contract-changed > td:first-child {
+    box-shadow: inset 3px 0 0 var(--mud-palette-warning);
+}

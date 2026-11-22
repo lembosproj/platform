@@ -1,0 +1,45 @@
+@using Net.Codecrete.QrCodeGenerator
+
+@*
+    The key an authenticator app is set up with, as a QR code and as text.
+
+    Shared by the enrolment page an administrator is sent to and the account page's sheet, so both show the
+    same two ways in. The code is drawn on the server as one SVG path rather than by a script in the browser:
+    the sign-in pages allow no script but their own, and a picture needs none. Black on white whatever the
+    theme, because a scanner wants the contrast it was designed for.
+*@
+
+<MudStack Spacing="2" AlignItems="AlignItems.Center">
+    <MudText Typo="Typo.body2">
+        Scan this with an authenticator app — 1Password, Google Authenticator, Microsoft Authenticator, or any
+        other that reads QR codes.
+    </MudText>
+
+    <svg class="authenticator-qr" viewBox="0 0 @_extent @_extent" role="img"
+         aria-label="QR code for the authenticator key" shape-rendering="crispEdges">
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        <path d="@_path" fill="#000000"/>
+    </svg>
+
+    <MudText Typo="Typo.body2">Or type this key into the app, or copy it:</MudText>
+    <CopyableCode Value="@Key.Secret" Label="the key">@Key.SharedKey</CopyableCode>
+</MudStack>
+
+@code {
+    private const int Border = 2;
+
+    private string _path = "";
+    private int _extent;
+
+    [Parameter, EditorRequired] public AuthenticatorKey Key { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        // Medium correction: the URI is short, so the extra redundancy costs a few modules and buys a code
+        // that still scans from a laptop screen photographed at an angle.
+        var code = QrCode.EncodeText(Key.Uri, QrCode.Ecc.Medium);
+
+        _path = code.ToGraphicsPath(Border);
+        _extent = code.Size + 2 * Border;
+    }
+}

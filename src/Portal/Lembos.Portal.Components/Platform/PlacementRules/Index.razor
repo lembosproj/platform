@@ -1,0 +1,168 @@
+@page "/platform/placement-rules"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListPlacementRules_PlacementRules_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.PlacementRules.Dialogs
+
+@*
+    Every placement rule, in the order they are decided.
+
+    A rule is read as the sentence it makes — "Allow checkout/checkout-bff into production" — so that is the
+    widest column, and the selectors behind it are on the rule's own page. The order is the one the platform
+    resolves them in: most specific first, priority breaking a tie. Sorted any other way, the list would show
+    a rule above the one that actually wins against it.
+
+    Filtered on the page. The contract takes a status and nothing else, and the set is small by design.
+*@
+
+<PageTitle>Placement rules · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.DeliveryPlacementRulesWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New rule
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Mode" Value="@Facet(ModeFacet)" ValueChanged="@(value => SetFacet(ModeFacet, value))"
+                    Options="@([.. PlacementModes.All.Select(mode => (mode, mode))])" />
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([.. PlacementRuleStatuses.All.Select(status => (status, status))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="placement rule" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.ExecutionTargetRule">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Rule</MudTh>
+                        <MudTh>Slots</MudTh>
+                        <MudTh>
+                            <MudTooltip Text="Specificity, then priority. The first rule that matches a placement decides it.">
+                                <span>Rank</span>
+                            </MudTooltip>
+                        </MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="rule">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(rule.Id)">@rule.Name</a>
+                        </MudTd>
+                        <MudTd DataLabel="Rule">
+                            @* Deny is the exception and carries the colour; Allow is the ordinary case. *@
+                            <MudText Typo="Typo.body2" Color="@(rule.Mode == PlacementMode.Deny ? Color.Error : Color.Default)">
+                                @_names.Sentence(rule)
+                            </MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Slots">
+                            @if (rule.AllowedSlots.Count == 0)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">any</MudText>
+                            }
+                            else
+                            {
+                                @($"{rule.AllowedSlots.Count} only")
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Rank">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@rule.Specificity · @rule.Priority</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@rule.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string ModeFacet = "mode";
+    private const string StatusFacet = "status";
+
+    /// <summary>The most one request may ask for. The server refuses more rather than clamping.</summary>
+    private const int MaxTake = 50;
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private PlacementVocabulary _names = PlacementVocabulary.Empty;
+
+    protected override EntityType Type => EntityTypes.PlacementRules;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, ModeFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every rule."
+            : "With no rule, nothing may be placed anywhere. The platform seeds one that admits every workload everywhere.";
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.DeliveryPlacementRulesWrite, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreatePlacementRule>(
+            "New placement rule",
+            new DialogParameters { { nameof(Forms.CreatePlacementRule.Names), _names } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListPlacementRules_PlacementRules_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        // The server's page cap. The set is small by design; a platform past fifty rules sees the fifty the
+        // server returns, and that limit is the one to lift when it bites.
+        var rules = await Orchestrator.ListPlacementRules.ExecuteAsync(
+            Facet(StatusFacet), MaxTake, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        if (rules.IsErrorResult())
+            return (rules.Errors[0].Message, null);
+
+        // Read leniently — see PlacementVocabulary — so a missing permission costs names, not the list.
+        var names = await Orchestrator.ListPlacementVocabulary.ExecuteAsync(cancellation);
+        _names = new PlacementVocabulary(names.Data);
+
+        var matching = (rules.Data?.PlacementRules?.Items ?? [])
+            .Where(rule => Facet(ModeFacet) is not { } mode
+                           || string.Equals(rule.Mode.ToString(), mode, StringComparison.OrdinalIgnoreCase))
+            .Where(rule => Search is not { Length: > 0 } search
+                           || rule.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+                           || _names.Sentence(rule).Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(rule => rule.Specificity)
+            .ThenByDescending(rule => rule.Priority)
+            .ThenBy(rule => rule.Name, StringComparer.Ordinal)
+            .ToList();
+
+        return (null, new PagedItems<IListPlacementRules_PlacementRules_Items>(
+            matching.Count, InMemoryPage.Of(matching, PageNumber, PageSize)));
+    }
+}

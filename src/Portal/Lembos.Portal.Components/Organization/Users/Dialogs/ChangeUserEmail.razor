@@ -1,0 +1,37 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Changing where somebody is reached, and how they are identified.
+
+    Its own contract rather than part of a profile form, because the address is close to an identity: the
+    command refuses one already held by somebody else, and that refusal is the useful part.
+*@
+
+<EntityFormDialog ConfirmLabel="Change" SuccessMessage="Email updated." OnSubmit="@Submit"
+                  Description="This is how the platform identifies them as well as how it reaches them.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_email" Label="Email" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true" InputType="InputType.Email"
+                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string EmailField = "Email";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentEmail { get; set; }
+
+    private string _email = string.Empty;
+
+    protected override void OnInitialized() => _email = CurrentEmail ?? string.Empty;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeUserEmail.ExecuteAsync(
+            new ChangeUserEmailInput { Id = Id, Email = _email });
+
+        return MutationOutcome.From(result);
+    }
+}

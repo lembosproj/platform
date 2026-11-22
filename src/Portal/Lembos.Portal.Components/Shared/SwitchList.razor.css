@@ -1,0 +1,98 @@
+/*
+    A rail: as tall as it is allowed to be, scrolling inside rather than growing the page.
+
+    The cap is in rems rather than a percentage of the viewport, so the rail is the same height whether the
+    page beside it is a run tree or a pair of cards — a list that resized itself to whatever was next to it
+    would move the options under the reader's pointer as they navigated.
+*/
+.switch-list {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    max-height: 34rem;
+    overflow-y: auto;
+    /* Room for the selected row's border, which a scroll container would otherwise clip. */
+    padding: 2px;
+}
+
+/*
+    Each row is a small grid: the name takes the width, the status sits at the end of the same line, and
+    what qualifies it goes underneath.
+
+    The name and the status on one line rather than stacked, because that pairing is what the rail is
+    scanned for — "which of these failed" is answered by reading down the right-hand edge.
+*/
+.switch-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .125rem .5rem;
+    width: 100%;
+    appearance: none;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--mud-default-borderradius);
+    padding: .5rem .625rem;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+}
+
+.switch-row:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+/*
+    The chosen one, marked with a border and a tint rather than a fill — the same reading SwitchStrip
+    makes. A filled row reads as the only live one and the rest as disabled text, which is backwards:
+    they are all equally pickable and one of them happens to be current.
+*/
+.switch-row-on {
+    border-color: var(--mud-palette-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.switch-row-label {
+    font-size: var(--mud-typography-body2-size);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.switch-row-status {
+    justify-self: end;
+}
+
+/* Under the name, spanning both columns: it is the least urgent thing on the row. */
+.switch-row-detail {
+    grid-column: 1 / -1;
+    font-size: var(--mud-typography-caption-size);
+    color: var(--mud-palette-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* An attempt's stages in a row, one short bar each, coloured by how it went — a release list read at a glance. */
+.switch-row-stages {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 2px;
+    margin-top: .25rem;
+}
+
+.switch-stage {
+    flex: 1 1 0;
+    max-width: 2rem;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--mud-palette-lines-default);
+}
+
+.switch-stage-success { background: var(--mud-palette-success); }
+.switch-stage-error { background: var(--mud-palette-error); }
+.switch-stage-warning { background: var(--mud-palette-warning); }
+.switch-stage-info { background: var(--mud-palette-info); }
+.switch-stage-ready { background: var(--mud-palette-primary); }

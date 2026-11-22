@@ -1,0 +1,113 @@
+@*
+    What this thing is connected to, as a picture.
+
+    The property lists already state every relation in words, and for a single fact words are better —
+    "Blueprint: platform/postgres-cluster" is exact and takes one line. What a list cannot show is the shape: that a
+    component sits in a system that sits in a domain, and that two other things depend on it. That shape is the thing
+    people hold in their head wrongly, and it is the only reason this exists.
+
+    Drawn as a workflow's graph is (GraphDrawing, ADR017): containment as boxes inside boxes, a container's contents in
+    rows a kind at a time, and what depends on the page's own on its left and what it depends on on its right, each line
+    saying what it means (RelationsLayout). Every card and box names its kind in words, so there is no key, and the
+    drawing sits in the middle of its card, scrolling sideways where it is wide.
+
+    Each thing links to its page, as a workflow graph's nodes link to their steps; the page's own links nowhere. A panel
+    beside the map once described the thing picked, because a canvas that was panned and zoomed lost the reader's place
+    when it navigated; drawn this way, every page draws the same map around its own thing, so going to a neighbour shows
+    the same picture with the neighbour in the middle, and the panel only said again what the drawing shows.
+
+    Drawn from what the page has already fetched. No query of its own: a map that cost a round trip per relation would
+    make every detail page slower to answer questions it already answers in text.
+
+    Where side by side it does not fit its frame, it stacks: what depends on the page's own above it, what it depends on
+    below, the lines running down. A map that only scrolled sideways read as cut off. The same on a phone, its cards and
+    boxes a little smaller there, scrolling sideways only where even stacked it is wider than its card (ADR017).
+*@
+
+@if (!Data.IsMeaningful)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@EmptyDescription</MudText>
+}
+else
+{
+    <div class="map tab-fill">
+        <div class="map-graph">
+            <GraphDrawing Columns="@_columns" Edges="@_edges" Label="Relations" Arrows="true" Wraps="true" Stacks="true"
+                          Node="@CardOf" BoxHead="@HeadOf" FlowNodeOf="@(box => box.Box.Key)" BoxClass="@BoxClassOf" />
+        </div>
+
+        @if (Note is { Length: > 0 } note)
+        {
+            @* A map drawn from a paged list shows that page. Saying so is the difference between a picture that
+               changes as the reader pages a table beside it and a picture that appears to change on its own. *@
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">@note</MudText>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// A thing that holds nothing, drawn as a card. The card shows its kind's mark in its kind's colour, its name, and
+    /// its kind under the name, and links to its page. The page's own is outlined in its colour and links nowhere.
+    /// </summary>
+    private RenderFragment<GraphNode> CardOf => drawn => __builder =>
+    {
+        if (NodeById(drawn.Key) is not { } node)
+            return;
+
+        var kind = TypeOf(node)?.Singular ?? node.Type;
+
+        if (node is { IsFocus: false, Href: { Length: > 0 } href })
+        {
+            <a class="@CardClass(node)" href="@href" data-flow-node="@node.Id" title="@($"{node.Label} · {kind}")">
+                @CardBody(node, kind)
+            </a>
+        }
+        else
+        {
+            <div class="@CardClass(node)" data-flow-node="@node.Id" title="@($"{node.Label} · {kind}")"
+                 aria-current="@(node.IsFocus ? "page" : null)">
+                @CardBody(node, kind)
+            </div>
+        }
+    };
+
+    private RenderFragment CardBody(RelationNode node, string kind) =>
+        @<text>
+            <span class="map-card-tile">
+                <MudIcon Icon="@node.Icon" Color="@(TypeOf(node)?.Color ?? Color.Default)" Size="Size.Medium" />
+            </span>
+            <span class="map-card-text">
+                <span class="map-card-name">@NameOf(node.Label)</span>
+                <span class="map-card-kind">@kind</span>
+            </span>
+        </text>;
+
+    /// <summary>
+    /// A box's head, which reads like a card: its kind's mark, its name, and its kind in small text under the name. The
+    /// name links to its page. For the page's own, the name is bold and links nowhere.
+    /// </summary>
+    private RenderFragment<GraphBoxItem> HeadOf => box => __builder =>
+    {
+        if (NodeById(box.Box.Key) is not { } node)
+            return;
+
+        var kind = TypeOf(node);
+
+        <span class="map-box-label">
+            <MudIcon Icon="@node.Icon" Color="@(kind?.Color ?? Color.Default)" Size="Size.Medium" />
+            <span class="map-box-text">
+                @if (node is { IsFocus: false, Href: { Length: > 0 } href })
+                {
+                    <a class="graph-box-title map-box-title" href="@href">@NameOf(node.Label)</a>
+                }
+                else
+                {
+                    <span class="graph-box-title map-box-title map-box-title-own"
+                          aria-current="@(node.IsFocus ? "page" : null)">@NameOf(node.Label)</span>
+                }
+                <span class="map-box-kind">@(kind?.Singular ?? node.Type)</span>
+            </span>
+        </span>
+    };
+}

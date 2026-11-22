@@ -1,0 +1,319 @@
+@page "/platform/audit-log"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListAuditEntries_AuditLog_Items>
+@using Lembos.Portal.Components.Platform.Environments
+
+@*
+    Who did what, to which thing, and when — across the whole platform.
+
+    Each entity's own Audit tab answers "what happened to this". This answers the questions that start from
+    somewhere else: what did this person do today, what happened in the hour before the incident, which
+    targets had credentials issued. So the filters are the actor, the kind of thing, and the window, and every
+    row links to the thing it is about.
+
+    No search box. The contract matches an event name exactly and has no free text, and a box that narrowed
+    nothing would let a reader believe the list had been narrowed. Clicking an event filters by exactly that
+    name instead, as the per-entity dialog does.
+
+    Each row reads as the event's own sentence, and names the thing it is about as it was called then — so an entry
+    about a component renamed or archived since still says which. Both come from the server, written with the entry.
+*@
+
+<PageTitle>Audit log · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Filters>
+        <FilterMenu Label="Entity Type" Value="@Facet(EntityTypeFacet)" ValueChanged="@(value => SetFacet(EntityTypeFacet, value))"
+                    Options="@([.. LoggedTypes.Select(type => (type, type))])" />
+
+        <FilterMenu Label="Actor" Value="@Facet(ActorTypeFacet)" ValueChanged="@(value => SetFacet(ActorTypeFacet, value))"
+                    Options="@([("USER", "People"), ("SERVICE_ACCOUNT", "Service accounts")])" />
+
+        @* One pill for the period, as on an entity's Audit tab: the common spans by name, and a calendar for the
+           rest. The URL keeps the dates themselves, so a link pasted next week still names the same window. *@
+        <FilterMenu Label="When" Value="@WhenValue" ValueChanged="@OnWhenChanged" Options="@WhenOptions"
+                    AnyText="Any time" />
+    </Filters>
+
+    @* The event filter has no control of its own, so it is shown where it can be undone — above the
+       entries it narrows, in the reader's words rather than the kebab-case the server matches on. In
+       the filter panel it was a raw event name wider than the panel it sat in. *@
+    <Count>
+        <div class="d-flex align-center flex-wrap" style="gap:.5rem 1rem">
+            <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="entry" PluralOverride="entries" />
+            @if (Facet(EventFacet) is { } eventName)
+            {
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small"
+                         OnClose="@(() => SetFacet(EventFacet, null))">
+                    Only:&nbsp;<AuditEventName Value="@eventName" />
+                </MudChip>
+            }
+        </div>
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.AuditLog">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <AuditNotes Retention="@_retention?.Notice" Undescribed="@Page.Items.Any(entry => entry.Description is null)" />
+
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh Style="white-space:nowrap">When</MudTh>
+                        <MudTh>What happened</MudTh>
+                        <MudTh>About</MudTh>
+                        <MudTh>Actor</MudTh>
+                        <MudTh />
+                    </HeaderContent>
+                    <RowTemplate Context="entry">
+                        <MudTd DataLabel="When" Style="white-space:nowrap"><Timestamp Value="@entry.Timestamp" /></MudTd>
+                        <MudTd DataLabel="What happened">
+                            <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description"
+                                            OnEventClick="@(() => SetFacet(EventFacet, entry.EventName))" />
+                        </MudTd>
+                        <MudTd DataLabel="About">
+                            @if (WorkflowHref(entry) is { } workflowHref)
+                            {
+                                @* A workflow and its groups have no page of their own: they open on their subject's Activity. *@
+                                <MudLink Href="@workflowHref" Typo="Typo.body2">
+                                    @(entry.EntityName ?? Normalised(entry.EntityType).Replace('-', ' '))
+                                </MudLink>
+                            }
+                            else if (TypeFor(entry.EntityType) is { Built: true } type)
+                            {
+                                <MudLink Href="@type.HrefFor(entry.EntityId)" Typo="Typo.body2">
+                                    @(entry.EntityName ?? type.Singular.ToLowerInvariant())
+                                </MudLink>
+                            }
+                            else if (SlotOf(entry) is var (environmentId, slot))
+                            {
+                                @* A slot has no page of its own; it is a panel on its environment's. *@
+                                <MudLink Href="@EnvironmentLinks.Slot(environmentId, slot)" Typo="Typo.body2">slot @slot</MudLink>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2">@(entry.EntityName ?? Normalised(entry.EntityType))</MudText>
+                            }
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space:nowrap">
+                                @if (entry.EntityName is not null)
+                                {
+                                    <span>@Normalised(entry.EntityType) · </span>
+                                }
+                                <code>@EntityRef.ShortId(entry.EntityId)</code>
+                            </MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Actor" Style="white-space:nowrap">
+                            <ActorChip Actor="@entry.Actor" />
+                        </MudTd>
+                        <MudTd Style="text-align:right">
+                            @if (entry.Payload is { Length: > 0 })
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                           OnClick="@(() => Toggle(entry.Id))">
+                                    @(_expanded.Contains(entry.Id) ? "Hide" : "Details")
+                                </MudButton>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                    <ChildRowContent Context="entry">
+                        @if (_expanded.Contains(entry.Id))
+                        {
+                            <MudTr>
+                                <td colspan="5" class="pa-3">
+                                    <AuditPayload Payload="@entry.Payload" PayloadType="@entry.PayloadType"
+                                                  CorrelationId="@entry.CorrelationId" />
+                                </td>
+                            </MudTr>
+                        }
+                    </ChildRowContent>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string EntityTypeFacet = "type";
+    private const string ActorTypeFacet = "actor";
+    private const string FromFacet = AuditPeriods.FromParam;
+    private const string ToFacet = AuditPeriods.ToParam;
+    private const string EventFacet = "event";
+
+    /// <summary>The kinds of thing the log records, as the domain spells them.</summary>
+    private static readonly IReadOnlyList<string> LoggedTypes =
+    [
+        "api", "artifact", "audit-log", "blueprint", "business-domain", "component", "credential", "environment",
+        "environment-instance", "execution-target", "group", "group-execution", "instance-spec", "placement-rule", "policy",
+        "resource", "role", "service-account", "software-system", "user", "workflow", "workload-instance"
+    ];
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>The entries whose payload is open. Several at once, so two can be compared.</summary>
+    private readonly HashSet<Guid> _expanded = [];
+
+    /// <summary>
+    /// What the log keeps, as the server reports it. Null until it is read, and when nothing is removed.
+    /// </summary>
+    private IGetAuditRetention_AuditRetention? _retention;
+
+    private void Toggle(Guid id)
+    {
+        if (!_expanded.Remove(id))
+            _expanded.Add(id);
+    }
+
+    /// <summary>
+    /// The environment and slot that an environment-instance event names, read from its payload. Every such event
+    /// carries both, and the instance itself has no page to link to.
+    /// </summary>
+    private static (Guid EnvironmentId, string Slot)? SlotOf(IListAuditEntries_AuditLog_Items entry)
+    {
+        if (Normalised(entry.EntityType) != "environment-instance" || string.IsNullOrWhiteSpace(entry.Payload))
+            return null;
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(entry.Payload);
+            var root = document.RootElement;
+
+            return root.TryGetProperty("EnvironmentId", out var environment) && environment.TryGetGuid(out var id)
+                   && root.TryGetProperty("SlotName", out var slot) && slot.GetString() is { Length: > 0 } name
+                ? (id, name)
+                : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    protected override EntityType Type => EntityTypes.AuditLog;
+
+    protected override IReadOnlyList<string> Facets => [EntityTypeFacet, ActorTypeFacet, FromFacet, ToFacet, EventFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered ? "No entry matches these filters. Clear them to see everything." : "Nothing has been recorded yet.";
+
+    [Inject] private BrowserTimeProvider Time { get; set; } = null!;
+
+    // ── When ──
+
+    private DateOnly Today => AuditPeriods.Today(Time);
+
+    private DateOnly? FromDate => AuditPeriods.Parse(Facet(FromFacet));
+
+    private DateOnly? ToDate => AuditPeriods.Parse(Facet(ToFacet));
+
+    private string? WhenValue => AuditPeriods.ValueOf(FromDate, ToDate, Today);
+
+    private IReadOnlyList<(string, string)> WhenOptions => AuditPeriods.Options(FromDate, ToDate, Today, Earliest);
+
+    private DateOnly? Earliest => AuditPeriods.Earliest(_retention?.Since, Time);
+
+    private const string RangeDialog = "date-range";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [RangeDialog] = new(EntityTypes.AuditLog.ReadPermission, PickRange) };
+
+    private void OnWhenChanged(string? value)
+    {
+        if (value == AuditPeriods.Custom)
+        {
+            OpenDialogByKey(RangeDialog);
+            return;
+        }
+
+        var (from, to) = AuditPeriods.SpanOf(value, Today);
+        SetWhen(from, to);
+    }
+
+    /// <summary>Nothing changes until a range is applied: cancelling the sheet leaves the filter as it was.</summary>
+    private async Task PickRange()
+    {
+        var current = new DateRange(FromDate?.ToDateTime(TimeOnly.MinValue), ToDate?.ToDateTime(TimeOnly.MinValue));
+        var dialog = await Dialogs.ShowAsync<DateRangeDialog>(
+            "Custom range",
+            new DialogParameters<DateRangeDialog> { { d => d.Current, current }, { d => d.Earliest, Earliest } },
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false, Data: DateRange { Start: { } start, End: { } end } })
+            SetWhen(DateOnly.FromDateTime(start), DateOnly.FromDateTime(end));
+    }
+
+    /// <summary>Both bounds in one navigation, so the list is fetched once rather than once per date.</summary>
+    private void SetWhen(DateOnly? from, DateOnly? to) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [FromFacet] = AuditPeriods.Format(from),
+            [ToFacet] = AuditPeriods.Format(to),
+            [PageParam] = null
+        });
+
+    /// <summary>
+    /// The entity type as the domain spells it now. A few early rows were written in PascalCase —
+    /// "ExecutionTarget" — and read as a different kind of thing without this.
+    /// </summary>
+    private static string Normalised(string entityType) =>
+        System.Text.RegularExpressions.Regex.Replace(entityType, "(?<=[a-z])([A-Z])", "-$1").ToLowerInvariant();
+
+    /// <summary>The Portal kind a log entry is about, matched by the type name the domain spells it with.</summary>
+    private static EntityType? TypeFor(string entityType)
+    {
+        var type = Normalised(entityType);
+        return EntityTypes.All.FirstOrDefault(kind => string.Equals(kind.TypeName, type, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Where a workflow's or a group execution's entry opens, as the server worked it out: the workflow on its
+    /// subject's Activity, and the group in its attempt where the entry is about one. Null for any other entry, and for
+    /// a subject the Portal has no page for.
+    /// </summary>
+    private static string? WorkflowHref(IListAuditEntries_AuditLog_Items entry) =>
+        entry.Workflow is { } workflow && TypeFor(workflow.SubjectType) is { Built: true } subject
+            ? workflow is { Attempt: { } attempt, GroupKey: { } group }
+                ? WorkflowLinks.Group(subject.HrefFor(workflow.SubjectId), workflow.WorkflowId, attempt, group)
+                : WorkflowLinks.Workflow(subject.HrefFor(workflow.SubjectId), workflow.WorkflowId)
+            : null;
+
+    protected override async Task<(string?, PagedItems<IListAuditEntries_AuditLog_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        ActorType? actorType = Facet(ActorTypeFacet) switch
+        {
+            "USER" => ActorType.User,
+            "SERVICE_ACCOUNT" => ActorType.ServiceAccount,
+            _ => null
+        };
+
+        var (from, to) = AuditPeriods.Window(FromDate, ToDate, Time.LocalTimeZone);
+
+        // Once: it changes only when the platform is reconfigured. Without it the log still reads, and only the
+        // notice and the calendar's first day are missing.
+        if (_retention is null && await Orchestrator.GetAuditRetention.ExecuteAsync(cancellation) is { } kept
+            && !kept.IsErrorResult())
+        {
+            _retention = kept.Data?.AuditRetention;
+        }
+
+        var result = await Orchestrator.ListAuditEntries.ExecuteAsync(
+            null, Facet(EntityTypeFacet), Facet(EventFacet), null, actorType, from, to, Skip, PageSize, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListAuditEntries_AuditLog_Items>(
+                result.Data?.AuditLog?.TotalCount ?? 0,
+                result.Data?.AuditLog?.Items ?? []));
+    }
+}

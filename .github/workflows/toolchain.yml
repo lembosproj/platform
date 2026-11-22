@@ -1,0 +1,41 @@
+name: Toolchain
+
+# The Terraform, OpenTofu and Helm releases the platform is tested with (TestedToolchains in the Worker's tests), fetched from
+# their release servers and run through the executors' own command wrappers and parsers. docs/compatibility.md cites
+# this workflow: a release it lists as tested is one this run passed with. Weekly, because what breaks here is
+# somebody else's — a release server's layout, a release published again under the same version — and by hand when
+# a pin moves. Pull requests run the offline half, which proves the same releases resolve from recorded checksums.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  toolchain:
+    name: Tested Terraform, OpenTofu and Helm
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup .NET (global.json)
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # A skip is not a pass: the tests run only where LEMBOS_TOOLCHAIN_ONLINE reaches them, and every one of them
+      # skipped is what a renamed variable or a narrowed filter looks like.
+      - name: Fetch and run each tested release
+        shell: bash
+        env:
+          LEMBOS_TOOLCHAIN_ONLINE: "1"
+        run: |
+          dotnet test --project tests/Worker/Lembos.Platform.Worker.Tests --filter "TestCategory=Toolchain" \
+            --no-progress --output detailed | tee toolchain.log
+          grep -q "skipped: 0" toolchain.log

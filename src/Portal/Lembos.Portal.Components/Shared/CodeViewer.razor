@@ -1,0 +1,171 @@
+@implements IAsyncDisposable
+@inject PortalInterop Interop
+@inject ISnackbar Snackbar
+@inject LayoutService Layout
+
+@*
+    A document shown as text: a parameters schema, a policy rule, an OpenAPI spec read as source.
+
+    Read-only on purpose. These documents are versioned artifacts — the schema exposes their content but no
+    mutation that would accept an edit made here — so an editable box would be a control that appears to
+    work and discards what is typed into it.
+
+    Two renderings of the same document, and only ever one of them visible. The <pre> is what the server
+    emits and what anybody without script gets; the editor replaces it once the circuit is live, for
+    highlighting. The plain one is not a placeholder to be swapped for a spinner — it is already the
+    document, so a reader whose editor never loads has lost formatting rather than content.
+*@
+
+<DocumentFrame Label="@Label" Fill="@Fill">
+    <Actions>
+        <MudTooltip Text="@(_copied ? "Copied" : "Copy to clipboard")">
+            <MudIconButton Size="Size.Small"
+                           Color="@(_copied ? Color.Success : Color.Default)"
+                           Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)"
+                           OnClick="@Copy" Disabled="@(!HasContent)"
+                           aria-label="Copy to clipboard" />
+        </MudTooltip>
+    </Actions>
+    <ChildContent>
+
+        @* tabindex so the region is reachable and scrollable by keyboard — a scroll box that only a mouse can
+           move hides the bottom of a long document from anyone not using one. *@
+        <pre class="code-body @FillClass @(_editorReady ? "code-hidden" : "")" tabindex="0"
+             style="@MaxHeightStyle">@Content</pre>
+
+        <div id="@_editorId" class="code-editor @FillClass @(_editorReady ? "" : "code-hidden")"></div>
+    </ChildContent>
+</DocumentFrame>
+
+@code {
+    /// <summary>The document, rendered exactly as given.</summary>
+    [Parameter] public string? Content { get; set; }
+
+    /// <summary>What it is: a content type or a file name. Shown in the bar.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Caps the height so one long document cannot push the rest of the page off screen.</summary>
+    /// <remarks>
+    /// A cap, not a size. The frame is as tall as the document until the document would grow past this height. Only
+    /// then does the document scroll inside it. Folding needs this. A panel fixed at this height would leave a
+    /// collapsed document sitting in empty space, and an expanded one running past the frame it should be inside.
+    /// <para>
+    /// Ignored under <see cref="Fill"/>, where the screen is the cap.
+    /// </para>
+    /// </remarks>
+    [Parameter] public string? MaxHeight { get; set; } = "32rem";
+
+    /// <summary>
+    /// Takes the height the page gives it instead of capping itself, for a page that is one document.
+    /// </summary>
+    /// <remarks>
+    /// Sized in CSS, not by giving the editor a height, so it still works when the page falls back to a scrolling
+    /// layout on a short window. A height measured once at start-up would not. It would leave the document as a strip
+    /// with the height that the viewport had when the circuit opened.
+    /// </remarks>
+    [Parameter] public bool Fill { get; set; }
+
+    /// <summary>What it is, in media-type terms, so the editor can pick a grammar.</summary>
+    /// <remarks>
+    /// Separate from <see cref="Label"/>, which is what the reader is shown. They are usually the same string, but
+    /// they may differ. A caller that labels a document "JSON Schema" still wants it highlighted as JSON.
+    /// </remarks>
+    [Parameter] public string? ContentType { get; set; }
+
+    private readonly string _editorId = $"code-{Guid.NewGuid():N}";
+    private bool _editorReady;
+    private string? _rendered;
+
+    private bool _copied;
+    private Timer? _resetCopied;
+
+    private bool HasContent => !string.IsNullOrEmpty(Content);
+
+    private string FillClass => Fill ? "code-filled" : string.Empty;
+
+    /// <remarks>Under <see cref="Fill"/> the height comes from the page, so a cap would only work against it.</remarks>
+    private string MaxHeightStyle =>
+        !Fill && MaxHeight is { Length: > 0 } h ? $"max-height:{h}" : string.Empty;
+
+    /// <remarks>
+    /// The same hook that the OpenAPI explorer uses. The explorer rebuilds itself on a theme change, which costs
+    /// nothing for a read-only renderer. Here the theme is swapped in place instead, because an editor rebuilt during
+    /// an edit loses the cursor and the undo history.
+    /// </remarks>
+    protected override void OnInitialized() => Layout.MajorUpdateOccurred += OnThemeChanged;
+
+    private void OnThemeChanged(object? sender, EventArgs e) =>
+        // Marshalled onto the renderer: the event is raised from wherever the preference changed, and
+        // touching interop off the circuit's context is how a component ends up rendering from two threads.
+        _ = InvokeAsync(async () =>
+        {
+            if (_editorReady)
+                await Interop.SetEditorThemeAsync(_editorId, Layout.IsDarkMode);
+        });
+
+    /// <summary>
+    /// Upgrades the plain rendering to an editor, and re-runs when the document changes.
+    /// </summary>
+    /// <remarks>
+    /// In OnAfterRenderAsync, not OnParametersSet, because the container has to exist in the DOM before the editor can
+    /// be told to fill it. On a statically rendered pass it does not exist at all.
+    /// </remarks>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!RendererInfo.IsInteractive || !HasContent)
+            return;
+
+        if (string.Equals(_rendered, Content, StringComparison.Ordinal))
+            return;
+
+        _rendered = Content;
+
+        var ready = _editorReady
+            ? await SetValueAndKeep()
+            : await Interop.CreateEditorAsync(_editorId, Content, ContentType ?? Label, readOnly: true,
+                dark: Layout.IsDarkMode, maxHeight: Fill ? null : MaxHeight);
+
+        if (ready == _editorReady)
+            return;
+
+        _editorReady = ready;
+        StateHasChanged();
+    }
+
+    private async Task<bool> SetValueAndKeep()
+    {
+        await Interop.SetEditorValueAsync(_editorId, Content);
+        return true;
+    }
+
+    private async Task Copy()
+    {
+        if (!HasContent)
+            return;
+
+        // Reports what the browser actually did. The clipboard API refuses outside a secure context, and a
+        // check mark shown regardless would send someone off to paste something they do not have.
+        if (!await Interop.CopyTextAsync(Content!))
+        {
+            Snackbar.Add("The browser would not allow copying. Select the text and copy it manually.",
+                Severity.Warning);
+            return;
+        }
+
+        _copied = true;
+
+        _resetCopied?.Dispose();
+        _resetCopied = new Timer(_ => InvokeAsync(() =>
+        {
+            _copied = false;
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Layout.MajorUpdateOccurred -= OnThemeChanged;
+        _resetCopied?.Dispose();
+        await Interop.DisposeEditorAsync(_editorId);
+    }
+}

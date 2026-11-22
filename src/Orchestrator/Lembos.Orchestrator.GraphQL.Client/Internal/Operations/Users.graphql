@@ -1,0 +1,47 @@
+mutation RegisterUser($input: RegisterUserInput!) {
+  registerUser(input: $input) {
+    id
+  }
+}
+
+mutation RecordFirstSignIn($id: UUID!) {
+  recordFirstSignIn(input: { id: $id })
+}
+
+mutation RecordDirectoryDeparture($id: UUID!) {
+  recordDirectoryDeparture(input: { id: $id })
+}
+
+mutation ConfirmUserAccessSynced($id: UUID!, $concurrencyToken: Long!) {
+  confirmUserAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken })
+}
+
+query GetUserForSync($id: UUID!) {
+  user(id: $id) {
+    id
+    name
+    email
+    status
+    awaitsIdentitySync
+    audit {
+      concurrencyToken
+    }
+    roles {
+      id
+      name
+      status
+      permissions
+    }
+  }
+}
+
+query GetPersonAccess($id: UUID!) {
+  user(id: $id) {
+    effectivePermissions
+    awaitsIdentitySync
+    roles {
+      id
+      awaitsIdentitySync
+    }
+  }
+}

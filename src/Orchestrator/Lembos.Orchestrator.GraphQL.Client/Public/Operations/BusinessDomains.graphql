@@ -1,0 +1,188 @@
+# The Catalog's BusinessDomains slice.
+#
+# Hierarchical, so the parent is part of what a row *is* rather than a detail behind it: a domain named
+# "payments" means one thing under "commerce" and another under "platform", and a flat list that omitted the
+# parent would show two rows that look like duplicates.
+query ListBusinessDomains(
+  $search: String
+  $type: String
+  $status: String
+  $parentBusinessDomainId: UUID
+  $skip: Int
+  $take: Int
+  $ownerIds: [UUID!]
+) {
+  businessDomains(
+    search: $search
+    type: $type
+    status: $status
+    parentBusinessDomainId: $parentBusinessDomainId
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+      parent {
+        id
+        qualifiedName
+      }
+    }
+  }
+}
+
+query GetBusinessDomain($id: UUID!) {
+  businessDomain(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    type
+    status
+    metadata {
+      description
+      tags
+      links {
+        title
+        url
+        icon
+        type
+      }
+    }
+    owner {
+      id
+      name
+    }
+    parent {
+      id
+      qualifiedName
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# What hangs off this domain. A separate operation rather than a field on the one above, because it is a
+# separate question with its own paging — and a detail page that fetched every descendant to render a count
+# would grow slower the more successful the domain was.
+query ListSystemsInBusinessDomain($businessDomainId: UUID!, $skip: Int, $take: Int) {
+  softwareSystems(businessDomainId: $businessDomainId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+    }
+  }
+}
+
+# The children of a domain. Separate from the systems under it, because a domain parents both and they are
+# different questions — "what capabilities make up this area" and "what software delivers them".
+query ListChildBusinessDomains($parentBusinessDomainId: UUID!, $skip: Int, $take: Int) {
+  businessDomains(parentBusinessDomainId: $parentBusinessDomainId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+    }
+  }
+}
+
+# ── Commands ──
+#
+# One mutation per user action, which is why there are seven rather than one Save. A domain's name, its
+# metadata, its type, its parent and its owner are five independent changes with five contracts behind them,
+# and a form that sent all five would have no way to describe a partial failure — the reader would be told
+# the save failed, with two of the five already applied.
+#
+# Each returns only what the caller needs back. The Portal refetches the entity afterwards anyway, because a
+# command's own projection cannot show what a change did to the things around it.
+
+mutation CreateBusinessDomain($input: CreateBusinessDomainInput!) {
+  createBusinessDomain(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameBusinessDomain($input: RenameBusinessDomainInput!) {
+  renameBusinessDomain(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateBusinessDomainMetadata($input: UpdateBusinessDomainMetadataInput!) {
+  updateBusinessDomainMetadata(input: $input) {
+    id
+  }
+}
+
+mutation ChangeBusinessDomainType($input: ChangeBusinessDomainTypeInput!) {
+  changeBusinessDomainType(input: $input) {
+    id
+    type
+  }
+}
+
+# Re-parenting has a validated ladder behind it — a domain cannot become its own ancestor, and a capability
+# cannot parent anything — so this is the mutation most likely to be refused, and the refusal is the useful
+# part: surface *why* a move was refused, not merely that it was.
+mutation ChangeBusinessDomainParent($input: ChangeBusinessDomainParentInput!) {
+  changeBusinessDomainParent(input: $input) {
+    id
+  }
+}
+
+mutation ChangeBusinessDomainOwner($input: ChangeBusinessDomainOwnerInput!) {
+  changeBusinessDomainOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveBusinessDomain($input: ArchiveBusinessDomainInput!) {
+  archiveBusinessDomain(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreBusinessDomain($input: RestoreBusinessDomainInput!) {
+  restoreBusinessDomain(input: $input) {
+    id
+    status
+  }
+}

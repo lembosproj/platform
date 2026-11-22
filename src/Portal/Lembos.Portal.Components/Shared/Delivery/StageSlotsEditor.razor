@@ -1,0 +1,146 @@
+@using Lembos.Core.Delivery
+
+@*
+    Which slots of one environment a stage runs in, one instance each, and the order a release deploys to them. The
+    environment's order comes first: whoever knows its traffic decided once which slots depend on which, so a row says
+    what it waits for. A stage may set its own instead, as rounds (ADR015): a round per slot, and slots in one round go
+    together, so one workload can go to two regions at once that another takes one at a time.
+
+    Edits a plain list of slots and rounds rather than a stage, so the same editor serves a stage not added yet and one in
+    the design: the caller decides what they are applied to.
+*@
+
+<div class="slots-editor">
+    <div class="slots-editor-rows" role="list">
+        @foreach (var slot in Environment.Slots)
+        {
+            var chosen = Slots.Contains(slot.Name, StringComparer.Ordinal);
+
+            <div class="slots-editor-row" role="listitem" @key="slot.Name">
+                <MudCheckBox T="bool" Value="@chosen" Dense="true" Size="Size.Small" Color="Color.Primary"
+                             ValueChanged="@(on => IncludeAsync(slot.Name, on))" />
+
+                <div class="slots-editor-name">
+                    <span>@slot.Name</span>
+                    @if (Note(slot) is { Length: > 0 } note)
+                    {
+                        <span class="@($"slots-editor-note{(slot.State == SlotStates.Draining ? " slots-editor-warn" : null)}")">@note</span>
+                    }
+                    @if (chosen && WaitsFor.GetValueOrDefault(slot.Name) is { Count: > 0 } before)
+                    {
+                        <span class="slots-editor-note">after @string.Join(", ", before)</span>
+                    }
+                </div>
+
+                @if (chosen && Own is { } own)
+                {
+                    <div class="slots-editor-round">
+                        <MudSelect T="int" Value="@RoundOf(own, slot.Name)" Dense="true" Margin="Margin.Dense"
+                                   Variant="Variant.Text" Label="Round" AnchorOrigin="Origin.BottomRight"
+                                   ValueChanged="@(round => MoveAsync(own, slot.Name, round))">
+                            @for (var round = 1; round <= RoundCount(own); round++)
+                            {
+                                var value = round;
+                                <MudSelectItem T="int" Value="@value">@value</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (Slots.Count == 0)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning">Choose at least one slot.</MudText>
+    }
+    else if (Own is null && Slots.Count > 1)
+    {
+        <div class="slots-editor-order">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                A release deploys to them in the order @Environment.Name gives its slots.
+            </MudText>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="@OwnOrderAsync">
+                Set its own order
+            </MudButton>
+        </div>
+    }
+    else if (Own is not null)
+    {
+        <div class="slots-editor-order">
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Slots in one round deploy together, and each round waits for the one before.
+            </MudText>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="@EnvironmentOrderAsync">
+                Use @Environment.Name's order
+            </MudButton>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// The stage's own rounds, fitted to the chosen slots, with a slot that was just chosen in a last round. Null where
+    /// the stage has no rounds of its own.
+    /// </summary>
+    private IReadOnlyList<IReadOnlyList<string>>? Own => Rounds is { } rounds ? SlotOrder.Fit(rounds, Slots) : null;
+
+    /// <summary>
+    /// For each chosen slot, the chosen slots it deploys after. They come from the stage's own rounds, or else from the
+    /// environment's order.
+    /// </summary>
+    private IReadOnlyDictionary<string, IReadOnlyList<string>> WaitsFor =>
+        Own is { } own ? SlotOrder.WaitsInRounds(own, Slots) : EnvironmentWaitsFor;
+
+    private IReadOnlyDictionary<string, IReadOnlyList<string>> EnvironmentWaitsFor =>
+        SlotOrder.WaitsFor(Environment.Slots.Select(slot => new OrderedSlot(slot.Name, slot.DependsOn)), Slots);
+
+    private static int RoundOf(IReadOnlyList<IReadOnlyList<string>> rounds, string slot) =>
+        rounds.Select((round, index) => (round, index)).First(entry => entry.round.Contains(slot)).index + 1;
+
+    // One past the last, so a slot can be moved after every other, but never more rounds than slots.
+    private int RoundCount(IReadOnlyList<IReadOnlyList<string>> rounds) => Math.Min(rounds.Count + 1, Slots.Count);
+
+    /// <summary>
+    /// Starts the stage's own order from the environment's order, so setting one changes nothing until a slot is moved.
+    /// </summary>
+    private Task OwnOrderAsync()
+    {
+        var waits = EnvironmentWaitsFor;
+        return RoundsChanged.InvokeAsync(SlotOrder.Rounds(Slots.Select(slot => new OrderedSlot(slot, waits[slot]))));
+    }
+
+    private Task EnvironmentOrderAsync() => RoundsChanged.InvokeAsync(null);
+
+    private Task MoveAsync(IReadOnlyList<IReadOnlyList<string>> rounds, string slot, int round)
+    {
+        var moved = rounds.Select(existing => existing.Where(name => name != slot).ToList()).ToList();
+
+        if (round - 1 < moved.Count)
+            moved[round - 1].Add(slot);
+        else
+            moved.Add([slot]);
+
+        return RoundsChanged.InvokeAsync(SlotOrder.Fit(moved, Slots));
+    }
+
+    private static string? Note(DesignSlot slot) =>
+        slot.State switch
+        {
+            SlotStates.Draining => "draining",
+            SlotStates.Cordoned => "cordoned",
+            _ => slot.Realised ? null : "not built yet"
+        };
+
+    private Task IncludeAsync(string slot, bool on)
+    {
+        var slots = Slots.Where(name => name != slot).ToList();
+
+        if (on)
+            slots.Add(slot);
+
+        // Kept in the environment's own order, which is how a stage lists them.
+        return SlotsChanged.InvokeAsync(
+            [.. Environment.Slots.Select(declared => declared.Name).Where(slots.Contains)]);
+    }
+}

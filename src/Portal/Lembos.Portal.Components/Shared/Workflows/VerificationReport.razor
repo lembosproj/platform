@@ -1,0 +1,13 @@
+@*
+    What a host answered when the platform presented itself — a target's session, a credential at a source, the
+    directory read — as the subject records it: the answer, and what it said.
+*@
+
+<div class="d-flex align-center flex-wrap" style="gap:.375rem">
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Answered</MudText>
+    <StatusChip Value="@Status" Outlined="true" />
+</div>
+@if (Message is { Length: > 0 } message)
+{
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space: pre-wrap;">@message</MudText>
+}

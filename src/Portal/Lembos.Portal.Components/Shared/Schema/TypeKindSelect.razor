@@ -1,0 +1,43 @@
+@*
+    A type's kind, chosen in a builder card's head beside its name: one word in the level's tool's words, tinted by its
+    family — text, numbers, yes or no, a set, a collection, an object — so a long list of properties scans by type. What
+    that kind asks — a closed set's values, a list's item type — is the card's body (TypeBuilder). Read only, the tool's,
+    it is the type as the tool writes it.
+*@
+
+@if (ReadOnly)
+{
+    <span class="type-kind-word @Family" title="Declared by the tool">@SchemaText.TypeOf(Type.ToSchema())</span>
+}
+else
+{
+    <div class="type-kind @Family">
+        <MudSelect T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                   aria-label="@Label" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))">
+            @foreach (var (kind, label) in TypeKinds.Offered(Kinds, Type.Type))
+            {
+                <MudSelectItem T="string" Value="@kind">@label</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+}
+
+@code {
+    /// <summary>The tint of the kind's family.</summary>
+    private string Family => Type.Type switch
+    {
+        SchemaTypeDraft.Text => "kind-text",
+        SchemaTypeDraft.Integer or SchemaTypeDraft.Number => "kind-number",
+        SchemaTypeDraft.Boolean => "kind-boolean",
+        SchemaTypeDraft.OneOf => "kind-set",
+        SchemaTypeDraft.List or SchemaTypeDraft.Map or SchemaTypeDraft.Tuple => "kind-collection",
+        SchemaTypeDraft.Object => "kind-object",
+        _ => "kind-any"
+    };
+
+    private Task Become(string? kind)
+    {
+        Type.Become(kind ?? Type.Type);
+        return Changed.InvokeAsync();
+    }
+}

@@ -1,0 +1,52 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Which topics go to a group's address, and whether its subgroups' do too. Pausing is the row's own act. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Saved." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <MudText Typo="Typo.subtitle2">Topics</MudText>
+        @foreach (var topic in NotificationTopics.Options)
+        {
+            <MudCheckBox T="bool" Value="@_topics.Contains(topic.Value)" ValueChanged="@TopicChanged(topic.Value)"
+                         Label="@topic.Text" Size="Size.Small" Color="Color.Primary" Dense="true" />
+        }
+        @if (errors.Has(TopicsField))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@errors.First(TopicsField)</MudText>
+        }
+
+        <MudSwitch T="bool" @bind-Value="_includeSubgroups" Color="Color.Primary" Class="mt-3"
+                   Label="Also what the group's subgroups own" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TopicsField = "Topics";
+
+    [Parameter, EditorRequired] public INotificationDestinationFields Destination { get; set; } = null!;
+
+    private HashSet<string> _topics = [];
+    private bool _includeSubgroups;
+
+    protected override void OnInitialized()
+    {
+        _topics = [.. Destination.Topics];
+        _includeSubgroups = Destination.IncludeSubgroups;
+    }
+
+    private EventCallback<bool> TopicChanged(string topic) =>
+        EventCallback.Factory.Create<bool>(this, on => { if (on) _topics.Add(topic); else _topics.Remove(topic); });
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.UpdateGroupNotificationDestination.ExecuteAsync(new UpdateGroupNotificationDestinationInput
+        {
+            Id = Destination.Id,
+            Topics = [.. NotificationTopics.Options.Select(topic => topic.Value).Where(_topics.Contains)],
+            IncludeSubgroups = _includeSubgroups,
+            Paused = Destination.IsPaused
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

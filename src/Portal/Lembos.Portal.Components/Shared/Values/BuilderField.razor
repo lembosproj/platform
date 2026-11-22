@@ -1,0 +1,19 @@
+@*
+    One labelled field of a builder sheet: what it sets above it, then the field — as a form reads, so fields can stand
+    side by side in a BuilderFields grid, a range's least beside its most. Wide takes the grid's whole width, for a
+    pattern or a list of values that needs the room.
+*@
+
+<div class="builder-field" style="@(Wide ? "grid-column:1 / -1" : null)">
+    <MudText Typo="Typo.caption" Class="builder-field-label">@Label</MudText>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Whether it takes the whole width of its grid rather than one column.</summary>
+    [Parameter] public bool Wide { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

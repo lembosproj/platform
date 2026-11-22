@@ -1,0 +1,118 @@
+@*
+    One output's value: masked if the module said so, cut if it is long, whole on request.
+
+    Its own component because two tables now render one of these. A plain list of what a slot produced, and
+    a comparison of what it was asked to produce against what it did — and a second copy of the masking and
+    clamping rules is a second place for them to drift. The reveal state is per value rather than per row,
+    which a comparison needs: a declared literal and a produced secret are not the same secret, and one
+    Reveal must not uncover both.
+
+    Secret values are masked because Terraform marks its own sensitive outputs and the platform carries that
+    through — the module author's judgement rather than a guess made from the name. Masking is about a
+    screen somebody else can see, not about keeping a secret from the reader, who is entitled to it or the
+    row would not be here.
+*@
+
+@if (Json is not { } json)
+{
+    @* Absent, and that is the point of the column it sits in. Said in words rather than as a blank cell,
+       because absent and "this failed to render" must not look alike. *@
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Absent</MudText>
+}
+else if (Sensitive && !_revealed)
+{
+    <div class="d-flex align-center" style="gap:.5rem">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">••••••••</MudText>
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _revealed = true)">
+            Reveal
+        </MudButton>
+    </div>
+}
+else
+{
+    <div class="output-value">@Shown(json)</div>
+
+    @*
+        Only where something is actually hidden.
+
+        It used to clamp with CSS at four lines and offer the button whenever the value was long — so on a
+        wide screen the four lines were the whole value, and pressing "show all" changed nothing. Cutting
+        the text itself makes the button's promise true at any width.
+    *@
+    @if (IsClamped(json))
+    {
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _expanded = true)">
+            Show all @Readable(json).Length characters
+        </MudButton>
+    }
+    else if (_expanded && IsLongerThanClamp(json))
+    {
+        <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _expanded = false)">
+            Show less
+        </MudButton>
+    }
+}
+
+@code {
+    /// <summary>The value as the platform stores it, or null where there is none to show.</summary>
+    [Parameter] public string? Json { get; set; }
+
+    [Parameter] public bool Sensitive { get; set; }
+
+    /// <summary>What to show in place of a value that is not there.</summary>
+    [Parameter] public string Absent { get; set; } = "—";
+
+    private bool _revealed;
+    private bool _expanded;
+
+    /// <summary>
+    /// How much of a value is shown before the rest is a click away.
+    /// </summary>
+    /// <remarks>
+    /// Characters rather than lines, because lines depend on how wide the window is. With a CSS clamp at four lines, a
+    /// value that fills four lines on a laptop is the whole value on a wide screen, and the button beside it does
+    /// nothing. A cut made in the text is the same cut everywhere.
+    /// <para>
+    /// Long enough to show a hostname, an ARN or a subnet list whole, and short enough that an EKS cluster's CA
+    /// certificate does not push the rows below it out of view.
+    /// </para>
+    /// </remarks>
+    private const int Clamp = 220;
+
+    private static bool IsLongerThanClamp(string json) => Readable(json).Length > Clamp;
+
+    private bool IsClamped(string json) => IsLongerThanClamp(json) && !_expanded;
+
+    /// <summary>The value as it appears: whole, or cut with the rest a click away.</summary>
+    private string Shown(string json)
+    {
+        var value = Readable(json);
+
+        return IsClamped(json) ? $"{value[..Clamp]}…" : value;
+    }
+
+    /// <summary>
+    /// The value as a person reads it, rather than as the wire format writes it.
+    /// </summary>
+    /// <remarks>
+    /// A string without its quotes, and anything else as written. The quotes belong to the wire format, not to the
+    /// value, and showing them makes every hostname look like a mistake.
+    /// </remarks>
+    internal static string Readable(string json)
+    {
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.String
+                ? document.RootElement.GetString() ?? json
+                : json;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Stored content this page cannot read is shown as it stands rather than hidden: it is a fact
+            // about what the platform is holding, and the reader is the one who can act on it.
+            return json;
+        }
+    }
+}

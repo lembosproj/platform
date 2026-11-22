@@ -1,0 +1,32 @@
+.view-choice {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
+}
+
+.view-choice-option {
+    padding: .125rem .625rem;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: .75rem;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.view-choice-option:hover {
+    color: var(--mud-palette-text-primary);
+}
+
+.view-choice-option:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.view-choice-chosen {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}

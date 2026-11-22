@@ -1,0 +1,555 @@
+@page "/workspace/business-domains/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetBusinessDomain_BusinessDomain>
+
+@* Aliased: the folder's namespace ends in Dialogs, and so does the dialog service inherited from
+   LembosPageBase — so an unqualified Dialogs.X binds to the service and fails to resolve. *@
+@using Forms = Lembos.Portal.Components.Workspace.BusinessDomains.Dialogs
+@using SystemForms = Lembos.Portal.Components.Workspace.SoftwareSystems.Dialogs
+
+@* Catalog slice. A domain is a position in a hierarchy, so the two things worth showing are what it sits
+   under and what hangs off it. *@
+
+<PageTitle>@(EntityName ?? "Business domain") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such business domain"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to business domains
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } domain)
+        {
+            <PageHeader Title="@domain.QualifiedName" Description="@domain.Metadata?.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@domain.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(domain)" />
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    @*
+                        Where it sits in the hierarchy and who owns it, as places to go; then its own facts in
+                        one grid; then the map across the whole row.
+                    *@
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@domain.Owner?.Id" Name="@domain.Owner?.Name" />
+                                    @* A root of the hierarchy — a fact, not a missing field. *@
+                                    <RelatedLink Label="Parent" Type="@Type"
+                                                 Id="@domain.Parent?.Id" Name="@domain.Parent?.QualifiedName"
+                                                 EmptyText="Top level" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@domain.Name" />
+                                    <Property Name="Namespace" Value="@domain.Namespace" />
+                                    <Property Name="Type" Value="@domain.Type.ToString()" />
+                                    <Property Name="Status"><StatusChip Value="@domain.Status" /></Property>
+                                    <AuditProperties CreatedAt="@domain.Audit?.CreatedAt"
+                                                     CreatedBy="@domain.Audit?.CreatedBy"
+                                                     ModifiedAt="@domain.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@domain.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@domain.Metadata?.Tags" Links="@LinksOf(domain)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <DetailCard Title="Relations" Icon="@LembosIcons.CatalogDependency" IconColor="Color.Info">
+                                <Actions><MapHelp /></Actions>
+                                <ChildContent>
+                                    <RequestState Busy="@_contentsBusy" Error="@_contentsError"
+                                                  OnRetry="@LoadContents">
+                                        <RelationsMap Data="@Graph" Note="@GraphNote"
+                                                      EmptyDescription="Nothing has been placed under this domain, and it sits at the top level." />
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Contents", ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.BusinessDomain" IconColor="Color.Info">
+                    @*
+                        Child domains and software systems in one table. A domain parents both, and
+                        "what is under this" is one question — asking it of two separate cards made
+                        the reader add up two counts to answer it.
+                    *@
+                    <CatalogEntryTable Title="Contents" Entries="@_contentsRows" Types="@ContainedTypes"
+                                       Totals="@ContentsTotals"
+                                       Selected="@ContentsType" SelectedChanged="@OnContentsTypeChanged"
+                                       Page="@_contentsPage" PageChanged="@OnContentsPageChanged"
+                                       Busy="@_contentsBusy" Error="@_contentsError" OnRetry="@LoadContents"
+                                       EmptyTitle="Nothing under this domain yet"
+                                       EmptyDescription="@ContentsEmptyDescription">
+                        <Actions>
+                            <EntityActionMenu Items="@CreateActions" Label="New" />
+                        </Actions>
+                    </CatalogEntryTable>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@domain.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// The number of rows of each kind to fetch.
+    /// </summary>
+    /// <remarks>
+    /// The limit is for the map on the overview. The map draws every row it holds, and it says so when the fetch
+    /// reaches the limit. The Contents table pages on the server instead, and it reuses these rows for any page they
+    /// already cover.
+    /// </remarks>
+    private const int ContentsLimit = 50;
+
+    /// <summary>
+    /// The Contents tab's filter and page in the URL. The filter is <c>type</c> rather than "kind", because the schema
+    /// calls the kind of entity a row is its type (<c>subjectTypes</c>, <c>entityType</c>). A slot's instances filter
+    /// on <c>type</c> too.
+    /// </summary>
+    private const string ContentsTypeParam = "type";
+    private const string ContentsPageParam = "page";
+
+    /// <summary>
+    /// Every kind that the filter can name, whatever this domain holds, because the URL is read before the entity is.
+    /// </summary>
+    private static readonly EntityType[] FilterableTypes = [EntityTypes.BusinessDomains, EntityTypes.SoftwareSystems];
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DetailsDialog = "details";
+    private const string TypeDialog = "type";
+    private const string MoveDialog = "move";
+    private const string OwnerDialog = "owner";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+    private const string CreateChildDialog = "new-child";
+    private const string CreateSystemDialog = "new-system";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IListChildBusinessDomains_BusinessDomains? _children;
+    private IListSystemsInBusinessDomain_SoftwareSystems? _systems;
+
+    private bool _contentsBusy = true;
+    private string? _contentsError;
+    private int _contentsPage = 1;
+    private IReadOnlyList<CatalogEntry> _contentsRows = [];
+
+    /// <summary>The latest page asked for, so an answer to an earlier one that arrives late is dropped.</summary>
+    private int _contentsAsked;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Contents, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.BusinessDomains;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    private bool IsCapability =>
+        Entity?.Type == BusinessDomainType.Capability;
+
+    /// <summary>
+    /// The kinds a domain can hold.
+    /// </summary>
+    /// <remarks>
+    /// A capability is a leaf. It owns software systems and never child domains. A chip that can only ever show
+    /// "(0)" would present a rule as if it were an absence.
+    /// </remarks>
+    private IReadOnlyList<EntityType> ContainedTypes =>
+        IsCapability
+            ? [EntityTypes.SoftwareSystems]
+            : [EntityTypes.BusinessDomains, EntityTypes.SoftwareSystems];
+
+    private string ContentsType { get; set; } = CatalogEntryTable.AllTypes;
+
+    private string ContentsEmptyDescription =>
+        IsCapability
+            ? "A capability owns software systems. None has been placed under this one."
+            : "Child domains and the software systems placed under this domain appear here.";
+
+    /// <summary>
+    /// Both lists as one, domains first and alphabetical within each kind.
+    /// </summary>
+    /// <remarks>
+    /// The order is fixed, not the order in which the answers arrive. The two requests resolve in whatever order the
+    /// network returns them, and rows that moved around on every reload would be unreadable.
+    /// </remarks>
+    private IReadOnlyList<CatalogEntry> Contents =>
+    [
+        .. (_children?.Items ?? []).Select(ChildEntry),
+        .. (_systems?.Items ?? []).Select(SystemEntry)
+    ];
+
+    private static CatalogEntry ChildEntry(IListChildBusinessDomains_BusinessDomains_Items child) =>
+        new(child.Id, EntityTypes.BusinessDomains, child.QualifiedName,
+            child.Metadata?.Description, null, child.Status,
+            // Business area or capability — which decides what can ever go under it.
+            Detail: StatusPresentation.Label(child.Type));
+
+    private static CatalogEntry SystemEntry(IListSystemsInBusinessDomain_SoftwareSystems_Items system) =>
+        new(system.Id, EntityTypes.SoftwareSystems, system.QualifiedName,
+            system.Metadata?.Description, null, system.Status);
+
+    /// <summary>Each kind's whole count, in the order the table lists them.</summary>
+    private IReadOnlyList<(EntityType Type, int Total)> TypeTotals =>
+    [
+        (EntityTypes.BusinessDomains, _children?.TotalCount ?? 0),
+        (EntityTypes.SoftwareSystems, _systems?.TotalCount ?? 0)
+    ];
+
+    private IReadOnlyDictionary<string, int> ContentsTotals =>
+        TypeTotals.ToDictionary(entry => entry.Type.Slug, entry => entry.Total);
+
+    // Back to the first page: page three of everything is not page three of one kind.
+    private void OnContentsTypeChanged(string kind) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [ContentsTypeParam] = kind == CatalogEntryTable.AllTypes ? null : kind,
+            [ContentsPageParam] = null
+        });
+
+    private void OnContentsPageChanged(int page) =>
+        SetQueryParam(ContentsPageParam, page <= 1 ? null : page.ToString());
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(Rename)),
+            [DetailsDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(EditDetails)),
+            [TypeDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(ChangeType)),
+            [MoveDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(Move)),
+            [OwnerDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(ChangeOwner)),
+            [ArchiveDialog] = new(PermissionNames.CatalogDomainsArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.CatalogDomainsArchive, () => WithEntity(Restore)),
+            [CreateChildDialog] = new(PermissionNames.CatalogDomainsWrite, () => WithEntity(CreateChild)),
+            [CreateSystemDialog] = new(PermissionNames.CatalogSystemsWrite, () => WithEntity(CreateSystem))
+        };
+
+    /// <summary>
+    /// The commands this domain offers, each behind the permission its own contract declares.
+    /// </summary>
+    /// <remarks>
+    /// Archive and restore are mutually exclusive, rather than both offered and one refused. The aggregate is in one
+    /// state or the other, and a menu that lists both describes a thing that could be in neither.
+    /// </remarks>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetBusinessDomain_BusinessDomain domain)
+    {
+        var archived = domain.Status == BusinessDomainStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.CatalogDomainsWrite, Opens(RenameDialog)),
+            new("Edit details", LembosIcons.Ui.Edit, PermissionNames.CatalogDomainsWrite, Opens(DetailsDialog)),
+            new("Change type", LembosIcons.Ui.ChangeType, PermissionNames.CatalogDomainsWrite, Opens(TypeDialog)),
+            new("Move", LembosIcons.Ui.Move, PermissionNames.CatalogDomainsWrite, Opens(MoveDialog)),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.CatalogDomainsWrite, Opens(OwnerDialog))
+        };
+
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.CatalogDomainsArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    /// <summary>Creating something under this domain. A capability cannot hold domains, so it is not offered.</summary>
+    private IReadOnlyList<EntityAction> CreateActions =>
+        IsCapability
+            ?
+            [
+                new EntityAction("New software system", EntityTypes.SoftwareSystems.Icon, PermissionNames.CatalogSystemsWrite,
+                    Opens(CreateSystemDialog))
+            ]
+            :
+            [
+                new EntityAction("New child domain", EntityTypes.BusinessDomains.Icon, PermissionNames.CatalogDomainsWrite,
+                    Opens(CreateChildDialog)),
+                new EntityAction("New software system", EntityTypes.SoftwareSystems.Icon, PermissionNames.CatalogSystemsWrite,
+                    Opens(CreateSystemDialog))
+            ];
+
+    protected override async Task<(string?, IGetBusinessDomain_BusinessDomain?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetBusinessDomain.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.BusinessDomain);
+    }
+
+    protected override Task OnEntityLoadedAsync() => LoadContents();
+
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        base.OnQueryParamsChanged(query);
+
+        // An unknown type filters to nothing at all, which reads as an empty system rather than a bad link.
+        ContentsType = query.Get(ContentsTypeParam) is { } type && FilterableTypes.Any(kind => kind.Slug == type)
+            ? type
+            : CatalogEntryTable.AllTypes;
+        _contentsPage = Math.Max(1, query.Get<int>(ContentsPageParam) ?? 1);
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        if (!_contentsBusy && (query.WasChanged(ContentsTypeParam) || query.WasChanged(ContentsPageParam)))
+        {
+            await LoadContentsPage();
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Fetches both lists at the same time. They are independent, and one after the other the page would wait twice.
+    /// </summary>
+    private async Task LoadContents()
+    {
+        _contentsBusy = true;
+        _contentsError = null;
+        StateHasChanged();
+
+        try
+        {
+            var children = Orchestrator.ListChildBusinessDomains.ExecuteAsync(
+                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+            var systems = Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
+                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+
+            await Task.WhenAll(children, systems);
+
+            // The first failure, not a merged one: two copies of the same connection error stacked in one
+            // alert says two things went wrong.
+            _contentsError = FirstError(await children) ?? FirstError(await systems);
+
+            _children = (await children).Data?.BusinessDomains;
+            _systems = (await systems).Data?.SoftwareSystems;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_contentsError is null)
+            await LoadContentsPage();
+
+        _contentsBusy = false;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Loads the page of the table on screen. It uses the map's rows where they cover the page, and asks the server
+    /// otherwise.
+    /// </summary>
+    private async Task LoadContentsPage()
+    {
+        var asked = ++_contentsAsked;
+        var rows = new List<CatalogEntry>();
+
+        try
+        {
+            foreach (var slice in MultiTypePage.Of(TypeTotals, ContentsType, _contentsPage, CatalogEntryTable.PerPage))
+            {
+                var (error, sliceRows) = await ContentsSliceAsync(slice);
+
+                if (error is not null)
+                {
+                    if (asked == _contentsAsked)
+                        _contentsError = error;
+                    return;
+                }
+
+                rows.AddRange(sliceRows);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (asked == _contentsAsked)
+            _contentsRows = rows;
+    }
+
+    private async Task<(string? Error, IEnumerable<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice)
+    {
+        var held = Contents.Where(entry => entry.Type == slice.Type).ToList();
+
+        if (slice.Skip + slice.Take <= held.Count)
+            return (null, held.GetRange(slice.Skip, slice.Take));
+
+        if (slice.Type == EntityTypes.BusinessDomains)
+        {
+            var result = await Orchestrator.ListChildBusinessDomains.ExecuteAsync(
+                Id, slice.Skip, slice.Take, ComponentCancellationToken);
+            return (FirstError(result), (result.Data?.BusinessDomains?.Items ?? []).Select(ChildEntry));
+        }
+
+        var systems = await Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
+            Id, slice.Skip, slice.Take, ComponentCancellationToken);
+        return (FirstError(systems), (systems.Data?.SoftwareSystems?.Items ?? []).Select(SystemEntry));
+    }
+
+    private static string? FirstError<T>(IOperationResult<T> result) where T : class =>
+        result.IsErrorResult() ? result.Errors[0].Message : null;
+
+    /// <summary>
+    /// The domain's part of the hierarchy: its parent, and what is under it.
+    /// </summary>
+    /// <remarks>
+    /// It shows child domains as well as systems. A business area has domains as its children, and it often owns no
+    /// systems at all. Without the child domains it would show as a lone box inside its parent. That looks like a
+    /// domain with nothing in it, rather than one whose contents were left out.
+    /// </remarks>
+    private RelationsGraphData Graph
+    {
+        get
+        {
+            if (Entity is not { } domain)
+                return RelationsGraphData.Empty;
+
+            return GraphBuilder
+                .Around(domain.Id, domain.QualifiedName, EntityTypes.BusinessDomains)
+                .Within(domain.Parent?.Id, domain.Parent?.QualifiedName, EntityTypes.BusinessDomains)
+                .HoldingAll(_children?.Items, EntityTypes.BusinessDomains,
+                    child => child.Id, child => child.QualifiedName)
+                .HoldingAll(_systems?.Items, EntityTypes.SoftwareSystems,
+                    system => system.Id, system => system.QualifiedName)
+                .Build();
+        }
+    }
+
+    /// <summary>Everything under the domain, not only the rows fetched. Each kind is fetched up to a limit.</summary>
+    private int ContentsTotal => (_children?.TotalCount ?? 0) + (_systems?.TotalCount ?? 0);
+
+    /// <summary>
+    /// A note for when a fetch reached its limit, so that the map does not quietly show only part of the contents.
+    /// </summary>
+    private string? GraphNote
+    {
+        get
+        {
+            var shown = Contents.Count;
+
+            return ContentsTotal > shown ? $"Showing {shown} of {ContentsTotal}." : null;
+        }
+    }
+
+    private Task CreateChild(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.CreateBusinessDomain>($"New domain under {domain.QualifiedName}", new DialogParameters
+        {
+            {
+                nameof(Forms.CreateBusinessDomain.Parent),
+                new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type)
+            }
+        });
+
+    private Task CreateSystem(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<SystemForms.CreateSoftwareSystem>($"New system under {domain.QualifiedName}", new DialogParameters
+        {
+            {
+                nameof(SystemForms.CreateSoftwareSystem.BusinessDomain),
+                new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type)
+            }
+        });
+
+    private Task Rename(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.RenameBusinessDomain>($"Rename {domain.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.RenameBusinessDomain.Id), domain.Id },
+            { nameof(Forms.RenameBusinessDomain.CurrentName), domain.QualifiedName }
+        });
+
+    private Task EditDetails(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.EditBusinessDomainDetails>($"Edit {domain.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.EditBusinessDomainDetails.Id), domain.Id },
+            { nameof(Forms.EditBusinessDomainDetails.CurrentDescription), domain.Metadata?.Description },
+            { nameof(Forms.EditBusinessDomainDetails.CurrentTags), domain.Metadata?.Tags },
+            { nameof(Forms.EditBusinessDomainDetails.CurrentLinks), LinkInputsOf(domain) }
+        });
+
+    private Task ChangeType(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.ChangeBusinessDomainType>($"Change type of {domain.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeBusinessDomainType.Id), domain.Id },
+            { nameof(Forms.ChangeBusinessDomainType.CurrentType), domain.Type }
+        });
+
+    private Task Move(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.MoveBusinessDomain>($"Move {domain.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.MoveBusinessDomain.Id), domain.Id },
+            {
+                nameof(Forms.MoveBusinessDomain.CurrentParent),
+                domain.Parent is { } parent
+                    ? new BusinessDomainOption(parent.Id, parent.QualifiedName, null)
+                    : null
+            }
+        });
+
+    private Task ChangeOwner(IGetBusinessDomain_BusinessDomain domain) =>
+        ShowDialogAsync<Forms.ChangeBusinessDomainOwner>($"Change owner of {domain.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeBusinessDomainOwner.Id), domain.Id },
+            {
+                nameof(Forms.ChangeBusinessDomainOwner.CurrentOwner),
+                domain.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null
+            }
+        });
+
+    private Task Archive(IGetBusinessDomain_BusinessDomain domain) =>
+        ArchiveAsync(domain.QualifiedName,
+            message: "The domain stays in the catalogue and stops being offered as somewhere to put new things.",
+            consequence: "Anything already under it keeps pointing at it. Archiving a domain does not archive its contents.",
+            success: "Business domain archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveBusinessDomain
+                .ExecuteAsync(new ArchiveBusinessDomainInput { Id = domain.Id })));
+
+    private Task Restore(IGetBusinessDomain_BusinessDomain domain) =>
+        RestoreAsync(domain.QualifiedName,
+            message: "The domain becomes available again as somewhere to put new things.",
+            success: "Business domain restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreBusinessDomain
+                .ExecuteAsync(new RestoreBusinessDomainInput { Id = domain.Id })));
+
+    /// <summary>
+    /// The domain's links in the shape the metadata command takes them.
+    /// </summary>
+    /// <remarks>
+    /// Carried through an edit rather than dropped: the command replaces the whole metadata object, so
+    /// omitting them would delete every link as a side effect of changing a description.
+    /// </remarks>
+    private static List<EntityLinkInput> LinkInputsOf(IGetBusinessDomain_BusinessDomain domain) =>
+        domain.Metadata?.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    private static IReadOnlyList<(string?, string)> LinksOf(IGetBusinessDomain_BusinessDomain domain) =>
+        domain.Metadata?.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+}

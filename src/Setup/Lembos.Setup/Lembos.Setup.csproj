@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+    The chart's setup job: makes sure every key, certificate and generated secret a release needs exists in
+    its namespace, once, before the services start. The app host runs the same reconciler against its user
+    secrets, so a key means the same thing under `aspire start` and in a cluster.
+
+    A tool of its own rather than template code, because Helm can only generate at render time — and a
+    GitOps controller renders on every sync, with no `lookup` to see what was generated last time. Here the
+    cluster is the record: what exists is kept.
+
+    No Kubernetes SDK. It reads, creates and patches Secrets in its own namespace — three REST calls — and a
+    client library for that would be most of this image.
+    -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <!--
+    The app host runs the same reconciler against user secrets (see LocalSecrets there), so it is a library to
+    the app host as well as this job's entry point — one set of rules and generators for both.
+    -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Setup.Tests</_Parameter1>
+        </AssemblyAttribute>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.AppHost</_Parameter1>
+        </AssemblyAttribute>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.AppHost.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

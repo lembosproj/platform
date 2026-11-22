@@ -1,0 +1,14 @@
+/*
+    One line of pills, wrapping where there is not room.
+
+    A grid of bordered cells was what this was: five columns, each three lines deep, and a row about
+    seventy-five pixels tall carrying five facts. A wrapped flex row of pills carries the same five in one
+    line at any width this page is read at, and degrades to two lines rather than to five columns of
+    ellipsis.
+*/
+.status-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem;
+}

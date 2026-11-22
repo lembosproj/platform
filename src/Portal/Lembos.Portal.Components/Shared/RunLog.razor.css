@@ -1,0 +1,101 @@
+/*
+    A transcript needs a frame of its own.
+
+    Nested inside a phase row, inside the tree's pane, the output ran straight into the chrome around it —
+    scrolling a plan, a reader could not see where Terraform's lines stopped and the page resumed. The
+    border says where the tool's words begin, and the header says whose they are.
+*/
+
+.run-log {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    overflow: hidden;
+}
+
+.run-log-head {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .25rem .5rem;
+    background: var(--mud-palette-background-grey);
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-secondary);
+}
+
+.run-log-body {
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    /* Darker than the header, so the frame reads as a window onto the output rather than a box around it. */
+    background: var(--mud-palette-surface);
+    margin: 0;
+}
+
+/* Numbered: a gutter of line numbers, and the line beside it wrapping without leaving its number. */
+.run-log-numbered {
+    padding: .5rem 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    line-height: 1.6;
+}
+
+.run-log-line {
+    display: grid;
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.run-log-line:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.run-log-no {
+    padding-right: .875rem;
+    text-align: right;
+    color: var(--mud-palette-text-disabled);
+    user-select: none;
+}
+
+.run-log-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    padding-right: .75rem;
+}
+
+/* Filling its document frame: the lines scroll inside it, and the frame stays where it is. */
+.run-log-fill {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    background: var(--mud-palette-surface);
+}
+
+.run-log-empty {
+    padding: 1rem;
+}
+
+.run-log-note {
+    flex: 0 0 auto;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+    padding: .25rem .75rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Where retention took the middle of a transcript: set apart from the tool's own lines, which it is not one of. */
+.run-log-gap {
+    color: var(--mud-palette-text-secondary);
+    font-style: italic;
+    border-block: 1px dashed var(--mud-palette-lines-default);
+}
+
+/* Taking the height its parent passes down: the head stays, and the lines scroll in what is left. */
+.run-log-stretch {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.run-log-stretch .run-log-body {
+    flex: 1 1 0;
+    min-height: 0;
+}

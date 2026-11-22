@@ -1,0 +1,82 @@
+@*
+    The foundation, in a card of its own before the slots: the landing zone every slot stands on is an instance of its
+    own, which drifts and is deployed on its own level, so no slot's card can say how it stands.
+
+    Facts, and the state Lembos keeps for it. The foundation is realised with the environment and torn down only with
+    it, so the one act here is releasing a lock work left on its state. Its state is shown here rather than on each slot:
+    every slot shares it.
+*@
+
+<DetailCard Title="Foundation">
+    <Actions>
+        <CardNote Title="Foundation" Summary="the landing zone every slot stands on">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                One per environment, shared by every slot: what a slot deploys stands on it. Each drifts on its own
+                level — a foundation out of date drifts no slot with it, and a drifted slot says nothing about the
+                foundation.
+            </MudText>
+        </CardNote>
+    </Actions>
+    <ChildContent>
+        @if (Foundation is not { } foundation)
+        {
+            <InlineEmpty Text="Nothing stands yet: the environment has not been realised." />
+        }
+        else
+        {
+            <PropertyList Columns="2">
+                <Property Name="Lifecycle">
+                    <StatusChip Value="@foundation.Lifecycle" />
+                </Property>
+                <Property Name="Health">
+                    <StatusChip Value="@foundation.Observed.Health" />
+                    @if (foundation.ObservedAt is { } observedAt)
+                    {
+                        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                            last observed <Timestamp Value="@observedAt" />
+                        </MudText>
+                    }
+                </Property>
+                <Property Name="Applied">
+                    @if (foundation.IsOutOfDate)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Info">@StandingOf(foundation)</MudText>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@StandingOf(foundation)</MudText>
+                    }
+                </Property>
+                <Property Name="Deployed">
+                    @if (foundation.Deployment is { } deployment)
+                    {
+                        <MudText Typo="Typo.body2" HtmlTag="span">
+                            <Timestamp Value="@deployment.DeployedAt" />
+                        </MudText>
+                        @if (TagOf(deployment.EnvironmentVersionId) is { } tag)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                from
+                                @if (VersionHref is { } href)
+                                {
+                                    <MudLink Href="@href(tag)" Typo="Typo.caption">@tag</MudLink>
+                                }
+                                else
+                                {
+                                    @tag
+                                }
+                            </MudText>
+                        }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@NothingDeployedOf(foundation)</MudText>
+                    }
+                </Property>
+            </PropertyList>
+
+            <MudText Typo="Typo.subtitle2" Class="mt-4 mb-1">State</MudText>
+            <KeptState EnvironmentId="@EnvironmentId" />
+        }
+    </ChildContent>
+</DetailCard>

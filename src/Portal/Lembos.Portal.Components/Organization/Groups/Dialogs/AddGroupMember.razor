@@ -1,0 +1,40 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Adding somebody to the group.
+
+    A membership change is an authorization change: everything the group owns becomes reachable by this
+    person, and by them alone — reach does not travel upward. Worth saying, because "add to group" reads
+    like a filing action and is not one.
+*@
+
+<EntityFormDialog ConfirmLabel="Add" SuccessMessage="Member added." OnSubmit="@Submit"
+                  Description="They will reach everything this group owns, and everything owned by the groups beneath it.">
+    <ChildContent Context="errors">
+        <UserPicker Value="@_user" ValueChanged="@(value => _user = value)" Required="true"
+                    Exclude="@ExistingMembers"
+                    Error="@errors.Has(UserField)" ErrorText="@errors.First(UserField)"
+                    HelperText="People already in the group are not offered." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string UserField = "UserId";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>Who is already in, so the picker does not offer a choice that can only be refused.</summary>
+    [Parameter] public IReadOnlyCollection<Guid>? ExistingMembers { get; set; }
+
+    private UserOption? _user;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        // Empty is sent as Guid.Empty rather than guarded here: the server declares the field required and
+        // says so on it, and a second rule in the browser is a second place for the two to disagree.
+        var result = await Orchestrator.AddGroupMember.ExecuteAsync(
+            new AddGroupMemberInput { Id = Id, UserId = _user?.Id ?? Guid.Empty });
+
+        return MutationOutcome.From(result);
+    }
+}

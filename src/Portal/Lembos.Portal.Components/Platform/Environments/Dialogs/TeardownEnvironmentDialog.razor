@@ -1,0 +1,52 @@
+@*
+    Tears the whole environment down — the one teardown that takes the landing zone.
+
+    A teardown workflow does it (ADR012): every slot drains, it waits for what stands in each slot to leave, it tears
+    each slot's level down once that slot is empty, and then the foundation they all stand on. Nothing placed here is
+    removed for its owner, so the sheet says the teardown waits for them rather than refusing. A person says why, and
+    types the environment's name to confirm.
+*@
+
+<EntityFormDialog ConfirmLabel="Tear down environment" ConfirmColor="Color.Error" OnSubmit="@Submit"
+                  CanSubmit="@CanSubmit"
+                  SuccessMessage="@($"Tearing down '{QualifiedName}'. Every slot drains first.")">
+    <ChildContent Context="errors">
+        <MudText Typo="Typo.body2">This tears the environment down, in order:</MudText>
+        <ol class="teardown-list teardown-steps">
+            <li>
+                Every slot drains@(Slots.Count > 0 ? ":" : ".")
+                @foreach (var (slot, index) in Slots.Select((slot, index) => (slot, index)))
+                {
+                    <strong>@slot</strong>@(index < Slots.Count - 1 ? ", " : ".")
+                }
+                Nothing new lands there, and nothing there is rolled out to.
+            </li>
+            <li>
+                It waits for what stands in each slot to leave. Each placement's owner publishes a spec version that no
+                longer names the slot, and tears their placement down.
+            </li>
+            <li>Once a slot is empty, it tears down that slot's level.</li>
+            <li>
+                Last, it tears down the foundation every slot shares, and the execution targets those levels generated.
+            </li>
+        </ol>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            The environment itself stays. Recreating a slot builds the foundation again first.
+        </MudText>
+
+        @if (IsProduction)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                This is production, so each destroy is planned and then waits for somebody to approve it.
+            </MudText>
+        }
+
+        <MudTextField @bind-Value="_reason" Label="Why" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
+                      MaxLength="@MaxReasonLength" Counter="@MaxReasonLength" Immediate="true" Required="true"
+                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)"
+                      HelperText="Required. Kept on the teardown, and shown to whoever approves it." />
+
+        <MudTextField @bind-Value="_typed" Immediate="true" Label="@($"Type '{QualifiedName}' to confirm")"
+                      Variant="Variant.Text" Margin="Margin.Dense" />
+    </ChildContent>
+</EntityFormDialog>

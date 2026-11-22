@@ -1,0 +1,57 @@
+@*
+    The action in a card's header.
+
+    One definition of what those look like, because there are now five of them across the catalogue — edit
+    dependencies, new version, new child, new contents — and they had begun to differ: some were unlabelled
+    pencils, some were labelled buttons, and an unlabelled icon in a card header is a guess about what it
+    edits. The label says.
+
+    Matches the labelled mode of EntityActionMenu deliberately, so a card offering one action and a card
+    offering three look like the same affordance rather than two.
+*@
+
+<PermissionView Permission="@Permission">
+    @* A link where the action leads to a page, a handler where it opens a dialog. Same reasoning as a
+       version's address (VersionedEntityDetailPageBase.VersionHref): the destination of a link can be
+       middle-clicked, copied, and pasted into a review, and a click handler can be none of those. *@
+    <MudButton StartIcon="@Icon" Size="Size.Small" Variant="@Variant" Color="@Color"
+               Href="@Href" OnClick="@OnClick" Disabled="@Disabled">
+        @Label
+    </MudButton>
+</PermissionView>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>
+    /// The permission that the underlying contract declares. A reader without it does not see the control at all.
+    /// Hiding is not enforcement, but it means that an action the server would refuse is never offered.
+    /// </summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>
+    /// The page it links to, for an action that is a page and not a dialog.
+    /// </summary>
+    /// <remarks>
+    /// Set this instead of <see cref="OnClick"/>, not together with it. MudBlazor renders an anchor when it has an
+    /// href, and a handler on an anchor makes a second thing happen on the same click.
+    /// </remarks>
+    [Parameter] public string? Href { get; set; }
+
+    /// <summary>
+    /// For an action the platform will have but does not have yet. Explain why in a tooltip next to it.
+    /// </summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>
+    /// Text by default, because a card has many actions and none of them is the page's one decision. The action that
+    /// is that decision (publishing a version) is filled. An action that takes something away is shown in its colour.
+    /// </summary>
+    [Parameter] public Variant Variant { get; set; } = Variant.Text;
+
+    [Parameter] public Color Color { get; set; } = Color.Default;
+}

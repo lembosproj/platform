@@ -1,0 +1,30 @@
+/* On one line, shortened at its end only where even the shortened value is wider than its column. */
+.copyable {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    max-width: 100%;
+    min-width: 0;
+    vertical-align: middle;
+}
+
+.copyable-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .8125rem;
+}
+
+a.copyable-text {
+    color: var(--mud-palette-primary);
+}
+
+a.copyable-text:hover {
+    text-decoration: underline;
+}
+
+.copyable ::deep .copyable-copy {
+    flex: 0 0 auto;
+    color: var(--mud-palette-text-secondary);
+}

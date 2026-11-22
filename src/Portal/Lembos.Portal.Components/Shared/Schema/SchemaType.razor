@@ -1,0 +1,14 @@
+@*
+    A type, in the one wording every page uses — "set of string", "map of one type", "tuple of string, number" — so a
+    reader learns it once. Brief, as a cell reads it, a collection or an enum is said by its kind, "map" or "enum", with
+    a dotted underline that says the whole type is on hover.
+*@
+
+<MudText Typo="Typo.body2" title="@(Shown == Whole ? null : Whole)"
+         Style="@(Shown == Whole ? null : "text-decoration: underline dotted; text-underline-offset: 3px; cursor: help")">@Shown</MudText>
+
+@code {
+    private string Whole => Text ?? SchemaText.TypeOf(Schema);
+
+    private string Shown => Brief ? SchemaText.Brief(Whole) : Whole;
+}

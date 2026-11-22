@@ -1,0 +1,69 @@
+@implements IDisposable
+@inject LayoutService Layout
+
+@*
+    A vendor's mark, with or without its name beside it — "[AWS mark] aws" in a table cell, or the mark alone on a chip.
+
+    A provider with no mark of its own draws the concept glyph it is given instead, so a column of providers keeps one
+    shape per row rather than a gap where a mark is missing. A mark alone is announced by name; one beside its name is
+    decoration, because the name is already read.
+*@
+
+<span class="@($"brand-icon brand-icon-{Size.ToString().ToLowerInvariant()} {Class}")"
+      role="@(Label is null ? "img" : null)" aria-label="@(Label is null ? Name : null)" title="@(Label is null ? Name : null)">
+    @* The mark and the label's first word never part: a narrow column wraps the rest of the label under them, not the
+       whole label under a mark left alone on its line. *@
+    <span class="brand-lead">
+        @if (Brand is { } brand)
+        {
+            <img class="@GlyphClass" src="@brand.Source(Layout.IsDarkMode)" alt="" aria-hidden="true" />
+        }
+        else if (Fallback is { } glyph)
+        {
+            <MudIcon Icon="@glyph" Class="@GlyphClass" aria-hidden="true" />
+        }
+        @Lead
+    </span>@Rest
+</span>
+
+@code {
+    /// <summary>The mark, or null for a provider that has none and draws <see cref="Fallback"/>.</summary>
+    [Parameter] public Brand? Brand { get; set; }
+
+    /// <summary>Path data drawn when there is no mark.</summary>
+    [Parameter] public string? Fallback { get; set; }
+
+    /// <summary>The words beside the mark. Without them the mark is announced by its brand's name.</summary>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>
+    /// Relative to the surrounding text, so a mark in a chip and one in a table cell both sit on the line.
+    /// </summary>
+    [Parameter] public Size Size { get; set; } = Size.Small;
+
+    [Parameter] public string? Class { get; set; }
+
+    private string? Name => Brand?.Name;
+
+    private string GlyphClass => Label is null ? "brand-glyph" : "brand-glyph brand-glyph-labelled";
+
+    private string? Lead => Label?.Split(' ', 2)[0];
+
+    private string? Rest => Label?.Split(' ', 2) is [_, var rest] ? $" {rest}" : null;
+
+    /// <summary>
+    /// A mark with a dark variant changes file with the theme. The theme is not a parameter, so nothing else redraws
+    /// it.
+    /// </summary>
+    protected override void OnInitialized() => Layout.MajorUpdateOccurred += OnThemeChanged;
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        if (Brand is { HasDarkVariant: true })
+        {
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public void Dispose() => Layout.MajorUpdateOccurred -= OnThemeChanged;
+}

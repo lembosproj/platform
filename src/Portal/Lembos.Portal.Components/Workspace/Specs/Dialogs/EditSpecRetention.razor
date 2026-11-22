@@ -1,0 +1,78 @@
+@inherits SpecDraftSheet
+
+@*
+    What may be done to a resource's realisation once nothing asks for it (ADR005). Deletion-protected until the author
+    says otherwise, which is what a version saying nothing means; the grace and the snapshot only matter once it is not.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+            }
+
+            <MudSwitch T="bool" @bind-Value="_protected" Color="Color.Primary" Label="Deletion-protected" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+                A protected resource cannot be torn down at all; lift it here, in a new version, first.
+            </MudText>
+
+            @if (!_protected)
+            {
+                <MudNumericField T="int?" @bind-Value="_graceMinutes" Label="Grace (minutes)" Variant="Variant.Text"
+                                 Margin="Margin.Dense" Min="1"
+                                 HelperText="How long a teardown waits before it starts — and can still be cancelled. Empty for none." />
+
+                <MudSwitch T="bool" @bind-Value="_snapshot" Color="Color.Primary" Label="Snapshot before destroying" Class="mt-3" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                    The blueprint takes it, so it must read retention.snapshotBeforeDestroy.
+                </MudText>
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        <MudButton StartIcon="@(LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Busy || !Loaded)" OnClick="@SaveRetention">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _protected = true;
+    private int? _graceMinutes;
+    private bool _snapshot;
+
+    protected override void OnFirstRead(ISpecVersionFields version)
+    {
+        _protected = version.Retention?.DeletionProtected ?? true;
+        _graceMinutes = version.Retention?.OrphanGrace is { } grace ? (int)grace.TotalMinutes : null;
+        _snapshot = version.Retention?.SnapshotBeforeDecommission ?? false;
+    }
+
+    private Task SaveRetention() =>
+        Save(async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftRetention.ExecuteAsync(
+            new SetInstanceSpecDraftRetentionInput
+            {
+                Id = SpecId,
+                VersionId = VersionId,
+                Retention = new RetentionPolicyInput
+                {
+                    DeletionProtected = _protected,
+                    OrphanGrace = !_protected && _graceMinutes is > 0 ? TimeSpan.FromMinutes(_graceMinutes.Value) : null,
+                    SnapshotBeforeDecommission = !_protected && _snapshot
+                },
+                ExpectedConcurrencyToken = SpecVersion
+            })));
+}

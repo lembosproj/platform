@@ -1,0 +1,65 @@
+@inject ISnackbar Snackbar
+
+@*
+    Publishing a draft: what publishing does, then whatever the aggregate can say of what it would change, then the act.
+    Shared by every versioned page (ADR017); a page hands in its command and, where it has one, its impact.
+
+    Publishing is the one act on a draft that cannot be taken back, so it is the last thing on the sheet, after the
+    reader has seen what it does. A refusal is the server's own message, said where the act was taken.
+*@
+
+<MudDialog Class="@Class">
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@Consequence</MudText>
+
+        @if ((_refusal ?? Problem) is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => _refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @Impact
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+        <MudButton StartIcon="@(_busy ? null : LembosIcons.Ui.Check)" Color="Color.Warning" Variant="Variant.Filled" OnClick="@PublishAsync" Disabled="@(_busy || !Ready)">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Publish @VersionTag
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _busy;
+    private string? _refusal;
+
+    private async Task PublishAsync()
+    {
+        _busy = true;
+        _refusal = null;
+
+        try
+        {
+            var outcome = await Publish();
+
+            if (!outcome.Succeeded)
+            {
+                _refusal = outcome.Message;
+                return;
+            }
+
+            Snackbar.Add($"Version '{VersionTag}' is published.", Severity.Success);
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

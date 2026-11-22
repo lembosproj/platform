@@ -1,0 +1,104 @@
+/* What each change does, by its mark: as a plan prints it. */
+.wf-change-add {
+    color: var(--mud-palette-success);
+}
+
+.wf-change-change {
+    color: var(--mud-palette-warning);
+}
+
+.wf-change-destroy {
+    color: var(--mud-palette-error);
+}
+
+.wf-changes {
+    max-height: 18rem;
+    overflow: auto;
+}
+
+/* In place of the log, the table reaches the pane's bottom as the log does, and scrolls inside it. */
+.wf-changes-fill {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+}
+
+/* In a sheet that scrolls itself, the table is drawn whole. */
+.wf-changes-whole {
+    max-height: none;
+    overflow: visible;
+}
+
+/* As OutputTable's plain table: full width, a long address wrapping, no lines between the rows. */
+.wf-changes ::deep .wf-changes-table table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.wf-changes ::deep .wf-changes-table th,
+.wf-changes ::deep .wf-changes-table td {
+    border-bottom: 0;
+}
+
+/* The mark's column fits a replacement's "-/+" on one line. */
+.wf-changes-address {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    align-items: baseline;
+    overflow-wrap: anywhere;
+}
+
+.wf-changes-mark {
+    font-family: monospace;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* A Kubernetes object: its namespace and name, and under them its API version and kind, smaller. */
+.wf-changes-name {
+    display: block;
+}
+
+.wf-changes-kind {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+}
+
+/* As wide as its longest word ("replace") and flush with the table's right edge, so no column of space trails it. */
+.wf-changes ::deep .wf-changes-action {
+    width: 5.5rem;
+    padding-right: .5rem;
+    color: var(--mud-palette-text-secondary);
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* How an applied change ended, after its action: a failure stands out, what was not reached or left unfinished is quieter. */
+.wf-changes ::deep .wf-changes-result {
+    width: 8rem;
+    padding-right: .5rem;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* A resource's own error, under its name: the step's error says the step failed, this says what failed here. */
+.wf-changes-error {
+    margin: .25rem 0 0 2rem;
+    color: var(--mud-palette-error);
+    font-size: .8125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.wf-outcome-done {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-outcome-failed {
+    color: var(--mud-palette-error);
+}
+
+.wf-outcome-quiet {
+    color: var(--mud-palette-text-disabled);
+}

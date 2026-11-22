@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!--
+    Mail the platform sends, whoever sends it: the relay a connection string names, how the hop to it is protected,
+    and the one look every message has. Shared so Identity's account mail and the Worker's notifications cannot
+    drift apart in either — a relay setting that meant one thing to one sender and another to the other would be
+    a password crossing the network in clear for one of them.
+    -->
+
+    <ItemGroup>
+        <PackageReference Include="MailKit" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Lembos.Core\Lembos.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- The same image the sign-in page shows, so a message and the page it leads to look like one product. -->
+        <EmbeddedResource Include="..\Lembos.Components\wwwroot\android-icon-192x192.png" LogicalName="Lembos.Mail.Logo.png" Link="Logo.png" />
+    </ItemGroup>
+
+</Project>

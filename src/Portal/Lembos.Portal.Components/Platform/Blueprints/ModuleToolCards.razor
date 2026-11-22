@@ -1,0 +1,23 @@
+@*
+    What only a module's level has, for the version's own tool and its slot tool alike: the providers it was read to
+    need (ADR011), and where it keeps its state and the target its runs work against (ADR011, ADR012).
+*@
+
+<MudItem xs="12">
+    <DetailCard Title="@(Slot ? "Slot providers" : "Providers")">
+        <ProviderRequirementsTable Reading="@Tool.Providers" />
+    </DetailCard>
+</MudItem>
+
+<MudItem xs="12">
+    <DetailCard Title="@(Slot ? "Slot state" : "State")">
+        <LevelState State="@Tool.State" RunsUnder="@Tool.RunsUnder" />
+    </DetailCard>
+</MudItem>
+
+@code {
+    [Parameter, EditorRequired] public IModuleToolFields Tool { get; set; } = null!;
+
+    /// <summary>Whether the tool builds the slot level. The card titles then say so.</summary>
+    [Parameter] public bool Slot { get; set; }
+}

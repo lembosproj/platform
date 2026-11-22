@@ -1,0 +1,95 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>Lembos.Portal.Components</RootNamespace>
+        <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>
+        <MudDebugAnalyzer>false</MudDebugAnalyzer>
+    </PropertyGroup>
+
+    <!--
+    A switch over a generated enum names every value and no discard, so a value the schema adds is a build
+    error (CS8509) here rather than a grey chip in production. CS8524 is the compiler noting that such a
+    switch still misses the values no name stands for, (RunStatus)42: the generated parser throws on any word
+    it does not know, so those never reach a page, and a discard arm to silence it would also silence CS8509.
+    -->
+    <PropertyGroup>
+        <NoWarn>$(NoWarn);CS8524</NoWarn>
+    </PropertyGroup>
+
+    <!--
+    A component Razor cannot find is rendered as an HTML element of that name, silently: the release drawer opened
+    empty, holding a literal <newreleasepanel>, after the tab moved away from the panel's namespace. The repository's
+    TreatWarningsAsErrors does not reach Razor's own diagnostics, so this one is named.
+    -->
+    <PropertyGroup>
+        <WarningsAsErrors>$(WarningsAsErrors);RZ10012</WarningsAsErrors>
+    </PropertyGroup>
+
+    <!--
+    The Portal's pages, one folder per module, separate from the host that starts them.
+
+    The split is by *reach* rather than by domain module: a contributor working on a Component also works on
+    that component's spec, its deployments, its runtime instances and its releases, so those live beside it
+    under Catalog rather than in a Delivery project they would have to open in parallel. What stays in
+    Platform is what a platform team owns rather than a product team — environments, blueprints, execution
+    targets, policies — which is the same seam the domain already draws between developer-owned intent
+    (InstanceSpec) and platform-owned realisation (EnvironmentVersion).
+
+    A library rather than folders in the host, so a module's pages cannot quietly take a dependency on the
+    host's composition. Everything a page needs arrives by injection.
+    -->
+    <PropertyGroup>
+        <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>
+        <MudDebugAnalyzer>false</MudDebugAnalyzer>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <SupportedPlatform Include="browser" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+        <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" />
+        <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="MudBlazor" />
+        <PackageReference Include="Extensions.MudBlazor.StaticInput" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Components\Lembos.Components.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+        <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Lembos.Orchestrator.GraphQL.Client.csproj" />
+    </ItemGroup>
+
+    <!--
+    The Teams app the TeamsBot credential's page zips for its upload (TeamsAppPackage), read from integrations/teams
+    rather than copied here, so the repository has one manifest. The image builds from the repository root, and its
+    Dockerfile copies that folder in for this.
+    -->
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\..\integrations\teams\manifest.json" LogicalName="Lembos.Portal.Components.TeamsApp.manifest.json" Link="TeamsApp\manifest.json" />
+        <EmbeddedResource Include="..\..\..\integrations\teams\color.png" LogicalName="Lembos.Portal.Components.TeamsApp.color.png" Link="TeamsApp\color.png" />
+        <EmbeddedResource Include="..\..\..\integrations\teams\outline.png" LogicalName="Lembos.Portal.Components.TeamsApp.outline.png" Link="TeamsApp\outline.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!--
+        The two subscription documents are hand-written text rather than generated, because Strawberry
+        Shake's subscription transport is a WebSocket and these must not use one. Nothing about them is
+        checked by the compiler, so a test parses them against the committed schema — which means
+        reaching them.
+        -->
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Portal.Components.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

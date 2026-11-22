@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lembos.dev/schemas/events/dev.lembos.instance.drift-resolved.v1.json",
+  "title": "dev.lembos.instance.drift-resolved",
+  "description": "What had drifted at a component's or a resource's instance no longer has: a drift check found nothing changed outside Lembos, or a deployment applied what its tool builds over what had changed. Version 1.",
+  "type": "object",
+  "properties": {
+    "instanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "subject": {
+      "description": "Something the event names: its entity type, its id, and what it was called when the event happened.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "environment": {
+      "description": "Something the event names: its entity type, its id, and what it was called when the event happened.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "slot": {
+      "type": "string"
+    },
+    "resolvedBy": {
+      "description": "What put it right: Check, a drift check that found nothing changed, or Deployment.",
+      "type": "string"
+    },
+    "owner": {
+      "description": "The group that owns what the event is about.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "link": {
+      "description": "The component or resource in the Portal.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "instanceId",
+    "subject",
+    "environment",
+    "slot",
+    "resolvedBy",
+    "owner",
+    "link"
+  ]
+}

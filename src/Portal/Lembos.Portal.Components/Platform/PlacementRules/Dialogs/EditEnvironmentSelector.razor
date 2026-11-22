@@ -1,0 +1,45 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Which environments the rule matches, replaced whole. Clearing every field makes it match every environment. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Environments updated." OnSubmit="@Submit"
+                  Description="Changing what a rule matches changes what may be placed next. It cannot move anything already running.">
+    <ChildContent Context="errors">
+        <EnvironmentSelectorFields Model="@Model" Names="@Names" Changed="@StateHasChanged" />
+
+        @if (HasAllowedSlots)
+        {
+            @* The slots are concrete slots of named environments. An environment that stops covering them
+               leaves a ceiling nothing matched by the rule can reach. *@
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                This rule restricts slots. Check they are still in the environments it matches once this is saved.
+            </MudAlert>
+        }
+
+        @if ((errors.First(GeneralField) ?? errors.First(SelectorField)) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string SelectorField = "EnvironmentSelector";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public EnvironmentSelectorModel Model { get; set; } = null!;
+
+    [Parameter, EditorRequired] public PlacementVocabulary Names { get; set; } = null!;
+
+    [Parameter] public bool HasAllowedSlots { get; set; }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdatePlacementRuleEnvironmentSelector.ExecuteAsync(
+            new UpdatePlacementRuleEnvironmentSelectorInput
+            {
+                Id = Id,
+                EnvironmentSelector = Model.IsEmpty ? null : Model.ToInput()
+            }));
+}

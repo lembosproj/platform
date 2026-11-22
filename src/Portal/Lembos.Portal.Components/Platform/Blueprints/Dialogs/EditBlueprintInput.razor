@@ -1,0 +1,48 @@
+@inherits BlueprintRowSheet
+
+@*
+    One input of a draft, opened from its row, or a new one, built as its type asks (InputBuilder) — a sheet of its own,
+    as every row of a version is edited (ADR017).
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            @(Level == "Slot"
+                ? "What each slot's module takes. Every input names who provides it, what the blueprint answers, or both."
+                : "What this version's module takes. Every input names who provides it, what the blueprint answers, or both.")
+        </MudText>
+
+        @if (Refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @if (!Loaded || _draft is null)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            <InputBuilder Draft="@_draft" Vocabulary="@_vocabulary" BlueprintType="@BlueprintType" Tool="@Tool"
+                          Declared="@Declared" DeclaredNote="@(Declared is { } declared ? Compared?.DeclaredSentence(declared.Aspects) : null)"
+                          Changed="@StateHasChanged" />
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        @if (InputName is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@RemoveInput">Remove</MudButton>
+        }
+        <MudButton StartIcon="@(InputName is null ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || _draft is null || _draft.Problem() is not null)" OnClick="@SaveInput">
+            @(InputName is null ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

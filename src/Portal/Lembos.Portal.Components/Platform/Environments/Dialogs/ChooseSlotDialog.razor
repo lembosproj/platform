@@ -1,0 +1,17 @@
+@*
+    Which slot to tear down, asked from the environment's Actions menu before that slot's teardown sheet opens. Tearing a
+    slot down is one of the environment's acts, so it is offered where the others are; the sheet that follows is the
+    slot's own, with what it takes and the name to type.
+*@
+
+<EntityFormDialog ConfirmLabel="Continue" ConfirmColor="Color.Error" OnSubmit="@Submit" CanSubmit="@(_slot is not null)"
+                  Description="The slot is drained first: nothing new lands there, and it waits for what stands in it to leave.">
+    <ChildContent Context="errors">
+        <MudRadioGroup T="string" @bind-Value="_slot">
+            @foreach (var slot in Slots)
+            {
+                <MudRadio T="string" Value="@slot" Color="Color.Error" Dense="true">@slot</MudRadio>
+            }
+        </MudRadioGroup>
+    </ChildContent>
+</EntityFormDialog>

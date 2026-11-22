@@ -1,0 +1,66 @@
+@*
+    A list of values written one at a time: each a chip that can be taken away, then a field and Add for the next —
+    Enter adds it too. The values travel as the comma-separated text the drafts keep, so a value holds no comma.
+*@
+
+<div class="value-chips">
+    @if (Parsed.Count == 0)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@Empty</MudText>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap" style="gap:.25rem">
+            @foreach (var value in Parsed)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0" OnClose="@RemoveCallback(value)"
+                         CloseIcon="@LembosIcons.Ui.Close">@value</MudChip>
+            }
+        </div>
+    }
+    <div class="d-flex align-center" style="gap:.5rem">
+        <MudTextField T="string" @bind-Value="_next" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                      Placeholder="@Placeholder" OnKeyDown="@AddOnEnter" aria-label="@Label" Style="flex:1" />
+        <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@string.IsNullOrWhiteSpace(_next)" OnClick="@Add">Add</MudButton>
+    </div>
+    @if (HelperText is { Length: > 0 } help)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@help</MudText>
+    }
+</div>
+
+@code {
+    /// <summary>The values, comma-separated, as the draft keeps them.</summary>
+    [Parameter] public string Values { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> ValuesChanged { get; set; }
+
+    [Parameter] public string Placeholder { get; set; } = "Add a value";
+
+    /// <summary>What is shown while there are no values.</summary>
+    [Parameter] public string Empty { get; set; } = "None yet.";
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>What the field adds to, for people who use a screen reader.</summary>
+    [Parameter] public string Label { get; set; } = "A value to add";
+
+    private string? _next;
+
+    private IReadOnlyList<string> Parsed =>
+        [.. Values.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal)];
+
+    private Task Add()
+    {
+        var added = (_next ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _next = null;
+
+        return added.Length == 0 ? Task.CompletedTask : ValuesChanged.InvokeAsync(string.Join(", ", Parsed.Concat(added).Distinct(StringComparer.Ordinal)));
+    }
+
+    private Task AddOnEnter(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs key) =>
+        key.Key == "Enter" ? Add() : Task.CompletedTask;
+
+    private EventCallback<MudChip<string>> RemoveCallback(string value) =>
+        EventCallback.Factory.Create<MudChip<string>>(this, () => ValuesChanged.InvokeAsync(string.Join(", ", Parsed.Where(kept => kept != value))));
+}

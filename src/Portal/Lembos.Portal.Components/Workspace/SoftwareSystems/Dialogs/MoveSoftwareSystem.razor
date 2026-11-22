@@ -1,0 +1,36 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Moving a system between business domains. Unlike moving a domain there is no ladder to fall foul of —
+   a system is a leaf of the hierarchy — so this refuses only when the target does not exist or is archived. *@
+
+<EntityFormDialog ConfirmLabel="Move" SuccessMessage="Software system moved." OnSubmit="@Submit"
+                  Description="Moving a system moves everything in it. Its components, APIs and resources keep their own names and owners.">
+    <ChildContent Context="errors">
+        <BusinessDomainPicker Label="Business domain" Value="@_domain"
+                              ValueChanged="@(value => _domain = value)" Parentable="false"
+                              Error="@(errors.Has(DomainField) || errors.Has(GeneralField))"
+                              ErrorText="@(errors.First(DomainField) ?? errors.First(GeneralField))"
+                              HelperText="Clear the field to leave this system outside the hierarchy." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string DomainField = "BusinessDomainId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public BusinessDomainOption? CurrentDomain { get; set; }
+
+    private BusinessDomainOption? _domain;
+
+    protected override void OnInitialized() => _domain = CurrentDomain;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeSoftwareSystemBusinessDomain.ExecuteAsync(
+            new ChangeSoftwareSystemBusinessDomainInput { Id = Id, BusinessDomainId = _domain?.Id });
+
+        return MutationOutcome.From(result);
+    }
+}

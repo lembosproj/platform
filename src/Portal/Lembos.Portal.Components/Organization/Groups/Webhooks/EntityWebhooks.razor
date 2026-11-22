@@ -1,0 +1,33 @@
+@inherits LembosComponentBase
+
+@*
+    The webhooks an environment's, a component's or a resource's events reach (ADR020) — its owner's, and those of the
+    groups above it that cover subgroups, narrowing applied — read-only, each opening it on its group's Webhooks tab, where
+    it is changed. So whoever changes this can see who is told of it.
+
+    A tile each, beside the page's other relations' tiles: a webhook is somewhere to go, not a fact about this. Drawn
+    only when there is something to say — most have none, and a card saying "None" on every page would be noise — and a
+    failed read says so with a retry rather than looking like none.
+*@
+
+@if (Error is not null || Webhooks.Count > 0)
+{
+    <MudItem xs="12">
+        <DetailCard Title="Webhooks" Icon="@LembosIcons.Ui.Webhook" IconColor="Color.Secondary">
+            @if (Error is { } error)
+            {
+                <RequestState Error="@error" OnRetry="@Load" />
+            }
+            else
+            {
+                <RelatedStrip>
+                    @foreach (var webhook in Webhooks)
+                    {
+                        <RelatedLink Label="@webhook.GroupName" Type="@EntityTypes.Groups" Name="@webhook.Name"
+                                     Detail="@Summary(webhook)" Href="@WebhookLinks.Open(webhook.GroupId, webhook.Id)" />
+                    }
+                </RelatedStrip>
+            }
+        </DetailCard>
+    </MudItem>
+}

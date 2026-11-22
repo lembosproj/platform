@@ -1,0 +1,14 @@
+@*
+    The frame of a list sheet edited a row at a time in place — inputs, outputs, dimensions, fallbacks, targets, an
+    environment's values and slots. One component so the rows read the same in every sheet: underlined fields at the
+    table's own size, code in monospace, the open row shaded. Its styles reach the sheet's own markup through ::deep,
+    which is what lets one stylesheet serve them all.
+*@
+
+<div class="contract-editor">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

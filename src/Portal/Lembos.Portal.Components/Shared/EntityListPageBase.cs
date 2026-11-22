@@ -1,0 +1,266 @@
+using Lembos.Orchestrator.GraphQL.Client;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+
+namespace Lembos.Portal.Components.Shared;
+
+/// <summary>One page of results: what came back, and how many there are in total.</summary>
+public sealed record PagedItems<T>(int TotalCount, IReadOnlyList<T> Items)
+{
+    public static PagedItems<T> Empty { get; } = new(0, []);
+}
+
+/// <summary>
+/// The list half of a slice: search, facets, paging, and the three states a request can be in.
+/// </summary>
+/// <remarks>
+/// A base class, not five copies of the same eighty lines. Copies begin to differ. For example, one page returns
+/// to page one when the search narrows and another does not. The second page then shows an empty page of results
+/// that do exist, and the catalogue looks as if it lost them.
+/// <para>
+/// Each page keeps only what is its own: the operation it sends, the columns it renders and the facets its query
+/// accepts. Everything in this class is the part that must be the same on every list page.
+/// </para>
+/// </remarks>
+public abstract class EntityListPageBase<TItem> : LembosPageBase
+{
+    protected const int PageSize = 25;
+
+    private const string SearchParam = "q";
+    protected const string PageParam = "page";
+
+    /// <summary>Which aggregate this lists. Supplies the title, the rail's selection and the trail.</summary>
+    protected abstract EntityType Type { get; }
+
+    protected override PageDescriptor? Descriptor => Type.Descriptor();
+
+    /// <summary>
+    /// Query-string keys this page's operation accepts as filters, beyond search and page.
+    /// </summary>
+    /// <remarks>
+    /// The page declares them, and the base does not infer them, so that the base knows which changes must fetch
+    /// again. A facet that the page reads but does not list here is applied to the first request, but not again
+    /// when the reader changes it. The control would change and the results would not.
+    /// </remarks>
+    protected virtual IReadOnlyList<string> Facets => [];
+
+    protected PagedItems<TItem> Page { get; private set; } = PagedItems<TItem>.Empty;
+
+    protected bool Busy { get; private set; } = true;
+
+    protected string? Error { get; private set; }
+
+    protected string? Search { get; private set; }
+
+    protected int PageNumber { get; private set; } = 1;
+
+    protected int Skip => (PageNumber - 1) * PageSize;
+
+    protected int TotalPages => (Page.TotalCount + PageSize - 1) / PageSize;
+
+    /// <summary>True when a request has succeeded and returned nothing. Never true while busy or failed.</summary>
+    protected bool IsEmpty => !Busy && Error is null && Page.TotalCount == 0;
+
+    /// <summary>
+    /// "Nothing here" and "nothing matches" are different facts and must not share a message.
+    /// </summary>
+    /// <remarks>
+    /// An empty search result shown as "none yet" tells the reader that the catalogue is empty when it is only
+    /// filtered. The next thing they do is create a duplicate of something that already exists.
+    /// </remarks>
+    protected bool IsFiltered => Search is { Length: > 0 } || ActiveFilterCount > 0;
+
+    /// <summary>
+    /// How many facets are set. Search is excluded: it has its own always-visible box, so counting it would
+    /// report a filter the reader can already see.
+    /// </summary>
+    protected int ActiveFilterCount => Facets.Count(facet => Facet(facet) is not null);
+
+    protected string EmptyTitle =>
+        IsFiltered ? $"No {Type.Label.ToLowerInvariant()} match" : $"No {Type.Label.ToLowerInvariant()} yet";
+
+    protected virtual string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see everything."
+            : "Nothing has been declared here yet.";
+
+    /// <summary>Sends this page's operation. The only part a slice has to write.</summary>
+    /// <returns>
+    /// The server's message on failure, or the page of results. It is a tuple, not an exception, because a refused
+    /// request is an ordinary outcome here. The message is written for a caller, and it is what the page shows.
+    /// </returns>
+    protected abstract Task<(string? Error, PagedItems<TItem>? Results)> FetchAsync(CancellationToken cancellation);
+
+    /// <summary>The current value of a facet, straight from the URL.</summary>
+    protected string? Facet(string key) => _facetValues.GetValueOrDefault(key);
+
+    /// <summary>
+    /// The entity id that a facet holds, parsed.
+    /// </summary>
+    /// <remarks>
+    /// Null for a value that does not parse, not an exception. Facets come from the address bar, and a hand-edited
+    /// or cut-off id should show the unfiltered list, not an error. It is here so that each list page that filters
+    /// by a related entity does not write this line for itself.
+    /// </remarks>
+    protected Guid? FacetId(string key) => Guid.TryParse(Facet(key), out var id) ? id : null;
+
+    /// <summary>
+    /// The facet that narrows a list to what the reader's groups own. A page offering it lists it in
+    /// <see cref="Facets"/>, shows a switch bound to <see cref="IsMine"/>, and passes
+    /// <see cref="OwnerFilterAsync"/> to its query.
+    /// </summary>
+    protected const string MineFacet = "mine";
+
+    [Inject] private AuthenticationStateProvider AuthState { get; set; } = null!;
+
+    protected bool IsMine => string.Equals(Facet(MineFacet), "true", StringComparison.OrdinalIgnoreCase);
+
+    protected void SetMine(bool mine) => SetFacet(MineFacet, mine ? "true" : null);
+
+    /// <summary>
+    /// The owners to filter by: the reader's groups when "mine" is on, otherwise null for no filter. Empty when
+    /// the reader belongs to no group. An empty list matches nothing, which is the right result of "mine" for them.
+    /// </summary>
+    protected async Task<IReadOnlyList<Guid>?> OwnerFilterAsync(
+        IOrchestratorClient orchestrator,
+        CancellationToken cancellation) =>
+        IsMine ? await MyGroups.IdsAsync(AuthState, orchestrator, cancellation) : null;
+
+    private Dictionary<string, string?> _facetValues = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Sets a facet and returns to the first page.
+    /// </summary>
+    /// <remarks>
+    /// Writes the URL and lets the navigation that follows start the fetch. It does not also fetch here, because
+    /// doing both sends the request twice for every change.
+    /// </remarks>
+    protected void SetFacet(string key, string? value) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [key] = string.IsNullOrWhiteSpace(value) ? null : value,
+            [PageParam] = null
+        });
+
+    protected void OnSearchChanged(string? value) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [SearchParam] = string.IsNullOrWhiteSpace(value) ? null : value,
+            [PageParam] = null
+        });
+
+    protected void OnPageChanged(int page) =>
+        SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    /// <summary>Clears search and every facet in one navigation, so that the empty state can offer a way out.</summary>
+    protected void ClearFilters()
+    {
+        var cleared = new Dictionary<string, string?>
+        {
+            [SearchParam] = null,
+            [PageParam] = null
+        };
+
+        foreach (var facet in Facets)
+            cleared[facet] = null;
+
+        SetQueryParams(cleared);
+    }
+
+    /// <summary>Reads the URL into state. Synchronous, so the controls are correct on the first render.</summary>
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        Search = query.Get(SearchParam) is { Length: > 0 } value ? value : null;
+
+        // Clamped: the page number arrives from the address bar, and ?page=0 computes a negative skip the
+        // server rejects. A hand-edited URL should land on page one, not on an error.
+        PageNumber = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+
+        _facetValues = Facets.ToDictionary(
+            facet => facet,
+            facet => query.Get(facet) is { Length: > 0 } facetValue ? facetValue : null,
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        var changed = query.WasChanged(SearchParam)
+                      || query.WasChanged(PageParam)
+                      || Facets.Any(query.WasChanged);
+
+        if (changed || Busy)
+            await Load();
+    }
+
+    protected async Task Load()
+    {
+        Busy = true;
+        Error = null;
+        StateHasChanged();
+
+        try
+        {
+            var (error, results) = await FetchAsync(ComponentCancellationToken);
+
+            Error = error;
+            Page = results ?? PagedItems<TItem>.Empty;
+        }
+        catch (OperationCanceledException)
+        {
+            // The reader navigated away mid-request. Leaving Busy set is deliberate: this component is being
+            // disposed, and flipping it to a failed state would render an error into a page nobody is on.
+            return;
+        }
+
+        Busy = false;
+        StateHasChanged();
+
+        await FollowShownAsync();
+    }
+
+    // ── Keeping up ──
+
+    /// <summary>
+    /// Re-reads the page of results without the page showing that it is doing so.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Load"/> sets <c>Busy</c> and renders the list as loading. That is right when the reader changed a
+    /// filter. It is wrong when a row changed: the table would go blank and come back only for a status chip.
+    /// Errors are ignored for the same reason as in the detail page's quiet refresh. A list that is out of date for
+    /// a moment is better than an error page for a request that nobody made.
+    /// </remarks>
+    protected async Task RefreshQuietlyAsync()
+    {
+        try
+        {
+            var (error, results) = await FetchAsync(ComponentCancellationToken);
+
+            if (error is null && results is not null)
+            {
+                Page = results;
+                await FollowShownAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page went away.
+        }
+    }
+
+    /// <summary>A list refreshes when a row it shows changes, or when a row of its type is added or removed.</summary>
+    protected override Task OnActivitySettledAsync() => RefreshQuietlyAsync();
+
+    /// <summary>
+    /// Tells the watcher what is on screen: this page's rows by id, and the population by type.
+    /// </summary>
+    /// <remarks>
+    /// It follows the rows after every read, because paging and filtering change them. It follows the type every
+    /// time too. That costs nothing when the type is already followed, and a list then never depends on which load
+    /// came first.
+    /// </remarks>
+    private async Task FollowShownAsync()
+    {
+        FollowRows(Page.Items.Select(item => EntityShape.IdOf(item)).OfType<Guid>());
+        await FollowTypeAsync(Type.TypeName);
+    }
+}

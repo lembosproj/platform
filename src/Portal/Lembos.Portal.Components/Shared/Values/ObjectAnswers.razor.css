@@ -1,0 +1,37 @@
+/* A row each: the name and its type, then how it is answered and the answer. */
+.answers {
+    display: flex;
+    flex-direction: column;
+}
+
+.answers-row {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+    align-items: start;
+    gap: .75rem;
+    padding: .375rem 0;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.answers-row:first-child {
+    border-top: 0;
+}
+
+.answers-name {
+    padding-top: .5rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.answers-name code {
+    font-size: .8125rem;
+}
+
+/* With no field to line up with, a fixed member's cells sit on the name's line. */
+.answers-fixed {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: .75rem;
+    padding-top: .5rem;
+}

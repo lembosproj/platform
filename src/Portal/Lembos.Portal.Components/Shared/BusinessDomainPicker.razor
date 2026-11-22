@@ -1,0 +1,94 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing a parent business domain.
+
+    Excludes the domain being moved. A hierarchy cannot contain itself, and the server refuses it — but
+    offering the option and then reporting the refusal makes the reader discover a rule by breaking it, when
+    the control could simply not have offered it.
+
+    What it offers depends on what is being placed. Only a business area may parent another *domain*, so
+    re-parenting a domain sees business areas alone. A *software system* is a leaf of the hierarchy and may
+    sit under either kind, so placing one sees everything — narrowing that would hide most of the catalogue's
+    domains from the control that assigns them.
+
+    It cannot exclude the domain's *descendants* here: that needs the subtree, which no single query returns.
+    Choosing one is refused by the domain's validated ladder, and that refusal is shown on the field.
+*@
+
+<MudAutocomplete T="BusinessDomainOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" HelperText="@Helper" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@LembosIcons.BusinessDomain" Size="Size.Small" Color="Color.Info" />
+            <div>
+                <MudText Typo="Typo.body2">@option.QualifiedName</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@(option.Type is { } type ? StatusPresentation.Label(type) : null)</MudText>
+            </div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">
+            @(Parentable
+                ? "No business area matches. Only a business area can hold other domains."
+                : "No domain matches.")
+        </MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int Limit = 20;
+
+    private const string ParentableType = "BusinessArea";
+
+    [Parameter] public string Label { get; set; } = "Parent domain";
+
+    /// <summary>
+    /// True (the default) when choosing a parent for another domain. Only a business area can be a parent. False when
+    /// choosing where to place a software system, which either type of domain can hold.
+    /// </summary>
+    [Parameter] public bool Parentable { get; set; } = true;
+
+    [Parameter] public BusinessDomainOption? Value { get; set; }
+
+    [Parameter] public EventCallback<BusinessDomainOption?> ValueChanged { get; set; }
+
+    /// <summary>The domain being moved, which must not be offered as its own parent.</summary>
+    [Parameter] public Guid? Exclude { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    private string? Helper => HelperText
+        ?? (Parentable ? "Business areas only — a capability cannot hold other domains." : null);
+
+    private async Task<IEnumerable<BusinessDomainOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.ListBusinessDomains.ExecuteAsync(
+            search: string.IsNullOrWhiteSpace(term) ? null : term,
+            // Only a business area may parent anything — a capability is a leaf. Offering one and letting
+            // the domain refuse it teaches the rule by breaking it; not offering it is the rule.
+            type: Parentable ? ParentableType : null,
+            // Active only: a picker exists to choose something to use, and an archived domain is one the
+            // catalogue has stopped offering. It is still reachable by link and by the list's own filter.
+            status: "Active",
+            parentBusinessDomainId: null,
+            skip: 0,
+            take: Limit,
+            ownerIds: null,
+            cancellationToken: cancellationToken);
+
+        if (result.IsErrorResult())
+            return [];
+
+        return (result.Data?.BusinessDomains?.Items ?? [])
+            .Where(domain => domain.Id != Exclude)
+            .Select(domain => new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type));
+    }
+}

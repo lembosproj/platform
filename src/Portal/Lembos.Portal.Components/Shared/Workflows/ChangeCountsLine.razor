@@ -1,0 +1,23 @@
+@*
+    What work plans to add, change and destroy, as a plan prints it: +2 ~1 -0. The counts are the server's, summed from
+    its plans and diffs (ADR012). Where a step counted its changes without saying which it adds or removes, the line says
+    the counts are not complete.
+*@
+
+<span class="change-counts" title="@Title" aria-label="@Title">
+    <span class="change-count change-count-add">@WorkflowPresentation.Count('+', Counts.Add)</span>
+    <span class="change-count change-count-change">@WorkflowPresentation.Count('~', Counts.Change)</span>
+    <span class="change-count change-count-destroy">@WorkflowPresentation.Count('-', Counts.Destroy)</span>
+    @if (!Counts.IsComplete)
+    {
+        <span class="change-count-partial" aria-hidden="true">*</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public IChangeCountsFields Counts { get; set; } = null!;
+
+    private string Title =>
+        $"{Counts.Add} to add, {Counts.Change} to change, {Counts.Destroy} to destroy"
+        + (Counts.IsComplete ? "." : ". Not complete: a chart's diff counted its objects as changes without saying which it adds or removes.");
+}

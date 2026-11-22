@@ -1,0 +1,47 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    What a registered target advertises, replaced as a set.
+
+    The routing key, so the consequence is said before saving: removing a capability does not move anything
+    already placed here, and it stops this target satisfying every requirement that asked for it — which is
+    how a rule ends up with no capacity and nobody noticing why.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Capabilities updated." OnSubmit="@Submit"
+                  Description="A requirement naming any of these can be satisfied by this target.">
+    <ChildContent Context="errors">
+        @if (Removed.Count > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                Removing @string.Join(", ", Removed) stops this target satisfying any requirement that asks for
+                @(Removed.Count == 1 ? "it" : "them"). Nothing already placed here moves.
+            </MudAlert>
+        }
+
+        <TagEditor Label="Capabilities" @bind-Values="_capabilities"
+                   Error="@(errors.Has(CapabilitiesField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(CapabilitiesField) ?? errors.First(GeneralField))"
+                   HelperText="Press Enter after each one. Empty means only a requirement asking for nothing can place work here." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string CapabilitiesField = "Capabilities";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public IReadOnlyList<string> CurrentCapabilities { get; set; } = [];
+
+    private IReadOnlyList<string> _capabilities = [];
+
+    private IReadOnlyList<string> Removed =>
+        [.. CurrentCapabilities.Except(_capabilities, StringComparer.Ordinal)];
+
+    protected override void OnInitialized() => _capabilities = [.. CurrentCapabilities];
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.ReplaceExecutionTargetCapabilities.ExecuteAsync(
+            new ReplaceExecutionTargetCapabilitiesInput { Id = Id, Capabilities = [.. _capabilities] }));
+}

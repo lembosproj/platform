@@ -1,0 +1,10 @@
+.env-whole-mode {
+    margin-bottom: .5rem;
+}
+
+/* The ways an object or a map is answered, in a row. */
+.env-whole-mode ::deep .env-whole-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem 1rem;
+}

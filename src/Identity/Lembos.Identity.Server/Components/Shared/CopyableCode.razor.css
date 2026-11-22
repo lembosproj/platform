@@ -1,0 +1,49 @@
+/* Code on a faint ground, as the Portal shows a blueprint's values, with its copy button at the end. */
+.copyable-code {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    width: 100%;
+    padding: .5rem .5rem .5rem .75rem;
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.copyable-code-text {
+    flex: 1;
+    min-width: 0;
+    align-self: center;
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .875rem;
+    letter-spacing: .03em;
+    overflow-wrap: anywhere;
+}
+
+.copyable-code-copy {
+    display: inline-flex;
+    padding: 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.copyable-code-copy:hover,
+.copyable-code-copy:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.copyable-code-copy:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+}
+
+/* The tick replaces the copy glyph while Lembos.Identity.js holds the "copied" class on the button. */
+.copyable-code ::deep .copyable-code-done,
+.copyable-code-copy.copied ::deep .copyable-code-idle {
+    display: none;
+}
+
+.copyable-code-copy.copied ::deep .copyable-code-done {
+    display: inline-block;
+}

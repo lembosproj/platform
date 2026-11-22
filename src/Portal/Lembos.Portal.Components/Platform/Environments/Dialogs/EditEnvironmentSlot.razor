@@ -1,0 +1,99 @@
+@inherits EnvironmentDraftSheet
+@inject IDialogService Dialogs
+
+@*
+    One slot a draft offers, or a new one: what distinguishes it (its dimensions) and — where the version permits —
+    targets of its own. A slot is saved whole, so its values for the slot level, its output overrides and the slots it
+    depends on travel with it untouched — each edited where it is read, what it depends on with the slot order across
+    every slot. Whether new work lands is not here: it is kept on the slot's instance and changed on the Slot
+    allocation tab, so a cordon builds nothing.
+    Removing a slot the version in force realises is refused at publish until it has been drained.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else if (SlotName is not null && Stored is null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                This draft no longer declares a slot '@SlotName'.
+            </MudAlert>
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudStack Spacing="3">
+                <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                              AutoFocus="@(SlotName is null)" Placeholder="eu-west" Class="contract-code-field" />
+                <div>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Dimensions</MudText>
+                    @* A map of strings, entered an entry at a time: what tells this slot apart, read by what runs in it. *@
+                    <SchemaMapEditor Value="@_dimensions" ValueChanged="@(json => _dimensions = json)" ValueSchema="@TextSchema" />
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                        What tells this slot apart — country, region, tier — read by what is deployed into it.
+                    </MudText>
+                </div>
+                @if (Version.AllowsCrossTargetSlots || _overrides.Count > 0)
+                {
+                    @* Each in place of the version's under the same key — another account of that provider — or beside them. *@
+                    <div>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Targets of its own</MudText>
+                        @foreach (var row in _overrides)
+                        {
+                            <div class="d-flex align-center gap-2">
+                                <MudSelect T="Guid?" @bind-Value="row.TargetId" Label="Target" Variant="Variant.Text" Margin="Margin.Dense"
+                                           Dense="true" Style="max-width:18rem">
+                                    @foreach (var target in _targets.Where(target => !target.IsGenerated()))
+                                    {
+                                        <MudSelectItem T="Guid?" Value="@((Guid?)target.Id)">@target.QualifiedName</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudTextField @bind-Value="row.Alias" Label="Alias" Variant="Variant.Text" Margin="Margin.Dense"
+                                              Placeholder="none" Class="contract-code-field" Style="max-width:8rem" />
+                                @if (TakesRegion(row))
+                                {
+                                    <MudTextField @bind-Value="row.Region" Label="Region" Variant="Variant.Text" Margin="Margin.Dense"
+                                                  Placeholder="the slot's" Class="contract-code-field" Style="max-width:8rem" />
+                                }
+                                <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" aria-label="Remove"
+                                               OnClick="@(() => _overrides.Remove(row))" />
+                            </div>
+                        }
+                        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text"
+                                   OnClick="@(() => _overrides.Add(new OverrideRow()))">Name a target</MudButton>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                            Each replaces the version's target under its key for this slot, or adds a key of its own.
+                        </MudText>
+                    </div>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Done" Disabled="@Busy">Cancel</MudButton>
+        @if (Loaded && Stored is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@RemoveSlot">Remove</MudButton>
+        }
+        <MudButton StartIcon="@(SlotName is null ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || !Loaded || string.IsNullOrWhiteSpace(_name))" OnClick="@SaveSlot">
+            @(SlotName is null ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

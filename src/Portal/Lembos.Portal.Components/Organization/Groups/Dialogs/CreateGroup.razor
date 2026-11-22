@@ -1,0 +1,57 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating a group: one command, so one form.
+
+    Everything a group needs to exist is set here because <c>createGroup</c> takes it all at once. That is
+    the difference between this and editing one, where the same facts are separate contracts and so separate
+    actions — more separate than in the catalogue, since a group's description, tags and links are three
+    commands rather than one metadata command.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Group created." OnSubmit="@Submit"
+                  Description="A group is what things are owned with. Its position in the hierarchy decides what its members reach.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true"
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <GroupPicker Label="Parent" MineOnly="false" Value="@_parent"
+                     ValueChanged="@(value => _parent = value)"
+                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                     HelperText="Leave empty for a top-level group. Members of the parent reach everything this group owns." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="Who these people are. Group names are rarely self-explanatory to anyone outside them." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    // The field names the server refuses by, so a refusal lands on the control that caused it.
+    private const string NameField = "Name";
+    private const string ParentField = "ParentGroupId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Preselects the parent, when created from a group's own page or under an active filter.</summary>
+    [Parameter] public GroupOption? Parent { get; set; }
+
+    private string _name = string.Empty;
+    private string? _description;
+    private GroupOption? _parent;
+
+    protected override void OnInitialized() => _parent = Parent;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateGroup.ExecuteAsync(new CreateGroupInput
+        {
+            Name = _name,
+            ParentGroupId = _parent?.Id,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

@@ -1,0 +1,36 @@
+@*
+    One entry per module, flat.
+
+    Not a tree of every aggregate. Each module's landing page carries a Type selector that switches between
+    its aggregates, so listing them here too would be the same choice offered twice, in two places that then
+    have to agree about which aggregates exist. The drawer answers "which part of the platform", and the page
+    answers "which thing in it".
+*@
+
+@*
+    Every entry needs an icon, and the icon is not optional decoration.
+
+    Collapsed to a rail the drawer shows nothing else, so an entry with no icon is a blank row. The labels
+    keep working there — they are clipped out of sight rather than removed, so a screen reader still reads
+    them — but a sighted reader has only the glyph to go on. See the mini-drawer rules in the shared
+    stylesheet.
+*@
+
+<MudNavMenu Color="Color.Primary" Bordered="true">
+    <MudNavLink Match="NavLinkMatch.All" Href="/" Icon="@LembosIcons.Ui.Home">Home</MudNavLink>
+
+    @foreach (var module in PortalModule.All)
+    {
+        @* Each module is gated on the page its entry lands on: a menu entry leading to a page that answers
+           "you may not view this" is a worse answer than not offering it. A module with no built kind has no
+           landing page to lead to, so it is left out entirely rather than offered and broken. *@
+        @if (ReadPermissionFor(module) is { Length: > 0 } permission)
+        {
+            <PermissionView Permission="@permission">
+                <MudNavLink Match="NavLinkMatch.Prefix" Href="@($"/{module.Root}")" Icon="@module.Icon">
+                    @module.Label
+                </MudNavLink>
+            </PermissionView>
+        }
+    }
+</MudNavMenu>

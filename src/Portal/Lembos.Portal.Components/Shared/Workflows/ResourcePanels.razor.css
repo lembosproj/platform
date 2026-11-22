@@ -1,0 +1,43 @@
+.resource-panels {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+}
+
+.resource-panels-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+/* A panel's heading: the address and, where something happened to it, what, so a closed panel still says it. */
+.resource-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .5rem;
+}
+
+.resource-address {
+    overflow-wrap: anywhere;
+}
+
+/* Drift is a warning, never an error, gone or changed: nothing failed (ADR017). */
+.resource-mark-drift {
+    color: var(--mud-palette-warning);
+}
+
+/* What a deployment did to it, in the colours a plan's marks are drawn in. */
+.resource-mark-add {
+    color: var(--mud-palette-success);
+}
+
+.resource-mark-change {
+    color: var(--mud-palette-warning);
+}
+
+.resource-mark-destroy {
+    color: var(--mud-palette-error);
+}

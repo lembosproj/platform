@@ -1,0 +1,47 @@
+﻿@using Microsoft.AspNetCore.Antiforgery
+@using Microsoft.Extensions.Options
+
+@*
+    A form's passkey button: runs the browser's ceremony, puts the credential (or the reason there is none) into
+    the form as <Name>.CredentialJson / <Name>.Error, and submits it.
+
+    Used by a statically rendered page (the sign-in form) and inside a live circuit (the account page's Passkeys
+    sheet), so the antiforgery token the ceremony's options request carries comes from Blazor's own provider,
+    which answers in both. It was read from the HttpContext before, which a circuit does not have: the token was
+    whatever the request that opened the circuit happened to leave behind, or nothing.
+*@
+
+<button type="submit" name="__passkeySubmit" @attributes="AdditionalAttributes"
+        class="mud-button-root mud-button mud-button-text mud-button-text-primary mud-button-text-size-medium mud-width-full mud-ripple my-4">
+    @ChildContent
+</button>
+<passkey-submit operation="@Operation" name="@Name" email-name="@EmailName" request-token-name="@_tokenHeader"
+                request-token-value="@_token">
+</passkey-submit>
+
+@code {
+    private string? _token;
+    private string? _tokenHeader;
+
+    [Inject] private AntiforgeryStateProvider AntiforgeryState { get; set; } = null!;
+    [Inject] private IOptions<AntiforgeryOptions> AntiforgeryOptions { get; set; } = null!;
+
+    [Parameter] [EditorRequired] public PasskeyOperation Operation { get; set; }
+
+    [Parameter] [EditorRequired] public string Name { get; set; } = null!;
+
+    [Parameter] public string? EmailName { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // As a header, because the options request is a fetch with no form to carry a field.
+        _token = AntiforgeryState.GetAntiforgeryToken()?.Value;
+        _tokenHeader = AntiforgeryOptions.Value.HeaderName;
+    }
+
+}

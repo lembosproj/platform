@@ -1,0 +1,43 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+  Everything that needs the real app graph lives here, behind ONE fixture. Two projects used to start it
+  independently, which cost the startup twice and meant every new client-secret parameter had to be added to
+  both or the whole graph failed to resolve — a failure that surfaced as Identity refusing to start and the
+  Orchestrator timing out waiting for it.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Testing" />
+    <PackageReference Include="Aspire.Npgsql" />
+    <PackageReference Include="AWSSDK.IdentityManagement" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Aliased: the app host has top-level statements, so its global Program collides with the API's. -->
+    <ProjectReference Include="..\..\..\src\AppHost\Lembos.AppHost\Lembos.AppHost.csproj"
+                      IsAspireProjectResource="false" Aliases="apphost" />
+    <ProjectReference Include="..\..\..\src\Shared\Lembos.Core\Lembos.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
+    <ProjectReference Include="..\..\..\src\Orchestrator\Lembos.Orchestrator.Domain\Lembos.Orchestrator.Domain.csproj" />
+    <!--
+    For the sample organization's declaration. The seeding tests assert against the same declaration the
+    Orchestrator seeds from, rather than against a restated copy that would keep passing after the sample
+    changed underneath it.
+    -->
+    <ProjectReference Include="..\..\..\src\Orchestrator\Lembos.Orchestrator.Infrastructure\Lembos.Orchestrator.Infrastructure.csproj" />
+    <!--
+    The sync tests run the shipped workflow and activities against the started graph, on a task queue of
+    their own. IsAspireProjectResource="false" because the app host already declares this project as a
+    resource; referencing it again as one would start a second worker.
+    -->
+    <ProjectReference Include="..\..\..\src\Worker\Lembos.Platform.Worker\Lembos.Platform.Worker.csproj"
+                      IsAspireProjectResource="false" />
+  </ItemGroup>
+
+</Project>

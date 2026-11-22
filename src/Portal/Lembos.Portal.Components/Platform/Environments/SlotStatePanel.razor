@@ -1,0 +1,488 @@
+@*
+    Whether new work may land in one slot, the acts that change it, and what emptying it would take.
+
+    Its own component rather than more of the environment page, because it is the one part of a slot's panel
+    that writes and the one that reads something the page does not: the drain plan is a question about the
+    workloads standing in the slot, asked of the server when somebody wants the answer, not on every load.
+
+    The state is kept on the slot's instance. Cordoning and uncordoning each change it in one act: no version is
+    published, no release starts and nothing is built, so a slot can be held at once during an incident. Draining starts
+    a drain workflow (ADR012), which holds the slot until the slot is empty and then tears it down, unless it keeps the
+    slot. While a drain holds the slot, the slot is not uncordoned: the drain is cancelled instead. Cordon and drain take
+    an optional reason, said beside the state with when it changed, so whoever reads the slot later knows why it takes
+    nothing new.
+*@
+
+@inherits LembosComponentBase
+@using Forms = Lembos.Portal.Components.Platform.Environments.Dialogs
+
+<div class="slot-state">
+    <div class="slot-state-head">
+        @* The state is a word the chip already says; what it means is for whoever asks, on hover. *@
+        <MudTooltip Text="@SlotStates.Describe(State, Stands)">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@SlotStates.ColourOf(State, Stands)">
+                @((State ?? SlotState.Schedulable).ToString().ToLowerInvariant())
+            </MudChip>
+        </MudTooltip>
+        @if (DependsOn is { Count: > 0 } dependsOn)
+        {
+            <MudTooltip Text="A release reaches this slot once the slots it depends on have finished.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">depends on @string.Join(", ", dependsOn)</MudChip>
+            </MudTooltip>
+        }
+
+        <MudSpacer />
+
+        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentsWrite">
+            @* Not while a drain holds the slot: the server refuses, and cancelling the drain is what makes it
+               schedulable again. *@
+            @if (MayUncordon)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@LembosIcons.Ui.Run"
+                           Disabled="@_busy" OnClick="@(() => OpenDialogByKey(UncordonDialog, SlotName))">
+                    Uncordon
+                </MudButton>
+            }
+
+            @if (State is not (SlotState.Cordoned or SlotState.Draining))
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@LembosIcons.Ui.Hold"
+                           Disabled="@_busy" OnClick="@(() => OpenDialogByKey(CordonDialog, SlotName))">
+                    Cordon
+                </MudButton>
+            }
+
+            @if (State is not SlotState.Draining)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                           StartIcon="@LembosIcons.Ui.Drain" Disabled="@_busy" OnClick="@(() => OpenDialogByKey(DrainDialog, SlotName))">
+                    Drain
+                </MudButton>
+            }
+            else if (HeldBy is not null)
+            {
+                @* The same sheet, for the drain that holds the slot: the deadline is its owners' notice, and giving or
+                   moving it is a decision of its own. *@
+                <MudButton Size="Size.Small" Variant="Variant.Text"
+                           StartIcon="@LembosIcons.Ui.Drain" Disabled="@_busy" OnClick="@(() => OpenDialogByKey(DrainDialog, SlotName))">
+                    @(DrainingUntil is null ? "Set deadline" : "Move deadline")
+                </MudButton>
+            }
+        </PermissionView>
+    </div>
+
+    @* The drain that holds the slot, said where the acts are, because it is why Uncordon is not offered. *@
+    @if (HeldBy is { } drainId)
+    {
+        <div class="slot-drain-holder" role="status">
+            <MudIcon Icon="@LembosIcons.Ui.Drain" Size="Size.Small" Color="Color.Warning" />
+            <MudText Typo="Typo.body2">
+                This slot is draining. @HolderOutcome Cancel the drain to make the slot schedulable again.
+            </MudText>
+            @if (OnOpenWorkflow.HasDelegate)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="text-none"
+                           OnClick="@(() => OnOpenWorkflow.InvokeAsync(drainId))">
+                    Open the drain
+                </MudButton>
+            }
+        </div>
+    }
+
+    @* Why the slot is in its state and since when, as whoever changed it said. *@
+    @if (StateReason is { Length: > 0 } || StateChangedAt is not null)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            @if (StateChangedAt is { } changed)
+            {
+                <span>State changed <Timestamp Value="@changed" /></span>
+            }
+            @if (StateReason is { Length: > 0 } reason)
+            {
+                <span> Reason: @reason</span>
+            }
+        </MudText>
+    }
+
+    @*
+        What is left in a draining slot, full width above where the slot runs: the question the slot is in, and whose
+        decision it waits on. What draining would take, before a drain, is asked in the drain sheet, where it is decided.
+    *@
+    @if (_plan is null)
+    {
+        @if (_loadingPlan)
+        {
+            <LoadingSkeleton Rows="2" />
+        }
+        else if (_planProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@LoadPlan" />
+        }
+    }
+    else if (State == SlotState.Draining && !_plan.IsEmpty)
+    {
+        <DetailCard Title="What is left">
+            <ChildContent>
+                <div class="slot-drain">
+                    @*
+                        The deadline, and whether it has passed with something still here. Both are the server's
+                        reading. Said in full because "overdue" would otherwise be read as "about to be destroyed",
+                        and the one thing a drain promises its occupants' owners is that it is not.
+                    *@
+                    @if (_plan.Deadline is { } deadline)
+                    {
+                        <MudAlert Severity="@(_plan.IsOverdue ? Severity.Warning : Severity.Info)" Variant="Variant.Outlined" Dense="true">
+                            @if (_plan.IsOverdue)
+                            {
+                                <text>The deadline (<Timestamp Value="@deadline" />) has passed, and this is what still stands here. Nothing is removed by the platform: each placement leaves by its owner's hand.</text>
+                            }
+                            else
+                            {
+                                <text>Meant to be empty by <Timestamp Value="@deadline" />. A notice to the owners of what stands here, not a removal: past it, their placements are marked overdue.</text>
+                            }
+                        </MudAlert>
+                    }
+
+                    @if (_plan.IsBlocked)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                            Some of what stands here waits on a decision the platform cannot take for its owner.
+                            The drain stays blocked until they act.
+                        </MudAlert>
+                    }
+
+                    <MudSimpleTable Dense="true" Elevation="0" Bordered="true">
+                        <thead>
+                            <tr>
+                                <th>What</th>
+                                <th>Needs</th>
+                                <th>Why</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var occupant in _plan.Occupants)
+                            {
+                                <tr @key="occupant.WorkloadInstanceId">
+                                    <td>
+                                        <MudLink Href="@EntityTypes.WorkloadInstances.HrefFor(occupant.WorkloadInstanceId)"
+                                                 Typo="Typo.body2">@occupant.SubjectName</MudLink>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                            @occupant.SubjectType · @StatusPresentation.Label(occupant.Lifecycle).ToLowerInvariant()
+                                        </MudText>
+                                    </td>
+                                    <td>
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
+                                                 Color="@(occupant.Blocked ? Color.Warning : Color.Default)">
+                                            @SlotOccupants.Needs(occupant.Action)
+                                        </MudChip>
+                                    </td>
+                                    <td>
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@occupant.Detail</MudText>
+                                    </td>
+                                    @*
+                                        The act is its owner's: offered only where the server says the reader reaches the
+                                        placement, and never for one already leaving. A version to publish is a link to
+                                        where it is published.
+                                    *@
+                                    <td class="slot-drain-act">
+                                        @if (occupant.Lifecycle == InstanceLifecycle.Terminating)
+                                        {
+                                            <MudText Typo="Typo.caption" Class="mud-text-secondary">leaving</MudText>
+                                        }
+                                        else
+                                        {
+                                            @if (occupant.Action == SlotOccupantAction.NewSpecVersion)
+                                            {
+                                                <MudLink Href="@VersionsHref(occupant)" Typo="Typo.caption">Versions</MudLink>
+                                            }
+                                            @if (occupant.CanTearDown)
+                                            {
+                                                <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                                                               Disabled="@_busy" OnClick="@(() => TearDownPlacement(occupant))">
+                                                        Tear down
+                                                    </MudButton>
+                                                </PermissionView>
+                                            }
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+
+                    @if (_plan.ReleaseNodes.Count > 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            @ReleaseNodeSummary(_plan.ReleaseNodes)
+                        </MudText>
+                    }
+
+                </div>
+            </ChildContent>
+        </DetailCard>
+    }
+</div>
+
+@code {
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    // The dialog keys, as they appear in the URL.
+    private const string CordonDialog = "cordon-slot";
+    private const string UncordonDialog = "uncordon-slot";
+    private const string DrainDialog = "drain-slot";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [CordonDialog] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForThisSlot(Cordon)),
+            [UncordonDialog] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForThisSlot(Uncordon)),
+            [DrainDialog] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForThisSlot(Drain))
+        };
+
+    /// <summary>
+    /// Opens the sheet only when the URL names this slot. A link to another slot's cordon is not for this slot.
+    /// </summary>
+    private Task ForThisSlot(Func<Task> open) =>
+        string.Equals(DialogSubject, SlotName, StringComparison.Ordinal) ? open() : Task.CompletedTask;
+
+    private IGetSlotDrainPlan_SlotDrainPlan? _plan;
+
+    /// <summary>
+    /// Whether the drain that holds the slot keeps it once it is empty. Null where no drain holds it, or where this
+    /// could not be read.
+    /// </summary>
+    private bool? _holderKeepsSlot;
+
+    private bool _loadingPlan;
+    private bool _busy;
+
+    /// <summary>Why the drain plan could not be read. Null while reading has not failed.</summary>
+    private string? _planProblem;
+    private string? _planFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // A different slot, or the same one in a different state or with a moved deadline, has a different plan.
+        var key = $"{EnvironmentId}/{SlotName}/{State}/{DrainingUntil:O}";
+
+        if (_planFor == key)
+            return;
+
+        _planFor = key;
+        _plan = null;
+        _planProblem = null;
+
+        if (State == SlotState.Draining)
+            await LoadPlan();
+    }
+
+    private async Task LoadPlan()
+    {
+        _loadingPlan = true;
+
+        try
+        {
+            var result = await Orchestrator.GetSlotDrainPlan.ExecuteAsync(EnvironmentId, SlotName);
+
+            if (result.IsErrorResult())
+            {
+                _planProblem = result.Errors[0].Message;
+                return;
+            }
+
+            _planProblem = null;
+
+            _plan = result.Data?.SlotDrainPlan;
+            _holderKeepsSlot = null;
+
+            if (_plan?.DrainWorkflowId is { } holding)
+            {
+                var drain = await Orchestrator.GetDrainWorkflow.ExecuteAsync(holding, null);
+                _holderKeepsSlot = (drain.Data?.DrainWorkflow as IDrainWorkflowFields)?.KeepsSlot;
+            }
+        }
+        finally
+        {
+            _loadingPlan = false;
+        }
+    }
+
+    /// <summary>Opens its own sheet rather than a confirm, because a cordon takes a reason.</summary>
+    private async Task Cordon()
+    {
+        _busy = true;
+        try
+        {
+            var dialog = await Dialogs.ShowAsync<Forms.CordonSlotDialog>(
+                $"Cordon '{SlotName}'?",
+                new DialogParameters<Forms.CordonSlotDialog>
+                {
+                    { d => d.EnvironmentId, EnvironmentId },
+                    { d => d.SlotName, SlotName }
+                },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+            if (await dialog.Result is { Canceled: false })
+                await Changed.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task Uncordon() =>
+        Confirm(
+            $"Uncordon '{SlotName}'?",
+            "New placements may be scheduled here again, and rollouts reach it.",
+            "Nothing is rebuilt, and no release starts. A reason given when it was cordoned or drained is cleared.",
+            "Uncordon",
+            Color.Primary,
+            $"'{SlotName}' is schedulable again.",
+            async () => MutationOutcome.From(await Orchestrator.UncordonSlot.ExecuteAsync(
+                new UncordonSlotInput { Id = EnvironmentId, SlotName = SlotName })));
+
+    /// <summary>
+    /// Takes one placement away, from the row that says it has to leave — its owner's act, in their words.
+    /// </summary>
+    private async Task TearDownPlacement(IGetSlotDrainPlan_SlotDrainPlan_Occupants occupant)
+    {
+        _busy = true;
+        try
+        {
+            var dialog = await Dialogs.ShowAsync<TeardownPlacementDialog>(
+                $"Tear down {occupant.SubjectName} here?",
+                new DialogParameters<TeardownPlacementDialog>
+                {
+                    { d => d.InstanceId, occupant.WorkloadInstanceId },
+                    { d => d.SubjectType, occupant.SubjectType },
+                    { d => d.SubjectName, occupant.SubjectName },
+                    { d => d.EnvironmentName, _plan?.EnvironmentName },
+                    { d => d.SlotName, SlotName }
+                },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+            if (await dialog.Result is { Canceled: false })
+            {
+                await LoadPlan();
+                await Changed.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>Where a new version is published: the subject's Versions tab.</summary>
+    private static string VersionsHref(IGetSlotDrainPlan_SlotDrainPlan_Occupants occupant) =>
+        (string.Equals(occupant.SubjectType, "resource", StringComparison.OrdinalIgnoreCase)
+            ? EntityTypes.Resources.HrefFor(occupant.SubjectId)
+            : EntityTypes.Components.HrefFor(occupant.SubjectId))
+        + $"?tab={TabKeys.Versions}";
+
+    /// <summary>
+    /// Opens its own sheet rather than a confirm, because draining takes a deadline and whether the slot is kept. For
+    /// the drain that already holds the slot, it takes only the deadline. A new drain's workflow opens once the drain
+    /// is made.
+    /// </summary>
+    private async Task Drain()
+    {
+        _busy = true;
+        try
+        {
+            var held = HeldBy is not null;
+            Guid? made = null;
+            var dialog = await Dialogs.ShowAsync<Forms.DrainSlotDialog>(
+                held ? $"Deadline for '{SlotName}'" : $"Drain '{SlotName}'?",
+                new DialogParameters<Forms.DrainSlotDialog>
+                {
+                    { d => d.EnvironmentId, EnvironmentId },
+                    { d => d.SlotName, SlotName },
+                    { d => d.IsProduction, IsProduction },
+                    { d => d.Current, DrainingUntil },
+                    { d => d.CurrentReason, State == SlotState.Draining ? StateReason : null },
+                    { d => d.OnMade, (Action<Guid>)(id => made = id) }
+                },
+                new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+            if (await dialog.Result is not { Canceled: false })
+                return;
+
+            if (made is { } workflowId && OnOpenWorkflow.HasDelegate)
+            {
+                // The page's navigation to the workflow takes the dialog's key out of the address.
+                EndDialogByOutcome();
+                await OnOpenWorkflow.InvokeAsync(workflowId);
+            }
+            else
+            {
+                await Changed.InvokeAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Confirm(
+        string title, string message, string consequence, string confirmLabel, Color colour, string success,
+        Func<Task<MutationOutcome>> command)
+    {
+        _busy = true;
+
+        try
+        {
+            var dialog = await Dialogs.ShowAsync<ConfirmDialog>(title, new DialogParameters<ConfirmDialog>
+            {
+                { d => d.Message, message },
+                { d => d.Consequence, consequence },
+                { d => d.ConfirmLabel, confirmLabel },
+                { d => d.ConfirmColor, colour },
+                { d => d.SuccessMessage, success },
+                { d => d.OnConfirm, command }
+            }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+            if (await dialog.Result is { Canceled: false })
+                await Changed.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// The drain that holds the slot, as the drain plan says. Null where no drain holds it, or where the plan is not
+    /// read yet.
+    /// </summary>
+    private Guid? HeldBy => _plan?.DrainWorkflowId;
+
+    /// <summary>
+    /// Whether Uncordon is offered: for a cordoned slot, and for a draining slot that no drain holds. The second case
+    /// is read from the plan, so it is not offered until the plan is read.
+    /// </summary>
+    private bool MayUncordon =>
+        State == SlotState.Cordoned || (State == SlotState.Draining && _plan is { DrainWorkflowId: null });
+
+    private string? HolderOutcome => _holderKeepsSlot switch
+    {
+        true => "Once the slot is empty, it is kept.",
+        false => "Once the slot is empty, it is torn down.",
+        null => null
+    };
+
+    private static string ReleaseNodeSummary(IReadOnlyList<IGetSlotDrainPlan_SlotDrainPlan_ReleaseNodes> nodes)
+    {
+        var unreachable = nodes.Count(node => node.BecomesUnreachable);
+
+        return unreachable == 0
+            ? $"{nodes.Count} release graph node(s) reach this slot and cover others too; they narrow rather "
+              + "than stop."
+            : $"{unreachable} release graph node(s) reach only this slot, and stop being somewhere a release "
+              + "can be promoted to.";
+    }
+}

@@ -1,0 +1,21 @@
+@inject NavigationManager Navigation
+
+@*
+    Sends an anonymous page load to sign-in, and back here afterwards. Shared by both browser apps, which had a copy
+    each — and the copies differed where it mattered: one passed the whole address as the return URL.
+*@
+
+@code
+{
+    /// <summary>The sign-in page, on this host.</summary>
+    [Parameter] public string LoginPath { get; set; } = "/account/login";
+
+    protected override void OnInitialized()
+    {
+        // Relative, and resolved against this host by the sign-in endpoint. A return URL taken whole from the
+        // address bar would let a crafted link bounce the reader off-site straight after a successful sign-in.
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+
+        Navigation.NavigateTo($"{LoginPath}?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

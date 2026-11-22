@@ -1,0 +1,67 @@
+@*
+    What a step changes or changed, drawn as the outputs are (OutputTable): a plain table, so what a step changes and what
+    it published read alike. A Terraform resource is named by its address; a Kubernetes object by its namespace and name,
+    with its API version and kind under them in smaller text — one column, since four narrow ones broke every word. Where
+    the changes were made, how each ended and how long it took follow: a failure stands out, what was not reached is
+    quieter. A step's report and an instance's last deployment both draw it.
+*@
+
+<div class="@($"wf-changes {Frame}")">
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="wf-changes-table">
+        <thead>
+            <tr>
+                <th>@(Objects ? "Object" : "Address")</th>
+                <th class="wf-changes-action">Action</th>
+                @if (Outcomes)
+                {
+                    <th class="wf-changes-result">Result</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                var mark = WorkflowPresentation.ActionMark(row.Action);
+                var tone = WorkflowPresentation.ActionTone(row.Action);
+
+                <tr class="wf-changes-row" @key="row.Address">
+                    <td>
+                        <span class="wf-changes-address">
+                            <span class="@($"wf-changes-mark wf-change-{tone}")" aria-hidden="true">@mark</span>
+                            <span>
+                                @if (row.Kubernetes is { } named)
+                                {
+                                    <span class="wf-changes-name">@(named.Namespace is { Length: > 0 } space ? $"{space}/{named.Name}" : named.Name)</span>
+                                    <span class="wf-changes-kind">@named.ApiVersion/@named.Kind</span>
+                                }
+                                else
+                                {
+                                    @row.Address
+                                }
+                            </span>
+                        </span>
+                        @if (row.Error is { Length: > 0 } error)
+                        {
+                            @* The resource's own error, under its name: the step's error says the step failed, this says what failed here. *@
+                            <div class="wf-changes-error">@error</div>
+                        }
+                    </td>
+                    <td class="wf-changes-action">@WorkflowPresentation.ActionLabel(row.Action)</td>
+                    @if (row.Outcome is { } outcome)
+                    {
+                        <td class="@($"wf-changes-result wf-outcome-{WorkflowPresentation.OutcomeTone(outcome)}")">
+                            @WorkflowPresentation.OutcomeLabel(outcome)@(row.Seconds is { } seconds ? $" · {WorkflowPresentation.Took(TimeSpan.FromSeconds(seconds))}" : null)
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</div>
+
+@if (Omitted > 0)
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+        And @Omitted more, not named here. The log lists every one.
+    </MudText>
+}

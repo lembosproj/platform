@@ -1,0 +1,41 @@
+@*
+    One facet of a list as a pill — "Lifecycle: Any" — that opens on its choices.
+
+    The size and the shape of the kind chips on a Dependencies tab, so every filter row in the Portal is one row
+    of pills. A form field is the height of a button and the width of its longest value, and a toolbar of four is
+    a form standing between the reader and the rows.
+
+    "Any" is a choice in the menu rather than a clear button on the pill: a pill that sometimes carries a cross
+    changes width as it is used, and the row jumps.
+*@
+
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true"
+         OpenChanged="@(open => _open = open)">
+    <ActivatorContent Context="menu">
+        @* MudBlazor 9 leaves a custom activator to open the menu itself, through the context it hands over. *@
+        <button type="button" class="@($"filter-pill{(Value is null ? null : " filter-pill-on")}")"
+                aria-label="@($"{Label}: {Current}")" title="@($"{Label}: {Current}")"
+                aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")"
+                @onclick="@(args => menu.ToggleAsync(args))">
+            <span class="filter-pill-label">@Label</span>
+            <span class="filter-pill-value">@Current</span>
+            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+        </button>
+    </ActivatorContent>
+    <ChildContent>
+        <MudMenuItem OnClick="@(() => ChooseAsync(null))">@AnyText</MudMenuItem>
+        @foreach (var (value, text) in Options)
+        {
+            <MudMenuItem OnClick="@(() => ChooseAsync(value))">
+                @if (Branded)
+                {
+                    <BrandIcon Brand="@ProviderBrands.Of(value)" Fallback="@(FallbackOf?.Invoke(value) ?? Fallback)" Label="@text" />
+                }
+                else
+                {
+                    @text
+                }
+            </MudMenuItem>
+        }
+    </ChildContent>
+</MudMenu>

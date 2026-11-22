@@ -1,0 +1,118 @@
+@using System.Text
+@using System.Text.Encodings.Web
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IEmailSender<ApplicationUser> EmailSender
+@inject NavigationManager NavigationManager
+@inject ISnackbar Snackbar
+
+@*
+    Confirming the address on the account — and nothing else.
+
+    This replaced a "General" dialog that edited the display name and the sign-in address. Identity does not
+    own either of them: in self-managed mode the platform's own record is authoritative and the reconciler
+    pushes it here, and in directory-sourced mode the directory owns both. So an edit form here was a form whose
+    changes were reverted by the next reconciliation — the exact failure the mode setting exists to prevent,
+    committed by the service that holds the copy.
+
+    What remains is the one thing Identity genuinely owns: whether the address it holds has been proven to
+    belong to whoever is reading. That is a credential question, and this is where credentials live.
+*@
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h6">Email verification</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Confirm the address on your account</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <MudTextField T="string" Label="Email" Value="@_email" ReadOnly="true" Variant="Variant.Text" Margin="Margin.Dense"
+                          HelperText="@_ownerHint" />
+
+            @if (_confirmed)
+            {
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                    This address is confirmed.
+                </MudAlert>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    This address has not been confirmed yet. Until it is, anything sent to it — a password
+                    reset in particular — cannot be relied on.
+                </MudAlert>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())" Disabled="@_sending">Close</MudButton>
+
+        @if (!_confirmed)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@ResendAsync" Disabled="@_sending">
+                @if (_sending)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                }
+                Resend verification
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    private string? _email;
+    private bool _confirmed;
+    private bool _sending;
+
+    /// <summary>Where a change to this address has to be made, since it cannot be made here.</summary>
+    private string _ownerHint = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _email = await UserManager.GetEmailAsync(User);
+        _confirmed = await UserManager.IsEmailConfirmedAsync(User);
+
+        _ownerHint = User.IsDirectorySourced
+            ? $"{User.DirectoryProvider} owns this address. Change it there and it will be updated here."
+            : "Your name and address are held by the platform. An administrator changes them there.";
+    }
+
+    private async Task ResendAsync()
+    {
+        _sending = true;
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_email))
+            {
+                Snackbar.Add("There is no address on this account to confirm.", Severity.Error);
+                return;
+            }
+
+            var userId = await UserManager.GetUserIdAsync(User);
+            var code = await UserManager.GenerateEmailConfirmationTokenAsync(User);
+            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+
+            var callbackUrl = NavigationManager.GetUriWithQueryParameters(
+                NavigationManager.ToAbsoluteUri("account/confirm-email").AbsoluteUri,
+                new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code });
+
+            await EmailSender.SendConfirmationLinkAsync(User, _email, HtmlEncoder.Default.Encode(callbackUrl));
+
+            Snackbar.Add("A verification link is on its way.", Severity.Success);
+        }
+        finally
+        {
+            _sending = false;
+        }
+    }
+}

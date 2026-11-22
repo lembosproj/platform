@@ -1,0 +1,24 @@
+/*
+    A slot's summary line.
+
+    Everything on one line and wrapping as a whole, so the name and the badges stay together — the line is read
+    at a glance on the way past, and a badge that has wrapped away from its name reads as belonging to the next.
+*/
+.slot-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.slot-head-name {
+    font-size: var(--mud-typography-body2-size);
+    font-weight: 500;
+}
+
+/* When it was last built, at the quiet end of the row: it qualifies the badges rather than competing. */
+.slot-head-when {
+    font-size: var(--mud-typography-caption-size);
+    color: var(--mud-palette-text-secondary);
+}

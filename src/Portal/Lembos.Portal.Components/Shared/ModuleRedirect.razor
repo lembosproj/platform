@@ -1,0 +1,26 @@
+@inject NavigationManager Navigation
+
+@*
+    A module's root, forwarded to its first aggregate.
+
+    The drawer offers three modules and each must lead somewhere, but "somewhere" should be a screen with the
+    module's actual contents on it rather than a menu listing them — the rail inside that screen already
+    offers every sibling, so a landing page would be the same choice made twice, one click earlier.
+
+    Replaces the history entry, so the back button leaves the module rather than bouncing off the redirect
+    back into it.
+*@
+
+@code {
+    [Parameter, EditorRequired] public PortalModule Module { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        // The first *built* kind, so a module whose first aggregate has no screen yet still lands somewhere
+        // real. Home when it has none at all — an unreachable module root is indistinguishable from the
+        // application being broken.
+        var destination = EntityTypes.DefaultFor(Module)?.Href ?? "/";
+
+        Navigation.NavigateTo(destination, replace: true);
+    }
+}

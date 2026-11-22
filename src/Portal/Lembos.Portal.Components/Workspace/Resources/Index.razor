@@ -1,0 +1,217 @@
+@page "/workspace/resources"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListResources_Resources_Items>
+
+@using Forms = Lembos.Portal.Components.Workspace.Resources.Dialogs
+
+@* Catalog slice. A resource has no artifact, so its blueprint is the whole of what it *is* — which makes
+   that a column rather than something found by opening the row. *@
+
+<PageTitle>Resources · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.CatalogResourcesWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New resource
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterPopover Label="In system" ValueText="@_systemFilter?.QualifiedName"
+                       OnClear="@(() => OnSystemFilterChanged(null))">
+            <SoftwareSystemPicker Label="In system" Value="@_systemFilter"
+                                  ValueChanged="@OnSystemFilterChanged"
+                                  HelperText="Show only what belongs to this system." />
+        </FilterPopover>
+
+        <FilterPopover Label="Built from" ValueText="@_blueprintFilter?.QualifiedName"
+                       OnClear="@(() => OnBlueprintFilterChanged(null))">
+            <BlueprintPicker Label="Built from" Value="@_blueprintFilter"
+                             ValueChanged="@OnBlueprintFilterChanged"
+                             HelperText="Show only what this blueprint provisions." />
+        </FilterPopover>
+
+        @* Archived rows are hidden by default, so this is how you find one to restore. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="resource" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Resource">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Blueprint</MudTh>
+                        <MudTh>Software system</MudTh>
+                        <MudTh>Owner</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="resource">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(resource.Id)">@resource.QualifiedName</a>
+                            @if (!string.IsNullOrWhiteSpace(resource.Metadata?.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @resource.Metadata.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Blueprint">
+                            @if (resource.Blueprint is { } blueprint)
+                            {
+                                <MudLink Href="@EntityTypes.Blueprints.HrefFor(blueprint.Id)">
+                                    @blueprint.QualifiedName
+                                </MudLink>
+                            }
+                            else
+                            {
+                                @* Null because the reader may not read blueprints, not because there is
+                                   none — the field carries its own @@authorize in the schema. *@
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Software system">
+                            @if (resource.SoftwareSystem is { } system)
+                            {
+                                <MudLink Href="@EntityTypes.SoftwareSystems.HrefFor(system.Id)">
+                                    @system.QualifiedName
+                                </MudLink>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Owner">@(resource.Owner?.Name ?? "—")</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@resource.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+    private const string BlueprintFacet = "blueprint";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private BlueprintOption? _blueprintFilter;
+
+    private void OnBlueprintFilterChanged(BlueprintOption? blueprint)
+    {
+        _blueprintFilter = blueprint;
+        SetFacet(BlueprintFacet, blueprint?.Id.ToString());
+    }
+
+    protected override EntityType Type => EntityTypes.Resources;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, StatusFacet, SystemFacet, BlueprintFacet];
+    /// <summary>The system id in the URL, so that "everything in order-management" has its own address.</summary>
+    private const string SystemFacet = "system";
+
+    /// <summary>
+    /// The system as the picker knows it, which the URL cannot carry.
+    /// </summary>
+    /// <remarks>
+    /// The page resolves it when it opens with the parameter already set. A shared link then shows the system's name,
+    /// rather than a blank control above a filtered list. Such a list looks as if it narrowed itself.
+    /// </remarks>
+    private SoftwareSystemOption? _systemFilter;
+
+    private void OnSystemFilterChanged(SoftwareSystemOption? system)
+    {
+        _systemFilter = system;
+        SetFacet(SystemFacet, system?.Id.ToString());
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        if (Facet(SystemFacet) is null)
+        {
+            _systemFilter = null;
+            return;
+        }
+
+        if (_systemFilter is not null && _systemFilter.Id.ToString() == Facet(SystemFacet))
+            return;
+
+        if (FacetId(SystemFacet) is { } systemId)
+        {
+            var result = await Orchestrator.GetSoftwareSystem.ExecuteAsync(systemId, ComponentCancellationToken);
+
+            if (!result.IsErrorResult() && result.Data?.SoftwareSystem is { } system)
+                _systemFilter = new SoftwareSystemOption(system.Id, system.QualifiedName,
+                    system.Metadata?.Description);
+        }
+    }
+
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current search."
+            : "A resource is a provisioned dependency — a database, a queue, a bucket — declared like a component but built without an artifact.";
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.CatalogResourcesWrite, Create) };
+
+    /// <summary>
+    /// Opens the create dialog, pre-filled with the system currently being filtered on.
+    /// </summary>
+    /// <remarks>
+    /// People most often open this after they narrow the list to a system and notice that something is missing from
+    /// it. The page fills in the system they are already looking at, so that they do not have to type it again.
+    /// </remarks>
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateResource>(
+            "New resource",
+            new DialogParameters<Forms.CreateResource> { { form => form.System, _systemFilter } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListResources_Resources_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListResources.ExecuteAsync(
+            Search, Facet(StatusFacet), FacetId(SystemFacet), FacetId(BlueprintFacet),
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListResources_Resources_Items>(
+                result.Data?.Resources?.TotalCount ?? 0,
+                result.Data?.Resources?.Items ?? []));
+    }
+}

@@ -1,0 +1,59 @@
+@*
+    A deliberate yes that has to say why.
+
+    ConfirmDialog's sibling, for the commands whose contract declares a required reason — deprecating a
+    blueprint, withdrawing a version. The reason is not ceremony: it is the sentence the next reader finds on
+    the version they were about to pin, months after whoever typed it has moved on. "No longer supported" and
+    "the upstream chart was yanked after CVE-2026-1234" cost the same to type and answer different questions.
+
+    Its own dialog rather than a flag on ConfirmDialog, because the two have different shapes: one cannot be
+    submitted empty and the other has nothing to submit. Folding them together would give the plain
+    confirmation a disabled button waiting on a field that is not there.
+*@
+
+<EntityFormDialog ConfirmLabel="@ConfirmLabel" ConfirmColor="@ConfirmColor" SuccessMessage="@SuccessMessage"
+                  Description="@Message" OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        @if (Consequence is { Length: > 0 } consequence)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@consequence</MudAlert>
+        }
+
+        <MudTextField @bind-Value="_reason" Label="@Label" Variant="Variant.Text" Margin="Margin.Dense"
+                      Lines="3" Required="true" Immediate="true" AutoFocus="true"
+                      Error="@(errors.Has(ReasonField) || errors.Has(GeneralField))"
+                      ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))"
+                      HelperText="@Helper" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ReasonField = "Reason";
+    private const string GeneralField = "";
+
+    /// <summary>What this does, in a sentence. Shown above the field.</summary>
+    [Parameter, EditorRequired] public string Message { get; set; } = string.Empty;
+
+    /// <summary>What it will cause beyond the action itself, when that is not obvious from the action.</summary>
+    [Parameter] public string? Consequence { get; set; }
+
+    [Parameter] public string Label { get; set; } = "Reason";
+
+    /// <summary>What a useful reason contains, since the field is the only place to say it.</summary>
+    [Parameter] public string? Helper { get; set; } = "Recorded against this, and read by whoever finds it later.";
+
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirm";
+
+    [Parameter] public Color ConfirmColor { get; set; } = Color.Warning;
+
+    [Parameter] public string? SuccessMessage { get; set; }
+
+    /// <summary>The command, called with the reason the reader typed.</summary>
+    [Parameter, EditorRequired] public Func<string, Task<MutationOutcome>> OnConfirm { get; set; } = null!;
+
+    private string _reason = string.Empty;
+
+    // Sent as typed, empty included: the contract declares it required and refuses on the field, and a second
+    // rule in the browser is a second place for the two to disagree about what counts as a reason.
+    private Task<MutationOutcome> Submit() => OnConfirm(_reason);
+}

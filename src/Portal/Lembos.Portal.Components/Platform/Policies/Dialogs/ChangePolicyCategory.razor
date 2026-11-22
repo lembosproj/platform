@@ -1,0 +1,33 @@
+@inject IOrchestratorClient Orchestrator
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Category changed." OnSubmit="@Submit"
+                  Description="What kind of guardrail this is. Used to find it, and by the facts its rules can read.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_category" Label="Category" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(CategoryField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(CategoryField) ?? errors.First(GeneralField))">
+            @foreach (var category in PolicyVocabulary.Categories)
+            {
+                <MudSelectItem T="string" Value="@category">@PolicyVocabulary.Label(category)</MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string CategoryField = "Category";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string CurrentCategory { get; set; } = "Generic";
+
+    private string _category = "Generic";
+
+    protected override void OnInitialized() => _category = CurrentCategory;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.ChangePolicyCategory.ExecuteAsync(
+            new ChangePolicyCategoryInput { Id = Id, Category = _category }));
+}

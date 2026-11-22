@@ -1,0 +1,48 @@
+@*
+    Nothing to show, said the same way wherever it is said: the glyph of what is absent on a quiet tile, a title,
+    a sentence on what would put something here, and what to do about it.
+
+    Its own component so a list tab, a queue and a request that came back empty cannot drift apart. A one-line
+    grey sentence in one tab and a centred panel in the next read as two different states, when both mean
+    "there is none".
+*@
+
+<div class="empty-state">
+    @if (Icon is not null)
+    {
+        <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Large" />
+    }
+    <MudText Typo="Typo.subtitle1" HtmlTag="@TitleTag" Class="empty-state-title">@Title</MudText>
+    @if (!string.IsNullOrWhiteSpace(Description))
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary empty-state-description">@Description</MudText>
+    }
+    @if (Actions is not null)
+    {
+        <div class="mt-3">@Actions</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>
+    /// The glyph of what is absent. Null draws none, for a frame that already leads with a mark of its own.
+    /// </summary>
+    [Parameter] public string? Icon { get; set; } = LembosIcons.Ui.Inbox;
+
+    /// <summary>
+    /// Neutral by default, because nothing to show is the ordinary case. A refusal or a failure uses colour.
+    /// </summary>
+    [Parameter] public Color IconColor { get; set; } = Color.Default;
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// The title's element. It is a paragraph inside a page that has its own heading. It is the page's <c>h1</c> where
+    /// the empty state is the whole page, so a screen reader's outline still has one.
+    /// </summary>
+    [Parameter] public string TitleTag { get; set; } = "p";
+}

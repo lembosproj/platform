@@ -1,0 +1,410 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    What an environment blueprint draft answers for output names it stopped publishing (ADR014), edited where it is
+    read: one row at a time opened in place, and "Add fallback" opening a blank row at the end.
+
+    A landing zone that renames an output records the old name here once — a literal, or outputs.<new name> — and
+    every component or resource published before the rename keeps resolving on this version. Carried into the next
+    draft; dropped deliberately, once the impact analysis says nothing reads it.
+
+    Both sides are outputs, so both are picked rather than typed: the old name from what earlier versions published
+    and this draft no longer does (free text still allowed — the version that published it may be gone), and the
+    answer from the outputs it does publish, or a literal. Of the version rather than a level: what runs on an
+    environment reads both levels' outputs as one set, so which level stopped publishing a name changes nothing.
+
+    A fallback is its old name, so an open row changes what answers it and never renames it. Each row saves with one
+    command and the table is re-read after it, as the inputs and outputs sheets do.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            Read only where nothing else answers the name: what an environment declares, or a run produced, comes first.
+        </MudText>
+
+        @if (_refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => _refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @if (!_loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            <ContractEditor>
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+                    <thead>
+                        <tr>
+                            <th style="min-width:14rem">Old output</th>
+                            <th style="min-width:20rem">Fallback</th>
+                            <th style="width:5rem"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fallback in _fallbacks)
+                        {
+                            if (Single && !(_editing is { IsNew: false } current && current.Name == fallback.Name))
+                            {
+                                continue;
+                            }
+
+                            @if (_editing is { IsNew: false } open && open.Name == fallback.Name)
+                            {
+                                <tr @key="@($"editing:{fallback.Name}")" class="contract-editing">
+                                    <td><code class="contract-code">@fallback.Name</code></td>
+                                    <td>@AnswerField(open)</td>
+                                    <td>@if (!Single) { @RowActions(open) }</td>
+                                </tr>
+                            }
+                            else
+                            {
+                                <tr @key="@fallback.Name">
+                                    <td><code class="contract-code">@fallback.Name</code></td>
+                                    <td><Expression Text="@fallback.Fallback" /></td>
+                                    <td>
+                                        <div class="d-flex justify-end">
+                                            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small"
+                                                           Disabled="@(_busy || _editing is not null)"
+                                                           aria-label="@($"Edit the fallback for {fallback.Name}")"
+                                                           OnClick="@(() => Open(fallback))" />
+                                            <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small"
+                                                           Disabled="@(_busy || _editing is not null)"
+                                                           aria-label="@($"Remove the fallback for {fallback.Name}")"
+                                                           OnClick="@(() => Remove(fallback.Name))" />
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+
+                        @if (_editing is { IsNew: true } adding)
+                        {
+                            <tr @key="@("adding")" class="contract-editing">
+                                <td>
+                                    <MudAutocomplete T="string" @bind-Value="adding.Name" Variant="Variant.Text"
+                                                     Margin="Margin.Dense" Dense="true" AutoFocus="true"
+                                                     SearchFunc="@((text, _) => Task.FromResult(Retired(text)))"
+                                                     CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="true"
+                                                     Placeholder="ingressClassName" Class="contract-code-field"
+                                                     RelativeWidth="DropdownWidth.Adaptive" aria-label="Old output" />
+                                </td>
+                                <td>@AnswerField(adding)</td>
+                                <td>@if (!Single) { @RowActions(adding) }</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+
+                @if (_fallbacks.Count == 0 && _editing is null && !Single)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                        None. Every name this version's readers ask for is one it publishes.
+                    </MudText>
+                }
+
+                @if (!Single)
+                {
+                    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                               Class="mt-2" Disabled="@(_busy || _editing is not null)" OnClick="@Add">
+                        Add fallback
+                    </MudButton>
+                }
+            </ContractEditor>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @if (Single)
+        {
+            @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+            <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+            @if (!Adding)
+            {
+                <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@_busy"
+                           OnClick="@(() => ConfirmRemoveRow($"Remove the fallback for {Row}?", "What reads that name stops resolving on this version."))">Remove</MudButton>
+            }
+            <MudButton StartIcon="@(Adding ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                       Disabled="@(_busy || _editing is null || string.IsNullOrWhiteSpace(_editing.Name) || string.IsNullOrWhiteSpace(_editing.Answer))" OnClick="@Save">
+                @(Adding ? "Add" : "Save")
+            </MudButton>
+        }
+        else
+        {
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled" OnClick="@Done"
+                   Disabled="@(_busy || _editing is not null)">
+            Done
+        </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    private IReadOnlyList<IOutputFallbackFields> _fallbacks = [];
+    private IBlueprintVersionContract? _version;
+    private IReadOnlyList<IBlueprintVersionContract> _others = [];
+
+    /// <summary>
+    /// The one row that is open for editing, or null. Only one row is open at a time, so a save is always about one
+    /// fallback.
+    /// </summary>
+    private FallbackDraft? _editing;
+
+    private bool _loaded;
+    private bool _busy;
+    private bool _changed;
+    private string? _refusal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+
+        if (Adding)
+            Add();
+        else if (Row is not null && _fallbacks.FirstOrDefault(fallback => fallback.Name == Row) is { } row)
+            Open(row);
+    }
+
+    private async Task<MutationOutcome> RemoveRowCommand() => MutationOutcome.From(
+        await Orchestrator.RemoveOutputFallback.ExecuteAsync(
+            new RemoveOutputFallbackInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = Row!,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+
+    // ── One row, in a sheet of its own (ADR017) ──
+    //
+    // Opened from the row on the version page — or "Add" on its card — the sheet holds just that row's editor, saves or
+    // removes it with one command, and closes once the server has taken it. Removing asks first.
+
+    /// <summary>The row the sheet is opened for. It is null for a new row, with <see cref="Adding"/> set.</summary>
+    [Parameter] public string? Row { get; set; }
+
+    [Parameter] public bool Adding { get; set; }
+
+    [Inject] private IDialogService Dialogs { get; set; } = null!;
+
+    private bool Single => Row is not null || Adding;
+
+    private async Task ConfirmRemoveRow(string title, string message)
+    {
+        var confirm = await Dialogs.ShowAsync<ConfirmDialog>(title, new DialogParameters<ConfirmDialog>
+        {
+            { sheet => sheet.Message, message },
+            { sheet => sheet.ConfirmLabel, "Remove" },
+            { sheet => sheet.ConfirmColor, Color.Error },
+            { sheet => sheet.OnConfirm, RemoveRowCommand }
+        });
+
+        if (await confirm.Result is { Canceled: false })
+            Dialog.Close(DialogResult.Ok(true));
+    }
+
+
+    private void Open(IOutputFallbackFields fallback)
+    {
+        _refusal = null;
+        _editing = FallbackDraft.From(fallback);
+    }
+
+    private void Add()
+    {
+        _refusal = null;
+        _editing = new FallbackDraft { IsNew = true };
+    }
+
+    private void Cancel() => _editing = null;
+
+    private async Task Reload()
+    {
+        var result = await Orchestrator.GetBlueprintVersionContract.ExecuteAsync(VersionId);
+
+        if (result.IsErrorResult())
+        {
+            _refusal = result.Errors[0].Message;
+            return;
+        }
+
+        var version = result.Data?.BlueprintByVersion?.Versions.FirstOrDefault(candidate => candidate.Id == VersionId);
+
+        _fallbacks = [.. (version as IEnvironmentBlueprintVersionContract)?.OutputFallbacks ?? []];
+        _version = version;
+        _others = [.. result.Data?.BlueprintByVersion?.Versions.Where(other => other.Id != VersionId) ?? []];
+        _loaded = true;
+    }
+
+    private Task Save()
+    {
+        if (_editing is not { } draft)
+            return Task.CompletedTask;
+
+        return Act(async () => MutationOutcome.From(await Orchestrator.SetOutputFallback.ExecuteAsync(
+            new SetOutputFallbackInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = draft.Name.Trim(),
+                Fallback = draft.Fallback.Trim(),
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            })), closesEditor: true);
+    }
+
+    private Task Remove(string name) => Act(async () => MutationOutcome.From(
+        await Orchestrator.RemoveOutputFallback.ExecuteAsync(
+            new RemoveOutputFallbackInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Name = name,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            })));
+
+    /// <summary>Sends one command, then shows the table as the server now holds it.</summary>
+    private async Task Act(Func<Task<MutationOutcome>> command, bool closesEditor = false)
+    {
+        _busy = true;
+        _refusal = null;
+
+        try
+        {
+            var outcome = await command();
+
+            if (!outcome.Succeeded)
+            {
+                _refusal = outcome.Message;
+                return;
+            }
+
+            if (Single)
+            {
+                Dialog.Close(DialogResult.Ok(true));
+                return;
+            }
+
+            if (closesEditor)
+                _editing = null;
+
+            // Open still, so the next command must not expect the version this one moved past.
+            Edited.Saved(BlueprintId);
+
+            _changed = true;
+            await Reload();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Done()
+    {
+        if (_changed)
+            Dialog.Close(DialogResult.Ok(true));
+        else
+            Dialog.Cancel();
+    }
+
+    /// <summary>
+    /// Every output name that this draft publishes, at either level. Any of them may answer an old name.
+    /// </summary>
+    private IEnumerable<string> Published() =>
+        (_version is null ? [] : LevelContract.EveryOutput(_version)).Select(at => at.Output.Name).Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The names that earlier versions published and that this draft neither publishes nor answers yet. These are the
+    /// old names that may need a fallback.
+    /// </summary>
+    private IEnumerable<string> Retired(string? text)
+    {
+        var published = Published().ToHashSet(StringComparer.Ordinal);
+        var answered = _fallbacks.Select(fallback => fallback.Name).ToHashSet(StringComparer.Ordinal);
+
+        return _others.SelectMany(LevelContract.EveryOutput)
+            .Select(at => at.Output.Name)
+            .Where(name => !published.Contains(name) && !answered.Contains(name))
+            .Where(name => string.IsNullOrWhiteSpace(text) || name.Contains(text, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// What answers the old name: one of the version's outputs, picked from a list, or a typed literal.
+    /// </summary>
+    private RenderFragment AnswerField(FallbackDraft draft) =>
+        @<div class="d-flex" style="gap:.75rem">
+            <MudSelect T="string" @bind-Value="draft.Type" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                       Style="max-width:7rem" aria-label="Fallback: an output or a literal">
+                <MudSelectItem T="string" Value="@FallbackDraft.Output">Output</MudSelectItem>
+                <MudSelectItem T="string" Value="@FallbackDraft.Literal">Literal</MudSelectItem>
+            </MudSelect>
+            @if (draft.Type == FallbackDraft.Output)
+            {
+                <MudSelect T="string" @bind-Value="draft.Answer" Variant="Variant.Text" Margin="Margin.Dense"
+                           Dense="true" Class="contract-code-field" Placeholder="ingress_class"
+                           HelperText="One this version still publishes." aria-label="Output">
+                    @foreach (var name in Published().Where(name => name != draft.Name))
+                    {
+                        <MudSelectItem T="string" Value="@name"><code class="contract-code">@name</code></MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            else
+            {
+                <MudTextField @bind-Value="draft.Answer" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                              Placeholder="&quot;nginx&quot;" Class="contract-code-field"
+                              HelperText="A JSON value — a string in quotes." aria-label="Literal" />
+            }
+        </div>;
+
+    private RenderFragment RowActions(FallbackDraft draft) =>
+        @<div class="d-flex justify-end">
+            <MudIconButton Icon="@LembosIcons.Ui.Check" Size="Size.Small" Color="Color.Primary"
+                           Disabled="@(_busy || string.IsNullOrWhiteSpace(draft.Name) || string.IsNullOrWhiteSpace(draft.Answer))"
+                           aria-label="@(draft.IsNew ? "Add this fallback" : "Save this fallback")" OnClick="@Save" />
+            <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" Disabled="@_busy"
+                           aria-label="Discard these changes" OnClick="@Cancel" />
+        </div>;
+
+    /// <summary>A fallback as an open row holds it.</summary>
+    private sealed class FallbackDraft
+    {
+        public const string Output = "Output";
+        public const string Literal = "Literal";
+
+        private const string OutputsPrefix = "outputs.";
+
+        public bool IsNew { get; init; }
+
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary><see cref="Output"/> or <see cref="Literal"/>.</summary>
+        public string Type { get; set; } = Output;
+
+        /// <summary>The output's name, or the literal's JSON.</summary>
+        public string Answer { get; set; } = string.Empty;
+
+        /// <summary>As the server stores it: <c>outputs.&lt;name&gt;</c>, or the JSON literal.</summary>
+        public string Fallback => Type == Output ? $"{OutputsPrefix}{Answer.Trim()}" : Answer.Trim();
+
+        public static FallbackDraft From(IOutputFallbackFields fallback) =>
+            fallback.Fallback.StartsWith(OutputsPrefix, StringComparison.Ordinal)
+                ? new FallbackDraft { Name = fallback.Name, Answer = fallback.Fallback[OutputsPrefix.Length..] }
+                : new FallbackDraft { Name = fallback.Name, Type = Literal, Answer = fallback.Fallback };
+    }
+}

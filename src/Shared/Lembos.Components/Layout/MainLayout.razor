@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+
+@* DefaultScrollbar: MudBlazor's own draws a light grey thumb in either theme; the shared stylesheet's rule draws it in
+   the theme's line colour instead, and is the only scrollbar rule there is. *@
+<MudThemeProvider @ref="@_mudThemeProvider" Theme="@_theme" DefaultScrollbar="true"
+                  ObserveSystemDarkModeChange="@LayoutService.ObserveSystemDarkModeChange" IsDarkMode="@LayoutService.IsDarkMode"
+                  IsDarkModeChanged="@(dark => LayoutService.UpdateDarkModeState(dark))" />
+<MudPopoverProvider />
+<MudSnackbarProvider />
+@* Every dialog is a sheet from the right edge — see the dialog rules in the shared stylesheet. A default here
+   rather than an option per call, so a dialog opened from anywhere, in either app, is drawn the same way. *@
+<MudDialogProvider FullWidth="true" MaxWidth="MaxWidth.Small" Position="DialogPosition.CenterRight" />
+@Body
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">x</span>
+</div>

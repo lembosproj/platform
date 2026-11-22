@@ -1,0 +1,22 @@
+/* Title, address, and the control that removes the pair — on one line where there is room. The address
+   takes the larger share because it is the longer value and the one that has to be checkable at a glance. */
+.link-row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+    gap: .5rem;
+    align-items: start;
+    margin-top: .5rem;
+}
+
+@media (max-width: 599.98px) {
+    .link-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    /* The address takes the full width of its own row: a URL squeezed into half a phone screen shows about
+       four characters, which is not enough to tell two of them apart. */
+    .link-row > :nth-child(2) {
+        grid-column: 1 / -1;
+        order: 3;
+    }
+}

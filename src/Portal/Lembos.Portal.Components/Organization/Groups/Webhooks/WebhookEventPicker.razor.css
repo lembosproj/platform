@@ -1,0 +1,16 @@
+/* Each type indented under its family's box, so the box that takes the family whole reads as its heading. */
+.webhook-family + .webhook-family {
+    margin-top: .5rem;
+}
+
+.webhook-type {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .5rem;
+    padding-left: 1.75rem;
+}
+
+.webhook-type code {
+    overflow-wrap: anywhere;
+}

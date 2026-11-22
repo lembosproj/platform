@@ -1,0 +1,29 @@
+@page "/workspace/components/{Id:guid}/spec/builder"
+@page "/workspace/resources/{Id:guid}/spec/builder"
+@attribute [Authorize]
+@inject NavigationManager Navigation
+
+@*
+    Where the spec version builder was. A version is now drafted on its Versions tab, a section at a time where it is
+    read (ADR017), so a saved link lands there — on the new-version sheet when it started a version, on the tab when it
+    continued a draft.
+*@
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "draft")] public Guid? Draft { get; set; }
+
+    protected override void OnInitialized()
+    {
+        var kind = new Uri(Navigation.Uri).AbsolutePath.StartsWith("/workspace/resources/", StringComparison.OrdinalIgnoreCase)
+            ? EntityTypes.Resources
+            : EntityTypes.Components;
+
+        Navigation.NavigateTo(
+            Draft is null
+                ? $"{kind.HrefFor(Id)}?tab={TabKeys.Versions}&dialog={SpecActs.NewVersion}"
+                : $"{kind.HrefFor(Id)}?tab={TabKeys.Versions}",
+            replace: true);
+    }
+}

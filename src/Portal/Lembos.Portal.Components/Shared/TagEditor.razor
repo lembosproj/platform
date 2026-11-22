@@ -1,0 +1,80 @@
+@*
+    Editing a list of tags.
+
+    Chips rather than a comma-separated text field. The value is a list, and a text box that splits on a
+    character makes the reader guess which character — and silently accepts "a, b" as one tag with a space
+    in it when they guess wrong.
+*@
+
+<div>
+    <MudTextField @ref="_input" T="string" @bind-Value="_draft" Label="@Label" Variant="Variant.Text"
+                  Margin="Margin.Dense" Immediate="true" OnKeyDown="@OnKeyDown"
+                  Error="@Error" ErrorText="@ErrorText"
+                  Adornment="Adornment.End" AdornmentIcon="@LembosIcons.Ui.Add"
+                  OnAdornmentClick="@Add" AdornmentAriaLabel="Add tag"
+                  HelperText="@(HelperText ?? "Press Enter to add each tag.")" />
+
+    @if (Values is { Count: > 0 })
+    {
+        <div class="d-flex flex-wrap mt-2" style="gap:.25rem">
+            @foreach (var tag in Values)
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                         OnClose="@(() => Remove(tag))">@tag</MudChip>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Tags";
+
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValuesChanged { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    private string? _draft;
+    private MudTextField<string>? _input;
+
+    private Task OnKeyDown(KeyboardEventArgs args) =>
+        args.Key is "Enter" or "," ? Add() : Task.CompletedTask;
+
+    private async Task Add()
+    {
+        var tag = _draft?.Trim();
+
+        // Silently ignores a duplicate rather than refusing it: the reader's intent — that this tag is on
+        // this thing — is already satisfied, and an error for it would be pedantry.
+        await ClearAsync();
+
+        if (string.IsNullOrEmpty(tag) || Values.Contains(tag, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        await ValuesChanged.InvokeAsync([.. Values, tag]);
+    }
+
+    /// <summary>
+    /// Empties the field as well as the value behind it.
+    /// </summary>
+    /// <remarks>
+    /// Setting the bound value to null is not enough. If Enter is pressed while the last keystroke's input event is
+    /// still being processed, the field keeps showing the text just added, and the next tag typed is appended to it.
+    /// Two URLs then become one chip.
+    /// </remarks>
+    private async Task ClearAsync()
+    {
+        _draft = null;
+
+        if (_input is not null)
+            await _input.ClearAsync();
+    }
+
+    private Task Remove(string tag) =>
+        ValuesChanged.InvokeAsync([.. Values.Where(existing => existing != tag)]);
+}

@@ -1,0 +1,36 @@
+@*
+    An entity's tags and its links out, as two rows inside a PropertyList.
+
+    No edit affordance here. Editing these is one of the entity's commands and lives in the actions menu with
+    the rest of them — a second entry point would be a second place to keep in step.
+*@
+
+<Property Name="Tags">
+    @if (Tags is { Count: > 0 } tags)
+    {
+        <TagList Tags="@tags" />
+    }
+    else
+    {
+        <InlineEmpty Text="None." />
+    }
+</Property>
+
+<Property Name="Links">
+    @if (Links is { Count: > 0 } links)
+    {
+        <ExternalLinks Links="@links" />
+    }
+    else
+    {
+        @* Says what a link would be for rather than only that there are none — this is where somebody decides
+           whether to add one. *@
+        <InlineEmpty Text="None. A link points at a runbook, a dashboard, a repository." />
+    }
+</Property>
+
+@code {
+    [Parameter] public IReadOnlyList<string>? Tags { get; set; }
+
+    [Parameter] public IReadOnlyList<(string? Title, string Url)>? Links { get; set; }
+}

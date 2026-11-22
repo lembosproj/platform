@@ -1,0 +1,33 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    A rule's priority. Consulted only between two rules of equal specificity that both match, so it is a
+    tie-breaker and nothing more — said here, because a higher number reads as "more important" and is not.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Priority updated." OnSubmit="@Submit"
+                  Description="Decides between two matching rules of equal specificity. Higher wins. A more specific rule always outranks this one, whatever its priority.">
+    <ChildContent Context="errors">
+        <MudNumericField T="int" @bind-Value="_priority" Label="Priority" Variant="Variant.Text"
+                         Margin="Margin.Dense" AutoFocus="true"
+                         Error="@(errors.Has(PriorityField) || errors.Has(GeneralField))"
+                         ErrorText="@(errors.First(PriorityField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string PriorityField = "Priority";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public int CurrentPriority { get; set; }
+
+    private int _priority;
+
+    protected override void OnInitialized() => _priority = CurrentPriority;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.ChangePlacementRulePriority.ExecuteAsync(
+            new ChangePlacementRulePriorityInput { Id = Id, Priority = _priority }));
+}

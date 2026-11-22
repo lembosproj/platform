@@ -1,0 +1,169 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing what a role grants.
+
+    The vocabulary comes from the server's closed set rather than from free text, because a permission
+    exists only because something checks it — a role granting a string nothing checks looks configured and
+    grants nothing, and it is not discoverable afterwards.
+
+    Grouped by scope and sorted, because the set is long and its structure is the only thing that makes it
+    readable: somebody granting catalogue access wants the catalogue block, not to find eleven `catalog:*`
+    entries scattered through an alphabetical list of sixty.
+*@
+
+<div>
+    <div class="d-flex flex-wrap align-center justify-space-between mb-2" style="gap:.5rem">
+        <MudText Typo="Typo.subtitle2">@Label</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @Selected.Count selected
+        </MudText>
+    </div>
+
+    @if (Error)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2">@ErrorText</MudText>
+    }
+
+    <RequestState Busy="@_busy" Error="@_error" OnRetry="@Load"
+                  IsEmpty="@(!_busy && _error is null && _permissions.Count == 0)"
+                  EmptyTitle="No permissions defined"
+                  EmptyIcon="@LembosIcons.Permission"
+                  EmptyDescription="The platform defines its permissions in code. An empty set means something is wrong with this build rather than with the role.">
+        <ChildContent>
+            @* Bounded so a long set cannot push the dialog's buttons off the screen. *@
+            <div style="max-height:22rem; overflow-y:auto">
+                @foreach (var scope in Scopes)
+                {
+                    <div class="mb-3">
+                        <div class="d-flex align-center mb-1" style="gap:.5rem">
+                            <MudText Typo="Typo.overline" Class="mud-text-secondary">@scope.Key</MudText>
+                            @* Whole-scope toggles, because granting or clearing a scope is the commonest
+                               edit and doing it one checkbox at a time is where mistakes happen. *@
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                       Disabled="@Disabled"
+                                       OnClick="@(() => SetScope(scope, true))">
+                                All
+                            </MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default"
+                                       Disabled="@Disabled"
+                                       OnClick="@(() => SetScope(scope, false))">
+                                None
+                            </MudButton>
+                        </div>
+
+                        <MudGrid Spacing="0">
+                            @foreach (var permission in scope)
+                            {
+                                <MudItem xs="12" sm="6">
+                                    <MudCheckBox T="bool" Dense="true" Size="Size.Small" Disabled="@Disabled"
+                                                 Value="@Selected.Contains(permission.Value)"
+                                                 ValueChanged="@(on => Toggle(permission.Value, on))">
+                                        <MudText Typo="Typo.body2">
+                                            @permission.Resource<span class="mud-text-secondary">:@permission.Action</span>
+                                        </MudText>
+                                    </MudCheckBox>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </div>
+                }
+            </div>
+        </ChildContent>
+    </RequestState>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Permissions";
+
+    [Parameter] public IReadOnlyList<string> Values { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValuesChanged { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    private IReadOnlyList<IListPermissions_Permissions> _permissions = [];
+    private bool _busy = true;
+    private string? _error;
+
+    /// <summary>
+    /// What is selected, as a set.
+    /// </summary>
+    /// <remarks>
+    /// Rebuilt from <see cref="Values"/> on every parameter set rather than kept as its own state, so the control
+    /// cannot drift from the value its owner holds. That drift is what makes a checkbox show one thing and save
+    /// another.
+    /// </remarks>
+    private HashSet<string> Selected { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<IGrouping<string, IListPermissions_Permissions>> Scopes =>
+        _permissions
+            .GroupBy(permission => permission.Scope, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+
+    protected override void OnParametersSet() =>
+        Selected = new HashSet<string>(Values, StringComparer.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _busy = true;
+        _error = null;
+        StateHasChanged();
+
+        var result = await Orchestrator.ListPermissions.ExecuteAsync();
+
+        _error = result.IsErrorResult() ? result.Errors[0].Message : null;
+
+        _permissions =
+        [
+            .. (result.Data?.Permissions ?? [])
+            .OrderBy(permission => permission.Resource, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(permission => permission.Action, StringComparer.OrdinalIgnoreCase)
+        ];
+
+        _busy = false;
+        StateHasChanged();
+    }
+
+    private Task Toggle(string permission, bool on)
+    {
+        var next = new HashSet<string>(Selected, StringComparer.OrdinalIgnoreCase);
+
+        if (on)
+            next.Add(permission);
+        else
+            next.Remove(permission);
+
+        return Publish(next);
+    }
+
+    private Task SetScope(IEnumerable<IListPermissions_Permissions> scope, bool on)
+    {
+        var next = new HashSet<string>(Selected, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var permission in scope)
+        {
+            if (on)
+                next.Add(permission.Value);
+            else
+                next.Remove(permission.Value);
+        }
+
+        return Publish(next);
+    }
+
+    /// <summary>
+    /// Sorts the set before it is published, so the set that a form sends does not depend on the order of the clicks.
+    /// </summary>
+    private Task Publish(HashSet<string> next)
+    {
+        Selected = next;
+        return ValuesChanged.InvokeAsync([.. next.OrderBy(value => value, StringComparer.OrdinalIgnoreCase)]);
+    }
+}

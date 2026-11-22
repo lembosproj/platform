@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <!--
+    Web SDK despite serving no UI and no API. The health endpoints the app host probes are mapped by
+    MapDefaultEndpoints, which is an extension on WebApplication — a plain worker host cannot call it, and
+    a service the host cannot tell apart from a hung one is worse than an unnecessary Kestrel.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <UserSecretsId>lembos-synchronizer-worker</UserSecretsId>
+    </PropertyGroup>
+
+    <!--
+    No database reference, deliberately. The worker writes through each service's own API, which is what
+    keeps "each service is the only writer of its own state" (ADR002) true of a process that changes both.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+        <ProjectReference Include="..\..\Shared\Lembos.Mail\Lembos.Mail.csproj" />
+        <ProjectReference Include="..\..\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Lembos.Orchestrator.GraphQL.Client.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+        <ProjectReference Include="..\..\ServiceDefaults\Lembos.ServiceDefaults.Temporal\Lembos.ServiceDefaults.Temporal.csproj" />
+    </ItemGroup>
+
+    <!--
+    Provisioning needs two things the sync modules never did: a way to fetch a blueprint's artifact from
+    the git coordinate it pins, and enough of the AWS SDK to create the bucket and lock table a run's state
+    lives in. Terraform itself is a downloaded binary rather than a package, because the version is pinned
+    per blueprint rather than per worker.
+
+    The Kubernetes client is for connection checks alone: Helm does the work, but asking a cluster who the
+    platform is and what it may do is two API calls, not a chart.
+
+    SSH.NET is the SSH transport libgit2 is built without: registered with LibGit2Sharp for ssh:// remotes, it is
+    what lets a module or chart be fetched with an SSH key from an image that has no ssh binary.
+
+    BouncyCastle verifies the OpenPGP signature on a Terraform release's checksums before the binary runs. The
+    key it checks against is embedded below rather than fetched: fetched from the same host as the archive, it
+    would prove whatever that host wanted it to.
+    -->
+    <ItemGroup>
+        <PackageReference Include="LibGit2Sharp" />
+        <PackageReference Include="AWSSDK.S3" />
+        <PackageReference Include="AWSSDK.SecurityToken" />
+        <PackageReference Include="AWSSDK.DynamoDBv2" />
+        <PackageReference Include="Azure.Identity" />
+        <PackageReference Include="Google.Apis.Auth" />
+        <PackageReference Include="KubernetesClient" />
+        <PackageReference Include="SSH.NET" />
+        <PackageReference Include="YamlDotNet" />
+        <PackageReference Include="BouncyCastle.Cryptography" />
+    </ItemGroup>
+
+    <!-- HashiCorp's release-signing key, from https://www.hashicorp.com/.well-known/pgp-key.txt; its fingerprint is pinned by a test. -->
+    <ItemGroup>
+        <EmbeddedResource Include="Tools\Execution\Toolchain\hashicorp-release-key.asc" LogicalName="Lembos.Platform.Worker.hashicorp-release-key.asc" />
+        <EmbeddedResource Include="Tools\Execution\Toolchain\opentofu-release-key.asc" LogicalName="Lembos.Platform.Worker.opentofu-release-key.asc" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Platform.Worker.Tests</_Parameter1>
+        </AssemblyAttribute>
+        <!--
+        The end-to-end sync test hosts a worker of its own, so it needs the activities and the token handler
+        the real host registers. Running the same types against the running services is the point: a test
+        that reimplemented the activities would prove its own copy provisions correctly and say nothing
+        about the one that ships.
+        -->
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.IntegrationTests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

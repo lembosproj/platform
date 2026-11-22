@@ -1,0 +1,77 @@
+@*
+    The slots, each open: what is standing in it, and what its slot level takes and publishes, read on the Overview
+    without acting on it.
+
+    They are what this environment currently *is*, which is what a reader arrives wanting — ahead of what it is
+    called, which the title already said, and ahead of the shapes it has had, which is a question asked far less
+    often.
+*@
+
+<DetailCard Title="@($"Slots ({Standing.SlotRows.Count})")">
+    <Actions>
+        <CardNote Title="Slots" Summary="the slots this environment offers">
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                A slot is a place this environment offers for work to land, and one apiece is built. It is
+                what lets one environment hold several instances of the same component —
+                the alternative, one environment per region, destroys both promotion into
+                a stage and any single answer to "what is running in production".
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                The version in force says what each is <em>meant</em> to be; a card says
+                what it <em>is</em>. The gap between them is what a reconciler acts on,
+                and it is why a card can say <em>drifted</em> while saying
+                <em>healthy</em> beside it.
+            </MudText>
+        </CardNote>
+    </Actions>
+    <ChildContent>
+        @if (Standing.SlotRows is { Count: 0 })
+        {
+            <InlineEmpty Text="Nothing built yet, and the version in force declares no
+                               slot. A slot has to be declared and built before work
+                               has anywhere to run." />
+        }
+        else
+        {
+            @*
+                Every slot open, one after another: what stands in it, where it runs and what has run there, read
+                without a click — the Overview is what this environment is. Its acts (cordoning, draining, tearing
+                down) are on the Slot allocation tab beside the instances they would move, one link away.
+            *@
+            <div class="slot-cards">
+                @foreach (var slot in Standing.SlotRows)
+                {
+                    <section class="slot-card" @key="slot.Name">
+                        <div class="slot-card-head">
+                            <SlotHead Standing="@Standing" Slot="@slot" />
+                            <MudLink Href="@EnvironmentLinks.Slot(Standing.Environment.Id, slot.Name)" Typo="Typo.body2"
+                                     Class="slot-card-manage">Manage</MudLink>
+                        </div>
+                        <EnvironmentSlotPanel Standing="@Standing" Slot="@slot" />
+                        @if (Contract is not null)
+                        {
+                            @* The slot level's own values, as the foundation's are read above the slots. *@
+                            <div class="slot-card-values">
+                                <EnvironmentLevelContract Contract="@Contract" SlotName="@slot.Name"
+                                                          Values="@Resolution?.Slots.FirstOrDefault(level => level.SlotName == slot.Name)"
+                                                          Supplied="@Standing.Environment.EffectiveVersion?.Slots.FirstOrDefault(declared => declared.Name == slot.Name)?.InputValues" />
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    </ChildContent>
+</DetailCard>
+
+@code {
+    [Parameter, EditorRequired] public EnvironmentStanding Standing { get; set; } = null!;
+
+    /// <summary>
+    /// The blueprint version that the environment is built from. Null while it is being read, or where there is none.
+    /// </summary>
+    [Parameter] public IBlueprintVersionContract? Contract { get; set; }
+
+    /// <summary>What each slot's level resolved to, in the version in force.</summary>
+    [Parameter] public IGetEnvironmentValues_EnvironmentVersionResolution? Resolution { get; set; }
+}

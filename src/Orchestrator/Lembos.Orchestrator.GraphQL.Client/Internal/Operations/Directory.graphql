@@ -1,0 +1,14 @@
+# The directory sync's side of the broker (ADR010, ADR018): a token to read the directory with — narrowed to its
+# members, for one organisation on GitHub — and how the read went, recorded on the credential it was read with.
+
+mutation IssueDirectoryToken($organization: String) {
+  issueDirectoryCredential(input: { organization: $organization, reason: "Directory sync" }) {
+    credentialId
+    credentialName
+    token
+  }
+}
+
+mutation RecordDirectoryRead($input: RecordDirectoryReadInput!) {
+  recordDirectoryRead(input: $input)
+}

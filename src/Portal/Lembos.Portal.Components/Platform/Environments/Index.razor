@@ -1,0 +1,174 @@
+@page "/platform/environments"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListEnvironments_Environments_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.Environments.Dialogs
+
+@*
+    The Delivery slice's first page. An environment is where work is promoted into, and three things
+    decide whether a row is the one somebody wants.
+
+    Stage, because that is what governance matches on — a guardrail scoped to production applies to every
+    environment in production, whoever created it. Scope, because a shared `staging` and a `staging` belonging
+    to one system are different environments that read identically by name.
+
+    Scope is a facet rather than a nesting. Environments are deliberately not listed under the software system
+    that owns them: `Environment.SystemRef` is nullable so a genuinely shared environment stays one row, and a
+    tree keyed on system would have to either duplicate it under each or drop it entirely.
+*@
+
+<PageTitle>Environments · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New environment
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Stage" Value="@Facet(StageFacet)" ValueChanged="@(value => SetFacet(StageFacet, value))"
+                    Options="@([.. EnvironmentStages.All.Select(stage => (stage, EnvironmentStages.Label(stage)))])" />
+
+        @* How it is provisioned and shared — a different axis from stage, and from the scope filter below it.
+           An ephemeral environment can be dedicated to a system or not. *@
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([.. EnvironmentTypes.All.Select(type => (type, type))])" />
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([.. EnvironmentStatuses.All.Select(status => (status, status))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="environment" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Environment">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Stage</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Description</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="environment">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(environment.Id)">@environment.QualifiedName</a>
+                        </MudTd>
+                        <MudTd DataLabel="Stage">
+                            @* Production is the one stage where being wrong about which row you are reading
+                               is expensive, so it is the one that carries colour. *@
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
+                                     Color="@(EnvironmentStages.IsProduction(environment.Stage) ? Color.Error : Color.Default)">
+                                @EnvironmentStages.Label(environment.Stage)
+                            </MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Type">@environment.Type</MudTd>
+                        <MudTd DataLabel="Description">
+                            @if (environment.Description is { Length: > 0 } description)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@description</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Status">
+                            <StatusChip Value="@environment.Status" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StageFacet = "stage";
+    private const string TypeFacet = "type";
+    private const string StatusFacet = "status";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Environments;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, StageFacet, TypeFacet, StatusFacet];
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.DeliveryEnvironmentsWrite, Create) };
+
+    /// <summary>
+    /// Declares an environment, then goes straight to its first version.
+    /// </summary>
+    /// <remarks>
+    /// It goes to the New version sheet rather than back to the list. An environment with no version runs on nothing
+    /// and offers no slot, so the only useful next step is the draft that gives it both.
+    /// </remarks>
+    private async Task Create()
+    {
+        Guid? created = null;
+
+        var dialog = await Dialogs.ShowAsync<Forms.CreateEnvironment>(
+            "New environment",
+            new DialogParameters { { nameof(Forms.CreateEnvironment.Created), new Action<Guid>(id => created = id) } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is not { Canceled: false })
+            return;
+
+        if (created is { } id)
+            NavigateAway($"{Type.HrefFor(id)}?tab={TabKeys.Versions}&{DialogParam}=new-version");
+        else
+            await Load();
+    }
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every environment."
+            : "Nothing can be deployed until there is somewhere to deploy it into.";
+
+    /// <summary>
+    /// The list query. Which workloads may reach an environment is not a filter here. That is a placement question,
+    /// and rules that name both a workload and an environment answer it. So a "shared" or "dedicated" column on the
+    /// environment would be a second answer that could disagree with those rules.
+    /// </summary>
+    protected override async Task<(string? Error, PagedItems<IListEnvironments_Environments_Items>? Results)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListEnvironments.ExecuteAsync(
+            Search, Facet(StatusFacet), Facet(TypeFacet), Facet(StageFacet),
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        if (result.IsErrorResult())
+            return (result.Errors[0].Message, null);
+
+        var items = result.Data?.Environments?.Items ?? [];
+
+        return (null, new PagedItems<IListEnvironments_Environments_Items>(
+            result.Data?.Environments?.TotalCount ?? 0, items));
+    }
+}

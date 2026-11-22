@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lembos.dev/schemas/events/dev.lembos.workflow.group.approved.v1.json",
+  "title": "dev.lembos.workflow.group.approved",
+  "description": "Everyone a group's policy asked to agree did: an instance step group's plan is applied next, or a release goes into the environment. Version 1.",
+  "type": "object",
+  "properties": {
+    "workflowId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attempt": {
+      "type": "integer"
+    },
+    "groupExecutionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "group": {
+      "type": "string"
+    },
+    "workflowType": {
+      "type": "string"
+    },
+    "subject": {
+      "description": "Something the event names: its entity type, its id, and what it was called when the event happened.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "environment": {
+      "description": "Something the event names: its entity type, its id, and what it was called when the event happened.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The entity type, in the platform's kebab-case: component, resource, environment, release, execution-target, credential, blueprint, webhook.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "name"
+      ]
+    },
+    "slot": {
+      "description": "The slot it works in; null for a release going into an environment.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "approvals": {
+      "description": "How many approvals it was given.",
+      "type": "integer"
+    },
+    "owner": {
+      "description": "The group that owns what the event is about.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "link": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "workflowId",
+    "attempt",
+    "groupExecutionId",
+    "group",
+    "workflowType",
+    "subject",
+    "environment",
+    "slot",
+    "approvals",
+    "owner",
+    "link"
+  ]
+}

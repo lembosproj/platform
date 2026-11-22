@@ -1,0 +1,71 @@
+@page "/connect/verify/consent"
+
+<AccountPage Title="Verify Device" Heading="Verify">
+
+@if (string.IsNullOrEmpty(UserCode) || !string.IsNullOrEmpty(Error))
+{
+    <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">
+        Enter the user code given by the client application:
+    </MudText>
+    @if (!string.IsNullOrEmpty(Error) && !string.IsNullOrEmpty(ErrorDescription))
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text">
+            @($"An error occurred: {ErrorDescription} ({Error})")
+        </MudAlert>
+    }
+
+    <form method="post" action="@(HttpContext.Request.PathBase)/connect/verify">
+        <div class="my-4">
+            <label for="user_code">User Code</label>
+            <input type="text" id="user_code" name="user_code" value="@UserCode" required
+                   class="mud-input-slot mud-input-root mud-input-root-text" style="width: 100%; padding: 10px;"/>
+        </div>
+        <MudStaticButton Class="mt-4" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                         FormAction="FormAction.Submit" FullWidth="true">
+            Submit
+        </MudStaticButton>
+    </form>
+}
+else
+{
+    <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">
+        @($"Do you want to grant {ApplicationName ?? string.Empty} access to your data? (scopes requested: {Scope ?? string.Empty})")
+    </MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        @($"Make sure that the code displayed on the device is {UserCode}.")
+    </MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        If the two codes don't match, press "No" to reject the authorization demand.
+    </MudText>
+
+    <MudStack Spacing="2" Justify="Justify.SpaceEvenly" Row="true">
+        <form method="post" action="@(HttpContext.Request.PathBase)/connect/verify">
+            <input type="hidden" name="user_code" value="@UserCode"/>
+            <input type="hidden" name="submit.Deny" value="true"/>
+            <MudStaticButton Size="Size.Medium" Variant="Variant.Filled" Color="Color.Error"
+                             FormAction="FormAction.Submit">
+                No
+            </MudStaticButton>
+        </form>
+        <form method="post" action="@(HttpContext.Request.PathBase)/connect/verify">
+            <input type="hidden" name="user_code" value="@UserCode"/>
+            <input type="hidden" name="submit.Accept" value="true"/>
+            <MudStaticButton Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                             FormAction="FormAction.Submit">
+                Yes
+            </MudStaticButton>
+        </form>
+    </MudStack>
+}
+
+</AccountPage>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    private string? UserCode => HttpContext.Request.Query["user_code"];
+    private string? ApplicationName => HttpContext.Request.Query["applicationName"];
+    private string? Scope => HttpContext.Request.Query["scope"];
+    private string? Error => HttpContext.Request.Query["error"];
+    private string? ErrorDescription => HttpContext.Request.Query["errorDescription"];
+}

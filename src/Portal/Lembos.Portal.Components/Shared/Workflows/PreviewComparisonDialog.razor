@@ -1,0 +1,121 @@
+@*
+    A draft version's preview beside the apply that published it (ADR012), level by level: what each planned there, and
+    whether they agree. Where both named every change, the resources they act on differently are listed; where either
+    did not, only their counts could be compared, and the level says so. Values are never compared: they can be secret.
+    Every verdict is the server's.
+
+    Either side opens from here, in place of the one shown.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            The preview planned the draft against what stood then. The apply planned the version when it was published.
+            Only resources and what is done to them are compared, never values.
+        </MudText>
+
+        <div class="cmp-open">
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@LembosIcons.Work.Preview"
+                       Disabled="@(Comparison.PreviewId == ShownId)" OnClick="@(() => Open(Comparison.PreviewId))">
+                Open the preview
+            </MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@LembosIcons.Work.Apply"
+                       Disabled="@(Comparison.UpdateId == ShownId)" OnClick="@(() => Open(Comparison.UpdateId))">
+                Open the apply
+            </MudButton>
+        </div>
+
+        <div class="cmp-levels">
+            @foreach (var level in Comparison.Levels)
+            {
+                var verdict = WorkflowPresentation.LevelVerdict(level);
+
+                <section class="cmp-level" aria-label="@LevelName(level)" @key="@($"{level.Level}/{level.SlotName}")">
+                    <header class="cmp-level-head">
+                        <MudText Typo="Typo.subtitle2">@LevelName(level)</MudText>
+                        <span class="@($"cmp-verdict cmp-tone-{verdict.Tone}")">@verdict.Text</span>
+                    </header>
+
+                    <dl class="cmp-planned">
+                        <dt>Preview</dt>
+                        <dd>@Planned(level.Preview)</dd>
+                        <dt>Apply</dt>
+                        <dd>@Planned(level.Update)</dd>
+                    </dl>
+
+                    @if (level.Differences.Count > 0)
+                    {
+                        <div class="cmp-differences">
+                            <MudSimpleTable Dense="true" Elevation="0" Class="cmp-table">
+                                <thead>
+                                    <tr>
+                                        <th>Resource</th>
+                                        <th class="cmp-action">Preview</th>
+                                        <th class="cmp-action">Apply</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var difference in level.Differences)
+                                    {
+                                        <tr @key="difference.Address">
+                                            <td class="cmp-address">@difference.Address</td>
+                                            <td class="cmp-action">@Action(difference.Preview)</td>
+                                            <td class="cmp-action">@Action(difference.Update)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </MudSimpleTable>
+                        </div>
+                    }
+                    else if (level is { Matches: not null, ByResource: false })
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Compared by their counts only: one of them did not name every change. Each plan's log lists them.
+                        </MudText>
+                    }
+                </section>
+            }
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>
+    /// What one side planned at a level. A side planned nothing at a level that the draft did not change, or at one
+    /// that was passed over unchanged.
+    /// </summary>
+    private static RenderFragment Planned(IChangeCountsFields? counts) => __builder =>
+    {
+        if (counts is null)
+        {
+            <span class="cmp-none">left as it stood</span>
+        }
+        else
+        {
+            <ChangeCountsLine Counts="@counts" />
+        }
+    };
+
+    /// <summary>
+    /// What one side does to a resource, as a plan prints it. It shows "no change" where the side leaves the resource
+    /// alone.
+    /// </summary>
+    private static RenderFragment Action(ChangeAction? action) => __builder =>
+    {
+        if (action is not { } done)
+        {
+            <span class="cmp-none">no change</span>
+        }
+        else
+        {
+            <span class="@($"cmp-change cmp-change-{WorkflowPresentation.ActionTone(done)}")">
+                <span class="cmp-mark" aria-hidden="true">@WorkflowPresentation.ActionMark(done)</span>
+                @WorkflowPresentation.ActionLabel(done)
+            </span>
+        }
+    };
+}

@@ -1,0 +1,112 @@
+# Registers a build the pipeline pushed with a Lembos platform against the component it builds, recording this
+# run's repository, commit, branch and run as its provenance. A steps template, used through a repository resource
+# pinned to a platform release tag; the README beside this file says how.
+#
+# Every parameter the program reads reaches it as LEMBOS_<NAME>, the name upper-cased with an underscore before each
+# word — clientId is LEMBOS_CLIENT_ID. The platform's tests read this file and hold it to that, so a parameter added
+# here and forgotten there fails a build. The service account and the platform's addresses default to the variables
+# of those names, so a pipeline that links a variable group holding them passes only what it built.
+parameters:
+  - name: version
+    displayName: The platform release the repository resource is pinned to, such as v0.3.0
+    type: string
+  - name: component
+    displayName: The component this build is of — its qualified name, such as ordering/order-api, or its id
+    type: string
+  - name: repository
+    displayName: Where the build was pushed, without tag or digest
+    type: string
+  - name: digest
+    displayName: The digest the push produced, e.g. sha256:3f1c… — the artifact's identity, so never a tag
+    type: string
+  - name: tag
+    displayName: The tag pushed with it; a label for people
+    type: string
+    default: ''
+  - name: signatureRef
+    displayName: Where the build's signature is, if the pipeline signed it
+    type: string
+    default: ''
+  - name: sbomRef
+    displayName: Where the build's software bill of materials is, if the pipeline produced one
+    type: string
+    default: ''
+  - name: clientId
+    displayName: The service account's client id
+    type: string
+    default: $(LEMBOS_CLIENT_ID)
+  - name: privateKey
+    displayName: The service account's private key, or its base64 encoding, from a secret variable
+    type: string
+    default: $(LEMBOS_PRIVATE_KEY)
+  - name: identityUrl
+    displayName: The platform's Identity Server
+    type: string
+    default: $(LEMBOS_IDENTITY_URL)
+  - name: orchestratorUrl
+    displayName: The platform's Orchestrator API
+    type: string
+    default: $(LEMBOS_ORCHESTRATOR_URL)
+  - name: registryToken
+    displayName: A token for pulling the program from the registry, for a registry that asks for one
+    type: string
+    default: $(LEMBOS_REGISTRY_TOKEN)
+  - name: stepName
+    displayName: The step's name, which its output variables are read through
+    type: string
+    default: lembos
+
+steps:
+  - bash: |
+      set -euo pipefail
+
+      # A macro naming a variable the pipeline does not define is passed on as written, so a variable group left
+      # unlinked would hand the program "$(LEMBOS_CLIENT_ID)" as a client id, refused at Identity as
+      # invalid_client, and a misnamed step's output would arrive as a digest. Unset, each is named as missing.
+      for name in ${!LEMBOS_@}; do
+        case "${!name}" in '$('*')') unset "$name" ;; esac
+      done
+
+      # Azure Repos puts the organisation in Build.Repository.Uri as a user name (https://org@dev.azure.com/…),
+      # which is a way to sign in rather than part of the repository's address; and a project's name may hold
+      # spaces, which a URL may not.
+      LEMBOS_SOURCE_REPOSITORY="$(sed -E 's#^(https?://)[^/@]+@#\1#' <<< "$LEMBOS_SOURCE_REPOSITORY")"
+      LEMBOS_BUILD_REF="${LEMBOS_BUILD_REF// /%20}"
+      export LEMBOS_SOURCE_REPOSITORY LEMBOS_BUILD_REF
+
+      # The script that fetches the program, from the release this template is pinned to; it checks the program
+      # against the digest that release recorded. Its errors go to stdout, the only stream the agent reads logging
+      # commands from, and its own stdout to a file for the program's path.
+      work="$(mktemp -d)"
+      curl -fsSL -o "$work/fetch-ci.sh" \
+        "https://raw.githubusercontent.com/lembosproj/platform/$LEMBOS_CI_VERSION/src/Integrations/fetch-ci.sh"
+      bash "$work/fetch-ci.sh" 2>&1 > "$work/program"
+      program="$(sed -n 's/^path=//p' "$work/program")"
+
+      LEMBOS_OUTPUT="$work/outputs" "$program" publish-artifact
+
+      # The program writes name=value; each becomes an output variable named the way the inputs are, so
+      # artifact-id is LEMBOS_ARTIFACT_ID.
+      awk -F= '{ name = toupper($1); gsub(/-/, "_", name); print "##vso[task.setvariable variable=LEMBOS_" name ";isOutput=true]" substr($0, length($1) + 2) }' \
+        "$work/outputs"
+    name: ${{ parameters.stepName }}
+    displayName: Publish ${{ parameters.component }} to Lembos
+    env:
+      LEMBOS_CI_VERSION: ${{ parameters.version }}
+      LEMBOS_CI_OS: $(Agent.OS)
+      LEMBOS_CI_ARCH: $(Agent.OSArchitecture)
+      LEMBOS_REGISTRY_TOKEN: ${{ parameters.registryToken }}
+      LEMBOS_CLIENT_ID: ${{ parameters.clientId }}
+      LEMBOS_PRIVATE_KEY: ${{ parameters.privateKey }}
+      LEMBOS_IDENTITY_URL: ${{ parameters.identityUrl }}
+      LEMBOS_ORCHESTRATOR_URL: ${{ parameters.orchestratorUrl }}
+      LEMBOS_COMPONENT: ${{ parameters.component }}
+      LEMBOS_REPOSITORY: ${{ parameters.repository }}
+      LEMBOS_DIGEST: ${{ parameters.digest }}
+      LEMBOS_TAG: ${{ parameters.tag }}
+      LEMBOS_SIGNATURE_REF: ${{ parameters.signatureRef }}
+      LEMBOS_SBOM_REF: ${{ parameters.sbomRef }}
+      LEMBOS_SOURCE_REPOSITORY: $(Build.Repository.Uri)
+      LEMBOS_SOURCE_COMMIT: $(Build.SourceVersion)
+      LEMBOS_SOURCE_REF: $(Build.SourceBranch)
+      LEMBOS_BUILD_REF: $(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)

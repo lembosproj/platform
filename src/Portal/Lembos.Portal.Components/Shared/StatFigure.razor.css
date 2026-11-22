@@ -1,0 +1,58 @@
+/*
+    A pill: a muted label, its answer, and whatever qualifies the answer — all on one line.
+
+    Bordered rather than filled. Five filled pills in a row read as five buttons, and the one that matters
+    is then indistinguishable from the four that do not; an outline says "this is a reading" and lets the
+    colour on the value carry the only emphasis in the row.
+*/
+.stat-figure {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .3125rem;
+    padding: .0625rem .5rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 1rem;
+    font-size: .8125rem;
+    line-height: 1.4;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-decoration: none;
+    color: inherit;
+}
+
+.stat-figure-label {
+    color: var(--mud-palette-text-secondary);
+    font-size: .6875rem;
+}
+
+.stat-figure-value {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The qualification: an age, a count of what is wrong. Muted, because the value is the answer and this
+   only sharpens it. */
+.stat-figure-detail {
+    color: var(--mud-palette-text-secondary);
+    font-size: .6875rem;
+}
+
+/* Colour on the value alone, never on the whole pill — a pill painted amber reads as a warning banner and
+   takes the row, which is wrong when it is one reading among five. */
+/* The palette colour itself, not its *-text variant: that is the contrast colour drawn on a filled warning, and in
+   the light theme it is white on white. */
+.stat-figure-warning {
+    color: var(--mud-palette-warning);
+}
+
+.stat-figure-error {
+    color: var(--mud-palette-error);
+}
+
+/* Only the figures that lead somewhere respond to the pointer, so hover is a reliable signal of which do. */
+.stat-figure-link:hover {
+    background: var(--mud-palette-action-default-hover);
+    border-color: var(--mud-palette-text-secondary);
+}

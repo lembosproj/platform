@@ -1,0 +1,155 @@
+# A group's webhooks (ADR020): its Webhooks tab, the sheets that add and change one, the key shown once, and the delivery
+# log with "Send again".
+
+fragment WebhookFields on Webhook {
+  id
+  groupId
+  name
+  url
+  eventTypes
+  includeSubgroups
+  environments {
+    ...WebhookNarrowingFields
+  }
+  subjects {
+    ...WebhookNarrowingFields
+  }
+  isPaused
+  connection
+  connectedAt
+  connectionMessage
+  lastDeliveredAt
+  signingKeyId
+  signingKeyRotatedAt
+  previousKeyRetiresAt
+  audit {
+    ...WebhookVersionFields
+  }
+}
+
+# An environment, component or resource a webhook is narrowed to, by the name it has now.
+fragment WebhookNarrowingFields on WebhookNarrowing {
+  type
+  id
+  name
+}
+
+# The version a change sheet sends back as its expectedConcurrencyToken.
+fragment WebhookVersionFields on Audit {
+  concurrencyToken
+}
+
+fragment WebhookSigningKeyFields on WebhookSigningKey {
+  webhookId
+  signingKey
+}
+
+# The catalog as the picker and the rows read it: every type a webhook may be sent, by family, with what it means.
+fragment WebhookEventTypeFields on WebhookEventType {
+  type
+  family
+  description
+  dataSchema
+}
+
+query GetWebhookEventTypes {
+  webhookEventTypes {
+    ...WebhookEventTypeFields
+  }
+}
+
+# The groups whose environments, components and resources the sheet offers to narrow a webhook to: the group, and each
+# group below it while the webhook covers subgroups.
+query GetWebhookCoveredGroups($groupId: UUID!, $includeSubgroups: Boolean!) {
+  webhookCoveredGroupIds(groupId: $groupId, includeSubgroups: $includeSubgroups)
+}
+
+# An environment's, a component's or a resource's page: the webhooks its events reach, with the catalog their types are
+# summed up against.
+query GetWebhooksFor($entityType: String!, $entityId: UUID!) {
+  webhooksFor(entityType: $entityType, entityId: $entityId) {
+    id
+    name
+    groupId
+    groupName
+    eventTypes
+  }
+  webhookEventTypes {
+    ...WebhookEventTypeFields
+  }
+}
+
+query GetGroupWebhooks($groupId: UUID!) {
+  groupWebhooks(groupId: $groupId) {
+    ...WebhookFields
+  }
+}
+
+query ListWebhookDeliveries($webhookId: UUID!, $skip: Int, $take: Int) {
+  webhookDeliveries(webhookId: $webhookId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      eventId
+      eventType
+      subjectType
+      subjectId
+      status
+      attempts
+      lastStatusCode
+      lastError
+      createdAt
+      sentAt
+    }
+  }
+}
+
+mutation AddGroupWebhook($input: AddGroupWebhookInput!) {
+  addGroupWebhook(input: $input) {
+    ...WebhookSigningKeyFields
+  }
+}
+
+mutation UpdateGroupWebhook($input: UpdateGroupWebhookInput!) {
+  updateGroupWebhook(input: $input) {
+    ...WebhookFields
+  }
+}
+
+mutation PauseGroupWebhook($id: UUID!) {
+  pauseGroupWebhook(input: { id: $id }) {
+    ...WebhookFields
+  }
+}
+
+mutation ResumeGroupWebhook($id: UUID!) {
+  resumeGroupWebhook(input: { id: $id }) {
+    ...WebhookFields
+  }
+}
+
+mutation SendWebhookTestEvent($id: UUID!) {
+  sendWebhookTestEvent(input: { id: $id }) {
+    ...WebhookFields
+  }
+}
+
+mutation RotateWebhookSigningKey($id: UUID!) {
+  rotateWebhookSigningKey(input: { id: $id }) {
+    ...WebhookSigningKeyFields
+  }
+}
+
+mutation RemoveGroupWebhook($id: UUID!) {
+  removeGroupWebhook(input: { id: $id })
+}
+
+mutation RedeliverWebhookDelivery($id: UUID!) {
+  redeliverWebhookDelivery(input: { id: $id })
+}
+
+# The Worker's side, as the Notifier: what one request to an endpoint carries — a delivery owed, or the test event that
+# connects a webhook — the key it is signed with, and what the endpoint answered.
+
+# The webhook's signing key, and the one before it while it still signs: asked for inside the activity that signs, and
+# audited on the credential every time.

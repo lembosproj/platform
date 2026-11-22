@@ -1,0 +1,50 @@
+@*
+    A span of days, picked on a calendar — the "Custom range…" behind a When filter.
+
+    A sheet with the calendar laid open rather than two date fields in the filter row: the row is pills, and a
+    pair of form fields would break it. Both ends are whole days, inclusive; the caller turns them into instants.
+*@
+
+@inject BrowserTimeProvider Time
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            Pick the first day, then the last. Both are included.
+        </MudText>
+        @* One month, no toolbar: the sheet is a phone's width, and the year banner told the reader nothing the
+           month heading does not. *@
+        <MudDateRangePicker @bind-DateRange="_range" PickerVariant="PickerVariant.Static"
+                            DisplayMonths="1" ShowToolbar="false" Elevation="0"
+                            MinDate="@Earliest?.ToDateTime(TimeOnly.MinValue)"
+                            MaxDate="@AuditPeriods.Today(Time).ToDateTime(TimeOnly.MinValue)" />
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel">Cancel</MudButton>
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled" OnClick="@Apply"
+                   Disabled="@(_range is not { Start: not null, End: not null })">
+            Apply
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>The range already applied, so reopening the sheet starts from it.</summary>
+    [Parameter] public DateRange? Current { get; set; }
+
+    /// <summary>
+    /// The first day the trail still holds, where retention removes older entries. The calendar stops there.
+    /// </summary>
+    [Parameter] public DateOnly? Earliest { get; set; }
+
+    private DateRange? _range;
+
+    protected override void OnInitialized() => _range = Current;
+
+    private void Cancel() => Dialog.Cancel();
+
+    private void Apply() => Dialog.Close(DialogResult.Ok(_range));
+}

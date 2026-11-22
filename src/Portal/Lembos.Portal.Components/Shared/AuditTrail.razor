@@ -1,0 +1,358 @@
+@inherits LembosComponentBase
+@inject IOrchestratorClient Orchestrator
+@inject BrowserTimeProvider Time
+
+@*
+    What has happened to this entity, most recent first: the whole trail, filtered and paged, on the tab.
+
+    On the tab rather than previewed there and finished in a dialog: a reader after last month's change should not
+    need a dialog over the tab to reach a table the tab has room for. The tab is one box that scrolls; the trail
+    is a list; so the list, its filters and its pages live in the box, like every other list tab.
+
+    The filters are the ones the query actually supports; a control that narrows nothing is worse than no control,
+    because the reader believes the result has been narrowed. They live in the URL, under the same names as the
+    audit log's, so "who touched this last week" is a link like any filtered list.
+
+    Behind a permission, because a trail is more sensitive than the entity it describes: it names who did what
+    and when, which is the first thing worth enumerating during an incident and the first thing worth withholding
+    from someone who only needed to read the catalogue.
+
+    Each row reads as the event's own sentence, which the server wrote when the entry was; the raw facts behind it
+    are one click further, for the reader who wants them. What the platform keeps is said above the list, in the
+    server's words, and the When filter reaches back no further than that.
+*@
+
+@if (!_allowed)
+{
+    @* The whole panel, not just its rows: filters over a trail the reader may not read are controls that narrow
+       nothing, and the trail is not fetched only to be withheld. *@
+    <ListPanel Title="Audit trail" Padded="true">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            You do not have permission to read the audit trail.
+        </MudText>
+    </ListPanel>
+}
+else
+{
+    <ListPanel Title="Audit trail" Count="@(_busy || _error is not null ? null : _page?.TotalCount)">
+        <Actions>
+            @if (IsFiltered)
+            {
+                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="@ClearFilters">
+                    Clear filters
+                </MudButton>
+            }
+        </Actions>
+        <Toolbar>
+            @*
+                No free-text box for the event name.
+
+                The server matches it exactly — <c>entry.EventName == query.EventName</c> — so a text field invites
+                "created" and answers "nothing matches" for a trail that contains api-created. That is the worst kind
+                of filter: it does not fail, it lies. Clicking an event in the table filters by exactly that name
+                instead, which cannot be mistyped and needs no list of valid values.
+            *@
+            <FilterMenu Label="Actor" Value="@_actorType" ValueChanged="@OnActorTypeChanged" Options="@ActorOptions" />
+            <FilterMenu Label="When" Value="@AuditPeriods.ValueOf(_from, _to, Today)" ValueChanged="@OnPeriodChanged"
+                        Options="@AuditPeriods.Options(_from, _to, Today, Earliest)"
+                        AnyText="Any time" />
+
+            @if (_eventName is { Length: > 0 } filtered)
+            {
+                @* The event filter has no menu of its own — it is set by clicking an event below — so it needs
+                   somewhere to be visible and somewhere to be undone. A filter you cannot see is one you forget is on. *@
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small"
+                         OnClose="@(() => Refilter(EventParam, null))">
+                    Event: @filtered
+                </MudChip>
+            }
+        </Toolbar>
+        <ChildContent>
+            <AuditNotes Retention="@_retention?.Notice" Undescribed="@((_page?.Items ?? []).Any(entry => entry.Description is null))" />
+            <RequestState Busy="@_busy" Error="@_error" OnRetry="@Load"
+                          IsEmpty="@(!_busy && _error is null && _page is { TotalCount: 0 })"
+                          EmptyTitle="@(IsFiltered ? "Nothing matches" : "Nothing recorded yet")"
+                          EmptyIcon="@LembosIcons.Ui.History"
+                          EmptyDescription="@(IsFiltered
+                                                ? "No entry matches these filters. Clear them to see the whole trail."
+                                                : "Nothing has happened to this since it was created.")">
+                <EmptyActions>
+                    @if (IsFiltered)
+                    {
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                            Clear filters
+                        </MudButton>
+                    }
+                </EmptyActions>
+                <ChildContent>
+                    <MudTable Items="@(_page?.Items ?? [])" Hover="true" Dense="true" Elevation="0"
+                              Breakpoint="Breakpoint.Sm">
+                        <HeaderContent>
+                            <MudTh>What happened</MudTh>
+                            <MudTh>Actor</MudTh>
+                            <MudTh>When</MudTh>
+                            <MudTh />
+                        </HeaderContent>
+                        <RowTemplate Context="entry">
+                            <MudTd DataLabel="What happened">
+                                @* The chip narrows to exactly this event: it changes what this list shows, and does
+                                   not go anywhere. *@
+                                <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description"
+                                                OnEventClick="@(() => Refilter(EventParam, entry.EventName))" />
+                            </MudTd>
+                            <MudTd DataLabel="Actor" Style="white-space:nowrap">
+                                <ActorChip Actor="@entry.Actor" />
+                            </MudTd>
+                            <MudTd DataLabel="When" Style="white-space:nowrap"><Timestamp Value="@entry.Timestamp" /></MudTd>
+                            <MudTd Style="text-align:right">
+                                @if (entry.Payload is { Length: > 0 })
+                                {
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                               OnClick="@(() => Toggle(entry.Id))">
+                                        @(_expanded.Contains(entry.Id) ? "Hide" : "Details")
+                                    </MudButton>
+                                }
+                            </MudTd>
+                        </RowTemplate>
+                        <ChildRowContent Context="entry">
+                            @if (_expanded.Contains(entry.Id))
+                            {
+                                <MudTr>
+                                    <td colspan="4" class="pa-3">
+                                        <AuditPayload Payload="@entry.Payload" PayloadType="@entry.PayloadType"
+                                                      CorrelationId="@entry.CorrelationId" />
+                                    </td>
+                                </MudTr>
+                            }
+                        </ChildRowContent>
+                    </MudTable>
+
+                    <Pager Count="@TotalPages" Selected="@_pageNumber" SelectedChanged="@OnPageChanged" />
+                </ChildContent>
+            </RequestState>
+        </ChildContent>
+    </ListPanel>
+}
+
+@code {
+    private const int PageSize = 25;
+
+    // The audit log's names for the same filters, so a link moves between the two views without translation.
+    private const string EventParam = "event";
+    private const string ActorParam = "actor";
+    private const string PageParam = "page";
+
+    private const string RangeDialog = "date-range";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    /// <summary>
+    /// Whether the reader may read the trail. It controls the filters and the fetch as well as the rows. Hiding them
+    /// is not enforcement: the Orchestrator refuses the query anyway (ADR006).
+    /// </summary>
+    private bool _allowed;
+
+    private IListAuditLog_AuditLog? _page;
+    private bool _busy = true;
+    private string? _error;
+
+    private string? _eventName;
+    private string? _actorType;
+    private DateOnly? _from;
+    private DateOnly? _to;
+    private int _pageNumber = 1;
+
+    private Guid _loadedFor;
+
+    /// <summary>
+    /// What the trail keeps, as the server reports it. Null until it is read, and where nothing is removed.
+    /// </summary>
+    private IGetAuditRetention_AuditRetention? _retention;
+
+    /// <summary>The entries whose raw facts are open. Several at once, so two can be compared.</summary>
+    private readonly HashSet<Guid> _expanded = [];
+
+    private DateOnly Today => AuditPeriods.Today(Time);
+
+    private DateOnly? Earliest => AuditPeriods.Earliest(_retention?.Since, Time);
+
+    private void Toggle(Guid id)
+    {
+        if (!_expanded.Remove(id))
+            _expanded.Add(id);
+    }
+
+    private int TotalPages => _page is null ? 0 : (_page.TotalCount + PageSize - 1) / PageSize;
+
+    private bool IsFiltered =>
+        _eventName is { Length: > 0 } || _actorType is { Length: > 0 } || _from is not null || _to is not null;
+
+    /// <summary>The wire values, spelled as the schema's enum, in the reader's words.</summary>
+    private static readonly IReadOnlyList<(string, string)> ActorOptions =
+        [("USER", "People"), ("SERVICE_ACCOUNT", "Service accounts")];
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [RangeDialog] = new(PermissionNames.GovernanceAuditLogRead, PickRange) };
+
+    /// <summary>A range that a link names opens only for a reader who is shown the trail.</summary>
+    protected override bool DialogsReady => _allowed;
+
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        _eventName = query.Get(EventParam) is { Length: > 0 } name ? name : null;
+        _actorType = query.Get(ActorParam) is { Length: > 0 } actor ? actor : null;
+        _from = AuditPeriods.Parse(query.Get(AuditPeriods.FromParam));
+        _to = AuditPeriods.Parse(query.Get(AuditPeriods.ToParam));
+        _pageNumber = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+    }
+
+    /// <summary>
+    /// What the trail on screen was asked for, so a navigation that changed none of it fetches nothing.
+    /// </summary>
+    private string? _loadedQuery;
+
+    private string Query => $"{EntityId}|{SubjectType}|{_eventName}|{_actorType}|{_from}|{_to}|{_pageNumber}";
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        if (_allowed && _loadedFor == EntityId && _loadedQuery != Query)
+            await Load();
+    }
+
+    /// <summary>
+    /// Reloads when the entity changes.
+    /// </summary>
+    /// <remarks>
+    /// It does not reload on initialise. Navigating between two components of the same type reuses this component,
+    /// and a fetch made only on initialise would leave the first entity's history under the second entity's name. An
+    /// audit trail must never do that. It does not reload on every parameter set either, because that would fetch the
+    /// trail again whenever the page around it re-rendered.
+    /// </remarks>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedFor == EntityId)
+            return;
+
+        _loadedFor = EntityId;
+        _allowed = AuthState is not null
+                   && (await AuthState).User.HasPermission(PermissionNames.GovernanceAuditLogRead);
+
+        if (!_allowed)
+            return;
+
+        _page = null;
+        await Task.WhenAll(Load(), LoadRetention());
+        await OpenDialogFromUrlAsync();
+    }
+
+    private Task OnActorTypeChanged(string? value) => Refilter(ActorParam, value);
+
+    private Task OnPeriodChanged(string? value)
+    {
+        if (value == AuditPeriods.Custom)
+        {
+            OpenDialogByKey(RangeDialog);
+            return Task.CompletedTask;
+        }
+
+        var (from, to) = AuditPeriods.SpanOf(value, Today);
+        SetWhen(from, to);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Nothing changes until a range is applied: cancelling the sheet leaves the filter as it was.</summary>
+    private async Task PickRange()
+    {
+        var current = new DateRange(_from?.ToDateTime(TimeOnly.MinValue), _to?.ToDateTime(TimeOnly.MinValue));
+        var dialog = await Dialogs.ShowAsync<DateRangeDialog>(
+            "Custom range",
+            new DialogParameters<DateRangeDialog> { { d => d.Current, current }, { d => d.Earliest, Earliest } },
+            new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false, Data: DateRange { Start: { } start, End: { } end } })
+            SetWhen(DateOnly.FromDateTime(start), DateOnly.FromDateTime(end));
+    }
+
+    /// <summary>Both bounds in one navigation, so the trail is fetched once rather than once per date.</summary>
+    private void SetWhen(DateOnly? from, DateOnly? to) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [AuditPeriods.FromParam] = AuditPeriods.Format(from),
+            [AuditPeriods.ToParam] = AuditPeriods.Format(to),
+            [PageParam] = null
+        });
+
+    /// <remarks>
+    /// It goes back to the first page. If the page number stayed across a narrower filter, the page would show no
+    /// results, although results exist.
+    /// </remarks>
+    private Task Refilter(string key, string? value)
+    {
+        SetQueryParams(new Dictionary<string, string?> { [key] = value, [PageParam] = null });
+        return Task.CompletedTask;
+    }
+
+    private void ClearFilters() =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [EventParam] = null,
+            [ActorParam] = null,
+            [AuditPeriods.FromParam] = null,
+            [AuditPeriods.ToParam] = null,
+            [PageParam] = null
+        });
+
+    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    private async Task Load()
+    {
+        _busy = _page is null;
+        _error = null;
+        _loadedQuery = Query;
+        StateHasChanged();
+
+        var (from, to) = AuditPeriods.Window(_from, _to, Time.LocalTimeZone);
+
+        var bySubject = SubjectType is { Length: > 0 };
+
+        var result = await Orchestrator.ListAuditLog.ExecuteAsync(
+            entityId: bySubject ? null : EntityId,
+            entityType: null,
+            eventName: _eventName,
+            actorId: null,
+            actorType: ParseActorType(_actorType),
+            from: from,
+            to: to,
+            subjectType: bySubject ? SubjectType : null,
+            subjectId: bySubject ? EntityId : null,
+            skip: (_pageNumber - 1) * PageSize,
+            take: PageSize);
+
+        if (result.IsErrorResult())
+            _error = result.Errors[0].Message;
+        else
+            _page = result.Data?.AuditLog;
+
+        _busy = false;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Read once per entity, beside the first page, because it changes only when the platform is reconfigured.
+    /// </summary>
+    private async Task LoadRetention()
+    {
+        var result = await Orchestrator.GetAuditRetention.ExecuteAsync();
+
+        // Not an error worth the panel: without it the trail still reads, and only the notice is missing.
+        _retention = result.IsErrorResult() ? null : result.Data?.AuditRetention;
+    }
+
+    private static ActorType? ParseActorType(string? value) =>
+        value switch
+        {
+            "USER" => ActorType.User,
+            "SERVICE_ACCOUNT" => ActorType.ServiceAccount,
+            _ => null
+        };
+}

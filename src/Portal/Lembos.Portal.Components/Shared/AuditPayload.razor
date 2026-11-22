@@ -1,0 +1,44 @@
+@*
+    The raw facts behind an audit entry: the event's own fields as it recorded them, and the correlation that ties it
+    to the other entries the same act wrote. Opened from a row, for the reader the sentence did not answer.
+*@
+
+<CodeViewer Content="@Pretty(Payload)" Label="@(ShortType(PayloadType) ?? "Payload")"
+            ContentType="application/json" MaxHeight="20rem" />
+@if (CorrelationId is { Length: > 0 } correlation)
+{
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-1">
+        Correlation <code>@correlation</code> — entries written by the same act share it.
+    </MudText>
+}
+
+@code {
+    [Parameter] public string? Payload { get; set; }
+
+    [Parameter] public string? PayloadType { get; set; }
+
+    [Parameter] public string? CorrelationId { get; set; }
+
+    private static readonly System.Text.Json.JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
+    /// <summary>Indented, because the stored form is one line, and a long event on one line is hard to read.</summary>
+    private static string? Pretty(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return json;
+
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            return System.Text.Json.JsonSerializer.Serialize(document.RootElement, IndentedJson);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return json;
+        }
+    }
+
+    /// <summary>The event's type name without its namespace, which is the name the domain uses.</summary>
+    private static string? ShortType(string? payloadType) =>
+        payloadType?.Split('.', '+').LastOrDefault();
+}

@@ -1,0 +1,42 @@
+@*
+    Handing an entity to a different group.
+
+    Ownership is accountability rather than a label — the owning group answers for what is declared under
+    this — and it is subject to reach, so the picker offers only groups the reader belongs to.
+*@
+
+<EntityFormDialog ConfirmLabel="Change owner" SuccessMessage="Owner changed." OnSubmit="@Submit"
+                  Description="@($"The owning group is accountable for this {Type.Singular.ToLowerInvariant()} and answers for what is declared under it.")">
+    <ChildContent Context="errors">
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string OwnerField = "OwnerId";
+
+    /// <summary>
+    /// Where a refusal about the change as a whole is shown.
+    /// </summary>
+    /// <remarks>
+    /// A reach problem comes from the chosen group combined with who is asking, not from the value alone. So the domain
+    /// refuses it without naming a field. The refusal is shown on the only field there is.
+    /// </remarks>
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public EntityType Type { get; set; } = null!;
+
+    [Parameter] public GroupOption? CurrentOwner { get; set; }
+
+    [Parameter, EditorRequired] public Func<Guid, Task<MutationOutcome>> ChangeOwner { get; set; } = null!;
+
+    private GroupOption? _owner;
+
+    protected override void OnInitialized() => _owner = CurrentOwner;
+
+    // Guid.Empty when nothing is chosen rather than guarded here: the server declares owner required and
+    // says so on the field, and a second rule in the browser is a second place for the two to disagree.
+    private Task<MutationOutcome> Submit() => ChangeOwner(_owner?.Id ?? Guid.Empty);
+}

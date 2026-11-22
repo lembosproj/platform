@@ -1,0 +1,39 @@
+@*
+    What a reader of an audit list should know about the list itself, said once above it rather than on every row:
+    how long the platform keeps an entry, in the server's words, and that some entries predate the sentence each now
+    carries.
+
+    The retention sentence is the server's because the age is the server's: a page that worded it would be a second
+    place to keep in step with the setting.
+*@
+
+@if (Retention is { Length: > 0 } || Undescribed)
+{
+    <div class="@($"d-flex flex-column {Class}")" style="gap:.125rem">
+        @if (Retention is { Length: > 0 } notice)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@notice.</MudText>
+        }
+        @if (Undescribed)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Entries recorded before descriptions were kept show only their event's name; open one to see what it
+                recorded.
+            </MudText>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// The server's sentence that says which entries are kept, such as "Entries older than 365 days are removed".
+    /// Null means that all entries are kept.
+    /// </summary>
+    [Parameter] public string? Retention { get; set; }
+
+    /// <summary>Whether the entries on screen include one written before descriptions were kept.</summary>
+    [Parameter] public bool Undescribed { get; set; }
+
+    /// <summary>Spacing that lines the notes up with the cells of the table under them: a dense cell's inset.</summary>
+    [Parameter] public string Class { get; set; } = "px-4 pt-3 pb-1";
+}

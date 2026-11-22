@@ -1,0 +1,16 @@
+query GetRoleForSync($id: UUID!) {
+  role(id: $id) {
+    id
+    name
+    status
+    permissions
+    awaitsIdentitySync
+    audit {
+      concurrencyToken
+    }
+  }
+}
+
+mutation ConfirmRoleAccessSynced($id: UUID!, $concurrencyToken: Long!) {
+  confirmRoleAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken })
+}

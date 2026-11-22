@@ -1,0 +1,5 @@
+.generation-unresolved {
+    list-style: disc;
+    margin: .25rem 0 0 1rem;
+    font-size: var(--mud-typography-caption-size);
+}

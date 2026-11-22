@@ -1,0 +1,253 @@
+using Bunit;
+using Lembos.Core.Authorization;
+using Lembos.Portal.Components.Shared;
+
+namespace Lembos.Portal.Components.Tests.Rendering;
+
+/// <summary>
+/// The part of every list page that must not vary: its request states, and that search, facets and paging
+/// live in the URL and drive the fetch.
+/// </summary>
+/// <remarks>
+/// Through <see cref="ProbeListPage"/>, which adds nothing of its own — so a failure here is the base class's,
+/// and every one of the Portal's list pages has it.
+/// </remarks>
+[TestClass]
+public class EntityListPageBaseTests : PortalTestContext
+{
+    private readonly Probe<PagedItems<string>> _probe = new()
+    {
+        Answer = _ => (null, new PagedItems<string>(2, ["admin", "viewer"]))
+    };
+
+    public EntityListPageBaseTests() => Holding(PermissionNames.OrganizationRolesManage);
+
+    private IRenderedComponent<ProbeListPage> Open(string query = "")
+    {
+        Navigation.NavigateTo($"organization/roles{query}");
+        return Render<ProbeListPage>(parameters => parameters.Add(page => page.Probe, _probe));
+    }
+
+    private static void Rows(IRenderedComponent<ProbeListPage> cut, int count) =>
+        cut.WaitForAssertion(() => Assert.HasCount(count, cut.FindAll("li.row")));
+
+    [TestMethod]
+    public void WhileTheRequestIsInFlight_OnlyTheSpinnerShows_ThenTheRows()
+    {
+        _probe.Hold = new TaskCompletionSource();
+
+        var cut = Open();
+
+        cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindAll("[role=status]")));
+        Assert.IsEmpty(cut.FindAll("li.row"));
+        Assert.DoesNotContain("No roles", cut.Markup);
+
+        _probe.Hold.SetResult();
+
+        Rows(cut, 2);
+        Assert.IsEmpty(cut.FindAll("[role=status]"));
+    }
+
+    // Why: the most damaging screen is an empty list that was a failed fetch. The failure has to be visible as
+    // a failure, and the way back has to be on the screen rather than a reload.
+    [TestMethod]
+    public void AFailedRequest_ShowsTheError_AndRetryFetchesAgain()
+    {
+        _probe.Answer = _ => ("The Orchestrator is unavailable.", null);
+
+        var cut = Open();
+
+        cut.WaitForAssertion(() => Assert.Contains("The Orchestrator is unavailable.", cut.Markup));
+        Assert.DoesNotContain("No roles", cut.Markup);
+
+        _probe.Answer = _ => (null, new PagedItems<string>(1, ["admin"]));
+        cut.Find("button").Click();
+
+        Rows(cut, 1);
+        Assert.HasCount(2, _probe.Requests);
+    }
+
+    [TestMethod]
+    public void NothingDeclared_SaysSo()
+    {
+        _probe.Answer = _ => (null, PagedItems<string>.Empty);
+
+        var cut = Open();
+
+        cut.WaitForAssertion(() => Assert.Contains("No roles yet", cut.Markup));
+    }
+
+    // Why: "none yet" under a filter tells somebody the catalogue is empty when it is only narrowed — and the
+    // next thing they do is create a duplicate of something that exists.
+    [TestMethod]
+    public void NothingMatchingAFilter_SaysThatInstead()
+    {
+        _probe.Answer = _ => (null, PagedItems<string>.Empty);
+
+        var cut = Open("?status=Archived");
+
+        cut.WaitForAssertion(() => Assert.Contains("No roles match", cut.Markup));
+        Assert.DoesNotContain("No roles yet", cut.Markup);
+    }
+
+    // Why: so a filtered page is an address. A link someone sends has to open on what they were looking at.
+    [TestMethod]
+    public void TheFirstRequest_IsWhatTheUrlSays()
+    {
+        var cut = Open("?q=adm&status=Active&page=2");
+
+        Rows(cut, 2);
+        Assert.AreEqual(new FetchRequest(Guid.Empty, "adm", 2, "Active"), _probe.Requests.Single());
+    }
+
+    // Why: ADR017 — keeping page three across a narrower filter shows an empty page of results that exist.
+    [TestMethod]
+    public void ChangingAFilter_ReturnsToTheFirstPage()
+    {
+        var cut = Open("?page=3");
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.Filter("Active"));
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.AreEqual(new FetchRequest(Guid.Empty, null, 1, "Active"), _probe.Requests[^1]);
+        Assert.AreEqual("status=Active", Query);
+    }
+
+    [TestMethod]
+    public void ChangingTheSearch_ReturnsToTheFirstPage()
+    {
+        var cut = Open("?page=3");
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.Searching("view"));
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.AreEqual(new FetchRequest(Guid.Empty, "view", 1, null), _probe.Requests[^1]);
+        Assert.AreEqual("q=view", Query);
+    }
+
+    [TestMethod]
+    public void Paging_IsCarriedInTheUrl_AndPageOneIsTheBareAddress()
+    {
+        var cut = Open();
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.GoToPage(2));
+        cut.WaitForAssertion(() => Assert.AreEqual(2, _probe.Requests[^1].Page));
+        Assert.AreEqual("page=2", Query);
+
+        cut.InvokeAsync(() => cut.Instance.GoToPage(1));
+        cut.WaitForAssertion(() => Assert.AreEqual(1, _probe.Requests[^1].Page));
+        Assert.AreEqual(string.Empty, Query);
+    }
+
+    // Why: the page number arrives from the address bar, and page zero computes a negative skip the server
+    // refuses. A hand-edited URL should land on page one rather than on an error.
+    [TestMethod]
+    public void AnImpossiblePageNumber_IsReadAsTheFirstPage()
+    {
+        var cut = Open("?page=0");
+
+        Rows(cut, 2);
+        Assert.AreEqual(1, _probe.Requests.Single().Page);
+    }
+
+    [TestMethod]
+    public void ClearingFilters_ClearsSearchFacetsAndPage_InOneRequest()
+    {
+        var cut = Open("?q=adm&status=Active&page=2");
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.ClearAll());
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.AreEqual(new FetchRequest(Guid.Empty, null, 1, null), _probe.Requests[^1]);
+        Assert.AreEqual(string.Empty, Query);
+    }
+
+    // Why: a navigation that changes nothing still costs a request, and on a page that re-raises its
+    // selection on a timer it was one a second.
+    [TestMethod]
+    public void SettingWhatIsAlreadySet_FetchesNothing()
+    {
+        var cut = Open("?status=Active");
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.Filter("Active"));
+
+        Assert.HasCount(1, _probe.Requests);
+    }
+
+    // Why: "New role" is an address like any other dialog — a link can open it, and the back button closes it.
+    [TestMethod]
+    public void TheCreateDialog_IsAnAddress()
+    {
+        var cut = Open($"?status=Active&dialog={ProbeListPage.CreateDialog}");
+
+        Rows(cut, 2);
+        cut.WaitForAssertion(() => Assert.AreEqual("status=Active", Query));
+        Assert.AreSequenceEqual([ProbeListPage.CreateDialog], _probe.DialogsOpened);
+    }
+
+    [TestMethod]
+    public void OpeningTheCreateDialog_GoesThroughTheUrl_AndFetchesNothing()
+    {
+        var cut = Open();
+        Rows(cut, 2);
+
+        cut.InvokeAsync(() => cut.Instance.Open(ProbeListPage.CreateDialog));
+
+        cut.WaitForAssertion(() => Assert.HasCount(1, _probe.DialogsOpened));
+        Assert.HasCount(1, _probe.Requests);
+    }
+
+    // Why: the dialog's outcome and its closing are one navigation. As two, the close is built from an address
+    // the browser has not updated yet, and writes the old one back — a range applied and then lost.
+    [TestMethod]
+    public void WhatADialogSets_StaysInTheUrl_AsTheDialogLeavesIt()
+    {
+        var cut = Open($"?dialog={ProbeListPage.PickDialog}");
+
+        cut.WaitForAssertion(() => Assert.AreEqual("status=Archived", Query));
+        Assert.AreSequenceEqual([ProbeListPage.PickDialog], _probe.DialogsOpened);
+    }
+
+    // Why: "New role" is offered only to someone who may create one; the link must not offer it to anyone else.
+    [TestMethod]
+    public void TheCreateDialog_OpensNothing_ForAReaderWithoutItsPermission()
+    {
+        Holding(PermissionNames.OrganizationRolesRead);
+
+        var cut = Open($"?dialog={ProbeListPage.CreateDialog}");
+
+        Rows(cut, 2);
+        cut.WaitForAssertion(() => Assert.AreEqual(string.Empty, Query));
+        Assert.IsEmpty(_probe.DialogsOpened);
+    }
+
+    // ── Keeping up ──
+
+    // Why: a list cannot learn from the rows it shows that a row arrived; the type is what tells it. Followed
+    // only for a reader who may read the type, decided from the circuit's own claims before anything is
+    // delivered — a reader without the read has no such list to keep up anyway.
+    [TestMethod]
+    public void TheList_FollowsItsType_ForAReaderWhoMayReadIt()
+    {
+        Holding(PermissionNames.OrganizationRolesRead);
+
+        var cut = Open();
+        Rows(cut, 2);
+
+        cut.WaitForAssertion(() => Assert.Contains(ActivityKey.Type("role"), ActivityHub.Followed));
+    }
+
+    [TestMethod]
+    public void TheList_FollowsNoType_ForAReaderWhoMayNot()
+    {
+        var cut = Open();
+        Rows(cut, 2);
+
+        Assert.DoesNotContain(ActivityKey.Type("role"), ActivityHub.Followed);
+    }
+}

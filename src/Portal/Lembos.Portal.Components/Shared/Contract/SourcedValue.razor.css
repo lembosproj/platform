@@ -1,0 +1,17 @@
+.sourced {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .125rem;
+    min-width: 0;
+}
+
+/* Where it comes from: quieter than the value, cut rather than wrapped, the whole of it on hover. */
+.sourced-from {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+

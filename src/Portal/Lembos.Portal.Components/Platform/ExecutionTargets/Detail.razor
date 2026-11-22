@@ -1,0 +1,651 @@
+@page "/platform/execution-targets/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetExecutionTarget_ExecutionTarget>
+@using Lembos.Portal.Components.Platform.Environments
+
+@using Lembos.Portal.Components.Platform.Credentials
+@using Forms = Lembos.Portal.Components.Platform.ExecutionTargets.Dialogs
+
+@*
+    One place work can run.
+
+    Two things this page has to get right, and neither is visible on a catalogue page. First, status and
+    "accepting work" are not the same sentence. A draining target is up, is running everything already placed
+    on it, and will take nothing new — so a page that showed only the status word would describe capacity that
+    reads as available and is not. Second, capabilities are the routing key. They are not tags: a requirement
+    asking for one is satisfied by whichever targets declare it, so an empty set means this target is
+    registered and effectively unroutable.
+
+    Registered and generated targets share the page and not the acts. A registered one is somebody's account
+    and is managed here; a generated one is a level of an environment blueprint made reachable, follows what
+    that level builds, and goes when the level is torn down — so it offers no menu, and says where to go
+    instead.
+*@
+
+<PageTitle>@(EntityName ?? "Execution target") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such execution target"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been removed with the foundation that generated it, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to execution targets
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } target)
+        {
+            <PageHeader Title="@target.QualifiedName" Description="@target.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@ExecutionTargetTypes.Label(target.Type)</MudChip>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                        <BrandIcon Brand="@ProviderBrands.Of(target.Provider)" Fallback="@LembosIcons.ExecutionTarget"
+                                   Label="@ProviderBrands.NameOf(target.Provider)" />
+                    </MudChip>
+                    @if (target.EmulatorUrl is { } emulator)
+                    {
+                        <MudTooltip Text="@($"Reached through the emulator at {emulator} rather than the provider itself.")">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info">emulated</MudChip>
+                        </MudTooltip>
+                    }
+                    <StatusChip Value="@target.Status" Outlined="true" />
+                    @if (!target.Origin.IsGenerated())
+                    {
+                        <EntityActionMenu Items="@ActionsFor(target)" />
+                    }
+                </Actions>
+            </PageHeader>
+
+            @* Only the two states that change what the page means. Active says nothing. *@
+            @if (IsDraining(target))
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Draining: everything already placed here keeps running, and nothing new will be placed. A rule
+                    that resolves only to draining targets finds no capacity.
+                </MudAlert>
+            }
+            else if (IsDecommissioned(target))
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    Decommissioned: out of service. Nothing runs here, and it cannot be reactivated.
+                </MudAlert>
+            }
+
+            <StatusBand>
+                <StatFigure Label="Accepting work" Value="@(target.IsAcceptingWork ? "Yes" : "No")"
+                            Detail="@(target.IsAcceptingWork ? null : StatusPresentation.Label(target.Status).ToLowerInvariant())"
+                            Hint="Whether new work may be placed here. A draining target still runs what it has."
+                            Tone="@(target.IsAcceptingWork ? Color.Default : Color.Warning)" />
+
+                <StatFigure Label="Reachable" Value="@(Checking(target) ? "Checking…" : target.VerificationStatus.ToString())"
+                            Detail="@VerifiedNote(target)"
+                            Hint="Whether the platform's credential authenticated, the last time anything checked."
+                            Tone="@VerificationTone(target.VerificationStatus)" />
+
+                <StatFigure Label="Capabilities" Value="@target.Capabilities.Count.ToString()"
+                            Detail="@(target.Capabilities.Count == 0 ? "unroutable" : null)"
+                            Hint="What this target advertises. A requirement naming one can be satisfied here."
+                            Tone="@(target.Capabilities.Count == 0 ? Color.Warning : Color.Default)" />
+
+                @if (target.Origin.Generated() is { } generated)
+                {
+                    <StatFigure Label="Generated in" Value="@EnvironmentName(generated.EnvironmentId)"
+                                Detail="@(generated.SlotName is { } slot ? $"slot {slot}" : "every slot")"
+                                Hint="The environment whose blueprint built this. It goes when that level is torn down."
+                                Href="@EnvironmentHref(generated.EnvironmentId, generated.SlotName)" />
+                }
+                else
+                {
+                    <StatFigure Label="Generated here" Value="@Counts.Short(_generatedTotal)"
+                                Detail="@(_generatedTotal == 0 ? null : GeneratedNote)"
+                                Hint="Clusters and namespaces environment blueprints built through this account." />
+                }
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@target.Owner?.Id" Name="@target.Owner?.Name" />
+                                    @if (target.Origin.Generated() is { } origin)
+                                    {
+                                        <RelatedLink Label="Generated in" Type="@EntityTypes.Environments"
+                                                     Name="@EnvironmentName(origin.EnvironmentId)"
+                                                     Detail="@(origin.SlotName ?? "every slot")"
+                                                     Href="@EnvironmentHref(origin.EnvironmentId, origin.SlotName)" />
+                                        <RelatedLink Label="Parent account" Type="@Type" Id="@origin.ParentId"
+                                                     Name="the account it is reached through" />
+                                    }
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@target.Name" />
+                                    <Property Name="Namespace" Value="@target.Namespace" />
+                                    <Property Name="Type" Value="@ExecutionTargetTypes.Label(target.Type)" />
+                                    <Property Name="Provider">
+                                        <MudText Typo="Typo.body2">
+                                            <BrandIcon Brand="@ProviderBrands.Of(target.Provider)" Fallback="@LembosIcons.ExecutionTarget"
+                                                       Label="@ProviderBrands.NameOf(target.Provider)" />
+                                        </MudText>
+                                    </Property>
+                                    <Property Name="Status">
+                                        <StatusChip Value="@target.Status" />
+                                    </Property>
+
+                                    <Property Name="Origin">
+                                        @if (target.Origin.IsGenerated())
+                                        {
+                                            @* Where and through what are the tiles above; this says what that
+                                               means for whoever wants to change it. *@
+                                            <MudText Typo="Typo.body2">Generated</MudText>
+                                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                Follows what that level builds — change the blueprint, not this.
+                                            </MudText>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2">Registered</MudText>
+                                        }
+                                    </Property>
+
+                                    <AuditProperties CreatedAt="@target.Audit?.CreatedAt"
+                                                     CreatedBy="@target.Audit?.CreatedBy"
+                                                     ModifiedAt="@target.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@target.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="Where it is" Icon="@LembosIcons.ExecutionTarget" IconColor="Color.Info">
+                                <PropertyList>
+                                    <TargetConnectionProperties Target="@target" />
+                                    @* Only an account has a bucket: a level keeping its state in S3 keeps it here. *@
+                                    @if (target is IStateBucketFields account)
+                                    {
+                                        <Property Name="State bucket">
+                                            @if (account.StateBucket is { } bucket)
+                                            {
+                                                <MudText Typo="Typo.body2">@bucket.BucketName</MudText>
+                                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@bucket.Region</MudText>
+                                            }
+                                            else
+                                            {
+                                                @* Not missing data: the platform makes one on the first run that keeps its
+                                                   state here, so "none yet" and "misconfigured" are different states. *@
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Made on first use</MudText>
+                                            }
+                                        </Property>
+                                    }
+                                    @* A subscription's twin: a level keeping its state in Azure keeps it in this storage. *@
+                                    @if (target is IStateStorageFields subscription)
+                                    {
+                                        <Property Name="State storage">
+                                            @if (subscription.StateStorage is { } storage)
+                                            {
+                                                <MudText Typo="Typo.body2">
+                                                    @(storage.StorageAccount is { } account ? account + (storage.Container is { } container ? $"/{container}" : null) : "Made on first use")
+                                                </MudText>
+                                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                    @(storage.ResourceGroup is { } group ? $"{group}, " : null)@storage.Location
+                                                </MudText>
+                                            }
+                                            else
+                                            {
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">No location: no state in Azure here</MudText>
+                                            }
+                                        </Property>
+                                    }
+                                    @* A project's twin: a level keeping its state in Cloud Storage keeps it in this bucket. *@
+                                    @if (target is IGcsStateBucketFields project)
+                                    {
+                                        <Property Name="State bucket">
+                                            @if (project.GcsStateBucket is { } gcs)
+                                            {
+                                                <MudText Typo="Typo.body2">@(gcs.BucketName ?? "Made on first use")</MudText>
+                                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@gcs.Location</MudText>
+                                            }
+                                            else
+                                            {
+                                                <MudText Typo="Typo.body2" Class="mud-text-secondary">No location: no state in Cloud Storage here</MudText>
+                                            }
+                                        </Property>
+                                    }
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12" md="6" Class="d-flex">
+                            <DetailCard Title="How the platform gets in" Icon="@LembosIcons.Ui.Lock" IconColor="Color.Warning">
+                                @*
+                                    The method and the credential it names are everything a reader can be told:
+                                    the material is on no type the Portal reads, and the only path that yields
+                                    anything usable is a session issued to a run.
+                                *@
+                                <PropertyList>
+                                    @* The method, and right beside it whether it gets in: checked from the fleet
+                                       that would reach it — Terraform's for an account, Helm's for a cluster —
+                                       whenever its connection or credential changes, and again on request. The
+                                       answer here, the reading behind a click, as a blueprint's source reads. *@
+                                    <Property Name="Credential">
+                                        <div class="d-flex align-center flex-wrap" style="gap:.5rem">
+                                            <MudText Typo="Typo.body2">@target.Method</MudText>
+                                            <CheckChip Title="Can it be reached"
+                                                       Status="@StatusPresentation.Label(target.VerificationStatus)"
+                                                       Outcome="@VerificationOutcome(target.VerificationStatus)"
+                                                       CheckedAt="@target.VerifiedAt"
+                                                       Message="@target.VerificationMessage"
+                                                       Pending="@Checking(target)"
+                                                       Permission="@PermissionNames.InfrastructureExecutionTargetsWrite"
+                                                       Request="@RequestCheck"
+                                                       DisabledReason="@(IsDecommissioned(target) ? "Decommissioned." : null)" />
+                                        </div>
+                                    </Property>
+                                    <Property Name="Named">
+                                        @if ((target.Origin as IOriginCredentialFields)?.Credential is { } credential)
+                                        {
+                                            <MudLink Href="@EntityTypes.Credentials.HrefFor(credential.Id)">@credential.QualifiedName</MudLink>
+                                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                                @CredentialTypes.Of(credential.Type).FullLabel@(CredentialForm.IdentityLine(credential) is { } who ? $" · {who}" : "")
+                                            </MudText>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @(!target.Origin.IsGenerated() ? "None that still exists" : "Exchanged through its parent's")
+                                            </MudText>
+                                        }
+                                    </Property>
+                                    <Property Name="Secret written">
+                                        @if ((target.Origin as IOriginCredentialFields)?.Credential?.Origin.RotatedAt() is { } rotated)
+                                        {
+                                            <Timestamp Value="@rotated" />
+                                        }
+                                        else if ((target.Origin as IOriginCredentialFields)?.Credential is { } held)
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @(CredentialTypes.Of(held.Type).HoldsSecret ? "Held in the platform's configuration" : "None held")
+                                            </MudText>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">—</MudText>
+                                        }
+                                    </Property>
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <DetailCard Title="@($"Capabilities ({target.Capabilities.Count})")" Icon="@LembosIcons.ExecutionTargetRequirement"
+                                        IconColor="Color.Tertiary">
+                                @if (target.Capabilities.Count == 0)
+                                {
+                                    <InlineEmpty Text="Advertises nothing, so only a requirement asking for no capability can place work here." />
+                                }
+                                else
+                                {
+                                    <TagList Tags="@target.Capabilities" />
+                                }
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                @if (!target.Origin.IsGenerated())
+                {
+                    <MudTabPanel Text="@Counts.Labelled("Generated here", _generatedTotal)" ToolTip="@Counts.Whole(_generatedTotal)" Icon="@LembosIcons.ExecutionTarget" IconColor="Color.Info">
+                        <GeneratedTargets ParentId="@target.Id" EnvironmentName="@EnvironmentName" />
+                    </MudTabPanel>
+                }
+
+                @*
+                    Every check of the target, newest first: a row per check, saying what it found, opening its steps and
+                    their logs beside the rows. Check now asks for another.
+                *@
+                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                    <ActivityTab SubjectId="@Id" DefaultLabel="Checks" Revision="@_revision"
+                                 Empty="Never checked. A check asks the target whether its credential gets in.">
+                        <HeadActions>
+                            <PermissionView Permission="@PermissionNames.InfrastructureExecutionTargetsWrite">
+                                <ListHeadButton Label="Check now" Icon="@LembosIcons.Ui.Refresh" Disabled="@(IsDecommissioned(target) || Checking(target))"
+                                                OnClick="@CheckNowAsync" />
+                            </PermissionView>
+                        </HeadActions>
+                    </ActivityTab>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@target.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DescriptionDialog = "description";
+    private const string OwnerDialog = "owner";
+    private const string CapabilitiesDialog = "capabilities";
+    private const string CredentialDialog = "credential";
+    private const string ConnectionDialog = "connection";
+    private const string DrainDialog = "drain";
+    private const string ActivateDialog = "activate";
+    private const string DecommissionDialog = "decommission";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Items> _generatedHere = [];
+    private int _generatedTotal;
+
+    /// <summary>Increased when work on the target is announced, so the Activity tab reads its rows again.</summary>
+    private int _revision;
+    private IReadOnlyDictionary<Guid, string> _environmentNames = new Dictionary<Guid, string>();
+
+    // Only a target that generates others has the tab listing them.
+    protected override IReadOnlyList<string> Tabs =>
+        Entity?.Origin.IsGenerated() != true
+            ? [TabKeys.Overview, TabKeys.Generated, TabKeys.Activity, TabKeys.Audit]
+            : [TabKeys.Overview, TabKeys.Activity, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.ExecutionTargets;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(Rename)),
+            [DescriptionDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(EditDescription)),
+            [OwnerDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(ChangeOwner)),
+            [CapabilitiesDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(EditCapabilities)),
+            [CredentialDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(ChangeCredential)),
+            [ConnectionDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, () => WithRegistered(EditConnection)),
+            [DrainDialog] = new(PermissionNames.InfrastructureExecutionTargetsArchive, () => WithRegistered(Drain)),
+            [ActivateDialog] = new(PermissionNames.InfrastructureExecutionTargetsArchive, () => WithRegistered(Activate)),
+            [DecommissionDialog] = new(PermissionNames.InfrastructureExecutionTargetsArchive, () => WithRegistered(Decommission))
+        };
+
+    /// <summary>What was built through this target, when it is a registered one.</summary>
+    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Items> GeneratedHere => _generatedHere;
+
+    private string GeneratedNote
+    {
+        get
+        {
+            var retiring = GeneratedHere.Count(child => !child.IsAcceptingWork);
+            var environments = GeneratedHere.Select(child => child.Origin.Generated()!.EnvironmentId).Distinct().Count();
+
+            return retiring > 0
+                ? $"{retiring} not accepting work"
+                : environments == 1 ? "in one environment" : $"across {environments} environments";
+        }
+    }
+
+    protected override async Task<(string?, IGetExecutionTarget_ExecutionTarget?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetExecutionTarget.ExecuteAsync(Id, cancellation);
+
+        if (result.IsErrorResult())
+            return (result.Errors[0].Message, null);
+
+        _generatedHere = result.Data?.GeneratedHere?.Items ?? [];
+        _generatedTotal = result.Data?.GeneratedHere?.TotalCount ?? 0;
+
+        return (null, result.Data?.ExecutionTarget);
+    }
+
+    /// <summary>
+    /// Environment names, fetched on their own and allowed to fail. A reader who may see targets but not environments
+    /// still gets the page, with "an environment" where the name would be.
+    /// </summary>
+    protected override async Task OnEntityLoadedAsync()
+    {
+        var needsNames = Entity?.Origin.IsGenerated() == true || _generatedHere.Count > 0;
+
+        if (!needsNames || _environmentNames.Count > 0)
+            return;
+
+        var names = await Orchestrator.ListEnvironmentNames.ExecuteAsync(ComponentCancellationToken);
+
+        if (!names.IsErrorResult())
+        {
+            _environmentNames = (names.Data?.Environments?.Items ?? [])
+                .ToDictionary(environment => environment.Id, environment => environment.QualifiedName);
+        }
+    }
+
+    /// <summary>
+    /// Reads the target again quietly when the server announces work on it, and tells the Activity tab to read its rows
+    /// again.
+    /// </summary>
+    protected override async Task OnActivitySettledAsync()
+    {
+        await base.OnActivitySettledAsync();
+        _revision++;
+    }
+
+    /// <summary>
+    /// Asks for a check from the head of the Activity tab. The check appears there when the server announces it.
+    /// </summary>
+    private async Task CheckNowAsync()
+    {
+        if (await RequestCheck() is { Succeeded: false, Message: { Length: > 0 } message })
+            Snackbar.Add(message, MudBlazor.Severity.Error);
+
+        _revision++;
+    }
+
+    private async Task<MutationOutcome> RequestCheck()
+    {
+        var outcome = MutationOutcome.From(await Orchestrator.RequestExecutionTargetCheck.ExecuteAsync(
+            new RequestExecutionTargetCheckInput { Id = Id }));
+
+        if (outcome.Succeeded)
+            await RefreshQuietlyAsync();
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Whether a check is waiting for an answer. The server keeps the time of the ask only until the answer comes, or
+    /// until the check ends without one.
+    /// </summary>
+    private static bool Checking(IGetExecutionTarget_ExecutionTarget target) => target.CheckRequestedAt is not null;
+
+    private string EnvironmentName(Guid id) =>
+        _environmentNames.TryGetValue(id, out var name) ? name : "an environment";
+
+    private static string EnvironmentHref(Guid environmentId, string? slot) =>
+        slot is null
+            ? EntityTypes.Environments.HrefFor(environmentId)
+            : EnvironmentLinks.Slot(environmentId, slot);
+
+    private static bool IsDraining(IGetExecutionTarget_ExecutionTarget target) =>
+        target.Status == ExecutionTargetStatus.Draining;
+
+    private static bool IsDecommissioned(IGetExecutionTarget_ExecutionTarget target) =>
+        target.Status == ExecutionTargetStatus.Decommissioned;
+
+    /// <remarks>
+    /// "As of" rather than "checked", because a check records the status, and so does any work that reaches the target.
+    /// That work is not listed with the checks.
+    /// </remarks>
+    private static string VerifiedNote(IGetExecutionTarget_ExecutionTarget target) =>
+        Checking(target)
+            ? $"was {target.VerificationStatus}"
+            : target.VerifiedAt is { } at
+                ? $"as of {RelativeTime.Ago(at)}"
+                : "never checked";
+
+    private static CheckOutcome VerificationOutcome(VerificationStatus status) => status switch
+    {
+        VerificationStatus.Reachable => CheckOutcome.Found,
+        VerificationStatus.Unknown => CheckOutcome.Unknown,
+        _ => CheckOutcome.Failed
+    };
+
+    /// <summary>Only a check that failed is worth colour. Unknown is the state every target starts in.</summary>
+    private static Color VerificationTone(VerificationStatus status) => status switch
+    {
+        VerificationStatus.Unauthorized or VerificationStatus.Unreachable or VerificationStatus.Misconfigured => Color.Warning,
+        VerificationStatus.Unknown or VerificationStatus.Reachable => Color.Default
+    };
+
+    // ── Acts ──
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetExecutionTarget_ExecutionTarget target)
+    {
+        var decommissioned = IsDecommissioned(target);
+        var gone = decommissioned ? "A decommissioned target cannot be changed." : null;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(RenameDialog), DisabledReason: gone),
+            new("Edit description", LembosIcons.Ui.Edit, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(DescriptionDialog), DisabledReason: gone),
+            new("Edit capabilities", LembosIcons.Ui.ChangeType, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(CapabilitiesDialog), DisabledReason: gone),
+            new("Edit connection", LembosIcons.ExecutionTarget, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(ConnectionDialog), DisabledReason: gone ?? NotEditedHere(target)),
+            new("Change credential", LembosIcons.Ui.Lock, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(CredentialDialog), DisabledReason: gone),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.InfrastructureExecutionTargetsWrite,
+                Opens(OwnerDialog), DisabledReason: gone)
+        };
+
+        if (IsDraining(target))
+        {
+            actions.Add(new EntityAction("Activate", LembosIcons.Ui.Run,
+                PermissionNames.InfrastructureExecutionTargetsArchive, Opens(ActivateDialog)));
+        }
+        else if (!decommissioned)
+        {
+            actions.Add(new EntityAction("Drain", LembosIcons.Ui.Drain,
+                PermissionNames.InfrastructureExecutionTargetsArchive, Opens(DrainDialog), Destructive: true));
+        }
+
+        if (!decommissioned)
+        {
+            actions.Add(new EntityAction("Decommission", LembosIcons.Ui.Archive,
+                PermissionNames.InfrastructureExecutionTargetsArchive, Opens(DecommissionDialog), Destructive: true));
+        }
+
+        return actions;
+    }
+
+    /// <summary>
+    /// The acts exist for a registered target only. For a generated target, the URL key opens nothing.
+    /// </summary>
+    private Task WithRegistered(Func<IGetExecutionTarget_ExecutionTarget, Task> open) =>
+        Entity is { } target && !target.Origin.IsGenerated() ? open(target) : Task.CompletedTask;
+
+    private Task Rename(IGetExecutionTarget_ExecutionTarget target) =>
+        RenameAsync(target.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenameExecutionTarget.ExecuteAsync(
+                new RenameExecutionTargetInput
+                {
+                    Id = target.Id,
+                    Name = name,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
+                })));
+
+    private Task EditDescription(IGetExecutionTarget_ExecutionTarget target) =>
+        EditDescriptionAsync(target.QualifiedName, target.Description,
+            "What this is, and when work should land here rather than on the target beside it.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateExecutionTargetDescription.ExecuteAsync(
+                new UpdateExecutionTargetDescriptionInput
+                {
+                    Id = target.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
+                })));
+
+    private Task EditCapabilities(IGetExecutionTarget_ExecutionTarget target) =>
+        ShowDialogAsync<Forms.EditTargetCapabilities>($"Capabilities of {target.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.EditTargetCapabilities.Id), target.Id },
+            { nameof(Forms.EditTargetCapabilities.CurrentCapabilities), target.Capabilities }
+        });
+
+    /// <summary>
+    /// Why its connection is not edited here: the Portal does not register its type yet. Null when the Portal does.
+    /// </summary>
+    private static string? NotEditedHere(IGetExecutionTarget_ExecutionTarget target) =>
+        TargetTypes.Of(target.Type.ToString()) is null
+            ? $"{Article.CapitalBefore(ExecutionTargetTypes.Label(target.Type))}'s connection is not edited here yet."
+            : null;
+
+    private Task EditConnection(IGetExecutionTarget_ExecutionTarget target) =>
+        NotEditedHere(target) is not null || IsDecommissioned(target)
+            ? Task.CompletedTask
+            : ShowDialogAsync<Forms.EditTargetConnection>($"Connection of {target.QualifiedName}", new DialogParameters
+            {
+                { nameof(Forms.EditTargetConnection.Id), target.Id },
+                { nameof(Forms.EditTargetConnection.Name), target.QualifiedName }
+            });
+
+    private Task ChangeCredential(IGetExecutionTarget_ExecutionTarget target) =>
+        ShowDialogAsync<Forms.ChangeTargetCredential>($"Credential of {target.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeTargetCredential.Id), target.Id },
+            { nameof(Forms.ChangeTargetCredential.TargetType), target.Type.ToString() },
+            { nameof(Forms.ChangeTargetCredential.OwnerId), target.Owner?.Id ?? Guid.Empty },
+            { nameof(Forms.ChangeTargetCredential.CurrentCredentialId), (target.Origin as IRegisteredOriginFields)?.CredentialId }
+        });
+
+    private Task ChangeOwner(IGetExecutionTarget_ExecutionTarget target) =>
+        ChangeOwnerAsync(target.QualifiedName,
+            target.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangeExecutionTargetOwner.ExecuteAsync(
+                    new ChangeExecutionTargetOwnerInput
+                    {
+                        Id = target.Id,
+                        OwnerId = ownerId,
+                        ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
+                    })));
+
+    private Task Drain(IGetExecutionTarget_ExecutionTarget target) =>
+        ReasonAsync(
+            title: $"Drain {target.QualifiedName}?",
+            message: "Nothing new is placed here. Everything already running here keeps running.",
+            consequence: "A rule that resolves only to draining targets finds no capacity, so placements it would have made are refused until this is activated again.",
+            confirmLabel: "Drain",
+            success: "Target draining.",
+            command: async reason => MutationOutcome.From(await Orchestrator.DrainExecutionTarget
+                .ExecuteAsync(new DrainExecutionTargetInput { Id = target.Id, Reason = reason })));
+
+    private Task Activate(IGetExecutionTarget_ExecutionTarget target) =>
+        ConfirmAsync(
+            title: $"Activate {target.QualifiedName}?",
+            message: "New work may be placed here again.",
+            consequence: null,
+            confirmLabel: "Activate",
+            success: "Target accepting work.",
+            command: async () => MutationOutcome.From(await Orchestrator.ActivateExecutionTarget
+                .ExecuteAsync(new ActivateExecutionTargetInput { Id = target.Id })));
+
+    private Task Decommission(IGetExecutionTarget_ExecutionTarget target) =>
+        ConfirmAsync(
+            title: $"Decommission {target.QualifiedName}?",
+            message: "Takes this target out of service for good.",
+            consequence: "It cannot be reactivated. Anything still placed here is stranded, and every environment bound to it stops being able to build — drain it first and move what runs here.",
+            confirmLabel: "Decommission",
+            success: "Target decommissioned.",
+            command: async () => MutationOutcome.From(await Orchestrator.DecommissionExecutionTarget
+                .ExecuteAsync(new DecommissionExecutionTargetInput { Id = target.Id })));
+
+}

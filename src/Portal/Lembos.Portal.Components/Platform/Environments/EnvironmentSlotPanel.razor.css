@@ -1,0 +1,19 @@
+/*
+    A slot's targets, one line each: what it is and where it points on the left, its status on the right.
+    Indented by level — the registered account, what the environment level generated in it, what a slot
+    level generated under that — so the nesting reads without a tree control.
+*/
+.target-lines {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+/* A torn-down slot's one line: what happened, and the way back, on the right. */
+.slot-torn-down {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}

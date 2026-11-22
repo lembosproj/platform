@@ -1,0 +1,178 @@
+@page "/organization/groups"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListGroups_Groups_Items>
+
+@using Forms = Lembos.Portal.Components.Organization.Groups.Dialogs
+
+@* Organization slice. The parent is a column rather than a detail behind one, and here it carries more
+   than it does in the catalogue: reach inherits downward, so a group's position is part of what it grants.
+   A flat list would show two rows as equivalent when one of them reaches everything the other does. *@
+
+<PageTitle>Groups · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New group
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        <FilterPopover Label="Parent" ValueText="@_parentFilter?.Name"
+                       OnClear="@(() => OnParentFilterChanged(null))">
+            <GroupPicker Label="Parent" MineOnly="false" Value="@_parentFilter"
+                         ValueChanged="@OnParentFilterChanged" HelperText="Groups nested under this one." />
+        </FilterPopover>
+
+        @* Archived groups are hidden by default by the server, so this is how you find one to restore. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="group" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Group">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Parent</MudTh>
+                        <MudTh>Members</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="group">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(group.Id)">@group.Name</a>
+                            @if (!string.IsNullOrWhiteSpace(group.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @group.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Parent">
+                            @if (group.Parent is { } parent)
+                            {
+                                <MudLink Href="@Type.HrefFor(parent.Id)">@parent.Name</MudLink>
+                            }
+                            else
+                            {
+                                @* A root of the hierarchy, which is a fact rather than a missing value. *@
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">top level</MudText>
+                            }
+                        </MudTd>
+                        @* Counted in SQL rather than derived from the membership, so a page of groups never
+                           materialises a member row. *@
+                        <MudTd DataLabel="Members">@group.MemberCount</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@group.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+
+    /// <summary>The parent id, in the URL — so "what is under platform-engineering" is an address.</summary>
+    private const string ParentFacet = "under";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>
+    /// The parent as the picker knows it, which the URL cannot carry.
+    /// </summary>
+    /// <remarks>
+    /// The query string holds the id, but the control needs a name to display. The page resolves it when it loads with
+    /// the parameter already set. So a shared link shows "Parent: platform-engineering" rather than a blank control
+    /// over a filtered list, which looks like a list that has narrowed itself.
+    /// </remarks>
+    private GroupOption? _parentFilter;
+
+    protected override EntityType Type => EntityTypes.Groups;
+
+    protected override IReadOnlyList<string> Facets => [StatusFacet, ParentFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see the whole hierarchy."
+            : "Groups are what things are owned with, and what reach is computed from.";
+
+    private void OnParentFilterChanged(GroupOption? parent)
+    {
+        _parentFilter = parent;
+        SetFacet(ParentFacet, parent?.Id.ToString());
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        // Resolve the name for a parent that arrived in the URL rather than through the picker.
+        if (Facet(ParentFacet) is null)
+        {
+            _parentFilter = null;
+            return;
+        }
+
+        if (_parentFilter is not null && _parentFilter.Id.ToString() == Facet(ParentFacet))
+            return;
+
+        if (FacetId(ParentFacet) is { } parentId)
+        {
+            var result = await Orchestrator.GetGroup.ExecuteAsync(parentId, ComponentCancellationToken);
+
+            if (!result.IsErrorResult() && result.Data?.Group is { } parent)
+                _parentFilter = new GroupOption(parent.Id, parent.Name, parent.Description);
+        }
+    }
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.OrganizationGroupsWrite, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateGroup>(
+            "New group",
+            new DialogParameters<Forms.CreateGroup> { { form => form.Parent, _parentFilter } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListGroups_Groups_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListGroups.ExecuteAsync(
+            Search, Facet(StatusFacet), FacetId(ParentFacet), Skip, PageSize, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListGroups_Groups_Items>(
+                result.Data?.Groups?.TotalCount ?? 0,
+                result.Data?.Groups?.Items ?? []));
+    }
+}

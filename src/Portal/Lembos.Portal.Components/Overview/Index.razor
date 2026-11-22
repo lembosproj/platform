@@ -1,0 +1,558 @@
+@page "/"
+@attribute [Authorize]
+@inherits LembosPageBase
+@using Lembos.Portal.Components.Platform.Environments
+@implements IDisposable
+
+@*
+    Where somebody lands: what is for them, what needs attention in what their groups own, and what that is.
+
+    Three questions in the order they are asked, each the reader's own. What is for them leads: their inbox's open
+    notifications — a run or a release waiting on their decision is somebody else blocked, and a failure they answer
+    for comes with it (ADR019). Who is asked is the inbox's answer, so this page lists nothing waiting on somebody
+    else. What needs attention follows, in what their groups own — and only what still needs it: a failure something
+    has since run over is history, and a list that shows history teaches its readers to stop reading it. What the
+    reader owns is last, because it is where they go next rather than what they came to find out.
+
+    Each section is its own request and fails alone. The lists behind them are gated on different read
+    permissions, and a reader who cannot see runs should lose that section, not the page.
+
+    Colour marks only the exception, as everywhere else: a figure is toned when it is not zero, and an empty
+    section says so plainly. The kinds the reader owns carry their own colours, as they do everywhere.
+*@
+
+<PageTitle>Lembos</PageTitle>
+
+<PageHeader Title="Overview" Description="What is for you, what needs attention in what your groups own, and what that is."
+            Icon="@LembosIcons.Ui.Home" IconColor="Color.Primary" />
+
+@*
+    One wait for the page, not one per box.
+
+    The three requests are read together and the page appears when all have answered, as a skeleton of itself
+    meanwhile: the figures, the two queues and the kinds you own, in the places they will land. A spinner in each
+    box made three different waits of one page and moved everything as each box filled.
+*@
+@if (_loading)
+{
+    <div class="overview-skeleton" role="status" aria-busy="true" aria-label="Loading the overview">
+        <div class="overview-figures">
+            @for (var i = 0; i < 5; i++)
+            {
+                <div class="overview-figure">
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="36px" Height="36px" Class="rounded-lg" />
+                    <div class="flex-grow-1">
+                        <MudSkeleton Width="2.25rem" Height="30px" />
+                        <MudSkeleton Width="75%" />
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="overview-queues">
+            @for (var box = 0; box < 2; box++)
+            {
+                <div class="overview-box">
+                    <div class="overview-skeleton-head"><MudSkeleton Width="40%" /></div>
+                    @for (var row = 0; row < 3; row++)
+                    {
+                        <div class="overview-row">
+                            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Width="26px" Height="26px" Class="rounded" />
+                            <div class="flex-grow-1">
+                                <MudSkeleton Width="70%" />
+                                <MudSkeleton Width="40%" />
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="overview-box overview-yours">
+            <div class="overview-skeleton-head"><MudSkeleton Width="20%" /></div>
+            <div class="overview-owned pa-4">
+                @for (var tile = 0; tile < 3; tile++)
+                {
+                    <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="9rem" Class="rounded-lg" />
+                }
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @*
+        The figures, as tiles a reader can count across the room: the five numbers the page exists to answer, each
+        a way into the rows it counts. Colour only when the number is not zero — a row of red zeros is the alarm
+        that teaches people to stop looking.
+    *@
+    <div class="overview-figures">
+        @foreach (var figure in Figures)
+        {
+            <a class="@($"overview-figure{(figure.Lit ? " overview-figure-lit" : null)}")" href="@figure.Href"
+               style="@($"--tone: var(--mud-palette-{(figure.Lit ? figure.Tone.ToString().ToLowerInvariant() : "text-secondary")})")"
+               title="@figure.Hint">
+                <ToneIcon Icon="@figure.Icon" Color="@(figure.Lit ? figure.Tone : Color.Default)" />
+                <span class="overview-figure-text">
+                    <span class="overview-figure-value">@figure.Value</span>
+                    <span class="overview-figure-label">@figure.Label</span>
+                </span>
+            </a>
+        }
+    </div>
+
+    @* Side by side: the two are read together — what is for the reader, and what has gone wrong in what is theirs. Each
+       is a list panel, the shape every list in the Portal has, scrolling inside itself rather than pushing "Yours" away. *@
+    <div class="overview-queues">
+        <div class="overview-box" id="for-you">
+            <ListPanel Title="For you" Count="@_forYouTotal">
+                <Actions>
+                    <MudButton Href="/notifications" Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                               EndIcon="@LembosIcons.Ui.ArrowForward">See all</MudButton>
+                </Actions>
+                <ChildContent>
+                    @Section(_forYou, _inboxError, "Nothing for you",
+                        "Nothing waits on your decision, and nothing you answer for has failed.", Color.Primary)
+                </ChildContent>
+            </ListPanel>
+        </div>
+
+        <div class="overview-box" id="attention">
+            <ListPanel Title="Needs attention in yours" Count="@Attention.Count">
+                @*
+                    Two sources — the runs and the estate — and each can be unreadable on its own. What could not be
+                    read is said first; "All clear" is said only when both were read, because it is a claim about
+                    failures, drift and quarantine together.
+                *@
+                @foreach (var unread in AttentionUnread)
+                {
+                    @Unread(unread)
+                }
+                @if (Attention.Count > 0)
+                {
+                    @Rows(Attention, Color.Warning)
+                }
+                else if (_groups.Count == 0 && _ownershipError is null)
+                {
+                    <EmptyState Icon="@EntityTypes.Groups.Icon" Title="Nothing is yours yet"
+                                Description="You are in no group, so nothing is yours to look after." />
+                }
+                else if (AttentionUnread.Count == 0)
+                {
+                    <EmptyState Icon="@LembosIcons.Ui.Check" Title="All clear"
+                                Description="Nothing your groups own has failed, drifted, fallen out of date or been quarantined, and nothing has to leave a slot." />
+                }
+            </ListPanel>
+        </div>
+    </div>
+
+    @* A tile per kind the reader's groups own: the kind's glyph and colour, how many, the first few by name, and the
+       way to the rest — the list with "mine" on. *@
+    <div class="overview-box overview-yours">
+        <ListPanel Title="Yours" Padded="true">
+            <Note>
+                <CardNote Title="Yours" Summary="owned by your groups">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        Everything owned by a group you belong to. Ownership is by group, so a thing your team owns
+                        is yours here whoever created it.
+                    </MudText>
+                </CardNote>
+            </Note>
+            <Toolbar>
+                @if (_groups.Count > 0)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Through</MudText>
+            }
+                @foreach (var group in _groups)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Icon="@EntityTypes.Groups.Icon" IconColor="@EntityTypes.Groups.Color"
+                             Href="@EntityTypes.Groups.HrefFor(group.Id)">@group.Name</MudChip>
+                }
+            </Toolbar>
+            <ChildContent>
+                @if (_ownershipError is { } error)
+                {
+                    @Unread(error)
+                }
+                else if (_groups.Count == 0)
+                {
+                    <EmptyState Icon="@EntityTypes.Groups.Icon" Title="In no group yet"
+                                Description="Ownership is by group, so until you are in one nothing is yours." />
+                }
+                else if (_owned.All(set => set.Total == 0))
+                {
+                    <EmptyState Icon="@LembosIcons.Ui.Inbox" Title="Nothing owned yet"
+                                Description="Your groups own no environments, systems, components, resources or blueprints." />
+                }
+                else
+                {
+                    <div class="overview-owned">
+                        @foreach (var set in _owned.Where(set => set.Total > 0))
+                        {
+                            <section class="overview-owned-type" style="@($"--tone: var(--mud-palette-{set.Type.ColorToken})")">
+                                <a class="overview-owned-head" href="@($"{set.Type.Href}?mine=true")">
+                                    <ToneIcon Icon="@set.Type.Icon" Color="@set.Type.Color" />
+                                    <span class="overview-owned-title">@set.Type.Label</span>
+                                    <span class="overview-owned-count">@set.Total</span>
+                                </a>
+                                <ul class="overview-owned-items">
+                                    @foreach (var (id, name) in set.Items)
+                                    {
+                                        <li><a href="@set.Type.HrefFor(id)">@name</a></li>
+                                    }
+                                </ul>
+                                @if (set.Total > set.Items.Count)
+                                {
+                                    @* The list with "mine" on — the rest of exactly these, not every one there is. *@
+                                    <a class="overview-owned-more" href="@($"{set.Type.Href}?mine=true")">
+                                        All @set.Total @set.Type.Label.ToLowerInvariant()
+                                    </a>
+                                }
+                            </section>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </ListPanel>
+    </div>
+}
+
+@code {
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+    [Inject] private AuthenticationStateProvider Auth { get; set; } = null!;
+    [Inject] private InboxFeed Inbox { get; set; } = null!;
+
+    private bool _loading = true;
+
+    private IGetOverviewInbox_InboxSummary? _summary;
+    private IReadOnlyList<OverviewItem>? _forYou;
+    private int? _forYouTotal;
+    private string? _inboxError;
+    private IReadOnlyList<OverviewItem>? _mustLeave;
+    private IReadOnlyList<OverviewItem>? _failures;
+    private IReadOnlyList<OverviewItem>? _drift;
+    private IReadOnlyList<OverviewItem>? _outOfDate;
+    private IReadOnlyList<OverviewItem>? _quarantined;
+    private string? _runsError;
+    private string? _healthError;
+
+    private IReadOnlyList<(Guid Id, string Name)> _groups = [];
+    private IReadOnlyList<(EntityType Type, int Total, IReadOnlyList<(Guid Id, string Name)> Items)> _owned = [];
+    private string? _ownershipError;
+
+    // No kind and no module: the overview is the root.
+    protected override PageDescriptor? Descriptor => null;
+
+    // One crumb, so the bar says where the reader is rather than reading as empty.
+    protected override IReadOnlyList<BreadcrumbItem>? Trail =>
+        [new BreadcrumbItem("Home", href: null, disabled: true, icon: LembosIcons.Ui.Home)];
+
+    private IReadOnlyList<string> AttentionUnread =>
+        [.. new[] { _ownershipError, _runsError, _healthError }.OfType<string>().Distinct()];
+
+    /// <summary>
+    /// First what the reader has to do, then failures (something broke), then drift, then what has been blocked, and
+    /// last what a build would bring up to date.
+    /// </summary>
+    private IReadOnlyList<OverviewItem> Attention =>
+        [.. _mustLeave ?? [], .. _failures ?? [], .. _drift ?? [], .. _quarantined ?? [], .. _outOfDate ?? []];
+
+    private static string Count(int? count) => count is { } value ? value.ToString() : "—";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Inbox.Changed += OnInboxChangedAsync;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (firstRender)
+            await Inbox.EnsureStartedAsync();
+    }
+
+    /// <summary>Reads every section again behind the one skeleton. A section's Retry does this.</summary>
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        (_runsError, _healthError, _ownershipError, _inboxError) = (null, null, null, null);
+        (_forYou, _forYouTotal, _summary) = (null, null, null);
+        (_mustLeave, _failures, _drift, _outOfDate, _quarantined) = (null, null, null, null, null);
+        (_groups, _owned) = ([], []);
+        StateHasChanged();
+
+        await Task.WhenAll(LoadInboxAsync(), LoadGroupsThenTheirsAsync());
+        _loading = false;
+    }
+
+    /// <summary>Reads the groups first, because everything except the inbox is read for what the groups own.</summary>
+    private async Task LoadGroupsThenTheirsAsync()
+    {
+        await LoadOwnershipAsync();
+
+        if (_groups.Count == 0)
+        {
+            (_mustLeave, _failures, _drift, _outOfDate, _quarantined) = ([], [], [], [], []);
+            return;
+        }
+
+        IReadOnlyList<Guid> ownerIds = [.. _groups.Select(group => group.Id)];
+        await Task.WhenAll(LoadHealthAsync(ownerIds), LoadRunsAsync(ownerIds));
+    }
+
+    /// <summary>Reads what in the reader's inbox still needs them, and the inbox's counts.</summary>
+    private async Task LoadInboxAsync()
+    {
+        var result = await Orchestrator.GetOverviewInbox.ExecuteAsync(ComponentCancellationToken);
+
+        if (result.Data is not { } data)
+        {
+            _inboxError = "Your notifications could not be read.";
+            return;
+        }
+
+        _summary = data.InboxSummary;
+        _forYouTotal = data.Notifications?.TotalCount;
+        _forYou = [.. (data.Notifications?.Items ?? []).Select(ForYou)];
+    }
+
+    /// <summary>
+    /// One notification as a row. It opens beside the inbox, which shows the notification's status and then links to
+    /// where it is answered.
+    /// </summary>
+    private static OverviewItem ForYou(INotificationFields notification)
+    {
+        var (icon, tone) = NotificationTopics.Mark(notification.Topic);
+
+        return new OverviewItem(
+            notification.Title,
+            notification.Settlement ?? notification.Summary,
+            NotificationLinks.Details(notification.Id),
+            notification.RaisedAt,
+            icon,
+            tone);
+    }
+
+    void IDisposable.Dispose()
+    {
+        Inbox.Changed -= OnInboxChangedAsync;
+        Dispose();
+    }
+
+    /// <summary>
+    /// Something arrived, was answered or was read elsewhere. Reads the inbox's sections again, without the skeleton.
+    /// </summary>
+    private Task OnInboxChangedAsync() =>
+        InvokeAsync(async () =>
+        {
+            if (_loading)
+                return;
+
+            await LoadInboxAsync();
+            StateHasChanged();
+        });
+
+    private async Task LoadRunsAsync(IReadOnlyList<Guid> ownerIds)
+    {
+        var result = await Orchestrator.GetFailingGroupExecutions.ExecuteAsync(ownerIds, ComponentCancellationToken);
+
+        if (result.Data is not { } data)
+        {
+            _runsError = "You cannot see the platform's work.";
+            return;
+        }
+
+        _failures = OverviewResolver.Failures(data.FailingGroupExecutions);
+    }
+
+    private async Task LoadHealthAsync(IReadOnlyList<Guid> ownerIds)
+    {
+        var result = await Orchestrator.GetOverviewHealth.ExecuteAsync(ownerIds, ComponentCancellationToken);
+
+        if (result.Data is not { } data)
+        {
+            _healthError = "You cannot see how the estate stands.";
+            return;
+        }
+
+        // Drift is what a check found changed outside Lembos; a level behind its version is out of date, which a build
+        // changes — said apart, and last (ADR005).
+        _drift =
+        [
+            .. (data.DriftedWorkloadInstances ?? []).Select(instance => new OverviewItem(
+                $"{WorkloadSubject.Of(instance)?.QualifiedName ?? $"{Article.CapitalBefore(instance.SubjectType.ToLowerInvariant())}"} has drifted",
+                $"In {instance.Environment?.QualifiedName ?? "an environment"} · {instance.SlotName} — a drift check found what stands changed outside Lembos.",
+                EntityTypes.WorkloadInstances.HrefFor(instance.Id),
+                null, LembosIcons.WorkloadInstance))
+        ];
+
+        _outOfDate =
+        [
+            .. (data.OutOfDateEnvironmentInstances ?? []).Select(level => level is IOutOfDateSlotFields { SlotName: var slotName }
+                ? new OverviewItem(
+                    $"Slot {slotName} of {level.EnvironmentName} is out of date",
+                    "What is built is not what the version in force asks for. A build of the slot would change it.",
+                    EnvironmentLinks.Slot(level.EnvironmentId, slotName),
+                    null, LembosIcons.Slot)
+                : new OverviewItem(
+                    $"The foundation of {level.EnvironmentName} is out of date",
+                    "The landing zone every slot stands on is not what the version in force asks for. A build would change it.",
+                    EntityTypes.Environments.HrefFor(level.EnvironmentId),
+                    null, LembosIcons.Slot))
+        ];
+
+        // Theirs to do, not a finding: the environment's owner drained the slot, and nothing is moved or removed for
+        // them. The deadline is the row's time. Whether it has passed is the server's reading, said in the error colour.
+        _mustLeave =
+        [
+            .. (data.PlacementsInDrainingSlots ?? []).OrderByDescending(placement => placement.IsOverdue).Select(placement => new OverviewItem(
+                $"{WorkloadSubject.Of(placement)?.QualifiedName ?? $"{Article.CapitalBefore(placement.SubjectType.ToLowerInvariant())}"} "
+                + $"has to leave {placement.Environment?.QualifiedName ?? "an environment"} · {placement.SlotName}",
+                (placement.IsOverdue
+                    ? "Its drain's deadline has passed; nothing is removed for you. "
+                    : "The slot is draining. ")
+                + "Publish a spec version that no longer names it, then tear the placement down.",
+                WorkloadSubject.Of(placement) is { } subject
+                    ? $"{subject.Href}?tab={TabKeys.Distribution}"
+                    : EntityTypes.WorkloadInstances.HrefFor(placement.Id),
+                placement.SlotDrainingUntil, LembosIcons.Ui.Drain, placement.IsOverdue ? Color.Error : Color.Warning))
+        ];
+
+        _quarantined =
+        [
+            .. (data.Artifacts?.Items ?? []).Select(artifact => new OverviewItem(
+                $"{artifact.Component?.QualifiedName ?? artifact.Repository}{(artifact.Tag is { } tag ? $":{tag}" : "")} is quarantined",
+                artifact.QuarantineReason,
+                EntityTypes.Artifacts.HrefFor(artifact.Id),
+                null, LembosIcons.Artifact))
+        ];
+    }
+
+    /// <summary>
+    /// Reads the reader's groups, then what those groups own. The server filters what they own, so the counts are the
+    /// real ones, not whatever fitted in the first page of each list.
+    /// </summary>
+    private async Task LoadOwnershipAsync()
+    {
+        if (await MyGroups.UserIdAsync(Auth) is not { } userId)
+        {
+            _ownershipError = "Your sign-in carries no user id, so nothing can be matched to you.";
+            return;
+        }
+
+        var groups = await Orchestrator.SearchGroups.ExecuteAsync(null, userId, 50, ComponentCancellationToken);
+
+        if (groups.Data is null)
+        {
+            _ownershipError = "Your groups could not be read.";
+            return;
+        }
+
+        _groups = [.. (groups.Data.Groups?.Items ?? []).Select(group => (group.Id, group.Name))];
+
+        if (_groups.Count == 0)
+            return;
+
+        var owned = await Orchestrator.GetOverviewOwned.ExecuteAsync(
+            [.. _groups.Select(group => group.Id)], ComponentCancellationToken);
+
+        if (owned.Data is not { } data)
+        {
+            _ownershipError = "What your groups own could not be read.";
+            return;
+        }
+
+        static IReadOnlyList<(Guid, string)> Named<T>(IEnumerable<T>? items, Func<T, Guid> id, Func<T, string> name) =>
+            [.. (items ?? []).Select(item => (id(item), name(item)))];
+
+        _owned =
+        [
+            (EntityTypes.Environments, data.Environments?.TotalCount ?? 0,
+                Named(data.Environments?.Items, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.SoftwareSystems, data.SoftwareSystems?.TotalCount ?? 0,
+                Named(data.SoftwareSystems?.Items, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Components, data.Components?.TotalCount ?? 0,
+                Named(data.Components?.Items, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Resources, data.Resources?.TotalCount ?? 0,
+                Named(data.Resources?.Items, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Blueprints, data.Blueprints?.TotalCount ?? 0,
+                Named(data.Blueprints?.Items, e => e.Id, e => e.QualifiedName))
+        ];
+    }
+
+    /// <summary>
+    /// One of the six numbers: what it counts, where its rows are, and the colour it takes when it is not zero.
+    /// </summary>
+    private sealed record Figure(string Label, string Value, bool Lit, Color Tone, string Icon, string Href, string Hint);
+
+    private IReadOnlyList<Figure> Figures =>
+    [
+        new("Waiting on you", Count(_summary?.AwaitingDecision), _summary?.AwaitingDecision > 0, Color.Warning,
+            LembosIcons.Ui.AwaitingDecision, "/notifications?show=open",
+            "Runs and releases waiting for your approval that nobody has answered yet."),
+        new("Unread", Count(_summary?.Unread), _summary?.Unread > 0, Color.Primary, LembosIcons.Ui.Notifications,
+            "/notifications?show=unread", "Notifications you have not read."),
+        new("Failing in yours", Count(_failures?.Count), _failures?.Count > 0, Color.Error, LembosIcons.Ui.Warning,
+            "#attention", "Runs of what your groups own whose latest attempt failed. One run again since is not counted."),
+        new("Drifted in yours", Count(_drift?.Count), _drift?.Count > 0, Color.Warning, LembosIcons.WorkloadInstance,
+            "#attention", "Instances your groups own where a drift check found what stands changed outside Lembos."),
+        new("Out of date in yours", Count(_outOfDate?.Count), _outOfDate?.Count > 0, Color.Info, LembosIcons.Slot,
+            "#attention", "Foundations and slots your groups own not built as the version in force asks. A build changes them."),
+        new("Quarantined in yours", Count(_quarantined?.Count), _quarantined?.Count > 0, Color.Warning,
+            LembosIcons.Artifact, "#attention", "Builds of your groups' components blocked from deployment by decision.")
+    ];
+
+    /// <summary>
+    /// A section that could not be read, shown as a quiet line and a way to try again. Usually the reader does not hold
+    /// a permission. That is a refusal, not a fault, so it is not drawn as an error. But it may be a failed request, so
+    /// the line offers the retry either way.
+    /// </summary>
+    private RenderFragment Unread(string message) => @<div class="overview-unread">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@message</MudText>
+        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                   StartIcon="@LembosIcons.Ui.Refresh" OnClick="@LoadAsync">Retry</MudButton>
+    </div>;
+
+    private RenderFragment Section(
+        IReadOnlyList<OverviewItem>? items, string? error, string emptyTitle, string emptyDescription, Color tone) => @<text>
+        @if (items is null)
+        {
+            @Unread(error ?? "This could not be read.")
+        }
+        else if (items.Count == 0)
+        {
+            <EmptyState Icon="@LembosIcons.Ui.Check" Title="@emptyTitle" Description="@emptyDescription" />
+        }
+        else
+        {
+            @Rows(items, tone)
+        }
+    </text>;
+
+    /// <summary>
+    /// A row per thing to act on. The whole row is the link, and it starts with its icon on a tile of its colour. A
+    /// failure is red, and anything else takes the colour of the section it is in.
+    /// </summary>
+    private static RenderFragment Rows(IReadOnlyList<OverviewItem> items, Color tone) => @<div class="overview-rows">
+        @foreach (var item in items)
+        {
+            <a class="overview-row" href="@item.Href">
+                <ToneIcon Icon="@item.Icon" Color="@(item.Tone == Color.Default ? tone : item.Tone)" Size="Size.Small" />
+                <div class="overview-row-text">
+                    <span class="overview-row-title">@item.Title</span>
+                    @if (item.Detail is { Length: > 0 } detail)
+                    {
+                        <span class="overview-row-detail">@detail</span>
+                    }
+                </div>
+                @if (item.When is { } when)
+                {
+                    <span class="overview-row-when"><Timestamp Value="@when" /></span>
+                }
+            </a>
+        }
+    </div>;
+}

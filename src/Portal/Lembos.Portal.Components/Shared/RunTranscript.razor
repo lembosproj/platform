@@ -1,0 +1,589 @@
+@using Microsoft.Extensions.Logging
+@implements IAsyncDisposable
+
+@*
+    Every phase of one delivery run, live while it runs and from the record afterwards.
+
+    One subscription for the whole run, not one per phase. A run publishes onto a single topic and tags each
+    chunk with the phase that produced it, so a second subscriber would be a second copy of the same stream —
+    which is what used to happen, and why the plan pane and the apply pane showed the same interleaved text.
+
+    Two sources, one view, and there is no seam between them (ADR013). Every chunk the stream carries is also
+    kept in the step's transcript in the store, so a reader who opens a phase reads the end of what it printed
+    from the store, by range, and — while it runs — the rest from the stream. The stream is opened first and the
+    store read second; the read names the last chunk it covers, and a live chunk at or before it is dropped.
+
+    Shared rather than written into the environment page, because a component rollout produces exactly this and
+    differs only in which tool printed it.
+*@
+
+@if (Focus is { } noteStep && AsNote)
+{
+    @* A log of one line, said as a note rather than framed as a log. Nothing until the line has been read. *@
+    @if (Phases.FirstOrDefault(p => p.StepId == noteStep) is { } noted && AnsiTranscript.Strip(TextFor(noted)).Trim() is { Length: > 0 } line)
+    {
+        <div class="run-note" @key="noted.StepId">
+            <MudIcon Icon="@LembosIcons.Ui.Info" Size="Size.Small" />
+            <span>@line</span>
+        </div>
+    }
+}
+else if (Focus is { } focus)
+{
+    @*
+        One phase, filling what it is given: the steps sheet lists the phases beside this and the reader has picked
+        one, so the rows and their open-and-close would be a second list of the same phases.
+    *@
+    @if (Phases.FirstOrDefault(p => p.StepId == focus) is { } bare && Bare)
+    {
+        @* Under a step's own row, which already says its name, its mark and how long it took: the log alone. *@
+        <div class="@($"run-bare{(Fills ? " run-bare-fill" : null)}")" @key="bare.StepId">
+            @if (bare is { WasInterrupted: true, Error: { } interrupted })
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2"
+                          Icon="@LembosIcons.Ui.Replayed">@interrupted</MudAlert>
+            }
+
+            @Removal(bare)
+
+            <RunLog Text="@TextFor(bare)"
+                    IsRunning="@bare.IsRunning"
+                    FirstLineNumber="@FirstLineFor(bare)"
+                    Gap="@GapFor(bare)"
+                    Empty="@EmptyFor(bare)"
+                    Title="@(bare.Transcript is { Lines: > 0 } kept ? $"Log · {(kept.Lines == 1 ? "1 line" : $"{kept.Lines} lines")}" : "Log")"
+                    Brand="@Brand"
+                    LineNumbers="true"
+                    Stretch="@Fills" />
+        </div>
+    }
+    else if (Phases.FirstOrDefault(p => p.StepId == focus) is { } phase)
+    {
+        <div class="run-focus @(phase.IsRunning ? "run-phase-live" : null)" @key="phase.StepId">
+            <div class="run-focus-head">
+                @Mark(phase, Starting, Size.Medium)
+                <MudText Typo="Typo.h6" Class="run-focus-name">@phase.Label</MudText>
+
+                @if (phase.Attempts > 1)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">
+                        attempt @phase.Attempts
+                    </MudChip>
+                }
+
+                <MudSpacer />
+
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Duration(phase)</MudText>
+            </div>
+
+            @if (phase is { WasInterrupted: true, Error: { } note })
+            {
+                @* Why it stopped and what happens next, above what it had printed by then — so the log ending
+                   mid-line reads as interrupted, not as broken. *@
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2"
+                          Icon="@LembosIcons.Ui.Replayed">@note</MudAlert>
+            }
+
+            @Removal(phase)
+
+            <RunLog Text="@TextFor(phase)"
+                    IsRunning="@phase.IsRunning"
+                    FirstLineNumber="@FirstLineFor(phase)"
+                    Gap="@GapFor(phase)"
+                    Empty="@EmptyFor(phase)"
+                    Title="@phase.Key"
+                    Fill="true" />
+        </div>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">This step is not part of the run any more.</MudText>
+    }
+}
+else
+{
+<MudStack Spacing="0" Class="run-transcript">
+    @foreach (var stage in Stages)
+    {
+        @*
+            The two halves of a run, and the line between them is the decision.
+
+            Four equal rows said that reading the outputs and working out what would change are the same
+            kind of thing. They are not: everything above the line is a question and everything below it
+            has already happened, and for a production run the two are days apart.
+        *@
+        <div class="run-stage" @key="stage.Key">
+            <div class="run-stage-head">
+                <MudText Typo="Typo.overline" Class="mud-text-secondary">@stage.Label</MudText>
+                <MudSpacer />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@stage.Elapsed</MudText>
+            </div>
+
+    @foreach (var phase in stage.Phases)
+    {
+        <div class="run-phase @(phase.IsRunning ? "run-phase-live" : null)" @key="phase.StepId">
+            <div class="run-phase-head" @onclick="@(() => ToggleAsync(phase.Key))"
+                 role="button" tabindex="0" aria-expanded="@Expanded(phase).ToString().ToLowerInvariant()">
+                <MudIcon Icon="@(Expanded(phase) ? LembosIcons.Ui.Expanded : LembosIcons.Ui.Collapsed)"
+                         Size="Size.Small" Class="mud-text-secondary" />
+
+                @Mark(phase, Starting)
+
+                <MudText Typo="Typo.body2" Class="run-phase-name">@phase.Label</MudText>
+
+                @* A phase that has been through twice: the workspace of a run held for an approval is
+                   rebuilt when the apply finally happens, and that is worth saying rather than hiding. *@
+                @if (phase.Attempts > 1)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">
+                        attempt @phase.Attempts
+                    </MudChip>
+                }
+
+                <MudSpacer />
+
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Duration(phase)</MudText>
+            </div>
+
+            @if (Expanded(phase))
+            {
+                <div class="run-phase-body">
+                    @* No summary of the plan beside it. Terraform's own transcript ends with the line
+                       that says what it would do, and a table of the same resources above it was a second
+                       rendering of the thing the reader is already looking at. *@
+                    @Removal(phase)
+
+                    <RunLog Text="@TextFor(phase)"
+                            IsRunning="@phase.IsRunning"
+                            FirstLineNumber="@FirstLineFor(phase)"
+                            Gap="@GapFor(phase)"
+                            Empty="@EmptyFor(phase)" />
+                </div>
+            }
+        </div>
+    }
+        </div>
+    }
+</MudStack>
+}
+
+@code {
+    [Inject] private IExecutionLogStream Stream { get; set; } = null!;
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+    [Inject] private ILogger<RunTranscript> Logger { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid RunId { get; set; }
+
+    /// <summary>
+    /// Whether the run is still going. This decides whether a stream is opened at all.
+    /// </summary>
+    /// <remarks>
+    /// This is the run's own status, not a step's. A step's status cannot do this job: the steps do not exist until
+    /// the plan has finished, so no step is Running while output is produced, and no subscription would open.
+    /// </remarks>
+    [Parameter] public bool IsRunning { get; set; }
+
+    /// <summary>
+    /// The one phase to show, by its step, when the reader picked one from a list beside this component. Null shows
+    /// every phase as rows.
+    /// </summary>
+    [Parameter] public Guid? Focus { get; set; }
+
+    /// <summary>
+    /// With <see cref="Focus"/>, shows the log alone, at its own height, without the phase's name above it. This is
+    /// for a step listed in a row of its own, which already shows the name.
+    /// </summary>
+    [Parameter] public bool Bare { get; set; }
+
+    /// <summary>The mark of the tool that printed the log, shown at the head of a bare log. Null for none.</summary>
+    [Parameter] public Brand? Brand { get; set; }
+
+    /// <summary>
+    /// Whether a bare log takes the height that its parent passes down. Use it for a step whose log is what the step
+    /// did, not for a step whose report already says what it did.
+    /// </summary>
+    [Parameter] public bool Fills { get; set; }
+
+    /// <summary>
+    /// With <see cref="Focus"/>, shows a log of one line as a note, without a frame. This is for a step whose whole
+    /// log is one sentence.
+    /// </summary>
+    [Parameter] public bool AsNote { get; set; }
+
+    /// <summary>The run's phases, in order, as the record holds them.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<Phase> Phases { get; set; } = [];
+
+    /// <summary>
+    /// Whether the run is moving on to the phases that have not begun.
+    /// </summary>
+    /// <remarks>
+    /// This separates "approved, and the executor is about to start" from "nothing has happened here". If both were
+    /// drawn as an empty circle, approving a plan would appear to change nothing on screen for the several seconds
+    /// before the worker picks it up.
+    /// </remarks>
+    [Parameter] public bool Starting { get; set; }
+
+    /// <summary>One half of a run, as this draws it.</summary>
+    private sealed record StageGroup(
+        string Key, string Label, string Elapsed, IReadOnlyList<Phase> Phases);
+
+    /// <summary>
+    /// The phases grouped into the halves the executor declared, in the order they happen.
+    /// </summary>
+    /// <remarks>
+    /// <b>Built from the stages the run declares, not from a fixed pair.</b> A hard-coded plan-then-apply list is
+    /// Terraform's shape and only Terraform's. A tool that deploys straight through has one half, and a phase that
+    /// belongs to neither of two named stages would not render. Reading the declared stages in the order they first
+    /// appear means that a run of any shape draws, and a new tool needs no change here.
+    /// <para>
+    /// A stage that no phase belongs to is not drawn. It cannot be, because the stages come from the phases. A run
+    /// held for an approval still shows its apply half with pending phases in it, because those phases were declared.
+    /// They are the work that waits on the decision.
+    /// </para>
+    /// <para>
+    /// Phases with no stage at all are grouped under one heading with no label. A tool that does not divide its run is
+    /// not making a mistake, and a blank heading shows that without inventing a name for it.
+    /// </para>
+    /// </remarks>
+    private IReadOnlyList<StageGroup> Stages =>
+    [
+        .. Phases
+            .Select(phase => phase.Stage ?? string.Empty)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(stage => new
+            {
+                Key = stage,
+                Phases = Phases
+                    .Where(phase => string.Equals(
+                        phase.Stage ?? string.Empty, stage, StringComparison.OrdinalIgnoreCase))
+                    .ToList()
+            })
+            .Where(stage => stage.Phases.Count > 0)
+            .Select(stage => new StageGroup(
+                stage.Key,
+                RunStageVocabulary.HeadingFor(stage.Key),
+                Elapsed(stage.Phases),
+                stage.Phases))
+    ];
+
+    /// <inheritdoc cref="RunStageVocabulary.Plan"/>
+    public const string PlanStage = RunStageVocabulary.Plan;
+
+    /// <inheritdoc cref="RunStageVocabulary.Apply"/>
+    public const string ApplyStage = RunStageVocabulary.Apply;
+
+    /// <summary>
+    /// What a page shows of each step, kept apart by the step that produced it.
+    /// </summary>
+    /// <remarks>
+    /// By step, not by phase name. A phase name is unique only by convention. Keeping it unique would need an invented
+    /// <c>apply-init</c> for what is simply an <c>init</c> in the other half of a run. The step is the identity of the
+    /// thing that the output belongs to.
+    /// </remarks>
+    private readonly Dictionary<Guid, TranscriptJoin> _views = [];
+
+    /// <summary>Steps whose transcript is being read, so a second render does not read it again.</summary>
+    private readonly HashSet<Guid> _reading = [];
+
+    /// <summary>
+    /// Steps whose transcript the store did not return, so that the pane says so instead of "nothing printed".
+    /// </summary>
+    private readonly HashSet<Guid> _unreadable = [];
+
+    /// <summary>Phases the reader has opened or closed by hand, which overrides the default.</summary>
+    private readonly Dictionary<string, bool> _toggled = new(StringComparer.OrdinalIgnoreCase);
+
+    private CancellationTokenSource? _cancellation;
+    private Task? _reader;
+    private Guid _watchedRun;
+
+    /// <summary>
+    /// Whether the stream is open. Once it is open, reading a running phase from the store cannot miss what streams.
+    /// </summary>
+    private bool _opened;
+
+    /// <summary>
+    /// How much of a transcript a pane opens on: the end of it, where a failure explains itself. This is about the two
+    /// thousand lines that the pane renders.
+    /// </summary>
+    private const int Window = 128 * 1024;
+
+    /// <summary>
+    /// Whether a phase's transcript is open.
+    /// </summary>
+    /// <remarks>
+    /// By default the running phase and the failed phase are open, because those are the two a reader opened the run
+    /// to see. A toggle by hand wins, so a plan that the reader opened to compare with the apply does not close when
+    /// the next chunk arrives.
+    /// </remarks>
+    private bool Expanded(Phase phase) =>
+        _toggled.TryGetValue(phase.Key, out var chosen) ? chosen : phase.IsRunning || phase.HasFailed;
+
+    private async Task ToggleAsync(string key)
+    {
+        _toggled[key] = !(_toggled.TryGetValue(key, out var open)
+            ? open
+            : Phases.FirstOrDefault(phase => phase.Key == key) is { } phase && (phase.IsRunning || phase.HasFailed));
+
+        await ReadShownAsync(_cancellation?.Token ?? CancellationToken.None);
+    }
+
+    /// <summary>
+    /// What a phase's pane shows: what was read and streamed for it. Once retention has removed the transcript, it
+    /// shows the beginning and end that the step kept.
+    /// </summary>
+    private string? TextFor(Phase phase)
+    {
+        if (phase.Transcript is { IsRemoved: true } removed)
+            return removed.Head + removed.Tail;
+
+        return _views.TryGetValue(phase.StepId, out var view) ? view.Text : null;
+    }
+
+    private long? FirstLineFor(Phase phase) =>
+        phase.Transcript is { IsRemoved: true }
+            ? 1
+            : _views.TryGetValue(phase.StepId, out var view) ? view.FirstLine : null;
+
+    /// <summary>Where the removed middle of a transcript was, for a pane showing only its beginning and end.</summary>
+    private static RunLog.Omission? GapFor(Phase phase) =>
+        phase.Transcript is { IsRemoved: true, OmittedLines: > 0 } removed
+            ? new RunLog.Omission(RunLog.LineCount(removed.Head), removed.OmittedLines)
+            : null;
+
+    private string EmptyFor(Phase phase) => phase switch
+    {
+        // A step the Orchestrator works prints nothing, so what its report says is all there is to read.
+        { Note: { Length: > 0 } note } => note,
+        _ when _reading.Contains(phase.StepId) => "Reading the transcript…",
+        // A step can fail before it prints anything, for example when its configuration cannot be resolved. Its error
+        // then says why.
+        { HasFailed: true, Error: { Length: > 0 } error } => error,
+        _ when _unreadable.Contains(phase.StepId) => "This step's transcript could not be read.",
+        { IsSkipped: true } => "Nothing to do here.",
+        { IsPending: true } => "Not started.",
+        _ => "Nothing printed."
+    };
+
+    /// <summary>When and why a transcript was removed, shown above what the step kept of it.</summary>
+    private static RenderFragment? Removal(Phase phase) =>
+        phase.Transcript is { IsRemoved: true, RemovedAt: { } removedAt } removed
+            ? builder =>
+            {
+                builder.OpenComponent<MudAlert>(0);
+                builder.AddAttribute(1, nameof(MudAlert.Severity), Severity.Info);
+                builder.AddAttribute(2, nameof(MudAlert.Variant), Variant.Outlined);
+                builder.AddAttribute(3, nameof(MudAlert.Dense), true);
+                builder.AddAttribute(4, "Class", "mb-2");
+                builder.AddAttribute(5, nameof(MudAlert.ChildContent), (RenderFragment)(content => content.AddContent(
+                    6,
+                    $"The full transcript, {removed.Lines:N0} lines, was removed on {removedAt.ToLocalTime():d MMM yyyy} "
+                    + $"under the retention policy ({removed.RemovalPolicy}). Its first and last lines are kept.")));
+                builder.CloseComponent();
+            }
+            : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Re-subscribing on every render would open a stream per keystroke elsewhere on the page. The run
+        // is the only thing that decides this — deliberately not whether it is running, which flips under
+        // the component as phases end and used to clear the buffer and open a second stream mid-apply.
+        if (_watchedRun != RunId)
+        {
+            await StopAsync();
+
+            _watchedRun = RunId;
+            _opened = false;
+            _views.Clear();
+            _reading.Clear();
+            _unreadable.Clear();
+            _toggled.Clear();
+        }
+        else if (!IsRunning)
+        {
+            // The run finished while this was watching. Close the reader; the store is the authority now.
+            await StopAsync();
+        }
+
+        // Opened whenever the work runs and nothing watches it, not only when the run changes: a group that waited at
+        // rest for an approval runs its apply under the same id, and a view opened while it waited would otherwise
+        // never stream it. What was read is kept, so this never clears a buffer mid-apply.
+        if (IsRunning && RunId != Guid.Empty && _reader is null)
+        {
+            _opened = false;
+            _cancellation = new CancellationTokenSource();
+            _reader = WatchAsync(RunId, _cancellation.Token);
+        }
+
+        // A phase that has ended since it was read is read again: its transcript is sealed now, and what this held
+        // was the store's chunks and the stream's.
+        foreach (var phase in Phases.Where(phase => phase.HasEnded))
+        {
+            if (_views.TryGetValue(phase.StepId, out var view) && !view.IsComplete)
+                _views.Remove(phase.StepId);
+        }
+
+        await ReadShownAsync(_cancellation?.Token ?? CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Reads the end of each phase on screen that has not been read yet. A running phase is read only once the stream
+    /// is open.
+    /// </summary>
+    private async Task ReadShownAsync(CancellationToken ct)
+    {
+        var shown = Phases.Where(phase => Focus == phase.StepId || (Focus is null && Expanded(phase)));
+
+        foreach (var phase in shown)
+        {
+            // A running phase waits for the stream: read before it opens, what printed in between would be lost.
+            if (phase.IsRunning && _reader is not null && !_opened)
+                continue;
+
+            if (phase is { IsPending: true, WasInterrupted: false } or { IsSkipped: true } or { Note.Length: > 0 }
+                || phase.Transcript is { IsRemoved: true })
+                continue;
+
+            await ReadAsync(phase.StepId, ct);
+        }
+    }
+
+    /// <summary>The end of one step's transcript from the store, joined with what has streamed for it.</summary>
+    private async Task ReadAsync(Guid stepId, CancellationToken ct)
+    {
+        if (_views.TryGetValue(stepId, out var read) && read.WasRead || !_reading.Add(stepId))
+            return;
+
+        try
+        {
+            var result = await Orchestrator.GetStepTranscript.ExecuteAsync(stepId, null, Window, ct);
+
+            if (result.IsErrorResult() || result.Data?.StepTranscript is not { } slice)
+            {
+                _unreadable.Add(stepId);
+                return;
+            }
+
+            var view = View(stepId);
+
+            view.Read(
+                slice.Text,
+                slice.FirstLine,
+                slice.Through is { } through ? (through.Attempt, through.Sequence) : null,
+                slice.IsComplete);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            Logger.LogWarning(failure, "Could not read the transcript of step {StepId}.", stepId);
+            _unreadable.Add(stepId);
+        }
+        finally
+        {
+            _reading.Remove(stepId);
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private TranscriptJoin View(Guid stepId)
+    {
+        if (!_views.TryGetValue(stepId, out var view))
+            _views[stepId] = view = new TranscriptJoin();
+
+        return view;
+    }
+
+    private async Task WatchAsync(Guid runId, CancellationToken ct)
+    {
+        try
+        {
+            // The stream first, the store once it is open: what is read then overlaps what streams, and the read
+            // says where it got to, so nothing falls between the two.
+            await foreach (var chunk in Stream.WatchAsync(runId, ct, opened: () => _ = InvokeAsync(() => ReadRunningAsync(ct))))
+            {
+                // Off the circuit's thread, so the change and the render are both marshalled back onto it.
+                await InvokeAsync(() =>
+                {
+                    View(chunk.StepId).Live(chunk);
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The reader was closed — a navigation, or the run finishing. Not a failure.
+        }
+        catch (Exception failure)
+        {
+            // The transcript is kept in the store, so a lost stream costs the live view and not the evidence.
+            // Said in the log rather than on the page for that reason.
+            Logger.LogWarning(failure, "The live view of run {RunId} ended early.", runId);
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    /// <summary>
+    /// Reads what the running phases printed before the stream opened. When the stream opens again, it reads what they
+    /// printed while the stream was down.
+    /// </summary>
+    private async Task ReadRunningAsync(CancellationToken ct)
+    {
+        _opened = true;
+
+        foreach (var phase in Phases.Where(phase => phase.IsRunning || phase.WasInterrupted))
+        {
+            if (_views.TryGetValue(phase.StepId, out var view) && !view.IsComplete)
+                view.ReadAgain();
+
+            await ReadAsync(phase.StepId, ct);
+        }
+    }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
+
+    /// <summary>
+    /// Closes the reader, once, however many callers arrive at the same time.
+    /// </summary>
+    /// <remarks>
+    /// <b>Both fields are taken and cleared before the first await.</b> This method is re-entrant in practice. A
+    /// render can call it while an earlier call is still awaiting the reader, and a dispose can arrive on top of both.
+    /// If the fields were left in place, the second caller would find the same source, wait for the same reader,
+    /// dispose it and set the field to null. The first caller would then resume and dereference the null, which takes
+    /// the whole circuit down with "an unhandled error has occurred".
+    /// <para>
+    /// Clearing first also makes the null check a real gate: a re-entrant call returns at once instead of doing the
+    /// work again.
+    /// </para>
+    /// </remarks>
+    private async Task StopAsync()
+    {
+        var cancellation = _cancellation;
+        var reader = _reader;
+
+        if (cancellation is null)
+            return;
+
+        _cancellation = null;
+        _reader = null;
+
+        await cancellation.CancelAsync();
+
+        if (reader is not null)
+        {
+            // Awaited rather than abandoned: the reader holds an open HTTP response, and a circuit that
+            // navigated away from twenty runs would otherwise leave twenty of them open.
+            try
+            {
+                await reader;
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected.
+            }
+        }
+
+        cancellation.Dispose();
+    }
+}

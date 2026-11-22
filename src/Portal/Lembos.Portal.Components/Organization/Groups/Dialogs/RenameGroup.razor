@@ -1,0 +1,36 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@* One field, one command. Renaming is its own contract because a group name is what owners are shown as
+   across every other module, and changing it is a different act from editing what the group says about
+   itself. *@
+
+<EntityFormDialog ConfirmLabel="Rename" SuccessMessage="Group renamed." OnSubmit="@Submit"
+                  Description="Every owned thing in the catalogue shows this name. Renaming changes what they show, not what they point at.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true"
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>The current name, so the field opens on it rather than empty.</summary>
+    [Parameter] public string? CurrentName { get; set; }
+
+    private string _name = string.Empty;
+
+    protected override void OnInitialized() => _name = CurrentName ?? string.Empty;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.UpdateGroupName.ExecuteAsync(
+            new UpdateGroupNameInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
+
+        return MutationOutcome.From(result);
+    }
+}

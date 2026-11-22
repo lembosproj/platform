@@ -1,0 +1,51 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Re-parenting, which is the command most likely to be refused and the one whose refusal is most worth
+    reading.
+
+    A domain cannot become its own ancestor, and a capability is a leaf that never parents anything — so the
+    domain validates the move against a ladder of rules, and the message it sends back says which rung
+    failed. That message is shown verbatim on the field: replacing it with "could not move" would discard
+    the only part that explains what to choose instead.
+*@
+
+<EntityFormDialog ConfirmLabel="Move" SuccessMessage="Business domain moved." OnSubmit="@Submit"
+                  Description="Moving a domain moves everything under it. The systems and child domains it holds keep their own names and owners.">
+    <ChildContent Context="errors">
+        <BusinessDomainPicker Value="@_parent" ValueChanged="@(value => _parent = value)" Exclude="@Id"
+                              Error="@(errors.Has(ParentField) || errors.Has(GeneralField))"
+                              ErrorText="@(errors.First(ParentField) ?? errors.First(GeneralField))"
+                              HelperText="Clear the field to make this a top-level domain." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ParentField = "ParentBusinessDomainId";
+
+    /// <summary>
+    /// The error key of a refusal about the move as a whole.
+    /// </summary>
+    /// <remarks>
+    /// A cycle is not a fault of the field's value on its own. It is a fault of that value combined with this domain,
+    /// so the domain layer refuses it without naming a field. The dialog shows it on the only field there is, because
+    /// an error above a one-field form is an error about that field.
+    /// </remarks>
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public BusinessDomainOption? CurrentParent { get; set; }
+
+    private BusinessDomainOption? _parent;
+
+    protected override void OnInitialized() => _parent = CurrentParent;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeBusinessDomainParent.ExecuteAsync(
+            new ChangeBusinessDomainParentInput { Id = Id, ParentBusinessDomainId = _parent?.Id });
+
+        return MutationOutcome.From(result);
+    }
+}

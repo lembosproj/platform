@@ -1,0 +1,50 @@
+@*
+    Where an execution target is, by its type: each type's own rows, read off the fragment for that type, so an account
+    is never shown a server nor a cluster an account (ADR011). Rows only: the caller's PropertyList lays them out.
+*@
+
+@switch (Target)
+{
+    case IAwsAccountConnectionFields aws:
+        <Property Name="Partition" Value="@CloudLabels.Of(aws.Partition)" />
+        <Property Name="Account" Value="@aws.AccountId" HideWhenEmpty="true" />
+        break;
+
+    case IAzureSubscriptionConnectionFields azure:
+        <Property Name="Cloud" Value="@CloudLabels.Of(azure.Cloud)" />
+        <Property Name="Subscription" Value="@azure.SubscriptionId" HideWhenEmpty="true" />
+        break;
+
+    case IGcpProjectConnectionFields gcp:
+        <Property Name="Universe" Value="@gcp.UniverseDomain" />
+        <Property Name="Project" Value="@gcp.ProjectId" HideWhenEmpty="true" />
+        break;
+
+    case IKubernetesClusterConnectionFields cluster:
+        <Property Name="Server" Value="@cluster.ServerUrl" HideWhenEmpty="true" />
+        @if (cluster.Eks is IEksClusterFields eks)
+        {
+            <Property Name="Cluster" Value="@eks.ClusterName" />
+            <Property Name="Region" Value="@eks.Region" />
+        }
+        <Property Name="Namespace in cluster" Value="@cluster.ClusterNamespace" HideWhenEmpty="true" />
+        break;
+
+    case ICloudflareAccountConnectionFields cloudflare:
+        <Property Name="Account" Value="@cloudflare.CloudflareAccountId" />
+        break;
+}
+
+@if (ShowsEmulator)
+{
+    <Property Name="Emulator" Value="@Target.EmulatorUrl" HideWhenEmpty="true" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IExecutionTargetConnectionFields Target { get; set; } = null!;
+
+    /// <summary>
+    /// Whether to show which emulator takes the place of the provider. A reader opens a target's own page to see this.
+    /// </summary>
+    [Parameter] public bool ShowsEmulator { get; set; } = true;
+}

@@ -1,0 +1,240 @@
+@inherits LembosComponentBase
+
+@*
+    Publishing an environment draft, with what it would change said first (ADR017): the server's comparison against the
+    version in force — a row per level, the foundation first, with what publishing does there — and, beside each built
+    level the draft changes, what a preview planned against the live account. The draft is already stored, so both are
+    asked as the sheet opens rather than behind a button.
+
+    The preview is the draft's as it is (ADR012). The sheet shows the one that still answers for the draft, and asks for
+    one where there is none and something built would change; the server answers a second ask with the first, so
+    reopening never plans twice. While it plans the draft is held, and publishing waits; the reader may stop it. Once a
+    level has planned, its changes are listed under the table.
+
+    The act itself, and a refusal said where it was taken, are the shared sheet's; this is the impact.
+*@
+
+<PublishDraftSheet VersionTag="@VersionTag" Publish="@PublishAsync" Ready="@(_impact is not null && !Planning)"
+                   Problem="@_problem" Class="sheet-reading"
+                   Consequence="Content is frozen at publish, and every instance of this environment should then match it. Correcting it later means publishing another version.">
+    <Impact>
+        @if (_impact is not { } impact)
+        {
+            <LoadingSkeleton Rows="4" />
+        }
+        else
+        {
+            var rows = Rows(impact);
+            var previews = impact.PreviewLevels.Count > 0 || _previewId is not null;
+
+            <div class="pub">
+                <MudText Typo="Typo.subtitle2">
+                    @(impact.ComparedToVersionTag is { Length: > 0 } against
+                        ? $"Against {against}, the version in force"
+                        : "The first version of this environment — nothing to compare it against")
+                </MudText>
+
+                @* Said of the declarations only: what stands may still differ from them, where a build did not finish, and
+                   the preview beside each level says what. *@
+                @if (!impact.HasChanges)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        It declares exactly what @impact.ComparedToVersionTag declares.
+                    </MudText>
+                }
+
+                @foreach (var finding in impact.Findings.Where(finding => !finding.AlsoInForce).OrderByDescending(finding => finding.Severity))
+                {
+                    <MudAlert Severity="@SeverityOf(finding.Severity)" Variant="Variant.Outlined" Dense="true">
+                        <MudText Typo="Typo.body2"><strong>@finding.Headline</strong></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@finding.Detail</MudText>
+                    </MudAlert>
+                }
+
+                @* Every level, not only the ones that change: "nothing happens to eu-west" is worth reading before publishing. *@
+                @if (rows.Count > 0)
+                {
+                    <MudSimpleTable Dense="true" Elevation="0" Class="pub-levels">
+                        <thead>
+                            <tr>
+                                <th>Level</th>
+                                <th>Publishing</th>
+                                @if (previews)
+                                {
+                                    <th class="pub-preview-cell">Preview</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in rows)
+                            {
+                                <tr @key="row.Name">
+                                    <td class="pub-level">
+                                        @if (row.SlotName is { } slot)
+                                        {
+                                            <code class="contract-code">@slot</code>
+                                        }
+                                        else
+                                        {
+                                            <span>Foundation</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="pub-consequence">
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@ColourOf(row.Consequence)">
+                                                @row.Consequence.ToString().ToLowerInvariant()
+                                            </MudChip>
+                                            <span class="mud-text-secondary">@row.Detail</span>
+                                        </span>
+                                    </td>
+                                    @if (previews)
+                                    {
+                                        <td class="pub-preview-cell">@PreviewCell(row)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+
+                @PreviewLine(impact)
+
+                @foreach (var row in rows)
+                {
+                    if (PlanOf(ExecutionAt(row)) is { Status: StepStatus.Succeeded } plan)
+                    {
+                        <section class="pub-changes" aria-label="@($"What the preview planned for {row.Name}")" @key="@($"changes-{row.Name}")">
+                            <MudText Typo="Typo.subtitle2">@(row.SlotName is null ? "Foundation" : $"Slot {row.SlotName}")</MudText>
+                            <WorkflowStepReport Step="@plan" Whole="true" />
+                        </section>
+                    }
+                }
+
+                @if (impact.Findings.Where(finding => finding.AlsoInForce).ToList() is { Count: > 0 } standing)
+                {
+                    <div class="pub-standing">
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            Also true of @impact.ComparedToVersionTag, so not new with this version:
+                        </MudText>
+                        <ul>
+                            @foreach (var finding in standing)
+                            {
+                                <li title="@finding.Detail">@finding.Headline</li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+    </Impact>
+</PublishDraftSheet>
+
+@code {
+    /// <summary>
+    /// What the preview did at one level: that it is planning, what it plans to change, or how it ended otherwise.
+    /// </summary>
+    private RenderFragment PreviewCell(LevelRowView row) => __builder =>
+    {
+        var execution = ExecutionAt(row);
+
+        if (execution is null)
+        {
+            if (Previewed(row) && Planning)
+            {
+                <span class="pub-planning"><MudProgressCircular Size="Size.Small" Color="Color.Primary" Indeterminate="true" /> planning</span>
+            }
+            else
+            {
+                <span class="pub-quiet" title="Not planned: publishing leaves it as it stands, or nothing is built there yet.">—</span>
+            }
+
+            return;
+        }
+
+        switch (execution.Status)
+        {
+            case StepStatus.Succeeded when execution.Changes is IChangeCountsFields changes:
+                <ChangeCountsLine Counts="@changes" />
+                break;
+            case StepStatus.Succeeded:
+                <span class="pub-quiet">no changes</span>
+                break;
+            case StepStatus.Failed:
+                <span class="pub-failed">failed</span>
+                break;
+            case StepStatus.Pending or StepStatus.Running or StepStatus.Waiting:
+                <span class="pub-planning"><MudProgressCircular Size="Size.Small" Color="Color.Primary" Indeterminate="true" /> planning</span>
+                break;
+            default:
+                <span class="pub-quiet">@StatusPresentation.Label(execution.Status).ToLowerInvariant()</span>
+                break;
+        }
+    };
+
+    /// <summary>The preview's status, with what the reader may do about it: stop it, ask again, or open it.</summary>
+    private RenderFragment PreviewLine(IGetEnvironmentVersionImpact_EnvironmentVersionImpact impact) => __builder =>
+    {
+        if (_previewId is null)
+        {
+            if (_acting)
+            {
+                <div class="pub-preview">
+                    <MudProgressCircular Size="Size.Small" Color="Color.Primary" Indeterminate="true" />
+                    <span>Starting a preview against the live account…</span>
+                </div>
+            }
+            else if (_previewProblem is { } problem)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@problem</MudAlert>
+            }
+            else if (impact.HasChanges && impact.PreviewRefusal is { } refusal)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">No preview: @refusal</MudText>
+            }
+
+            return;
+        }
+
+        <div class="pub-preview">
+            @switch (_preview?.Status)
+            {
+                case null or AttemptStatus.Running:
+                    <MudProgressCircular Size="Size.Small" Color="Color.Primary" Indeterminate="true" />
+                    <span>
+                        Planning each changed level against the live account. The draft is held until it finishes, and
+                        publishing waits for it.
+                    </span>
+                    <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" Disabled="@_acting"
+                                   OnClick="@CancelPreviewAsync">Cancel preview</MudButton>
+                    </PermissionView>
+                    break;
+                case AttemptStatus.Succeeded:
+                    <MudIcon Icon="@LembosIcons.Work.Preview" Size="Size.Small" />
+                    <span>
+                        Planned against the live account @RelativeTime.Ago(_preview.EndedAt ?? _preview.CreatedAt).
+                        Nothing was applied.
+                    </span>
+                    break;
+                default:
+                    <MudIcon Icon="@LembosIcons.Work.Preview" Size="Size.Small" Class="pub-failed" />
+                    <span>
+                        @(_preview.Status == AttemptStatus.Failed ? "The preview failed." : "The preview was stopped.")
+                        Its steps say why.
+                    </span>
+                    <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="@_acting"
+                                   OnClick="@AskAsync">Preview again</MudButton>
+                    </PermissionView>
+                    break;
+            }
+            <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="@OpenInActivity"
+                       EndIcon="@LembosIcons.Ui.OpenInNew">Open in Activity</MudButton>
+        </div>
+
+        @if (_previewProblem is { } trouble)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@trouble</MudAlert>
+        }
+    };
+}

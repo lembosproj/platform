@@ -1,0 +1,40 @@
+@*
+    Where a Terraform level keeps its state, in a line: with Lembos, or the backend and the key each environment answers
+    — one line per backend, saying only what that backend has.
+*@
+
+@switch (State)
+{
+    case IS3StateFields s3:
+        <span>
+            S3 under <code>@s3.Key</code>@(s3.Prefix is { } prefix ? $", at {prefix}/" : null),
+            @(s3.Lock is IDynamoTableLockFields table ? $"locked in {table.Table}" : "locked by a lockfile")
+        </span>
+        break;
+
+    case IKubernetesStateFields kubernetes:
+        <span>
+            Kubernetes under <code>@kubernetes.Key</code>@(kubernetes.Namespace is { } ns ? $", in {ns}" : null)
+        </span>
+        break;
+
+    case IAzureRmStateFields azure:
+        <span>
+            Azure under <code>@azure.Key</code>@(azure.Prefix is { } place ? $", at {place}/" : null), locked by a lease
+        </span>
+        break;
+
+    case IGcsStateFields gcs:
+        <span>
+            Cloud Storage under <code>@gcs.Key</code>@(gcs.Prefix is { } at ? $", at {at}/" : null), locked by a lock object
+        </span>
+        break;
+
+    default:
+        <span>Kept by Lembos</span>
+        break;
+}
+
+@code {
+    [Parameter] public ITerraformStateFields? State { get; set; }
+}

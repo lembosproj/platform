@@ -1,0 +1,8 @@
+@inherits GroupAddressFieldsBase<SlackChannelAddressDraft>
+
+@* A Slack channel, by its id: a name is not an id, and one renamed would stop being found. *@
+
+<MudTextField T="string" @bind-Value="Draft.ChannelId" Label="Slack channel id" Variant="Variant.Text" Margin="Margin.Dense"
+              Required="true" AutoFocus="true" Placeholder="C0123456789"
+              HelperText="At the bottom of the channel's details in Slack. A private channel invites the Lembos app first."
+              Error="@Refused("ChannelId")" ErrorText="@Refusal("ChannelId")" />

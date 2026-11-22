@@ -1,0 +1,51 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Inviting somebody.
+
+    Only reachable when the platform is self-managed. In directory-sourced mode membership of the directory
+    *is* the invitation, and an invited person the directory does not list would sit in Invited forever with
+    no account to accept with — so the Orchestrator refuses the command outright and the Portal does not
+    offer it. See UserManagementPolicy.
+*@
+
+<EntityFormDialog ConfirmLabel="Invite" SuccessMessage="Invitation created." OnSubmit="@Submit"
+                  Description="Creates the person here. The account they actually sign in with is a separate step.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" AutoFocus="true"
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <MudTextField @bind-Value="_email" Label="Email" Variant="Variant.Text" Margin="Margin.Dense"
+                      Required="true" InputType="InputType.Email"
+                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)"
+                      HelperText="Also how they are identified. Two people cannot share an address." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="2"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="Optional. What they do here." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string EmailField = "Email";
+    private const string DescriptionField = "Description";
+
+    private string _name = string.Empty;
+    private string _email = string.Empty;
+    private string? _description;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.InviteUser.ExecuteAsync(new InviteUserInput
+        {
+            Name = _name,
+            Email = _email,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

@@ -1,0 +1,10 @@
+/* Beside the inputs table: the same fixed columns, and a cell's content keeps inside it. */
+.contract-fit ::deep table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.contract-fit ::deep td {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}

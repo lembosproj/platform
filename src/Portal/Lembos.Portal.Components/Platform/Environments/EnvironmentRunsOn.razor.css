@@ -1,0 +1,19 @@
+/*
+    An environment-level generated target, as a card under the account it was generated in. A plain element
+    rather than MudPaper, so this file's scope reaches it: the paper renders without the attribute, and nothing
+    of this component's own sits above it for ::deep to hang on.
+*/
+.generated-target {
+    margin: .25rem 0 .75rem 1rem;
+    padding: .75rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.generated-target-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin-bottom: .25rem;
+}

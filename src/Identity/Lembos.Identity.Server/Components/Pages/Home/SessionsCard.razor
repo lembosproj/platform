@@ -1,0 +1,267 @@
+@inherits OwningComponentBase
+
+@using System.Globalization
+@using System.Net
+@using Microsoft.AspNetCore.Identity
+
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<SessionsCard> Logger
+
+@*
+    Where the person is signed in: a row per browser across the page's width, each with the applications it has
+    opened.
+
+    A row per browser and not per application, because single sign-on makes the browser the session: the Portal,
+    Temporal's UI and this server's own pages all sign in through the one cookie, so signing an application out in a
+    browser still signed in here would let it straight back in. A row's Sign out ends the browser and everything it
+    opened; the card's own ends every other browser at once.
+
+    On the page rather than in a sheet, because the table is the answer to "where am I signed in" and wants the
+    width: six facts a row read across, not stacked into a column a sheet is narrow enough to force.
+
+    Owns its services for the reason the Passkeys sheet gives. Signing out everywhere else moves the security stamp,
+    which this browser's cookie still carries the old value of, so the card tells the page, which refreshes this
+    session's cookie over HTTP — the person stays signed in here, and nowhere else.
+*@
+
+<DetailCard Title="Sessions" Icon="@LembosIcons.Ui.WebApplication" IconColor="Color.Primary">
+    <Actions>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+                   OnClick="@SignOutEverywhereElseAsync" Disabled="@(_browsers is null || _changing)">
+            Sign out everywhere else
+        </MudButton>
+    </Actions>
+    <ChildContent>
+        @if (_browsers is null)
+        {
+            <MudProgressCircular Indeterminate="true" Size="Size.Small"/>
+        }
+        else
+        {
+            <div class="sessions">
+                <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="sessions-table">
+                    <thead>
+                        <tr>
+                            <th>Browser</th>
+                            <th>Applications</th>
+                            <th>Signed in with</th>
+                            <th>Address</th>
+                            <th>Signed in</th>
+                            <th>Last active</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var browser in _browsers)
+                        {
+                            <tr>
+                                <td>@BrowserCell(browser)</td>
+                                <td>@ApplicationsCell(browser)</td>
+                                <td class="sessions-muted">@(browser.Method ?? "—")</td>
+                                <td class="sessions-muted">@Address(browser.Address)</td>
+                                <td class="sessions-muted">@Day(browser.SignedInAt)</td>
+                                <td class="sessions-muted">@(browser.IsCurrent ? "now" : Ago(browser.LastActive))</td>
+                                <td class="sessions-action">@SignOutCell(browser)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </div>
+
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
+                One sign-in per browser serves every application in it. Signing a browser out ends it everywhere: your
+                account and every application it opened ask it to sign in again. Signing out everywhere else does that
+                to every other browser; this one stays signed in.
+            </MudText>
+        }
+    </ChildContent>
+</DetailCard>
+
+@code {
+    private UserManager<ApplicationUser> _users = null!;
+    private SignedInSessions _signedIn = null!;
+    private ApplicationUser? _account;
+    private IReadOnlyList<SignedInBrowser>? _browsers;
+    private bool _changing;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    /// <summary>
+    /// This browser's session, so its rows say so and offer no sign-out of the browser doing the asking.
+    /// </summary>
+    [Parameter] public string? CurrentSession { get; set; }
+
+    /// <summary>
+    /// Raised once every other session has ended, so the page can re-issue this browser's cookie, which carries the
+    /// security stamp the sign-out just moved.
+    /// </summary>
+    [Parameter] public EventCallback SignedOutEverywhere { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _users = ScopedServices.GetRequiredService<UserManager<ApplicationUser>>();
+        _signedIn = ScopedServices.GetRequiredService<SignedInSessions>();
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _account = await _users.FindByIdAsync(User.Id.ToString());
+        _browsers = _account is null ? [] : await _signedIn.ListAsync(_account, CurrentSession);
+    }
+
+    private RenderFragment BrowserCell(SignedInBrowser browser) =>
+        @<span class="sessions-browser-row">
+            @if (browser.Icon is not null)
+            {
+                <DeviconLogo Src="@browser.Icon" Size="24"/>
+            }
+            else
+            {
+                <ToneIcon Icon="@LembosIcons.Ui.WebApplication" Color="Color.Default" Size="Size.Small"/>
+            }
+            <span class="sessions-browser-text">
+                <span class="sessions-browser-name">
+                    @browser.Browser
+                    @if (browser.IsCurrent)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Success" Class="sessions-current">This browser</MudChip>
+                    }
+                    @if (browser.SessionId is null)
+                    {
+                        <span class="sessions-muted">signed in before browsers were recorded</span>
+                    }
+                </span>
+                @if (browser.System is not null)
+                {
+                    <span class="sessions-system">
+                        @if (browser.SystemIcon is not null)
+                        {
+                            <DeviconLogo Src="@browser.SystemIcon" InTextColour="true" Size="12"/>
+                        }
+                        @browser.System
+                    </span>
+                }
+            </span>
+        </span>;
+
+    private RenderFragment ApplicationsCell(SignedInBrowser browser) =>
+        @<span class="sessions-applications">
+            @if (browser.Applications.Count == 0)
+            {
+                <span class="sessions-muted">This account only</span>
+            }
+            @foreach (var application in browser.Applications)
+            {
+                <span class="sessions-application">
+                    <AppLogo ClientId="@application.ClientId"/>
+                    <span>@application.Name</span>
+                </span>
+            }
+        </span>;
+
+    private RenderFragment SignOutCell(SignedInBrowser browser) =>
+        @<span>
+            @if (browser is { IsCurrent: false, SessionId: not null })
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+                           OnClick="@SignOutBrowserCallback(browser)" Disabled="@_changing">
+                    Sign out
+                </MudButton>
+            }
+        </span>;
+
+    /// <summary>
+    /// The row's sign-out as a typed callback rather than a lambda in the template, which the legacy Razor pipeline
+    /// this project builds with cannot compile inside <c>@code</c>.
+    /// </summary>
+    private EventCallback<MouseEventArgs> SignOutBrowserCallback(SignedInBrowser browser) =>
+        EventCallback.Factory.Create<MouseEventArgs>(this, () => SignOutBrowserAsync(browser));
+
+    private async Task SignOutBrowserAsync(SignedInBrowser browser)
+    {
+        if (_account is null || _changing || browser.SessionId is not { } sessionId) return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Sign out this browser",
+            $"Sign out {browser.Name}? It will have to sign in again for your account and every application it opened.",
+            yesText: "Sign out", cancelText: "Cancel");
+        if (confirmed is not true) return;
+
+        await ChangeAsync(async () =>
+        {
+            if (await _signedIn.SignOutBrowserAsync(_account, sessionId))
+            {
+                Logger.LogInformation("{UserId} signed out a browser session.", _account.Id);
+                Snackbar.Add($"{browser.Name} is signed out.", Severity.Success);
+            }
+        });
+    }
+
+    private async Task SignOutEverywhereElseAsync()
+    {
+        if (_account is null || _changing) return;
+
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Sign out everywhere else",
+            "Sign out every other browser, and every application in them? This browser stays signed in.",
+            yesText: "Sign out everywhere else", cancelText: "Cancel");
+        if (confirmed is not true) return;
+
+        _changing = true;
+        try
+        {
+            await _signedIn.SignOutEverywhereElseAsync(_account, CurrentSession);
+            Logger.LogInformation("{UserId} signed out everywhere else.", _account.Id);
+        }
+        finally
+        {
+            _changing = false;
+        }
+
+        await SignedOutEverywhere.InvokeAsync();
+    }
+
+    private async Task ChangeAsync(Func<Task> change)
+    {
+        _changing = true;
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            await LoadAsync();
+            _changing = false;
+        }
+    }
+
+    /// <summary>The address, or what a loopback one means: a browser on the machine this server runs on.</summary>
+    private static string Address(string? address) =>
+        address is null ? "—"
+        : IPAddress.TryParse(address, out var parsed) && IPAddress.IsLoopback(parsed) ? "This computer"
+        : address;
+
+    private static string Day(DateTimeOffset? at) =>
+        at is { } time ? time.ToString("d MMM yyyy", CultureInfo.InvariantCulture) : "—";
+
+    private static string Ago(DateTimeOffset? at)
+    {
+        if (at is not { } time)
+            return "—";
+
+        var elapsed = DateTimeOffset.UtcNow - time;
+        return elapsed switch
+        {
+            { TotalMinutes: < 1 } => "just now",
+            { TotalMinutes: < 2 } => "a minute ago",
+            { TotalHours: < 1 } => $"{(int)elapsed.TotalMinutes} minutes ago",
+            { TotalHours: < 2 } => "an hour ago",
+            { TotalDays: < 1 } => $"{(int)elapsed.TotalHours} hours ago",
+            _ => time.ToString("d MMM", CultureInfo.InvariantCulture)
+        };
+    }
+
+}

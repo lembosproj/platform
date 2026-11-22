@@ -1,0 +1,44 @@
+@*
+    One step of a workflow, as every step is drawn, whatever its type (ADR017): a head saying how it stands, what it
+    found and how long it took, with the view switch and the acts at its end; under it at most one line saying what
+    the reader should know first — why it failed, what it waits for, why it did not run; then what the step's type
+    shows, or its log. The same places for every step, so a reader never looks for the same thing in two places.
+*@
+
+<section class="wf-frame" aria-label="@Label">
+    <header class="wf-step-head">
+        <StatusChip Value="@Status" Label="@StatusLabel" />
+        @if (Found is { Length: > 0 } found)
+        {
+            <span class="wf-step-title">@found</span>
+        }
+        @if (Time is { Length: > 0 } time)
+        {
+            <span class="wf-frame-time">@time</span>
+        }
+        @if (Tools is not null)
+        {
+            <span class="wf-frame-tools">@Tools</span>
+        }
+    </header>
+
+    @if (Notice is { Length: > 0 } notice)
+    {
+        var (before, link, after) = Parts(notice);
+
+        @* "More" is drawn for every notice and shown only where it shows more: a line the script marks as cut short, or an
+           account of several lines, which opens to them as printed. *@
+        <div class="@($"wf-step-notice wf-step-notice-{NoticeTone}{(_noticeOpen ? " wf-step-notice-open" : null)}")"
+             role="@(NoticeTone == "error" ? "alert" : null)" data-lines="@(notice.Contains('\n') ? "" : null)">
+            <MudIcon Icon="@NoticeIcon" Size="Size.Small" Class="wf-step-notice-icon" />
+            <span class="wf-step-notice-text" @ref="_text">@(before)@if (link is not null){<a href="@link.Href" class="wf-step-notice-link">@link.Text</a>}@(after)</span>
+            <button type="button" class="wf-step-notice-more" aria-expanded="@(_noticeOpen ? "true" : "false")"
+                    @onclick="@ToggleNotice">@(_noticeOpen ? "Less" : ErrorCount(notice) is > 1 and var errors ? $"More · {errors} errors" : "More")</button>
+        </div>
+    }
+    @NoteContent
+
+    <div class="wf-frame-body">
+        @ChildContent
+    </div>
+</section>

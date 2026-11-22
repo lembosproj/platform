@@ -1,0 +1,27 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Replaced wholesale, same as the tags editor. Platform-owned in both modes. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Links updated." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public IReadOnlyList<EntityLinkInput>? CurrentLinks { get; set; }
+
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized() => _links = CurrentLinks ?? [];
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ReplaceUserLinks.ExecuteAsync(
+            new ReplaceUserLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
+
+        return MutationOutcome.From(result);
+    }
+}

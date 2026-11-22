@@ -1,0 +1,68 @@
+@*
+    The workload half of a rule: which workloads it matches.
+
+    Every clause is optional and they narrow together, so an empty selector matches every workload — said
+    under the fields rather than left for the reader to infer from a form with nothing in it, because a rule
+    that matches everything is a legitimate floor and an easy accident.
+*@
+
+<MudStack Spacing="2">
+    <div class="d-flex" style="gap:.75rem">
+        <MudSelect T="string" Label="Subject type" Value="@Model.SubjectType" ValueChanged="@OnSubjectTypeChanged"
+                   Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Style="max-width:12rem">
+            <MudSelectItem T="string" Value="@SubjectTypes.Component">Component</MudSelectItem>
+            <MudSelectItem T="string" Value="@SubjectTypes.Resource">Resource</MudSelectItem>
+        </MudSelect>
+
+        @* Keyed on the kind, so switching kind gives a fresh picker rather than one still holding a
+           component while it lists resources. *@
+        <CatalogTargetPicker @key="Model.SubjectType" Type="@SubjectEntityType" Label="One workload"
+                             Value="@Model.Subject" ValueChanged="@(value => Set(() => Model.Subject = value))" />
+    </div>
+
+    <SoftwareSystemPicker Label="In software system" Value="@Model.System"
+                          ValueChanged="@(value => Set(() => Model.System = value))" />
+
+    <BusinessDomainPicker Label="In business domain" Parentable="false" Value="@Model.Domain"
+                          ValueChanged="@(value => Set(() => Model.Domain = value))" />
+
+    <GroupPicker Label="Owned by" MineOnly="false" Value="@Model.OwnerGroup"
+                 ValueChanged="@(value => Set(() => Model.OwnerGroup = value))"
+                 HelperText="Workloads this group owns." />
+
+    <MudSelect T="string" Label="Built from" Value="@Model.BlueprintType"
+               ValueChanged="@(value => Set(() => Model.BlueprintType = value))"
+               Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
+               HelperText="Only workloads whose blueprint is of this type.">
+        <MudSelectItem T="string" Value="@BlueprintTypes.Component">Component blueprints</MudSelectItem>
+        <MudSelectItem T="string" Value="@BlueprintTypes.Resource">Resource blueprints</MudSelectItem>
+    </MudSelect>
+
+    @if (Model.IsEmpty)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">Nothing chosen: matches every workload.</MudText>
+    }
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired] public WorkloadSelectorModel Model { get; set; } = null!;
+
+    /// <summary>Raised on every change, so the dialog around it can re-render what depends on it.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    private EntityType SubjectEntityType =>
+        Model.SubjectType == SubjectTypes.Resource ? EntityTypes.Resources : EntityTypes.Components;
+
+    private Task OnSubjectTypeChanged(string? kind) => Set(() =>
+    {
+        if (kind == null) return;
+        Model.SubjectType = kind;
+        Model.Subject = null;
+    });
+
+    private Task Set(Action change)
+    {
+        change();
+        return Changed.InvokeAsync();
+    }
+}

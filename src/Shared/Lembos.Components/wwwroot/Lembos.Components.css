@@ -1,0 +1,1118 @@
+/*
+    ── Scrollbars ──
+
+    Thin, the theme's line colour on no track — the way the OpenAPI explorer draws its own — so a pane scrolling beside
+    the explorer, or beside another pane, is not a second, brighter kind of scrollbar. MudBlazor's own is switched off
+    (DefaultScrollbar, in MainLayout) so this is the only rule. On every element because the width is not inherited.
+*/
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--mud-palette-lines-default) transparent;
+}
+
+.mud-button-gradient-primary {
+  position: relative;
+  background-image: linear-gradient(
+    82deg,
+    rgb(89, 74, 226) 0%,
+    rgb(116, 103, 239) 100%,
+    rgb(89, 74, 226) 200%
+  );
+}
+@media (hover: hover) and (pointer: fine) {
+  .mud-button-gradient-primary: hover {
+    box-shadow:
+      0.3px 0.5px 0.4px hsla(247, 59%, 41%, 0.62),
+      0.3px 0.6px 0.5px -0.7px hsla(247, 59%, 41%, 0.54),
+      0.8px 1.6px 1.3px -1.4px hsla(247, 59%, 41%, 0.46),
+      2px 4.1px 3.4px -2.1px hsla(247, 59%, 41%, 0.38),
+      4.5px 9px 7.5px -2.9px hsla(247, 59%, 41%, 0.31),
+      8.5px 17.1px 14.3px -3.6px hsla(247, 59%, 41%, 0.23),
+      14.6px 29.2px 24.5px -4.3px hsla(247, 59%, 41%, 0.15),
+      23px 46px 38.6px -5px hsla(247, 59%, 41%, 0.08);
+  }
+}
+.mud-button-gradient-primary:active {
+  box-shadow:
+    0.3px 0.5px 0.4px hsla(247, 59%, 41%, 0.62),
+    0.3px 0.6px 0.5px -0.7px hsla(247, 59%, 41%, 0.54),
+    0.8px 1.6px 1.3px -1.4px hsla(247, 59%, 41%, 0.46),
+    2px 4.1px 3.4px -2.1px hsla(247, 59%, 41%, 0.38),
+    4.5px 9px 7.5px -2.9px hsla(247, 59%, 41%, 0.31),
+    8.5px 17.1px 14.3px -3.6px hsla(247, 59%, 41%, 0.23),
+    14.6px 29.2px 24.5px -4.3px hsla(247, 59%, 41%, 0.15),
+    23px 46px 38.6px -5px hsla(247, 59%, 41%, 0.08);
+}
+.mud-navmenu.mud-navmenu-bordered
+  .mud-nav-link.active:not(.mud-nav-link-disabled) {
+  border-inline-end-style: solid;
+  border-inline-end-width: 2px;
+  border-inline-start-width: 0;
+}
+.mud-navmenu .mud-nav-link .mud-nav-link-icon {
+  min-width: 36px;
+}
+.mud-text-secondary {
+  color: var(--mud-palette-text-secondary);
+}
+.mud-text-disabled {
+  color: var(--mud-palette-text-disabled);
+}
+.page-appbar-special-menu .mud-list-item {
+  border-radius: 6px;
+  margin: 4px 0;
+}
+.page-layout-menu-shadow {
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.12) !important;
+}
+.page-logo-filter {
+  filter: grayscale(1) opacity(0.15);
+}
+ol,
+ul {
+  list-style: none;
+}
+.page-appbar {
+  padding-left: 8px;
+  padding-right: 2px;
+}
+.page-appbar .mud-autocomplete,
+.page-menu-list .mud-autocomplete {
+  max-width: 360px;
+}
+.page-appbar .mud-button,
+.page-menu-list .mud-button {
+  font-family: "Public Sans", "Roboto", "Arial", "sans-serif";
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.75;
+  letter-spacing: 0.02857em;
+  text-transform: none;
+}
+/*
+  The bar's glyphs a size below MudBlazor's default, so they sit with the page's own icons — a stat tile's, a heading's —
+  rather than above them. Only the glyph: the button keeps its 48px, which is what a pointer and a thumb need.
+*/
+.page-appbar .mud-icon-button .mud-icon-size-medium {
+  font-size: 1.25rem;
+}
+.page-app-layout .page-single-link .mud-nav-link {
+  font-weight: 500 !important;
+}
+.lembos-logo {
+  width: 38px;
+  height: 38px;
+}
+.page-brand-text {
+  letter-spacing: 0.2rem;
+  font-weight: 400;
+  font-family: "Roboto";
+  margin-inline-start: 12px;
+  font-size: 24px;
+  user-select: none;
+}
+/* ============================================================================
+   The mini navigation drawer.
+
+   Collapsed, it is a 56px rail of icons. MudBlazor gets it to 56px and hides
+   nav link text, and that is the whole of what it knows to do — everything
+   else in the drawer keeps its full-width layout inside the narrow box and is
+   simply cut off by the edge. The rules below are what makes the rail look
+   deliberate rather than clipped.
+
+   Here rather than in the Portal layout's scoped stylesheet because every
+   element involved is MudBlazor's, not the layout's. Scoped CSS tags only the
+   elements written in a component's own markup, and `::deep` needs one of
+   those as an ancestor — the Portal's layout has none above the drawer, so a
+   scoped rule would compile to a selector matching nothing.
+   ============================================================================ */
+
+/* The wordmark goes rather than being clipped to "Lem". */
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-brand-text {
+  display: none;
+}
+
+/* The build version shrinks to a chip: the line would be clipped mid-word, and
+   which build is running is worth seeing whichever way the drawer is. The
+   whole of it is on the chip's title, and the line comes back with the labels. */
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version {
+  display: flex;
+  justify-content: center;
+  padding: 8px 4px 12px;
+}
+
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version-text {
+  display: none;
+}
+
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version .page-drawer-version-chip {
+  display: inline-flex;
+  max-width: 48px;
+  height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  font-size: .625rem;
+}
+
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version-chip .mud-chip-content {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/*
+  Icons centred in the rail.
+
+  The 36px min-width above is a gutter that lines labels up with each other in
+  the expanded drawer. In a 56px rail there are no labels to line up, and the
+  gutter pushes every icon 6px right of centre — visibly off the line the logo
+  above them sits on. 1em is the icon's own size, so the link's 16px padding
+  centres it exactly.
+*/
+.mud-drawer.mud-drawer-mini.mud-drawer--closed
+  .mud-navmenu
+  .mud-nav-link
+  .mud-nav-link-icon {
+  min-width: 1em;
+}
+
+/*
+  Link labels: taken off the screen, left in the accessibility tree.
+
+  MudBlazor hides them with `display: none`, which removes them from that tree
+  as well — and an icon-only link has no other name, so the rail would hand a
+  screen reader four unlabelled links. Clipping instead keeps each entry named.
+  The selector carries one more class than MudBlazor's so it wins on
+  specificity rather than on load order.
+*/
+.mud-drawer.mud-drawer-mini.mud-drawer--closed
+  > .mud-drawer-content
+  > .mud-navmenu
+  .mud-nav-link
+  .mud-icon-root:first-child
+  + .mud-nav-link-text {
+  display: block;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .mud-navmenu .mud-nav-link {
+  position: relative;
+}
+
+/*
+  The drawer header, and the mark in it.
+
+  Padded here rather than with a utility class so the logo lands on the same
+  centre line as the nav icons below it at both widths. It must not shrink: as
+  an ordinary flex child it was squeezed to 24px by the 56px rail, which read
+  as the brand shrinking away rather than as the drawer collapsing.
+*/
+.mud-drawer .page-drawer-header {
+  padding-inline: 16px;
+  overflow: hidden;
+}
+.mud-drawer .page-drawer-header .lembos-logo {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-header {
+  padding-inline: 8px;
+}
+.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-header .lembos-logo {
+  width: 40px;
+  height: 40px;
+}
+
+/*
+  The content column, for both browser apps: as wide as the screen gives it.
+
+  MudContainer's largest preset stops at 2560px, which on a 21:9 monitor leaves a page in the middle of the
+  desktop with a third of the screen blank. Prose would want a cap, but almost nothing on these pages is
+  prose — the Portal's are tables, which get strictly more useful with every column that fits — and width is
+  bounded per element instead: cards on a grid that adds columns, forms in a dialog of their own size.
+
+  Gutters scale with the viewport rather than being fixed, so one rule gives a phone eight sensible pixels of
+  margin and an ultra-wide a comfortable one. Shared rather than the Portal's own so Identity's account page
+  sits in the same frame as every Portal page it links to.
+*/
+.page-content {
+  width: 100%;
+  padding-inline: clamp(0.5rem, 1.75vw, 3rem);
+  padding-block: 1rem;
+}
+
+/*
+  One gutter between cards, inside the content column.
+
+  MudGrid's default spacing renders a 24px gutter while the MudStack these pages use alongside it defaults to
+  12px, so a page built from both stepped between two rhythms for no reason a reader could infer. MudBlazor
+  has no theme hook for the grid's spacing, so it is stated here, against the gutter a grid produces when
+  nothing asks for another. Confined to the content column, so a grid anywhere else keeps MudBlazor's
+  default, and a grid that genuinely wants more room still says so and still gets it.
+*/
+.page-content .mud-grid-spacing-xs-6 {
+  margin: -12px 0 0 -12px;
+  width: calc(100% + 12px);
+}
+
+.page-content .mud-grid-spacing-xs-6 > .mud-grid-item {
+  padding: 12px 0 0 12px;
+}
+
+/*
+  Dialogs, as sheets from the right edge.
+
+  The shape the Portal's release panel already had, and the one every dialog now takes: full height, flush to the
+  edge, sliding in rather than appearing in the middle of the page. A centred modal covers the thing it is about;
+  a sheet leaves the left of the page — the list, the row, the version — in view while it is being acted on.
+
+  Keyed on the position the dialog provider defaults to, so a dialog that asks for another one still gets it.
+  A dialog opened from inside a sheet is the exception, placed over that sheet (see .dialog-over-sheet below).
+  Actions sit at the foot under a rule, the confirming one first, as in the release panel; the markup keeps
+  Cancel first, which is the order a screen reader and the tab key still meet them in.
+*/
+.mud-dialog-container.mud-dialog-centerright {
+  padding-right: 0;
+  align-items: stretch;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog {
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  border-radius: 0;
+  animation: lembos-sheet-in .15s cubic-bezier(0.39, 0.575, 0.565, 1) both;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog.mud-dialog-width-sm {
+  max-width: 30rem;
+}
+
+/* A sheet that is read more than filled in, such as an environment's publish sheet with its plans: wider than a form,
+   narrower than a page, so its lines stay short enough to read. */
+.mud-dialog-container.mud-dialog-centerright .mud-dialog.sheet-reading {
+  max-width: 50rem;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-title {
+  padding: 1.25rem 1.25rem .5rem;
+  border-radius: 0;
+}
+
+/*
+  The close button on the title's line, centred on its first line, as a workflow's sheet centres its own on the line of
+  its head's buttons: MudBlazor places it a few pixels above, where it read as belonging to nothing.
+*/
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-title .mud-button-close {
+  top: .75rem;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog .mud-dialog-content {
+  padding: .5rem 1.25rem 1rem;
+  border-radius: 0;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--mud-palette-lines-default);
+  border-radius: 0;
+}
+
+@keyframes lembos-sheet-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+/*
+  A dialog opened from inside a sheet: compact and centred on that sheet rather than a second sheet over it, so
+  what it confirms stays in view behind it. The container is moved onto the sheet's rectangle by
+  Lembos.Components.Sheets.js, which also decides when a dialog is one and holds it back while it reads; the backdrop
+  still covers the page.
+*/
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet {
+  left: var(--over-left);
+  top: var(--over-top);
+  width: var(--over-width);
+  height: var(--over-height);
+  padding: 1.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet .mud-dialog,
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet .mud-dialog.mud-dialog-width-sm {
+  position: relative;
+  inset: auto;
+  height: auto;
+  max-height: 100%;
+  width: 100%;
+  /* Wide enough for a row of name, kind and value, as an input's sheet has; never wider than the sheet it is over. */
+  max-width: 40rem;
+  margin: 0;
+  border-radius: var(--mud-default-borderradius);
+  animation: lembos-over-sheet-in .12s ease-out both;
+}
+
+/* Still reading what it shows: there, so its first field can take the focus, but not yet seen. Its way in starts when
+   it is shown. */
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet.dialog-reading .mud-dialog {
+  opacity: 0;
+  animation: none;
+}
+
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet .mud-dialog-actions {
+  border-radius: 0 0 var(--mud-default-borderradius) var(--mud-default-borderradius);
+}
+
+/*
+  Lighter than a dialog's backdrop over the page, and there at once: the sheet under it is what the dialog edits, and
+  stays readable. Faded in at full shade, it read as the sheet opening again.
+*/
+.mud-dialog-container.mud-dialog-centerright.dialog-over-sheet .mud-overlay-scrim {
+  opacity: .5;
+  animation: none;
+}
+
+@keyframes lembos-over-sheet-in {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The build version, sitting at the foot of the drawer — as a line, until the
+   drawer is a rail and it becomes a chip (see the rail rules above). */
+.page-drawer-version {
+  padding: 8px 16px 12px;
+  white-space: nowrap;
+}
+
+.page-drawer-version .page-drawer-version-chip {
+  display: none;
+}
+
+/*
+  Below the drawer's breakpoint, a rail is not one of the shapes this drawer
+  has: a phone gets the overlay, hidden until asked for.
+
+  MudBlazor agrees — it degrades a mini drawer to a temporary one under the
+  breakpoint — but it cannot know the viewport until its JavaScript has
+  measured one, so a prerendered page renders the rail first and corrects it a
+  moment later. That moment is a 56px strip of icons with a close button in it,
+  which is the one arrangement this drawer should never show. The breakpoint is
+  a constant on both sides, so stating it here closes the window.
+*/
+@media (max-width: 959.98px) {
+  .mud-drawer.mud-drawer-mini.mud-drawer--closed {
+    display: none;
+  }
+
+  /*
+    And nothing about a mini drawer moves the page at these widths.
+
+    MudBlazor lays the page out from the drawer's declared variant, not from the temporary one it actually
+    degrades to, and it does so in rules with no width bound on them. So a phone was left making room for a
+    rail that is never drawn there: the app bar was inset and narrowed by 56px, and the drawer pushed the
+    page its own width right as it opened, off the side of the screen. An overlay covers; only a docked drawer
+    displaces.
+
+    The app bar is the visible one. Indented by the missing rail, its menu button sat 68px from the left
+    edge while the account button stayed flush against the right — the bar reading as though it had been
+    nudged sideways, because it had.
+
+    `header` in the selector only to outweigh MudBlazor's own, which matches on exactly as many classes.
+  */
+  .mud-layout[class*="-mini-"] .mud-main-content,
+  .mud-layout[class*="-mini-"] header.mud-appbar {
+    margin-left: 0;
+    margin-right: 0;
+    width: 100%;
+  }
+
+  /*
+    Even padding, so the bar has two matching ends.
+
+    The desktop bar is deliberately lopsided — 8px against 2px — because the controls at each end are not
+    the same shape. The phone's bar is two icon buttons and a wordmark between them, and there the
+    lopsidedness is just visible: one glyph closer to its edge than the other, with nothing to explain why.
+  */
+  .page-appbar {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+.search-dialog-content {
+  height: 480px;
+  max-height: 80vh;
+}
+.search-dialog-results {
+  margin-top: 8px;
+}
+.search-results-list {
+  background-color: transparent;
+}
+.search-results-list .mud-list-item {
+  background-color: var(--mud-palette-surface);
+  margin: 4px 0;
+  border-radius: 4px;
+}
+.search-results-list .mud-list-item .mud-typography-body2 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mud-palette-text-secondary);
+}
+.search-group-header {
+  padding-top: 12px;
+  padding-bottom: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .search-results-list .mud-list-item:hover {
+    color: var(--mud-palette-primary-text);
+    background-color: var(--mud-palette-primary);
+  }
+  .search-results-list .mud-list-item:hover .mud-typography-body2 {
+    color: var(--mud-palette-primary-text);
+  }
+  .search-results-list .mud-list-item:hover .mud-icon-root {
+    color: var(--mud-palette-primary-text) !important;
+  }
+}
+.search-results-list .mud-list-item:active {
+  color: var(--mud-palette-primary-text);
+  background-color: var(--mud-palette-primary);
+}
+.search-results-list .mud-list-item:active .mud-typography-body2 {
+  color: var(--mud-palette-primary-text);
+}
+.search-results-list .mud-list-item:active .mud-icon-root {
+  color: var(--mud-palette-primary-text) !important;
+}
+@media (max-width: 960px) {
+  :root {
+    --mud-drawer-width-left: 300px !important;
+  }
+}
+input.page-width-slider {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  position: relative;
+  display: block;
+  width: 100%;
+  background-color: rgba(0, 0, 0, 0);
+  cursor: pointer;
+}
+input.page-width-slider:focus {
+  outline: none;
+}
+input.page-width-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 0;
+}
+input.page-width-slider::-moz-range-track {
+  width: 100%;
+  height: 0;
+}
+input.page-width-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 2px;
+  height: 64px;
+  width: 10px;
+  transition: box-shadow 0.2s;
+  box-shadow: var(--mud-elevation-25);
+}
+input.page-width-slider::-moz-range-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 2px;
+  height: 64px;
+  width: 10px;
+  transition: box-shadow 0.2s;
+  box-shadow: var(--mud-elevation-25);
+}
+input.page-width-slider::-webkit-slider-runnable-track {
+  background-color: rgba(0, 0, 0, 0);
+}
+input.page-width-slider::-moz-range-track {
+  background-color: rgba(0, 0, 0, 0);
+}
+input.page-width-slider::-webkit-slider-thumb {
+  background-color: var(--mud-palette-surface);
+}
+input.page-width-slider::-moz-range-thumb {
+  background-color: var(--mud-palette-surface);
+}
+input.page-width-slider::-webkit-slider-thumb:hover {
+  cursor: col-resize;
+}
+input.page-width-slider::-moz-range-thumb:hover {
+  cursor: col-resize;
+}
+
+/* FocusOnNavigate moves focus to the page's h1 after each navigation so assistive technology announces the
+   new page rather than leaving the user at the top of the document. That heading is not interactive and is
+   not reachable by Tab — it carries tabindex="-1" purely so it can receive focus programmatically — so the
+   ring the browser draws around it marks a target the user never chose, and reads as a stray highlight on
+   the title of every page.
+
+   Scoped to tabindex="-1" so it only ever affects programmatic focus targets: buttons, links and inputs
+   keep their focus rings, which are the ones a keyboard user actually needs. */
+[tabindex="-1"]:focus,
+[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+.text-right {
+    text-align: right;
+}
+
+/*
+    The frame a rendered document sits in: an outlined panel with a bar naming what it is.
+
+    Global rather than scoped beside DocumentFrame, because the frame is a MudPaper — a component, not an
+    element written in that file — and Blazor stamps its scope attribute onto elements only. A scoped rule
+    here matches nothing and reports nothing: the panel simply renders without the clipping and the height
+    it was written to have, which is how a document came to draw outside the frame around it.
+*/
+.document-frame {
+    /* Clips whatever is rendered inside to the panel's rounded corners — a viewer that draws its own
+       background would otherwise square them off at the bottom. */
+    overflow: hidden;
+}
+
+.document-frame-bar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .25rem .5rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    background-color: var(--mud-palette-background-gray);
+    /* A bar that collapses when it holds nothing but a label leaves the border floating against the
+       content. */
+    min-height: 2.25rem;
+}
+
+/*
+    The filling variant: a column of a fixed-height bar and a document that takes the rest.
+
+    `flex` rather than `height: 100%` because the parent is a flex column too, and a percentage height
+    against a flex-sized parent is the one case where browsers have long disagreed.
+*/
+.document-frame-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.document-frame-fill .document-frame-bar {
+    /* Sized by its contents, and never squeezed by the document below it. */
+    flex: 0 0 auto;
+}
+
+/*
+    A page whose content is one document rather than a column of cards.
+
+    The default column grows to whatever it holds and lets the page scroll, which is right for a detail page
+    made of cards — there is no natural bottom to hold them against. A document has one: it is a single thing
+    the reader scrolls through, and a panel that stops at an arbitrary height leaves dead space beneath it on
+    a tall screen while still hiding the rest of the document.
+
+    So the column is sized to the screen and the document takes what is left of it. The reason that is worth
+    the chain of rules below is that it produces one scroll region rather than two: the page cannot scroll,
+    so the wheel is always the document's, and the reader never crosses a boundary between two scrolls that
+    nothing on screen marks.
+
+    `min-height: 0` on every link in the chain is what makes it work. A flex child defaults to
+    `min-height: auto` — it refuses to shrink below its content — so without it each element in turn is as
+    tall as the document, and the page scrolls after all.
+
+    Opted into per page, by putting `page-fill` on the column that holds the document. Matched with `:has()`
+    from the outside rather than passed down as a parameter, because the elements between the two are
+    MudBlazor's and take no class from us.
+*/
+.page-fill {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/*
+    A detail page's tabs take the same chain: every tab is one box reaching the bottom of the window, and what
+    it holds scrolls inside it — the shape the Activity tab had on its own. Tabs that were a column of cards
+    left the page to scroll past the header and the tab strip, so the strip that switches between them
+    scrolled away with whatever was being read.
+
+    Matched on the tabs being the page's own (a direct child of the content column) rather than opted into per
+    page, because the rule is the same on all fourteen detail pages and a class written into each is fourteen
+    places for one of them to forget.
+*/
+.page-content:has(.page-fill),
+.page-content:has(> .mud-tabs) {
+    display: flex;
+    flex-direction: column;
+}
+
+/*
+    `> .mud-tab-panel` under `.mud-tabs-panels`, not `.mud-tab-panel` alone: MudBlazor puts that class on the
+    tab headers too, so the bare selector turned every header into a column while a page-fill tab was open —
+    the icon stacked over its label on that one tab and sat beside it on all the others.
+*/
+.page-content:has(.page-fill) > .mud-tabs,
+.page-content:has(.page-fill) .mud-tabs-panels,
+.page-content:has(.page-fill) .mud-tabs-panels > .mud-tab-panel,
+.page-content > .mud-tabs,
+.page-content > .mud-tabs .mud-tabs-panels {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/*
+    The box itself, and its own scroll, so the tab strip above stays put.
+
+    Only the open panel, and as specific as MudBlazor's own rule for it: that one makes the open panel
+    `display: contents`, which draws no box at all — so a border set on it was silently not there — and the
+    panels not open are hidden by a `display: none` this must not outrank.
+*/
+.page-content > .mud-tabs .mud-tabs-panels > .mud-tab-panel.mud-tab-panel-active:not(.mud-tab):not(.mud-tab-panel-hidden) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: auto;
+}
+
+/*
+    A page fades in as it arrives, and what a tab holds as the tab is picked, so rows that arrive a moment later land in
+    a pane still appearing rather than popping into an empty one. A tab's box stays; what is in it fades. A sheet
+    (`data-sheet`) is left out: a fading element is drawn in a layer of its own, and a sheet inside it would pass under
+    the app bar while it faded. So a page fades by its parts above the tabs and its tab strip, and the open tab by what
+    it holds, each sheet apart.
+*/
+.page-content > :not(.mud-tabs),
+.page-content > .mud-tabs > .mud-tabs-tabbar,
+.page-content > .mud-tabs .mud-tabs-panels > .mud-tab-panel-active > * > :not([data-sheet]) {
+    animation: lembos-fade-in .15s ease-out;
+}
+
+@keyframes lembos-fade-in {
+    from { opacity: 0; }
+}
+
+/*
+    ── Inside the box, no cards ──
+
+    The tab is the card. A card inside it was a box in a box, and a tab of three cards read as three things
+    floating on a panel rather than as one page of three parts. So a DetailCard in a tab is only a section: its
+    title over its content, the grid's gutter as the space between sections, and no border, background or rule
+    of its own — the lines between sections said nothing the spacing did not. `!important` where what it
+    undoes is MudBlazor's utility classes (pa-4, mb-3, gap-n) or the page's grid gutter.
+*/
+.page-content > .mud-tabs .mud-tab-panel-active .mud-grid {
+    margin: 0 !important;
+    width: 100% !important;
+}
+
+.page-content > .mud-tabs .mud-tab-panel-active .mud-grid > .mud-grid-item {
+    padding: 0 !important;
+}
+
+.page-content > .mud-tabs .mud-tab-panel-active > .mud-stack {
+    gap: 0 !important;
+}
+
+.page-content > .mud-tabs .mud-tab-panel-active .detail-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 1rem !important;
+}
+
+/*
+    In a version pane the pane's padding is the edge, so a section's content starts where the version's head does
+    rather than a card's padding further in — as a version's document does, which is no card. The space between two
+    sections side by side is then the grid's gap, taken out of their widths so a pair still shares a row.
+*/
+.page-content > .mud-tabs .mud-tab-panel-active .versions-detail .detail-card {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+}
+
+.page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid {
+    column-gap: 2rem;
+}
+
+/*
+    Every split a pane uses, not only halves: a width of p takes p of the row less (1 - p) of the gap, so any two that
+    make twelve columns still share it — a slot's "Runs on" at nine and its lifecycle at three wrapped onto two rows
+    while only halves gave the gap back.
+*/
+@media (min-width: 960px) {
+    .page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid > .mud-grid-item-md-3 {
+        flex-basis: calc(25% - 1.5rem);
+        max-width: calc(25% - 1.5rem);
+    }
+
+    .page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid > .mud-grid-item-md-4 {
+        flex-basis: calc(100% / 3 - 4rem / 3);
+        max-width: calc(100% / 3 - 4rem / 3);
+    }
+
+    .page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid > .mud-grid-item-md-6 {
+        flex-basis: calc(50% - 1rem);
+        max-width: calc(50% - 1rem);
+    }
+
+    .page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid > .mud-grid-item-md-8 {
+        flex-basis: calc(200% / 3 - 2rem / 3);
+        max-width: calc(200% / 3 - 2rem / 3);
+    }
+
+    .page-content > .mud-tabs .mud-tab-panel-active .versions-detail .mud-grid > .mud-grid-item-md-9 {
+        flex-basis: calc(75% - .5rem);
+        max-width: calc(75% - .5rem);
+    }
+}
+
+/* A notice standing on its own in a tab, not inside a section, keeps off the box's edges. */
+.page-content > .mud-tabs .mud-tab-panel-active > .mud-alert,
+.page-content > .mud-tabs .mud-tab-panel-active > .mud-stack > .mud-alert {
+    margin: 1rem;
+}
+
+/*
+    A tab that already is one box — the releases and the versions, a list beside what is open, each scrolling
+    inside itself — fills the panel without a border of its own doubling the panel's.
+*/
+.page-content > .mud-tabs .mud-tabs-panels > .mud-tab-panel.mud-tab-panel-active:not(.mud-tab):not(.mud-tab-panel-hidden):has(.releases, .versions) {
+    overflow: hidden;
+}
+
+.page-content > .mud-tabs .mud-tab-panel .releases,
+.page-content > .mud-tabs .mud-tab-panel .versions {
+    border: 0;
+    border-radius: 0;
+}
+
+/*
+    ── A section that takes the height the tab leaves ──
+
+    An Overview is a stack of sections, and the last one may be something that reads better larger — the relations
+    map. Marked `.tab-fill`, it takes whatever height the sections above it leave in the box, and never less than
+    its own: the grid becomes a column so the spare height has one place to go, rather than being shared out to
+    every row of a wrapping grid. Only where the box is pinned to the window (below) and wide enough for the map's
+    panel to sit beside it; anywhere else the page scrolls as before.
+*/
+@media (min-width: 1280px) and (min-height: 45rem) {
+    .page-content > .mud-tabs .mud-tab-panel-active .mud-grid:has(.tab-fill) {
+        flex: 1 0 auto;
+        flex-direction: column;
+        flex-wrap: nowrap;
+    }
+
+    /* `flex` in full: an xs-12 item's 100% basis is a height in a column, and would make every row the box. */
+    .page-content > .mud-tabs .mud-tab-panel-active .mud-grid:has(.tab-fill) > .mud-grid-item {
+        flex: 0 0 auto;
+    }
+
+    .page-content > .mud-tabs .mud-tab-panel-active .mud-grid:has(.tab-fill) > .mud-grid-item:has(.tab-fill),
+    .page-content > .mud-tabs .mud-tab-panel-active .detail-card:has(.tab-fill),
+    .page-content > .mud-tabs .mud-tab-panel-active .detail-card:has(.tab-fill) > .detail-card-body {
+        display: flex;
+        flex-direction: column;
+        flex: 1 0 auto;
+    }
+}
+
+/*
+    The height itself, which is the only part that is conditional.
+
+    Below this the chain stays flexed but nothing pins it to the viewport, so every element falls back to
+    its content's height and the page scrolls as it always did. Which is the right answer on a short window:
+    pinned to the viewport there, the header and the version row leave the document a strip too small to
+    read, and the page cannot scroll to make up for it.
+
+    `dvh` rather than `vh` so a phone's collapsing address bar does not leave the document overhanging the
+    screen by the height of the bar it just hid.
+*/
+@media (min-width: 60rem) and (min-height: 45rem) {
+    .page-content:has(.page-fill),
+    .page-content:has(> .mud-tabs) {
+        /* The app bar, which the main content is already padded past. */
+        height: calc(100dvh - 4rem);
+    }
+}
+
+/*
+    ── An act that only exists where the page it opens can render ──
+
+    Three detail pages carry a button into a version builder, and the builder needs a width a phone does
+    not have. A button leading to "open this on a desktop" wastes the tap, so it is not offered.
+
+    Stated as a breakpoint rather than measured with `MudHidden`, which is what these three used to use.
+    MudHidden asks the browser how wide it is and renders nothing until the answer comes back, so the
+    button arrived after the card around it had already been read and moved everything beside it as it
+    landed. A media query is in the prerendered markup; a measured viewport is not.
+
+    Global rather than scoped, because it is the same rule on three pages and a scoped copy in each is
+    three copies free to drift — and because a rule written in a page's own stylesheet cannot reach a
+    wrapper the page hands to a component anyway.
+*/
+.act-wide {
+    display: none;
+}
+
+@media (min-width: 960px) {
+    .act-wide {
+        display: contents;
+    }
+}
+
+/*
+    ── Tone icons ──
+
+    A glyph on a wash of its own colour (see ToneIcon). Global because the tile is passed into other components'
+    markup — a page header, a section head, a link to another entity — where a scoped rule cannot reach it.
+*/
+.tone-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 8px;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+.tone-icon .mud-icon-root {
+    color: inherit;
+}
+
+.tone-icon-small {
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 6px;
+}
+
+.tone-icon-medium {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.tone-icon-large {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 10px;
+}
+
+.tone-icon-large .mud-icon-root {
+    font-size: 1.5rem;
+}
+
+.page-header-identity {
+    display: flex;
+    align-items: flex-start;
+    gap: .875rem;
+    min-width: 0;
+}
+
+.page-header-identity .page-header-icon {
+    margin-top: .125rem;
+}
+
+.page-header-text {
+    min-width: 0;
+}
+
+/*
+    ── Lists ──
+
+    Every list of rows the Portal draws — a module's table, a tab that is one list — reads like the versions and
+    the releases: small headings held at the top, rows ruled beneath, the content inset from the box's edge by
+    the same 1rem as the head above it. Keyed on `list-body`, which ModuleBrowser and ListPanel put on the
+    element their rows scroll in.
+*/
+.list-body .mud-table {
+    background: transparent;
+}
+
+.list-body .mud-table-container {
+    overflow: visible;
+}
+
+.list-body .mud-table-head .mud-table-cell {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: .625rem;
+    background: var(--mud-palette-surface);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.list-body .mud-table-body .mud-table-cell {
+    padding-block: .625rem;
+}
+
+.list-body .mud-table-cell:first-child {
+    padding-left: 1rem;
+}
+
+.list-body .mud-table-cell:last-child {
+    padding-right: 1rem;
+}
+
+.list-body .mud-alert {
+    margin: 1rem;
+}
+
+.list-body .mud-pagination {
+    margin-block: .75rem;
+}
+
+/*
+    ── A row is one link ──
+
+    The row's own link — `row-link`, on the name — is stretched over the whole row, so the row opens what it
+    names wherever it is clicked, as a version or a release row does. Still a real anchor: it is what the
+    keyboard reaches, what a middle-click opens in a new tab, and what a screen reader announces. Any other
+    link or control in the row is lifted above the stretched one so it keeps its own target.
+*/
+.list-body .mud-table-body tr {
+    position: relative;
+}
+
+.list-body .mud-table-body tr:has(.row-link) {
+    cursor: pointer;
+}
+
+a.row-link {
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a.row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+a.row-link:focus-visible {
+    outline: none;
+}
+
+a.row-link:focus-visible::after {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.list-body .mud-table-body tr:has(.row-link) :is(a:not(.row-link), button, .mud-chip, .mud-tooltip-root, input) {
+    position: relative;
+    z-index: 1;
+}
+
+.list-body .mud-table-body tr:has(.row-link):hover a.row-link {
+    color: var(--mud-palette-primary);
+}
+
+/*
+    ── Filter pills ──
+
+    A list's facets as one row of pills (FilterMenu, FilterToggle), drawn to the measure of MudBlazor's small
+    outlined chip so they sit level with the kind chips on a Dependencies tab. Global because the pill is the
+    activator MudMenu renders inside its own markup, which a scoped rule cannot reach.
+*/
+.filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    height: 1.5rem;
+    padding: 0 .375rem 0 .625rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 1rem;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: .8125rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.filter-pill:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.filter-pill:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.filter-pill-label {
+    color: var(--mud-palette-text-secondary);
+}
+
+.filter-pill-label::after {
+    content: ":";
+}
+
+/* A facet that is narrowing the list says so in the primary colour, so a filter left on is never missed. */
+.filter-pill-on {
+    border-color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+    color: var(--mud-palette-primary);
+}
+
+.filter-pill-on .filter-pill-value {
+    font-weight: 600;
+}
+
+button.filter-pill:not(:has(.filter-pill-label)) {
+    padding-right: .625rem;
+}
+
+/*
+    A pill never outgrows the row it is in: a long value — a qualified system name in a 15rem rail — is cut with an
+    ellipsis and given whole in the tooltip. The label and the caret keep their size, so what the pill filters on
+    is always legible. MudMenu wraps the activator in two divs of its own, which must give way as well.
+*/
+.filter-pill {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.filter-pill-label,
+.filter-pill .mud-icon-root {
+    flex: 0 0 auto;
+}
+
+.filter-pill-value {
+    min-width: 0;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mud-menu:has(> .mud-menu-activator > .filter-pill),
+.mud-menu-activator:has(> .filter-pill) {
+    max-width: 100%;
+    min-width: 0;
+}

@@ -1,0 +1,11 @@
+@inherits GroupAddressFieldsBase<TeamsChannelAddressDraft>
+
+@*
+    A Teams channel, by its link: the one thing Teams lets anybody copy that names both the channel and its team.
+*@
+
+<MudTextField T="string" @bind-Value="Draft.Link" Label="Link to the channel" Variant="Variant.Text" Margin="Margin.Dense"
+              InputType="InputType.Url" Required="true" AutoFocus="true" MaxLength="2048"
+              Placeholder="https://teams.microsoft.com/l/channel/…"
+              HelperText="In Teams: ⋯ beside the channel's name → Get link to channel. The Lembos app must be in that team; private channels cannot be used."
+              Error="@Refused("Link")" ErrorText="@Refusal("Link")" />

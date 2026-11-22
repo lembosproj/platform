@@ -1,0 +1,45 @@
+fragment WebhookRequestFields on WebhookRequest {
+  webhookId
+  url
+  eventId
+  body
+}
+
+query GetWebhookDeliveryRequest($id: UUID!) {
+  webhookDeliveryRequest(id: $id) {
+    ...WebhookRequestFields
+  }
+}
+
+query GetWebhookVerificationRequest($webhookId: UUID!) {
+  webhookVerificationRequest(webhookId: $webhookId) {
+    ...WebhookRequestFields
+  }
+}
+
+mutation IssueWebhookSigningKey($webhookId: UUID!, $reason: String) {
+  issueWebhookSigningKey(input: { webhookId: $webhookId, reason: $reason }) {
+    key
+    retiringKey
+  }
+}
+
+mutation RecordWebhookDelivery($input: RecordWebhookDeliveryInput!) {
+  recordWebhookDelivery(input: $input)
+}
+
+mutation ConnectWebhook($id: UUID!, $url: String!) {
+  connectWebhook(input: { id: $id, url: $url })
+}
+
+mutation RecordWebhookVerificationFailure($id: UUID!, $url: String!, $reason: String!) {
+  recordWebhookVerificationFailure(input: { id: $id, url: $url, reason: $reason })
+}
+
+query GetWebhookDeliveriesPastRetention($take: Int!) {
+  webhookDeliveriesPastRetention(take: $take)
+}
+
+mutation RemoveWebhookDeliveriesPastRetention($deliveryIds: [UUID!]!) {
+  removeWebhookDeliveriesPastRetention(input: { deliveryIds: $deliveryIds })
+}

@@ -1,0 +1,332 @@
+@inherits LembosComponentBase
+@inject IOrchestratorClient Orchestrator
+@using Lembos.Portal.Components.Platform.Artifacts
+@using Lembos.Portal.Components.Workspace.Components.Dialogs
+
+@*
+    Where this component actually is: a row per slot it has been placed in, environments in promotion order — with
+    what is pinned there and whether what runs agrees. No time axis, and nothing for the places it is not; how it
+    got there is the Activity tab.
+
+    A row per slot rather than a box per slot: the tab reads like the versions and the releases beside it, and
+    each row opens the workload instance it names.
+
+    This tab used to open on a grid of every environment the component touched — wanted, admitted, refused,
+    clamped — above this table. That answers "where could it run and why not", which is the version's question and
+    is read on the Versions tab, where the intent is written. Here the question is what is there.
+
+    Nothing here adds or removes a placement. Where a component runs is decided by the version's intent and reached by
+    promoting a release along its path, and a placement is managed there too: a second way in, from this tab, was a
+    placement — or the end of one — that no release asked for.
+
+    A row's deployments open in a sheet: what stood in that slot, newest first. From there a person may roll the
+    placement back to an earlier deployment. That changes what runs in a slot the component already stands in, and it
+    is a release workflow of its own, which the Activity tab lists and opens.
+*@
+<ListPanel Title="Instances" Count="@(Busy || Error is not null ? null : Total)">
+    <Note>
+        <CardNote Title="Instances"
+                  Summary="one per slot, with what it is pinned to">
+            <MudText Typo="Typo.body2">
+                An instance is the record of the component in one slot of one
+                environment: the spec version and the build it is asked to run,
+                and what Lembos last applied there. It is out of date when the two
+                differ; it has drifted when what stands was changed outside Lembos,
+                as a drift check finds it.
+            </MudText>
+        </CardNote>
+    </Note>
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@(Error ?? _fetchError)"
+                      OnRetry="@OnRetry"
+                      IsEmpty="@(!Busy && Error is null && Total == 0)"
+                      EmptyTitle="Not placed anywhere"
+                      EmptyIcon="@LembosIcons.WorkloadInstance"
+                      EmptyDescription="Where this runs is the version's to say. A slot appears here once a release carrying it is promoted there.">
+            @* A placement in a draining slot is its owner's to move; one past its deadline is said apart. *@
+            <DrainAlerts Placements="@Draining" />
+
+            @if (Delivery is { LeavingPlacements.Count: > 0 } leavingFrom)
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@LembosIcons.Ui.Drain">
+                    <MudText Typo="Typo.body2">
+                        <strong>Leaving.</strong>
+                        @(leavingFrom.LeavingPlacements.Count == 1 ? "One placement is" : $"{leavingFrom.LeavingPlacements.Count} placements are") no
+                        longer named by the version in force: @Where(leavingFrom.LeavingPlacements). Its next release takes
+                        @(leavingFrom.LeavingPlacements.Count == 1 ? "it" : "them") away, as the version's page says.
+                    </MudText>
+                </MudAlert>
+            }
+
+            @*
+                A row per slot, in promotion order — the left-to-right a release's graph reads in, top to bottom —
+                and each row is the workload instance it names: clicking it opens that instance.
+
+                What a reader scans this for is which places are wrong, so the row leads with its state as a
+                coloured glyph — the column the releases lead with too — and the one red row is found without
+                reading a cell.
+            *@
+            <MudTable Items="@Rows" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Slot</MudTh>
+                    <MudTh>Environment</MudTh>
+                    <MudTh>Pinned</MudTh>
+                    <MudTh>Observed</MudTh>
+                    <MudTh>Lifecycle</MudTh>
+                    <MudTh />
+                </HeaderContent>
+                <RowTemplate Context="instance">
+                    <MudTd DataLabel="Slot">
+                        <div class="d-flex align-center" style="gap:.75rem">
+                            <ToneIcon Icon="@LembosIcons.WorkloadInstance" Color="@StateColor(instance)" Size="Size.Small" />
+                            <a class="row-link" href="@EntityTypes.WorkloadInstances.HrefFor(instance.Id)">@instance.SlotName</a>
+                        </div>
+                        @if (instance.IsOverdue)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-error-text">
+                                overdue
+                                @if (instance.SlotDrainingUntil is { } due)
+                                {
+                                    <text>· was due </text><Timestamp Value="@due" />
+                                }
+                            </MudText>
+                        }
+                        else if (instance.MustLeave)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-warning-text">
+                                must leave
+                                @if (instance.SlotDrainingUntil is { } deadline)
+                                {
+                                    <text>by </text><Timestamp Value="@deadline" />
+                                }
+                            </MudText>
+                        }
+                        @if (!instance.MustLeave && Delivery!.Leaving(instance) is { } leaving)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-warning-text">
+                                @(leaving.Action == "Kept" ? "no longer named · kept" : "no longer named · leaves with the next release")
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Environment">
+                        @if (instance.Environment is { } environment)
+                        {
+                            <MudLink Href="@EntityTypes.Environments.HrefFor(environment.Id)" Typo="Typo.body2">
+                                @environment.QualifiedName
+                            </MudLink>
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@environment.Stage</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Restricted</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Pinned">
+                        @* What is pinned here: the artifact, and the spec version, which names the blueprint version too.
+                           The artifact running is said only where it is not the one pinned — agreement is the ordinary case. *@
+                        <MudText Typo="Typo.body2" HtmlTag="span">
+                            @if (instance.Desired.Artifact is { } artifact)
+                            {
+                                <MudLink Href="@EntityTypes.Artifacts.HrefFor(artifact.Id)" Typo="Typo.body2">
+                                    artifact @ArtifactNames.Of(artifact.Tag, artifact.Digest)
+                                </MudLink>
+                                <text> · </text>
+                            }
+                            @if (Delivery!.SpecVersionTag(instance.Desired.InstanceSpecVersionId) is { Length: > 0 } tag)
+                            {
+                                <MudLink Href="@VersionHref(tag)" Typo="Typo.body2">spec @tag</MudLink>
+                            }
+                            else
+                            {
+                                <span class="mud-text-secondary">spec not recorded</span>
+                            }
+                        </MudText>
+                        @if (ComponentDeliveryContext.ArtifactDrift(instance) is { Length: > 0 } running)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-warning-text">running artifact @running</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Observed">
+                        @* Never collapse unobserved into "no drift". *@
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StateColor(instance)">
+                            @(instance.HasDrifted ? "drifted"
+                              : instance.IsOutOfDate ? "out of date"
+                              : instance.AwaitingFirstObservation ? "unobserved"
+                              : "no drift")
+                        </MudChip>
+                        @if (instance.Observed?.Health is { Length: > 0 } health)
+                        {
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">@health.ToLowerInvariant()</MudText>
+                        }
+                        @if (instance.ObservedAt is { } observed)
+                        {
+                            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                <Timestamp Value="@observed" />
+                            </MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
+                    <MudTd>
+                        @* Opened by its key and the placement's id, so a link can land on it. *@
+                        <PermissionView Permission="@PermissionNames.AutomationWorkflowsRead">
+                            <MudIconButton Icon="@LembosIcons.Ui.History" Size="Size.Small"
+                                           title="Deployments" aria-label="@($"Deployments in slot {instance.SlotName}")"
+                                           OnClick="@(() => OpenDialogByKey(DeploymentsDialog, instance.Id.ToString()))" />
+                        </PermissionView>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+
+            <Pager Count="@InMemoryPage.CountFor(Total, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
+        </RequestState>
+    </ChildContent>
+</ListPanel>
+
+@code {
+    /// <summary>The delivery the page read, or null while it is still being read.</summary>
+    [Parameter] public ComponentDeliveryContext? Delivery { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Asks the page to read the delivery again after it failed.</summary>
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>Where a spec version's own link goes — the page knows its address.</summary>
+    [Parameter, EditorRequired] public Func<string, string> VersionHref { get; set; } = null!;
+
+    /// <summary>
+    /// Raised when someone asks for a rollback from a placement's deployments. The page opens its release workflow.
+    /// </summary>
+    [Parameter] public EventCallback<Guid> OnRolledBack { get; set; }
+
+    private IReadOnlyList<IComponentPlacement> Instances => Delivery?.Instances ?? [];
+
+    /// <summary>
+    /// The placements whose slot is draining. They are read from the first fifty, which nearly always hold every
+    /// placement.
+    /// </summary>
+    private IReadOnlyList<DrainingPlacement> Draining =>
+    [
+        .. Instances
+            .Where(instance => instance.MustLeave)
+            .Select(instance => new DrainingPlacement(
+                instance.Id, Where([instance]), instance.SlotDrainingUntil, instance.IsOverdue))
+    ];
+
+    private static string Where(IEnumerable<IComponentPlacement> placements) =>
+        string.Join(", ", placements.Select(instance => $"{instance.Environment?.QualifiedName ?? "an environment"} · {instance.SlotName}"));
+
+    // ── Paging ──
+    //
+    // The delivery read holds the first fifty placements, which is every placement nearly always: then the tab pages
+    // what it has, in promotion order, without asking again. Past that it reads each page from the server — in the
+    // server's order across pages, promotion order within one.
+
+    private const int PageSize = 25;
+    private const string PageParam = "page";
+
+    private int _page = 1;
+    private IReadOnlyList<IComponentPlacement>? _fetched;
+    private string? _fetchError;
+
+    /// <summary>
+    /// What the page on screen was read for: the delivery's list and the page number. So the page is read only once.
+    /// </summary>
+    private (IReadOnlyList<IComponentPlacement> Held, int Page)? _fetchedFor;
+
+    /// <summary>Every placement, as the server counts them.</summary>
+    private int Total => Delivery?.PlacedCount ?? 0;
+
+    private bool HoldsAll => Instances.Count >= Total;
+
+    /// <summary>The page on screen, in the order the path promotes through its environments.</summary>
+    private IEnumerable<IComponentPlacement> Rows =>
+        HoldsAll
+            ? InMemoryPage.Of([.. InPromotionOrder(Instances)], _page, PageSize)
+            : InPromotionOrder(_fetched ?? []);
+
+    private IEnumerable<IComponentPlacement> InPromotionOrder(IEnumerable<IComponentPlacement> placements) =>
+        Delivery?.PlacesByEnvironmentOf(placements).SelectMany(environment => environment) ?? [];
+
+    protected override void OnQueryParamsChanged(QueryParamState query) =>
+        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        if (!query.WasChanged(PageParam))
+            return;
+
+        await FetchAsync();
+        StateHasChanged();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await FetchAsync();
+        await OpenDialogFromUrlAsync();
+    }
+
+    // ── A placement's deployments ──
+
+    private const string DeploymentsDialog = "deployments";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            // A placement this tab holds, by its id. A link to one since torn down opens nothing.
+            [DeploymentsDialog] = new(PermissionNames.AutomationWorkflowsRead, () => ForSubject<IComponentPlacement>(
+                [.. Instances, .. _fetched ?? []], instance => instance.Id.ToString(), ShowDeploymentsAsync))
+        };
+
+    /// <summary>A placement named in the URL waits for the placements to arrive.</summary>
+    protected override bool DialogsReady => Delivery is not null;
+
+    private async Task ShowDeploymentsAsync(IComponentPlacement instance)
+    {
+        var dialog = await Dialogs.ShowAsync<PlacementDeployments>(
+            $"Deployments in {instance.Environment?.QualifiedName ?? "an environment"} · {instance.SlotName}",
+            new DialogParameters<PlacementDeployments> { { sheet => sheet.InstanceId, instance.Id } },
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false, Data: Guid workflowId })
+        {
+            // The page's navigation to the workflow takes this key out of the URL. This tab's own close must not
+            // write it back.
+            EndDialogByOutcome();
+            await OnRolledBack.InvokeAsync(workflowId);
+        }
+    }
+
+    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    private async Task FetchAsync()
+    {
+        if (Delivery is null || HoldsAll)
+        {
+            _fetched = null;
+            _fetchError = null;
+            return;
+        }
+
+        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _page)
+            return;
+
+        _fetchedFor = (Instances, _page);
+
+        var result = await Orchestrator.ListComponentPlacements.ExecuteAsync(
+            Delivery.Component.Id, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+
+        _fetchError = result.IsErrorResult() ? result.Errors[0].Message : null;
+        _fetched = result.Data?.Placements?.Items ?? [];
+    }
+
+    private static Color StateColor(IComponentPlacement instance) =>
+        ComponentDeliveryContext.PlacementTone(instance) switch
+        {
+            "warning" => Color.Warning,
+            "info" => Color.Info,
+            _ => Color.Success
+        };
+}

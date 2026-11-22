@@ -1,0 +1,54 @@
+@*
+    A card's explanation, demoted.
+
+    Every DetailCard on these pages used to open with a paragraph saying what the card was, set in body
+    weight above the data. It is the right paragraph — most of these aggregates are named after a domain
+    concept whose meaning is not guessable — and it is in the wrong place: on the Environment overview those
+    paragraphs were about a third of the rendered text, indistinguishable from facts, and read by nobody
+    after the first visit.
+
+    So the clause stays in the card and the paragraph moves behind an (i). A reader who needs it is one
+    click away, on their first visit and their hundredth, and a reader who does not gets the card.
+
+    A menu rather than a tooltip, for the reason MapHelp already gives: hover does not exist on a touch
+    screen, and the reader least sure what a card is showing them is the one who could not have found a
+    tooltip.
+*@
+
+<div class="d-flex align-center" style="gap:.25rem; min-width:0">
+    @if (Summary is { Length: > 0 } summary)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary text-truncate">@summary</MudText>
+    }
+
+    @if (ChildContent is not null)
+    {
+        <MudMenu Icon="@LembosIcons.Ui.Info" Size="Size.Small" Color="Color.Default" Dense="true"
+                 AriaLabel="@($"About {Title}")"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <ChildContent>
+                <div class="pa-4" style="max-width:24rem">
+                    <MudText Typo="Typo.subtitle2" Class="mb-2">@Title</MudText>
+                    @ChildContent
+                </div>
+            </ChildContent>
+        </MudMenu>
+    }
+</div>
+
+@code {
+    /// <summary>
+    /// What the long form is about, as the popover's own heading.
+    /// </summary>
+    /// <remarks>
+    /// Usually the card's title. The caller passes it because a CardNote does not know what it has been put inside.
+    /// A popover headed "About" tells a screen reader nothing about which of the six cards on the page it belongs to.
+    /// </remarks>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The one clause worth carrying at caption weight beside the card's title.</summary>
+    [Parameter] public string? Summary { get; set; }
+
+    /// <summary>The full explanation, behind the (i). Without it, the note is only the summary.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

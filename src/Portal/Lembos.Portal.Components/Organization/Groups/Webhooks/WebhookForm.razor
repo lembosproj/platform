@@ -1,0 +1,37 @@
+@*
+    A webhook's own fields, in the order a reader decides them: what it is called, where it posts, what it is sent,
+    whose events those are, and what they are narrowed to (ADR020). The add and change sheets both draw this over a
+    WebhookDraft, so a section added here is in both.
+
+    A URL that differs from the one the webhook has is a new endpoint nobody has heard from: it is sent a test event,
+    and nothing else goes there until it accepts one. Said before saving, so the row going back to waiting is not a
+    surprise.
+*@
+
+<MudStack Spacing="4">
+    <MudTextField @bind-Value="Draft.Name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
+                  Required="true" AutoFocus="@Adding" MaxLength="100" Placeholder="Incident bot"
+                  Error="@Errors.Has(NameField)" ErrorText="@Errors.First(NameField)" />
+
+    <MudTextField @bind-Value="Draft.Url" Label="Endpoint URL" Variant="Variant.Text" Margin="Margin.Dense"
+                  InputType="InputType.Url" Required="true" Immediate="true" Placeholder="https://hooks.acme.com/lembos"
+                  HelperText="HTTPS, or HTTP to localhost. Each event is posted there as JSON, and a redirect is not followed."
+                  Error="@Errors.Has(UrlField)" ErrorText="@Errors.First(UrlField)" />
+
+    @if (OriginalUrl is { } url && Draft.MovesFrom(url))
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@LembosIcons.Ui.Info">
+            A new URL is sent a test event, and nothing else goes there until its endpoint accepts one.
+        </MudAlert>
+    }
+
+    <WebhookEventPicker Catalog="@Catalog" @bind-Values="Draft.EventTypes"
+                        Error="@Errors.Has(EventTypesField)" ErrorText="@Errors.First(EventTypesField)" />
+
+    <MudSwitch T="bool" @bind-Value="Draft.IncludeSubgroups" Color="Color.Primary"
+               Label="@($"Also what {GroupName}'s subgroups own")" />
+
+    @* After the switch, since whose environments and catalogue may be picked is what the switch decides. *@
+    <WebhookNarrowingPicker GroupId="@GroupId" GroupName="@GroupName" IncludeSubgroups="@Draft.IncludeSubgroups"
+                            @bind-Environments="Draft.Environments" @bind-Subjects="Draft.Subjects" Errors="@Errors" />
+</MudStack>

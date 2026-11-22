@@ -1,0 +1,38 @@
+@*
+    Where each section of a draft stands, as the server reads it (ADR017) — the reading publishing refuses from, drawn
+    and nothing more. A check not answered yet is pending rather than a refusal: an unchecked source has nothing wrong
+    with it.
+*@
+
+<DetailCard Title="Before it can be published">
+    <MudStack Spacing="1">
+        @foreach (var item in Items)
+        {
+            <div class="d-flex align-center" style="gap:.5rem">
+                <MudIcon Icon="@IconOf(item.State)" Color="@ColorOf(item.State)" Size="Size.Small"
+                         aria-label="@item.State.ToString()" />
+                <MudText Typo="Typo.body2" Style="min-width:9rem"><strong>@item.Section</strong></MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@item.Note</MudText>
+            </div>
+        }
+    </MudStack>
+</DetailCard>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<IReadinessSectionFields> Items { get; set; } = [];
+
+    private static string IconOf(ReadinessState state) => state switch
+    {
+        ReadinessState.Ready => LembosIcons.Ui.Check,
+        ReadinessState.Pending => LembosIcons.Ui.History,
+        _ => LembosIcons.Ui.Info
+    };
+
+    private static Color ColorOf(ReadinessState state) => state switch
+    {
+        ReadinessState.Ready => Color.Success,
+        ReadinessState.Blocked => Color.Error,
+        ReadinessState.Caution => Color.Warning,
+        _ => Color.Default
+    };
+}

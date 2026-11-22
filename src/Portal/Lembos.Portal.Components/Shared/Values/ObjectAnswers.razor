@@ -1,0 +1,88 @@
+@*
+    An object answered a property at a time, in the order its type declares them: each one this side may set with how
+    it is answered and the answer (AnswerField), and each the blueprint answers itself read in its place — so the
+    object is shown whole and nothing about it has to be remembered from another page.
+*@
+
+<div class="answers">
+    @foreach (var (name, member) in Schema.Properties)
+    {
+        <div class="answers-row" @key="name">
+            <div class="answers-name">
+                <code>@name</code>
+                @if (Schema.IsRequired(name))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning" Class="ml-1" Inline="true">required</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" title="@SchemaText.TypeOf(member.RawJson)">
+                    @SchemaText.BriefTypeOf(member.RawJson)
+                </MudText>
+            </div>
+            @if (IsEditable(name))
+            {
+                <AnswerField Answer="@AnswerOf(name)" Schema="@member" Targets="@Targets" UnsetLabel="@UnsetLabel"
+                             Standing="@StandingOf?.Invoke(name)" Label="@name" OnChange="@OnChange"
+                             Missing="@IsMissing(name)" />
+            }
+            else if (OwnRows?.Contains(name) == true)
+            {
+                @* A collection nested here is edited on its own row, where it merges or is replaced on its own. *@
+                var nested = StandingOf?.Invoke(name);
+                <div class="answers-fixed">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Own row</MudText>
+                    <SourcedValue Json="@(nested?.Text is null ? nested?.Json : null)" Text="@nested?.Text" Source="@nested?.Source" />
+                </div>
+            }
+            else
+            {
+                @* The blueprint's own answer: read with the rest, nothing to choose. *@
+                var fixedAt = StandingOf?.Invoke(name);
+                <div class="answers-fixed">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@FixedLabel</MudText>
+                    <SourcedValue Json="@fixedAt?.Json" Text="@fixedAt?.Text" Source="@fixedAt?.Source" />
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The object's type, with every member: those this side may set and those it may not.</summary>
+    [Parameter, EditorRequired] public JsonSchemaNode Schema { get; set; } = null!;
+
+    /// <summary>
+    /// The label on a member that this side may not set: the blueprint's member, or one carried over unchanged.
+    /// </summary>
+    [Parameter] public string FixedLabel { get; set; } = "Blueprint";
+
+    /// <summary>
+    /// Members edited on rows of their own, such as collections nested here. This sheet shows them but does not set
+    /// them.
+    /// </summary>
+    [Parameter] public IReadOnlySet<string>? OwnRows { get; set; }
+
+    /// <summary>The members this side may set; null for every one.</summary>
+    [Parameter] public IReadOnlySet<string>? Editable { get; set; }
+
+    /// <summary>Each member's answer, by name. An answer is added for a member that has none yet.</summary>
+    [Parameter, EditorRequired] public Dictionary<string, Answer> Answers { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<AnswerTarget> Targets { get; set; } = [];
+
+    [Parameter] public string? UnsetLabel { get; set; } = "Default";
+
+    /// <summary>
+    /// The value a member has while unset. For a member this side may not set, it is what the blueprint answers.
+    /// </summary>
+    [Parameter] public Func<string, Standing>? StandingOf { get; set; }
+
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    private bool IsEditable(string name) => Editable?.Contains(name) ?? true;
+
+    /// <summary>A required member that is left unset and has no value.</summary>
+    private bool IsMissing(string name) =>
+        Schema.IsRequired(name) && !AnswerOf(name).IsSet && StandingOf?.Invoke(name) is not { Json: not null } and not { Text: not null };
+
+    private Answer AnswerOf(string name) => Answers.TryGetValue(name, out var answer) ? answer : Answers[name] = new Answer();
+}

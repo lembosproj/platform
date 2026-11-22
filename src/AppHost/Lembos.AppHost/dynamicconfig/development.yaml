@@ -1,0 +1,27 @@
+# Temporal server dynamic configuration.
+#
+# Read by the server at startup and polled thereafter; every setting here is a "feature enable" flag that
+# defaults to false in the server itself, so a key removed from this file is a feature switched off rather
+# than a feature left alone.
+#
+# The list-of-constrained-values shape is Temporal's own, not decoration: each entry may carry constraints
+# such as `namespace:` to scope the value. No constraints means "everywhere", which is what a single-node
+# development server wants.
+#
+# Keys are lower-cased when the file is loaded, so case here is a readability choice. Spelled as the server's
+# own constants spell them, which is what a search of the Temporal source will match.
+
+# ── Making workers visible in the UI ──
+#
+# Two flags, and both are needed, because they are the two halves of one feature: the first lets a worker
+# *send* its periodic heartbeat, and the second lets a client — the Web UI and `temporal worker list` among
+# them — *read* what was sent. Enabling only the first collects data nothing can ask for; enabling only the
+# second offers an empty list.
+#
+# Nothing is needed on the worker's side. The .NET SDK has sent these since well before the version this
+# repository pins, but only when the server permits it, which is exactly what these flags decide.
+frontend.WorkerHeartbeatsEnabled:
+  - value: true
+
+frontend.ListWorkersEnabled:
+  - value: true

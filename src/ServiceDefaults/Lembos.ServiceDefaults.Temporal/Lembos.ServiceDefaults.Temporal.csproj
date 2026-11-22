@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!--
+    Durable execution, for services that start workflows or host workers. Separate because the Temporal SDK
+    carries a native core and weighs a few hundred megabytes across its runtime identifiers — Portal is an
+    OAuth client with no workflows, and putting this in the base defaults would hand it all of that to get
+    health checks. Same dividing line ADR009 draws for resource-server auth.
+    -->
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+        <PackageReference Include="Temporalio.Extensions.Hosting" />
+        <PackageReference Include="Temporalio.Extensions.OpenTelemetry" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+    </ItemGroup>
+
+</Project>

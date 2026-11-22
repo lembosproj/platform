@@ -1,0 +1,917 @@
+@page "/platform/environments/{Id:guid}"
+@using Forms = Lembos.Portal.Components.Platform.Environments.Dialogs
+@attribute [Authorize]
+@inherits VersionedEntityDetailPageBase<IGetEnvironment_Environment, IGetEnvironment_Environment_Versions>
+
+@*
+    One environment, and the slots that subdivide it.
+
+    Versions are drafted, edited and published on the Versions tab, a section at a time (ADR017); what each slot
+    hosts and every act on a slot are on the Slot allocation tab; what each level resolves to is on the Overview, the
+    foundation's before the slots and each slot's in its card.
+
+    Slots are the substance rather than a footnote. They are what lets one environment hold several instances of
+    the same component — the alternative, one environment per market, destroys both promotion into a stage and any
+    single answer to "what is running in production".
+*@
+
+<PageTitle>@(EntityName ?? "Environment") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such environment"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been decommissioned, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to environments</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } environment)
+        {
+            var standing = new EnvironmentStanding(environment);
+
+            <PageHeader Title="@environment.QualifiedName" Description="@environment.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Color="@(EnvironmentStages.IsProduction(environment.Stage) ? Color.Error : Color.Default)">
+                        @EnvironmentStages.Label(environment.Stage)
+                    </MudChip>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@environment.Type</MudChip>
+                    <StatusChip Value="@environment.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(environment)" />
+                </Actions>
+            </PageHeader>
+
+            @*
+                Said above everything else, because it changes what the page offers: an archived environment
+                takes no new versions and builds nothing, while every slot already standing keeps standing.
+            *@
+            @if (IsArchived(environment))
+            {
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+                    Archived <Timestamp Value="@environment.ArchivedAt" />@(environment.ArchiveReason is { Length: > 0 } reason ? $" — {reason}" : null).
+                    No new versions can be published and nothing new is built. Slots already standing keep
+                    standing until each is torn down.
+                </MudAlert>
+            }
+
+            @* A freeze changes what every release reaching this environment does, so it is said before anything else
+               on the page that is about the environment's own state. *@
+            @if (environment.ReleasesFrozenAt is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+                    Releases frozen <Timestamp Value="@environment.ReleasesFrozenAt" />@(environment.ReleaseFreezeReason is { Length: > 0 } why ? $" — {why.TrimEnd('.')}" : null).
+                    No release enters until the freeze is lifted; what was already deploying finishes, and lower stages
+                    keep taking releases.
+                </MudAlert>
+            }
+
+            @*
+                What changed, above the tabs.
+
+                This replaces a drift alert and the sentence under the slots restating it: two renderings of one
+                fact, neither a link to the slot in question. The band says it once, and the cards beneath say
+                which slot and what about it.
+            *@
+            <StatusBand>
+                <StatFigure Label="Slots" Value="@standing.SlotsFigure"
+                            Detail="@standing.SlotsNote"
+                            Hint="The slots this environment offers, and whether any wants looking at."
+                            Tone="@(standing.Unwell.Count > 0 ? Color.Warning : Color.Default)" />
+
+                <StatFigure Label="Version"
+                            Value="@(environment.EffectiveVersion?.VersionTag ?? "none published")"
+                            Hint="The published version every slot is built from, and what new work here resolves against."
+                            Href="@(environment.EffectiveVersion is { } published
+                                      ? VersionHref(published.VersionTag)
+                                      : null)"
+                            Tone="@(environment.EffectiveVersion is null ? Color.Warning : Color.Default)" />
+
+                @* The build, not one of its levels: a build is what publishing or a Recreate asked for, its levels its groups. *@
+                <StatFigure Label="Last build" Value="@LastBuildFigure"
+                            Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
+                            Hint="The most recent build of this environment: a published version's provision, or a slot's Recreate. Opens it."
+                            Href="@(_lastBuild is { } opens ? WorkflowLinks.Workflow(Type.HrefFor(Id), opens.Id) : null)"
+                            Tone="@(_lastBuild?.Status == AttemptStatus.Failed ? Color.Error : Color.Default)" />
+
+                @*
+                    The targets every built slot is bound to, not the ones the version names.
+
+                    Binding happens once, when a slot is first built — see the note on BoundTargets — so this is
+                    where work here actually runs, which is the fact worth carrying, and it says so plainly
+                    when the slots disagree about it.
+                *@
+                <StatFigure Label="Runs on" Value="@standing.BoundTargetFigure"
+                            Hint="Where work placed here runs. Bound when each slot was built, not re-derived."
+                            Href="@standing.BoundTargetHref" />
+
+            </StatusBand>
+
+            @*
+                Tabbed like every other detail page that carries more than one question. Overview is what
+                the environment *is*; Allocation is what each slot hosts and what is done to it; Versions is the
+                history of the declaration.
+            *@
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <EnvironmentOverviewTab Standing="@standing" VersionHref="@VersionHref" />
+                </MudTabPanel>
+
+                @*
+                    How work is distributed over the slots: each slot's state and every act on it — cordon, drain,
+                    tear down, recreate — beside where it runs and the instances it hosts, which are what
+                    those acts move. In place of a flat list of instances: an instance is "environment × slot", so it
+                    is found under its slot.
+                *@
+                <MudTabPanel Text="@Counts.Labelled("Slot allocation", standing.SlotRows.Count)" ToolTip="@Counts.Whole(standing.SlotRows.Count)"
+                             Icon="@LembosIcons.Slot" IconColor="Color.Warning">
+                    <EnvironmentAllocationTab Standing="@standing"
+                                         Selected="@_openSlot" SelectedChanged="@OnOpenSlotChanged"
+                                         Revision="@_revision"
+                                         OnStateChanged="@RefreshEnvironmentAsync"
+                                         OnRecreate="@(slot => OpenDialogByKey(RecreateSlotDialogKey, slot.SlotName))"
+                                         OnOpenWorkflow="@OpenWorkflowAsync" />
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Versions", environment.Versions.Count)" ToolTip="@Counts.Whole(environment.Versions.Count)"
+                             Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                    <EnvironmentVersionsTab Environment="@environment"
+                                            Selected="@Selected"
+                                            Options="@VersionOptions"
+                                            SelectedChanged="@OnVersionChanged"
+                                            VersionOpen="@VersionOpen" OnVersionClosed="@CloseVersion"
+                                            VersionHref="@VersionHref"
+                                            OnNewVersion="@(() => OpenDialogByKey(NewVersionDialogKey))"
+                                            OnEdit="@(section => OpenVersionDialog(section, Selected!))"
+                                            OnEditInput="@OpenInput"
+                                            OnEditOutput="@OpenOutput"
+                                            OnEditSlot="@(slot => OpenDialogByKey(EnvironmentVersionSections.Slot, $"{Selected!.VersionTag}|{slot}"))"
+                                            OnEditTarget="@(key => OpenDialogByKey(EnvironmentVersionSections.Target, $"{Selected!.VersionTag}|{key}"))"
+                                            OnPublish="@(version => OpenVersionDialog(PublishVersionDialogKey, version))"
+                                            OnDeprecate="@(version => OpenVersionDialog(DeprecateVersionDialogKey, version))"
+                                            OnWithdraw="@(version => OpenVersionDialog(WithdrawVersionDialogKey, version))" />
+                </MudTabPanel>
+
+                @*
+                    What has happened here, a row per workflow: the provisions that build each published version, the
+                    previews of drafts, the drains and teardowns of slots, and the releases that come in. A row opens
+                    the workflow's details beside the rows, or under its row on a phone. No button: publishing a version
+                    is what starts a build.
+                *@
+                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                    <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All"
+                                 Revision="@_revision" Empty="@NothingDoneHere"
+                                 OnChanged="@RefreshEnvironmentAsync" />
+                </MudTabPanel>
+
+                @*
+                    The event trail, as every other detail page carries it.
+
+                    This page had none, which stopped mattering the moment its audit card was demoted into
+                    two rows of the facts card: those say when this was last touched, and the reader who
+                    then asks *what* was done had nowhere to go. An environment is the thing on this platform
+                    whose history people most often have to reconstruct after the fact — who cordoned a
+                    slot, who withdrew the version everything was resolving from — and it was the one page
+                    that could not answer.
+                *@
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@environment.Id" SubjectType="environment" />
+                </MudTabPanel>
+            </MudTabs>
+
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Allocation, TabKeys.Versions, TabKeys.Activity, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.Environments;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    // ── The environment itself ──
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialogKey = "rename";
+    private const string DescriptionDialogKey = "description";
+    private const string OwnerDialogKey = "owner";
+    private const string ArchiveDialogKey = "archive";
+    private const string RestoreDialogKey = "restore";
+    private const string FreezeDialogKey = "freeze-releases";
+    private const string UnfreezeDialogKey = "unfreeze-releases";
+    private const string TeardownDialogKey = "teardown";
+    private const string TeardownSlotDialogKey = "teardown-slot";
+    private const string ChooseSlotToTearDownDialogKey = "teardown-which-slot";
+    private const string RecreateSlotDialogKey = "recreate-slot";
+    private const string PublishVersionDialogKey = "publish-version";
+    private const string DeprecateVersionDialogKey = "deprecate-version";
+    private const string WithdrawVersionDialogKey = "withdraw-version";
+    private const string NewVersionDialogKey = "new-version";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(Rename)),
+            [DescriptionDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(EditDescription)),
+            [OwnerDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(ChangeOwner)),
+            [ArchiveDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => WithEntity(Archive)),
+            [RestoreDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => WithEntity(Restore)),
+            [FreezeDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(FreezeReleases)),
+            [UnfreezeDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(UnfreezeReleases)),
+            [TeardownDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive,
+                () => WithEntity(environment => environment.TeardownRefusal is null ? TearDownEnvironment(environment) : Task.CompletedTask)),
+            // A drain that does not keep the slot, so the drain's permission.
+            [TeardownSlotDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForSlot(TearDown)),
+            [ChooseSlotToTearDownDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(ChooseSlotToTearDown)),
+            [RecreateSlotDialogKey] = new(PermissionNames.DeliveryEnvironmentInstancesWrite, () => ForSlot(Recreate)),
+            [PublishVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForVersion(PublishDraft)),
+            [DeprecateVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => ForVersion(DeprecateVersion)),
+            [WithdrawVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => ForVersion(WithdrawVersion)),
+
+            // A draft, section by section — each card's Edit, by the section's key (ADR017).
+            [NewVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(NewVersion)),
+            [EnvironmentVersionSections.Rename] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(RenameDraft)),
+            [EnvironmentVersionSections.Discard] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(DiscardDraft)),
+            [EnvironmentVersionSections.Notes] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(EditNotes)),
+            [EnvironmentVersionSections.BlueprintVersion] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(EditBlueprintVersion)),
+            [EnvironmentVersionSections.Hosting] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(EditHosting)),
+            // One input from its row, addressed as "<tag>|<input>", a slot's as "<tag>/<slot>|<input>".
+            [EnvironmentVersionSections.Input] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraftInput(EditInput)),
+            [EnvironmentVersionSections.SlotInput] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraftInput(EditInput)),
+            // One output from its row, the version's as "<tag>|<output>", a slot's own as "<tag>/<slot>|<output>".
+            [EnvironmentVersionSections.Output] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraftInput(EditOutput)),
+            [EnvironmentVersionSections.SlotOutput] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraftInput(EditOutput)),
+            // One slot as "<tag>|<slot>", a new one by the version's tag.
+            [EnvironmentVersionSections.Slot] = new(PermissionNames.DeliveryEnvironmentsWrite,
+                () => ForDraftInput((draft, _, slot) => EditSlot(draft, slot))),
+            [EnvironmentVersionSections.SlotOrder] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(EditSlotOrder)),
+            [EnvironmentVersionSections.AddSlot] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(draft => EditSlot(draft, null))),
+            // One target as "<tag>|<key>", a new one by the version's tag.
+            [EnvironmentVersionSections.Target] = new(PermissionNames.DeliveryEnvironmentsWrite,
+                () => ForDraftInput((draft, _, key) => EditTarget(draft, key))),
+            [EnvironmentVersionSections.AddTarget] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForDraft(draft => EditTarget(draft, null)))
+        };
+
+    // ── A draft, section by section ──
+
+    private IReadOnlyList<VersionSeed> SeedChoices =>
+        [.. Versions.Select(version => new VersionSeed(version.Id, version.VersionTag, version.Status))];
+
+    private async Task NewVersion(IGetEnvironment_Environment environment)
+    {
+        string? drafted = null;
+
+        var choices = await Orchestrator.GetEnvironmentTargetChoices.ExecuteAsync();
+        var blueprints = await Orchestrator.GetEnvironmentBlueprintVersionChoices.ExecuteAsync();
+
+        // A new version needs a target and a blueprint version, so a failed read is said rather than offering a sheet
+        // with none to pick.
+        if (choices.IsErrorResult() || blueprints.IsErrorResult())
+        {
+            Snackbar.Add((choices.IsErrorResult() ? choices.Errors : blueprints.Errors)[0].Message, Severity.Error);
+            return;
+        }
+
+        var targets = (choices.Data?.ExecutionTargets?.Items ?? [])
+            .Select(target => new TargetChoice(target.Id, $"{target.QualifiedName} — {ExecutionTargetTypes.Label(target.Type)}"))
+            .ToList();
+
+        await ShowDialogAsync<NewVersionSheet>($"New version of {environment.QualifiedName}", new DialogParameters
+        {
+            { nameof(NewVersionSheet.Versions), SeedChoices },
+            { nameof(NewVersionSheet.StartFrom), environment.EffectiveVersion?.Id ?? Versions.FirstOrDefault()?.Id },
+            { nameof(NewVersionSheet.TagHelp), "The tag an instance records — 1.4.0, v2, 2026-01." },
+            { nameof(NewVersionSheet.CopiedHelp), "Its blueprint version, slots, values and outputs." },
+            {
+                nameof(NewVersionSheet.BuiltFrom),
+                (IReadOnlyList<TargetChoice>)[.. EnvironmentBlueprintChoices.Of(blueprints.Data).Select(choice => new TargetChoice(choice.Id, choice.Label))]
+            },
+            { nameof(NewVersionSheet.BuiltFromOf), (Func<Guid, Guid?>)(id => Versions.FirstOrDefault(version => version.Id == id)?.BlueprintVersionId) },
+            { nameof(NewVersionSheet.BuiltFromHelp), "The environment blueprint version it is built from: its foundation, each slot's level, and the targets they generate." },
+            { nameof(NewVersionSheet.Targets), targets },
+            { nameof(NewVersionSheet.TargetOf), (Func<Guid, Guid?>)(id => Versions.FirstOrDefault(version => version.Id == id)?.Targets.FirstOrDefault(target => target.Alias is null)?.TargetId) },
+            {
+                nameof(NewVersionSheet.Draft),
+                (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
+                    await Orchestrator.StartEnvironmentDraft.ExecuteAsync(new StartEnvironmentDraftInput
+                    {
+                        Id = environment.Id,
+                        VersionTag = draft.Tag,
+                        BlueprintVersionId = draft.BuiltFromId ?? Guid.Empty,
+                        TargetId = draft.TargetId ?? Guid.Empty,
+                        CopyFromVersionId = draft.CopyFrom,
+                        Description = draft.Notes
+                    })))
+            },
+            { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
+        });
+
+        if (drafted is not null)
+            OnVersionChanged(drafted);
+    }
+
+    private async Task RenameDraft(IGetEnvironment_Environment_Versions version)
+    {
+        string? renamed = null;
+
+        await ShowDialogAsync<RenameDraftSheet>($"Rename '{version.VersionTag}'", new DialogParameters
+        {
+            { nameof(RenameDraftSheet.CurrentTag), version.VersionTag },
+            { nameof(RenameDraftSheet.Description), "The tag an instance records once this is published." },
+            {
+                nameof(RenameDraftSheet.Rename),
+                (Func<string, Task<MutationOutcome>>)(async tag => MutationOutcome.From(
+                    await Orchestrator.RenameEnvironmentDraft.ExecuteAsync(
+                        new RenameEnvironmentDraftInput
+                        {
+                            Id = Id,
+                            VersionId = version.Id,
+                            VersionTag = tag,
+                            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                        })))
+            },
+            { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
+        });
+
+        if (renamed is not null)
+            OnVersionChanged(renamed);
+    }
+
+    private Task EditNotes(IGetEnvironment_Environment_Versions version) =>
+        EditDescriptionAsync(version.VersionTag, version.Description,
+            "What changes in this version, for whoever reads why the environment changed.",
+            async notes => MutationOutcome.From(await Orchestrator.SetEnvironmentDraftNotes.ExecuteAsync(
+                new SetEnvironmentDraftNotesInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Description = notes,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+                })));
+
+    private Task DiscardDraft(IGetEnvironment_Environment_Versions version) =>
+        ConfirmAsync(
+            title: $"Discard '{version.VersionTag}'?",
+            message: "The draft is removed and its tag is free again.",
+            consequence: "Nothing can have realised a draft, so nothing breaks — and nothing of it can be recovered.",
+            confirmLabel: "Discard",
+            success: $"Draft '{version.VersionTag}' discarded.",
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardEnvironmentDraftVersion.ExecuteAsync(
+                new DiscardEnvironmentDraftVersionInput { Id = Id, VersionId = version.Id })),
+            confirmColor: Color.Error);
+
+    private Task EditBlueprintVersion(IGetEnvironment_Environment_Versions version) =>
+        ShowDialogAsync<Forms.EditEnvironmentBlueprintVersion>($"{version.VersionTag} · built from", new DialogParameters
+        {
+            { nameof(Forms.EditEnvironmentBlueprintVersion.EnvironmentId), Id },
+            { nameof(Forms.EditEnvironmentBlueprintVersion.VersionId), version.Id },
+            { nameof(Forms.EditEnvironmentBlueprintVersion.Current), version.BlueprintVersionId }
+        });
+
+    private Task EditHosting(IGetEnvironment_Environment_Versions version) =>
+        ShowDialogAsync<Forms.EditEnvironmentHosting>($"{version.VersionTag} · runs on", new DialogParameters
+        {
+            { nameof(Forms.EditEnvironmentHosting.EnvironmentId), Id },
+            { nameof(Forms.EditEnvironmentHosting.VersionId), version.Id },
+            { nameof(Forms.EditEnvironmentHosting.RequiredCapabilities), version.RequiredCapabilities },
+            { nameof(Forms.EditEnvironmentHosting.AllowsCrossTargetSlots), version.AllowsCrossTargetSlots }
+        });
+
+    /// <summary>An input's sheet by its address: the version's input, or one slot's slot-level input.</summary>
+    private void OpenInput((string? Slot, string Input) pick)
+    {
+        if (pick.Slot is { } slot)
+            OpenDialogByKey(EnvironmentVersionSections.SlotInput, $"{Selected!.VersionTag}/{slot}|{pick.Input}");
+        else
+            OpenDialogByKey(EnvironmentVersionSections.Input, $"{Selected!.VersionTag}|{pick.Input}");
+    }
+
+    private Task EditInput(IGetEnvironment_Environment_Versions version, string? slotName, string input) =>
+        ShowDialogAsync<Forms.EditEnvironmentInput>(
+            slotName is null ? $"{version.VersionTag} · {input}" : $"{version.VersionTag} · {input} · {slotName}",
+            new DialogParameters
+            {
+                { nameof(Forms.EditEnvironmentInput.EnvironmentId), Id },
+                { nameof(Forms.EditEnvironmentInput.VersionId), version.Id },
+                { nameof(Forms.EditEnvironmentInput.InputName), input },
+                { nameof(Forms.EditEnvironmentInput.SlotLevel), slotName is not null },
+                { nameof(Forms.EditEnvironmentInput.SlotName), slotName }
+            },
+            MaxWidth.Medium);
+
+    /// <summary>
+    /// A draft input's sheet, for the "<c>tag|input</c>" or "<c>tag/slot|input</c>" that the URL names. Nothing opens
+    /// for a version that is no longer a draft.
+    /// </summary>
+    private Task ForDraftInput(Func<IGetEnvironment_Environment_Versions, string?, string, Task> open)
+    {
+        var subject = DialogSubject ?? string.Empty;
+        var bar = subject.IndexOf('|');
+
+        if (bar < 1 || bar == subject.Length - 1)
+            return Task.CompletedTask;
+
+        var (place, input) = (subject[..bar], subject[(bar + 1)..]);
+        var cut = place.LastIndexOf('/');
+        var (tag, slot) = cut > 0 ? (place[..cut], place[(cut + 1)..]) : (place, (string?)null);
+
+        return Versions.FirstOrDefault(version => version.VersionTag == tag) is { Status: VersionStatus.Draft } draft
+            ? open(draft, slot, input)
+            : Task.CompletedTask;
+    }
+
+    /// <summary>An output's sheet by its address: the version's, or one slot's own value for it.</summary>
+    private void OpenOutput((string? Slot, string Output) pick)
+    {
+        if (pick.Slot is { } slot)
+            OpenDialogByKey(EnvironmentVersionSections.SlotOutput, $"{Selected!.VersionTag}/{slot}|{pick.Output}");
+        else
+            OpenDialogByKey(EnvironmentVersionSections.Output, $"{Selected!.VersionTag}|{pick.Output}");
+    }
+
+    private Task EditOutput(IGetEnvironment_Environment_Versions version, string? slotName, string output) =>
+        ShowDialogAsync<Forms.EditEnvironmentOutput>(
+            slotName is null ? $"{version.VersionTag} · {output}" : $"{version.VersionTag} · {output} · {slotName}",
+            new DialogParameters
+            {
+                { nameof(Forms.EditEnvironmentOutput.EnvironmentId), Id },
+                { nameof(Forms.EditEnvironmentOutput.VersionId), version.Id },
+                { nameof(Forms.EditEnvironmentOutput.OutputName), output },
+                { nameof(Forms.EditEnvironmentOutput.SlotName), slotName }
+            });
+
+    private Task EditTarget(IGetEnvironment_Environment_Versions version, string? key) =>
+        ShowDialogAsync<Forms.EditEnvironmentTarget>(
+            key is null ? $"{version.VersionTag} · name a target" : $"{version.VersionTag} · {key}",
+            new DialogParameters
+            {
+                { nameof(Forms.EditEnvironmentTarget.EnvironmentId), Id },
+                { nameof(Forms.EditEnvironmentTarget.VersionId), version.Id },
+                { nameof(Forms.EditEnvironmentTarget.TargetKey), key }
+            });
+
+    private Task EditSlotOrder(IGetEnvironment_Environment_Versions version) =>
+        ShowDialogAsync<Forms.EditEnvironmentSlotOrder>($"{version.VersionTag} · rollout order", new DialogParameters
+        {
+            { nameof(Forms.EditEnvironmentSlotOrder.EnvironmentId), Id },
+            { nameof(Forms.EditEnvironmentSlotOrder.VersionId), version.Id }
+        });
+
+    private Task EditSlot(IGetEnvironment_Environment_Versions version, string? slotName) =>
+        ShowDialogAsync<Forms.EditEnvironmentSlot>(
+            slotName is null ? $"{version.VersionTag} · add a slot" : $"{version.VersionTag} · slot {slotName}",
+            new DialogParameters
+            {
+                { nameof(Forms.EditEnvironmentSlot.EnvironmentId), Id },
+                { nameof(Forms.EditEnvironmentSlot.VersionId), version.Id },
+                { nameof(Forms.EditEnvironmentSlot.SlotName), slotName }
+            });
+
+    /// <summary>
+    /// A slot's dialog, for the slot that the URL names. The URL names the slot by name, because that is how a person
+    /// knows it.
+    /// </summary>
+    private Task ForSlot(Func<IGetEnvironment_Environment_Instances, Task> open) =>
+        ForSubject(Entity?.Instances ?? [], slot => slot.SlotName, open);
+
+    private static bool IsArchived(IGetEnvironment_Environment environment) =>
+        environment.Status == EnvironmentStatus.Archived;
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetEnvironment_Environment environment)
+    {
+        var archived = IsArchived(environment);
+
+        return
+        [
+            new EntityAction("Rename", LembosIcons.Ui.Rename, PermissionNames.DeliveryEnvironmentsWrite, Opens(RenameDialogKey)),
+            new EntityAction("Edit description", LembosIcons.Ui.Edit, PermissionNames.DeliveryEnvironmentsWrite,
+                Opens(DescriptionDialogKey)),
+            // Disabled rather than hidden on an archived environment: the domain refuses new versions, and an
+            // absent entry would read as an action this platform does not have.
+            new EntityAction("New version", LembosIcons.Ui.Add, PermissionNames.DeliveryEnvironmentsWrite,
+                Opens(NewVersionDialogKey),
+                DisabledReason: archived ? "Archived environments cannot take new versions." : null),
+            new EntityAction("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.DeliveryEnvironmentsWrite,
+                Opens(OwnerDialogKey)),
+            environment.ReleasesFrozenAt is null
+                ? new EntityAction("Freeze releases", LembosIcons.Ui.Hold, PermissionNames.DeliveryEnvironmentsWrite,
+                    Opens(FreezeDialogKey))
+                : new EntityAction("Lift release freeze", LembosIcons.Ui.Run, PermissionNames.DeliveryEnvironmentsWrite,
+                    Opens(UnfreezeDialogKey)),
+            // A slot's teardown, asking which slot first: one of the environment's acts, so it is offered where they are.
+            new EntityAction("Tear down a slot", LembosIcons.Ui.Delete, PermissionNames.DeliveryEnvironmentsWrite,
+                Opens(ChooseSlotToTearDownDialogKey), Destructive: true,
+                DisabledReason: SlotsToTearDown(environment).Count == 0 ? "No slot stands here to tear down." : null),
+            // The one teardown that takes the landing zone. Offered while anything of it stands — a slot, or
+            // the foundation alone after its slots were torn down one by one — as the server says.
+            new EntityAction("Tear down", LembosIcons.Ui.Delete, PermissionNames.DeliveryEnvironmentsArchive,
+                Opens(TeardownDialogKey), Destructive: true, DisabledReason: environment.TeardownRefusal),
+            archived
+                ? new EntityAction("Restore", LembosIcons.Ui.Restore, PermissionNames.DeliveryEnvironmentsArchive,
+                    Opens(RestoreDialogKey), Destructive: true)
+                : new EntityAction("Archive", LembosIcons.Ui.Archive, PermissionNames.DeliveryEnvironmentsArchive,
+                    Opens(ArchiveDialogKey), Destructive: true)
+        ];
+    }
+
+    private Task Rename(IGetEnvironment_Environment environment) =>
+        RenameAsync(environment.QualifiedName, async name => MutationOutcome.From(
+            await Orchestrator.RenameEnvironment.ExecuteAsync(
+                new RenameEnvironmentInput
+                {
+                    Id = environment.Id,
+                    Name = name,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
+                })));
+
+    private Task EditDescription(IGetEnvironment_Environment environment) =>
+        EditDescriptionAsync(environment.QualifiedName, environment.Description,
+            "Shown under the environment's name, here and in the list.",
+            async description => MutationOutcome.From(await Orchestrator.UpdateEnvironmentDescription.ExecuteAsync(
+                new UpdateEnvironmentDescriptionInput
+                {
+                    Id = environment.Id,
+                    Description = description,
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
+                })));
+
+    private Task ChangeOwner(IGetEnvironment_Environment environment) =>
+        ChangeOwnerAsync(environment.QualifiedName,
+            environment.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null,
+            async ownerId => MutationOutcome.From(
+                await Orchestrator.ChangeEnvironmentOwner.ExecuteAsync(
+                    new ChangeEnvironmentOwnerInput
+                    {
+                        Id = environment.Id,
+                        OwnerId = ownerId,
+                        ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
+                    })));
+
+    private Task Archive(IGetEnvironment_Environment environment) =>
+        ReasonAsync(
+            title: $"Archive {environment.QualifiedName}?",
+            message: "The environment stays described here and is taken out of use.",
+            consequence: "No new versions can be published and nothing new is built. Every slot already standing keeps "
+                         + "standing, and keeps running what is deployed to it — archiving describes intent; it tears nothing down.",
+            confirmLabel: "Archive",
+            success: "Environment archived.",
+            command: async reason => MutationOutcome.From(await Orchestrator.ArchiveEnvironment
+                .ExecuteAsync(new ArchiveEnvironmentInput { Id = environment.Id, Reason = reason })));
+
+    private Task Restore(IGetEnvironment_Environment environment) =>
+        RestoreAsync(environment.QualifiedName,
+            message: "The environment may be published into and built again.",
+            success: "Environment restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreEnvironment
+                .ExecuteAsync(new RestoreEnvironmentInput { Id = environment.Id })));
+
+    // ── Freezing releases ──
+
+    private Task FreezeReleases(IGetEnvironment_Environment environment) =>
+        ReasonAsync(
+            title: $"Freeze releases into {environment.QualifiedName}?",
+            message: "Every release reaching this environment waits at its stops until the freeze is lifted. What is "
+                     + "already deploying finishes; lower stages keep taking releases.",
+            consequence: "Not a cordon: a cordoned slot still takes updates to what runs there, and a freeze holds those too.",
+            confirmLabel: "Freeze",
+            success: "Releases frozen.",
+            command: async reason => MutationOutcome.From(await Orchestrator.FreezeEnvironmentReleases
+                .ExecuteAsync(new FreezeEnvironmentReleasesInput { Id = environment.Id, Reason = reason })));
+
+    private Task UnfreezeReleases(IGetEnvironment_Environment environment) =>
+        ConfirmAsync(
+            title: $"Lift the release freeze on {environment.QualifiedName}?",
+            message: "Releases may start here again. Those that were waiting go on at once, each held only by its policies.",
+            consequence: environment.ReleaseFreezeReason is { Length: > 0 } why ? $"It was frozen: {why}" : null,
+            confirmLabel: "Lift freeze",
+            success: "Release freeze lifted.",
+            command: async () => MutationOutcome.From(await Orchestrator.UnfreezeEnvironmentReleases
+                .ExecuteAsync(new UnfreezeEnvironmentReleasesInput { Id = environment.Id })));
+
+    // ── Tearing a slot down ──
+
+    // The slot's own panel raises these; they stay here because each opens a dialog that re-reads the
+    // environment when it succeeds, and the environment is the page's.
+
+    /// <summary>
+    /// The drain sheet, as a drain that does not keep the slot. Its workflow opens once it is made.
+    /// </summary>
+    private Task TearDown(IGetEnvironment_Environment_Instances slot) =>
+        WithEntity(async environment =>
+        {
+            Guid? made = null;
+
+            await ShowDialogAsync<Forms.DrainSlotDialog>($"Tear down '{slot.SlotName}'?", new DialogParameters
+            {
+                { nameof(Forms.DrainSlotDialog.EnvironmentId), environment.Id },
+                { nameof(Forms.DrainSlotDialog.SlotName), slot.SlotName },
+                { nameof(Forms.DrainSlotDialog.TearsDown), true },
+                { nameof(Forms.DrainSlotDialog.IsProduction), EnvironmentStages.IsProduction(environment.Stage) },
+                { nameof(Forms.DrainSlotDialog.Current), slot.DrainingUntil },
+                { nameof(Forms.DrainSlotDialog.CurrentReason), slot.SlotState == SlotState.Draining ? slot.StateReason : null },
+                { nameof(Forms.DrainSlotDialog.OnMade), (Action<Guid>)(id => made = id) }
+            });
+
+            if (made is { } workflowId)
+                await OpenWorkflowAsync(workflowId);
+        });
+
+    /// <summary>
+    /// The slots that may be torn down: every slot whose instance is not already being torn down or torn down. A slot
+    /// whose drain keeps it is offered too, and its sheet says to cancel that drain first.
+    /// </summary>
+    private static IReadOnlyList<string> SlotsToTearDown(IGetEnvironment_Environment environment) =>
+    [
+        .. environment.Instances
+            .Where(slot => slot.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+            .Select(slot => slot.SlotName)
+    ];
+
+    private async Task ChooseSlotToTearDown(IGetEnvironment_Environment environment)
+    {
+        string? chosen = null;
+
+        await ShowDialogAsync<Forms.ChooseSlotDialog>("Tear down which slot?", new DialogParameters
+        {
+            { nameof(Forms.ChooseSlotDialog.Slots), SlotsToTearDown(environment) },
+            { nameof(Forms.ChooseSlotDialog.OnChosen), (Action<string>)(slot => chosen = slot) }
+        });
+
+        // The picker's answer is the next dialog: it ends this one by that navigation, which a key set while a
+        // dialog shows would otherwise be taken out of.
+        if (chosen is { } slotName)
+        {
+            NavigateAway(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+            {
+                [DialogParam] = TeardownSlotDialogKey,
+                [DialogSubjectParam] = slotName
+            }));
+        }
+    }
+
+    private Task Recreate(IGetEnvironment_Environment_Instances slot) =>
+        WithEntity(environment => ConfirmAsync(
+            title: $"Recreate '{slot.SlotName}'?",
+            message: $"The slot is built again from {environment.EffectiveVersion?.VersionTag ?? "the version in force"} — "
+                     + "as it is declared now, on the target it names now."
+                     + (slot.SlotState is SlotState.Cordoned or SlotState.Draining
+                         ? $" It was {slot.SlotState.Value.ToString().ToLowerInvariant()} before the teardown, and comes back schedulable."
+                         : string.Empty),
+            consequence: EnvironmentStages.IsProduction(environment.Stage)
+                ? "Each level is planned first and waits for somebody to approve it, as any production build does."
+                : "Its levels are planned and built straight away, the foundation first where the teardown took it.",
+            confirmLabel: "Recreate",
+            success: $"Recreating '{slot.SlotName}'.",
+            command: async () => MutationOutcome.From(await Orchestrator.RecreateEnvironmentInstance
+                .ExecuteAsync(new RecreateEnvironmentInstanceInput { Id = slot.Id }))));
+
+    /// <summary>The environment's teardown. Its workflow opens once it is made.</summary>
+    private async Task TearDownEnvironment(IGetEnvironment_Environment environment)
+    {
+        Guid? made = null;
+
+        await ShowDialogAsync<Forms.TeardownEnvironmentDialog>($"Tear down {environment.QualifiedName}?", new DialogParameters
+        {
+            { nameof(Forms.TeardownEnvironmentDialog.EnvironmentId), environment.Id },
+            { nameof(Forms.TeardownEnvironmentDialog.QualifiedName), environment.QualifiedName },
+            {
+                nameof(Forms.TeardownEnvironmentDialog.Slots),
+                (IReadOnlyList<string>)
+                [
+                    .. environment.Instances
+                        .Where(instance => instance.Lifecycle is not InstanceLifecycle.Terminated)
+                        .Select(instance => instance.SlotName)
+                        .Order(StringComparer.Ordinal)
+                ]
+            },
+            { nameof(Forms.TeardownEnvironmentDialog.IsProduction), EnvironmentStages.IsProduction(environment.Stage) },
+            { nameof(Forms.TeardownEnvironmentDialog.OnMade), (Action<Guid>)(id => made = id) }
+        });
+
+        if (made is { } workflowId)
+            await OpenWorkflowAsync(workflowId);
+    }
+
+    // ── The version in view ──
+
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        base.OnQueryParamsChanged(query);
+
+        // Which slot is open on the Slot allocation tab. The Activity tab keeps its own: which workflow is open, and
+        // what its rows are narrowed to.
+        _openSlot = query.Get(EnvironmentLinks.SlotParam);
+    }
+
+
+    /// <summary>Newest first, the order the rail lists them in.</summary>
+    protected override IReadOnlyList<IGetEnvironment_Environment_Versions> Versions =>
+        [.. (Entity?.Versions ?? []).Reverse()];
+
+    protected override string TagOf(IGetEnvironment_Environment_Versions version) => version.VersionTag;
+
+    protected override object? StatusOf(IGetEnvironment_Environment_Versions version) => version.Status;
+
+    protected override string? NotesOf(IGetEnvironment_Environment_Versions version) => version.Description;
+
+    /// <summary>
+    /// A version in one line: who published it and when, whether its foundation and how many slots are built from it
+    /// now, and why it was deprecated or withdrawn.
+    /// </summary>
+    protected override string? SummaryOf(IGetEnvironment_Environment_Versions version) =>
+        VersionLine.Of(version.Audit, version.Status, VersionLine.Built(version.BuiltIn.Foundation, version.BuiltIn.Slots));
+
+    protected override IGetEnvironment_Environment_Versions? Current =>
+        Entity?.Versions.FirstOrDefault(version => version.IsEffective);
+
+    // ── Slots ──
+
+    /// <summary>The slot open on the Slot allocation tab, by name.</summary>
+    private string? _openSlot;
+
+    /// <summary>
+    /// Opening a slot puts it in the URL, and closing it takes it out. So a link that names a slot opens with that
+    /// slot open.
+    /// </summary>
+    private void OnOpenSlotChanged(string? slot) => SetQueryParam(EnvironmentLinks.SlotParam, slot);
+
+    // ── Commands ──
+
+    /// <summary>
+    /// Opens the sheet that publishes a draft under the tag it carries. The sheet reads the impact analysis first,
+    /// because a publisher has to see what changes against the version in force, slot by slot, before agreeing to it.
+    /// </summary>
+    private Task PublishDraft(IGetEnvironment_Environment_Versions version) =>
+        ShowDialogAsync<Forms.PublishEnvironmentDraft>($"Publish {version.VersionTag}?", new DialogParameters
+        {
+            { nameof(Forms.PublishEnvironmentDraft.EnvironmentId), Id },
+            { nameof(Forms.PublishEnvironmentDraft.VersionId), version.Id },
+            { nameof(Forms.PublishEnvironmentDraft.VersionTag), version.VersionTag }
+        },
+        MaxWidth.Medium);
+
+    /// <summary>
+    /// Discourages a version without taking it out of service.
+    /// </summary>
+    /// <remarks>
+    /// A deprecated version can still be resolved. That is the reason it is separate from withdrawn: an environment
+    /// that somebody still realises through should stop being chosen, but should not stop working.
+    /// </remarks>
+    private Task DeprecateVersion(IGetEnvironment_Environment_Versions version) =>
+        DeprecateVersionAsync(version,
+            message: "Discouraged, not broken: it stays resolvable for anything already realised through it.",
+            deprecate: async reason => MutationOutcome.From(await Orchestrator.DeprecateEnvironmentVersion
+                .ExecuteAsync(new DeprecateEnvironmentVersionInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Reason = reason
+                })));
+
+    /// <summary>
+    /// Takes a version out of service.
+    /// </summary>
+    /// <remarks>
+    /// The message states the consequence because it cannot be undone here. Unlike a blueprint version, an environment
+    /// version has no contract in the schema to make it active again. Deprecate is the reversible option next to it,
+    /// and the message says so, so that the reader chooses rather than guesses.
+    /// </remarks>
+    private Task WithdrawVersion(IGetEnvironment_Environment_Versions version) =>
+        WithdrawVersionAsync(version,
+            message: "Taken out of service. Nothing may realise from it.",
+            consequence: "There is no contract to bring an environment version back, so this is not "
+                         + "reversible from the Portal. Anything still realised through it becomes a "
+                         + "finding rather than a working configuration — deprecate instead if it should "
+                         + "keep resolving for what already uses it.",
+            withdraw: async reason => MutationOutcome.From(await Orchestrator.WithdrawEnvironmentVersion
+                .ExecuteAsync(new WithdrawEnvironmentVersionInput
+                {
+                    Id = Id,
+                    VersionId = version.Id,
+                    Reason = reason
+                })));
+
+    // ── What has been built here ──
+
+    /// <summary>
+    /// The kinds of the environment's own work that the Activity tab can narrow to. The releases and teardowns of the
+    /// components and resources here belong to them and are listed on their pages, because they change far more often
+    /// than an environment does.
+    /// </summary>
+    private static readonly IReadOnlyList<ActivityKind> ActivityKinds =
+    [
+        new("applies", "Applies", [WorkflowType.Provision]),
+        new("previews", "Previews", [WorkflowType.DraftVersionPreview]),
+        new("drains", "Drains", [WorkflowType.Drain]),
+        new("teardowns", "Teardowns", [WorkflowType.Teardown])
+    ];
+
+    /// <summary>The newest build of this environment: a published version's provision, or a slot's Recreate.</summary>
+    private IGetLastBuild_Activity_Items? _lastBuild;
+
+    /// <summary>How the newest build went, in the words a workflow's status uses.</summary>
+    private string LastBuildFigure => _lastBuild is not { } last ? "none yet" : StatusPresentation.Label(last.Status);
+
+    private const string NothingDoneHere =
+        "Nothing has been built here. Publishing a version makes a provision that builds the environment's foundation, then "
+        + "every slot on it. If the version in force names no blueprint version there is nothing to build, and this "
+        + "environment attaches to infrastructure somebody else made.";
+
+    /// <summary>Reads the newest build, for the band. A reader who may not see work here sees "none yet".</summary>
+    private async Task LoadLastBuildAsync()
+    {
+        var result = await Orchestrator.GetLastBuild.ExecuteAsync(Id, ComponentCancellationToken);
+
+        if (!result.IsErrorResult())
+            _lastBuild = result.Data?.Activity?.Items?.FirstOrDefault();
+    }
+
+    // ── Keeping up ──
+
+    /// <summary>
+    /// Follows what this environment is building, so the page keeps up without being asked to.
+    /// </summary>
+    /// <remarks>
+    /// <b>Why the page needs no refresh button.</b> With a subscription on a run's transcript alone, a page watching an
+    /// apply learns that it finished only when the log stream ends. The slot's outputs, its drift and which phase is
+    /// running would stay as they were until somebody pressed refresh.
+    /// <para>
+    /// The page follows its own id. On that id the server announces everything that belongs here: the environment's
+    /// own state, its slots' instances, and every group of the work in it, including an incoming release. A
+    /// subscription opened on one workflow could not tell the page about work that did not exist when it subscribed.
+    /// So any announcement makes the page read the environment and the newest build again, and tells the Activity tab
+    /// to read its rows and the open workflow again.
+    /// </para>
+    /// </remarks>
+    protected override async Task OnActivitySettledAsync()
+    {
+        await RefreshEnvironmentAsync();
+        await LoadLastBuildAsync();
+    }
+
+    /// <summary>
+    /// Increased by one on every quiet re-read, so a tab that reads something of its own reads it again too.
+    /// </summary>
+    private int _revision;
+
+    /// <summary>
+    /// Reads the environment again, quietly.
+    /// </summary>
+    /// <remarks>
+    /// Quietly means through <c>RefreshQuietlyAsync</c>. The page's own <c>Load</c> puts the page back into its
+    /// loading state, so the page would reload under the reader: the scroll position is lost and open panels close.
+    /// </remarks>
+    private async Task RefreshEnvironmentAsync()
+    {
+        await RefreshQuietlyAsync();
+        _revision++;
+    }
+
+    // ── The Activity tab ──
+
+    /// <summary>
+    /// Opens a workflow on the Activity tab: a drain or a teardown that was just asked for, or the drain that holds a
+    /// slot. The details panel picks its group and step.
+    /// </summary>
+    private async Task OpenWorkflowAsync(Guid workflowId)
+    {
+        // One navigation, which also takes out a dialog's key, so the dialog's own close cannot write it back.
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [TabParam] = TabKeys.Activity,
+            [WorkflowLinks.WorkflowParam] = workflowId.ToString(),
+            [WorkflowLinks.AttemptParam] = null,
+            [WorkflowLinks.GroupParam] = null,
+            [WorkflowLinks.StepParam] = null,
+            // The slot belongs to the Allocation tab it was opened from; left in the address, it would open the slot
+            // again on the way back.
+            [EnvironmentLinks.SlotParam] = null,
+            [DialogParam] = null,
+            [DialogSubjectParam] = null
+        });
+
+        await RefreshEnvironmentAsync();
+    }
+
+    // ── Reading ──
+
+    protected override async Task<(string?, IGetEnvironment_Environment?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetEnvironment.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.Environment);
+    }
+
+    /// <summary>Reads the newest build, for the band.</summary>
+    protected override async Task OnEntityLoadedAsync() => await LoadLastBuildAsync();
+}

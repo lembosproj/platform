@@ -1,0 +1,51 @@
+@*
+    Resources or objects, each a panel of its own: its heading the address and, where something happened to it, what in
+    a word; opened, what the caller draws of it — a drift check's (DriftReport) or what a deployment left standing
+    (StandingReport). A summary and Collapse all / Expand all head the list, and how many more were not named ends it.
+*@
+
+<div class="resource-panels">
+    <div class="resource-panels-bar">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Summary</MudText>
+        @if (Panels.Count > 1)
+        {
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@ToggleAll">@(AnyOpen ? "Collapse all" : "Expand all")</MudButton>
+        }
+    </div>
+
+    @if (Panels.Count > 0)
+    {
+        @* Nothing listed draws no panels: the summary over it says so, and an empty list would read as one that failed to load. *@
+        <MudExpansionPanels MultiExpansion="true" Elevation="0" Outlined="true" Dense="true">
+            @foreach (var panel in Panels)
+            {
+                <MudExpansionPanel @key="panel.Address" Class="resource-panel" Expanded="@IsOpen(panel)"
+                                   ExpandedChanged="@(open => SetOpen(panel, open))">
+                    <TitleContent>
+                        <div class="resource-panel-head">
+                            <code class="resource-address">@panel.Address</code>
+                            @if (panel.Mark is { } mark)
+                            {
+                                <span class="@($"resource-mark resource-mark-{panel.Tone}")">@mark</span>
+                            }
+                        </div>
+                    </TitleContent>
+                    <ChildContent>
+                        @* Drawn only while open: an editor for every closed panel would cost the page what closing saves. *@
+                        @if (IsOpen(panel))
+                        {
+                            @panel.Body
+                        }
+                    </ChildContent>
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
+    }
+
+    @if (Omitted > 0)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            And @Omitted more, not named here. The log lists every one.
+        </MudText>
+    }
+</div>

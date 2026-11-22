@@ -1,0 +1,41 @@
+@*
+    What a sheet or panel shows while it reads: the shape of what is coming — a table's rows, a form's fields — in
+    place of a bar across the top, so nothing jumps when the content lands and the reader sees what kind of thing is
+    loading. Drawn only once the read has lasted a moment, as every wait is (AfterAMoment).
+*@
+
+<AfterAMoment>
+    @if (Shape == LoadingShape.Form)
+    {
+        <MudStack Spacing="3">
+            @for (var field = 0; field < Rows; field++)
+            {
+                <div>
+                    <MudSkeleton Width="30%" Height="14px" />
+                    <MudSkeleton Width="100%" Height="32px" />
+                </div>
+            }
+        </MudStack>
+    }
+    else
+    {
+        <MudStack Spacing="1">
+            <MudSkeleton Width="100%" Height="28px" />
+            @for (var row = 0; row < Rows; row++)
+            {
+                <div class="d-flex" style="gap:1rem">
+                    <MudSkeleton Width="25%" Height="24px" />
+                    <MudSkeleton Width="20%" Height="24px" />
+                    <MudSkeleton Width="45%" Height="24px" />
+                </div>
+            }
+        </MudStack>
+    }
+</AfterAMoment>
+
+@code {
+    [Parameter] public LoadingShape Shape { get; set; } = LoadingShape.Table;
+
+    /// <summary>How many rows or fields to sketch.</summary>
+    [Parameter] public int Rows { get; set; } = 3;
+}

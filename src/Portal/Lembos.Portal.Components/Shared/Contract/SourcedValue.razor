@@ -1,0 +1,41 @@
+@*
+    A value a place is given, then where it comes from on the line below it — "inherited: Common",
+    "ref: environment.outputs.tier". Set where it is read, it says nothing more: the value is the whole story.
+*@
+
+<div class="sourced">
+    @if (Json is not null)
+    {
+        <SchemaValue Json="@Json" />
+    }
+    else if (Text is not null)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Text</MudText>
+    }
+    @if (Source is { } source && source.Word != ValueSource.SetHere)
+    {
+        <MudText Typo="Typo.caption" Class="sourced-from mud-text-secondary">
+            @source.Word@(source.Detail is { Length: > 0 } ? ": " : null)@if (source.Detail is { Length: > 0 } shown)
+            {
+                @if (source.Word is ValueSource.Inherited or ValueSource.Default or ValueSource.Blueprint)
+                {
+                    @shown
+                }
+                else
+                {
+                    <Expression Text="@shown" Muted="true" />
+                }
+            }
+        </MudText>
+    }
+</div>
+
+@code {
+    /// <summary>The value, as JSON. Null where it is not known, or where a count is shown in its place.</summary>
+    [Parameter] public string? Json { get; set; }
+
+    /// <summary>The text shown in place of the value where the value is read below, such as "2 items".</summary>
+    [Parameter] public string? Text { get; set; }
+
+    [Parameter] public ValueSource? Source { get; set; }
+}

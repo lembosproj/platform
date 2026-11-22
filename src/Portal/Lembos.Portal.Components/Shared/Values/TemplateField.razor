@@ -1,0 +1,20 @@
+@*
+    A template written with the names it may read offered as it is typed: after an unclosed {{ the names matching what
+    follows it are listed, each with what it reads, and one picked closes the expression — {{ environment.name }} — with
+    the text before it kept. Anything else is typed as it is; the server checks the whole template on save.
+*@
+
+<MudAutocomplete T="string" Value="@Value" ValueChanged="@ValueChanged" SearchFunc="@Search" CoerceValue="true"
+                 ResetValueOnEmptyText="false" MaxItems="null" Dense="true" RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"
+                 Variant="Variant.Text" Margin="Margin.Dense" Class="contract-code-field" Placeholder="@Placeholder"
+                 HelperText="@HelperText" aria-label="@Label">
+    <ItemTemplate Context="completed">
+        <div style="max-width:34rem">
+            <code style="white-space:nowrap; font-size:.8125rem">@NameIn(completed)</code>
+            @if (Describe?.Invoke(NameIn(completed)) is { Length: > 0 } description)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" Style="white-space:normal; line-height:1.3">@description</MudText>
+            }
+        </div>
+    </ItemTemplate>
+</MudAutocomplete>

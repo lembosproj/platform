@@ -1,0 +1,33 @@
+@*
+    An entity's links out — a runbook, a dashboard, a repository.
+
+    Every one opens in a new tab and carries rel="noopener", which matters more here than usual: these URLs
+    are authored by whoever registered the entity, so the Portal is following a link it did not write. Without
+    noopener the opened page gets a handle on this one and can navigate it somewhere else.
+*@
+
+@if (Links is { Count: > 0 })
+{
+    <div class="d-flex flex-wrap" style="gap:.5rem">
+        @foreach (var link in Links)
+        {
+            <MudLink Href="@link.Url" Target="_blank" rel="noopener noreferrer" Typo="Typo.body2">
+                <span class="d-inline-flex align-center" style="gap:.25rem">
+                    <MudIcon Icon="@LembosIcons.Ui.OpenInNew" Size="Size.Small" />
+                    @* Falls back to the URL: a link with no title is still a link, and hiding it because it
+                       was registered without a label would drop the only route to whatever it points at. *@
+                    @(string.IsNullOrWhiteSpace(link.Title) ? link.Url : link.Title)
+                </span>
+            </MudLink>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// Title and URL pairs. The type is a tuple, not a generated result type, so that the links of every kind render
+    /// through this component. The schema gives each aggregate its own <c>EntityLink</c> projection, and they all
+    /// have the same structure.
+    /// </summary>
+    [Parameter] public IReadOnlyList<(string? Title, string Url)>? Links { get; set; }
+}

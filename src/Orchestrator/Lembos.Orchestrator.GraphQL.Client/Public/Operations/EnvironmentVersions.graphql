@@ -1,0 +1,86 @@
+# An environment version's lifecycle beyond the section commands: publishing a draft, discarding one, and what
+# publishing it would change. Drafts are started and edited section by section (Environments.graphql, ADR017).
+
+# Publishes a draft that already exists, under the tag it was saved with.
+mutation PublishExistingEnvironmentVersion($input: PublishExistingEnvironmentVersionInput!) {
+  publishExistingEnvironmentVersion(input: $input) {
+    id
+  }
+}
+
+mutation DiscardEnvironmentDraftVersion($input: DiscardEnvironmentDraftVersionInput!) {
+  discardEnvironmentDraftVersion(input: $input) {
+    id
+  }
+}
+
+# ── What publishing would change ──
+#
+# Asked by the publish sheet as it opens: the draft is stored, so the comparison is of what would be published.
+#
+# The declarations alone — no cloud account, no credentials, no state lock — so it answers in milliseconds
+# and is on screen before the author reaches the Publish button. What terraform would actually do
+# is a different and much slower question: the preview, which the sheet asks for where the server says there is
+# something built to plan, and shows while it answers for the draft as it is.
+query GetEnvironmentVersionImpact($environmentId: UUID!, $versionId: UUID!) {
+  environmentVersionImpact(environmentId: $environmentId, versionId: $versionId) {
+    versionTag
+    # Null for the first version an environment has, where there is nothing to difference against.
+    comparedToVersionTag
+    hasChanges
+    # A finding the version in force holds too is no news of this publish, and is said more quietly.
+    findings {
+      area
+      severity
+      headline
+      detail
+      alsoInForce
+    }
+    # Null for a version that builds nothing.
+    foundation {
+      consequence
+      detail
+      isRealised
+    }
+    # One row per slot, including the ones this version does not declare — a slot running with nothing
+    # describing it is exactly what a reader needs to see before publishing, and a diff of the two
+    # declarations alone would never mention it.
+    slots {
+      slotName
+      consequence
+      detail
+      isRealised
+    }
+    # What a preview of the draft plans, or why it can plan nothing, and its newest preview.
+    previewLevels {
+      level
+      slotName
+    }
+    previewRefusal
+    preview {
+      workflowId
+      isCurrent
+      isPlanning
+    }
+  }
+}
+
+# The expensive half of "what would this do". The impact analysis above answers from the declarations and
+# cannot say whether a changed dimension relabels a cluster or replaces one — only the module knows that,
+# and only against the live account.
+#
+# It makes a preview that plans, against the real state, each built level whose build the draft changes. It has no
+# apply step, so asking can never build anything.
+#
+# Where a preview of the draft as it is now plans or has planned, the server answers with that one rather than another.
+mutation PreviewDraftVersion($input: PreviewDraftVersionInput!) {
+  previewDraftVersion(input: $input) {
+    id
+    status
+  }
+}
+
+# Stops a draft's preview, so the draft, held while it plans, can be changed or published again.
+mutation CancelDraftVersionPreview($input: CancelDraftVersionPreviewInput!) {
+  cancelDraftVersionPreview(input: $input)
+}

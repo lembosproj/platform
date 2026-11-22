@@ -1,0 +1,52 @@
+/*
+    The table is the readable view, so a long value wraps rather than pushing the page sideways — the same
+    argument the blueprint schema table makes, and the same fix.
+
+    An EKS cluster_ca_certificate is ~1.5 KB of unbroken base64. Without overflow-wrap it is one line as
+    wide as the certificate, and every page holding one scrolls horizontally.
+*/
+
+.output-table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+/* A name is short and identifies the row; it is the value that has to give way. */
+.output-name {
+    width: 14rem;
+    white-space: nowrap;
+}
+
+/* The value itself is styled next to OutputValue, which is the file its markup is written in — these rules
+   would not reach it from here. */
+
+/* Plain: no lines between the rows. The table is MudBlazor's, so the rules reach it from the frame written here. */
+.output-scroll ::deep .output-plain th,
+.output-scroll ::deep .output-plain td {
+    border-bottom: 0;
+}
+
+/* The last resort, for content that cannot wrap at all: this scrolls rather than the page. */
+.output-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+}
+
+/*
+    The two halves of a comparison, each given the same share.
+
+    Fixed layout means the name column keeps its 14rem and the rest splits evenly whatever the values do —
+    without it a 1.5 KB certificate on one side takes the row and squeezes the other to a column of single
+    characters, which is the comparison being unreadable exactly when it matters most.
+*/
+.output-table .output-half {
+    width: 43%;
+}
+
+@media (max-width: 959.98px) {
+    /* Two value columns do not fit beside a name below this width. The table scrolls sideways in its own
+       container rather than the page doing it — see .output-scroll. */
+    .output-table {
+        min-width: 44rem;
+    }
+}

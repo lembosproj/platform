@@ -1,0 +1,305 @@
+@implements IAsyncDisposable
+@inject PortalInterop Interop
+@inject LayoutService Layout
+
+@*
+    A document authored in the editor, with its own grammar applied as it is typed.
+
+    What this replaces at every call site is a textarea of a handful of rows, and none of the things people
+    write into these fields are things anyone writes correctly into a handful of rows unaided. Draft 2020-12
+    is one: a misspelled keyword or a `type` that is not one of the seven is accepted by the box, accepted by
+    the form, and refused by the server after the round trip. A specification is another, and worse — it is
+    the largest document the catalog holds, and a box showing ten of its lines at a time is how a version
+    gets published with the wrong half of a contract in it.
+
+    Two renderings, one visible. Until the editor is built — the page drawn on the server, the circuit connecting, the
+    bundle loading — the document is drawn as the editor will draw it: its font, its lines, its gutter, its colours, its
+    height. The editor then takes its place without the page moving. A text field drawn first showed the document in
+    the wrong font and ten rows tall, and the editor arrived over it a moment later. The field is kept for an editor
+    that could not be built, so the document can still be written.
+*@
+
+<div class="document-editor">
+    <div class="document-editor-bar">
+        <MudText Typo="Typo.caption">@Label</MudText>
+        <MudSpacer />
+        @if (_problems.Count > 0)
+        {
+            @* Counted rather than listed here: the editor already marks each one where it happened, and a
+               list beside it would say the same thing twice in two places that then have to agree. *@
+            @* No icon: LembosIcons carries no warning glyph, and reaching into Material for one would
+               reintroduce the mixed set the icon vocabulary was consolidated to avoid. *@
+            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
+                @_problems.Count @(_problems.Count == 1 ? "problem" : "problems")
+            </MudChip>
+        }
+    </div>
+
+    @if (_unavailable)
+    {
+        @* Ten rows because that is roughly the editor's floor in lines: the field stands in for the editor, so it is
+           the size the editor was designed to be, not a hint of it. *@
+        <MudTextField T="string" Value="@Value" ValueChanged="@OnTextChanged" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="10" Immediate="true"
+                      Error="@Error" ErrorText="@ErrorText" HelperText="@HelperText" />
+    }
+    <div class="document-editor-body">
+        @if (!_unavailable && !_editorReady)
+        {
+            @* Read only: nothing typed before the editor is ready would reach it. *@
+            <div class="document-editor-host @(Error ? "document-editor-invalid" : "")" aria-busy="true">
+                <pre class="document-editor-waiting @(Layout.IsDarkMode ? "document-editor-waiting-dark" : "")"
+                     style="@WaitingSize">@WaitingText</pre>
+            </div>
+        }
+
+        @* One host, always in the DOM. Hidden rather than conditionally rendered: the editor attaches to this
+           element, and re-rendering it away would leave the editor bound to a node no longer on the page. While the
+           editor is built it is laid out at its width, unseen: built at no width, the editor took every line for one
+           that wraps, and was drawn far taller than its document until it measured again. *@
+        <div id="@_editorId"
+             class="document-editor-host @HostState @(Error ? "document-editor-invalid" : "")">
+        </div>
+    </div>
+
+    @if (!_unavailable)
+    {
+        <MudText Typo="Typo.caption" Class="@(Error ? "mud-error-text" : "mud-text-secondary")">
+            @(Error && ErrorText is { Length: > 0 } ? ErrorText : HelperText)
+        </MudText>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter] public string? Label { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>What is being written, so the editor can pick a grammar.</summary>
+    /// <remarks>
+    /// Changing it rebuilds the editor. The grammar is not held in a compartment as the theme is, and a rebuild loses
+    /// the undo history. That trade is right here and wrong for the theme. This value changes when an author
+    /// deliberately says that the document is in a different format. The theme changes whenever the author turns dark
+    /// mode on or off, which can happen at any time during an edit.
+    /// </remarks>
+    [Parameter] public string? ContentType { get; set; } = "application/json";
+
+    /// <summary>
+    /// A JSON Schema to check the document against while it is typed. It works for a JSON document only, because the
+    /// editor's YAML grammar has no schema linting.
+    /// </summary>
+    [Parameter] public System.Text.Json.Nodes.JsonNode? Schema { get; set; }
+
+    /// <summary>The minimum height. An editor shorter than this looks like a text field, not a document.</summary>
+    [Parameter] public string MinHeight { get; set; } = "16rem";
+
+    /// <summary>
+    /// The maximum height. Past it, the document scrolls inside the editor.
+    /// </summary>
+    /// <remarks>
+    /// These editors sit in dialogs, and a dialog that grows with its document pushes its own Save button below the
+    /// bottom of the screen.
+    /// </remarks>
+    [Parameter] public string MaxHeight { get; set; } = "28rem";
+
+    /// <summary>
+    /// The server's verdict on this field, which takes priority over anything the editor reports.
+    /// </summary>
+    /// <remarks>
+    /// The editor's own markers are a convenience. They catch a malformed document before the round trip. They are
+    /// not the enforcement. A form that treated them as enforcement would trust the browser about what the
+    /// Orchestrator will accept.
+    /// </remarks>
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    private readonly string _editorId = $"document-{Guid.NewGuid():N}";
+    private DotNetObjectReference<object>? _self;
+    private bool _editorReady;
+
+    /// <summary>
+    /// The editor could not be built because its script did not load, so the plain field is shown in its place.
+    /// </summary>
+    private bool _unavailable;
+
+    private bool _building;
+    private string? _pushed;
+
+    /// <summary>The content type the live editor was built for, so a change to it is noticed.</summary>
+    private string? _builtFor;
+
+    private IReadOnlyList<string> _problems = [];
+
+    private string HostState => _editorReady ? string.Empty : _unavailable ? "document-editor-hidden" : "document-editor-building";
+
+    /// <summary>
+    /// The document as the waiting rendering draws it. It has one more line break where the text ends in one, because
+    /// a <c>pre</c> draws no line after its last break, and the editor draws an empty one.
+    /// </summary>
+    private string? Waiting => Value is { } text && text.EndsWith('\n') ? text + "\n" : Value;
+
+    /// <summary>
+    /// The waiting document in the editor's colours where its grammar is JSON (<see cref="JsonHighlight"/>), and in
+    /// the text colour for any other grammar. It is built here, not as markup, so that no white space between the
+    /// pieces reaches the <c>pre</c>.
+    /// </summary>
+    private RenderFragment WaitingText => builder =>
+    {
+        if (ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) != true)
+        {
+            builder.AddContent(0, Waiting);
+            return;
+        }
+
+        foreach (var piece in JsonHighlight.Of(Waiting))
+        {
+            if (piece.Kind is null)
+            {
+                builder.AddContent(1, piece.Text);
+                continue;
+            }
+
+            builder.OpenElement(2, "span");
+            builder.AddAttribute(3, "class", $"document-editor-{piece.Kind}");
+            builder.AddContent(4, piece.Text);
+            builder.CloseElement();
+        }
+    };
+
+    /// <summary>
+    /// The editor's minimum and maximum height, so the rendering shown in its place is as tall as the editor will be.
+    /// </summary>
+    private string WaitingSize =>
+        $"min-height:{MinHeight}{(string.IsNullOrEmpty(MaxHeight) ? string.Empty : $"; max-height:{MaxHeight}")}";
+
+    /// <remarks>
+    /// The same hook that the OpenAPI explorer uses. The explorer rebuilds itself on a theme change, which costs
+    /// nothing for a read-only renderer. Here the theme is swapped in place instead, because an editor rebuilt during
+    /// an edit loses the cursor and the undo history.
+    /// </remarks>
+    protected override void OnInitialized() => Layout.MajorUpdateOccurred += OnThemeChanged;
+
+    private void OnThemeChanged(object? sender, EventArgs e) =>
+        // Marshalled onto the renderer: the event is raised from wherever the preference changed, and
+        // touching interop off the circuit's context is how a component ends up rendering from two threads.
+        _ = InvokeAsync(async () =>
+        {
+            if (_editorReady)
+                await Interop.SetEditorThemeAsync(_editorId, Layout.IsDarkMode);
+        });
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // One build at a time. A render landing while the editor is being built would build a second one over
+        // it; the build in flight catches up with whatever that render carried once it finishes.
+        if (!RendererInfo.IsInteractive || _building)
+            return;
+
+        // A different format, so a different grammar — and the grammar is fixed at construction. Rebuilt
+        // around whatever is in the editor now rather than around Value, which on a debounce is one
+        // keystroke-flurry behind what the author can see.
+        if (_editorReady && !string.Equals(_builtFor, ContentType, StringComparison.Ordinal))
+        {
+            _pushed = await Interop.EditorValueAsync(_editorId) ?? Value;
+            await Interop.DisposeEditorAsync(_editorId);
+            _editorReady = false;
+        }
+
+        if (!_editorReady)
+        {
+            _self ??= DotNetObjectReference.Create<object>(this);
+
+            var valueAtBuild = Value;
+            _building = true;
+
+            try
+            {
+                if (!await Interop.CreateEditorAsync(_editorId, _pushed ?? Value, ContentType,
+                        readOnly: false, dark: Layout.IsDarkMode,
+                        minHeight: MinHeight, maxHeight: MaxHeight,
+                        schema: Schema, owner: _self))
+                {
+                    // Tried again at the next render, which shows the field meanwhile.
+                    if (!_unavailable)
+                    {
+                        _unavailable = true;
+                        StateHasChanged();
+                    }
+
+                    return;
+                }
+            }
+            finally
+            {
+                _building = false;
+            }
+
+            _editorReady = true;
+            _unavailable = false;
+            _builtFor = ContentType;
+            _pushed = Value;
+
+            // A value that arrived while the editor was being built — a page opened on a document still being
+            // fetched — was never written into it, and recording it as pushed would leave the editor empty.
+            if (!string.Equals(valueAtBuild, Value, StringComparison.Ordinal))
+                await Interop.SetEditorValueAsync(_editorId, Value);
+
+            StateHasChanged();
+            return;
+        }
+
+        // A value changed from outside — a reset, or a form reloaded after a save. Pushed back in, but only
+        // when it actually differs, because writing the editor's own text back into it moves the caret to
+        // the start mid-typing.
+        if (!string.Equals(_pushed, Value, StringComparison.Ordinal))
+        {
+            _pushed = Value;
+            await Interop.SetEditorValueAsync(_editorId, Value);
+        }
+    }
+
+    /// <summary>
+    /// The problems the editor is showing right now.
+    /// </summary>
+    /// <remarks>
+    /// Read from the editor, not from the field kept for the header count. That count is updated on a debounce. A
+    /// document pasted and submitted inside the debounce window would be reported as clean by the cached value, and
+    /// the server would refuse it a moment later.
+    /// <para>
+    /// A convenience, never the enforcement. The Orchestrator validates anyway, and a form that trusted this would
+    /// trust the browser about what the server will accept.
+    /// </para>
+    /// </remarks>
+    public async Task<IReadOnlyList<string>> ProblemsAsync() =>
+        _editorReady ? await Interop.EditorProblemsAsync(_editorId) : [];
+
+    /// <summary>Called from the editor, debounced, with what it currently holds.</summary>
+    [JSInvokable]
+    public async Task OnEditorChanged(string? value)
+    {
+        _pushed = value;
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+
+        _problems = await Interop.EditorProblemsAsync(_editorId);
+        StateHasChanged();
+    }
+
+    private async Task OnTextChanged(string? value)
+    {
+        Value = value;
+        await ValueChanged.InvokeAsync(value);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Layout.MajorUpdateOccurred -= OnThemeChanged;
+        await Interop.DisposeEditorAsync(_editorId);
+        _self?.Dispose();
+    }
+}

@@ -1,0 +1,10 @@
+.related-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: .625rem;
+}
+
+/* Always followed by the entity's own facts, which it sits above at the grid's own gap. */
+.related-strip:not(:last-child) {
+    margin-bottom: .75rem;
+}

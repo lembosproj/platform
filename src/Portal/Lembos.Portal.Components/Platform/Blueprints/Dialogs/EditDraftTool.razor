@@ -1,0 +1,102 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    Which tool applies a draft's own artifact, and which build of it.
+
+    Every level has a tool; pinning its build is offered rather than required. Left unpinned, the level is applied with
+    whichever build the platform runs by default, the ordinary choice for a tool that rarely changes. What it costs is
+    reproducibility, which is said once and not stood in the way of.
+
+    A Terraform level also says where it keeps its state — with Lembos, or in a backend under a key; a chart keeps none,
+    so the field goes with the tool.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Tool saved." OnSubmit="@Submit"
+                  Description="Which tool applies this version, and which build of it.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_type" Label="Tool" Variant="Variant.Text" Margin="Margin.Dense"
+                   Dense="true"
+                   Error="@(errors.Has("Tool.Type") || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First("Tool.Type") ?? errors.First(GeneralField))">
+            @foreach (var tool in Tools.All)
+            {
+                <MudSelectItem T="string" Value="@tool">
+                    <BrandIcon Brand="@ProviderBrands.Of(tool)" Fallback="@LembosIcons.Tool" Label="@tool" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        @if (Tools.IsModule(_type))
+        {
+            <TerraformStateField Draft="@_state" Reached="@Reached" Error="@errors.Has("State")" ErrorText="@errors.First("State")" />
+        }
+
+        <MudSwitch T="bool" @bind-Value="_pins" Color="Color.Primary" Label="Pin a tool version" />
+
+        @if (_pins)
+        {
+            @* From the publisher's release list, so the pin is a real release by construction. *@
+            <ToolVersionPicker Tool="@_type" @bind-Value="_version"
+                               HelperText="Pinned so the same blueprint version applies the same way a year from now." />
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                Left unpinned, this version is applied with whichever @_type build the platform runs by default,
+                which can change under it.
+            </MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>The tool the level is applied with now.</summary>
+    [Parameter] public string Tool { get; set; } = Tools.Terraform;
+
+    [Parameter] public string? ToolVersion { get; set; }
+
+    /// <summary>Where a Terraform level keeps its state now.</summary>
+    [Parameter] public ITerraformStateFields? State { get; set; }
+
+    /// <summary>
+    /// What a reading found that the level's module reaches. These are offered as places to keep its state.
+    /// </summary>
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+
+    private bool _pins;
+    private string _type = Tools.Terraform;
+    private string? _version;
+    private TerraformStateDraft _state = new();
+
+    protected override void OnInitialized()
+    {
+        _type = Tool;
+        _version = ToolVersion;
+        _pins = ToolVersion is not null;
+        _state = TerraformStateDraft.From(State);
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftTool.ExecuteAsync(
+            new UpdateBlueprintDraftToolInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                Tool = new ToolChoiceInput
+                {
+                    Type = _type,
+                    Version = _pins ? Trimmed(_version) : null,
+                    State = Tools.IsModule(_type) ? _state.ToInput() : null
+                },
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+
+    private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

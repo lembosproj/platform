@@ -1,0 +1,8 @@
+@*
+    How far recording a reading has got: the batches stored of those it is sent in. While the step runs this is how much
+    of a chart's hundreds of values is in; once it has finished, that every batch is.
+*@
+
+<MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+    @Recorded of @Batches @(Batches == 1 ? "batch" : "batches") stored
+</MudText>

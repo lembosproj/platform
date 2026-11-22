@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!--
+    The defaults every Lembos service takes: telemetry, health, discovery, resilience, security headers.
+    Deliberately opinion-free about authentication, persistence, and API documentation — those are separate
+    packages, so a service that is a browser client rather than an API does not inherit an OpenAPI stack, and
+    a service with no database does not inherit Entity Framework.
+    -->
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+
+    <!--
+    For IValidatableConfig alone. Core has no dependencies of its own, so this adds nothing transitively —
+    and configuration shared between services has to be able to carry its own rules without depending on a
+    hosting assembly, which is why the interface lives there rather than here.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+        <PackageReference Include="Microsoft.Extensions.ServiceDiscovery" />
+        <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+        <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
+    </ItemGroup>
+
+    <!-- The listener guard's rule is asserted on its own, beside the tests that start a real Kestrel against it. -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Orchestrator.Api.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

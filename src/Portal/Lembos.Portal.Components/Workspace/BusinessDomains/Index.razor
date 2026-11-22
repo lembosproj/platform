@@ -1,0 +1,188 @@
+@page "/workspace/business-domains"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListBusinessDomains_BusinessDomains_Items>
+
+@using Forms = Lembos.Portal.Components.Workspace.BusinessDomains.Dialogs
+
+@* Catalog slice. The parent is a column rather than a detail: a domain named "payments" means one thing
+   under "commerce" and another under "platform", and a flat list that omitted it shows what look like two
+   duplicates of the same row. *@
+
+<PageTitle>Business domains · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.CatalogDomainsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New business domain
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([("BusinessArea", "Business area"), ("Capability", "Capability")])" />
+
+        <FilterPopover Label="Parent" ValueText="@_parentFilter?.QualifiedName"
+                       OnClear="@(() => OnParentFilterChanged(null))">
+            <BusinessDomainPicker Label="Parent" Value="@_parentFilter" ValueChanged="@OnParentFilterChanged"/>
+        </FilterPopover>
+
+        @* Archived domains are hidden by default by the server, so this is how you find one to restore. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="business domain" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.BusinessDomain">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Parent</MudTh>
+                        <MudTh>Owner</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="domain">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(domain.Id)">@domain.QualifiedName</a>
+                            @if (!string.IsNullOrWhiteSpace(domain.Metadata?.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @domain.Metadata.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Type">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@domain.Type</MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Parent">
+                            @if (domain.Parent is { } parent)
+                            {
+                                <MudLink Href="@Type.HrefFor(parent.Id)">@parent.QualifiedName</MudLink>
+                            }
+                            else
+                            {
+                                @* A root of the hierarchy, which is a fact rather than a missing value. *@
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">top level</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Owner">@(domain.Owner?.Name ?? "—")</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@domain.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string TypeFacet = "type";
+    private const string StatusFacet = "status";
+
+    /// <summary>The parent id in the URL, so that "what is under commerce" has its own address.</summary>
+    private const string ParentFacet = "under";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>
+    /// The parent as the picker knows it, which the URL cannot carry.
+    /// </summary>
+    /// <remarks>
+    /// The query string holds the id, but the control needs a name to display. The page resolves it when it loads
+    /// with the parameter already set. A shared link then shows "Under: northwind/commerce", rather than a blank
+    /// control over a filtered list. Such a list looks as if it narrowed itself.
+    /// </remarks>
+    private BusinessDomainOption? _parentFilter;
+
+    protected override EntityType Type => EntityTypes.BusinessDomains;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, TypeFacet, StatusFacet, ParentFacet];
+
+    private Guid? ParentFilterId => Guid.TryParse(Facet(ParentFacet), out var id) ? id : null;
+
+    private void OnParentFilterChanged(BusinessDomainOption? parent)
+    {
+        _parentFilter = parent;
+        SetFacet(ParentFacet, parent?.Id.ToString());
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        // Resolve the name for a parent that arrived in the URL rather than through the picker.
+        if (Facet(ParentFacet) is null)
+        {
+            _parentFilter = null;
+            return;
+        }
+
+        if (_parentFilter is not null && _parentFilter.Id.ToString() == Facet(ParentFacet))
+            return;
+
+        if (Guid.TryParse(Facet(ParentFacet), out var parentId))
+        {
+            var result = await Orchestrator.GetBusinessDomain.ExecuteAsync(parentId, ComponentCancellationToken);
+
+            if (!result.IsErrorResult() && result.Data?.BusinessDomain is { } parent)
+                _parentFilter = new BusinessDomainOption(parent.Id, parent.QualifiedName, parent.Type);
+        }
+    }
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.CatalogDomainsWrite, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateBusinessDomain>(
+            "New business domain",
+            new DialogParameters<Forms.CreateBusinessDomain> { { form => form.Parent, _parentFilter } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see the whole hierarchy."
+            : "Business domains are the hierarchy every software system hangs from.";
+
+    protected override async Task<(string?, PagedItems<IListBusinessDomains_BusinessDomains_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListBusinessDomains.ExecuteAsync(
+            Search, Facet(TypeFacet), Facet(StatusFacet), ParentFilterId, Skip, PageSize,
+            await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListBusinessDomains_BusinessDomains_Items>(
+                result.Data?.BusinessDomains?.TotalCount ?? 0,
+                result.Data?.BusinessDomains?.Items ?? []));
+    }
+}

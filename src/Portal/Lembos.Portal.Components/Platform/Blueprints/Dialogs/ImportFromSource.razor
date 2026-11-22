@@ -1,0 +1,22 @@
+@*
+    "Import inputs and outputs" in the header of a draft level's "Applying it" card: the module or chart that card names
+    is what is read. Asked for like a source check — the source is read again, and the level's contract follows it when
+    the reading lands — so it asks once, saying what it will replace, waits on the button, and then reports what the
+    import did in the server's words. Both kinds at once, as one reading of the source holds both.
+*@
+
+@inherits LembosComponentBase
+
+@* Looks like the CardAction beside it: one header, one kind of act. *@
+<MudButton StartIcon="@(_waiting ? null : LembosIcons.Ui.Refresh)" Size="Size.Small" Variant="Variant.Text"
+           Disabled="@(Disabled || _waiting)" OnClick="@Confirm">
+    @if (_waiting)
+    {
+        <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" Style="width:14px;height:14px" />
+        @:Reading the source
+    }
+    else
+    {
+        @:Import inputs and outputs
+    }
+</MudButton>

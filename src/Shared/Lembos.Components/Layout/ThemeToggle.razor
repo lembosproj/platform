@@ -1,0 +1,33 @@
+@inject LayoutService LayoutService
+
+<MudTooltip Text="@ThemeModeButtonText">
+    <MudIconButton OnClick="@LayoutService.CycleThemeModeAsync" Icon="@ThemeModeButtonIcon" Color="Color.Inherit"
+                   aria-label="@ThemeModeButtonText"/>
+</MudTooltip>
+
+@code {
+
+    /// <summary>
+    /// Names the current mode and the one a click switches to. It is both the tooltip and the accessible name.
+    /// </summary>
+    /// <remarks>
+    /// The icon shows the next mode, not the current one, so the current mode has to be written out.
+    /// </remarks>
+    private string ThemeModeButtonText
+    {
+        get
+        {
+            var current = LayoutService.CurrentLayoutState.ThemeMode;
+            return $"Theme: {current} — switch to {LayoutService.NextThemeMode(current)}";
+        }
+    }
+
+    /// <summary>The icon of the mode a click switches to.</summary>
+    private string ThemeModeButtonIcon => LayoutService.CurrentLayoutState.ThemeMode switch
+    {
+        ThemeMode.Dark => LembosIcons.Ui.SystemMode,
+        ThemeMode.Light => LembosIcons.Ui.DarkMode,
+        _ => LembosIcons.Ui.LightMode
+    };
+
+}

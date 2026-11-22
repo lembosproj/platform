@@ -1,0 +1,63 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Creating a system: one command, so one form — same shape as creating a domain. *@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Software system created." OnSubmit="@Submit"
+                  Description="A software system groups the components, APIs and resources that are delivered together.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+
+        <BusinessDomainPicker Label="Business domain" Value="@_domain"
+                              ValueChanged="@(value => _domain = value)"
+                              Parentable="false"
+                              Error="@errors.Has(DomainField)" ErrorText="@errors.First(DomainField)"
+                              HelperText="Which part of the business this belongs to. Optional." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this system is for." />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string OwnerField = "OwnerId";
+    private const string DomainField = "BusinessDomainId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Preselects the domain, when created from a domain's own page.</summary>
+    [Parameter] public BusinessDomainOption? BusinessDomain { get; set; }
+
+    private string _name = string.Empty;
+    private string? _description;
+    private GroupOption? _owner;
+    private BusinessDomainOption? _domain;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized() => _domain = BusinessDomain;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateSoftwareSystem.ExecuteAsync(new CreateSoftwareSystemInput
+        {
+            Name = _name,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            BusinessDomainId = _domain?.Id,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Tags = [.. _tags],
+            Links = LinkEditor.Complete(_links)
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

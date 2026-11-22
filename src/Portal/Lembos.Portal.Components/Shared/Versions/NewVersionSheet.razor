@@ -1,0 +1,111 @@
+@*
+    Starting a version: a tag, what it starts from, and — for what runs somewhere — where. Shared by every versioned
+    page, each handing in its own command.
+
+    Confirming creates the draft. Everything after this is saved section by section in the version view, where the
+    version is read — so the first act an author takes leaves something they can come back to, and publishing is the
+    one later decision that cannot be taken back.
+
+    Copying is the default, from the version in force: reshaping an existing one is what authoring a version usually
+    is. The tag is never copied — a duplicate is refused, and a form that started from one would fail for a reason
+    that has nothing to do with what the author changed. What it is built from and where it runs, where they are
+    asked, follow the version started from until the author picks another.
+*@
+
+<EntityFormDialog ConfirmLabel="Start draft" SuccessMessage="Draft started." OnSubmit="@Submit"
+                  CanSubmit="@((Targets is null || _targetId is not null) && (BuiltFrom is null || _builtFromId is not null))"
+                  Description="A draft is saved as you edit it and can be discarded. Nothing can use it until it is published.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_tag" Label="Version tag" Variant="Variant.Text" Margin="Margin.Dense"
+                      Immediate="true" AutoFocus="true" Required="true"
+                      Placeholder="1.4.0, v2, 2026-01"
+                      Error="@(errors.Has(TagField) || TagIsTaken)"
+                      ErrorText="@(errors.First(TagField) ?? (TagIsTaken ? $"'{_tag.Trim()}' is already a version." : null))"
+                      HelperText="@TagHelp" />
+
+        <MudSelect T="Guid?" Value="@_copyFrom" ValueChanged="@StartFromChanged" Label="Starts from"
+                   Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
+                   HelperText="@(_copyFrom is null ? "Nothing — every section starts empty." : CopiedHelp)">
+            @foreach (var version in Versions)
+            {
+                <MudSelectItem T="Guid?" Value="@version.VersionId">
+                    @version.Tag · @StatusPresentation.Label(version.Status).ToLowerInvariant()
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        @if (BuiltFrom is { } builtFrom)
+        {
+            <MudSelect T="Guid?" @bind-Value="_builtFromId" Label="@BuiltFromLabel" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true"
+                       Error="@(errors.Has(BuiltFromField))" ErrorText="@errors.First(BuiltFromField)"
+                       HelperText="@BuiltFromHelp">
+                @foreach (var choice in builtFrom)
+                {
+                    <MudSelectItem T="Guid?" Value="@choice.Id">@choice.Label</MudSelectItem>
+                }
+            </MudSelect>
+        }
+
+        @if (Targets is { } targets)
+        {
+            <MudSelect T="Guid?" @bind-Value="_targetId" Label="@TargetLabel" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true"
+                       Error="@(errors.Has(TargetField))" ErrorText="@errors.First(TargetField)"
+                       HelperText="@TargetHelp">
+                @foreach (var target in targets)
+                {
+                    <MudSelectItem T="Guid?" Value="@target.Id">@target.Label</MudSelectItem>
+                }
+            </MudSelect>
+        }
+
+        <MudTextField @bind-Value="_notes" Label="Notes" Variant="Variant.Text" Margin="Margin.Dense"
+                      Lines="3" HelperText="What changes in this version. Editable while it is a draft." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TagField = "VersionTag";
+    private const string TargetField = "TargetId";
+    private const string BuiltFromField = "BlueprintVersionId";
+
+    private string _tag = string.Empty;
+    private Guid? _copyFrom;
+    private Guid? _targetId;
+    private Guid? _builtFromId;
+    private string? _notes;
+
+    protected override void OnInitialized()
+    {
+        _targetId = DefaultTarget;
+        _builtFromId = DefaultBuiltFrom;
+        StartFromChanged(StartFrom);
+    }
+
+    private void StartFromChanged(Guid? versionId)
+    {
+        _copyFrom = versionId;
+
+        if (versionId is { } seed && TargetOf?.Invoke(seed) is { } target)
+            _targetId = target;
+
+        if (versionId is { } from && BuiltFromOf?.Invoke(from) is { } builtFrom)
+            _builtFromId = builtFrom;
+    }
+
+    private bool TagIsTaken =>
+        _tag.Trim() is { Length: > 0 } tag
+        && Versions.Any(version => string.Equals(version.Tag, tag, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var outcome = await Draft(new NewVersionRequest(
+            _tag.Trim(), _copyFrom, string.IsNullOrWhiteSpace(_notes) ? null : _notes.Trim(), _targetId, _builtFromId));
+
+        if (outcome.Succeeded)
+            OnDrafted?.Invoke(_tag.Trim());
+
+        return outcome;
+    }
+}

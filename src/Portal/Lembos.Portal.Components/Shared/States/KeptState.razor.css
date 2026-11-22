@@ -1,0 +1,23 @@
+.kept-state {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 0;
+}
+
+.kept-state + .kept-state {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.kept-state-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: var(--mud-typography-body2-size);
+}
+
+/* What the state keeps, by name, before the facts about it. */
+.kept-state-what {
+    font-weight: 500;
+}

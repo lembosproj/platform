@@ -1,0 +1,19 @@
+@*
+    Said on a version that is not the one in force, so a reader does not take what they are reading for what new work
+    resolves from — with a link to the one that is.
+*@
+
+<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+    Not the version in force.
+    @if (CurrentTag is { } current && CurrentHref is { } href)
+    {
+        <MudLink Href="@href" Typo="Typo.body2">Show @current</MudLink>
+    }
+</MudAlert>
+
+@code {
+    /// <summary>The version in force, or null while none is.</summary>
+    [Parameter] public string? CurrentTag { get; set; }
+
+    [Parameter] public string? CurrentHref { get; set; }
+}

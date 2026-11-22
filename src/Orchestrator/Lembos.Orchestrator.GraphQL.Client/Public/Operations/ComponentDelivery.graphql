@@ -1,0 +1,263 @@
+# Everything about one component's delivery, for the tabs on its own page.
+#
+# This is the developer's first question — "where is my service running, and what happened last time it was
+# deployed" — and it is answered here rather than by sending somebody to three estate lists to filter each by
+# their component. The same rows appear in those lists; this is the other front door.
+#
+# One round trip for all three, because they load together when the page opens. Three queries would be three
+# spinners resolving at different moments on one screen.
+query GetComponentDelivery($componentId: UUID!) {
+  # The stage vocabulary, in promotion order. What the distribution grid sorts by, so production reaches the
+  # top because the server says it comes last rather than because this page ranks stage names itself.
+  stages: environmentStages {
+    value
+    order
+    isProduction
+  }
+  # Developer-owned intent: what this component declares it needs. One spec per component, versioned — the
+  # effective version is the one anything deploying now would read.
+  spec: instanceSpecForComponent(componentId: $componentId) {
+    id
+    # What a sheet opened on the spec expects its version to still be (ADR008).
+    audit {
+      concurrencyToken
+    }
+    # Whether this component's releases are suspended, and where — every environment, or those named and the
+    # stages named. The Activity tab says it above the work, and the release settings change it.
+    releasesSuspendedAt
+    releaseSuspensionReason
+    suspendedEnvironmentIds
+    suspendedStages
+    # Who may change the declaration, shown and changeable on the tab. Tracked apart from the component's
+    # own owner: the spec is the developer's statement of intent, and ADR006 puts it in their hands rather
+    # than in whoever happens to own the catalogue entry.
+    ownerId
+    owner {
+      id
+      name
+    }
+    # What a release is asked at each environment's entry gate now, which a version's path marks and opens.
+    entryGates {
+      ...EntryGateFields
+    }
+    # Every version with its whole content, not the effective one with a summary of the rest.
+    #
+    # Which version is in force is the question the page opens on, but it is not the only one asked of
+    # it: publishing, deprecating and withdrawing all act on a version that is not in force, and "what
+    # did this declare when that instance was deployed" is answerable only if a version that is no
+    # longer current can still be read. A shape that carried content for the effective version alone
+    # made every other version a row in a list with nothing behind it.
+    #
+    # Content for all of them costs one query rather than one per version selected. A spec version is
+    # small — a blueprint it was written against and a handful of values — and a component with enough
+    # of them for that to matter would be one whose spec is being rewritten weekly.
+    versions {
+      ...SpecVersionFields
+      # When and by whom it was started and published, and how many placements run it now: what its row says.
+      audit {
+        ...VersionAuditFields
+      }
+      runningIn
+      # The path its releases walk: the one declared, else the server's from where it stands (ADR015) — what a
+      # release's stages are drawn from.
+      releasePath {
+        ...ReleaseGraphFields
+      }
+    }
+  }
+
+  # Where this component *may* run, which is a different question from where it does.
+  #
+  # `placementFor` answers which rule wins, which a list of rules cannot: precedence is the single most
+  # specific match rather than the union, so reading it off an ordered list means re-implementing the
+  # resolver here. Environments no rule admits come back with `isAdmitted` false rather than being left
+  # out — the server is deliberate about that, and it is what makes "why not there" answerable.
+  #
+  # Nothing in the Portal asked for this before, so the component page could show where a component was
+  # placed and never where it could be. That is the gap behind every "why can I not place this into
+  # prod": the answer is a rule with a name, and the page had no way to say it.
+  admitted: placementFor(subjectId: $componentId, subjectType: "component") {
+    environmentId
+    environmentName
+    stage
+    isAdmitted
+    # The rule that decided, by name. An environment refused by a rule somebody can open is a different
+    # fact from one refused by nothing at all.
+    governingRuleId
+    governingRuleName
+    # The slots this rule's topology selects. "Production runs all slots, staging runs the EU slot" is
+    # a statement about the pair, and this is its answer for this component.
+    slotNames
+    # Selected by the topology and not realised in the environment. A count rather than names, and it is
+    # the difference between "placed nowhere because nothing admits it" and "placed nowhere because the
+    # slots it would go in have not been built".
+    selectedButUnavailable
+  }
+
+
+  # What is running, keyed by (component × environment × slot). Filtered to this component, so the drift
+  # columns mean the same thing they do on the estate list.
+  instances: workloadInstances(subjectId: $componentId, take: 50) {
+    totalCount
+    items {
+      ...ComponentPlacement
+    }
+  }
+}
+
+# The builds this component has that are fit to deploy, newest first.
+#
+# `deployableArtifacts` rather than every artifact: a quarantined build is refused at request time
+# anyway, and offering one is offering a choice that will be taken away — which reads as the platform
+# changing its mind rather than as the build having been withdrawn.
+query GetDeployableArtifacts($componentId: UUID!) {
+  deployableArtifacts(componentId: $componentId) {
+    id
+    repository
+    tag
+    digest
+    status
+    isDeployable
+    publishedAt
+  }
+}
+
+# Stopping this component's releases — all of them, or only those into some environments or stages — and letting
+# them go on (ADR015).
+mutation SuspendReleases($input: SuspendReleasesInput!) {
+  suspendReleases(input: $input) {
+    id
+    releasesSuspendedAt
+  }
+}
+
+mutation ResumeReleases($input: ResumeReleasesInput!) {
+  resumeReleases(input: $input) {
+    id
+    releasesSuspendedAt
+  }
+}
+
+# A release of this component at one build: one workflow along its version's path, which starts at once.
+mutation CreateComponentRelease($input: CreateComponentReleaseInput!) {
+  createComponentRelease(input: $input) {
+    id
+    name
+  }
+}
+
+# What a release can ship the component with: every spec version, and which is in force — the sheet offers the
+# published ones, the one in force first.
+query GetReleasableSpecVersions($componentId: UUID!) {
+  spec: instanceSpecForComponent(componentId: $componentId) {
+    id
+    # Whether this component's releases are suspended, and where — every environment, or those named and the
+    # stages named. The Activity tab says it above the work, and the release settings change it.
+    releasesSuspendedAt
+    releaseSuspensionReason
+    suspendedEnvironmentIds
+    suspendedStages
+    effectiveVersion {
+      id
+    }
+    versions {
+      id
+      versionTag
+      status
+      description
+    }
+  }
+}
+
+# One placement as the Distribution tab draws it — shared by the delivery read, whose first page the band and the
+# other tabs use, and the tab's own paged read, so a row reads the same whichever fetched it.
+fragment ComponentPlacement on WorkloadInstance {
+  id
+  environmentId
+  environment {
+    id
+    qualifiedName
+    stage
+    # Enough to say whether the environment version this placement was made against is still the one
+    # in force. The id alone would be a GUID nobody can read; compared against this it becomes a
+    # reading — "the version it was placed against has since been superseded" — which is a fact worth
+    # surfacing and was not sayable at all before.
+    effectiveVersion {
+      id
+      versionTag
+    }
+  }
+  slotName
+  lifecycle
+  hasDrifted
+  isOutOfDate
+  awaitingFirstObservation
+  # Whether the slot it stands in is draining — then this placement has to leave, by its owner's hand — and the day
+  # it was asked to be gone by. Said by the server, so the tab, the band and the home page read one fact.
+  mustLeave
+  slotDrainingUntil
+  # Whether that day has passed with the placement still here: the server's reading, never the page's.
+  isOverdue
+  # What this placement says should be running here — the middle of the delivery sequence, and until
+  # now the part of it the component page could not name at all.
+  #
+  # Every id here resolves to something the reader can already reach: the chart comes from the
+  # component's own blueprint, the spec version from the spec this same query returns, and the
+  # environment version from the environment. Selecting them costs nothing extra on the server and it
+  # is the difference between "placed in eu-north" and "placed in eu-north, running chart 2.4.0 from
+  # spec 1.0.0" — which is the question a reader opens this tab with.
+  #
+  # The build pin resolves: `artifact` is a field on the state itself, so what a placement *asks for*
+  # is nameable separately from what a rollout last installed — and the two differ exactly while a
+  # rollout is pending or has failed, which is the interval somebody opens this page to understand.
+  desired {
+    blueprintVersionId
+    instanceSpecVersionId
+    environmentVersionId
+    artifactId
+    # The pin that resolves to something a reader recognises. `artifactId` was carried and
+    # deliberately not resolved, because nothing in this document could name an artifact and
+    # `deployableArtifacts` would miss precisely the build worth naming — a quarantined one. It
+    # resolves here now, on the state that pins it, so the chain can say what a placement asks for
+    # as distinct from what a rollout last installed.
+    artifact {
+      id
+      tag
+      digest
+    }
+  }
+  # The other half of the comparison. Drift is already reported as a boolean, but what has drifted is
+  # answerable only if both sides are here — and "running an older chart" and "running different
+  # values" are different problems with different fixes.
+  observed {
+    health
+    blueprintVersionId
+    artifactId
+    # Both sides resolved, so drift reads as a comparison of names. "Running an older chart" and
+    # "running different values" are different problems with different fixes, and a boolean over
+    # two sets of GUIDs says a difference exists and nothing about which.
+    artifact {
+      id
+      tag
+      digest
+    }
+  }
+  observedAt
+  # When the placement was last changed, so the strip can say whether a rollout has happened since.
+  desiredSetAt
+  # The newest work at the placement, whatever it came to: what the strip says it was last changed by.
+  latestGroupExecution {
+    ...GroupExecutionSummaryFields
+  }
+}
+
+# One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
+# more slots than that is listed page by page rather than cut short.
+query ListComponentPlacements($componentId: UUID!, $skip: Int, $take: Int) {
+  placements: workloadInstances(subjectId: $componentId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      ...ComponentPlacement
+    }
+  }
+}

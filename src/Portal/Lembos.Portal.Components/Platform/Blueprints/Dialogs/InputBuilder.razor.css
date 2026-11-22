@@ -1,0 +1,33 @@
+::deep .builder-radios {
+    display: flex;
+    gap: .25rem;
+    margin-bottom: .25rem;
+}
+
+.builder-cards {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.builder-card-path {
+    font-size: .8125rem;
+}
+
+/* What the tool declares, read rather than edited: at the size of the fields around it. */
+.builder-tools {
+    font-size: .875rem;
+}
+
+/* The input's own line, as a card's head says a property's: its name, then its type and whether it is required. */
+.builder-title {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.builder-title-name {
+    flex: 1 1 0;
+    min-width: 0;
+}

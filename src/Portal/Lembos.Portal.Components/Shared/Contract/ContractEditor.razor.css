@@ -1,0 +1,26 @@
+/* The rows are the page's markup and MudBlazor's fields, not this file's, so every rule reaches them through ::deep. */
+.contract-editor ::deep .contract-code-field input,
+.contract-editor ::deep .contract-code-field textarea,
+.contract-editor ::deep .contract-code {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+}
+
+.contract-editor ::deep tr.contract-editing > td {
+    vertical-align: top;
+    background: var(--mud-palette-background-gray);
+}
+
+/* The open row reads as the table it sits in, not as a form: underlined fields at the table's own size. */
+.contract-editor ::deep tr.contract-editing .mud-input,
+.contract-editor ::deep tr.contract-editing .mud-select-input {
+    font-size: .8125rem;
+}
+
+.contract-editor ::deep tr.contract-editing .mud-input-control {
+    margin-top: 0;
+}
+
+.contract-editor ::deep tr.contract-editing .mud-input-helper-text {
+    font-size: .6875rem;
+}

@@ -1,0 +1,78 @@
+@inherits EnvironmentDraftSheet
+
+@*
+    One output a draft declares — the version's for every slot, or one slot's own where it publishes differently: its
+    value as its type asks, and whether it is sensitive. A slot's starts from the version's, the one it departs from;
+    cleared, the slot publishes the version's again, and the version's cleared stops declaring it.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            <div class="d-flex align-center flex-wrap mb-1" style="gap:.5rem">
+                <SchemaType Schema="@Asked?.TypeSchema" Brief="true" />
+                @if (Asked is null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">not asked for</MudText>
+                }
+            </div>
+            @if (Asked?.Description is { Length: > 0 } description)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@description</MudText>
+            }
+
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@(SlotName is null ? "Every slot" : $"Slot {SlotName}")</MudText>
+
+            @if (SlotName is not null)
+            {
+                @* What the slot publishes while it says nothing of its own. *@
+                <div class="mb-2">
+                    @if (VersionValue is { Sensitive: true })
+                    {
+                        <SourcedValue Text="sensitive" Source="@(new ValueSource(ValueSource.Inherited, "the version"))" />
+                    }
+                    else
+                    {
+                        <SourcedValue Json="@VersionValue?.Json" Text="@(VersionValue is null ? "nothing declared" : null)"
+                                      Source="@(new ValueSource(ValueSource.Inherited, "the version"))" />
+                    }
+                </div>
+            }
+
+            <SchemaValueEditor TypeSchema="@Asked?.TypeSchema" Value="@_draft" ValueChanged="@(value => _draft = value)" Label="@OutputName" />
+            <MudSwitch T="bool" @bind-Value="_sensitive" Color="Color.Primary" Class="mt-2" Label="Sensitive — kept out of every page and log" />
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Clear, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Done" Disabled="@Busy">Cancel</MudButton>
+        @if (Loaded && Here is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@ClearValue">
+                @(SlotName is null ? "Stop declaring" : "Clear")
+            </MudButton>
+        }
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || !Loaded || string.IsNullOrWhiteSpace(_draft))" OnClick="@SaveValue">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>

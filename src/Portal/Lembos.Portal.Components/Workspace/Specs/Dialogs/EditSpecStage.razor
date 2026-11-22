@@ -1,0 +1,143 @@
+@inherits SpecDraftSheet
+@using Lembos.Core.Delivery
+
+@*
+    One stage of a draft's release path, which is where the version runs: the slots of its environment it runs in, one
+    instance each, the order a release deploys to them (the environment's, or the stage's own rounds), what it waits for,
+    and what a release records reaching. Stopping running there takes the stage away, and with it what that environment
+    and its slots were given.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else if (_design is null || _box is null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                @(_undrawn ?? "This version no longer runs in that environment.")
+            </MudAlert>
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+            }
+
+            <MudTextField T="string" @bind-Value="_name" Label="Stage name" Variant="Variant.Text" Margin="Margin.Dense"
+                          Placeholder="@_box.EnvironmentName"
+                          HelperText="What a release records reaching. Left blank, the environment's name." />
+
+            @if (Environment is { } environment)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Slots</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
+                    Where in @environment.Name it runs, one instance each, and in what order.
+                </MudText>
+                <StageSlotsEditor Environment="@environment" Slots="@_slots" SlotsChanged="@(slots => _slots = slots)"
+                                  Rounds="@_rounds" RoundsChanged="@(rounds => _rounds = rounds)" />
+            }
+
+            <MudSwitch T="bool" @bind-Value="_waits" Color="Color.Primary" Class="mt-4"
+                       Disabled="@(Candidates.Count == 0)">
+                Runs after other stages
+            </MudSwitch>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                @(_waits ? "It starts once every stage ticked has deployed." : "It starts straight after release.")
+            </MudText>
+
+            @if (_waits)
+            {
+                @foreach (var candidate in Candidates)
+                {
+                    <MudCheckBox T="bool" Value="@_after.Contains(candidate)" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                 ValueChanged="@(on => Toggle(candidate, on))" Label="@candidate.Title" />
+                }
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        @if (_box is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@RemoveStage">Remove</MudButton>
+        }
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || _box is null || _slots.Count == 0 || (_waits && _after.Count == 0))"
+                   OnClick="@SaveStage">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private DeliveryDesign? _design;
+    private DesignBox? _box;
+    private string? _undrawn;
+    private string? _name;
+    private IReadOnlyList<string> _slots = [];
+    private IReadOnlyList<IReadOnlyList<string>>? _rounds;
+    private bool _waits;
+    private List<DesignBox> _after = [];
+
+    protected override void OnFirstRead(ISpecVersionFields version)
+    {
+        (_design, _undrawn) = ReadDelivery();
+        _box = _design?.BoxOf(EnvironmentId);
+
+        if (_box is null)
+            return;
+
+        _name = _box.Name;
+        _slots = [.. _box.Slots];
+        _rounds = _box.Rounds;
+        _after = [.. _box.After];
+        _waits = _after.Count > 0;
+    }
+
+    /// <summary>
+    /// The stages it may wait for: any stage except itself and those already waiting on it, nearest release first.
+    /// </summary>
+    private IReadOnlyList<DesignBox> Candidates =>
+        _design is { } design && _box is { } box ? [.. design.CanRunAfter(box).OrderBy(design.DepthOf)] : [];
+
+    private DesignEnvironment? Environment =>
+        _box is { } box ? DesignEnvironments.FirstOrDefault(environment => environment.Id == box.EnvironmentId) : null;
+
+    private void Toggle(DesignBox candidate, bool on)
+    {
+        _after.Remove(candidate);
+
+        if (on)
+            _after.Add(candidate);
+    }
+
+    private Task SaveStage()
+    {
+        var design = _design!;
+        var box = _box!;
+
+        design.Rename(box, _name);
+        design.SetSlots(box, _slots);
+        design.SetRounds(box, _rounds);
+
+        design.SetAfter(box, _waits ? _after : []);
+
+        return SaveDelivery(design);
+    }
+
+    private Task RemoveStage()
+    {
+        _design!.Remove(_box!);
+        return SaveDelivery(_design);
+    }
+}

@@ -1,0 +1,74 @@
+@*
+    A row's name in a contract tree: indented to its depth, with the toggle that opens and closes its members.
+*@
+
+<div class="d-flex align-start" style="@($"{TreeIndent.Of(Row.Depth)}; gap:.25rem")">
+    @if (Row.HasChildren)
+    {
+        <MudIconButton Icon="@(Open ? LembosIcons.Ui.Expanded : LembosIcons.Ui.Collapsed)"
+                       Size="Size.Small" Class="pa-0" Style="margin-top:-2px; flex:none"
+                       aria-label="@($"{(Open ? "Hide" : "Show")} the members of {Row.Name}")"
+                       aria-expanded="@(Open ? "true" : "false")"
+                       OnClick="@OnToggle" />
+    }
+    else
+    {
+        @* Never shrinks: a name whose description wraps squeezed it, and the row slid left of its siblings. *@
+        <span style="display:inline-block; width:1.25rem; flex:none"></span>
+    }
+    <div style="min-width:0">
+        <code class="@(Row.Depth == 0 ? "" : "mud-text-secondary")">@Row.Name</code>
+        @if (Row.Required)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning" Class="ml-1">required</MudText>
+        }
+        @if (Flag is { Length: > 0 } flag)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning" Class="ml-1">@flag</MudText>
+        }
+        @if (Row.Description is { Length: > 0 } description)
+        {
+            @if (ContractPresentation.CutDescription(description) is { } cut)
+            {
+                <MudTooltip Placement="Placement.Top" RootClass="d-block">
+                    <ChildContent>
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@cut</MudText>
+                    </ChildContent>
+                    <TooltipContent>
+                        <div style="max-width:28rem; white-space:pre-wrap; text-align:left">@description</div>
+                    </TooltipContent>
+                </MudTooltip>
+            }
+            else
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">@description</MudText>
+            }
+        }
+        @if (Remark is { Length: > 0 } remark)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block">@remark</MudText>
+        }
+        @if (Row.Checks is { Count: > 0 } checks)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                Checked by the module: @string.Join(" ", checks)
+            </MudText>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ContractRow Row { get; set; } = null!;
+
+    [Parameter] public bool Open { get; set; } = true;
+
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>A word beside the name, such as <c>sensitive</c>.</summary>
+    [Parameter] public string? Flag { get; set; }
+
+    /// <summary>
+    /// A line under the name about the row as a whole, such as how the row relates to its tool: "not in the module".
+    /// </summary>
+    [Parameter] public string? Remark { get; set; }
+}

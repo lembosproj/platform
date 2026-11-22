@@ -1,0 +1,86 @@
+@typeparam TValue where TValue : notnull
+
+@*
+    Pick one of a set that grows, as a rail down the side.
+
+    The vertical sibling of SwitchStrip, and the difference between them is whether the set has a bound. A
+    handful of slots reads well in a row. Build attempts accumulate — an environment rebuilt weekly for a
+    year has fifty — and fifty options in a row is a horizontal scrollbar that has to be dragged past
+    everything that is not wanted, with the set's own length invisible. Slots go the same way on an estate
+    with a slot per region.
+
+    A rail scrolls the way a reader's hands already expect, shows eight at a time rather than four, and
+    gives each option room for what actually distinguishes it. Its width is fixed by the page beside it,
+    which is what keeps the thing being chosen *for* at a readable size.
+
+    Newest or most-notable first is the caller's business: this renders the order it is given. That
+    ordering is rarely cosmetic — the question people bring to a set of attempts is almost always about the
+    most recent one, and the one before it is what they compare against.
+*@
+
+<div class="switch-list" role="listbox" aria-label="@Label">
+    @foreach (var option in Options)
+    {
+        var selected = EqualityComparer<TValue>.Default.Equals(option.Value, Selected);
+
+        <button type="button" role="option" aria-selected="@selected"
+                class="@(selected ? "switch-row switch-row-on" : "switch-row")"
+                @key="option.Value" @onclick="@(() => Pick(option.Value))">
+            <span class="switch-row-label">@option.Label</span>
+
+            @if (option.Status is Enum or string { Length: > 0 })
+            {
+                <span class="switch-row-status">
+                    <StatusChip Value="@option.Status" Scale="@Scale" />
+                </span>
+            }
+
+            @if (option.Detail is { Length: > 0 } detail)
+            {
+                <span class="switch-row-detail">@detail</span>
+            }
+
+            @if (option.Stages is { Count: > 0 } stages)
+            {
+                <span class="switch-row-stages">
+                    @foreach (var stage in stages)
+                    {
+                        <span class="@($"switch-stage switch-stage-{stage.Tone}")" title="@stage.Label"></span>
+                    }
+                </span>
+            }
+        </button>
+    }
+
+    @* At the foot of the list rather than beside it, because that is where a reader who has scrolled to
+       the end of the set is looking when they run out of it. *@
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SwitchOption<TValue>> Options { get; set; } = [];
+
+    [Parameter] public TValue? Selected { get; set; }
+
+    [Parameter] public EventCallback<TValue> SelectedChanged { get; set; }
+
+    /// <summary>What this rail is choosing between, for a screen reader.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Which vocabulary the statuses are from.
+    /// </summary>
+    /// <remarks>
+    /// A run and a version disagree about what "failed" and "pending" mean, so a rail of builds must name its own
+    /// scale. See <see cref="StatusScale"/> for the collision that this avoids.
+    /// </remarks>
+    [Parameter] public StatusScale Scale { get; set; } = StatusScale.Any;
+
+    /// <summary>Anything the page wants after the options, such as a way to fetch earlier ones.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private Task Pick(TValue value) =>
+        EqualityComparer<TValue>.Default.Equals(value, Selected)
+            ? Task.CompletedTask
+            : SelectedChanged.InvokeAsync(value);
+}

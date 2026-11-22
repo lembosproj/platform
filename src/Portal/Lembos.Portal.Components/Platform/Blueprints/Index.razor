@@ -1,0 +1,157 @@
+@page "/platform/blueprints"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListBlueprints_Blueprints_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.Blueprints.Dialogs
+
+@* Platform slice. A blueprint with no runnable version is published and unusable, so that fact is a column
+   rather than something you find by opening the row. *@
+
+<PageTitle>Blueprints · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.InfrastructureBlueprintsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New blueprint
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Tool" Value="@Facet(ToolFacet)" ValueChanged="@(value => SetFacet(ToolFacet, value))"
+                    Options="@([.. Tools.All.Select(tool => (tool, tool))])"
+                    Branded="true" Fallback="@LembosIcons.Tool" />
+
+        @* What a blueprint builds. Component and Resource are the two a catalogue entry points at;
+               Environment blueprints build the places things run into. *@
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([.. BlueprintTypes.All.Select(type => (type, type))])" />
+
+        @* Archived rows are hidden by default, so this is how you find one to restore. Deprecated is
+               offered alongside them because a blueprint has three statuses rather than the catalogue's two,
+               and deprecated is the one somebody looks for on purpose: it is still in use and should not be
+               chosen again. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Deprecated", "Deprecated"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="blueprint" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Blueprint">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Tool</MudTh>
+                        <MudTh>Latest runnable</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="blueprint">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(blueprint.Id)">@blueprint.QualifiedName</a>
+                        </MudTd>
+                        <MudTd DataLabel="Type">@blueprint.Type</MudTd>
+                        <MudTd DataLabel="Tool">
+                            <BrandIcon Brand="@ProviderBrands.Of(blueprint.ToolType)" Fallback="@LembosIcons.Tool"
+                                       Label="@blueprint.ToolType.ToString()" />
+                        </MudTd>
+                        <MudTd DataLabel="Latest runnable">
+                            @if (blueprint.LatestRunnableVersion is { } version)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">
+                                    @version.VersionTag
+                                </MudChip>
+                            }
+                            else
+                            {
+                                @* Published and unusable is a real state, and it is not the same as absent. *@
+                                <MudTooltip Text="Published, but no version can currently be run.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning"
+                                             Variant="Variant.Text">none</MudChip>
+                                </MudTooltip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@blueprint.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    /// <summary>
+    /// A text field, not a dropdown. The set of tools is open: it grows whenever the platform adopts another tool. A
+    /// fixed list would silently stop matching the newest tools.
+    /// </summary>
+    private const string ToolFacet = "tool";
+    private const string TypeFacet = "type";
+    private const string StatusFacet = "status";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Blueprints;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, ToolFacet, TypeFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every blueprint."
+            : "Nothing can be provisioned until a blueprint describes how.";
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.InfrastructureBlueprintsWrite, Create) };
+
+    /// <summary>Opens the create dialog.</summary>
+    /// <remarks>
+    /// A blueprint is declared here and gets its versions later. So this form asks only for the name, the type and the
+    /// owner. The first version is published from the detail page. There the artifact fields have room, and the reader
+    /// can see what they are changing.
+    /// </remarks>
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateBlueprint>(
+            "New blueprint", new DialogParameters(),
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListBlueprints_Blueprints_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListBlueprints.ExecuteAsync(
+            Search, Facet(ToolFacet), Facet(TypeFacet), Facet(StatusFacet),
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListBlueprints_Blueprints_Items>(
+                result.Data?.Blueprints?.TotalCount ?? 0,
+                result.Data?.Blueprints?.Items ?? []));
+    }
+}

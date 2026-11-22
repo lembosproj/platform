@@ -1,0 +1,6 @@
+.value-chips {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    padding-top: .25rem;
+}

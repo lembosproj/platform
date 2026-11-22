@@ -1,0 +1,20 @@
+@*
+    A value read by machines more than by people — a digest, an image's address, a commit — in monospace, shortened where
+    it is long, its whole on hover, and a button beside it that copies it whole. A link where it has a page of its own.
+
+    Shortened rather than wrapped: a 64-character digest wrapped across four lines of a tile was neither readable nor
+    something to compare by eye, and what a reader does with it is copy it.
+*@
+
+<span class="copyable" title="@Value">
+    @if (Href is { Length: > 0 } href)
+    {
+        <a class="copyable-text" href="@href" target="_blank" rel="noopener noreferrer"><code>@(Shown ?? Value)</code></a>
+    }
+    else
+    {
+        <code class="copyable-text">@(Shown ?? Value)</code>
+    }
+    <MudIconButton Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small" Class="copyable-copy"
+                   aria-label="@($"Copy {Label}")" title="@(_copied ? "Copied" : "Copy")" OnClick="@CopyAsync" />
+</span>

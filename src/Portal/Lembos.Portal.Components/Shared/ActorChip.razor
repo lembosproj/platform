@@ -1,0 +1,24 @@
+@*
+    Who did it.
+
+    Machines and people are told apart on purpose. Most of the entries in a busy trail are written by service
+    accounts — a synchroniser, a reconciler — and a reader scanning for "what did somebody do" needs to skip
+    those without reading each name. A person and a robot are the two icons that make that possible at a
+    glance.
+*@
+
+<div class="d-inline-flex align-center" style="gap:.375rem">
+    <MudIcon Icon="@(IsService ? LembosIcons.ServiceAccount : LembosIcons.User)"
+             Color="@(IsService ? Color.Default : Color.Primary)" Size="Size.Small" />
+    @*
+        An entry with no actor is not a gap in the data. Seeding writes one, and so does anything the platform
+        did on its own behalf — so the fallback says which it was rather than leaving a blank cell.
+    *@
+    <MudText Typo="Typo.body2" HtmlTag="span"><ActorLink Actor="@Actor" /></MudText>
+</div>
+
+@code {
+    [Parameter] public IActorFields? Actor { get; set; }
+
+    private bool IsService => Actor?.Type == ActorType.ServiceAccount;
+}

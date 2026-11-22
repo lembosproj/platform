@@ -1,0 +1,304 @@
+@inherits LembosComponentBase
+
+@*
+    Where each topic reaches the reader, and where their groups' notifications go (ADR019) — a card for the reader's
+    own, and one per group, since each group's addresses are set by different people.
+
+    The inbox is always on: it is the record every other channel adds to. A channel the installation offers — email,
+    when it has a relay, Slack, when it has the Slack app, Teams, when it has the Teams bot — is a column beside it, per
+    topic, for the reader to turn on or off; until they choose it carries what waits on their decision. Their Slack or
+    Teams is theirs once they enter the code the app messages them, which is how nobody has another person's
+    notifications sent to them. Below, every group they are a member of, with the addresses its notifications are sent
+    to: read by every member, changed by those who may change the group. A group's address is connected first, by the
+    code sent to it, so nobody routes a team's notifications to an address that does not answer.
+*@
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load">
+    @if (Settings is { } settings)
+    {
+        <div class="d-flex flex-column" style="gap:1rem">
+            <ListPanel Title="Your channels" Count="@NotificationTopics.Options.Count" Sizing="ListSizing.Content">
+                <Note>
+                    <CardNote Title="Your channels" Summary="@PersonalNote" />
+                </Note>
+                <Actions>
+                    @foreach (var channel in settings.Personal.Where(channel => !NotificationChannels.IsChat(channel.Channel)))
+                    {
+                        <MudButton StartIcon="@LembosIcons.Ui.Edit" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                   OnClick="@Opens(ChangeMyTopicsDialog, channel.Channel)">
+                            Edit @NotificationChannels.Label(channel.Channel)
+                        </MudButton>
+                    }
+                    @foreach (var chat in MyChats)
+                    {
+                        var label = NotificationChannels.Label(chat.Channel);
+                        var sheets = MyChatSheets[chat.Channel];
+
+                        @if (chat.Connection == NotificationDestinations.None)
+                        {
+                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                       OnClick="@Opens(sheets.Connect)">
+                                <BrandIcon Brand="@ProviderBrands.Of(chat.Channel)" Label="@($"Connect your {label}")" />
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                <ActivatorContent Context="menu">
+                                    @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
+                                    <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                               Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                               aria-haspopup="menu" OnClick="@(args => menu.ToggleAsync(args))">
+                                        Edit @label
+                                    </MudButton>
+                                </ActivatorContent>
+                                <ChildContent>
+                                    @if (chat.Connection == NotificationDestinations.Pending)
+                                    {
+                                        <MudMenuItem OnClick="@Opens(sheets.EnterCode)">Enter the code</MudMenuItem>
+                                        <MudMenuItem OnClick="@(() => RequestMyCodeAsync(chat.Channel))">Send a new code</MudMenuItem>
+                                    }
+                                    else
+                                    {
+                                        <MudMenuItem OnClick="@Opens(ChangeMyTopicsDialog, chat.Channel)">Change topics</MudMenuItem>
+                                    }
+                                    <MudMenuItem OnClick="@Opens(sheets.Connect)">@ChangeAddressLabel(chat.Channel)</MudMenuItem>
+                                    <MudMenuItem OnClick="@Opens(sheets.Remove)">Disconnect</MudMenuItem>
+                                </ChildContent>
+                            </MudMenu>
+                        }
+                    }
+                </Actions>
+                <ChildContent>
+                    <MudTable Items="@NotificationTopics.Options" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                        <HeaderContent>
+                            <MudTh>Topic</MudTh>
+                            <MudTh>Who it reaches</MudTh>
+                            <MudTh>
+                                <MudTooltip Text="Every notification reaches your inbox: it is the record everything else adds to.">
+                                    <BrandIcon Fallback="@LembosIcons.Ui.Notifications" Label="Inbox" />
+                                </MudTooltip>
+                            </MudTh>
+                            @foreach (var channel in settings.Personal)
+                            {
+                                <MudTh>
+                                    <BrandIcon Brand="@ProviderBrands.Of(channel.Channel)"
+                                               Fallback="@NotificationChannels.Glyph(channel.Channel)"
+                                               Label="@NotificationChannels.Label(channel.Channel)" />
+                                    @if (channel.Connection == NotificationDestinations.Pending)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">Waiting for its code</MudText>
+                                    }
+                                </MudTh>
+                            }
+                        </HeaderContent>
+                        <RowTemplate Context="topic">
+                            <MudTd DataLabel="Topic">
+                                <div class="d-flex align-center" style="gap:.75rem">
+                                    <MudIcon Icon="@NotificationTopics.Mark(topic.Value).Icon" Size="Size.Small"
+                                             Color="@NotificationTopics.Mark(topic.Value).Color" />
+                                    <span>@topic.Text</span>
+                                </div>
+                            </MudTd>
+                            <MudTd DataLabel="Who it reaches">
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">@NotificationTopics.Reaches(topic.Value)</MudText>
+                            </MudTd>
+                            <MudTd DataLabel="Inbox">@Tick(true, $"{topic.Text} in your inbox")</MudTd>
+                            @foreach (var channel in settings.Personal)
+                            {
+                                <MudTd DataLabel="@NotificationChannels.Label(channel.Channel)">
+                                    @Tick(channel.Connection == NotificationDestinations.Connected && channel.Topics.Contains(topic.Value),
+                                          $"{topic.Text} by {NotificationChannels.Label(channel.Channel)}")
+                                </MudTd>
+                            }
+                        </RowTemplate>
+                    </MudTable>
+                </ChildContent>
+            </ListPanel>
+
+            @if (settings.Groups.Count == 0)
+            {
+                <ListPanel Title="Your groups" Count="0" Sizing="ListSizing.Content" Padded="true">
+                    <ChildContent>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            You are not a member of any group. A group's notifications can be sent to its own addresses,
+                            once for the team, and you will see them here once you belong to one.
+                        </MudText>
+                    </ChildContent>
+                </ListPanel>
+            }
+            @foreach (var group in settings.Groups)
+            {
+                <ListPanel Title="@group.GroupName" Within="@string.Join(" › ", group.Ancestors)"
+                           Count="@group.Destinations.Count" Sizing="ListSizing.Content"
+                           Padded="@(group.Destinations.Count == 0)">
+                    <Note>
+                        <CardNote Title="@group.GroupName" Summary="Your group — sent once for the team.">
+                            <MudText Typo="Typo.body2" Class="mb-2">
+                                Where @group.GroupName's notifications are sent besides its members' own channels: posted
+                                once for the team rather than once per member. Every member sees them; those who can change
+                                the group set them. A new address, Slack channel or Teams channel is sent a code, and
+                                nothing else goes there until somebody enters it.
+                            </MudText>
+                            <MudLink Href="@EntityTypes.Groups.HrefFor(group.GroupId)" Typo="Typo.body2">Open the group</MudLink>
+                        </CardNote>
+                    </Note>
+                    <Actions>
+                        @if (group.CanChange && settings.Channels.Contains(NotificationChannels.Slack))
+                        {
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="@Opens(AddSlackDialog, group.GroupId.ToString())">
+                                    <BrandIcon Brand="@LembosBrands.Slack" Label="Add Slack channel" />
+                                </MudButton>
+                            </PermissionView>
+                        }
+                        @if (group.CanChange && settings.Channels.Contains(NotificationChannels.Teams))
+                        {
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="@Opens(AddTeamsDialog, group.GroupId.ToString())">
+                                    <BrandIcon Brand="@LembosBrands.Teams" Label="Add Teams channel" />
+                                </MudButton>
+                            </PermissionView>
+                        }
+                        @if (group.CanChange && settings.Channels.Contains(NotificationChannels.Email))
+                        {
+                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
+                                           OnClick="@Opens(AddEmailDialog, group.GroupId.ToString())">
+                                    <BrandIcon Fallback="@LembosIcons.Ui.Email" Label="Add email" />
+                                </MudButton>
+                            </PermissionView>
+                        }
+                    </Actions>
+                    <ChildContent>
+                        @if (group.Destinations.Count == 0)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Nothing is sent anywhere for @group.GroupName besides its members' own channels.
+                            </MudText>
+                        }
+                        else
+                        {
+                            <div class="group-destinations">
+                                <MudTable Items="@group.Destinations" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                                    <ColGroup>
+                                        <col style="width:30%" />
+                                        <col />
+                                        <col style="width:9rem" />
+                                        <col style="width:9rem" />
+                                        <col style="width:8.5rem" />
+                                    </ColGroup>
+                                    <HeaderContent>
+                                        <MudTh>Sent to</MudTh>
+                                        <MudTh>Topics</MudTh>
+                                        <MudTh>Subgroups</MudTh>
+                                        <MudTh>State</MudTh>
+                                        <MudTh />
+                                    </HeaderContent>
+                                    <RowTemplate Context="destination">
+                                        <MudTd DataLabel="Sent to">
+                                            <div class="d-flex flex-column">
+                                                <BrandIcon Brand="@ProviderBrands.Of(destination.Channel)"
+                                                           Fallback="@NotificationChannels.Glyph(destination.Channel)"
+                                                           Label="@DestinationAddresses.Shown(destination.Address)" />
+                                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                                    @NotificationChannels.Label(destination.Channel)@(DestinationAddresses.Behind(destination.Address) is { } id ? $" · {id}" : "")
+                                                </MudText>
+                                            </div>
+                                        </MudTd>
+                                        <MudTd DataLabel="Topics">
+                                            <div class="d-flex flex-wrap" style="gap:.25rem">
+                                                @foreach (var topic in destination.Topics)
+                                                {
+                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@NotificationTopics.Singular(topic)</MudChip>
+                                                }
+                                            </div>
+                                        </MudTd>
+                                        <MudTd DataLabel="Subgroups">
+                                            <MudText Typo="Typo.body2">@(destination.IncludeSubgroups ? "Included" : "This group only")</MudText>
+                                        </MudTd>
+                                        <MudTd DataLabel="State">
+                                            @State(destination)
+                                        </MudTd>
+                                        <MudTd>
+                                            @if (group.CanChange)
+                                            {
+                                                <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                                    <div class="d-flex justify-end">
+                                                        <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                                            <ActivatorContent Context="menu">
+                                                                <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                                                           Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                                           Style="white-space:nowrap" aria-haspopup="menu"
+                                                                           aria-label="@($"Edit {Named(destination)}")"
+                                                                           OnClick="@(args => menu.ToggleAsync(args))">
+                                                                    Edit
+                                                                </MudButton>
+                                                            </ActivatorContent>
+                                                            <ChildContent>
+                                                                @if (destination.Connection == NotificationDestinations.Pending)
+                                                                {
+                                                                    <MudMenuItem OnClick="@Opens(ConnectDialog, destination.Id.ToString())">Enter its code</MudMenuItem>
+                                                                    <MudMenuItem OnClick="@(() => RequestCodeAsync(destination))">Send a new code</MudMenuItem>
+                                                                }
+                                                                <MudMenuItem OnClick="@Opens(EditDialog, destination.Id.ToString())">Change topics</MudMenuItem>
+                                                                @if (destination.Connection == NotificationDestinations.Connected)
+                                                                {
+                                                                    <MudMenuItem OnClick="@(() => PauseAsync(destination, !destination.IsPaused))">
+                                                                        @(destination.IsPaused ? "Resume" : "Pause")
+                                                                    </MudMenuItem>
+                                                                }
+                                                                <MudMenuItem OnClick="@Opens(RemoveDialog, destination.Id.ToString())">Remove</MudMenuItem>
+                                                            </ChildContent>
+                                                        </MudMenu>
+                                                    </div>
+                                                </PermissionView>
+                                            }
+                                        </MudTd>
+                                    </RowTemplate>
+                                </MudTable>
+                            </div>
+                        }
+                    </ChildContent>
+                </ListPanel>
+            }
+        </div>
+    }
+</RequestState>
+
+@code {
+    /// <summary>
+    /// Whether a topic goes to a channel. It is shown here, not toggled, because each channel is changed in its own
+    /// sheet.
+    /// </summary>
+    private static RenderFragment Tick(bool on, string label) => @<span role="img" aria-label="@($"{label}: {(on ? "on" : "off")}")">
+        @if (on)
+        {
+            <MudIcon Icon="@LembosIcons.Ui.Check" Size="Size.Small" Color="Color.Primary" />
+        }
+        else
+        {
+            <span class="mud-text-disabled">—</span>
+        }
+    </span>;
+
+    /// <summary>A destination's status: waiting for its code, paused, or sending.</summary>
+    private static RenderFragment State(INotificationDestinationFields destination) => @<text>
+        @if (destination.Connection == NotificationDestinations.Pending)
+        {
+            <MudTooltip Text="@CodeTip(destination)">
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">Waiting for its code</MudChip>
+            </MudTooltip>
+        }
+        else if (destination.IsPaused)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">Paused</MudChip>
+        }
+        else
+        {
+            <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Text">Sending</MudChip>
+        }
+    </text>;
+}

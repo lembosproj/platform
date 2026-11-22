@@ -1,0 +1,130 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    What each slot builds on top of an environment blueprint's own module (ADR005) — its tool, or whether it
+    builds anything at all.
+
+    Its source is not edited here: like the version's own, it arrives through a check, from the card's
+    "Edit source". Turning the slot level off drops it whole, with its inputs and outputs, which the sheet says
+    before it is saved rather than after.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Slot level saved." OnSubmit="@Submit"
+                  ConfirmColor="@(_keep ? Color.Primary : Color.Warning)" CanSubmit="@_loaded"
+                  Description="What each slot applies on top of the foundation, and with which build of the tool.">
+    <ChildContent Context="errors">
+        @if (!_loaded)
+        {
+            <LoadingSkeleton Shape="LoadingShape.Form" Rows="2" />
+        }
+        else
+        {
+            @if (errors.First("") is { Length: > 0 } problem)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@problem</MudAlert>
+            }
+
+            <MudSwitch T="bool" @bind-Value="_keep" Color="Color.Primary" Label="Each slot builds something of its own" />
+
+            @if (_keep)
+            {
+                @if (Tools.IsModule(Tool))
+                {
+                    <TerraformStateField Draft="@_state" Reached="@_reached" />
+                }
+
+                <MudTextField @bind-Value="_version" Label="@($"{Tool} version")" Variant="Variant.Text"
+                              Margin="Margin.Dense" Immediate="true"
+                              HelperText="Applied with the same tool as the foundation. Empty uses the platform's default." />
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    Slots will be served by the foundation alone. The slot level's source, its
+                    @_inputs @(_inputs == 1 ? "input" : "inputs") and @_outputs @(_outputs == 1 ? "output" : "outputs")
+                    are removed from this draft.
+                </MudAlert>
+            }
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>The tool the foundation is applied with, which the slot level shares.</summary>
+    [Parameter] public string Tool { get; set; } = Tools.Terraform;
+
+    private bool _loaded;
+    private bool _keep = true;
+    private string? _version;
+    private TerraformStateDraft _state = new();
+    private IProviderReadingFields? _reached;
+    private int _inputs;
+    private int _outputs;
+    private List<TargetGenerationInput> _targets = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Orchestrator.GetBlueprintVersionContract.ExecuteAsync(VersionId);
+        var version = result.Data?.BlueprintByVersion?.Versions.FirstOrDefault(candidate => candidate.Id == VersionId);
+
+        if (version is null)
+            return;
+
+        var environment = version as IEnvironmentBlueprintVersionContract;
+
+        _keep = environment?.SlotTool is not null;
+        _version = environment?.SlotTool?.Version;
+
+        if (environment?.SlotTool is IModuleToolFields module)
+            (_state, _reached) = (TerraformStateDraft.From(module.State), module.Providers);
+        _inputs = LevelContract.InputsAt(version, EnvironmentLevels.Slot).Count;
+        _outputs = LevelContract.OutputsAt(version, EnvironmentLevels.Slot).Count;
+
+        // The targets travel unchanged: this sheet edits the slot level, and the composition is saved whole.
+        _targets =
+        [
+            .. (environment?.GeneratesTargets ?? []).Select(generation => new TargetGenerationInput
+            {
+                Level = generation.Level,
+                Type = generation.Type,
+                Method = generation.Method,
+                Connection =
+                [
+                    .. generation.Connection.Select(field => new TargetConnectionFieldInput
+                    {
+                        Field = field.Field,
+                        Reference = field.Reference
+                    })
+                ]
+            })
+        ];
+
+        _loaded = true;
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftComposition.ExecuteAsync(
+            new UpdateBlueprintDraftCompositionInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                KeepSlotLevel = _keep,
+                SlotTool = _keep
+                    ? new ToolChoiceInput
+                    {
+                        Type = Tool,
+                        Version = string.IsNullOrWhiteSpace(_version) ? null : _version.Trim(),
+                        State = Tools.IsModule(Tool) ? _state.ToInput() : null
+                    }
+                    : null,
+                // Kept as they are even when the slot level goes: a slot-level target then reads the foundation's
+                // outputs, and whether those declare what it reads is checked at publish.
+                GeneratesTargets = _targets,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+}

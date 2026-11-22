@@ -1,0 +1,238 @@
+.map {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+/* On a phone: cards and boxes a little smaller, so a map stacked a box in a box fits the screen. */
+@container (max-width: 40rem) {
+    .map .map-card {
+        width: 13rem;
+    }
+
+    .map .map-graph ::deep .graph-canvas {
+        padding: .75rem;
+    }
+
+    .map .map-graph ::deep .graph-box {
+        padding: .375rem .5rem .5rem;
+    }
+}
+
+/*
+    The drawing in the middle of a frame of its own, across and down. The frame makes the space around a small map read
+    as the map's, where without it the card looked empty around a drawing in its middle. Auto margins rather than
+    centring the row, so a map wider than the frame still scrolls from its left edge instead of losing it off the left.
+*/
+.map-graph {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.map-graph ::deep .graph-canvas > .graph-columns > .graph-column:first-child {
+    margin-left: auto;
+}
+
+.map-graph ::deep .graph-canvas > .graph-columns > .graph-column:last-child {
+    margin-right: auto;
+}
+
+/*
+    Room between the columns for what each line says at its middle — "depends on" is wider than the workflow graph's
+    gap. Only the top level: inside a box, its rows have no lines between them.
+*/
+.map-graph ::deep .graph-canvas > .graph-columns {
+    gap: 7rem;
+}
+
+/*
+    Stacked where side by side it does not fit, as the canvas's script marks it (FlowCanvas): what depends on the page's
+    own above it, what it depends on below, each column's things side by side and wrapping, the lines running down
+    between them. Side by side, a map wider than its frame scrolled, and its last column read as cut off.
+*/
+.map-graph ::deep .graph-canvas[data-stacked] > .graph-columns {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    gap: 3.5rem;
+}
+
+/*
+    A column's cards share one row and never wrap: wrapped, the line to a card in the second row ran behind the card
+    above it. They narrow to 9rem, then the row runs past the frame's right edge and the map scrolls and drags sideways
+    (panFlow), the page's own still in view above it. Centred where they fit, from the left where they do not: auto
+    margins never push a row off its left edge, as centring does.
+*/
+.map-graph ::deep .graph-canvas[data-stacked] > .graph-columns > .graph-column {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-inline: 0;
+}
+
+.map-graph ::deep .graph-canvas[data-stacked] > .graph-columns > .graph-column > :first-child {
+    margin-left: auto;
+}
+
+.map-graph ::deep .graph-canvas[data-stacked] > .graph-columns > .graph-column > :last-child {
+    margin-right: auto;
+}
+
+.map-graph ::deep .graph-canvas[data-stacked] > .graph-columns > .graph-column > .map-card {
+    flex: 1 1 9rem;
+    width: auto;
+    min-width: 9rem;
+    max-width: 16rem;
+}
+
+/* ── Each kind's colour, which a card's mark and the page's own outline and tint take ── */
+
+.map ::deep .map-tone-primary { --map-tone: var(--mud-palette-primary); }
+.map ::deep .map-tone-secondary { --map-tone: var(--mud-palette-secondary); }
+.map ::deep .map-tone-tertiary { --map-tone: var(--mud-palette-tertiary); }
+.map ::deep .map-tone-info { --map-tone: var(--mud-palette-info); }
+.map ::deep .map-tone-success { --map-tone: var(--mud-palette-success); }
+.map ::deep .map-tone-warning { --map-tone: var(--mud-palette-warning); }
+.map ::deep .map-tone-error { --map-tone: var(--mud-palette-error); }
+.map ::deep .map-tone-dark { --map-tone: var(--mud-palette-dark); }
+.map ::deep .map-tone-default { --map-tone: var(--mud-palette-text-secondary); }
+
+/* ── A thing that holds nothing: a card, as a workflow's graph draws work, a link to its page ── */
+
+.map-card {
+    container-type: inline-size;
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    width: 16rem;
+    padding: .625rem .75rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font-size: .875rem;
+    line-height: 1.35;
+    text-decoration: none;
+}
+
+a.map-card:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+a.map-card:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.map-card-tile {
+    display: flex;
+    flex: 0 0 2.5rem;
+    align-items: center;
+    justify-content: center;
+    height: 2.5rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--map-tone) 12%, var(--mud-palette-surface));
+}
+
+.map-card-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* A card shrunk to share a stacked row gives its text the room its mark took; the kind is still said in words. */
+@container (max-width: 10rem) {
+    .map-card-tile {
+        display: none;
+    }
+}
+
+/* Breaking after a name's slash (NameOf), and inside a word only where a word is wider than the card. */
+.map-card-name {
+    font-weight: 500;
+    overflow-wrap: break-word;
+}
+
+/* Each part of a name whole where it fits a line: an atomic box, which wraps inside only where it is wider than one. */
+.map-graph ::deep .map-name-part {
+    display: inline-block;
+}
+
+.map-card-kind {
+    font-size: .8125rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+/*
+    ── A thing that holds others: a box, its head read as a card is — its mark, its name, its kind small under it ──
+
+    A size up from a workflow's graph: the map is the whole of its card, and drawn at the workflow's size it sat small
+    in the middle of an empty card.
+*/
+
+.map-box-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.map-box-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+/* A box's name in the text colour, as a card's is; the drawing's own box titles are quieter, for a workflow's stages. */
+.map-graph ::deep .map-box-text > .map-box-title {
+    font-size: .875rem;
+    color: var(--mud-palette-text-primary);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.map-box-kind {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.map-graph ::deep .map-box-text > a.map-box-title:hover {
+    color: var(--mud-palette-primary);
+    text-decoration: underline;
+}
+
+a.map-box-title:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+/* ── The page's own: outlined and faintly tinted in its kind's colour, its box's name bold, so the eye finds it ── */
+
+.map-graph ::deep .map-box-text > .map-box-title-own {
+    font-weight: 600;
+}
+
+.map-own,
+.map-graph ::deep .map-box.map-own {
+    border: 2px solid var(--map-tone);
+    background: color-mix(in srgb, var(--map-tone) 10%, var(--mud-palette-surface));
+}
+
+/*
+    Filling a pinned tab (see `.tab-fill` in the shared stylesheet): the map takes the height the tab leaves, and the
+    drawing sits in the middle of it rather than at its top.
+*/
+@media (min-width: 1280px) and (min-height: 45rem) {
+    .page-content .map {
+        flex: 1 0 auto;
+    }
+
+    .page-content .map-graph {
+        flex: 1 0 auto;
+    }
+}

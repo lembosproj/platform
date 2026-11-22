@@ -1,0 +1,30 @@
+@*
+    A version's name and status at one end, the acts on it at the other, on one row: a long name wraps in its own
+    column rather than pushing the acts underneath. Only where the head itself is too narrow for both do the acts drop
+    under the name, intact. Shared by every versioned page, so a version reads the same wherever it is opened.
+*@
+
+<div class="version-head-frame">
+    <div class="version-head">
+        <div class="version-head-title">
+            <MudText Typo="Typo.subtitle1" Class="version-head-tag">@Tag</MudText>
+            @Chips
+        </div>
+        <div class="version-head-actions">
+            @Actions
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Tag { get; set; } = string.Empty;
+
+    /// <summary>The status chips beside the tag, such as published, in force or available.</summary>
+    [Parameter] public RenderFragment? Chips { get; set; }
+
+    /// <summary>
+    /// The actions a status offers: rename, discard and publish on a draft, deprecate and withdraw on a published
+    /// version, and reactivate on a withdrawn one.
+    /// </summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

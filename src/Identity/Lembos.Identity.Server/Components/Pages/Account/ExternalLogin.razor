@@ -1,0 +1,266 @@
+﻿@page "/account/external-login"
+@using System.Security.Claims
+@using Lembos.Core.Organization
+@using Lembos.Identity.Server.Configuration
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Options
+
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IOptions<IdentityServerConfig> Configuration
+@inject IdentityRedirectManager RedirectManager
+@inject ExternalEmailVerificationService EmailVerification
+@inject ILogger<ExternalLogin> Logger
+@inject UserManagementConfig UserManagement
+@inject ApplicationDbContext Database
+
+@code {
+    // Kept as a member of this page because the markup below reads it, but the value itself lives in
+    // ExternalLoginActions — the endpoint that writes it into the callback URL cannot see a type the Razor
+    // generator produces.
+    public const string LoginCallbackAction = ExternalLoginActions.LoginCallback;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromQuery] private string? RemoteError { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery] private string? Action { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var loginRedirectUrl = string.IsNullOrEmpty(ReturnUrl)
+            ? "account/login"
+            : $"account/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+        if (RemoteError is not null)
+        {
+            RedirectManager.RedirectToWithStatus(loginRedirectUrl,
+                $"Error from external provider: {RemoteError}",
+                HttpContext);
+            return;
+        }
+
+        var info = await SignInManager.GetExternalLoginInfoAsync();
+        if (info is null)
+        {
+            RedirectManager.RedirectToWithStatus(loginRedirectUrl,
+                "Error loading external login information.",
+                HttpContext);
+            return;
+        }
+
+        if (HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            if (Action == LoginCallbackAction)
+            {
+                await OnLoginCallbackAsync(info);
+                return;
+            }
+
+            // We should only reach this page via the login callback, so redirect back to
+            // the login page if we get here some other way.
+            RedirectManager.RedirectTo("account/login");
+        }
+    }
+
+    private async Task OnLoginCallbackAsync(ExternalLoginInfo externalLoginInfo)
+    {
+        // Refused before anything else, an account or not: somebody the directory no longer lists keeps theirs until the
+        // sync archives it, which may be failing, and must not sign in with it meanwhile (ADR010).
+        var membership = Membership.From(externalLoginInfo.Principal);
+        if (membership is { Answer: MembershipAnswer.NotMember, Reason: var refusal })
+        {
+            Logger.LogInformation(
+                "Refused a {Provider} sign-in: the directory does not list its person.", externalLoginInfo.LoginProvider);
+            RedirectManager.RedirectToWithStatus(LoginUrl, $"Error: {refusal}", HttpContext);
+            return;
+        }
+
+        // Sign in the user with this external login provider if the user already has a login — asking a locally
+        // managed account for its second factor as its password would (see ExternalSignInBypassesSecondFactor).
+        var linked = await SignInManager.UserManager.FindByLoginAsync(
+            externalLoginInfo.LoginProvider, externalLoginInfo.ProviderKey);
+
+        var result = await SignInManager.ExternalLoginSignInAsync(
+            externalLoginInfo.LoginProvider,
+            externalLoginInfo.ProviderKey,
+            isPersistent: false,
+            bypassTwoFactor: SignInCompletion.ExternalSignInBypassesSecondFactor(linked));
+
+        if (result.Succeeded)
+        {
+            Logger.LogInformation(
+                "{Name} logged in with {LoginProvider} provider.",
+                externalLoginInfo.Principal.Identity?.Name,
+                externalLoginInfo.LoginProvider);
+            RedirectManager.RedirectTo(ReturnUrl);
+            return;
+        }
+
+        if (result.RequiresTwoFactor && linked is not null)
+        {
+            await ContinueToSecondFactorAsync(linked);
+            return;
+        }
+
+        if (result.IsLockedOut)
+        {
+            RedirectManager.RedirectTo("account/lockout");
+            return;
+        }
+
+        // No existing login link. An external identity may attach itself to an existing local account only
+        // when the provider proved the address — otherwise anyone who can register a given address at a
+        // permissive provider inherits the local account that already uses it.
+        var email = externalLoginInfo.Principal.FindFirstValue(ClaimTypes.Email);
+        var emailVerified = EmailVerification.HasVerifiedEmail(externalLoginInfo);
+        if (!string.IsNullOrWhiteSpace(email) && emailVerified)
+        {
+            var existingUser = await SignInManager.UserManager.FindByEmailAsync(email);
+
+            // Machines are excluded from linking explicitly, because this branch would otherwise bypass the
+            // sign-in guard entirely: SignInAsync below issues the cookie directly and never runs
+            // PreSignInCheck, so CanSignInAsync — where the refusal for a service account lives — is not
+            // consulted on this path. Anyone able to prove the address at a permissive provider would
+            // otherwise be signed in as the service account.
+            if (existingUser is not null && existingUser.Type is not AccountType.Service)
+            {
+                var addLoginResult = await SignInManager.UserManager.AddLoginAsync(existingUser, externalLoginInfo);
+
+                // An account that owes a second factor goes through the framework's external sign-in, which
+                // holds it for the code; signing it in directly, as this branch otherwise does, would let the
+                // provider account that just linked itself past an authenticator its owner enrolled.
+                if (addLoginResult.Succeeded
+                    && !SignInCompletion.ExternalSignInBypassesSecondFactor(existingUser)
+                    && await SignInManager.IsTwoFactorEnabledAsync(existingUser))
+                {
+                    var held = await SignInManager.ExternalLoginSignInAsync(
+                        externalLoginInfo.LoginProvider, externalLoginInfo.ProviderKey, isPersistent: false,
+                        bypassTwoFactor: false);
+
+                    if (held.RequiresTwoFactor)
+                        await ContinueToSecondFactorAsync(existingUser);
+                    else
+                        RedirectManager.RedirectTo(held.IsLockedOut ? "account/lockout" : "account/login");
+
+                    return;
+                }
+
+                if (addLoginResult.Succeeded)
+                {
+                    await SignInManager.SignInAsync(existingUser, isPersistent: false);
+                    Logger.LogInformation(
+                        "Linked {Provider} login to existing user {Email}.",
+                        externalLoginInfo.LoginProvider, email);
+                    RedirectManager.RedirectTo(ReturnUrl);
+                    return;
+                }
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(email) && !emailVerified)
+        {
+            // Deliberately not revealing whether a local account holds this address.
+            Logger.LogWarning(
+                "Refused to link {Provider} login by email: the provider did not verify the address.",
+                externalLoginInfo.LoginProvider);
+        }
+
+        // A member the directory has not been read for yet: their account is made now, from what their sign-in says,
+        // rather than an interval from now. Membership is still the directory's answer, given by the provider itself —
+        // nobody comes into existence by matching a rule with a claim they arrived with.
+        if (membership is { Answer: MembershipAnswer.Member } && linked is null
+            && await ProvisionArrivalAsync(externalLoginInfo) is not null)
+        {
+            var arrived = await SignInManager.ExternalLoginSignInAsync(
+                externalLoginInfo.LoginProvider, externalLoginInfo.ProviderKey, isPersistent: false, bypassTwoFactor: true);
+
+            if (arrived.Succeeded)
+            {
+                RedirectManager.RedirectTo(ReturnUrl);
+                return;
+            }
+        }
+
+        // No account, and none this sign-in may make. An account is created by an administrator's invitation or by the
+        // directory — read by the sync, or answered by the provider at sign-in above — and each of those decides
+        // membership; a sign-in that matched a rule would provision on arrival, which can never notice a departure.
+        Logger.LogInformation(
+            "Refused a {Provider} sign-in for an identity with no account.", externalLoginInfo.LoginProvider);
+
+        RedirectManager.RedirectToWithStatus(LoginUrl, await NoAccountMessageAsync(externalLoginInfo.LoginProvider), HttpContext);
+    }
+
+    private string LoginUrl => string.IsNullOrEmpty(ReturnUrl)
+        ? "account/login"
+        : $"account/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    /// <summary>
+    /// The account a member's first sign-in makes, with what the Orchestrator and the directory's read owe it committed
+    /// beside it; null when the sign-in carried no address to make it with, and the read will.
+    /// </summary>
+    private async Task<ApplicationUser?> ProvisionArrivalAsync(ExternalLoginInfo externalLoginInfo)
+    {
+        if (externalLoginInfo.Principal.FindFirstValue(ClaimTypes.Email) is not { Length: > 0 } email)
+        {
+            Logger.LogWarning(
+                "A {Provider} member signed in with no address to provision them with; they wait for the directory's read.",
+                externalLoginInfo.LoginProvider);
+            return null;
+        }
+
+        var name = externalLoginInfo.Principal.FindFirstValue(ClaimTypes.Name) is { Length: > 0 } given ? given : email;
+
+        var (account, _) = await DirectoryAccounts.CreateAsync(
+            SignInManager.UserManager, externalLoginInfo, email, name, Logger, Database,
+            owed: created => DirectoryArrival.Trigger(created));
+
+        return account;
+    }
+
+    /// <summary>
+    /// Why there is no account yet, as far as this server knows. In directory-sourced mode it says whether the
+    /// directory is being read, so somebody who joined an hour ago and somebody whose platform stopped reading its
+    /// directory are told different things. The read's own error is for the administrators, on the credential's page.
+    /// </summary>
+    private async Task<string> NoAccountMessageAsync(string provider)
+    {
+        if (!UserManagement.IsDirectorySourced)
+            return "Error: No account found for this external login. Please contact your administrator.";
+
+        var status = await Database.DirectoryStatuses.AsNoTracking()
+            .FirstOrDefaultAsync(row => row.Provider == provider);
+
+        return status switch
+        {
+            { Healthy: false } => "Error: Your account has not been provisioned yet, and the directory accounts come from "
+                                  + "is failing to be read — your administrators can see why. Please let them know.",
+            { LastHealthyAt: { } read } => "Error: Your account has not been provisioned yet. Accounts come from your "
+                                           + $"organisation's directory, last read {Ago(read)}; if you joined since, try "
+                                           + "again shortly.",
+            _ => "Error: Your account has not been provisioned yet. Accounts come from your organisation's directory, "
+                 + "which has not been read yet; try again shortly."
+        };
+    }
+
+    private static string Ago(DateTimeOffset at) => (DateTimeOffset.UtcNow - at) switch
+    {
+        var elapsed when elapsed < TimeSpan.FromMinutes(1) => "moments ago",
+        var elapsed when elapsed < TimeSpan.FromHours(1) => $"{(int)elapsed.TotalMinutes} minutes ago",
+        var elapsed when elapsed < TimeSpan.FromDays(1) => $"{(int)elapsed.TotalHours} hours ago",
+        var elapsed => $"{(int)elapsed.TotalDays} days ago"
+    };
+
+    private async Task ContinueToSecondFactorAsync(ApplicationUser user)
+    {
+        if (await SignInCompletion.ContinueToSecondFactorAsync(HttpContext, SignInManager.UserManager, user,
+                RedirectManager, Configuration.Value, Logger, ReturnUrl, rememberMe: false) is { } refused)
+        {
+            RedirectManager.RedirectToWithStatus(
+                string.IsNullOrEmpty(ReturnUrl) ? "account/login" : $"account/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}",
+                refused, HttpContext);
+        }
+    }
+
+}

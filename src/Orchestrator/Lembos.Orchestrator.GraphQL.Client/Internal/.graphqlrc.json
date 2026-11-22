@@ -1,0 +1,15 @@
+{
+  "schema": "schema.graphql",
+  "documents": "Operations/**/*.graphql",
+  "extensions": {
+    "strawberryShake": {
+      "name": "OrchestratorInternalClient",
+      "namespace": "Lembos.Orchestrator.GraphQL.Client.Internal",
+      "url": "https://orchestrator/internal/graphql",
+      "accessModifier": "internal",
+      "dependencyInjection": true,
+      "strictSchemaValidation": true,
+      "records": { "inputs": false, "entities": false }
+    }
+  }
+}

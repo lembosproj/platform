@@ -1,0 +1,20 @@
+@*
+    A reference to another entity, as a link to it (ADR017).
+
+    It replaces the truncated ids pages wrote out by hand. An eight-character prefix cannot be clicked, and copied
+    it finds nothing, so it is a dead end on a screen whose job is to lead somewhere. The name is shown where the
+    page has one; where it does not, the kind and the short id, with the whole id in the tooltip for whoever has
+    to paste it into a query.
+
+    A kind it cannot link to — a run, which is read on its subject's page rather than at an address of its own —
+    is shown as text, never as a link that would 404.
+*@
+
+@if (Type is { } kind)
+{
+    <MudLink Href="@kind.HrefFor(Id)" Typo="Typo.body2" title="@Id.ToString()">@(Name ?? $"{kind.Singular} {ShortId(Id)}")</MudLink>
+}
+else
+{
+    <MudText Typo="Typo.body2" HtmlTag="span" title="@Id.ToString()">@(Name ?? ShortId(Id))</MudText>
+}

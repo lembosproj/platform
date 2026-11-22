@@ -1,0 +1,70 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing the software system something belongs to.
+
+    Active only. A picker exists to choose something to use, and an archived system is one the catalogue has
+    stopped offering — putting a new component into it would be creating work inside something somebody
+    deliberately retired.
+*@
+
+<MudAutocomplete T="SoftwareSystemOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 HelperText="@HelperText" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@LembosIcons.SoftwareSystem" Size="Size.Small"
+                     Color="@EntityTypes.SoftwareSystems.Color" />
+            <div>
+                <MudText Typo="Typo.body2">@option.QualifiedName</MudText>
+                @if (!string.IsNullOrWhiteSpace(option.Description))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@option.Description</MudText>
+                }
+            </div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">No software system matches.</MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int Limit = 20;
+
+    [Parameter] public string Label { get; set; } = "Software system";
+
+    [Parameter] public SoftwareSystemOption? Value { get; set; }
+
+    [Parameter] public EventCallback<SoftwareSystemOption?> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    private async Task<IEnumerable<SoftwareSystemOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.ListSoftwareSystems.ExecuteAsync(
+            search: string.IsNullOrWhiteSpace(term) ? null : term,
+            status: "Active",
+            businessDomainId: null,
+            skip: 0,
+            take: Limit,
+            ownerIds: null,
+            cancellationToken: cancellationToken);
+
+        // Empty on failure rather than throwing: this runs on every keystroke, and a throw becomes an
+        // unhandled error in the middle of a form somebody was halfway through.
+        return result.IsErrorResult()
+            ? []
+            : (result.Data?.SoftwareSystems?.Items ?? []).Select(system =>
+                new SoftwareSystemOption(system.Id, system.QualifiedName, system.Metadata?.Description));
+    }
+}

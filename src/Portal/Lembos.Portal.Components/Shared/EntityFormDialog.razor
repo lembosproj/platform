@@ -1,0 +1,208 @@
+@implements IActivityListener
+@implements IDisposable
+@inject ISnackbar Snackbar
+@inject EditedEntity Edited
+@inject IEntityActivityHub Hub
+
+@*
+    The shell every create-and-edit dialog in the Portal uses.
+
+    What it owns is the part that must not vary: the request is in flight exactly once, the reader cannot
+    submit twice, a refusal is shown in the reader's own words, and a refusal that names fields is shown
+    *on* those fields. A dialog that closed on a refusal, or reported success for a command the server
+    declined, is the failure this shell exists to prevent — it looks like working software.
+
+    What it does not own is the form. Fields are the slice's business, and they are handed the current field
+    errors so each control can carry its own.
+
+    It also says when what it edits moved underneath. A sheet is opened with its values captured and no re-read
+    of the page reaches into it, so unsaved edits are never replaced under the person typing — and this is the
+    other half: the sheet follows the entity the page opened it on, and an announcement of a newer version
+    becomes a line above the form. The save still goes, and the server decides whether it lands: a command that
+    sends the version the sheet opened on is refused once that is no longer current (ADR008, ADR013).
+
+    The dialog focuses its first field rather than itself. Focused itself, it took the focus from a field that asked for
+    it, and a required field that loses focus says "Required" before anybody has typed.
+*@
+
+<MudDialog DefaultFocus="MudBlazor.DefaultFocus.FirstChild">
+    <DialogContent>
+        @if (Description is { Length: > 0 } description)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@description</MudText>
+        }
+
+        @if (_changedSinceOpened)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+                Changed since you opened this. Close and reopen to see the newer version before saving.
+            </MudAlert>
+        }
+        @if (_outcome is { ShowsMessage: true } refused)
+        {
+            @*
+                The server's message, not a generic one, and a severity that matches what the reader can do:
+                a validation refusal is fixable here, a conflict means the domain said no and the same
+                request will be refused again.
+            *@
+            <MudAlert Severity="@SeverityFor(refused.Code)" Variant="Variant.Outlined" Dense="true"
+                      Class="mb-4">
+                @refused.Message
+            </MudAlert>
+        }
+
+        <MudStack Spacing="4">
+            @ChildContent(_outcome?.FieldErrors)
+        </MudStack>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@_busy">Cancel</MudButton>
+        <MudButton StartIcon="@(_busy ? null : ActIcons.For(ConfirmLabel))" Color="@ConfirmColor" Variant="Variant.Filled" OnClick="@Submit" Disabled="@(_busy || !CanSubmit)">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @ConfirmLabel
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    /// <summary>What this dialog is for, in a sentence, when the title is not enough.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    [Parameter] public string ConfirmLabel { get; set; } = "Save";
+
+    [Parameter] public Color ConfirmColor { get; set; } = Color.Primary;
+
+    /// <summary>
+    /// Whether the form is ready to send. Use it for a confirmation that the reader must type, or for a change
+    /// that the dialog can already see the server would refuse. The button then shows this before the request
+    /// is sent, not after the server answers.
+    /// </summary>
+    [Parameter] public bool CanSubmit { get; set; } = true;
+
+    /// <summary>
+    /// The message shown when the command succeeds. Leave it out when the change is visible without a message.
+    /// </summary>
+    [Parameter] public string? SuccessMessage { get; set; }
+
+    /// <summary>
+    /// The form's fields, handed whatever the last attempt refused so each control can show its own error.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RenderFragment<IReadOnlyDictionary<string, string[]>?> ChildContent { get; set; } = null!;
+
+    /// <summary>
+    /// Sends the command. One command, not a sequence.
+    /// </summary>
+    /// <remarks>
+    /// If a screen needs two commands to succeed or fail together, the API is missing a command. Do not write a
+    /// sequence of commands in the UI instead. A failure halfway through leaves a state that nobody asked for, and
+    /// no way to describe it. When a concept really has several independent changes, the Portal offers several
+    /// actions.
+    /// </remarks>
+    [Parameter, EditorRequired] public Func<Task<MutationOutcome>> OnSubmit { get; set; } = null!;
+
+    private MutationOutcome? _outcome;
+    private bool _busy;
+    private bool _saved;
+
+    // ── What it edits, and whether that moved ──
+
+    private Guid? _editing;
+    private long? _openedAt;
+    private IDisposable? _following;
+    private bool _changedSinceOpened;
+
+    protected override void OnInitialized()
+    {
+        // Only a sheet opened on something: a create dialog edits nothing yet, and nothing can move under it.
+        if (Edited.Id is not { } id)
+            return;
+
+        _editing = id;
+        _openedAt = Edited.ConcurrencyToken;
+        _following = Hub.Follow(ActivityKey.Entity(id), this);
+    }
+
+    void IActivityListener.OnActivity(EntityActivity activity)
+    {
+        // Its own id only: the page's key also carries what is beneath it, and a run finishing is not a
+        // change to the name being edited. Its own save, in flight or just landed, is not somebody else's either.
+        if (activity.Id != _editing || _busy || _saved || _changedSinceOpened)
+            return;
+
+        if (_openedAt is { } opened && activity.ConcurrencyToken <= opened)
+            return;
+
+        _changedSinceOpened = true;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    void IActivityListener.OnResync()
+    {
+        // A dropped stream is not a change; the sheet has nothing to re-read.
+    }
+
+    public void Dispose() => _following?.Dispose();
+
+    private void Cancel() => Dialog.Cancel();
+
+    private async Task Submit()
+    {
+        // Guards the double-click as well as the disabled button: the button is disabled on the next render,
+        // and a fast second click lands before it.
+        if (_busy || !CanSubmit)
+            return;
+
+        _busy = true;
+        _outcome = null;
+
+        try
+        {
+            _outcome = await OnSubmit();
+        }
+        catch (Exception exception)
+        {
+            // A transport failure rather than a refusal — the request never reached a decision. Shown the
+            // same way so the dialog stays open and the reader can try again.
+            _outcome = new MutationOutcome(false, exception.Message, Code: "UNEXPECTED");
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (!_outcome.Succeeded)
+            return;
+
+        _saved = true;
+
+        if (SuccessMessage is { Length: > 0 } message)
+            Snackbar.Add(message, Severity.Success);
+
+        // Closes with success, so the caller knows to refetch rather than guessing from the dialog result.
+        Dialog.Close(DialogResult.Ok(true));
+    }
+
+    /// <summary>
+    /// How strongly to show a refusal, chosen from the error code the server sent.
+    /// </summary>
+    /// <remarks>
+    /// A conflict means the domain did its job, for example a name that is already taken or a move that would
+    /// create a cycle. Coloured as an error, it tells the reader that something broke when nothing did. Only an
+    /// unexpected failure is shown in red. A stale edit is neither: somebody else's change came first, and the
+    /// reader's next step is to reopen the sheet on it.
+    /// </remarks>
+    private static Severity SeverityFor(string? code) =>
+        code switch
+        {
+            "CONFLICT" or "VALIDATION" or "PRECONDITION_FAILED" => Severity.Warning,
+            "FORBIDDEN" or "UNAUTHENTICATED" => Severity.Warning,
+            _ => Severity.Error
+        };
+}

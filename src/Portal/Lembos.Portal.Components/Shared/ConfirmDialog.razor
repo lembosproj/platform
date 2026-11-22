@@ -1,0 +1,91 @@
+@inject ISnackbar Snackbar
+
+@*
+    A deliberate yes to something with consequences — archiving, restoring, anything that changes what the
+    platform will do rather than what it says.
+
+    Deliberate means the reader has to read: the consequence is stated in the dialog rather than implied by
+    the button, and the confirming button is coloured for what it does. A dialog that only asks "are you
+    sure?" tests nothing except whether somebody can click twice.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2">@Message</MudText>
+
+        @if (Consequence is { Length: > 0 } consequence)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                @consequence
+            </MudAlert>
+        }
+
+        @if (_outcome is { Succeeded: false } refused)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                @refused.Message
+            </MudAlert>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+        <MudButton StartIcon="@(_busy ? null : ActIcons.For(ConfirmLabel))" Color="@ConfirmColor" Variant="Variant.Filled" OnClick="@Confirm" Disabled="@_busy">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            @ConfirmLabel
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Message { get; set; } = string.Empty;
+
+    /// <summary>What this will cause, beyond the action itself. This is the reason the dialog exists.</summary>
+    [Parameter] public string? Consequence { get; set; }
+
+    [Parameter] public string ConfirmLabel { get; set; } = "Confirm";
+
+    [Parameter] public Color ConfirmColor { get; set; } = Color.Warning;
+
+    [Parameter] public string? SuccessMessage { get; set; }
+
+    [Parameter, EditorRequired] public Func<Task<MutationOutcome>> OnConfirm { get; set; } = null!;
+
+    private MutationOutcome? _outcome;
+    private bool _busy;
+
+    private async Task Confirm()
+    {
+        if (_busy)
+            return;
+
+        _busy = true;
+        _outcome = null;
+
+        try
+        {
+            _outcome = await OnConfirm();
+        }
+        catch (Exception exception)
+        {
+            _outcome = new MutationOutcome(false, exception.Message, Code: "UNEXPECTED");
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (!_outcome.Succeeded)
+            return;
+
+        if (SuccessMessage is { Length: > 0 } message)
+            Snackbar.Add(message, Severity.Success);
+
+        Dialog.Close(DialogResult.Ok(true));
+    }
+}

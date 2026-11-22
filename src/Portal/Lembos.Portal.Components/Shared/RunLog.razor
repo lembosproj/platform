@@ -1,0 +1,324 @@
+@using System.Text
+
+@*
+    What one phase of a delivery run printed.
+
+    Presentational, and deliberately: it holds no subscription and asks for nothing. Which text belongs to
+    which phase is decided by RunTranscript, which owns the one stream a run has — this renders whichever
+    half of it it is handed, live or from the record, and cannot tell the difference.
+
+    It used to own the subscription itself, one per step, and that is what made the live view not work:
+    every instance appended every phase's chunks, so the plan pane and the apply pane showed the same
+    interleaved text, and the guard that decided whether to open a stream at all was the step's status —
+    which nothing ever set to Running.
+*@
+
+@if (Fill)
+{
+    @*
+        One step's log, as a document: the frame takes the height it is given and the lines scroll inside it, the way
+        the API specification tab holds a contract — the step's name stays in view however long the log runs.
+    *@
+    <DocumentFrame Label="@Title" Fill="true">
+        <Actions>
+            <MudTooltip Text="@(_copied ? "Copied" : "Copy the log")">
+                <MudIconButton Size="Size.Small" Color="@(_copied ? Color.Success : Color.Default)"
+                               Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)"
+                               Disabled="@string.IsNullOrEmpty(Text)" OnClick="@CopyAsync" aria-label="Copy the log" />
+            </MudTooltip>
+        </Actions>
+        <ChildContent>
+            @if (Parsed is { Count: > 0 } lines)
+            {
+                var first = FirstLine;
+
+                <div class="run-log-body run-log-numbered run-log-fill mud-typography-caption" tabindex="0" @ref="_body">@for (var index = 0; index < lines.Count; index++)
+                    {
+                        var line = lines[index];
+                        @if (Gap is { } gap && index == gap.AfterLines)
+                        {
+                            <div class="run-log-line run-log-gap"><span class="run-log-no">…</span><span class="run-log-text">@GapText(gap)</span></div>
+                        }
+                        <div class="run-log-line"><span class="run-log-no">@NumberOf(first, index)</span><span class="run-log-text">@foreach (var segment in line)
+                        {
+                            <span style="@Style(segment)">@segment.Text</span>
+                        }</span></div>
+                    }</div>
+            }
+            else
+            {
+                <div class="run-log-fill run-log-empty">
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@(IsRunning ? "Waiting for the first output…" : Empty)</MudText>
+                </div>
+            }
+
+            @if (Gap is null && Truncated)
+            {
+                <div class="run-log-note">@TruncatedText</div>
+            }
+        </ChildContent>
+    </DocumentFrame>
+}
+else if (Parsed is { Count: > 0 } parsed)
+{
+    @*
+        A pre rather than a table: this is a terminal transcript, and every attempt to make it something
+        else loses the alignment Terraform's own output depends on.
+
+        The colours are the tool's. Terraform emits them through a pipe as readily as to a terminal — only
+        -no-color suppresses them, and the worker does not pass it for the commands it streams — so a span
+        here carries the escape the tool actually wrote. See AnsiTranscript.
+    *@
+    @* A frame of its own, and a label on it.
+
+       Nested inside the phase rows, inside the tree's pane, a transcript ran into the chrome around it —
+       a reader scrolling a plan could not see where the tool's output started and the page resumed. The
+       border and the header are what draw that line. *@
+    <div class="@($"run-log{(Stretch ? " run-log-stretch" : null)}")">
+        <div class="run-log-head">
+            @if (Brand is { } brand)
+            {
+                <BrandIcon Brand="@brand" />
+            }
+            else
+            {
+                <MudIcon Icon="@LembosIcons.Ui.Log" Size="Size.Small" />
+            }
+            <MudText Typo="Typo.caption">@Title</MudText>
+        </div>
+    @if (LineNumbers)
+    {
+        @* A row per line with its number in the gutter, the way a build log reads: "line 212" is something two
+           people can point at, and the number stays put while the text beside it wraps. Counted from where the
+           transcript actually starts, so the end of a long one is numbered as the end. *@
+        var first = FirstLine;
+
+        <div class="run-log-body run-log-numbered mud-typography-caption" style="@(Stretch ? null : $"max-height:{MaxHeight}")" @ref="_body">@for (var index = 0; index < parsed.Count; index++)
+            {
+                var line = parsed[index];
+                @if (Gap is { } gap && index == gap.AfterLines)
+                {
+                    <div class="run-log-line run-log-gap"><span class="run-log-no">…</span><span class="run-log-text">@GapText(gap)</span></div>
+                }
+                <div class="run-log-line"><span class="run-log-no">@NumberOf(first, index)</span><span class="run-log-text">@foreach (var segment in line)
+                {
+                    <span style="@Style(segment)">@segment.Text</span>
+                }</span></div>
+            }</div>
+    }
+    else
+    {
+    <pre class="mud-typography-caption pa-3 run-log-body"
+         style="@(Stretch ? null : $"max-height:{MaxHeight}")">@for (var index = 0; index < parsed.Count; index++)
+        {
+            @if (Gap is { } gap && index == gap.AfterLines)
+            {
+                <span class="run-log-gap">@GapText(gap)@("\n")</span>
+            }
+            @foreach (var segment in parsed[index])
+            {
+                <span style="@Style(segment)">@segment.Text</span>
+            }
+            @("\n")
+        }</pre>
+    }
+    </div>
+
+    @if (Gap is null && Truncated)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-1">@TruncatedText</MudText>
+    }
+}
+else if (IsRunning)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Waiting for the first output…</MudText>
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Empty</MudText>
+}
+
+@code {
+    /// <summary>The text to render: the output arriving now, or the output that the record kept.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>
+    /// Whether this phase is producing output. While it is, the empty state says that it waits for the first output.
+    /// </summary>
+    [Parameter] public bool IsRunning { get; set; }
+
+    /// <summary>
+    /// The number of the first line of <see cref="Text"/>, when the text is only the end of a longer transcript. A pane
+    /// opens on the end. Null or one for a transcript shown from its start.
+    /// </summary>
+    [Parameter] public long? FirstLineNumber { get; set; }
+
+    /// <summary>Lines removed from between the start and the end of what is shown, and where.</summary>
+    [Parameter] public Omission? Gap { get; set; }
+
+    /// <summary>
+    /// The middle of a transcript that retention removed: after which shown line, and how many lines were removed.
+    /// </summary>
+    public sealed record Omission(int AfterLines, long Omitted);
+
+    /// <summary>How many lines a text runs to, counting a last one with no newline after it.</summary>
+    public static int LineCount(string? text) =>
+        string.IsNullOrEmpty(text) ? 0 : text.AsSpan().Count('\n') + (text.EndsWith('\n') ? 0 : 1);
+
+    [Parameter] public string Empty { get; set; } = "Nothing printed.";
+
+    /// <summary>
+    /// How tall the transcript may get before it scrolls inside itself.
+    /// </summary>
+    /// <remarks>
+    /// A parameter because the two places where this appears need different heights. A phase row in a list of four
+    /// should stay a row, and a single expanded phase should take the screen.
+    /// </remarks>
+    [Parameter] public string MaxHeight { get; set; } = "26rem";
+
+    [Inject] private PortalInterop Interop { get; set; } = null!;
+
+    /// <summary>
+    /// When on, the log is shown as a document that fills the height it is given, with numbered lines that scroll
+    /// inside the frame. This is for a step picked on its own. When off, the log is a framed block in a list of steps.
+    /// </summary>
+    [Parameter] public bool Fill { get; set; }
+
+    /// <summary>
+    /// The tool that printed it. Its mark is shown at the top of the frame. Null for a terminal's output.
+    /// </summary>
+    [Parameter] public Brand? Brand { get; set; }
+
+    /// <summary>
+    /// When on, the frame takes the height it is given and the lines scroll inside it. For a parent that passes a
+    /// height down, such as a step's log beside its list of steps.
+    /// </summary>
+    [Parameter] public bool Stretch { get; set; }
+
+    private bool _copied;
+
+    /// <summary>The lines' scrolling frame, and the one the script was last asked to follow.</summary>
+    private ElementReference _body;
+    private string? _followed;
+
+    /// <remarks>
+    /// The script is asked again whenever the frame is a new element. The first lines of a running step replace the
+    /// "waiting" note with the frame, and the script follows an element, not this component.
+    /// </remarks>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsRunning || _body.Context is null || _body.Id == _followed)
+            return;
+
+        try
+        {
+            await Interop.FollowLogAsync(_body);
+            _followed = _body.Id;
+        }
+        catch (JSDisconnectedException)
+        {
+            // The reader left before the log could be followed.
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            _copied = await Interop.CopyTextAsync(AnsiTranscript.Strip(Text));
+        }
+        catch (JSException)
+        {
+            _copied = false;
+        }
+    }
+
+    /// <summary>Whether each line is numbered in a gutter beside it, as in a build log.</summary>
+    [Parameter] public bool LineNumbers { get; set; }
+
+    /// <summary>
+    /// The number of the first line shown. It is where the text starts in the transcript, plus the lines that the pane
+    /// cut from its top, so the numbers are the transcript's own.
+    /// </summary>
+    private long FirstLine => (FirstLineNumber ?? 1) + Math.Max(0, LineCount(Text) - Parsed.Count);
+
+    /// <summary>A line's number, counting past the lines removed from the middle.</summary>
+    private long NumberOf(long first, int index) =>
+        first + index + (Gap is { } gap && index >= gap.AfterLines ? gap.Omitted : 0);
+
+    private static string GapText(Omission gap) =>
+        $"{gap.Omitted:N0} line{(gap.Omitted == 1 ? string.Empty : "s")} removed";
+
+    private string TruncatedText =>
+        $"Showing the last {Parsed.Count:N0} of {FirstLine - 1 + Parsed.Count:N0} lines. A failure explains itself at the bottom.";
+
+    /// <summary>The label of the frame: the tool that printed this.</summary>
+    [Parameter] public string Title { get; set; } = "terraform";
+
+    /// <summary>
+    /// The lines to render, each as the styled runs the tool drew.
+    /// </summary>
+    /// <remarks>
+    /// Computed again on each render rather than kept, because the live buffer grows underneath it. A cached list would
+    /// have to be invalidated on every chunk, which is the same work with a bug in it. The cap in
+    /// <see cref="AnsiTranscript.Read"/> keeps that cost low enough.
+    /// </remarks>
+    private IReadOnlyList<IReadOnlyList<AnsiSegment>> Parsed => AnsiTranscript.Read(Text ?? string.Empty);
+
+    /// <summary>Whether the view is showing only the end of a long transcript.</summary>
+    private bool Truncated => FirstLine > 1;
+
+    /// <summary>
+    /// One run's style, in the theme's own palette.
+    /// </summary>
+    /// <remarks>
+    /// The tool names a colour by role rather than by value: a terminal has always resolved ANSI 32 against its own
+    /// scheme. So it is resolved here against the reader's theme, which keeps a plan readable in light mode as well as
+    /// dark. A literal <c>#0f0</c> would be Terraform's green on somebody else's terminal.
+    /// <para>
+    /// Faint is rendered as reduced opacity rather than as a dimmer colour, because opacity combines with any colour.
+    /// Terraform writes faint over a colour, and a second palette entry per colour would say the same thing less well.
+    /// </para>
+    /// </remarks>
+    private static string Style(AnsiSegment segment)
+    {
+        var style = new StringBuilder();
+
+        if (Palette(segment.Colour) is { Length: > 0 } colour)
+            style.Append("color:").Append(colour).Append(';');
+
+        if (segment.Bold)
+            style.Append("font-weight:600;");
+
+        if (segment.Faint)
+            style.Append("opacity:.7;");
+
+        if (segment.Underline)
+            style.Append("text-decoration:underline;");
+
+        return style.ToString();
+    }
+
+    /// <summary>
+    /// What each ANSI colour resolves to here.
+    /// </summary>
+    /// <remarks>
+    /// Mapped onto the theme's semantic colours rather than onto sixteen literal ones. That is what the colours mean in
+    /// this context, and it survives a theme change: red is a failure, green is a creation, and the palette already
+    /// defines a colour for both. Black and white resolve to the surface's own text colour. A terminal's black is its
+    /// foreground, and using it literally would print text that cannot be seen.
+    /// </remarks>
+    private static string Palette(AnsiColour? colour) => colour switch
+    {
+        AnsiColour.Red or AnsiColour.BrightRed => "var(--mud-palette-error)",
+        AnsiColour.Green or AnsiColour.BrightGreen => "var(--mud-palette-success)",
+        AnsiColour.Yellow or AnsiColour.BrightYellow => "var(--mud-palette-warning)",
+        AnsiColour.Blue or AnsiColour.BrightBlue => "var(--mud-palette-info)",
+        AnsiColour.Magenta or AnsiColour.BrightMagenta => "var(--mud-palette-secondary)",
+        AnsiColour.Cyan or AnsiColour.BrightCyan => "var(--mud-palette-tertiary)",
+        // Terraform's own grey for the rules it draws around a diagnostic, and for anything it means as
+        // commentary.
+        AnsiColour.BrightBlack => "var(--mud-palette-text-secondary)",
+        _ => string.Empty
+    };
+}

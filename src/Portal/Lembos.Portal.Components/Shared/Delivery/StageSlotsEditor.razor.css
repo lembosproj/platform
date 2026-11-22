@@ -1,0 +1,48 @@
+.slots-editor {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.slots-editor-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.slots-editor-row {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 2.5rem;
+}
+
+.slots-editor-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.slots-editor-note {
+    font-size: .6875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.slots-editor-warn {
+    color: var(--mud-palette-warning);
+}
+
+/* A compact round on the row's far end, as a one-word select. */
+.slots-editor-round {
+    flex: 0 0 4.5rem;
+}
+
+.slots-editor-order {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem .5rem;
+}

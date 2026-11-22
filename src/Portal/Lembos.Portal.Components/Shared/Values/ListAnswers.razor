@@ -1,0 +1,127 @@
+@*
+    A list answered an item at a time: an object item a property at a time, as an object is (or read whole from a
+    dependency), a plain item in one field — with "Add item" for the next. Each item may carry a mark saying what it does
+    to the list above it ("merge", "append").
+*@
+
+<div class="list-answers">
+    @for (var index = 0; index < Items.Count; index++)
+    {
+        var at = index;
+        var item = Items[at];
+
+        <div class="list-item" @key="item">
+            <div class="list-item-head">
+                <MudText Typo="Typo.subtitle2">Item @(at + 1)</MudText>
+                @if (MarkOf?.Invoke(item) is { } mark)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                             Color="@(mark switch { ListMarks.Merge => Color.Info, ListMarks.Append => Color.Success, _ => Color.Default })">@mark</MudChip>
+                }
+                <span class="list-item-spacer"></span>
+                @* Read whole only where a dependency publishes something an item could be. *@
+                @if (IsObject && ReadOnlyOf?.Invoke(item) != true && (Targets.Any(target => target.Offers(ItemSchema.RawJson)) || !item.ByMember))
+                {
+                    <MudRadioGroup T="bool" Value="@item.ByMember" ValueChanged="@WholeChanged(item)" Class="list-item-mode"
+                                   aria-label="@($"How item {at + 1} is answered")">
+                        <MudRadio T="bool" Value="true" Size="Size.Small" Color="Color.Primary">Properties</MudRadio>
+                        <MudRadio T="bool" Value="false" Size="Size.Small" Color="Color.Primary">Dependency</MudRadio>
+                    </MudRadioGroup>
+                }
+                @if (CanRemove?.Invoke(item) ?? true)
+                {
+                    <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Color="Color.Error"
+                                   aria-label="@($"Remove item {at + 1}")" OnClick="@RemoveItem(item)" />
+                }
+            </div>
+
+            @if (IsObject && item.ByMember)
+            {
+                @* An item that can only be read as it is above — its key answered other than as a value, so nothing here
+                   could match it — reads every member in place. *@
+                <ObjectAnswers Schema="@ItemSchema" Answers="@item.Members" Targets="@Targets" UnsetLabel="@UnsetLabelOf(item)"
+                               StandingOf="@MemberStanding(item)" OnChange="@OnChange"
+                               Editable="@(ReadOnlyOf?.Invoke(item) == true ? NoMembers : null)" FixedLabel="Inherited" />
+            }
+            else
+            {
+                @* An object item read whole has its way chosen in the head; a plain item chooses its own. *@
+                <AnswerField Answer="@item.Whole" Schema="@ItemSchema" Targets="@Targets" Label="@($"item {at + 1}")" OnChange="@OnChange"
+                             ShowMode="@(!IsObject)" />
+            }
+        </div>
+    }
+
+    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+               Class="align-self-start mt-1" OnClick="@AddItem">
+        Add item
+    </MudButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public JsonSchemaNode ItemSchema { get; set; } = null!;
+
+    [Parameter, EditorRequired] public List<ListItem> Items { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<AnswerTarget> Targets { get; set; } = [];
+
+    /// <summary>
+    /// What an item does to the list above, when this list is layered over one (<see cref="ListMarks"/>).
+    /// </summary>
+    [Parameter] public Func<ListItem, string?>? MarkOf { get; set; }
+
+    /// <summary>
+    /// The label for a member left unset on an item, such as "Inherit" where the item is layered over an item above.
+    /// </summary>
+    [Parameter] public Func<ListItem, string?>? UnsetLabelFor { get; set; }
+
+    /// <summary>The value an item's member has while unset.</summary>
+    [Parameter] public Func<ListItem, string, Standing>? StandingOf { get; set; }
+
+    /// <summary>
+    /// Whether an item is shown as it is, with nothing to change. This is an item carried over that no merge could
+    /// match.
+    /// </summary>
+    [Parameter] public Func<ListItem, bool>? ReadOnlyOf { get; set; }
+
+    private static readonly IReadOnlySet<string> NoMembers = new HashSet<string>();
+
+    /// <summary>
+    /// Whether an item may be removed. An item the list above holds may not be, because a merge cannot take it away.
+    /// </summary>
+    [Parameter] public Func<ListItem, bool>? CanRemove { get; set; }
+
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    private bool IsObject => ItemSchema is { Type: JsonSchemaType.Object, Properties.Count: > 0 };
+
+    private string? UnsetLabelOf(ListItem item) => UnsetLabelFor?.Invoke(item) ?? "Default";
+
+    private Func<string, Standing>? MemberStanding(ListItem item) =>
+        StandingOf is { } standing ? member => standing(item, member) : null;
+
+    private Task AddItem()
+    {
+        Items.Add(ListItem.New(ItemSchema));
+        return OnChange.InvokeAsync();
+    }
+
+    private EventCallback RemoveItem(ListItem item) => EventCallback.Factory.Create(this, () =>
+    {
+        Items.Remove(item);
+        return OnChange.InvokeAsync();
+    });
+
+    private EventCallback<bool> WholeChanged(ListItem item) => EventCallback.Factory.Create<bool>(this, byMember =>
+    {
+        item.Whole.Mode = byMember ? Answer.Unset : Answer.Dependency;
+
+        if (!byMember && item.Whole.Target is null && Targets.FirstOrDefault(target => target.Offers(ItemSchema.RawJson)) is { } first)
+        {
+            item.Whole.Target = first.Key;
+            item.Whole.Output = first.OutputsFor(ItemSchema.RawJson).FirstOrDefault();
+        }
+
+        return OnChange.InvokeAsync();
+    });
+}

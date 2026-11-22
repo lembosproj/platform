@@ -1,0 +1,17 @@
+@*
+    Where reading what a draft's artifact takes and publishes came to: read, with how much it declares — what the
+    reading's recording is held to — or unreadable and why, the answer an import from its source waits on.
+*@
+
+<div class="d-flex align-center flex-wrap" style="gap:.375rem">
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Interface</MudText>
+    <MudText Typo="Typo.caption" Color="@(IsRead ? Color.Default : Color.Warning)">@(IsRead ? "read" : "unreadable")</MudText>
+    @if (IsRead)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">· @Declared</MudText>
+    }
+</div>
+@if (Message is { Length: > 0 } message)
+{
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space: pre-wrap;">@message</MudText>
+}

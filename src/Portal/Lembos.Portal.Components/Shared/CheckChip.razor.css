@@ -1,0 +1,13 @@
+.check-popover {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    width: 22rem;
+    max-width: calc(100vw - 2rem);
+    padding: .75rem .75rem .25rem;
+}
+
+.check-popover-acts {
+    display: flex;
+    justify-content: flex-end;
+}

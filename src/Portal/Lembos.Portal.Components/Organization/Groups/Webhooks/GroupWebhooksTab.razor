@@ -1,0 +1,154 @@
+@inherits LembosComponentBase
+
+@*
+    A group's webhooks (ADR020): its own endpoints, each sent the events of the types it picks — runs, release
+    promotions, checks — signed with a key of its own, so whatever receives them can tell they came from Lembos.
+
+    Read by whoever reaches the group, changed by those who may change it. A webhook is connected first, by a signed test
+    event its endpoint must accept, so a mistyped URL is a row waiting with its endpoint's answer beside it rather than
+    events posted nowhere.
+
+    The shape of a Versions tab: every webhook as a row first, then one open beside the list — what it is sent and
+    narrowed to, how it stands, its signing key — rotated from the key's own credential page — the acts in its Edit menu,
+    and what it was sent. The one open is in the
+    URL (WebhookLinks.OpenParam), so a link names a webhook.
+*@
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@(!Busy && Error is null && Webhooks.Count == 0)"
+              EmptyTitle="No webhooks"
+              EmptyIcon="@LembosIcons.Ui.Webhook"
+              EmptyDescription="@($"A webhook posts {GroupName}'s runs, workflows and checks to an endpoint of its own — a chat bot, an incident tool, a pipeline — signed, so it can tell they came from Lembos.")">
+    <EmptyActions>
+        @AddButton
+    </EmptyActions>
+    <ChildContent>
+        <VersionSwitcher Label="Webhooks" NameColumn="Webhook" BackLabel="Back to every webhook"
+                         Options="@Options" Selected="@_selected" SelectedChanged="@Select"
+                         Open="@(Open is not null)" OnClose="@Close">
+            <Actions>
+                @* The (i) alone: beside a webhook open, the list is too narrow for a clause as well. *@
+                <CardNote Title="Webhooks">
+                    <MudText Typo="Typo.body2">
+                        Each webhook is sent the events of the types it picks about what @GroupName owns — and, where it
+                        says so, what its subgroups own — narrowed, if it is, to particular environments, components or
+                        resources. Every request is signed with the webhook's own key, shown once when it is added, so the
+                        endpoint can tell it came from Lembos. A new endpoint is sent a test event first, and nothing else
+                        goes there until it accepts it. Every member sees them; those who can change the group set them.
+                    </MudText>
+                </CardNote>
+                @AddButton
+            </Actions>
+            <ChildContent>
+                @if (Open is { } webhook)
+                {
+                    @* A plain element around it, so this file's scoped rules reach the components inside. *@
+                    <div class="group-webhook">
+                    <MudStack Spacing="3">
+                        <VersionHead Tag="@webhook.Name">
+                            <Chips>
+                                <StatusChip Value="@WebhookStates.Of(webhook)" Outlined="true" />
+                            </Chips>
+                            <Actions>
+                                <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+                                    <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                        <ActivatorContent Context="menu">
+                                            @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
+                                            <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                                       Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                       Style="white-space:nowrap" aria-haspopup="menu"
+                                                       aria-label="@($"Edit {webhook.Name}")"
+                                                       OnClick="@(args => menu.ToggleAsync(args))">
+                                                Edit
+                                            </MudButton>
+                                        </ActivatorContent>
+                                        <ChildContent>
+                                            <MudMenuItem OnClick="@Opens(ChangeDialog, webhook.Id.ToString())">Change</MudMenuItem>
+                                            <MudMenuItem OnClick="@(() => PauseAsync(webhook, !webhook.IsPaused))">
+                                                @(webhook.IsPaused ? "Resume" : "Pause")
+                                            </MudMenuItem>
+                                            <MudMenuItem OnClick="@(() => SendTestEventAsync(webhook))">Send test event</MudMenuItem>
+                                            <MudMenuItem OnClick="@Opens(RemoveDialog, webhook.Id.ToString())">Remove</MudMenuItem>
+                                        </ChildContent>
+                                    </MudMenu>
+                                </PermissionView>
+                            </Actions>
+                        </VersionHead>
+
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@StateNote(webhook)</MudText>
+                        @if (webhook.Connection == WebhookConnections.Pending && webhook.ConnectionMessage is { Length: > 0 } answer)
+                        {
+                            <MudText Typo="Typo.caption" Class="webhook-answer mud-text-secondary" title="@answer">
+                                Its endpoint answered: @answer
+                            </MudText>
+                        }
+
+                        <PropertyList>
+                            <Property Name="Endpoint">
+                                <MudText Typo="Typo.body2" Class="webhook-url">@webhook.Url</MudText>
+                            </Property>
+                            <Property Name="Events">
+                                <div class="d-flex flex-wrap" style="gap:.25rem">
+                                    @foreach (var family in WebhookEvents.ByFamily(webhook.EventTypes, Catalog))
+                                    {
+                                        <MudTooltip Text="@string.Join(", ", family.Types.Select(WebhookEvents.Short))">
+                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@family.Label</MudChip>
+                                        </MudTooltip>
+                                    }
+                                </div>
+                            </Property>
+                            <Property Name="About" Value="@(webhook.IncludeSubgroups ? $"What {GroupName} and its subgroups own" : $"What {GroupName} owns")" />
+                            <Property Name="Environments"
+                                      Value="@(webhook.Environments.Count == 0 ? "Every one" : WebhookNarrowings.All(webhook.Environments))" />
+                            <Property Name="Components and resources"
+                                      Value="@(webhook.Subjects.Count == 0 ? "Every one" : WebhookNarrowings.All(webhook.Subjects))" />
+                            <Property Name="Signing key">
+                                <MudText Typo="Typo.body2">
+                                    @if (webhook.SigningKeyRotatedAt is { } made)
+                                    {
+                                        <text>Generated </text><Timestamp Value="@made" />
+                                    }
+                                    <PermissionView Permission="@PermissionNames.InfrastructureCredentialsRead">
+                                        <MudLink Href="@EntityTypes.Credentials.HrefFor(webhook.SigningKeyId)" Typo="Typo.body2" Class="ml-2">
+                                            Open its credential
+                                        </MudLink>
+                                    </PermissionView>
+                                </MudText>
+                                @if (webhook.PreviousKeyRetiresAt is { } retires && retires > DateTimeOffset.UtcNow)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block">
+                                        The previous key signs too, until <Timestamp Value="@retires" />
+                                    </MudText>
+                                }
+                            </Property>
+                            <Property Name="Last delivery">
+                                @if (webhook.LastDeliveredAt is { } deliveredAt)
+                                {
+                                    <Timestamp Value="@deliveredAt" />
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing yet</MudText>
+                                }
+                            </Property>
+                        </PropertyList>
+
+                        <MudDivider />
+
+                        <WebhookDeliveryLog @key="webhook.Id" WebhookId="@webhook.Id" />
+                    </MudStack>
+                    </div>
+                }
+            </ChildContent>
+        </VersionSwitcher>
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// Drawn the way a list of versions draws "New version": only its icon while a webhook is open beside the list.
+    /// </summary>
+    private RenderFragment AddButton => @<PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
+        <ListHeadButton Label="Add webhook" OnClick="@Opens(AddDialog)" />
+    </PermissionView>;
+}

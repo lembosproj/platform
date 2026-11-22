@@ -1,0 +1,57 @@
+/* Drawn as a select is: a box the width of the column, what is picked on the left and a caret on the right. */
+.wf-picker {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    padding: .375rem .5rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
+    background: none;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: .875rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wf-picker:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+.wf-picker:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+.wf-picker-picked {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.wf-picker ::deep .wf-picker-caret {
+    flex: 0 0 auto;
+    color: var(--mud-palette-text-secondary);
+    transition: transform .15s ease;
+}
+
+.wf-picker-open ::deep .wf-picker-caret {
+    transform: rotate(180deg);
+}
+
+/* Behind the choices while they are open; inside the workflow's sheet, so over its content and under nothing else. */
+.wf-picker-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    background: var(--mud-palette-overlay-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wf-picker ::deep .wf-picker-caret {
+        transition: none;
+    }
+}

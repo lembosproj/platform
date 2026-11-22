@@ -1,0 +1,102 @@
+using Lembos.Core.Automation;
+using Lembos.Platform.Worker.Tools.Execution;
+using Lembos.Platform.Worker.Tools.Terraform.Infrastructure;
+
+namespace Lembos.Platform.Worker.Tests.Tools.Terraform;
+
+/// <summary>
+/// What a plan's step says it found, read from <c>show -json</c> the way Terraform's own summary line counts it — the
+/// line a reader sees in the transcript beside the counts.
+/// </summary>
+[TestClass]
+public sealed class TerraformPlanReaderTests
+{
+    /// <summary>
+    /// The counts alone: what the plan's fingerprint is, is <see cref="TerraformPlanFingerprintResolverTests"/>'s, and
+    /// what it lists is the listing tests' below.
+    /// </summary>
+    private static PlanFindings Counts(PlanFindings changes) => changes with { Fingerprint = null, Changes = null, Omitted = 0 };
+
+    private static string Plan(params string[][] actions) =>
+        $$"""
+          {
+            "format_version": "1.2",
+            "resource_changes": [{{string.Join(",", actions.Select((listed, index) => $$"""
+              { "address": "terraform_data.r{{index}}", "mode": "managed", "change": { "actions": [{{string.Join(",", listed.Select(action => $"\"{action}\""))}}] } }
+              """))}}]
+          }
+          """;
+
+    // Why: a replacement is one to add and one to destroy in Terraform's own line; counted as a change, the step would
+    // say nothing is destroyed while the transcript beside it says a database is.
+    [TestMethod]
+    public void AReplacement_CountsOnceToAdd_AndOnceToDestroy()
+    {
+        var changes = TerraformPlanReader.Of(true, Plan(["delete", "create"], ["create", "delete"]));
+
+        Assert.AreEqual(new PlanFindings(true, 2, 0, 2), Counts(changes));
+    }
+
+    [TestMethod]
+    public void EachAction_CountsWhereTerraformsLineDoes()
+    {
+        var changes = TerraformPlanReader.Of(
+            true, Plan(["create"], ["update"], ["delete"], ["no-op"], ["read"], ["forget"], ["update"]));
+
+        Assert.AreEqual(new PlanFindings(true, 1, 2, 1), Counts(changes));
+    }
+
+    // Why: an output that would change is a change the exit code reports and no resource count shows, so whether there
+    // are changes is never taken from the counts.
+    [TestMethod]
+    public void WhetherThereAreChanges_IsTheExitCodes()
+    {
+        Assert.AreEqual(new PlanFindings(true, 0, 0, 0), Counts(TerraformPlanReader.Of(true, Plan(["no-op"]))));
+        Assert.AreEqual(
+            new PlanFindings(false, 0, 0, 0), Counts(TerraformPlanReader.Of(false, """{ "format_version": "1.2" }""")));
+    }
+
+    // Why: a plan that could not be shown still planned; its step records what the exit code said, and leaves the
+    // counts and the fingerprint unsaid rather than saying nothing would be touched.
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("Error: Failed to read the given file as a state or plan file")]
+    [DataRow("""{ "resource_changes": "not a list" }""")]
+    public void APlanThatCouldNotBeRead_CountsNothing(string? shown)
+    {
+        Assert.AreEqual(new PlanFindings(true, null, null, null), TerraformPlanReader.Of(true, shown));
+    }
+
+    // Why: a reader compares a preview with its update resource by resource. A resource the plan only reads, or leaves
+    // as it is, is not one it changes, as Terraform's own summary does not count it.
+    [TestMethod]
+    public void EachResourceItWouldActOn_IsListedByAddress_WithWhatItDoes()
+    {
+        var changes = TerraformPlanReader.Of(true, Plan(["update"], ["delete", "create"], ["read"], ["create"], ["no-op"]));
+
+        CollectionAssert.AreEqual(
+            new List<PlannedChange>
+            {
+                new("terraform_data.r0", ChangeAction.Update),
+                new("terraform_data.r1", ChangeAction.Replace),
+                new("terraform_data.r3", ChangeAction.Create)
+            },
+            changes.Changes!.ToList());
+        Assert.AreEqual(0, changes.Omitted);
+    }
+
+    // Why: a plan of thousands of resources would make every read of its workflow as large. The list stops at a bound,
+    // and says how many more there are, so the counts still add up.
+    [TestMethod]
+    public void APlanLargerThanTheList_NamesTheFirstByAddress_AndCountsTheRest()
+    {
+        var actions = Enumerable.Range(0, PlannedChangeList.MaxListed + 5).Select(_ => new[] { "create" }).ToArray();
+
+        var changes = TerraformPlanReader.Of(true, Plan(actions));
+
+        Assert.HasCount(PlannedChangeList.MaxListed, changes.Changes!);
+        Assert.AreEqual(5, changes.Omitted);
+        Assert.AreEqual(PlannedChangeList.MaxListed + 5, changes.Add);
+    }
+}

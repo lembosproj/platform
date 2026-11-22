@@ -1,0 +1,74 @@
+/* The lines sit behind the boxes, over the whole of what the container scrolls. */
+.flow {
+    position: relative;
+}
+
+.flow-edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 0;
+}
+
+.flow-edges ::deep .flow-edge {
+    fill: none;
+    stroke: var(--mud-palette-lines-inputs);
+    stroke-width: 1.25;
+}
+
+.flow-edges ::deep .flow-edge-done {
+    stroke: var(--mud-palette-success);
+}
+
+.flow-edges ::deep .flow-edge-active {
+    stroke: var(--mud-palette-info);
+    stroke-dasharray: 4 3;
+}
+
+/* An arrow's head takes its line's colour; it is drawn apart from the line, so a dashed line has a whole head. */
+.flow-edges ::deep .flow-arrow {
+    fill: var(--mud-palette-lines-inputs);
+    stroke: none;
+}
+
+.flow-edges ::deep .flow-arrow-done {
+    fill: var(--mud-palette-success);
+}
+
+.flow-edges ::deep .flow-arrow-active {
+    fill: var(--mud-palette-info);
+}
+
+/*
+    What a line means, at its middle: small, in the secondary text colour, over a halo of the surface so the line behind
+    it does not strike through the words.
+*/
+.flow-edges ::deep .flow-label {
+    fill: var(--mud-palette-text-secondary);
+    font-size: .6875rem;
+    paint-order: stroke;
+    stroke: var(--mud-palette-surface);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+/* Over the lines, so a line that passes behind a box never draws across what it says. */
+.flow ::deep [data-flow-node] {
+    position: relative;
+    z-index: 1;
+}
+
+/*
+    Wider than its frame, a drawing is dragged with the mouse as a finger scrolls it (panFlow in portal.js): the hand says
+    so, and its text is not selected by the drag.
+*/
+.flow[data-draggable] {
+    cursor: grab;
+    user-select: none;
+}
+
+.flow.flow-panning {
+    cursor: grabbing;
+}

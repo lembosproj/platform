@@ -1,0 +1,29 @@
+.map-answers {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+/* The key keeps a fixed share; the answer takes the rest. */
+.map-entry {
+    display: grid;
+    grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .75rem;
+}
+
+/* An object entry, answered a field at a time: its key and how it is answered on one line, its fields under it — set
+   apart from the next entry as a list's items are. */
+.map-entry-fields {
+    padding: .5rem 0 .25rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.map-entry-fields:first-child {
+    border-top: 0;
+}
+
+.map-entry-fields ::deep .map-entry-mode {
+    display: flex;
+    gap: 0 .75rem;
+}

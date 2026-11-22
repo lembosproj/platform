@@ -1,0 +1,43 @@
+/* A value as inline code: monospace on a faint ground, in the text's own colour. */
+.schema-value {
+    display: inline-flex;
+    align-items: center;
+    gap: .125rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.schema-value-code {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+    padding: .0625rem .375rem;
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-action-default-hover);
+    white-space: nowrap;
+    /* Cut at the cell's edge rather than widening it; the whole value is on hover. */
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The copy button shows on hover, so a column of values does not read as a column of buttons. */
+.schema-value ::deep .schema-value-copy {
+    padding: 2px;
+    opacity: 0;
+    transition: opacity .1s;
+}
+
+.schema-value:hover ::deep .schema-value-copy,
+.schema-value ::deep .schema-value-copy:focus-visible {
+    opacity: 1;
+}
+
+/* The full value on hover: wrapped anywhere, since a long value is one unbroken token, and kept to a readable width. */
+.schema-value-full {
+    max-width: 28rem;
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    text-align: left;
+}

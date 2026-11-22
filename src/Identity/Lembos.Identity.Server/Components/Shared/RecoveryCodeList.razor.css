@@ -1,0 +1,6 @@
+.recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: .25rem 1.5rem;
+    justify-content: center;
+}

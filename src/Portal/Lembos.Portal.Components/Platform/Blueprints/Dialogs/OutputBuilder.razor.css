@@ -1,0 +1,23 @@
+.builder-cards {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+/* What the tool declares, read rather than edited: at the size of the fields around it. */
+.builder-tools {
+    font-size: .875rem;
+}
+
+/* The output's own line, as a card's head says a property's: its name, then its type and whether it is sensitive. */
+.builder-title {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-bottom: .5rem;
+}
+
+.builder-title-name {
+    flex: 1 1 0;
+    min-width: 0;
+}

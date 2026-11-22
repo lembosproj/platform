@@ -1,0 +1,212 @@
+# The Catalog's Resources slice.
+#
+# Like a Component, minus the artifact: a database, a queue, a bucket. The blueprint is therefore the whole
+# of what a resource *is* — there is no build to point at — so it is a column rather than something found by
+# opening the row.
+query ListResources(
+  $search: String
+  $status: String
+  $softwareSystemId: UUID
+  $blueprintId: UUID
+  $skip: Int
+  $take: Int
+  # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
+  $ownerIds: [UUID!]
+) {
+  resources(
+    search: $search
+    status: $status
+    softwareSystemId: $softwareSystemId
+    blueprintId: $blueprintId
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+      blueprint {
+        id
+        qualifiedName
+      }
+      softwareSystem {
+        id
+        qualifiedName
+      }
+    }
+  }
+}
+
+query GetResource($id: UUID!) {
+  resource(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    status
+    metadata {
+      description
+      tags
+      links {
+        title
+        url
+        icon
+        type
+      }
+    }
+    owner {
+      id
+      name
+    }
+    blueprint {
+      id
+      qualifiedName
+      toolType
+      type
+    }
+    softwareSystem {
+      id
+      qualifiedName
+      # The domain the system is in, the outermost box of the relations map.
+      businessDomain {
+        id
+        qualifiedName
+      }
+    }
+    # A resource may depend on another resource, and that is the only dependency shape it is allowed. Shown
+    # because a resource that something else provisions from is one nobody can decommission alone.
+    dependencies {
+      targetId
+      targetType
+      type
+      # All three, and the caller uses whichever answers. A dependency points at one kind, and each field
+      # states the permission its own kind needs — so a reader who may see resources but not APIs still gets
+      # the part they are entitled to rather than being refused the whole dependency.
+      targetComponent {
+        id
+        qualifiedName
+        lifecycle
+        status
+      }
+      targetApi {
+        id
+        qualifiedName
+        lifecycle
+        status
+      }
+      targetResource {
+        id
+        qualifiedName
+        status
+      }
+    }
+    # The other direction: what declares a dependency on this. Read from every dependent's own declaration, so
+    # the picture drawn from here has the edges the dependents drew — a resource that could not say who used it
+    # was half a graph.
+    dependents {
+      sourceId
+      sourceType
+      sourceQualifiedName
+      sourceStatus
+      type
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# ── Commands ──
+#
+# One mutation per user action. A resource has no lifecycle — it is provisioned or it is not, and there is
+# no "beta database" — so this is one command fewer than a component, and the blueprint carries
+# correspondingly more weight.
+
+mutation CreateResource($input: CreateResourceInput!) {
+  createResource(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameResource($input: RenameResourceInput!) {
+  renameResource(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateResourceMetadata($input: UpdateResourceMetadataInput!) {
+  updateResourceMetadata(input: $input) {
+    id
+  }
+}
+
+mutation ChangeResourceSoftwareSystem($input: ChangeResourceSoftwareSystemInput!) {
+  changeResourceSoftwareSystem(input: $input) {
+    id
+  }
+}
+
+# A resource has no artifact, so the blueprint is the whole of how it comes into being. Changing it does not
+# reprovision anything that already exists.
+mutation ChangeResourceBlueprint($input: ChangeResourceBlueprintInput!) {
+  changeResourceBlueprint(input: $input) {
+    id
+  }
+}
+
+mutation ChangeResourceOwner($input: ChangeResourceOwnerInput!) {
+  changeResourceOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveResource($input: ArchiveResourceInput!) {
+  archiveResource(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreResource($input: RestoreResourceInput!) {
+  restoreResource(input: $input) {
+    id
+    status
+  }
+}
+
+# Replaces the whole dependency set, as for a component. The domain accepts only DependsOn edges pointing at
+# other resources here, and refuses the rest with a message naming what it was given.
+mutation ReplaceResourceDependencies($input: ReplaceResourceDependenciesInput!) {
+  replaceResourceDependencies(input: $input) {
+    id
+  }
+}
+
+# The newest build of a resource, for its band: its latest release or apply, wherever it went.
+query GetResourceLastBuild($resourceId: UUID!) {
+  activity(subjectId: $resourceId, types: ["Release", "Provision"], take: 1) {
+    items {
+      id
+      status
+      createdAt
+    }
+  }
+}

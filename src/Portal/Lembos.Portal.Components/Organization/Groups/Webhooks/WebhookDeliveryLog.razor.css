@@ -1,0 +1,39 @@
+.webhook-deliveries {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.webhook-deliveries .delivery {
+    padding: .625rem 0;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.webhook-deliveries .delivery:first-child {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.webhook-deliveries .delivery-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+/* The id is there to be matched against a receiver's log, which needs its start; the whole of it is in the tooltip. */
+.webhook-deliveries ::deep .delivery-id {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* What the endpoint answered is kept to two lines, the whole of it in the tooltip: a server's error page pasted into a
+   row would push every other delivery off the sheet. */
+.webhook-deliveries ::deep .delivery-error {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}

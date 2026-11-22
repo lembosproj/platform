@@ -1,0 +1,25 @@
+@*
+    Where a level's artifact lives, by its type: a repository and a ref, or a registry, an image and a tag — read off the
+    fragment for that type, so neither is shown a field the other has. Rows only: the caller's PropertyList lays them out.
+*@
+
+@switch (Source)
+{
+    case IGitSourceFields git:
+        <Property Name="Repository" Value="@git.Url" />
+        <Property Name="Ref" Value="@git.Ref" />
+        break;
+
+    case IOciSourceFields oci:
+        <Property Name="Registry" Value="@oci.Registry" />
+        <Property Name="Image" Value="@oci.Package" />
+        <Property Name="Tag" Value="@oci.Tag" />
+        break;
+}
+<Property Name="Path" Value="@Source.Path" HideWhenEmpty="true" />
+@* The pin is content; what a check resolved is an observation, and lives with the check. *@
+<Property Name="Pinned digest" Value="@Source.Digest" HideWhenEmpty="true" />
+
+@code {
+    [Parameter, EditorRequired] public IBlueprintSource Source { get; set; } = null!;
+}

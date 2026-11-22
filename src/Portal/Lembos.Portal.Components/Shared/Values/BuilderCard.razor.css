@@ -1,0 +1,44 @@
+.builder-card {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    padding: .25rem .75rem;
+}
+
+.builder-card-open {
+    padding-bottom: .5rem;
+}
+
+/* The name takes what the head leaves; its summary is cut to one line, and its badges and acts keep their width. */
+.builder-card-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: 2.5rem;
+}
+
+.builder-card-name {
+    flex: 0 1 16rem;
+    min-width: 6rem;
+}
+
+::deep .builder-card-summary {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-style: italic;
+    color: var(--mud-palette-text-secondary);
+}
+
+.builder-card-badges {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-left: auto;
+    flex: none;
+}
+
+.builder-card-body {
+    padding: .25rem 0 0 1.75rem;
+}

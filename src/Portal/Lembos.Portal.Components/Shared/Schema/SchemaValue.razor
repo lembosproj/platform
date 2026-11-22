@@ -1,0 +1,111 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    A JSON value the way every table cell shows one: as inline code in the text's own colour — a value, not an
+    expression, so not red — with a string's quotes left off, since the Type column already says it is a string.
+    A value cut to fit says so with an ellipsis and reads in full on hover, and a copy button beside it takes the
+    whole of it: a certificate or an endpoint is copied far more often than read. A sensitive value reads as dots
+    and offers neither, so no page has to remember to hide it.
+*@
+
+@if (string.IsNullOrWhiteSpace(Json) && Absent is not null)
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">@Absent</MudText>
+}
+else if (Sensitive)
+{
+    <span class="@CodeClass">••••</span>
+}
+else
+{
+    <span class="schema-value">
+        @if (IsCut)
+        {
+            <MudTooltip Placement="Placement.Top">
+                <ChildContent>
+                    <span class="@CodeClass">@Shown</span>
+                </ChildContent>
+                <TooltipContent>
+                    @* All of it, wrapped: a certificate in one line ran off the screen. *@
+                    <div class="schema-value-full">@Text</div>
+                </TooltipContent>
+            </MudTooltip>
+        }
+        else
+        {
+            <span class="@CodeClass">@Shown</span>
+        }
+        @if (Text.Length > 0)
+        {
+            <MudIconButton Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
+                           Color="@(_copied ? Color.Success : Color.Default)" Class="schema-value-copy"
+                           aria-label="Copy the value" title="@(_copied ? "Copied" : "Copy")" OnClick="@CopyAsync" />
+        }
+    </span>
+}
+
+@code {
+    [Inject] private PortalInterop Interop { get; set; } = null!;
+
+    /// <summary>The value, as JSON.</summary>
+    [Parameter] public string? Json { get; set; }
+
+    [Parameter] public bool Sensitive { get; set; }
+
+    /// <summary>
+    /// Whether the value is shown muted, as for a default or for what applies when nothing else is given.
+    /// </summary>
+    [Parameter] public bool Secondary { get; set; }
+
+    /// <summary>How many characters fit before the value is cut.</summary>
+    [Parameter] public int Max { get; set; } = 48;
+
+    /// <summary>The caption shown when there is no value. Null shows a dash in the value's place.</summary>
+    [Parameter] public string? Absent { get; set; }
+
+    private bool _copied;
+
+    private string CodeClass => Secondary ? "schema-value-code mud-text-secondary" : "schema-value-code";
+
+    /// <summary>The whole value as read: a string without its quotes, anything else as compact JSON.</summary>
+    private string Text
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Json))
+                return string.Empty;
+
+            try
+            {
+                return JsonNode.Parse(Json) switch
+                {
+                    JsonValue value when value.TryGetValue<string>(out var text) => text,
+                    null => "null",
+                    var node => node.ToJsonString()
+                };
+            }
+            catch (JsonException)
+            {
+                return Json.Trim();
+            }
+        }
+    }
+
+    private bool IsCut => Text.ReplaceLineEndings(" ").Length > Max;
+
+
+    private string Shown => Text.Length == 0 ? "—" : SchemaText.Brief(Text, Max);
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            _copied = await Interop.CopyTextAsync(Text);
+        }
+        catch (JSException)
+        {
+            _copied = false;
+        }
+    }
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <!-- The types keep the Triggers namespace: which assembly they live in is a dependency decision,
+             not a change a consumer should have to make. -->
+        <RootNamespace>Lembos.WorkflowTriggers</RootNamespace>
+    </PropertyGroup>
+
+    <!--
+    The trigger contract, with no dependencies: the row a decision writes, the writer that stages it, and the
+    handler for work a service does in-process. Split from Lembos.WorkflowTriggers so a layer that only
+    owes workflows — the Orchestrator's Application layer — can name them without taking Entity Framework and
+    the Temporal SDK with it. The table's mapping, the store and the dispatcher stay in the package that has
+    to know about both.
+    -->
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.WorkflowTriggers.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+</Project>

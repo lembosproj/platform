@@ -1,0 +1,81 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    The environment blueprint version a draft is built from — its foundation, the slot level each slot builds on it,
+    and the targets the two generate (ADR005). Every version names one (ADR014). Values written for a blueprint are
+    kept when another version of it is chosen; publishing says which no longer fit.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Blueprint version saved." OnSubmit="@Submit"
+                  CanSubmit="@(_loaded && _problem is null && _choice is not null)"
+                  Description="What builds this environment. Every slot shares the one blueprint version and differs by its values, dimensions and target.">
+    <ChildContent Context="errors">
+        @if (_problem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReadAsync" />
+        }
+        else if (!_loaded)
+        {
+            <LoadingSkeleton Shape="LoadingShape.Form" Rows="2" />
+        }
+        else
+        {
+            <MudSelect T="Guid?" @bind-Value="_choice" Label="Environment blueprint version" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true"
+                       HelperText="Published versions only: a draft can still change under it."
+                       Error="@errors.Has(BlueprintVersionField)" ErrorText="@errors.First(BlueprintVersionField)">
+                @foreach (var (id, label) in _choices)
+                {
+                    <MudSelectItem T="Guid?" Value="@id">@label</MudSelectItem>
+                }
+            </MudSelect>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string BlueprintVersionField = "BlueprintVersionId";
+
+    [Parameter, EditorRequired] public Guid EnvironmentId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    [Parameter, EditorRequired] public Guid Current { get; set; }
+
+    private IReadOnlyList<(Guid Id, string Label)> _choices = [];
+    private Guid? _choice;
+    private bool _loaded;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync()
+    {
+        _choice = Current;
+        return ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        _problem = null;
+        var result = await Orchestrator.GetEnvironmentBlueprintVersionChoices.ExecuteAsync();
+
+        if (result.IsErrorResult())
+        {
+            _problem = result.Errors[0].Message;
+            return;
+        }
+
+        _choices = EnvironmentBlueprintChoices.Of(result.Data, Current);
+        _loaded = true;
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetEnvironmentDraftBlueprintVersion.ExecuteAsync(
+            new SetEnvironmentDraftBlueprintVersionInput
+            {
+                Id = EnvironmentId,
+                VersionId = VersionId,
+                BlueprintVersionId = _choice!.Value,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
+            }));
+}

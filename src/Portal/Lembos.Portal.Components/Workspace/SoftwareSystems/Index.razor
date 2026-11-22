@@ -1,0 +1,183 @@
+@page "/workspace/software-systems"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListSoftwareSystems_SoftwareSystems_Items>
+
+@using Forms = Lembos.Portal.Components.Workspace.SoftwareSystems.Dialogs
+
+@* Catalog slice. The grouping every other module references, so the business domain it sits under is what
+   distinguishes two rows with similar names. *@
+
+<PageTitle>Software systems · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.CatalogSystemsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New software system
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        @* Which part of the business — the question the hierarchy exists to answer and a flat list cannot. *@
+        <FilterPopover Label="In domain" ValueText="@_domainFilter?.QualifiedName"
+                       OnClear="@(() => OnDomainFilterChanged(null))">
+            <BusinessDomainPicker Label="In domain" Value="@_domainFilter" Parentable="false"
+                                  ValueChanged="@OnDomainFilterChanged"
+                                  HelperText="Show only the systems under this domain." />
+        </FilterPopover>
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="software system" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.SoftwareSystem">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Business domain</MudTh>
+                        <MudTh>Owner</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="system">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(system.Id)">@system.QualifiedName</a>
+                            @if (!string.IsNullOrWhiteSpace(system.Metadata?.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @system.Metadata.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Business domain">
+                            @if (system.BusinessDomain is { } domain)
+                            {
+                                <MudLink Href="@EntityTypes.BusinessDomains.HrefFor(domain.Id)">
+                                    @domain.QualifiedName
+                                </MudLink>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Owner">@(system.Owner?.Name ?? "—")</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@system.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+
+    /// <summary>The domain id in the URL, so that "the systems under commerce" has its own address.</summary>
+    private const string DomainFacet = "in";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>
+    /// The domain as the picker knows it, which the URL cannot carry.
+    /// </summary>
+    /// <remarks>
+    /// The query string holds the id, but the control needs a name. So the page resolves the domain when a shared link
+    /// opens it, rather than showing a blank control over a filtered list. Such a list looks as if it narrowed itself.
+    /// </remarks>
+    private BusinessDomainOption? _domainFilter;
+
+    private Guid? DomainFilterId => Guid.TryParse(Facet(DomainFacet), out var id) ? id : null;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, StatusFacet, DomainFacet];
+
+    private void OnDomainFilterChanged(BusinessDomainOption? domain)
+    {
+        _domainFilter = domain;
+        SetFacet(DomainFacet, domain?.Id.ToString());
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        if (Facet(DomainFacet) is null)
+        {
+            _domainFilter = null;
+            return;
+        }
+
+        if (_domainFilter is not null && _domainFilter.Id.ToString() == Facet(DomainFacet))
+            return;
+
+        if (DomainFilterId is { } domainId)
+        {
+            var result = await Orchestrator.GetBusinessDomain.ExecuteAsync(domainId, ComponentCancellationToken);
+
+            if (!result.IsErrorResult() && result.Data?.BusinessDomain is { } domain)
+                _domainFilter = new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type);
+        }
+    }
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.CatalogSystemsWrite, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateSoftwareSystem>(
+            "New software system",
+            new DialogParameters<Forms.CreateSoftwareSystem>
+            {
+                { form => form.BusinessDomain, _domainFilter }
+            },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override EntityType Type => EntityTypes.SoftwareSystems;
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current search."
+            : "A software system groups the components, APIs and resources delivered together.";
+
+    protected override async Task<(string?, PagedItems<IListSoftwareSystems_SoftwareSystems_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListSoftwareSystems.ExecuteAsync(
+            Search, Facet(StatusFacet), DomainFilterId, Skip, PageSize,
+            await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListSoftwareSystems_SoftwareSystems_Items>(
+                result.Data?.SoftwareSystems?.TotalCount ?? 0,
+                result.Data?.SoftwareSystems?.Items ?? []));
+    }
+}

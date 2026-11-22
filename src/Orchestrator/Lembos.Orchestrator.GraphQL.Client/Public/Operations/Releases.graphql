@@ -1,0 +1,17 @@
+# ── A release path ──
+#
+# The path a spec version froze (ADR015), read the same way by a component's and a resource's delivery and by a spec
+# version's page, so it is one fragment.
+
+# A path as a spec version froze it: nodes (an environment each) and the order between them.
+fragment ReleaseGraphFields on ReleaseGraph {
+  nodes {
+    key
+    environmentId
+  }
+  edges {
+    fromKey
+    toKey
+  }
+}
+

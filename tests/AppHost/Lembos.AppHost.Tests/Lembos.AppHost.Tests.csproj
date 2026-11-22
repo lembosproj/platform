@@ -1,0 +1,30 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+  The platform contract, checked without starting anything. Validation is pure — options in, failures out —
+  so it belongs in the fast suite rather than behind Lembos.IntegrationTests' fixture, which brings up
+  Postgres, Redis and Temporal for every test in its assembly.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\AppHost\Lembos.AppHost\Lembos.AppHost.csproj" IsAspireProjectResource="false" />
+    <!--
+    Referenced directly, because the app host's own references to the services are resource declarations
+    rather than compile references — the Aspire SDK sets ReferenceOutputAssembly=false on them, which is why
+    it generates Projects.* types instead. The manifest test needs the real configuration types in order to
+    ask which sections the services actually bind.
+    -->
+    <ProjectReference Include="..\..\..\src\Shared\Lembos.Core\Lembos.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\ServiceDefaults\Lembos.ServiceDefaults.Api\Lembos.ServiceDefaults.Api.csproj" />
+    <ProjectReference Include="..\..\..\src\Shared\Lembos.WorkflowTriggers\Lembos.WorkflowTriggers.csproj" />
+    <ProjectReference Include="..\..\..\src\Worker\Lembos.Platform.Worker\Lembos.Platform.Worker.csproj"
+                      IsAspireProjectResource="false" />
+    <ProjectReference Include="..\..\..\src\Orchestrator\Lembos.Orchestrator.Infrastructure\Lembos.Orchestrator.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

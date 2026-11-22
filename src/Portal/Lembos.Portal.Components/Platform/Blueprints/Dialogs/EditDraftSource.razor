@@ -1,0 +1,277 @@
+@inherits LembosComponentBase
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    Where a level's artifact lives — checked before it is saved (ADR018).
+
+    The coordinate is proposed, the fleet that would run it fetches it with the credential a run would use, and
+    it becomes the draft's source only once that check finds it. Found, the sheet closes; refused, it stays open
+    and says why, on the coordinate the author is still looking at. Nothing is lost by closing while the check
+    runs: a candidate that is found is saved all the same, and the card says so.
+
+    "Save without checking" is offered only for an answer that is about the host rather than the artifact — it
+    did not answer, or answered with something unrecognised. A missing path is not an outage, and saving past it
+    would only move the refusal to publish.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">
+            @(Level == EnvironmentLevels.Slot
+                ? "Where the module each slot builds lives. It is saved once the platform has fetched it."
+                : "Where this version's artifact lives. It is saved once the platform has fetched it.")
+        </MudText>
+
+        @if (_refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-4">
+                @refusal
+            </MudAlert>
+        }
+
+        <MudStack Spacing="4">
+            <MudSelect T="string" Value="@_draft.Type" ValueChanged="@OnTypeChanged" Label="Source" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Disabled="@_checking">
+                @foreach (var type in BlueprintSourceTypes.All)
+                {
+                    <MudSelectItem T="string" Value="@type.Type">
+                        <BrandIcon Brand="@ProviderBrands.Of(type.Type)" Fallback="@LembosIcons.Artifact" Label="@type.Label" />
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            @* The type's own fields: a package is an OCI artifact's alone, a ref a repository's. *@
+            <DynamicComponent Type="@BlueprintSourceTypes.Of(_draft.Type).Fields" Parameters="@FieldParameters" />
+
+            @if (_checking)
+            {
+                <div class="d-flex align-center" style="gap:.75rem">
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <MudText Typo="Typo.body2">
+                        Fetching it from the fleet that would run it. You can close this — it is saved if it is found.
+                    </MudText>
+                </div>
+            }
+        </MudStack>
+    </DialogContent>
+
+    @* In the order every other sheet's actions read: leaving first, the act last. *@
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Close" Disabled="@_busy">@(_checking ? "Close" : "Cancel")</MudButton>
+        @if (_offerUnchecked && !_checking)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Save" Variant="Variant.Text" OnClick="@SaveUnchecked" Disabled="@_busy">Save without checking</MudButton>
+        }
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled" OnClick="@CheckAndSave"
+                   Disabled="@(_busy || _checking || !_draft.IsComplete)">
+            @if (_busy)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+            }
+            Check and save
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>An <c>EnvironmentLevel</c>: <c>Foundation</c>, or <c>Slot</c> for what each slot builds.</summary>
+    [Parameter] public string? Level { get; set; }
+
+    private SourceDraft _draft = new GitSourceDraft();
+
+    private bool _busy;
+    private bool _checking;
+    private bool _proposed;
+    private bool _offerUnchecked;
+    private string? _refusal;
+    private MutationOutcome? _outcome;
+
+    private IReadOnlyDictionary<string, string[]>? Errors => _outcome?.FieldErrors;
+
+    private Dictionary<string, object> FieldParameters
+    {
+        get
+        {
+            var parameters = new Dictionary<string, object>
+            {
+                ["Draft"] = _draft,
+                ["Disabled"] = _checking,
+                ["Changed"] = EventCallback.Factory.Create(this, StateHasChanged)
+            };
+
+            if (Errors is { } errors)
+                parameters["Errors"] = errors;
+
+            return parameters;
+        }
+    }
+
+    /// <summary>
+    /// Starts a new draft of the chosen type. What the fields of another type held does not belong to this type.
+    /// </summary>
+    private void OnTypeChanged(string? type) => _draft = BlueprintSourceTypes.Of(type ?? BlueprintSourceTypes.Git).NewDraft();
+
+    /// <summary>
+    /// Starts from what the level holds, or from a candidate that is still being checked. The candidate is what the
+    /// author last wrote, so a reopened sheet should show it.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        // Followed rather than read again on a timer: the candidate's check and its steps are announced on the version,
+        // and what the check found on the blueprint (ADR013). Before the read, so an answer during it is heard.
+        Follow(VersionId);
+        FollowParents([BlueprintId]);
+
+        var version = await ReadAsync();
+        if (version is null)
+            return;
+
+        var candidate = version.Candidate is { } pending && pending.Level == Level ? pending : null;
+        IBlueprintSource? source = candidate?.Source;
+        source ??= Level == EnvironmentLevels.Slot
+            ? (version as IEnvironmentBlueprintVersionContract)?.SlotTool?.Source
+            : version.Tool.Source;
+
+        if (source is not null)
+            Fill(source);
+
+        if (candidate is { RequestedAt: not null })
+            _checking = _proposed = true;
+        else if (candidate is { Status: { } status })
+        {
+            Refused(status, candidate.Message);
+        }
+    }
+
+    private async Task CheckAndSave()
+    {
+        _busy = true;
+        _refusal = null;
+        _offerUnchecked = false;
+
+        try
+        {
+            _outcome = MutationOutcome.From(await Orchestrator.ProposeBlueprintDraftSource.ExecuteAsync(
+                new ProposeBlueprintDraftSourceInput
+                {
+                    Id = BlueprintId,
+                    VersionId = VersionId,
+                    Level = Level,
+                    Source = _draft.ToInput(),
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+                }));
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (!_outcome.Succeeded)
+        {
+            _refusal = _outcome.Message;
+            return;
+        }
+
+        _checking = _proposed = true;
+    }
+
+    private async Task SaveUnchecked()
+    {
+        _busy = true;
+
+        try
+        {
+            _outcome = MutationOutcome.From(await Orchestrator.SaveBlueprintDraftSourceUnchecked.ExecuteAsync(
+                new SaveBlueprintDraftSourceUncheckedInput
+                {
+                    Id = BlueprintId,
+                    VersionId = VersionId,
+                    Level = Level,
+                    Source = _draft.ToInput(),
+                    ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+                }));
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        if (!_outcome.Succeeded)
+        {
+            _refusal = _outcome.Message;
+            return;
+        }
+
+        Snackbar.Add("Source saved. It is checked again before it can be published.", Severity.Info);
+        Dialog.Close(DialogResult.Ok(true));
+    }
+
+    /// <summary>Re-reads the draft while its candidate is being checked, and acts on the answer.</summary>
+    protected override Task OnActivitySettledAsync() => _checking ? Settle() : Task.CompletedTask;
+
+    private async Task Settle()
+    {
+        var version = await ReadAsync();
+        if (version is null)
+            return;
+
+        if (version.Candidate is { RequestedAt: not null })
+            return;
+
+        _checking = false;
+
+        // Refused: the candidate stays, with what its check found.
+        if (version.Candidate is { Status: { } status } refused)
+        {
+            Refused(status, refused.Message);
+            return;
+        }
+
+        // Promoted: the candidate became the source.
+        Snackbar.Add("Found, and saved.", Severity.Success);
+        Dialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Refused(AvailabilityStatus status, string? message)
+    {
+        _refusal = $"The platform could not use it: {StatusPresentation.Label(status).ToLowerInvariant()}"
+                   + (message is { Length: > 0 } detail ? $" — {detail}" : ".");
+
+        _offerUnchecked = status is AvailabilityStatus.Unreachable or AvailabilityStatus.Error;
+    }
+
+    private void Close()
+    {
+        if (_proposed)
+            Dialog.Close(DialogResult.Ok(true));
+        else
+            Dialog.Cancel();
+    }
+
+    private async Task<IGetBlueprintVersionContract_BlueprintByVersion_Versions?> ReadAsync()
+    {
+        var result = await Orchestrator.GetBlueprintVersionContract.ExecuteAsync(VersionId, ComponentCancellationToken);
+
+        if (result.IsErrorResult())
+        {
+            _refusal = result.Errors[0].Message;
+            return null;
+        }
+
+        return result.Data?.BlueprintByVersion?.Versions.FirstOrDefault(version => version.Id == VersionId);
+    }
+
+    private void Fill(IBlueprintSource source)
+    {
+        _draft = BlueprintSourceTypes.Of(source.Type).NewDraft();
+        _draft.Load(source);
+    }
+}

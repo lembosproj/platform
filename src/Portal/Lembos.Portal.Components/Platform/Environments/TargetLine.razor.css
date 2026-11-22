@@ -1,0 +1,38 @@
+.target-line {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .375rem .5rem;
+    border-radius: var(--mud-default-borderradius);
+}
+
+.target-line:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+/* One step per level: account, environment level, slot level — the blueprint's parent and child. */
+.target-line-depth-1,
+.target-line-depth-2 {
+    border-left: 2px solid var(--mud-palette-lines-default);
+}
+
+.target-line-depth-1 {
+    margin-left: 1rem;
+}
+
+.target-line-depth-2 {
+    margin-left: 2rem;
+}
+
+.target-line-what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.target-line-detail {
+    font-size: var(--mud-typography-caption-size);
+    color: var(--mud-palette-text-secondary);
+    overflow-wrap: anywhere;
+}

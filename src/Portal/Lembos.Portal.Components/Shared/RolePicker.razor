@@ -1,0 +1,92 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing a role to grant.
+
+    An autocomplete over the existing ListRoles operation rather than a dedicated search: roles are few
+    enough that the list page's query answers this too, and a second operation returning the same rows would
+    be one more thing to keep in step.
+
+    Active only. An archived role grants nothing, so offering one is offering a grant that does nothing —
+    which looks like it worked. For a person, not the roles only a machine may hold either: the command
+    refuses them, and a picker that offers what will be refused is a form that lies.
+*@
+
+<MudAutocomplete T="RoleOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.Name ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 HelperText="@HelperText" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@LembosIcons.Role" Size="Size.Small" Color="Color.Secondary" />
+            <div>
+                <MudText Typo="Typo.body2">
+                    @option.Name
+                    @* What it grants, beside its name. Role names are chosen by whoever made them and say
+                       nothing reliable about breadth — "19 permissions" against "3" does. *@
+                    <span class="mud-text-secondary">· @option.PermissionCount permissions</span>
+                </MudText>
+                @if (!string.IsNullOrWhiteSpace(option.Description))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@option.Description</MudText>
+                }
+            </div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">
+            No active role matches. Archived roles are not offered — they grant nothing.
+        </MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int Limit = 20;
+
+    [Parameter] public string Label { get; set; } = "Role";
+
+    [Parameter] public RoleOption? Value { get; set; }
+
+    [Parameter] public EventCallback<RoleOption?> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>Roles already held, which the list leaves out.</summary>
+    [Parameter] public IReadOnlyCollection<Guid>? Exclude { get; set; }
+
+    /// <summary>
+    /// The role is for a person, so roles granting a permission only a service account may hold are left out.
+    /// </summary>
+    [Parameter] public bool ForPerson { get; set; }
+
+    private async Task<IEnumerable<RoleOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.ListRoles.ExecuteAsync(
+            string.IsNullOrWhiteSpace(term) ? null : term,
+            status: "Active",
+            isBuiltIn: null,
+            skip: 0,
+            take: Limit,
+            cancellationToken: cancellationToken);
+
+        // An empty list on failure rather than a throw: this runs on every keystroke, and an exception here
+        // becomes an unhandled error in the middle of a form. The command still refuses a missing choice.
+        if (result.IsErrorResult())
+            return [];
+
+        var excluded = Exclude ?? [];
+
+        return (result.Data?.Roles?.Items ?? [])
+            .Where(role => !excluded.Contains(role.Id))
+            .Where(role => !ForPerson || !role.MachineOnly)
+            .Select(role => new RoleOption(role.Id, role.Name, role.Description, role.PermissionCount));
+    }
+}

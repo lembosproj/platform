@@ -1,0 +1,160 @@
+@*
+    The contents of a grouping, all kinds together.
+
+    One table rather than a tab per kind. "What is in this system" is a single question, and answering it
+    with three tabs makes the reader visit all three to find one name — and gives them no way to see that a
+    system is nine components and nothing else, which is the shape they were looking for.
+
+    The kind filter narrows rather than navigates, so the counts stay visible and clearing it is one click
+    rather than a trip back through three tabs.
+*@
+
+@*
+    A list panel of its own (see ListPanel): the title, the kind filter and the acts in its head, and the rows flush
+    beneath — so a system's contents and a component's dependencies read like its versions and its releases, whose
+    filters sit beside their acts too.
+*@
+<ListPanel Title="@Title" Count="@(Busy || Error is not null ? null : AllCount)" Sizing="@Sizing">
+    <Actions>
+        @* The callback is wrapped rather than bound straight through: the chip set deselects on a second click
+           and reports null, which would otherwise filter the table to a kind called nothing. Falling back to All
+           makes clicking the selected chip clear the filter, which is what a second click on a filter should do. *@
+        <MudChipSet T="string" SelectedValue="@Selected"
+                    SelectedValueChanged="@(value => SelectedChanged.InvokeAsync(value ?? AllTypes))"
+                    SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
+            <MudChip T="string" Value="@AllTypes" Variant="Variant.Outlined" Size="Size.Small">
+                All (@AllCount)
+            </MudChip>
+
+            @* Every kind the grouping can hold, including the ones it holds none of — a chip that vanishes when
+               the count is zero makes "no APIs" indistinguishable from "APIs are not a thing here". *@
+            @foreach (var kind in Types)
+            {
+                <MudChip T="string" Value="@kind.Slug" Variant="Variant.Outlined" Size="Size.Small"
+                         Icon="@kind.Icon" IconColor="@kind.Color">
+                    @kind.Label (@CountOf(kind))
+                </MudChip>
+            }
+        </MudChipSet>
+        @Actions
+    </Actions>
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@OnRetry"
+                      IsEmpty="@(!Busy && Error is null && Visible.Count == 0)"
+                      EmptyTitle="@EmptyTitle"
+                      EmptyIcon="@LembosIcons.Ui.Inbox"
+                      EmptyDescription="@EmptyDescription">
+            <EmptyActions>
+                @if (Selected != AllTypes)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary"
+                               OnClick="@(() => SelectedChanged.InvokeAsync(AllTypes))">
+                        Show everything
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Paged" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Lifecycle</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="entry">
+                        <MudTd DataLabel="Name">
+                            <div class="d-flex align-center" style="gap:.75rem">
+                                <ToneIcon Icon="@entry.Type.Icon" Color="@entry.Type.Color" Size="Size.Small" />
+                                <div style="min-width:0">
+                                    <a class="row-link" href="@entry.Href">@entry.QualifiedName</a>
+                                    @if (entry.Detail is { Length: > 0 } detail)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="ml-1">@detail</MudChip>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(entry.Description))
+                                    {
+                                        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">@entry.Description</MudText>
+                                    }
+                                </div>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="Type">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">@entry.Type.Singular</MudText>
+                        </MudTd>
+                        <MudTd DataLabel="Lifecycle"><StatusChip Value="@entry.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@entry.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@PageCount" Selected="@Page" SelectedChanged="@PageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ListPanel>
+
+@code {
+    /// <summary>What the list is, such as "Depends on" or "Contents", shown in the panel's head.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The actions on the set, at the end of the head.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    [Parameter, EditorRequired] public IReadOnlyList<CatalogEntry> Entries { get; set; } = [];
+
+    /// <summary>Every entity type this grouping can hold, whether or not it holds any.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<EntityType> Types { get; set; } = [];
+
+    [Parameter] public string Selected { get; set; } = AllTypes;
+
+    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+
+    /// <summary>
+    /// The whole count of each entity type, by slug, when <see cref="Entries"/> is the page that the caller fetched and
+    /// not the whole set.
+    /// </summary>
+    /// <remarks>
+    /// Null for a set that arrives whole, which this table pages itself. For example, a component's dependencies come
+    /// back inside the component. A grouping's contents grow without limit, so the caller pages those on the server.
+    /// </remarks>
+    [Parameter] public IReadOnlyDictionary<string, int>? Totals { get; set; }
+
+    [Parameter] public int Page { get; set; } = 1;
+
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    [Parameter] public string EmptyTitle { get; set; } = "Nothing here yet";
+
+    [Parameter] public string? EmptyDescription { get; set; }
+
+    /// <summary>How it shares the tab's height with another list in the same tab.</summary>
+    [Parameter] public ListSizing Sizing { get; set; } = ListSizing.Fill;
+
+    private IReadOnlyList<CatalogEntry> Visible =>
+        Selected == AllTypes
+            ? Entries
+            : [.. Entries.Where(entry => entry.Type.Slug == Selected)];
+
+    private int AllCount => Totals?.Values.Sum() ?? Entries.Count;
+
+    private int CountOf(EntityType kind) =>
+        Totals is null ? Entries.Count(entry => entry.Type == kind) : Totals.GetValueOrDefault(kind.Slug);
+
+    private int VisibleCount =>
+        Totals is null ? Visible.Count
+        : Selected == AllTypes ? AllCount
+        : Totals.GetValueOrDefault(Selected);
+
+    /// <summary>
+    /// The page on screen. It is the caller's page when the caller paged on the server. Otherwise this table cuts it
+    /// from the whole set.
+    /// </summary>
+    private IReadOnlyList<CatalogEntry> Paged => Totals is null ? InMemoryPage.Of(Visible, Page, PerPage) : Visible;
+
+    private int PageCount => InMemoryPage.CountFor(VisibleCount, PerPage);
+}

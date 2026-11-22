@@ -1,0 +1,81 @@
+@*
+    A qualified name, entered as the two things it actually is.
+
+    One box asking for "namespace/name" makes the reader carry the format. They type a bare name and the
+    command refuses it; they type a second slash and it refuses that too. Both are refusals about punctuation
+    rather than about anything they meant, and the field had the information to prevent each of them.
+
+    The two parts are joined on the way out, so what the command receives is unchanged.
+*@
+
+<div class="qualified-name">
+    <MudTextField T="string" Value="@Namespace" ValueChanged="@OnNamespaceChanged" Label="Namespace"
+                  Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                  Error="@Error" Required="@Required"
+                  HelperText="@(NamespaceHelper)" />
+
+    <span class="qualified-name-separator">/</span>
+
+    <MudTextField T="string" Value="@Name" ValueChanged="@OnNameChanged" Label="Name"
+                  Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" AutoFocus="@AutoFocus"
+                  Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                  HelperText="@(NameHelper)" />
+</div>
+
+@code {
+    /// <summary>The joined value, <c>namespace/name</c>, which is what every command takes.</summary>
+    [Parameter] public string Value { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; } = true;
+
+    [Parameter] public bool AutoFocus { get; set; }
+
+    /// <summary>
+    /// Set on both halves, because the server refuses the joined value and cannot say which half was wrong.
+    /// </summary>
+    [Parameter] public bool Error { get; set; }
+
+    /// <summary>Shown under the name, where the eye ends up after reading left to right.</summary>
+    [Parameter] public string? ErrorText { get; set; }
+
+    [Parameter] public string? NamespaceHelper { get; set; } = "Groups related things — for example northwind.";
+
+    [Parameter] public string? NameHelper { get; set; } = "Unique within the namespace.";
+
+    private string Namespace => Split().Namespace;
+
+    private string Name => Split().Name;
+
+    /// <summary>
+    /// Splits on the first slash only.
+    /// </summary>
+    /// <remarks>
+    /// First rather than last: everything before the first slash is the namespace. A value that somehow carries two
+    /// slashes keeps the second in the name half, where the reader can see it and delete it. Otherwise the second slash
+    /// would be silently absorbed into a namespace they did not type.
+    /// </remarks>
+    private (string Namespace, string Name) Split()
+    {
+        var separator = Value.IndexOf('/');
+
+        return separator < 0
+            ? (string.Empty, Value)
+            : (Value[..separator], Value[(separator + 1)..]);
+    }
+
+    private Task OnNamespaceChanged(string? value) => Publish(value ?? string.Empty, Name);
+
+    private Task OnNameChanged(string? value) => Publish(Namespace, value ?? string.Empty);
+
+    /// <summary>
+    /// Joins the halves, omitting the slash until there is a namespace to put in front of it.
+    /// </summary>
+    /// <remarks>
+    /// Otherwise an empty namespace sends "/orders". That gives a different refusal from the one the reader would
+    /// expect for a name with no namespace. It is also a more confusing one, because they never typed a slash.
+    /// </remarks>
+    private Task Publish(string ns, string name) =>
+        ValueChanged.InvokeAsync(ns.Length > 0 ? $"{ns}/{name}" : name);
+}

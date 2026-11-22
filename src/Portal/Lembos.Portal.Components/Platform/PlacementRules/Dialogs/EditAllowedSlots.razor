@@ -1,0 +1,103 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    The ceiling on which slots an admitted workload may occupy.
+
+    Concrete slots, grouped by the environment that declares them, because a slot name means nothing outside
+    it: "eu-west" in production and "eu-west" in staging are two slots. Nothing ticked is the ordinary case and
+    permits any slot — said, because an empty checklist otherwise reads as "none".
+
+    Offered from the environments the rule's environment matches, where it names any; a ceiling on slots the
+    rule can never reach would be a restriction on nothing.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Allowed slots updated." OnSubmit="@Submit"
+                  Description="Workloads this rule admits may occupy only the slots ticked here. Their own placement intent is reduced to these, and the reduction is reported.">
+    <ChildContent Context="errors">
+        @if (Environments.Count == 0)
+        {
+            <InlineEmpty Text="No environment this rule matches declares a slot you can see." />
+        }
+        else
+        {
+            @foreach (var environment in Environments)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-2">@environment.QualifiedName</MudText>
+                <div class="d-flex flex-wrap" style="gap:0 1rem">
+                    @foreach (var slot in environment.EffectiveVersion?.Slots ?? [])
+                    {
+                        var key = (environment.Id, slot.Name);
+                        <MudCheckBox T="bool" Value="@_chosen.Contains(key)" Dense="true" Label="@slot.Name"
+                                     ValueChanged="@(ticked => Toggle(key, ticked))" />
+                    }
+                </div>
+            }
+        }
+
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @(_chosen.Count == 0 ? "Nothing ticked: any slot." : $"{_chosen.Count} slot{(_chosen.Count == 1 ? "" : "s")} allowed.")
+        </MudText>
+
+        @if ((errors.First(GeneralField) ?? errors.First(SlotsField)) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string SlotsField = "AllowedSlots";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public PlacementVocabulary Names { get; set; } = null!;
+
+    /// <summary>The environment that the rule's environment selector names, if it names one.</summary>
+    [Parameter] public Guid? EnvironmentId { get; set; }
+
+    [Parameter] public string? Stage { get; set; }
+
+    [Parameter] public string? EnvironmentType { get; set; }
+
+    [Parameter] public IReadOnlyList<(Guid EnvironmentId, string SlotName)> Current { get; set; } = [];
+
+    private readonly HashSet<(Guid, string)> _chosen = [];
+
+    protected override void OnInitialized()
+    {
+        foreach (var slot in Current)
+            _chosen.Add(slot);
+    }
+
+    /// <summary>
+    /// The environments that the rule's environment selector matches, plus any that the current ceiling already names.
+    /// </summary>
+    private IReadOnlyList<IListPlacementVocabulary_Environments_Items> Environments =>
+    [
+        .. Names.Environments
+            .Where(environment =>
+                (EnvironmentId is null || environment.Id == EnvironmentId)
+                && (Stage is null || string.Equals(environment.Stage, Stage, StringComparison.OrdinalIgnoreCase))
+                && (EnvironmentType is null || string.Equals(environment.Type.ToString(), EnvironmentType, StringComparison.OrdinalIgnoreCase))
+                || Current.Any(slot => slot.EnvironmentId == environment.Id))
+            .Where(environment => environment.EffectiveVersion?.Slots.Count > 0)
+            .OrderBy(environment => environment.QualifiedName, StringComparer.Ordinal)
+    ];
+
+    private void Toggle((Guid, string) key, bool ticked)
+    {
+        if (ticked)
+            _chosen.Add(key);
+        else
+            _chosen.Remove(key);
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdatePlacementRuleAllowedSlots.ExecuteAsync(
+            new UpdatePlacementRuleAllowedSlotsInput
+            {
+                Id = Id,
+                AllowedSlots = [.. _chosen.Select(slot => new SlotRefInput { EnvironmentId = slot.Item1, SlotName = slot.Item2 })]
+            }));
+}

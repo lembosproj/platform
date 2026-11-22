@@ -1,0 +1,50 @@
+@*
+    The acts a version's status offers, at the end of its head. Which acts a status offers is the domain's reading, not
+    a page's: a draft is renamed, discarded or published, a published version deprecated or withdrawn, and — where the
+    aggregate allows it — a withdrawn one brought back. Shared by every versioned page, so a version offers the same
+    acts wherever it is opened (ADR017). An act the aggregate has no command for is not handed in, and so not offered.
+*@
+
+@switch (Status)
+{
+    case VersionStatus.Draft:
+        <CardAction Label="Rename" Icon="@LembosIcons.Ui.Rename" Permission="@WritePermission" OnClick="@OnRename" />
+        <CardAction Label="Discard" Icon="@LembosIcons.Ui.Delete" Permission="@(DiscardPermission ?? WritePermission)"
+                    Color="Color.Error" OnClick="@OnDiscard" />
+
+        @* Withheld while the server's readiness says something stands in the way, with what it is on hover: a button
+           sure to be refused is a button that lies, and one that is missing does not say why. *@
+        <MudTooltip Text="@(PublishBlocker ?? string.Empty)" Disabled="@(PublishBlocker is null)">
+            <CardAction Label="Publish" Icon="@LembosIcons.Ui.Check" Permission="@WritePermission"
+                        Variant="Variant.Filled" Color="Color.Primary"
+                        Disabled="@(PublishBlocker is not null)" OnClick="@OnPublish" />
+        </MudTooltip>
+        break;
+
+    case VersionStatus.Published:
+        @if (OnDeprecate.HasDelegate)
+        {
+            <CardAction Label="Deprecate" Icon="@LembosIcons.Ui.Archive" Permission="@ArchivePermission" Color="Color.Warning" OnClick="@OnDeprecate" />
+        }
+        @if (OnWithdraw.HasDelegate)
+        {
+            <CardAction Label="Withdraw" Icon="@LembosIcons.Ui.Delete" Permission="@ArchivePermission" Color="Color.Error" OnClick="@OnWithdraw" />
+        }
+        break;
+
+    @* Deprecated is the reversible neighbour of withdrawn: it can still be withdrawn, or brought back. *@
+    case VersionStatus.Deprecated:
+        @if (OnReactivate.HasDelegate)
+        {
+            <CardAction Label="Reactivate" Icon="@LembosIcons.Ui.Check" Permission="@WritePermission" OnClick="@OnReactivate" />
+        }
+        @if (OnWithdraw.HasDelegate)
+        {
+            <CardAction Label="Withdraw" Icon="@LembosIcons.Ui.Delete" Permission="@ArchivePermission" Color="Color.Error" OnClick="@OnWithdraw" />
+        }
+        break;
+
+    case VersionStatus.Withdrawn when OnReactivate.HasDelegate:
+        <CardAction Label="Reactivate" Icon="@LembosIcons.Ui.Check" Permission="@WritePermission" OnClick="@OnReactivate" />
+        break;
+}

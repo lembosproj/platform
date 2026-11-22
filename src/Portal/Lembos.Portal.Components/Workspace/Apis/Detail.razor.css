@@ -1,0 +1,27 @@
+/*
+    The version open beside the list: its head, its notes, then its document taking the rest of the pane — the
+    document scrolls inside itself rather than pushing the head away. The pane is a grid cell with a height once
+    the page is pinned to the window; on a short window nothing is, and the document is as tall as it is.
+*/
+.spec {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    height: 100%;
+    min-height: 0;
+}
+
+/* Name at one end, acts at the other, wrapping as two groups so the acts drop underneath intact. */
+.version-head {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+}
+
+/* The readiness band takes the height it needs; the document below takes the rest. */
+.spec-band {
+    flex: 0 0 auto;
+}

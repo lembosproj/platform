@@ -1,0 +1,70 @@
+@*
+    What a level's module needs from the run's root module, as the version's check read it off the module (ADR011): each
+    provider by its local name — by alias where it takes several — its registry source, and what configures it, one
+    rendering per way the platform answers it. Nothing here is an author's to write; a draft's readiness says whether the
+    reading is of its current source.
+*@
+
+@if (Reading is IProvidersUnreadableFields unreadable)
+{
+    <MudText Typo="Typo.body2" Color="Color.Warning">Its module could not be read: @unreadable.Reason</MudText>
+}
+else if (Reading is not IProvidersReadFields read)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Empty</MudText>
+}
+else if (read.Requirements.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Its module needs no provider.</MudText>
+}
+else
+{
+    <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+        <thead>
+            <tr>
+                <th>Provider</th>
+                <th>Source</th>
+                <th>Configured from</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var provider in read.Requirements)
+            {
+                <tr>
+                    <td><code>@Key(provider)</code></td>
+                    <td>@provider.Source</td>
+                    <td>
+                        @switch (provider)
+                        {
+                            case ITargetedProviderRequirementFields targeted:
+                                <BrandIcon Brand="@ProviderBrands.Of(targeted.TargetType)" Fallback="@LembosIcons.ExecutionTarget"
+                                           Label="@ExecutionTargetTypes.Label(targeted.TargetType)" />
+                                break;
+                            case { Type: ProviderRequirementType.ModuleConfigured }:
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">The module itself — it is handed nothing</MudText>
+                                break;
+                            case { Type: ProviderRequirementType.Credentialless }:
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Nothing — it needs no credential</MudText>
+                                break;
+                            default:
+                                <MudText Typo="Typo.body2" Color="Color.Error">Nothing the platform reaches</MudText>
+                                break;
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+}
+
+@code {
+    /// <summary>What a reading found that the level's module needs. It is null before any reading.</summary>
+    [Parameter] public IProviderReadingFields? Reading { get; set; }
+
+    [Parameter] public string Empty { get; set; } =
+        "None recorded. A draft's check reads what its module needs; a version published before modules were read for it names none.";
+
+    /// <summary>The provider as a module's providers map writes it, for example <c>aws.dns</c>.</summary>
+    private static string Key(IProviderRequirementFields provider) =>
+        provider.Alias is null ? provider.LocalName : $"{provider.LocalName}.{provider.Alias}";
+}

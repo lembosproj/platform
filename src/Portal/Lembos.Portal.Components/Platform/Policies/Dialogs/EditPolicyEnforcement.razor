@@ -1,0 +1,59 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    What a draft does when a rule fails, and when it is asked — one section, because what a failure does is said at
+    a moment, and the two are chosen together.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Enforcement saved." OnSubmit="@Submit"
+                  Description="Enforce refuses what a rule fails; Warn and Audit record it and let it through.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_enforcement" Label="On failure" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" HelperText="@PolicyVocabulary.ExplainEnforcement(_enforcement)"
+                   Error="@errors.Has(EnforcementField)" ErrorText="@errors.First(EnforcementField)">
+            @foreach (var enforcement in PolicyVocabulary.Enforcements)
+            {
+                <MudSelectItem T="string" Value="@enforcement">@enforcement</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="string" @bind-Value="_phase" Label="Evaluated" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" HelperText="@PolicyVocabulary.ExplainPhase(_phase)"
+                   Error="@errors.Has(PhaseField)" ErrorText="@errors.First(PhaseField)">
+            @foreach (var phase in PolicyVocabulary.Phases)
+            {
+                <MudSelectItem T="string" Value="@phase">@PolicyVocabulary.Label(phase)</MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string EnforcementField = "Enforcement";
+    private const string PhaseField = "EvaluationPhase";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    [Parameter] public string Enforcement { get; set; } = nameof(PolicyEnforcement.Enforce);
+
+    [Parameter] public string EvaluationPhase { get; set; } = nameof(PolicyEvaluationPhase.PreDeploy);
+
+    private string _enforcement = string.Empty;
+    private string _phase = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _enforcement = Enforcement;
+        _phase = EvaluationPhase;
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetPolicyDraftEnforcement.ExecuteAsync(new SetPolicyDraftEnforcementInput
+        {
+            Id = Id, VersionId = VersionId, Enforcement = _enforcement, EvaluationPhase = _phase,
+            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+        }));
+}

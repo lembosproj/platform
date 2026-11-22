@@ -1,0 +1,379 @@
+@page "/platform/artifacts/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetArtifact_Artifact>
+
+@*
+    One build: what it is, where it came from, where it runs, and whether it may go anywhere else.
+
+    The question somebody opens this with is usually the last one — a CVE landed and they need to know whether
+    this build can still be deployed and where it is running now. So the band answers deployable, and the Overview says
+    where it runs now and which releases carry it, each opening on its component's Activity, where a release is read.
+
+    Its facts are two plain lists, the build and its source, a value a row. A digest, an address and a commit are
+    shortened, whole on hover, and copied whole: in tiles they wrapped across four to six lines each.
+
+    Quarantine and "unavailable" are kept apart on purpose. A quarantined build was blocked by a person and can
+    be released by one; an unavailable build is gone from the registry and no decision brings it back.
+*@
+
+<PageTitle>@(EntityName ?? "Artifact") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such artifact"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="The link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">Back to artifacts</MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } artifact)
+        {
+            <PageHeader Title="@Title(artifact)" Description="@(artifact.Component is { } c ? $"A build of {c.QualifiedName}." : null)"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@artifact.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(artifact)" />
+                </Actions>
+            </PageHeader>
+
+            @if (artifact.Status != ArtifactStatus.Available)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                    <b>@artifact.Status.</b> @ArtifactStatuses.Explain(artifact.Status)
+                    @if (artifact.QuarantineReason is { Length: > 0 } reason)
+                    {
+                        <span> Reason given: “@reason”</span>
+                    }
+                </MudAlert>
+            }
+
+            <StatusBand>
+                <StatFigure Label="Deployable" Value="@(artifact.IsDeployable ? "Yes" : "No")"
+                            Detail="@(artifact.IsDeployable ? null : StatusPresentation.Label(artifact.Status).ToLowerInvariant())"
+                            Hint="Whether a deploy may use this build now."
+                            Tone="@(artifact.IsDeployable ? Color.Default : Color.Warning)" />
+
+                <StatFigure Label="Signed" Value="@(artifact.IsSigned ? "Yes" : "No")"
+                            Hint="Whether a signature has been recorded for this digest."
+                            Tone="@(artifact.IsSigned ? Color.Default : Color.Warning)" />
+
+                <StatFigure Label="SBOM" Value="@(artifact.HasSbom ? "Yes" : "No")"
+                            Hint="Whether a software bill of materials has been recorded for it."
+                            Tone="@(artifact.HasSbom ? Color.Default : Color.Warning)" />
+
+                <StatFigure Label="Running in" Value="@RunningIn.Count.ToString()"
+                            Detail="@(RunningIn.Count == 0 ? null : RunningIn.Count == 1 ? "slot" : "slots")"
+                            Hint="Slots whose deployment that stands runs this build." />
+
+                <StatFigure Label="Published" Value="@RelativeTime.Ago(artifact.PublishedAt)"
+                            Hint="When the pipeline recorded this build." />
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        <MudItem xs="12" lg="6">
+                            <DetailCard Title="Build" Icon="@Type.Icon" IconColor="@Type.Color">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Component" Type="@EntityTypes.Components"
+                                                 Id="@artifact.Component?.Id" Name="@artifact.Component?.QualifiedName" />
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@artifact.Owner?.Id" Name="@artifact.Owner?.Name" />
+                                </RelatedStrip>
+
+                                <PropertyList>
+                                    <Property Name="Repository" Value="@artifact.Repository" />
+                                    <Property Name="Tag">
+                                        @if (artifact.Tag is { } tag)
+                                        {
+                                            @tag
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Untagged</MudText>
+                                        }
+                                    </Property>
+                                    <Property Name="Digest">
+                                        <CopyableValue Value="@artifact.Digest" Shown="@ArtifactNames.ShortDigest(artifact.Digest)"
+                                                       Label="the digest" />
+                                    </Property>
+                                    <Property Name="Coordinate">
+                                        <CopyableValue Value="@artifact.Coordinate"
+                                                       Shown="@($"{artifact.Repository}@{ArtifactNames.ShortDigest(artifact.Digest)}")"
+                                                       Label="the coordinate" />
+                                    </Property>
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                        <MudItem xs="12" lg="6">
+                            <DetailCard Title="Source" Icon="@LembosIcons.ArtifactProvenance" IconColor="Color.Tertiary">
+                                <PropertyList>
+                                    <Property Name="Repository">
+                                        @if (WebAddress(artifact.Provenance.SourceRepository) is { } repository)
+                                        {
+                                            <MudLink Href="@repository" Target="_blank" Typo="Typo.body2">@repository</MudLink>
+                                        }
+                                        else
+                                        {
+                                            @artifact.Provenance.SourceRepository
+                                        }
+                                    </Property>
+                                    <Property Name="Commit">
+                                        <CopyableValue Value="@artifact.Provenance.SourceCommit"
+                                                       Shown="@ShortCommit(artifact.Provenance.SourceCommit)"
+                                                       Href="@artifact.Provenance.SourceCommitUrl" Label="the commit" />
+                                    </Property>
+                                    <Property Name="Ref" Value="@artifact.Provenance.SourceRef" HideWhenEmpty="true" />
+                                    @if (artifact.Provenance.BuildRef is { Length: > 0 } build)
+                                    {
+                                        <Property Name="Build">
+                                            @if (WebAddress(build) is { } run)
+                                            {
+                                                <MudLink Href="@run" Target="_blank" Typo="Typo.body2">@run</MudLink>
+                                            }
+                                            else
+                                            {
+                                                @build
+                                            }
+                                        </Property>
+                                    }
+                                    <Property Name="Signature" Value="@(artifact.Provenance.SignatureRef ?? "None recorded")" />
+                                    <Property Name="SBOM" Value="@(artifact.Provenance.SbomRef ?? "None recorded")" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <DetailCard Title="Running in" Icon="@EntityTypes.WorkloadInstances.Icon" IconColor="Color.Success">
+                                @if (RunningIn.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        No slot runs this build now. A release that carries it deploys it.
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <div class="list-body">
+                                        <MudTable Items="@RunningIn" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                                            <HeaderContent>
+                                                <MudTh>Where</MudTh>
+                                                <MudTh>Since</MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate Context="placement">
+                                                <MudTd DataLabel="Where">
+                                                    <a class="row-link" href="@EntityTypes.WorkloadInstances.HrefFor(placement.Id)">
+                                                        @(placement.Environment?.QualifiedName ?? "An environment")/@placement.SlotName
+                                                    </a>
+                                                </MudTd>
+                                                <MudTd DataLabel="Since">
+                                                    @if (placement.Deployment?.DeployedAt is { } since)
+                                                    {
+                                                        <span title="@since.ToLocalTime().ToString("f")">@RelativeTime.Ago(since)</span>
+                                                    }
+                                                </MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                    </div>
+                                }
+                            </DetailCard>
+                        </MudItem>
+                        <MudItem xs="12">
+                            @* A build's releases are its component's work (ADR012): listed here, read on the component's Activity. *@
+                            <DetailCard Title="@Counts.Labelled("Releases", _releaseTotal)" Icon="@LembosIcons.Release" IconColor="Color.Success">
+                                @if (_releases.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                        No release carries this build yet. A release ships a build along the path its component's spec version declares.
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <div class="list-body">
+                                        <MudTable Items="@_releases" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                                            <HeaderContent>
+                                                <MudTh>Release</MudTh>
+                                                <MudTh>Started</MudTh>
+                                                <MudTh>Status</MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate Context="release">
+                                                @{
+                                                    var standing = WorkflowPresentation.Standing(
+                                                        release.Type, release.Status, release.WaitingOn?.Type, abandoned: release.Abandoned is not null);
+                                                }
+                                                <MudTd DataLabel="Release">
+                                                    <a class="row-link" href="@WorkflowLinks.Workflow(EntityTypes.Components.HrefFor(artifact.ComponentId), release.Id)">
+                                                        @release.Title
+                                                    </a>
+                                                </MudTd>
+                                                <MudTd DataLabel="Started">
+                                                    <span title="@release.CreatedAt.ToLocalTime().ToString("f")">@RelativeTime.Ago(release.CreatedAt)</span>
+                                                </MudTd>
+                                                <MudTd DataLabel="Status">
+                                                    <span class="d-inline-flex align-center gap-1">
+                                                        <MudIcon Icon="@standing.Icon" Size="Size.Small" Color="@ToneColor(standing.Tone)" />
+                                                        @standing.Text
+                                                    </span>
+                                                </MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                    </div>
+                                    @if (_releaseTotal > _releases.Count)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                                            The newest @_releases.Count of @_releaseTotal. Every one is on the component's Activity.
+                                        </MudText>
+                                    }
+                                }
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@artifact.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    private const string QuarantineDialog = "quarantine";
+    private const string ReleaseDialog = "release";
+    private const string UnavailableDialog = "unavailable";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private int _releaseTotal;
+    private IReadOnlyList<IGetArtifactUsage_Releases_Items> _releases = [];
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Audit];
+
+    /// <summary>A release's status in the colour that its tone names, as an Activity row draws it.</summary>
+    private static Color ToneColor(string tone) => tone switch
+    {
+        "success" => Color.Success,
+        "error" => Color.Error,
+        "warning" => Color.Warning,
+        "info" => Color.Info,
+        _ => Color.Default
+    };
+
+    protected override EntityType Type => EntityTypes.Artifacts;
+
+    protected override string? EntityName => Entity is { } artifact ? Title(artifact) : null;
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [QuarantineDialog] = new(PermissionNames.InfrastructureArtifactsQuarantine, () => WithEntity(Quarantine)),
+            [ReleaseDialog] = new(PermissionNames.InfrastructureArtifactsQuarantine, () => WithEntity(Release)),
+            [UnavailableDialog] = new(PermissionNames.InfrastructureArtifactsQuarantine, () => WithEntity(MarkUnavailable))
+        };
+
+    private static string Title(IGetArtifact_Artifact artifact) =>
+        artifact.Tag is { } tag ? $"{artifact.Repository}:{tag}" : $"{artifact.Repository}@{ArtifactNames.ShortDigest(artifact.Digest)}";
+
+    /// <summary>
+    /// The slots that run this build now, as the server reads them: the slots where the current deployment runs it.
+    /// This is not every slot the build ever reached, which would still list a slot that was rolled forward past it a
+    /// week ago.
+    /// </summary>
+    private IReadOnlyList<IGetArtifactUsage_RunningIn> RunningIn { get; set; } = [];
+
+    /// <summary>
+    /// A value as a link when it is a web address, as a pipeline's run or a source repository often is.
+    /// </summary>
+    private static string? WebAddress(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var address)
+        && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp)
+            ? value
+            : null;
+
+    /// <summary>A commit by its first seven characters, as git itself shortens one.</summary>
+    private static string ShortCommit(string commit) => commit.Length > 7 ? commit[..7] : commit;
+
+    protected override async Task<(string?, IGetArtifact_Artifact?)> FetchAsync(CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetArtifact.ExecuteAsync(Id, cancellation);
+
+        if (result.IsErrorResult())
+            return (result.Errors[0].Message, null);
+
+        if (result.Data?.Artifact is { } artifact)
+        {
+            // Read leniently: work has its own read permission.
+            var usage = await Orchestrator.GetArtifactUsage.ExecuteAsync(artifact.Id, cancellation);
+
+            _releaseTotal = usage.Data?.Releases?.TotalCount ?? 0;
+            _releases = [.. usage.Data?.Releases?.Items ?? []];
+            RunningIn = [.. usage.Data?.RunningIn ?? []];
+        }
+
+        return (null, result.Data?.Artifact);
+    }
+
+    // ── Acts ──
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetArtifact_Artifact artifact)
+    {
+        var actions = new List<EntityAction>();
+
+        if (artifact.Status == ArtifactStatus.Available)
+        {
+            actions.Add(new EntityAction("Quarantine", LembosIcons.Ui.Hold,
+                PermissionNames.InfrastructureArtifactsQuarantine, Opens(QuarantineDialog), Destructive: true));
+        }
+        else if (artifact.Status == ArtifactStatus.Quarantined)
+        {
+            actions.Add(new EntityAction("Release from quarantine", LembosIcons.Ui.Run,
+                PermissionNames.InfrastructureArtifactsQuarantine, Opens(ReleaseDialog)));
+        }
+
+        if (artifact.Status != ArtifactStatus.Unavailable)
+        {
+            actions.Add(new EntityAction("Mark unavailable", LembosIcons.Ui.Archive,
+                PermissionNames.InfrastructureArtifactsQuarantine, Opens(UnavailableDialog), Destructive: true));
+        }
+
+        return actions;
+    }
+
+    private Task Quarantine(IGetArtifact_Artifact artifact) =>
+        ReasonAsync(
+            title: $"Quarantine {Title(artifact)}?",
+            message: "No deploy may use this build until it is released.",
+            consequence: RunningIn.Count > 0
+                ? $"It is what {RunningIn.Count} slot{(RunningIn.Count == 1 ? " is" : "s are")} running now. Quarantine stops new deploys; it does not remove what is running."
+                : "Quarantine stops new deploys; it does not remove anything already running.",
+            confirmLabel: "Quarantine",
+            success: "Artifact quarantined.",
+            command: async reason => MutationOutcome.From(await Orchestrator.QuarantineArtifact
+                .ExecuteAsync(new QuarantineArtifactInput { Id = artifact.Id, Reason = reason })));
+
+    private Task Release(IGetArtifact_Artifact artifact) =>
+        ConfirmAsync(
+            title: $"Release {Title(artifact)} from quarantine?",
+            message: "Deploys may use this build again.",
+            consequence: artifact.QuarantineReason is { Length: > 0 } reason
+                ? $"It was quarantined because: “{reason}”. Release it only once that no longer holds."
+                : null,
+            confirmLabel: "Release",
+            success: "Artifact released.",
+            command: async () => MutationOutcome.From(await Orchestrator.ReleaseArtifactFromQuarantine
+                .ExecuteAsync(new ReleaseArtifactFromQuarantineInput { Id = artifact.Id })));
+
+    private Task MarkUnavailable(IGetArtifact_Artifact artifact) =>
+        ReasonAsync(
+            title: $"Mark {Title(artifact)} unavailable?",
+            message: "Records that the registry no longer holds this build.",
+            consequence: "Nothing can deploy it again. Unlike quarantine, this is a fact about the registry rather than a decision, and it is not reversed here.",
+            confirmLabel: "Mark unavailable",
+            success: "Artifact marked unavailable.",
+            command: async reason => MutationOutcome.From(await Orchestrator.MarkArtifactUnavailable
+                .ExecuteAsync(new MarkArtifactUnavailableInput { Id = artifact.Id, Reason = reason })));
+
+}

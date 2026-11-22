@@ -1,0 +1,15 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Setup\Lembos.Setup\Lembos.Setup.csproj" />
+    <!-- What the services read key pairs with, so a generated pair is asserted against the real reader. -->
+    <ProjectReference Include="..\..\..\src\ServiceDefaults\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

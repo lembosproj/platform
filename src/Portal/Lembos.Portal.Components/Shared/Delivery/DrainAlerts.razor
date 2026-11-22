@@ -1,0 +1,34 @@
+@*
+    What the reader has to do, before what there is: a placement in a draining slot is theirs to move, and nothing is
+    moved or removed for them — not at the deadline either. Said once above a subject's rows, and on each row it
+    concerns.
+
+    A placement past its drain's deadline is said apart, in the error colour, because its owner is now late. Whether it is
+    late is the server's reading (isOverdue), never worked out here from the date.
+*@
+
+@if (Overdue.Count > 0)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@LembosIcons.Ui.Drain">
+        @foreach (var placement in Overdue)
+        {
+            <MudText Typo="Typo.body2" @key="placement.Id">@OverdueLine(placement)</MudText>
+        }
+        <MudText Typo="Typo.body2">
+            Publish a spec version that no longer names the slot, then tear the placement down. Nothing is removed for you.
+        </MudText>
+    </MudAlert>
+}
+
+@if (Waiting.Count > 0)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3" Icon="@LembosIcons.Ui.Drain">
+        <MudText Typo="Typo.body2">
+            <strong>Action needed.</strong>
+            @(Waiting.Count == 1 ? "One placement stands" : $"{Waiting.Count} placements stand") in a slot that is
+            draining: @string.Join(", ", Waiting.Select(placement => placement.Place)). Nothing new is released there.
+            Publish a spec version that no longer names the slot, then tear the placement down. Nothing is removed for
+            you, and the deadline removes nothing.
+        </MudText>
+    </MudAlert>
+}

@@ -1,0 +1,33 @@
+@*
+    A logo vendored from Devicons (wwwroot/icons/devicons) — a browser, a system. A sign-in provider's is a BrandIcon.
+
+    A mark that is black in the original, such as Apple's, is drawn through its outline in the text
+    colour instead, or it would vanish in the dark theme. Masked rather than recoloured, so the file stays as
+    vendored, which its licence note says it is.
+*@
+
+@if (InTextColour)
+{
+    <span class="devicon-mark @Class" style="@MaskStyle" aria-hidden="true"></span>
+}
+else
+{
+    <img class="devicon-logo @Class" src="@Src" alt="" width="@Size" height="@Size"/>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Src { get; set; } = string.Empty;
+
+    /// <summary>Draws the mark in the surrounding text colour rather than its own.</summary>
+    [Parameter] public bool InTextColour { get; set; }
+
+    [Parameter] public int Size { get; set; } = 16;
+
+    /// <summary>
+    /// Global classes only, such as MudBlazor's spacing: a caller's scoped styles do not reach in here.
+    /// </summary>
+    [Parameter] public string? Class { get; set; }
+
+    private string MaskStyle =>
+        $"width:{Size}px;height:{Size}px;-webkit-mask-image:url('{Src}');mask-image:url('{Src}')";
+}

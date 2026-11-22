@@ -1,0 +1,43 @@
+@*
+    The key of the target a Terraform level keeps its state under (ADR011): aws, kubernetes.ops. Each environment the
+    level runs in answers it with a target of its own, so the blueprint names a key rather than an account.
+
+    Offered from what the level's module was read to reach, among the keys a backend's targets answer, and free text
+    beside them: a level may keep its state in a target its module does not otherwise reach.
+*@
+
+<MudAutocomplete T="string" Value="@Value" ValueChanged="@ValueChanged" Label="Keeps state under" Variant="Variant.Text"
+                 Margin="Margin.Dense" Dense="true" SearchFunc="@Search" CoerceValue="true" ResetValueOnEmptyText="false"
+                 Class="contract-code-field" Placeholder="@Placeholder" Error="@Error" ErrorText="@ErrorText"
+                 HelperText="@HelperText" />
+
+@code {
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>What a reading found that the level's module reaches. The keys are offered from it.</summary>
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+
+    /// <summary>The types of target that the backend keeps state in. Only their keys are offered.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ExecutionTargetType> TargetTypes { get; set; } = [];
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public string? HelperText { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    private Task<IEnumerable<string>> Search(string? text, CancellationToken ct) =>
+        Task.FromResult<IEnumerable<string>>(
+        [
+            .. ((Reached as IProvidersReadFields)?.Requirements ?? [])
+                .OfType<ITargetedProviderRequirementFields>()
+                .Where(requirement => TargetTypes.Contains(requirement.TargetType))
+                .Select(requirement => requirement.Key)
+                .Distinct(StringComparer.Ordinal)
+                .Where(key => string.IsNullOrWhiteSpace(text) || key.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase))
+        ]);
+}

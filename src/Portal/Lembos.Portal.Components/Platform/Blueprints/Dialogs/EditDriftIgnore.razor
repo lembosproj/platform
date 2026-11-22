@@ -1,0 +1,52 @@
+@inherits BlueprintRowSheet
+
+@*
+    One rule of what a draft's drift check does not count (ADR005), in its tool's words: a chart's kind of object, or one
+    object of it by name, and the fields of it something other than the release is meant to change; a module's resource
+    type, or one resource of it by address, and the attributes something other than the module is meant to change. A
+    change to what a rule leaves out is still shown in a check's report, named with its rule. Opened from its row; the
+    card's action opens a blank one. Saving sends the draft's whole list with this rule in it, which the server takes in
+    place of the old.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (Refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+        }
+
+        <MudStack Spacing="3">
+            @if (IsChart)
+            {
+                <MudTextField T="string" @bind-Value="_of" Label="Kind" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              HelperText="As Kubernetes writes it: Deployment, ConfigMap." Immediate="true" />
+                <MudTextField T="string" @bind-Value="_name" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              HelperText="One object of that kind. Empty for every object of it." Immediate="true" />
+                <MudTextField T="string" @bind-Value="_paths" Label="Fields" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Lines="4" Sizing="InputSizing.Auto" Immediate="true"
+                              HelperText="One a line, as a drift check names it: /spec/replicas. Write a '/' inside a key as '~1'." />
+            }
+            else
+            {
+                <MudTextField T="string" @bind-Value="_of" Label="Resource type" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              HelperText="As the module writes it: aws_autoscaling_group." Immediate="true" />
+                <MudTextField T="string" @bind-Value="_name" Label="Address" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              HelperText="One resource of that type, as the drift report names it: aws_autoscaling_group.web. Without an index, it covers each instance. Empty for every resource of that type."
+                              Immediate="true" />
+                <MudTextField T="string" @bind-Value="_paths" Label="Attributes" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Lines="4" Sizing="InputSizing.Auto" Immediate="true"
+                              HelperText="@("One a line, as ignore_changes names it: desired_capacity, tags_all[\"team\"].")" />
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        @if (Opened is not null)
+        {
+            <MudButton Color="Color.Error" Disabled="@Busy" OnClick="@Remove">Remove</MudButton>
+        }
+        <MudSpacer />
+        <MudButton OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Busy || !CanSave)" OnClick="@Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>

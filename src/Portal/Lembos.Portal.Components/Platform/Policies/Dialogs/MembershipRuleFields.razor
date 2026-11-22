@@ -1,0 +1,41 @@
+@inherits PolicyRuleFieldsBase<MembershipRuleDraft>
+
+@* Several values: chosen from a closed set, or added one at a time for an open one; and whether the fact must be one of
+   them or none of them. *@
+
+<BuilderFields>
+    <BuilderField Label="Values" Wide="true">
+        @if (Allowed is { } allowed)
+        {
+            <MudSelect T="string" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" MultiSelection="true"
+                       SelectedValues="@Selected" SelectedValuesChanged="@SelectedChanged" HelperText="@SetHelp"
+                       aria-label="Values">
+                @foreach (var value in allowed)
+                {
+                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        else
+        {
+            <ValueChips Values="@Joined" ValuesChanged="@JoinedChanged" HelperText="@SetHelp" Label="A value to add" />
+        }
+    </BuilderField>
+    <BuilderField Label="Excluded" Wide="true">
+        <MudSwitch T="bool" @bind-Value="Draft.Excluded" Color="Color.Primary"
+                   Label="@(Draft.Excluded ? "The fact must be none of the values." : "The fact must be one of the values.")" />
+    </BuilderField>
+</BuilderFields>
+
+@code {
+    private IReadOnlyCollection<string?> Selected => [.. Draft.Values];
+
+    private EventCallback<IReadOnlyCollection<string?>?> SelectedChanged =>
+        EventCallback.Factory.Create<IReadOnlyCollection<string?>?>(this, values => Draft.Values = [.. (values ?? []).OfType<string>()]);
+
+    private string Joined => string.Join(", ", Draft.Values);
+
+    private EventCallback<string> JoinedChanged =>
+        EventCallback.Factory.Create<string>(this, joined =>
+            Draft.Values = [.. joined.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)]);
+}

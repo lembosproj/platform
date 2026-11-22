@@ -1,0 +1,25 @@
+@inherits SourceFieldsBase<OciSourceDraft>
+
+@* An artifact in an OCI registry — a chart, or a module bundle — at a tag. *@
+
+<MudTextField T="string" @bind-Value="Draft.Registry" @bind-Value:after="OnChanged" Label="Registry"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="true" Immediate="true" Disabled="@Disabled"
+              Placeholder="ghcr.io" Error="@Refused("Registry")" ErrorText="@Refusal("Registry")"
+              HelperText="The registry host, and a path in it where it has one — oci://ghcr.io/acme/charts." />
+<MudTextField T="string" @bind-Value="Draft.Package" @bind-Value:after="OnChanged" Label="Image"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="true" Immediate="true" Disabled="@Disabled"
+              Placeholder="acme/postgres-cluster" Error="@Refused("Package")" ErrorText="@Refusal("Package")"
+              HelperText="The image or chart name inside the registry." />
+<MudTextField T="string" @bind-Value="Draft.Tag" @bind-Value:after="OnChanged" Label="Tag"
+              Variant="Variant.Text" Margin="Margin.Dense" Required="true" Immediate="true" Disabled="@Disabled"
+              Placeholder="1.4.0" Error="@Refused("Tag")" ErrorText="@Refusal("Tag")"
+              HelperText="The tag to fetch. A digest goes in its own field." />
+@* A registry artifact may bundle several modules, as a repository does. *@
+<MudTextField T="string" @bind-Value="Draft.Path" @bind-Value:after="OnChanged" Label="Path"
+              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" Disabled="@Disabled"
+              Placeholder="eks-cluster" Error="@Refused("Path")" ErrorText="@Refusal("Path")"
+              HelperText="The directory inside the artifact, where it holds several modules. Optional." />
+<MudTextField T="string" @bind-Value="Draft.Digest" @bind-Value:after="OnChanged" Label="Digest"
+              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" Disabled="@Disabled"
+              Placeholder="sha256:…" Error="@Refused("Digest")" ErrorText="@Refusal("Digest")"
+              HelperText="@DigestHelp" />

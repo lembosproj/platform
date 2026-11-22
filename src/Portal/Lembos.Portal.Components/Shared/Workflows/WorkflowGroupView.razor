@@ -1,0 +1,156 @@
+@inherits LembosComponentBase
+
+@*
+    One step group of a workflow, and what it did in the attempt shown (ADR012): its steps down the side in the order
+    they run, each with its time, and beside them the step picked, with its report and, for a step a tool ran, its log.
+
+    Every step stands from creation, so a step that did not run is still listed, quieter, and says why when picked. The
+    step picked is in the address, so a link can name the step that failed. Where a policy step waits for approvals, it
+    opens first, names the plan it agrees to, a link away, and offers Approve or Reject on each policy's row, since each
+    policy is agreed to on its own, sent together with one Submit; Cancel sits on the step at work. A drain's wait lists
+    what still stands in its slot.
+*@
+
+<div class="wf-group-frame">
+<section class="wf-group" aria-label="@FullTitle">
+    <div class="wf-group-steps">
+        <header class="wf-group-head">
+            <MudText Typo="Typo.subtitle2" Class="wf-group-title">@Title</MudText>
+            <StatusChip Value="@(Execution?.Status ?? StepStatus.Pending)" Label="@(Execution is null ? "Not reached" : null)" />
+        </header>
+
+        @if (Facts is { Length: > 0 } facts)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary wf-group-facts">@facts</MudText>
+        }
+
+        @if (Execution is null)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Not reached in this attempt@(WaitsFor is { Length: > 0 } before ? $": it follows {before}" : null).
+            </MudText>
+        }
+
+        @if (Picked is { } picked)
+        {
+            var pickedRan = RanOf(picked.Key);
+
+            <WorkflowPicker Expanded="@_stepsOpen" OnToggle="@ToggleSteps" Controls="@_stepsId" Label="@($"Step: {picked.Label}. Choose another")">
+                @RunTranscript.Mark(pickedRan?.Status ?? StepStatus.Pending, starting: false)
+                <span class="wf-picked-step">@picked.Label</span>
+                <span class="wf-step-summary">@SummaryOf(pickedRan)</span>
+            </WorkflowPicker>
+        }
+
+        <nav id="@_stepsId" class="@($"wf-steps{(_stepsOpen ? " wf-steps-open" : null)}")" aria-label="Steps">
+            @foreach (var step in Group.Steps.Cast<IWorkflowGroupStepFields>())
+            {
+                var ran = RanOf(step.Key);
+                var status = ran?.Status ?? StepStatus.Pending;
+                var selected = step.Key == OpenStep;
+
+                <a class="@($"wf-step{(selected ? " wf-step-selected" : null)}{(Quiet(status) ? " wf-step-quiet" : null)}")"
+                   href="@StepHref(step.Key)" aria-current="@(selected ? "true" : null)" @key="step.Key">
+                    @RunTranscript.Mark(status, starting: false)
+                    <span class="wf-step-label">@step.Label</span>
+                    <span class="@($"wf-step-summary{(status == StepStatus.Waiting ? " wf-step-summary-waiting" : null)}")">@SummaryOf(ran)</span>
+                </a>
+            }
+        </nav>
+
+        @if (Execution is { IsStopping: true })
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Stopping. The tool finishes what it has in flight, so what it leaves is usable, then stops.
+            </MudText>
+        }
+        else if (Execution?.CancellationReason is { Length: > 0 } asked)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                @(Execution.Status == StepStatus.Cancelled ? $"Cancelled: {asked}" : $"A cancel was asked for ({asked}), but the group had ended.")
+            </MudText>
+        }
+    </div>
+
+    <div class="wf-group-step">
+        @if (OpenStep is { } key && Group.Steps.Cast<IWorkflowGroupStepFields>().FirstOrDefault(step => step.Key == key) is { } open)
+        {
+            var ran = RanOf(open.Key);
+            var reportName = ran is null ? null : ChoiceOf(ran);
+            var (notice, tone) = NoticeOf(ran);
+
+            <WorkflowStepFrame Label="@open.Label" Status="@(ran?.Status ?? StepStatus.Pending)" StatusLabel="@StatusLabelOf(ran)"
+                               Found="@Phrase(ran)" Time="@TimeOf(ran)" Notice="@notice" NoticeTone="@tone"
+                               NoticeLink="@NoticeLinkOf(ran)">
+                <Tools>
+                    @if (reportName is not null)
+                    {
+                        <span class="wf-view">
+                            <ViewChoice Options="@([reportName, LogView])" Chosen="@(_showLog ? LogView : reportName)"
+                                        ChosenChanged="@ChooseView" />
+                        </span>
+                    }
+                    @* Cancel sits on the step at work: it stops what that step is doing. *@
+                    @if (IsLatestAttempt && Execution is { CanBeCancelled: true } cancellable
+                         && open.Key == WorkflowPresentation.OpeningStep(Execution))
+                    {
+                        <PermissionView Permission="@PermissionNames.AutomationWorkflowsCancel">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Disabled="@_acting"
+                                       OnClick="@(() => OpenDialogByKey(CancelDialog, cancellable.Id.ToString()))">
+                                Cancel
+                            </MudButton>
+                        </PermissionView>
+                    }
+                </Tools>
+                <NoteContent>
+                    @if (ran is not null && notice is null && IsOneLine(ran) && Execution is { } noted)
+                    {
+                        <RunTranscript RunId="@noted.Id" Phases="@([PhaseOf(open, ran)])" Focus="@ran.Id" AsNote="true" />
+                    }
+                </NoteContent>
+                <ChildContent>
+                    @if (ran is not null)
+                    {
+                        @if (reportName is null || !_showLog)
+                        {
+                            <WorkflowStepReport Step="@ran" Outputs="@Outputs" Fills="@(reportName is not null)"
+                                                CanAct="@IsLatestAttempt" Acting="@_acting"
+                                                Decide="@(decided => DecideAsync(open.Key, decided))"
+                                                RejectConsequence="@RejectConsequence" />
+                        }
+
+                        @if (ran is { Type: WorkflowStepType.AwaitEmpty, Status: StepStatus.Waiting or StepStatus.Running }
+                             && Group is IDrainStepGroupFields drain && EnvironmentId is { } environmentId)
+                        {
+                            <DrainOccupants EnvironmentId="@environmentId" SlotName="@drain.SlotName" />
+                        }
+
+                        @if (AsksApprovals(ran) && AgreesTo(open.Key) is { } plan)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                It agrees to the @plan.Label.ToLowerInvariant()@(Phrase(plan.Ran) is { Length: > 0 } planned ? $", {planned}" : null).
+                                <MudLink Href="@StepHref(plan.Key)" Typo="Typo.body2">Open the @plan.Label.ToLowerInvariant()</MudLink>
+                            </MudText>
+                        }
+
+                        @if (HasLog(ran) && !IsOneLine(ran) && Execution is { } execution && (reportName is null || _showLog))
+                        {
+                            <RunTranscript RunId="@execution.Id"
+                                           IsRunning="@(execution.Status == StepStatus.Running)"
+                                           Phases="@([PhaseOf(open, ran)])"
+                                           Focus="@ran.Id"
+                                           Brand="@ToolBrand"
+                                           Fills="@(reportName is not null || FillsWithLog(ran))"
+                                           Bare="true" />
+                        }
+                    }
+                </ChildContent>
+            </WorkflowStepFrame>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">Pick a step to see what it did.</MudText>
+        }
+    </div>
+</section>
+</div>

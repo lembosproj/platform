@@ -1,0 +1,39 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Changing a domain's type changes what may sit under it, which is why this is a command of its own rather
+   than a field in a form: a domain with children cannot become a capability, and the refusal explains that
+   far better than a disabled option would. *@
+
+<EntityFormDialog ConfirmLabel="Change type" SuccessMessage="Type changed." OnSubmit="@Submit"
+                  Description="Only a business area may parent other domains. A capability is a leaf: it owns software systems and never child domains.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(TypeField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))">
+            <MudSelectItem T="string" Value="@("BusinessArea")">Business area</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Capability")">Capability</MudSelectItem>
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TypeField = "Type";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentType { get; set; }
+
+    private string _type = "BusinessArea";
+
+    protected override void OnInitialized() => _type = CurrentType ?? "BusinessArea";
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeBusinessDomainType.ExecuteAsync(
+            new ChangeBusinessDomainTypeInput { Id = Id, Type = _type });
+
+        return MutationOutcome.From(result);
+    }
+}

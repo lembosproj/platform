@@ -1,0 +1,17 @@
+@*
+    Fields of a builder sheet laid side by side on fixed columns — halves by default, thirds for three bounds — so their
+    edges line up with the whole-width fields above and below them, and a range's least sits beside its most.
+*@
+
+<div class="builder-fields @Class" style="@($"grid-template-columns:repeat({Columns}, minmax(0, 1fr))")">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>How many fields are on one line.</summary>
+    [Parameter] public int Columns { get; set; } = 2;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

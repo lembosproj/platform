@@ -1,0 +1,65 @@
+@*
+    A property of a builder sheet, in a card: a head that says enough to scan — its name, a line on what limits it, its
+    type and whether it is required, and its acts — then, opened, its own labelled fields. Closed by default, one open
+    at a time among its siblings (the sheet decides), so a long object stays short. Nested ones step in under the one
+    they belong to.
+*@
+
+<div class="builder-card @(IsOpen ? "builder-card-open" : null)" style="@Indent">
+    <div class="builder-card-head">
+        @if (Collapsible)
+        {
+            <MudIconButton Icon="@(IsOpen ? LembosIcons.Ui.Expanded : LembosIcons.Ui.Collapsed)" Size="Size.Small" Class="pa-0"
+                           aria-label="@($"{(IsOpen ? "Close" : "Open")} {Title}")" aria-expanded="@(IsOpen ? "true" : "false")"
+                           OnClick="@OnToggle" />
+        }
+        <div class="builder-card-name">@Head</div>
+        @if (Summary is { Length: > 0 } summary)
+        {
+            <MudText Typo="Typo.caption" Class="builder-card-summary" title="@summary">@summary</MudText>
+        }
+        <div class="builder-card-badges">
+            @Badges
+            @Actions
+        </div>
+    </div>
+    @if (IsOpen)
+    {
+        <div class="builder-card-body">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Its name: a field where it may be renamed, or the tool's words where it may not.</summary>
+    [Parameter] public RenderFragment? Head { get; set; }
+
+    /// <summary>What it is called, for the open and close button's label.</summary>
+    [Parameter] public string Title { get; set; } = "it";
+
+    /// <summary>A line about what limits it, shown while it is closed. Null shows nothing.</summary>
+    [Parameter] public string? Summary { get; set; }
+
+    /// <summary>Its type and whether it is required, at the end of the head.</summary>
+    [Parameter] public RenderFragment? Badges { get; set; }
+
+    /// <summary>What may be done to it, such as removing it, shown after its badges.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>How deep it sits: 0 for one of the sheet's own, 1 under one of those, and so on.</summary>
+    [Parameter] public int Depth { get; set; }
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    /// <summary>Whether it opens and closes; one that does not is always open.</summary>
+    [Parameter] public bool Collapsible { get; set; } = true;
+
+    private bool IsOpen => Open || !Collapsible;
+
+    private string Indent => $"margin-left:{(Depth * 1.25).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}rem";
+}

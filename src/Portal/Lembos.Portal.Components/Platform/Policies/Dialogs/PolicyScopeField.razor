@@ -1,0 +1,20 @@
+@*
+    Which entity types a policy governs. Empty governs every type — said under the field, because an empty
+    multi-select otherwise reads as "none".
+*@
+
+<MudSelect T="string" Label="Governs" MultiSelection="true" SelectedValues="@Value"
+           SelectedValuesChanged="@(values => ValueChanged.InvokeAsync([.. values!]))"
+           Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+           HelperText="@(Value.Count == 0 ? "Nothing chosen: every entity type." : "Only these types.")">
+    @foreach (var type in PolicyVocabulary.GovernedTypes)
+    {
+        <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter] public IReadOnlyList<string> Value { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+}

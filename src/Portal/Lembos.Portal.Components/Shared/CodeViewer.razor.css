@@ -1,0 +1,49 @@
+.code-body {
+    margin: 0;
+    padding: 1rem;
+    overflow: auto;
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: .8125rem;
+    line-height: 1.6;
+    /* Wrapping rather than a horizontal scroll: these are schemas and rule documents read top to bottom, and
+       a line that runs off the right edge is a line nobody reads the end of. */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+}
+
+/* The editor host. Deliberately unsized: the editor is capped from the inside, and a height here would
+   only describe a box the editor's own wrapper is free to grow past. */
+.code-editor {
+    width: 100%;
+}
+
+/* Hidden rather than removed, so neither rendering re-mounts when the other takes over — and so the plain
+   text is still in the DOM for a find-in-page, which the editor's virtualised viewport cannot answer. */
+.code-hidden {
+    display: none;
+}
+
+/*
+    The filling variant: the document is as tall as the frame, and scrolls inside it.
+
+    Done in CSS rather than by handing the editor a height at start-up, because this has to answer to a
+    window that is resized after the fact — and, more importantly, because the page's filling layout is
+    itself conditional. Where the page falls back to scrolling, none of these have a fixed height to take,
+    the percentage below resolves to auto, and the document is as tall as it is.
+*/
+.code-filled {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* Reaching into CodeMirror's own wrapper, which is built by script and so carries no scope of ours. It is
+   the element that has to take the height: the host would otherwise be the right size around a wrapper
+   that is not. */
+.code-filled ::deep .cm-editor {
+    height: 100%;
+}
+
+.code-filled ::deep .cm-scroller {
+    overflow: auto;
+}

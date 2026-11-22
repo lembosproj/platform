@@ -1,0 +1,66 @@
+/* One word of a card's head, tinted by its kind's family: wide enough for the longest kind, not for the field around it. */
+.type-kind,
+.type-kind-word {
+    --kind: var(--mud-palette-text-secondary);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--kind) 14%, transparent);
+    color: var(--kind);
+}
+
+.type-kind {
+    display: flex;
+    align-items: center;
+    width: 8.5rem;
+    height: 1.75rem;
+    padding: 0 .5rem 0 .75rem;
+}
+
+.type-kind ::deep .mud-select {
+    width: 100%;
+}
+
+.type-kind-word {
+    display: inline-block;
+    padding: .125rem .75rem;
+    font-size: .8125rem;
+}
+
+.kind-text { --kind: var(--mud-palette-info); }
+.kind-number { --kind: var(--mud-palette-secondary); }
+.kind-boolean { --kind: var(--mud-palette-success); }
+.kind-set { --kind: var(--mud-palette-tertiary); }
+.kind-collection { --kind: var(--mud-palette-error); }
+.kind-object { --kind: var(--mud-palette-warning); }
+
+/* The select's own underline and colour give way to the tint: it reads as a chip that opens. */
+.type-kind ::deep .mud-input-control {
+    margin: 0;
+}
+
+.type-kind ::deep .mud-input,
+.type-kind ::deep .mud-select-input,
+.type-kind ::deep .mud-input-adornment-icon {
+    color: var(--kind);
+    font-size: .8125rem;
+}
+
+.type-kind ::deep .mud-input-underline::before,
+.type-kind ::deep .mud-input-underline::after {
+    border-bottom: none;
+}
+
+/* The select's text is padded for a label it does not show, unevenly, which set it high in the chip: centred instead. */
+.type-kind ::deep .mud-input {
+    align-items: center;
+}
+
+.type-kind ::deep .mud-input > input.mud-input-root,
+.type-kind ::deep .mud-input > div.mud-input-root {
+    padding: 0;
+    height: 1.75rem;
+    line-height: 1.75rem;
+}
+
+.type-kind ::deep .mud-input-adornment {
+    align-self: center;
+}

@@ -1,0 +1,118 @@
+@inject IOrchestratorClient Orchestrator
+@inject AuthenticationStateProvider Auth
+
+@*
+    Choosing an owning group.
+
+    An autocomplete, not a select. Every ownable thing in the catalogue points at a group, and an
+    organisation has more groups than a dropdown can hold — so the control searches rather than enumerating,
+    and the server does the narrowing it is already able to do.
+*@
+
+<MudAutocomplete T="GroupOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.Name ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 HelperText="@Helper" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@LembosIcons.Group" Size="Size.Small" Color="Color.Secondary" />
+            <div>
+                <MudText Typo="Typo.body2">@option.Name</MudText>
+                @if (!string.IsNullOrWhiteSpace(option.Description))
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@option.Description</MudText>
+                }
+            </div>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        @* Says why the list is short. "No group matches" over an empty list would read as a broken search
+           when the real answer is that this principal belongs to nothing. *@
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">
+            @(MineOnly
+                ? "No group of yours matches. You can only own with a group you belong to."
+                : "No group matches.")
+        </MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    /// <summary>How many to offer. Enough to choose from, few enough to read.</summary>
+    private const int Limit = 20;
+
+    [Parameter] public string Label { get; set; } = "Owner";
+
+    [Parameter] public GroupOption? Value { get; set; }
+
+    [Parameter] public EventCallback<GroupOption?> ValueChanged { get; set; }
+
+    [Parameter] public bool Required { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>
+    /// By default, the text names the rule that most often refuses a choice made here.
+    /// </summary>
+    /// <remarks>
+    /// Choosing an owner is subject to reach (the second layer in ADR006). A principal may hold the write permission
+    /// and still be refused, because they belong to no group in the owning group's ancestor chain. The server answers
+    /// "Not permitted." for that and for the other two layers alike. It does this on purpose, so that a refusal does
+    /// not describe the shape of the guardrails. The reader is then left with a refusal and no idea which of three
+    /// things caused it. This is the one place where the rule can be shown without telling a prober anything they
+    /// could not read in the ADR.
+    /// </remarks>
+    [Parameter] public string? HelperText { get; set; }
+
+    /// <summary>
+    /// Whether to offer only the principal's own groups. True for choosing an owner, which is what this control was
+    /// built for. False for choosing a group for its own sake, where no reach rule narrows the choice.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to the scoped behaviour, so that every existing caller keeps it. Re-parenting a group is the case that
+    /// needs the other behaviour. The parent is not being made an owner of anything. A picker that hid every group the
+    /// mover does not belong to would show the hierarchy as smaller than it is. That is exactly the misreading that a
+    /// hierarchy screen exists to prevent.
+    /// </remarks>
+    [Parameter] public bool MineOnly { get; set; } = true;
+
+    private string? Helper => HelperText ?? (MineOnly ? "The groups you belong to." : null);
+
+    /// <summary>
+    /// The signed-in principal, read once. The picker limits every search to their own groups.
+    /// </summary>
+    /// <remarks>
+    /// Read from the token's subject, not passed in, so that no caller has to remember to limit the list and none of
+    /// them can forget. A picker that offered every group in the organisation would offer a choice that mostly ends in
+    /// a refusal on save. The reader would learn the rule only by breaking it.
+    /// </remarks>
+    private Guid? _principalId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await Auth.GetAuthenticationStateAsync();
+        var subject = state.User.FindFirst("sub")?.Value
+                      ?? state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+        _principalId = Guid.TryParse(subject, out var id) ? id : null;
+    }
+
+    private async Task<IEnumerable<GroupOption>> Search(string? term, CancellationToken cancellationToken)
+    {
+        var result = await Orchestrator.SearchGroups.ExecuteAsync(
+            string.IsNullOrWhiteSpace(term) ? null : term,
+            MineOnly ? _principalId : null,
+            Limit,
+            cancellationToken);
+
+        // An empty list on failure rather than an exception: this runs on every keystroke, and a throw here
+        // becomes an unhandled error in the middle of a form the reader was halfway through filling in. The
+        // command itself will still refuse a missing owner, with a message.
+        return result.IsErrorResult()
+            ? []
+            : (result.Data?.Groups?.Items ?? []).Select(group => new GroupOption(group.Id, group.Name, group.Description));
+    }
+}

@@ -1,0 +1,41 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Changing how a resource is provisioned.
+
+    Its own dialog, and the most consequential command on the page, because a resource has no artifact: the
+    blueprint is the entire description of how it comes into being. Changing it does not touch anything
+    already provisioned — the database that exists keeps existing, provisioned the old way — so this edits
+    intent, and the gap between intent and reality stays open until something reconciles it.
+*@
+
+<EntityFormDialog ConfirmLabel="Change blueprint" SuccessMessage="Blueprint changed." OnSubmit="@Submit"
+                  Description="Nothing already provisioned changes now. What exists keeps existing as it was provisioned, until something reconciles it against the new blueprint.">
+    <ChildContent Context="errors">
+        <BlueprintPicker Type="Resource" Value="@_blueprint" ValueChanged="@(value => _blueprint = value)"
+                         Required="true"
+                         Error="@(errors.Has(BlueprintField) || errors.Has(GeneralField))"
+                         ErrorText="@(errors.First(BlueprintField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string BlueprintField = "BlueprintId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public BlueprintOption? CurrentBlueprint { get; set; }
+
+    private BlueprintOption? _blueprint;
+
+    protected override void OnInitialized() => _blueprint = CurrentBlueprint;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeResourceBlueprint.ExecuteAsync(
+            new ChangeResourceBlueprintInput { Id = Id, BlueprintId = _blueprint?.Id ?? Guid.Empty });
+
+        return MutationOutcome.From(result);
+    }
+}

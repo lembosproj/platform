@@ -1,0 +1,31 @@
+/* The custom element sizes itself to its content, and is left to.
+
+   It was capped at 70vh with its own scrollbar, which put a second scroll region inside the page's: a
+   reader scrolling the specification reached the bottom of the panel rather than the bottom of the
+   document, and the wheel handed control back to the page at a boundary nothing on screen marked. RapiDoc
+   sets no height on itself, so removing the cap is all that is needed for the page to do the scrolling. */
+.openapi {
+    width: 100%;
+    /* Kept: without it the element refuses to shrink below its content's intrinsic width inside a flex or
+       grid parent, and a wide schema table pushes the whole page sideways. */
+    min-width: 0;
+}
+
+/*
+    The filling variant: the panel is the height of the screen and does the scrolling itself.
+
+    Which is the cap this file's first note describes removing, and it is worth being explicit about why it
+    is back. The objection was never that the panel scrolled — it was that the page scrolled too, so the
+    reader met a boundary between two scroll regions with nothing on screen to mark it. A filling page does
+    not scroll, so there is one scroll region here rather than two, and it ends where the document does.
+
+    Where the scroll actually lands is RapiDoc's business. Given a parent with a height it takes all of it
+    and scrolls the specification inside its own shadow root, which is the one region the reader ever sees;
+    the `overflow` here is what would catch it if a future version stopped doing that, and on a page that
+    has not opted into filling it never comes up, because there is no height to overflow.
+*/
+.openapi-filled {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}

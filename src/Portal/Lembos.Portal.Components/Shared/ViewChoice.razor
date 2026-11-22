@@ -1,0 +1,15 @@
+@*
+    A small switch between two or more views of one thing — a step's report or its log. Quiet
+    on purpose: it sits beside what it changes, and a row of full buttons there would outweigh the content.
+*@
+
+<div class="view-choice" role="radiogroup" aria-label="@Label">
+    @foreach (var option in Options)
+    {
+        var chosen = option == Chosen;
+
+        <button type="button" role="radio" aria-checked="@(chosen ? "true" : "false")"
+                class="@(chosen ? "view-choice-option view-choice-chosen" : "view-choice-option")"
+                @onclick="@(() => Choose(option))">@option</button>
+    }
+</div>

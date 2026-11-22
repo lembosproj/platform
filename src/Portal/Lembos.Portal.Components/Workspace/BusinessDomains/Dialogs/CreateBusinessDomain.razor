@@ -1,0 +1,80 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating a domain: one command, so one form.
+
+    Everything a domain needs to exist is set here because <c>createBusinessDomain</c> takes it all at once.
+    That is the difference between this and editing one, where the same facts are five separate contracts and
+    so five separate actions.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Business domain created." OnSubmit="@Submit"
+                  Description="A business domain is the hierarchy every software system hangs from.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)">
+            @* The closed set, and the difference between them matters: only a business area may parent
+               anything, so choosing capability here decides what can ever sit under it. *@
+            <MudSelectItem T="string" Value="@("BusinessArea")">
+                Business area — a broad part of the business, and may parent capabilities
+            </MudSelectItem>
+            <MudSelectItem T="string" Value="@("Capability")">
+                Capability — a specific capability within an area. A leaf: it owns systems, never domains
+            </MudSelectItem>
+        </MudSelect>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)"
+                     HelperText="The group accountable for this. You can only choose one you belong to, or beneath it." />
+
+        <BusinessDomainPicker Value="@_parent" ValueChanged="@(value => _parent = value)"
+                              Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                              HelperText="Leave empty for a top-level domain." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this part of the business is. Most of these names are not guessable." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    // The field names the server refuses by, so a refusal lands on the control that caused it.
+    private const string NameField = "Name";
+    private const string TypeField = "Type";
+    private const string OwnerField = "OwnerId";
+    private const string ParentField = "ParentBusinessDomainId";
+    private const string DescriptionField = "Description";
+
+    private string _name = string.Empty;
+    private string _type = "BusinessArea";
+    private string? _description;
+    private GroupOption? _owner;
+    private BusinessDomainOption? _parent;
+
+    /// <summary>Preselects the parent, when created from a domain's own page.</summary>
+    [Parameter] public BusinessDomainOption? Parent { get; set; }
+
+    protected override void OnInitialized() => _parent = Parent;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateBusinessDomain.ExecuteAsync(new CreateBusinessDomainInput
+        {
+            Name = _name,
+            Type = _type,
+            // Empty is sent as Guid.Empty rather than being guarded here: the server declares owner
+            // required and says so on the field, and a second rule in the browser is a second place for the
+            // two to disagree.
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            ParentBusinessDomainId = _parent?.Id,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

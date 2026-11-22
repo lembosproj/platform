@@ -1,0 +1,184 @@
+/*
+    The group's steps down the side, and the step picked beside them. Measured by its own width rather than the window's:
+    the same group fills a page and sits beside a list, and where it is too narrow for both, the step goes under the list.
+*/
+/*
+    Takes what is left of the pane under the graph, and no more: the pane itself does not scroll. The steps down the side
+    and the step picked each scroll inside that height — a long list of outputs or changes, a log — so the graph and the
+    steps stay in view while a step is read. Never less than room for a few steps and a screenful of log; on a window too
+    short for that, the pane scrolls after all.
+*/
+.wf-group-frame {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 20rem;
+    container-type: inline-size;
+    padding-top: 1rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.wf-group {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 1.25rem;
+    min-width: 0;
+    min-height: 0;
+}
+
+.wf-group-steps {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.wf-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+
+.wf-group-head ::deep .wf-group-title,
+.wf-group-facts {
+    overflow-wrap: anywhere;
+}
+
+.wf-steps {
+    display: flex;
+    flex-direction: column;
+    margin-top: .25rem;
+}
+
+/* The steps as a picker: only where the step goes under them (below). */
+.wf-group-steps ::deep .wf-picker {
+    display: none;
+    margin-top: .25rem;
+}
+
+.wf-group-steps ::deep .wf-picker-backdrop {
+    display: none;
+}
+
+.wf-picked-step {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wf-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    padding: .3125rem .5rem;
+    border-radius: 6px;
+    color: var(--mud-palette-text-primary);
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.wf-step:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.wf-step:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
+.wf-step-selected {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.wf-step-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.wf-step-quiet .wf-step-label {
+    color: var(--mud-palette-text-secondary);
+}
+
+.wf-step-summary {
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.wf-step-summary-waiting {
+    color: var(--mud-palette-warning);
+}
+
+/* ── The step picked ── */
+
+.wf-group-step {
+    display: flex;
+    flex-direction: column;
+    gap: .625rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/*
+    Too narrow for both: the step goes under the steps. The steps fold into a picker naming the step open, so the step
+    takes the rest of the height, as it does beside them, and its log, changes or outputs fill it; opened, the steps are
+    a small modal over the workflow, and nothing under them moves. The group's own heading goes: the graph's picker above
+    names the group, with how it stands.
+*/
+@container (max-width: 40rem) {
+    .wf-group-head {
+        display: none;
+    }
+
+    .wf-group-steps ::deep .wf-picker {
+        display: flex;
+    }
+
+    .wf-group-steps ::deep .wf-picker-backdrop {
+        display: block;
+    }
+
+    .wf-steps:not(.wf-steps-open) {
+        display: none;
+    }
+
+    .wf-steps-open {
+        position: fixed;
+        inset: 0;
+        z-index: 4;
+        width: min(100% - 2rem, 22rem);
+        height: fit-content;
+        max-height: calc(100dvh - 4rem);
+        margin: auto;
+        padding: .5rem;
+        overflow-y: auto;
+        border-radius: var(--mud-default-borderradius);
+        background: var(--mud-palette-surface);
+        box-shadow: var(--mud-elevation-24);
+    }
+
+    .wf-group {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: .75rem;
+    }
+
+    .wf-group-steps {
+        overflow-y: visible;
+    }
+}
+
+/* A step with a report and a log shows one at a time; the switch between them keeps to the right of the step's tools. */
+.wf-view {
+    margin-left: auto;
+}

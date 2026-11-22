@@ -1,0 +1,48 @@
+@*
+    The types a webhook is sent, picked by family from the catalog the server publishes (ADR020): each with the one line
+    saying what it means, and a link to the schema of its data, which is what a receiver is written against.
+
+    A family's own box takes or drops the whole family — the commonest choice — and is half-ticked while only some of it
+    is chosen.
+*@
+
+<div class="webhook-events">
+    <div class="d-flex align-center justify-space-between mb-1">
+        <MudText Typo="Typo.subtitle2">Events</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Chosen.Count of @Catalog.Count</MudText>
+    </div>
+
+    @if (Error)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mb-2">@ErrorText</MudText>
+    }
+
+    @foreach (var family in WebhookEvents.Families(Catalog))
+    {
+        <div class="webhook-family">
+            <MudCheckBox T="bool?" TriState="true" Value="@FamilyValue(family)" ValueChanged="@FamilyChanged(family)"
+                         Dense="true" Size="Size.Small" Color="Color.Primary"
+                         aria-label="@($"Every event of {WebhookFamilies.Label(family.Key).ToLowerInvariant()}")">
+                <MudText Typo="Typo.body2" Class="font-weight-medium">@WebhookFamilies.Label(family.Key)</MudText>
+            </MudCheckBox>
+
+            @foreach (var entry in family)
+            {
+                <div class="webhook-type">
+                    <MudCheckBox T="bool" Value="@Chosen.Contains(entry.Type)" ValueChanged="@TypeChanged(entry.Type)"
+                                 Dense="true" Size="Size.Small" Color="Color.Primary">
+                        <span class="d-flex flex-column">
+                            <MudText Typo="Typo.body2">@entry.Description</MudText>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary"><code>@entry.Type</code></MudText>
+                        </span>
+                    </MudCheckBox>
+                    <MudTooltip Text="The schema of its data">
+                        <MudIconButton Href="@entry.DataSchema" Target="_blank" Rel="noopener"
+                                       Icon="@LembosIcons.Ui.OpenInNew" Size="Size.Small"
+                                       aria-label="@($"The schema of {entry.Type}'s data")" />
+                    </MudTooltip>
+                </div>
+            }
+        </div>
+    }
+</div>

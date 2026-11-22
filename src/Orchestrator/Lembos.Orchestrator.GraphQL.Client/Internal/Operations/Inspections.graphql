@@ -1,0 +1,12 @@
+# ── What the worker's inspect writes (ADR018) ──
+#
+# The attempt is read through GetWorkflowAttempt, whose inspect types name the version and the level (Workflows.graphql),
+# and the version through GetBlueprintVersionForRun, as a check reads it (Runs.graphql).
+
+# One part of what an inspect found of a draft level's source, naming the inspect's group execution. Every part carries
+# the same header — what the fetch found, the reading's counts and its providers — and its own batch of rows, so the
+# first to arrive begins the reading and one sent again changes nothing. The Orchestrator moves the inspect's steps as
+# the parts arrive, and the last imports the reading where an author asked.
+mutation RecordSourceInterface($input: RecordSourceInterfaceInput!) {
+  recordSourceInterface(input: $input)
+}

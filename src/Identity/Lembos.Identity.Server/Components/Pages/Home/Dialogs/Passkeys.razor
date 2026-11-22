@@ -1,0 +1,258 @@
+@inherits OwningComponentBase
+
+@using System.ComponentModel.DataAnnotations
+@using Lembos.Identity.Server.Endpoints
+@using Microsoft.AspNetCore.Identity
+
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<Passkeys> Logger
+
+@*
+    The account's passkeys: list, add, rename, remove.
+
+    Two halves, each where it can be done properly. Adding is the browser's WebAuthn ceremony, which only HTTP
+    can finish — the framework keeps its state in a cookie and checks the credential's origin against the
+    request's — so it is a native form post to /account/manage/add-passkey, which answers with a redirect back
+    here and a status. Renaming and removing are plain account writes, so they stay on the circuit.
+
+    The sheet owns its services (OwningComponentBase) rather than borrowing the page's. A circuit's scope lives as
+    long as the tab, and its database context with it: the account the page read when it loaded was the one this
+    sheet saved through, so anything that changed the row since — another tab, the add above — made the next
+    save fail on a stale concurrency stamp. Each opening now reads the account afresh, through a context of its
+    own that ends when the sheet closes.
+*@
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h6">Passkeys</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Sign in with your device instead of a password</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        @if (_passkeys is null)
+        {
+            <MudProgressCircular Indeterminate="true"/>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @if (_passkeys.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                        No passkeys yet. A passkey lives on your phone, laptop or security key, and signs you in
+                        with its fingerprint, face or PIN check — no password, and no code to type.
+                    </MudText>
+                }
+                else
+                {
+                    <div class="passkey-rows">
+                        @foreach (var passkey in _passkeys)
+                        {
+                            @if (_renaming is not null && passkey.CredentialId.AsSpan().SequenceEqual(_renaming.CredentialId))
+                            {
+                                <EditForm Model="_renaming" OnValidSubmit="@SaveNameAsync" class="passkey-row">
+                                    <DataAnnotationsValidator/>
+                                    <ToneIcon Icon="@LembosIcons.Ui.Passkey" Color="Color.Success" Size="Size.Small"/>
+                                    <MudTextField @bind-Value="_renaming.Name" For="@(() => _renaming.Name)" Label="Name"
+                                                  Variant="Variant.Text" Margin="Margin.Dense" AutoFocus="true" Class="passkey-row-text"/>
+                                    <MudIconButton ButtonType="ButtonType.Submit" Icon="@LembosIcons.Ui.Check" Size="Size.Small"
+                                                   Disabled="@_changing" aria-label="Save the name"/>
+                                    <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" OnClick="@CancelRename"
+                                                   Disabled="@_changing" aria-label="Keep the old name"/>
+                                </EditForm>
+                            }
+                            else
+                            {
+                                <div class="passkey-row">
+                                    <ToneIcon Icon="@LembosIcons.Ui.Passkey" Color="Color.Success" Size="Size.Small"/>
+                                    <span class="passkey-row-text">
+                                        <span class="passkey-row-title">@(passkey.Name ?? "Unnamed passkey")</span>
+                                        <span class="passkey-row-detail">Added @passkey.CreatedAt.ToString("d MMM yyyy")</span>
+                                    </span>
+                                    <MudIconButton Icon="@LembosIcons.Ui.Rename" Size="Size.Small" OnClick="@(() => StartRename(passkey))"
+                                                   Disabled="@_changing" aria-label="Rename"/>
+                                    <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Color="Color.Error"
+                                                   OnClick="@(() => RemoveAsync(passkey))" Disabled="@(_changing || !MayRemove)"
+                                                   aria-label="Remove"/>
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    @if (!MayRemove)
+                    {
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                            This passkey is your only way to sign in, so it cannot be removed until you add another
+                            one or set a password.
+                        </MudText>
+                    }
+                }
+
+                @if (_passkeys.Count >= IdentityEndpoints.MaxPasskeyCount)
+                {
+                    <MudAlert Variant="Variant.Text" Severity="Severity.Warning" Dense="true">
+                        You have the most passkeys an account may hold. Remove one to add another.
+                    </MudAlert>
+                }
+                else
+                {
+                    @* Native, not an EditForm: the browser posts it, once the ceremony has put the credential in. *@
+                    <form method="post" action="/account/manage/add-passkey" class="passkey-add">
+                        <AntiforgeryToken/>
+                        <input type="hidden" name="Passkey.Name" value="@_newName"/>
+                        <MudTextField @bind-Value="_newName" Label="Name for a new passkey (optional)"
+                                      Placeholder="Work laptop" Variant="Variant.Text" Margin="Margin.Dense"
+                                      Immediate="true" MaxLength="64"/>
+                        <PasskeySubmit Operation="PasskeyOperation.Create" Name="Passkey">
+                            <span class="mud-button-label">Add a passkey</span>
+                        </PasskeySubmit>
+                    </form>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => Dialog.Close())" Disabled="@_changing">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private UserManager<ApplicationUser> _users = null!;
+    private ApplicationUser? _account;
+    private IList<UserPasskeyInfo>? _passkeys;
+    private bool _otherWayIn;
+    private bool _changing;
+    private string? _newName;
+    private RenameModel? _renaming;
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    /// <summary>How the add the browser just posted went: the status its redirect carried, if it carried one.</summary>
+    [Parameter] public string? AddStatus { get; set; }
+
+    /// <summary>Whether removing one would leave the account a way to sign in.</summary>
+    private bool MayRemove => _otherWayIn || _passkeys is { Count: > 1 };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _users = ScopedServices.GetRequiredService<UserManager<ApplicationUser>>();
+
+        ShowStatusFromTheAdd();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _account = await _users.FindByIdAsync(User.Id.ToString());
+        if (_account is null)
+        {
+            _passkeys = [];
+            return;
+        }
+
+        _passkeys = await _users.GetPasskeysAsync(_account);
+        _otherWayIn = await _users.HasPasswordAsync(_account) || (await _users.GetLoginsAsync(_account)).Count > 0;
+    }
+
+    private void StartRename(UserPasskeyInfo passkey) =>
+        _renaming = new RenameModel { CredentialId = passkey.CredentialId, Name = passkey.Name ?? "" };
+
+    private void CancelRename() => _renaming = null;
+
+    private async Task SaveNameAsync()
+    {
+        if (_account is null || _renaming is null || _changing) return;
+        _changing = true;
+
+        try
+        {
+            var passkey = await _users.GetPasskeyAsync(_account, _renaming.CredentialId);
+            if (passkey is null)
+            {
+                Snackbar.Add("That passkey is no longer on your account.", Severity.Warning);
+                return;
+            }
+
+            passkey.Name = _renaming.Name.Trim();
+            var result = await _users.AddOrUpdatePasskeyAsync(_account, passkey);
+            if (!result.Succeeded)
+            {
+                Logger.LogError("Renaming a passkey failed for {UserId}: {Errors}", _account.Id,
+                    string.Join("; ", result.Errors.Select(error => $"{error.Code}: {error.Description}")));
+                Snackbar.Add("The passkey was not renamed.", Severity.Error);
+                return;
+            }
+
+            Snackbar.Add($"Passkey renamed to '{passkey.Name}'.", Severity.Success);
+            _renaming = null;
+        }
+        finally
+        {
+            // Read back whatever happened, so the list shows what is stored rather than what was typed.
+            await LoadAsync();
+            _changing = false;
+        }
+    }
+
+    private async Task RemoveAsync(UserPasskeyInfo passkey)
+    {
+        if (_account is null || _changing || !MayRemove) return;
+
+        var name = passkey.Name ?? "Unnamed passkey";
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Remove passkey",
+            $"Remove '{name}'? The device that holds it will no longer sign you in.",
+            yesText: "Remove", cancelText: "Keep");
+        if (confirmed is not true) return;
+
+        _changing = true;
+        try
+        {
+            var result = await _users.RemovePasskeyAsync(_account, passkey.CredentialId);
+            Snackbar.Add(result.Succeeded ? $"Passkey '{name}' removed." : "The passkey was not removed.",
+                result.Succeeded ? Severity.Success : Severity.Error);
+        }
+        finally
+        {
+            await LoadAsync();
+            _changing = false;
+        }
+    }
+
+    /// <remarks>
+    /// Shown, not cleared: the page takes the status off the address when it closes the sheet. Navigating from here
+    /// would close the sheet, because MudBlazor closes dialogs on navigation, and would dispose this sheet's services
+    /// while it initialises.
+    /// </remarks>
+    private void ShowStatusFromTheAdd()
+    {
+        (string Message, Severity Severity)? outcome = AddStatus switch
+        {
+            "added" => ("Passkey added.", Severity.Success),
+            "cancelled" => ("No passkey was added: the device did not provide one.", Severity.Info),
+            "unsupported" => ("This browser cannot create passkeys. Try an up-to-date browser.", Severity.Error),
+            "limit" => ("You have the most passkeys an account may hold. Remove one to add another.", Severity.Warning),
+            "stale" => ("The page had been open too long. Try adding the passkey again.", Severity.Warning),
+            "expired" => ("The passkey request expired before it finished. Try again.", Severity.Warning),
+            "failed" or "refused" => ("The passkey could not be added.", Severity.Error),
+            _ => null
+        };
+
+        if (outcome is { } shown)
+            Snackbar.Add(shown.Message, shown.Severity);
+    }
+
+    private sealed class RenameModel
+    {
+        public byte[] CredentialId { get; init; } = [];
+
+        [Required(ErrorMessage = "Give it a name.")]
+        [StringLength(64)]
+        public string Name { get; set; } = "";
+    }
+
+}

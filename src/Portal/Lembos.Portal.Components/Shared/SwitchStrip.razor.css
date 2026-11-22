@@ -1,0 +1,58 @@
+/*
+    A row that scrolls sideways rather than wrapping.
+
+    Wrapping would turn forty versions into a block six rows deep at the top of the tab, pushing the thing
+    they are chosen *for* off the screen — the fault the select was avoiding, reintroduced. Scrolling keeps
+    the strip one row tall whatever the set size, and the selected option is scrolled into view by the
+    browser when it is focused.
+*/
+.switch-strip {
+    display: flex;
+    align-items: stretch;
+    gap: .375rem;
+    overflow-x: auto;
+    padding-bottom: .25rem;
+    /* Room for the selected option's outline, which would otherwise be clipped by the scroll container. */
+    padding-top: 2px;
+}
+
+.switch-option {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex: 0 0 auto;
+    appearance: none;
+    background: none;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    padding: .375rem .625rem;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
+}
+
+.switch-option:hover {
+    background: var(--mud-palette-action-default-hover);
+}
+
+/*
+    The chosen one, marked with the border and a tint rather than a fill.
+
+    A filled primary option reads as the only button in the row and the rest as disabled text, which is
+    backwards: they are all equally pickable and one of them happens to be current.
+*/
+.switch-option-on {
+    border-color: var(--mud-palette-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.switch-option-label {
+    font-size: var(--mud-typography-body2-size);
+    font-weight: 500;
+}
+
+.switch-option-detail {
+    font-size: var(--mud-typography-caption-size);
+    color: var(--mud-palette-text-secondary);
+}

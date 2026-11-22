@@ -1,0 +1,32 @@
+@*
+    Correcting a draft's tag. Only a draft's: a published tag is what something pins to. Shared by every versioned
+    page, each handing in its own command.
+*@
+
+<EntityFormDialog ConfirmLabel="Rename" SuccessMessage="Draft renamed." OnSubmit="@Submit" Description="@Description">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_tag" Label="Version tag" Variant="Variant.Text" Margin="Margin.Dense"
+                      Immediate="true" AutoFocus="true" Required="true"
+                      Error="@(errors.Has(TagField) || errors.Has(GeneralField))"
+                      ErrorText="@(errors.First(TagField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TagField = "VersionTag";
+    private const string GeneralField = "";
+
+    private string _tag = string.Empty;
+
+    protected override void OnInitialized() => _tag = CurrentTag;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var outcome = await Rename(_tag.Trim());
+
+        if (outcome.Succeeded)
+            OnRenamed?.Invoke(_tag.Trim());
+
+        return outcome;
+    }
+}

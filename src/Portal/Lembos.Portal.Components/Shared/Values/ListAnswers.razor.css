@@ -1,0 +1,28 @@
+.list-answers {
+    display: flex;
+    flex-direction: column;
+}
+
+.list-item {
+    padding: .5rem 0 .25rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.list-item:first-child {
+    border-top: 0;
+}
+
+.list-item-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.list-item-spacer {
+    flex: 1;
+}
+
+.list-item-head ::deep .list-item-mode {
+    display: flex;
+    gap: 0 .75rem;
+}

@@ -1,0 +1,35 @@
+.new-release {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    height: 100%;
+    padding: 1.25rem 1.25rem 1rem;
+    overflow-y: auto;
+}
+
+.new-release-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.new-release-section {
+    display: flex;
+    flex-direction: column;
+    gap: .375rem;
+}
+
+.new-release-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.new-release-actions {
+    display: flex;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}

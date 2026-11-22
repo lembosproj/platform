@@ -1,0 +1,198 @@
+@*
+    A workflow's graph, as the server lays it out (ADR012): a node per step group, a line for each group another waits
+    for, and for a release a box per stage holding a box per environment. Each node is a link to its group's steps, so
+    the graph is how a reader moves around the workflow, and the address says where they are.
+
+    Two shapes, so work and checkpoints are told apart at a glance. A gate is a narrow upright pill across its box's edge,
+    as a release's stage drew its conditions, a gateway's diamond tinted by how it stands: an environment's entry gate on
+    the left. Its way out is a small circle the lines pass through, as is a side with no gate: an exit gate checks nothing
+    yet, so a pill there read as a check that passed. Work at an instance is a card, as a resource tree draws a
+    resource: its tool's mark, its name, what it does, how it stands and what it changes. An environment holding many
+    groups folds them into one card, which unfolds when picked. The lines end in arrows, so the order reads without
+    knowing the layout runs left to right. A gate draws no lines to the work in its box: on the box's edge, it says that
+    already.
+
+    Columns left to right by how far a node is from the first (WorkflowGraphLayout), drawn by GraphDrawing, which the
+    relations map draws with too: this says how a node, a box's head and its edges look, and the drawing does the rest.
+*@
+
+<GraphDrawing Columns="@_columns" Edges="@Edges" Label="@Label" Arrows="true" Node="@NodeOf" BoxHead="@HeadOf"
+              Sides="@SidesOf" />
+
+@code {
+    private RenderFragment<GraphNode> NodeOf => node => IsGate(node) ? GateOf(node) : CardOf(node);
+
+    /// <summary>
+    /// A box's head: its title, its caption, what it offers, and Fold where the reader unfolded its groups. A stage
+    /// with one environment is one box titled by both, "Production · northwind/prod" (<see cref="Merged"/>).
+    /// </summary>
+    private RenderFragment<GraphBoxItem> HeadOf => item =>
+    {
+        var key = item.Box.Key;
+        var foldable = _folds.GetValueOrDefault(key) is null && _unfolded.Contains(key);
+
+        return @<text>
+                   <span class="graph-box-title">@item.Box.Title</span>
+                   @if (item.Box.Caption is { Length: > 0 } caption)
+                   {
+                       <span class="graph-box-caption">@caption</span>
+                   }
+                   @if (BoxActions is not null)
+                   {
+                       <span class="wf-box-acts">@BoxActions(key)</span>
+                   }
+                   @if (foldable)
+                   {
+                       <button type="button" class="wf-box-fold" @onclick="@(() => Fold(key))">Fold</button>
+                   }
+               </text>;
+    };
+
+    /// <summary>
+    /// What is drawn on an environment's edges, and between them. On the left is its entry gate, or a small circle. On
+    /// the right is a circle where something comes after it. Between them is its work, or the card its groups fold
+    /// into.
+    /// </summary>
+    private BoxSides SidesOf(GraphBoxItem item)
+    {
+        var key = item.Box.Key;
+        var (entry, _, between) = Split(item.Columns);
+        var ports = _ports.GetValueOrDefault(key);
+        var fold = _folds.GetValueOrDefault(key);
+
+        RenderFragment Port(string? port) =>
+            @<span class="wf-edge" aria-hidden="true">
+                @if (port is not null)
+                {
+                    <span class="wf-port" data-flow-node="@port"></span>
+                }
+            </span>;
+
+        return new BoxSides(
+            Left: entry is not null ? GateOf(entry) : Port(ports?.In),
+            Right: Port(ports?.Out),
+            Between: between,
+            Body: fold is null ? null : FoldOf(fold));
+    }
+
+    /// <summary>
+    /// A gate, drawn as a narrow upright pill with a gateway's diamond. As on a card, the pill is tinted and the
+    /// diamond is drawn in the colour of the gate's status. Its name is in its tooltip. The side of its box it sits on
+    /// says whether it is the way in or the way out. When opened, it lists what it checks. On a path not walked yet, an
+    /// entry gate that asks something is drawn in the colour of what it asks (<see cref="GateMark"/>). An entry gate
+    /// that asks nothing keeps its dashed outline.
+    /// </summary>
+    private RenderFragment GateOf(GraphNode node)
+    {
+        var work = WorkOf(node);
+        var status = work?.Status;
+        var selected = node.GroupKey == Selected;
+        var tone = work?.Mark switch
+        {
+            GateMark.Holds => "holds",
+            GateMark.Asks => "asks",
+            _ => ToneOf(status)
+        };
+
+        return @<a class="@($"wf-graph-item wf-gate wf-gate-{tone}{(selected ? " wf-graph-selected" : null)}")"
+                   data-flow-node="@node.Key" @key="node.Key" href="@HrefOf(node)"
+                   aria-current="@(selected ? "true" : null)" title="@TitleOf(node, status, work?.Note)">
+                    <span class="wf-gate-mark"><MudIcon Icon="@LembosIcons.Gate" Size="Size.Small" /></span>
+                    <span class="wf-graph-label wf-hidden">@node.Label</span>
+                    @if (Walked)
+                    {
+                        <span class="wf-hidden">@(status is { } known ? StatusPresentation.Label(known) : "Not reached")</span>
+                    }
+                    else if (work?.Note is { } note)
+                    {
+                        <span class="wf-hidden">@note</span>
+                    }
+                </a>;
+    }
+
+    /// <summary>
+    /// Work at an instance, as a card tinted by its status. It shows its tool's mark, its name, and on one line what it
+    /// does, what it waits on and what it changes. The tint shows the status in place of a mark, so a card is two
+    /// lines.
+    /// </summary>
+    private RenderFragment CardOf(GraphNode node)
+    {
+        var work = WorkOf(node);
+        var status = work?.Status;
+        var selected = node.GroupKey == Selected;
+
+        return @<a class="@($"wf-graph-item wf-card wf-card-{ToneOf(status)}{(selected ? " wf-graph-selected" : null)}")"
+                   data-flow-node="@node.Key" @key="node.Key" href="@HrefOf(node)"
+                   aria-current="@(selected ? "true" : null)" title="@TitleOf(node, status, work?.Note)">
+                    <span class="wf-card-tile">
+                        @if (ProviderBrands.Of(work?.Tool) is { } brand)
+                        {
+                            <BrandIcon Brand="@brand" Size="Size.Medium" />
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@WorkflowPresentation.GroupIcon(work?.Type)" Size="Size.Small" />
+                        }
+                    </span>
+                    <span class="wf-card-text">
+                        <span class="wf-graph-label wf-card-name">@node.Label</span>
+                        <span class="wf-card-state">
+                            @if (work?.Kind is { } kind)
+                            {
+                                <span class="wf-card-kind">@kind</span>
+                            }
+                            @if (work?.Note is { } note)
+                            {
+                                <span class="wf-card-note">@note</span>
+                            }
+                            @if (work?.Changes is { } changes)
+                            {
+                                @Compact(changes.Add, changes.Change, changes.Destroy)
+                            }
+                        </span>
+                        @if (Walked)
+                        {
+                            <span class="wf-hidden">@(status is { } known ? StatusPresentation.Label(known) : "Not reached")</span>
+                        }
+                    </span>
+                    @if (CardMark is not null && node.GroupKey is { } group)
+                    {
+                        <span class="wf-card-mark">@CardMark(group)</span>
+                    }
+                </a>;
+    }
+
+    /// <summary>An environment's groups folded into one card, which unfolds them when picked.</summary>
+    private RenderFragment FoldOf(FoldedGroups fold)
+    {
+        var (add, change, destroy) = FoldedChanges(fold);
+        var kind = fold.Nodes.Select(node => WorkOf(node)?.Kind).FirstOrDefault(found => found is not null);
+
+        return @<button type="button" class="wf-graph-item wf-card wf-card-fold" data-flow-node="@fold.Key" @key="fold.Key"
+                        aria-label="@($"Show all {fold.Nodes.Count} groups")" @onclick="@(() => Unfold(fold.BoxKey))">
+                    <span class="wf-card-tile"><MudIcon Icon="@LembosIcons.Slot" Size="Size.Small" /></span>
+                    <span class="wf-card-text">
+                        <span class="wf-graph-label wf-card-name">@fold.Nodes.Count @(kind ?? "groups")</span>
+                        <span class="wf-card-kind">@FoldedSummary(fold)</span>
+                        <span class="wf-card-state">
+                            @Compact(add, change, destroy)
+                            <span class="wf-card-note">show all</span>
+                        </span>
+                    </span>
+                </button>;
+    }
+
+    /// <summary>
+    /// Changes in the few characters a card has room for, showing only the counts that are not zero: <c>+3 ~1</c>.
+    /// </summary>
+    private static RenderFragment Compact(int add, int change, int destroy) => __builder =>
+    {
+        foreach (var (mark, count, tone) in new[] { ('+', add, "add"), ('~', change, "change"), ('-', destroy, "destroy") })
+        {
+            if (count > 0)
+            {
+                <span class="@($"wf-change wf-change-{tone}")">@WorkflowPresentation.Count(mark, count)</span>
+            }
+        }
+    };
+}

@@ -1,0 +1,11 @@
+/* Bulleted again: the theme resets list styles, and these are read as a list of what goes. */
+.teardown-list {
+    list-style: disc;
+    margin: .25rem 0 .5rem 1.25rem;
+    font-size: var(--mud-typography-body2-size);
+}
+
+/* Numbered: the order is the point — the slots, then what they stand on. */
+.teardown-steps {
+    list-style: decimal;
+}

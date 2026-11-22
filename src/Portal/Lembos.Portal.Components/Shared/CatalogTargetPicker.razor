@@ -1,0 +1,109 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Choosing a component, API or resource — whichever kind the row is for.
+
+    One control rather than three, because the kind is chosen on the same row and a picker that could not
+    follow it would mean rebuilding the field every time somebody changed their mind about what they were
+    depending on.
+
+    Active only, and never the entity being edited: a thing cannot depend on itself, and the domain refuses
+    it. Offering it and reporting the refusal teaches the rule by breaking it.
+*@
+
+<MudAutocomplete T="CatalogTargetOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+                 SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
+                 Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
+                 ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
+                 Error="@Error" ErrorText="@ErrorText" Dense="true">
+    <ItemTemplate Context="option">
+        <div class="d-flex align-center" style="gap:.5rem">
+            <MudIcon Icon="@Type.Icon" Size="Size.Small" Color="@Type.Color" />
+            <MudText Typo="Typo.body2">@option.QualifiedName</MudText>
+        </div>
+    </ItemTemplate>
+    <NoItemsTemplate>
+        <MudText Typo="Typo.body2" Class="pa-4 mud-text-secondary">
+            No @Type.Singular.ToLowerInvariant() matches.
+        </MudText>
+    </NoItemsTemplate>
+</MudAutocomplete>
+
+@code {
+    private const int Limit = 20;
+
+    [Parameter, EditorRequired] public EntityType Type { get; set; } = null!;
+
+    [Parameter] public string Label { get; set; } = "Target";
+
+    [Parameter] public CatalogTargetOption? Value { get; set; }
+
+    [Parameter] public EventCallback<CatalogTargetOption?> ValueChanged { get; set; }
+
+    /// <summary>The entity being edited, which must not be offered as its own dependency.</summary>
+    [Parameter] public Guid? Exclude { get; set; }
+
+    /// <summary>Offers only what these groups own. Null offers everything, whoever owns it.</summary>
+    [Parameter] public IReadOnlyList<Guid>? OwnerIds { get; set; }
+
+    /// <summary>What the field's owner has picked already. These are not offered again.</summary>
+    [Parameter] public IReadOnlyCollection<Guid>? Picked { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+
+    private async Task<IEnumerable<CatalogTargetOption>> Search(string? term, CancellationToken cancellation)
+    {
+        var search = string.IsNullOrWhiteSpace(term) ? null : term;
+
+        // One query per kind, because each is its own operation with its own selection. The alternative — a
+        // single search across the catalogue — is a schema change, not something to assemble here from three
+        // calls and a merge.
+        var options = Type.Slug switch
+        {
+            "components" => await Components(search, cancellation),
+            "apis" => await Apis(search, cancellation),
+            "resources" => await Resources(search, cancellation),
+            _ => []
+        };
+
+        return options.Where(option => option.Id != Exclude && Picked?.Contains(option.Id) is not true);
+    }
+
+    private async Task<IReadOnlyList<CatalogTargetOption>> Components(string? search, CancellationToken ct)
+    {
+        var result = await Orchestrator.ListComponents.ExecuteAsync(
+            search, lifecycle: null, status: "Active", softwareSystemId: null, blueprintId: null,
+            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+
+        return result.IsErrorResult()
+            ? []
+            : [.. (result.Data?.Components?.Items ?? []).Select(item =>
+                new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Component))];
+    }
+
+    private async Task<IReadOnlyList<CatalogTargetOption>> Apis(string? search, CancellationToken ct)
+    {
+        var result = await Orchestrator.ListApis.ExecuteAsync(
+            search, type: null, lifecycle: null, status: "Active", softwareSystemId: null,
+            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+
+        return result.IsErrorResult()
+            ? []
+            : [.. (result.Data?.Apis?.Items ?? []).Select(item =>
+                new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Api))];
+    }
+
+    private async Task<IReadOnlyList<CatalogTargetOption>> Resources(string? search, CancellationToken ct)
+    {
+        var result = await Orchestrator.ListResources.ExecuteAsync(
+            search, status: "Active", softwareSystemId: null, blueprintId: null,
+            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+
+        return result.IsErrorResult()
+            ? []
+            : [.. (result.Data?.Resources?.Items ?? []).Select(item =>
+                new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Resource))];
+    }
+}

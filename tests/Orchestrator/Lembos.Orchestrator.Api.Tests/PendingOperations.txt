@@ -1,0 +1,10 @@
+# Requests that have no field in the schema yet.
+#
+# Nothing about a hand-authored schema makes a field appear when a request is added, and a missing one is
+# invisible — indistinguishable from an operation nobody has called. So the gap is written down.
+#
+# SchemaSurfaceTests checks this file in both directions: a request that is neither exposed nor listed fails,
+# and a listed request that IS exposed fails as a stale entry. Adding a request therefore forces a choice —
+# give it a field, or write down that you did not.
+#
+# Empty is the steady state.

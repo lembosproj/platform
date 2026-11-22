@@ -1,0 +1,95 @@
+@*
+    The actions a detail page offers, each behind the permission its own contract declares.
+
+    A menu rather than a row of buttons. These aggregates have five to nine commands between them and only
+    one is ever the common case; a row would put eight equally-weighted buttons above the thing the reader
+    came to read, and the destructive one would sit beside the routine ones at the same size.
+
+    Gated per action, not per menu. A reader who may edit but not archive sees a menu with edit in it, which
+    is a truer offer than a menu that is present and refuses half of what it lists. When nothing at all is
+    permitted the whole control is absent — an empty menu is a button that does nothing.
+*@
+
+<AuthorizeView Context="auth">
+    <Authorized>
+        @if (Items.Any(item => auth.User.HasPermission(item.Permission)))
+        {
+            @*
+                Two shapes, one gate. An entity's own commands open from an "Actions" pill — the filter pill's shape
+                and caret, so it reads as something that opens downward rather than as one more status chip beside
+                the title; an ellipsis said nothing about what it held. A labelled button is right for creating
+                things: it is the action a reader arrives wanting.
+            *@
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true"
+                     OpenChanged="@(open => _open = open)">
+                <ActivatorContent Context="menu">
+                    @if (Label is null)
+                    {
+                        <button type="button" class="filter-pill" aria-haspopup="menu"
+                                aria-expanded="@(_open ? "true" : "false")"
+                                @onclick="@(args => menu.ToggleAsync(args))">
+                            <span class="filter-pill-value">Actions</span>
+                            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+                        </button>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@LembosIcons.Ui.Add" EndIcon="@LembosIcons.Ui.Dropdown"
+                                   aria-haspopup="menu" OnClick="@(args => menu.ToggleAsync(args))">
+                            @Label
+                        </MudButton>
+                    }
+                </ActivatorContent>
+                <ChildContent>
+                @foreach (var item in Items)
+                {
+                    @if (auth.User.HasPermission(item.Permission))
+                    {
+                        @* Destructive entries are coloured and sit last, after a divider, so the pointer
+                           does not pass over them on the way to anything routine. *@
+                        @if (item.Destructive)
+                        {
+                            <MudDivider Class="my-1" />
+                        }
+
+                        @if (item.DisabledReason is { Length: > 0 } reason)
+                        {
+                            @* Present, unselectable, and carrying its reason — see EntityAction. The
+                               tooltip wraps the item rather than the label so the whole row is a target:
+                               a reason nobody can hover over is a reason nobody reads. *@
+                            <MudTooltip Text="@reason" Placement="Placement.Left">
+                                <MudMenuItem Icon="@item.Icon" Disabled="true">
+                                    @item.Label
+                                </MudMenuItem>
+                            </MudTooltip>
+                        }
+                        else
+                        {
+                            <MudMenuItem Icon="@item.Icon"
+                                         IconColor="@(item.Destructive ? Color.Warning : Color.Default)"
+                                         OnClick="@(() => item.Invoke())">
+                                @item.Label
+                            </MudMenuItem>
+                        }
+                    }
+                }
+                </ChildContent>
+            </MudMenu>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    /// <summary>
+    /// The actions, in the order they are offered. Routine first, destructive last.
+    /// </summary>
+    [Parameter, EditorRequired] public IReadOnlyList<EntityAction> Items { get; set; } = [];
+
+    /// <summary>
+    /// Renders as a labelled button rather than the Actions pill. For a menu of things to create.
+    /// </summary>
+    [Parameter] public string? Label { get; set; }
+
+    private bool _open;
+}

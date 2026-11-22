@@ -1,0 +1,44 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    How releases of one subject meeting at a destination take turns (ADR015). Read only when a release arrives, so only
+    a promotion-time version says one — the band says so where it is not.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Release queue saved." OnSubmit="@Submit"
+                  Description="What happens to a release that arrives while another of the same subject is deploying there.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_discipline" Label="Discipline" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Clearable="true"
+                   HelperText="@(_discipline is null ? "Says nothing; the newest wins." : PolicyVocabulary.ExplainQueue(_discipline))"
+                   Error="@errors.Has(GeneralField)" ErrorText="@errors.First(GeneralField)">
+            @foreach (var discipline in PolicyVocabulary.QueueDisciplines)
+            {
+                <MudSelectItem T="string" Value="@discipline">@PolicyVocabulary.Label(discipline)</MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>The discipline as the server names it, or null.</summary>
+    [Parameter] public string? Discipline { get; set; }
+
+    private string? _discipline;
+
+    protected override void OnInitialized() => _discipline = Discipline;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetPolicyDraftReleaseQueue.ExecuteAsync(new SetPolicyDraftReleaseQueueInput
+        {
+            Id = Id, VersionId = VersionId, ReleaseQueue = _discipline,
+            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+        }));
+}

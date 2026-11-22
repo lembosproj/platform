@@ -1,0 +1,102 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="contracts/orchestrator.schema.graphql" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Src/" />
+  <Folder Name="/Src/AppHost/">
+    <Project Path="src/AppHost/Lembos.AppHost/Lembos.AppHost.csproj" />
+    <Project Path="src/AppHost/Lembos.AppHost.Proxy/Lembos.AppHost.Proxy.csproj" />
+  </Folder>
+  <Folder Name="/Src/Identity/">
+    <Project Path="src/Identity/Lembos.Identity.Client/Lembos.Identity.Client.csproj" />
+    <Project Path="src/Identity/Lembos.Identity.Server/Lembos.Identity.Server.csproj" />
+  </Folder>
+  <Folder Name="/Src/Integrations/">
+    <File Path="src/Integrations/fetch-ci.sh" />
+    <File Path="src/Integrations/README.md" />
+    <Project Path="src/Integrations/Lembos.Integrations.Ci/Lembos.Integrations.Ci.csproj" />
+  </Folder>
+  <Folder Name="/Src/Integrations/AzureDevOps/">
+    <File Path="src/Integrations/AzureDevOps/publish-artifact.yml" />
+    <File Path="src/Integrations/AzureDevOps/README.md" />
+  </Folder>
+  <Folder Name="/Src/Integrations/GitHub/" />
+  <Folder Name="/Src/Integrations/GitHub/publish-artifact/">
+    <File Path="src/Integrations/GitHub/publish-artifact/action.yml" />
+    <File Path="src/Integrations/GitHub/publish-artifact/README.md" />
+  </Folder>
+  <Folder Name="/Src/Integrations/GitLab/">
+    <File Path="src/Integrations/GitLab/publish-artifact.yml" />
+    <File Path="src/Integrations/GitLab/README.md" />
+  </Folder>
+  <Folder Name="/Src/Orchestrator/">
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.Api/Lembos.Orchestrator.Api.csproj" />
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.Application/Lembos.Orchestrator.Application.csproj" />
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.Domain/Lembos.Orchestrator.Domain.csproj" />
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.GraphQL/Lembos.Orchestrator.GraphQL.csproj" />
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/Lembos.Orchestrator.GraphQL.Client.csproj" />
+    <Project Path="src/Orchestrator/Lembos.Orchestrator.Infrastructure/Lembos.Orchestrator.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/Src/Portal/">
+    <Project Path="src/Portal/Lembos.Portal.Components/Lembos.Portal.Components.csproj" />
+    <Project Path="src/Portal/Lembos.Portal.WebApp/Lembos.Portal.WebApp.csproj" />
+  </Folder>
+  <Folder Name="/Src/ServiceDefaults/">
+    <Project Path="src/ServiceDefaults/Lembos.ServiceDefaults/Lembos.ServiceDefaults.csproj" />
+    <Project Path="src/ServiceDefaults/Lembos.ServiceDefaults.Api/Lembos.ServiceDefaults.Api.csproj" />
+    <Project Path="src/ServiceDefaults/Lembos.ServiceDefaults.Data/Lembos.ServiceDefaults.Data.csproj" />
+    <Project Path="src/ServiceDefaults/Lembos.ServiceDefaults.Temporal/Lembos.ServiceDefaults.Temporal.csproj" />
+  </Folder>
+  <Folder Name="/Src/Setup/">
+    <Project Path="src/Setup/Lembos.Setup/Lembos.Setup.csproj" />
+  </Folder>
+  <Folder Name="/Src/Shared/">
+    <Project Path="src/Shared/Lembos.Components/Lembos.Components.csproj" />
+    <Project Path="src/Shared/Lembos.Core/Lembos.Core.csproj" />
+    <Project Path="src/Shared/Lembos.Mail/Lembos.Mail.csproj" />
+    <Project Path="src/Shared/Lembos.WorkflowTriggers/Lembos.WorkflowTriggers.csproj" />
+    <Project Path="src/Shared/Lembos.WorkflowTriggers.Abstractions/Lembos.WorkflowTriggers.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/Src/Worker/">
+    <Project Path="src/Worker/Lembos.Platform.Worker/Lembos.Platform.Worker.csproj" />
+  </Folder>
+  <Folder Name="/Tests/" />
+  <Folder Name="/Tests/AppHost/">
+    <Project Path="tests/AppHost/Lembos.AppHost.Tests/Lembos.AppHost.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Identity/">
+    <Project Path="tests/Identity/Lembos.Identity.Client.Tests/Lembos.Identity.Client.Tests.csproj" />
+    <Project Path="tests/Identity/Lembos.Identity.Server.Tests/Lembos.Identity.Server.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Integration/">
+    <Project Path="tests/Integration/Lembos.IntegrationTests/Lembos.IntegrationTests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Integrations/">
+    <Project Path="tests/Integrations/Lembos.Integrations.Ci.Tests/Lembos.Integrations.Ci.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Orchestrator/">
+    <Project Path="tests/Orchestrator/Lembos.Orchestrator.Api.Tests/Lembos.Orchestrator.Api.Tests.csproj" />
+    <Project Path="tests/Orchestrator/Lembos.Orchestrator.Application.Tests/Lembos.Orchestrator.Application.Tests.csproj" />
+    <Project Path="tests/Orchestrator/Lembos.Orchestrator.Domain.Tests/Lembos.Orchestrator.Domain.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Portal/">
+    <Project Path="tests/Portal/Lembos.Portal.Components.Tests/Lembos.Portal.Components.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Shared/">
+    <Project Path="tests/Shared/Lembos.WorkflowTriggers.Tests/Lembos.WorkflowTriggers.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Setup/">
+    <Project Path="tests/Setup/Lembos.Setup.Tests/Lembos.Setup.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Worker/">
+    <Project Path="tests/Worker/Lembos.Platform.Worker.Tests/Lembos.Platform.Worker.Tests.csproj" />
+  </Folder>
+</Solution>

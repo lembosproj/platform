@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!--
+    How every caller of the Identity Server obtains a token: the Worker's and the Portal's own service accounts,
+    the Portal's signed-in sessions, the program a team's pipeline runs, and the tests. One client assertion and
+    one reading of the token endpoint's answer, so what Identity enforces is met in one place (ADR006).
+
+    Beside the server rather than in Lembos.Core, which has no dependencies; this one needs an HTTP client factory
+    and a logger. Nothing here knows about ASP.NET or OpenIddict, so a pipeline's single-file program carries it.
+    -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\Shared\Lembos.Core\Lembos.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Http" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    </ItemGroup>
+
+</Project>

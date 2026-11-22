@@ -1,0 +1,136 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    How this component's releases behave, opened from the gear beside "New release": whether they are suspended, and
+    where — every environment, or only into the environments and stages picked (ADR015).
+
+    A setting of the component's releases rather than an act on one release: an issue being troubleshot holds every
+    release of the component, the one in view and the next one cut alike. What is already deploying finishes, and
+    nothing waiting is agreed to until they are resumed. How releases queue at a destination is a promotion-time
+    policy's, said here so the reader knows where it is set.
+*@
+
+<EntityFormDialog ConfirmLabel="@ConfirmLabel" SuccessMessage="@SuccessMessage" OnSubmit="@Submit"
+                  Description="Suspending stops this component's releases at the stops it covers until they are resumed. What is already deploying finishes; nothing waiting is agreed to meanwhile.">
+    <ChildContent Context="errors">
+        <MudSwitch T="bool" @bind-Value="_suspend" Color="Color.Warning" Label="Suspend releases" Class="mb-2" />
+
+        @if (_suspend)
+        {
+            <MudSelect T="Guid" Label="Into environments" MultiSelection="true" SelectedValues="@_environments"
+                       SelectedValuesChanged="@(values => _environments = [.. values!])"
+                       ToStringFunc="@EnvironmentName"
+                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                       HelperText="@ScopeHelp">
+                @foreach (var environment in Environments)
+                {
+                    <MudSelectItem T="Guid" Value="@environment.Id">@environment.Name</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (Stages.Count > 0 || _stages.Count > 0)
+            {
+                <MudSelect T="string" Label="Into stages" MultiSelection="true" SelectedValues="@_stages"
+                           SelectedValuesChanged="@(values => _stages = [.. values!])"
+                           Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                           HelperText="Every environment of the stage this component reaches, and any added to it later.">
+                    @foreach (var stage in Stages.Union(_stages))
+                    {
+                        <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            <MudTextField T="string" @bind-Value="_reason" Label="Reason" Variant="Variant.Text" Margin="Margin.Dense"
+                          Lines="2" Sizing="InputSizing.Auto" Required="true"
+                          HelperText="Whoever resumes them reads it, and so does every release waiting on it."
+                          Error="@(errors.Has(ReasonField) || errors.Has(GeneralField))"
+                          ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))" />
+        }
+        else if (Suspended)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Resuming lets every release go on from where it stopped@(Reason is { Length: > 0 } why ? $". It was suspended: {why}" : ".")
+            </MudText>
+        }
+
+        <MudText Typo="Typo.caption" Class="mud-text-secondary mt-4 d-block">
+            How releases wait for each other at a destination — the newest wins, in order, or alongside — is set by
+            promotion-time policies; the newest wins where none says otherwise.
+        </MudText>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ReasonField = "Reason";
+    private const string GeneralField = "";
+
+    /// <summary>The component's spec, which holds the suspension.</summary>
+    [Parameter, EditorRequired] public Guid SpecId { get; set; }
+
+    [Parameter] public bool Suspended { get; set; }
+
+    [Parameter] public string? Reason { get; set; }
+
+    [Parameter] public IReadOnlyList<Guid> SuspendedEnvironments { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<string> SuspendedStages { get; set; } = [];
+
+    /// <summary>The environments this component may go to, by id and name.</summary>
+    [Parameter] public IReadOnlyList<(Guid Id, string Name)> Environments { get; set; } = [];
+
+    /// <summary>
+    /// The stages worth picking, in promotion order. Each has several environments that the component may reach.
+    /// An empty list hides the field, because picking environments says the same.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string> Stages { get; set; } = [];
+
+    private bool _suspend;
+    private IReadOnlyCollection<Guid> _environments = [];
+    private IReadOnlyCollection<string> _stages = [];
+    private string? _reason;
+
+    private string ConfirmLabel =>
+        _suspend ? Suspended ? "Update" : "Suspend"
+        : Suspended ? "Resume" : "Done";
+
+    private string? SuccessMessage =>
+        _suspend ? "Releases suspended." : Suspended ? "Releases resumed." : null;
+
+    /// <summary>
+    /// What a picked environment shows in the field: its name, or the start of its id when the name is not known.
+    /// </summary>
+    private string EnvironmentName(Guid id) =>
+        Environments.FirstOrDefault(environment => environment.Id == id).Name ?? id.ToString()[..8];
+
+    private string ScopeHelp =>
+        _environments.Count == 0 && _stages.Count == 0
+            ? Stages.Count > 0 ? "None picked here or below: every environment." : "None picked: every environment."
+            : "Only into what is picked.";
+
+    protected override void OnInitialized()
+    {
+        _suspend = Suspended;
+        _environments = SuspendedEnvironments;
+        _stages = SuspendedStages;
+        _reason = Reason;
+    }
+
+    private async Task<MutationOutcome> Submit()
+    {
+        if (!_suspend)
+        {
+            return Suspended
+                ? MutationOutcome.From(await Orchestrator.ResumeReleases.ExecuteAsync(new ResumeReleasesInput { Id = SpecId }))
+                : MutationOutcome.Ok;
+        }
+
+        return MutationOutcome.From(await Orchestrator.SuspendReleases.ExecuteAsync(new SuspendReleasesInput
+        {
+            Id = SpecId,
+            Reason = _reason ?? string.Empty,
+            EnvironmentIds = [.. _environments],
+            Stages = [.. _stages]
+        }));
+    }
+}

@@ -1,0 +1,46 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Which topics one of the reader's own channels carries, as a group's address has its own sheet for the same. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Saved." OnSubmit="@Submit"
+                  Description="Your inbox has every notification whatever you choose here.">
+    <ChildContent Context="errors">
+        <MudText Typo="Typo.subtitle2">Topics</MudText>
+        @foreach (var topic in NotificationTopics.Options)
+        {
+            <MudCheckBox T="bool" Value="@_topics.Contains(topic.Value)" ValueChanged="@TopicChanged(topic.Value)"
+                         Label="@topic.Text" Size="Size.Small" Color="Color.Primary" Dense="true" />
+        }
+        @if (errors.Has(TopicsField))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@errors.First(TopicsField)</MudText>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string TopicsField = "Topics";
+
+    /// <summary>A <c>NotificationChannel</c> of the reader's own: <c>Email</c>, <c>Slack</c> or <c>Teams</c>.</summary>
+    [Parameter, EditorRequired] public string Channel { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Topics { get; set; } = [];
+
+    private HashSet<string> _topics = [];
+
+    protected override void OnInitialized() => _topics = [.. Topics];
+
+    private EventCallback<bool> TopicChanged(string topic) =>
+        EventCallback.Factory.Create<bool>(this, on => { if (on) _topics.Add(topic); else _topics.Remove(topic); });
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.SetMyNotificationTopics.ExecuteAsync(new SetMyNotificationTopicsInput
+        {
+            Channel = Channel,
+            Topics = [.. NotificationTopics.Options.Select(topic => topic.Value).Where(_topics.Contains)]
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

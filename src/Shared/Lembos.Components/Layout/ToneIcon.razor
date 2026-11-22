@@ -1,0 +1,29 @@
+@*
+    An icon on a tile tinted in its own colour.
+
+    A bare outline glyph in the text colour reads as punctuation; the same glyph on a wash of its colour reads as
+    the thing it names, which is what a page title, a section head or a link to another entity is using it for.
+    The colour is a palette token, so the tile follows the theme rather than carrying a hex of its own.
+*@
+
+<span class="@($"tone-icon tone-icon-{Size.ToString().ToLowerInvariant()} {Class}")"
+      style="@($"--tone: var(--mud-palette-{Token})")" aria-hidden="true">
+    <MudIcon Icon="@Icon" Size="@IconSize" />
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    [Parameter] public Color Color { get; set; } = Color.Primary;
+
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Default has no palette entry of its own, so it takes the secondary text colour.</summary>
+    private string Token => Color is Color.Default or Color.Inherit
+        ? "text-secondary"
+        : Color.ToString().ToLowerInvariant();
+
+    private Size IconSize => Size == Size.Large ? Size.Medium : Size.Small;
+}

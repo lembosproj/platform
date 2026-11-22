@@ -1,0 +1,12 @@
+/* The same footprint as a ToneIcon's small tile, so a logo and a glyph line up in a list of both. */
+.app-logo {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent);
+    color: var(--mud-palette-text-primary);
+}

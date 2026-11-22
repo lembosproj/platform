@@ -1,0 +1,127 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    An array's value entered an item at a time, each as the item type asks, with "Add item" for the next — the
+    list counterpart of SchemaMapEditor. Order is kept as entered: an array's order is part of its value. A set says
+    when an item is there twice, which the server would refuse.
+*@
+
+<div class="d-flex flex-column" style="gap:.25rem">
+    @foreach (var item in _items)
+    {
+        <div class="d-flex align-start" style="gap:.5rem" @key="item">
+            <div style="flex:1; min-width:0">
+                <SchemaValueEditor Schema="@ItemSchema" Value="@item.Json" ValueChanged="@(json => SetAsync(item, json))"
+                               Label="Item" AutoFocus="@(item == _added)" />
+            </div>
+            <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" aria-label="Remove this item"
+                           OnClick="@(() => RemoveAsync(item))" />
+        </div>
+    }
+
+    @if (Unique && Repeated is { } repeated)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Warning">Each item once: @repeated is there twice.</MudText>
+    }
+
+    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+               Class="align-self-start" OnClick="@Add">
+        Add item
+    </MudButton>
+</div>
+
+@code {
+    /// <summary>The array, as JSON.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The type of every item, or null for any.</summary>
+    [Parameter] public JsonSchemaNode? ItemSchema { get; set; }
+
+    /// <summary>Whether the items are a set, so that each one appears once.</summary>
+    [Parameter] public bool Unique { get; set; }
+
+    private string? Repeated => _items
+        .Where(item => !string.IsNullOrWhiteSpace(item.Json))
+        .GroupBy(item => item.Json!.Trim(), StringComparer.Ordinal)
+        .FirstOrDefault(group => group.Count() > 1)?.Key;
+
+    private sealed class Item
+    {
+        public string? Json { get; set; }
+    }
+
+    private List<Item> _items = [];
+
+    /// <summary>What this editor last sent, so its own echo does not reset the rows being typed.</summary>
+    private string? _sent;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _sent && _items.Count > 0)
+            return;
+
+        _items = [.. Elements(Value).Select(json => new Item { Json = json })];
+    }
+
+    /// <summary>The item just added, whose field takes the focus.</summary>
+    private Item? _added;
+
+    private void Add()
+    {
+        _added = new Item();
+        _items.Add(_added);
+    }
+
+    private Task SetAsync(Item item, string? json)
+    {
+        item.Json = json;
+        return SendAsync();
+    }
+
+    private Task RemoveAsync(Item item)
+    {
+        _items.Remove(item);
+        return SendAsync();
+    }
+
+    /// <summary>
+    /// Sends every item that parses, in order. An empty list is a value, because "none" is a different answer from
+    /// leaving it to the default. So it is sent as <c>[]</c> once an item has been removed.
+    /// </summary>
+    private Task SendAsync()
+    {
+        var list = new JsonArray();
+
+        foreach (var item in _items.Where(item => !string.IsNullOrWhiteSpace(item.Json)))
+        {
+            try
+            {
+                list.Add(JsonNode.Parse(item.Json!));
+            }
+            catch (JsonException)
+            {
+                // Still being typed; sent once it is JSON.
+            }
+        }
+
+        _sent = list.ToJsonString();
+        return ValueChanged.InvokeAsync(_sent);
+    }
+
+    private static IEnumerable<string> Elements(string? json)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(json) || JsonNode.Parse(json) is not JsonArray array
+                ? []
+                : [.. array.Select(element => element?.ToJsonString() ?? "null")];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}

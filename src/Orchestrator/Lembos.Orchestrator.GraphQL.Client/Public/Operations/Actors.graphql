@@ -1,0 +1,21 @@
+# Who did something, with enough to link to them: a person has a page and a service account does not, so the
+# type decides whether the name is a link. One fragment so every audit row and "created by" line shares a type.
+fragment ActorFields on Actor {
+  id
+  type
+  name
+}
+
+# Who started a version and when, who published it when, and why it was deprecated or withdrawn: what a list of
+# versions says of each.
+fragment VersionAuditFields on VersionAudit {
+  createdAt
+  publishedAt
+  reason
+  createdBy {
+    ...ActorFields
+  }
+  publishedBy {
+    ...ActorFields
+  }
+}

@@ -1,0 +1,14 @@
+@*
+    Who provides one place in an input, in one word — a side, the blueprint where nobody else may, or for an object
+    whose members differ, whose they are (ContractPresentation.Summary).
+*@
+
+@if (Label is { } label)
+{
+    <MudText Typo="Typo.body2">@label</MudText>
+}
+
+@code {
+    /// <summary>The row's word, as <see cref="ContractTree"/> gives it. Null shows nothing.</summary>
+    [Parameter] public string? Label { get; set; }
+}

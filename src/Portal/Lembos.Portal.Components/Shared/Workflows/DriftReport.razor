@@ -1,0 +1,64 @@
+@*
+    What a drift check read (ADR005): what changed outside its tool first, then every other resource or object, each a
+    panel of its own (ResourcePanels). A changed one opens into a diff of what its tool left against what was found, and
+    an unchanged one into what it holds, each whole — a module's resource in Terraform's syntax, as Terraform's own output
+    shows it; a chart's object as YAML, as Argo CD shows it. A sensitive value is never here: it reads "(sensitive
+    value)". Where the values were not kept — too long, or checked before values were kept — the log has them. A change
+    a rule of the blueprint version leaves out is shown and not counted: its resource says which rule and why, and one
+    that changed only there reads "not counted", after what drifted.
+*@
+
+<ResourcePanels Panels="@PanelsOf()" Summary="@Summary" Omitted="@(Report.Omitted + Report.UnchangedOmitted)" />
+
+@code {
+    private IReadOnlyList<ResourcePanels.Panel> PanelsOf() =>
+    [
+        .. Rows.Select(row => new ResourcePanels.Panel(
+            row.Address,
+            row.Drifted is { } changed ? Heading(changed) : row.Unchanged is { LeftOut.Count: > 0 } ? "not counted" : null,
+            "drift",
+            BodyOf(row)))
+    ];
+
+    private static RenderFragment BodyOf(Row row) => __builder =>
+    {
+        if (row.Drifted is { } drifted && Sides(drifted) is { } sides)
+        {
+            <CodeDiff Before="@sides.Before" After="@sides.After" BeforeLabel="@HeldIn(drifted.Kubernetes)"
+                      AfterLabel="Found" ContentType="@SyntaxOf(drifted.Kubernetes)" />
+        }
+        else if (row.Unchanged is { } leftOut && Sides(leftOut) is { } leftOutSides)
+        {
+            <CodeDiff Before="@leftOutSides.Before" After="@leftOutSides.After" BeforeLabel="@HeldIn(leftOut.Kubernetes)"
+                      AfterLabel="Found" ContentType="@SyntaxOf(leftOut.Kubernetes)" />
+        }
+        else if (row.Unchanged is { } unchanged && Held(unchanged) is { } held)
+        {
+            @* Whole, with no scroll of its own: the page scrolls, and a box scrolling inside it hides its end. *@
+            <CodeViewer Content="@held" Label="@($"{HeldIn(unchanged.Kubernetes)}, as found")"
+                        ContentType="@SyntaxOf(unchanged.Kubernetes)" MaxHeight="@((string?)null)" />
+        }
+        else
+        {
+            @* Without its values, what changed is said by name: the diff that would show it is not there. *@
+            if (row.Drifted is { Attributes.Count: > 0 } named)
+            {
+                <MudText Typo="Typo.body2" Class="drift-attribute-names">@string.Join(", ", named.Attributes)</MudText>
+            }
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Its values are not kept here. The log has them.</MudText>
+        }
+
+        @* Why a change the diff shows is not drift: the rule of the blueprint version that leaves it out. *@
+        foreach (var (rule, paths) in NotCounted(row))
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 drift-attribute-names">
+                Not counted as drift: the blueprint version leaves
+                @for (var at = 0; at < paths.Count; at++)
+                {
+                    @(at == 0 ? " " : at == paths.Count - 1 ? " and " : ", ")<code>@paths[at]</code>
+                }
+                out of @rule, since something other than @OwnerOf(row) is meant to change it.
+            </MudText>
+        }
+    };
+}

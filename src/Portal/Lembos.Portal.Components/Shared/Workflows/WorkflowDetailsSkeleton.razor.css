@@ -1,0 +1,42 @@
+/* The details' own layout, so nothing moves when they land: a group's steps in a column beside the step open. */
+.wf-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.wf-skeleton-head,
+.wf-skeleton-steps,
+.wf-skeleton-step {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.wf-skeleton-graph {
+    display: flex;
+    gap: 1rem;
+    overflow: hidden;
+}
+
+.wf-skeleton-group {
+    display: grid;
+    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Narrow, the details show the group's steps alone, as they do. */
+@container (max-width: 40rem) {
+    .wf-skeleton-group {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .wf-skeleton-step {
+        display: none;
+    }
+}

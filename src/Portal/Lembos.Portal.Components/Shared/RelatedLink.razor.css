@@ -1,0 +1,76 @@
+.related-link {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    padding: .625rem .75rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tone) 5%, transparent);
+    color: var(--mud-palette-text-primary);
+    text-decoration: none;
+    transition: border-color .12s ease, background-color .12s ease;
+}
+
+a.related-link:hover,
+a.related-link:focus-visible {
+    border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+    background: color-mix(in srgb, var(--tone) 10%, transparent);
+}
+
+/* A ring the keyboard can see, not only the tint a pointer gets. */
+a.related-link:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.related-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.related-label {
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--mud-palette-text-secondary);
+}
+
+.related-name {
+    font-size: .875rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.related-detail {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.related-link-empty .related-name {
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+}
+
+.related-link ::deep .related-go {
+    flex: 0 0 auto;
+    color: var(--mud-palette-text-secondary);
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity .12s ease, transform .12s ease;
+}
+
+a.related-link:hover ::deep .related-go,
+a.related-link:focus-visible ::deep .related-go {
+    opacity: 1;
+    transform: none;
+    color: var(--tone);
+}

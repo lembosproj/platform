@@ -1,0 +1,69 @@
+/* Tiles in the Profile card's own look — the text colour at a few percent, so they lift off the surface by the same
+   amount in both themes — as many abreast as the width holds. A tile is a column: its head (glyph, title, and
+   whatever qualifies it), a line of detail that takes the spare height so tiles in a row end level, and a foot. */
+.account-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: .625rem;
+}
+
+.account-tile {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    min-width: 0;
+    padding: .75rem .875rem;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
+    color: var(--mud-palette-text-primary);
+}
+
+.account-tile-head {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-width: 0;
+}
+
+.account-tile-title {
+    flex: 1;
+    min-width: 0;
+    font-size: .875rem;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.account-tile-detail {
+    flex: 1;
+    font-size: .8125rem;
+    color: var(--mud-palette-text-secondary);
+    /* Addresses and hosts carry no spaces; without this one widens its column and the grid scrolls sideways. */
+    overflow-wrap: anywhere;
+}
+
+.account-tile-foot {
+    display: flex;
+}
+
+/* The chip sits in the head's line rather than on its own margins. */
+.account-tile ::deep .account-tile-status {
+    margin: 0;
+}
+
+/* An application's tile is the link to it, so it answers the pointer and the keyboard the way a link does. */
+.account-tile-link {
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.account-tile-link:hover,
+.account-tile-link:focus-visible {
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 8%, transparent);
+}
+
+.account-tile-link:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}

@@ -1,0 +1,28 @@
+@inherits TargetConnectionFieldsBase<GcpProjectConnectionDraft>
+
+@*
+    A GCP project, in its universe — or an emulator standing in for Google. The project and its universe name its place:
+    while anything stands on the target they are shown and not changed, with the server's reason.
+*@
+
+<MudTextField T="string" @bind-Value="Draft.ProjectId" Label="Project id" Variant="Variant.Text" Margin="Margin.Dense"
+              Required="true" Disabled="@PlaceIsFixed" Placeholder="acme-prod"
+              Error="@Refused("ProjectId")" ErrorText="@Refusal("ProjectId")"
+              HelperText="@(WhyPlaceIsFixed ?? "The project every resource its modules build lands in: its id, as the console's project picker shows it — not its name or number.")" />
+<MudTextField T="string" @bind-Value="Draft.UniverseDomain" Label="Universe" Variant="Variant.Text" Margin="Margin.Dense"
+              Clearable="true" Disabled="@PlaceIsFixed" Placeholder="googleapis.com"
+              Error="@Refused("UniverseDomain")" ErrorText="@Refusal("UniverseDomain")"
+              HelperText="Only for a sovereign cloud, which serves Google's APIs under a domain of its own. Leave empty for Google's." />
+<MudTextField T="string" @bind-Value="Draft.EmulatorUrl" Label="Emulator" Variant="Variant.Text" Margin="Margin.Dense"
+              Clearable="true" Placeholder="http://floci-gcp.acme.test:4588"
+              Error="@Refused("EmulatorUrl")" ErrorText="@Refusal("EmulatorUrl")"
+              HelperText="Only for an emulator such as Floci-GCP, which Google's APIs are pointed at with its checks off. Leave empty for Google itself." />
+<div class="d-flex" style="gap:.75rem">
+    <MudTextField T="string" @bind-Value="Draft.StateLocation" Label="State location" Variant="Variant.Text"
+                  Margin="Margin.Dense" Clearable="true" Placeholder="EU"
+                  Error="@Refused("StateBucket.Location")" ErrorText="@Refusal("StateBucket.Location")"
+                  HelperText="Where its levels keep their state: a region or a multi-region. Levels keep no state in Cloud Storage here until it is said." />
+    <MudTextField T="string" @bind-Value="Draft.StateBucketName" Label="State bucket" Variant="Variant.Text"
+                  Margin="Margin.Dense" Error="@Refused("StateBucket.BucketName")" ErrorText="@Refusal("StateBucket.BucketName")"
+                  HelperText="Empty, and the platform names it and makes it on first use." />
+</div>

@@ -1,0 +1,401 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    One execution target a draft generates, and where each of its connection fields is read from — opened from its row
+    on the version page, or from "Generate a target" for a new one (ADR017).
+
+    A form rather than a table: the target's choices on one line — its type, its level, and how it is reached — then
+    each connection field it is given, labelled, where it is read from. Which fields there are follows from the type
+    and the way in, as the server's rules say, so changing either changes the form.
+
+    The author of the module knows which output is the endpoint and which the namespace; this is where they say so,
+    one reference per field, instead of a worker guessing from output names. A generated target stores no credential:
+    it is reached by exchanging the credential of the account the slot runs in.
+
+    The targets are part of the draft's composition, which is saved whole: a save sends every target with this one in
+    its place, and the sheet closes once the server has taken it.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">
+            @if (IsEnvironment)
+            {
+                <text>A target tied to the foundation is shared by every slot and reads
+                <code>outputs.*</code> and <code>environment.*</code>. One tied to the slot level is made
+                per slot and may also read <code>environment.outputs.*</code>, <code>environment.slot.name</code>, and
+                <code>environment.slot.dimensions.*</code> for a dimension this version requires of every slot.</text>
+            }
+            else
+            {
+                <text>Made per slot, read from this version's own <code>outputs.*</code>, what the slot publishes
+                as <code>environment.outputs.*</code>, and <code>environment.*</code>.</text>
+            }
+        </MudText>
+
+        @if (_refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => _refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @if (!_loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else if (_editing is not { } draft)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                This target is not in the draft any more. It may have been removed since the link was made.
+            </MudText>
+        }
+        else
+        {
+            <ContractEditor>
+                <div class="d-flex flex-wrap gap-4 mb-4">
+                    <MudSelect T="string" Label="Target" Value="@draft.Type" ValueChanged="@TypeChanged(draft)"
+                               Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Style="flex:1 1 12rem">
+                        @foreach (var type in _choices.Types)
+                        {
+                            <MudSelectItem T="string" Value="@type">
+                                <BrandIcon Brand="@ProviderBrands.Of(type)" Fallback="@LembosIcons.ExecutionTarget"
+                                           Label="@ExecutionTargetTypes.Label(type)" />
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                    @if (IsEnvironment)
+                    {
+                        <MudSelect T="string" Label="Level" @bind-Value="draft.Level" Variant="Variant.Text"
+                                   Margin="Margin.Dense" Dense="true" Style="flex:0 1 9rem">
+                            <MudSelectItem T="string" Value="@EnvironmentLevels.Slot">Slot</MudSelectItem>
+                            <MudSelectItem T="string" Value="@EnvironmentLevels.Foundation">Foundation</MudSelectItem>
+                        </MudSelect>
+                    }
+                    <MudSelect T="string" Label="Reached by" @bind-Value="draft.Method" Variant="Variant.Text"
+                               Margin="Margin.Dense" Dense="true" Style="flex:1 1 12rem">
+                        @foreach (var method in _choices.MethodsFor(draft.Type))
+                        {
+                            <MudSelectItem T="string" Value="@method">@method</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+
+                <MudText Typo="Typo.subtitle2">Connection</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                    Each field the target is given, and where it is read from.
+                </MudText>
+
+                @* Each field picks from the names its level may read, as the server lists them; one typed that is not
+                   among them is kept, and the save says why it is refused. The list is as wide as its longest name:
+                   environment.outputs.* differ only at the end. *@
+                @foreach (var field in Fields(draft))
+                {
+                    <MudAutocomplete T="string" @key="@field" Label="@field" Variant="Variant.Text" Margin="Margin.Dense"
+                                     Value="@draft.Connection.GetValueOrDefault(field)" ValueChanged="@Connect(draft, field)"
+                                     SearchFunc="@NamesFor(draft)" CoerceValue="true" ResetValueOnEmptyText="false"
+                                     MaxItems="null" Dense="true" RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"
+                                     Class="contract-code-field mb-3" HelperText="@TargetGenerationChoices.Describe(field)">
+                        <ItemTemplate Context="name">
+                            <div style="max-width:34rem">
+                                <code style="white-space:nowrap; font-size:.8125rem">@name</code>
+                                @if (DescribeName(draft, name) is { Length: > 0 } description)
+                                {
+                                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block"
+                                             Style="white-space:normal; line-height:1.3">@description</MudText>
+                                }
+                            </div>
+                        </ItemTemplate>
+                    </MudAutocomplete>
+                }
+            </ContractEditor>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Remove, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+        @if (!Adding && _editing is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@_busy"
+                       OnClick="@(() => ConfirmRemove("Stop generating this target?", "What is deployed into what this builds needs a target registered by hand."))">Remove</MudButton>
+        }
+        <MudButton StartIcon="@(Adding ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(_busy || _editing is null || !IsComplete(_editing))" OnClick="@Save">
+            @(Adding ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public Guid BlueprintId { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    [Parameter] public bool IsEnvironment { get; set; }
+
+    /// <summary>
+    /// The target that the sheet is opened for, by its position among the draft's targets. It is null when
+    /// <see cref="Adding"/> is set.
+    /// </summary>
+    [Parameter] public string? Row { get; set; }
+
+    [Parameter] public bool Adding { get; set; }
+
+    [Inject] private IDialogService Dialogs { get; set; } = null!;
+
+    private IReadOnlyList<ITargetGenerationFields> _generations = [];
+
+    /// <summary>The target being edited. It is null when the row that the link names no longer exists.</summary>
+    private GenerationDraft? _editing;
+
+    /// <summary>What a target may be generated as, read from the server's rules of each type of target.</summary>
+    private TargetGenerationChoices _choices = new([]);
+
+    /// <summary>The names each level's generation may read, as the server lists them for this version.</summary>
+    private IReadOnlyList<IGenerationNameFields> _foundationNames = [];
+    private IReadOnlyList<IGenerationNameFields> _slotNames = [];
+
+    private bool _loaded;
+    private bool _busy;
+    private string? _refusal;
+
+    // The slot level travels unchanged: this sheet edits the targets, and the composition is saved whole.
+    private bool _hasSlotLevel;
+    private ToolChoiceInput? _slotTool;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Reload();
+
+        if (Adding)
+        {
+            var type = _choices.Types.FirstOrDefault() ?? string.Empty;
+            _editing = new GenerationDraft { Type = type, Method = _choices.MethodsFor(type).FirstOrDefault() ?? string.Empty };
+        }
+        else if (int.TryParse(Row, out var index) && index >= 0 && index < _generations.Count)
+        {
+            Open(index);
+        }
+    }
+
+    private void Open(int index)
+    {
+        var generation = _generations[index];
+        _editing = new GenerationDraft
+        {
+            Index = index,
+            Level = generation.Level,
+            Type = generation.Type,
+            Method = generation.Method
+        };
+
+        foreach (var field in generation.Connection)
+            _editing.Connection[field.Field] = field.Reference;
+    }
+
+    private async Task Reload()
+    {
+        var result = await Orchestrator.GetBlueprintVersionContract.ExecuteAsync(VersionId);
+
+        if (result.IsErrorResult())
+        {
+            _refusal = result.Errors[0].Message;
+            return;
+        }
+
+        var choices = await Orchestrator.GetTargetGenerationChoices.ExecuteAsync(VersionId);
+
+        if (choices.IsErrorResult())
+        {
+            _refusal = choices.Errors[0].Message;
+            return;
+        }
+
+        _choices = new TargetGenerationChoices([.. choices.Data?.ExecutionTargetTypes ?? []]);
+        _foundationNames = [.. choices.Data?.Foundation ?? []];
+        _slotNames = [.. choices.Data?.Slot ?? []];
+
+        var version = result.Data?.BlueprintByVersion?.Versions.FirstOrDefault(candidate => candidate.Id == VersionId);
+
+        if (version is null)
+            return;
+
+        var environment = version as IEnvironmentBlueprintVersionContract;
+
+        _hasSlotLevel = environment?.SlotTool is not null;
+        _slotTool = environment?.SlotTool is { } tool
+            ? new ToolChoiceInput { Type = tool.Type.ToString(), Version = tool.Version }
+            : null;
+        _generations = [.. environment?.GeneratesTargets ?? []];
+        _loaded = true;
+    }
+
+    /// <summary>
+    /// Each type of target is reached in its own ways. So when the type changes, the way in starts at the new type's
+    /// first way.
+    /// </summary>
+    private EventCallback<string?> TypeChanged(GenerationDraft draft) =>
+        EventCallback.Factory.Create<string?>(this, type =>
+        {
+            draft.Type = type ?? string.Empty;
+            draft.Method = _choices.MethodsFor(draft.Type).FirstOrDefault() ?? string.Empty;
+        });
+
+    /// <summary>
+    /// The names that the target's level may read. The foundation has its own names. A workload and a slot level both
+    /// read a slot's names.
+    /// </summary>
+    private IReadOnlyList<IGenerationNameFields> NamesAt(GenerationDraft draft) =>
+        IsEnvironment && draft.Level == EnvironmentLevels.Foundation ? _foundationNames : _slotNames;
+
+    /// <summary>The names matching what is typed, each whole.</summary>
+    private Func<string?, CancellationToken, Task<IEnumerable<string>>> NamesFor(GenerationDraft draft) =>
+        (text, _) => Task.FromResult(NamesAt(draft)
+            .Select(name => name.Name)
+            .Where(name => name.Contains(text?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase)));
+
+    private string? DescribeName(GenerationDraft draft, string name) =>
+        NamesAt(draft).FirstOrDefault(candidate => candidate.Name == name)?.Description;
+
+    private EventCallback<string?> Connect(GenerationDraft draft, string name) =>
+        EventCallback.Factory.Create<string?>(this, value => draft.Connection[name] = value ?? string.Empty);
+
+    /// <summary>
+    /// The connection fields the target maps, as the server's rules give them for its type and way in.
+    /// </summary>
+    private IReadOnlyList<string> Fields(GenerationDraft draft) => _choices.FieldsFor(draft.Type, draft.Method);
+
+    private bool IsComplete(GenerationDraft draft) => draft.Maps(Fields(draft));
+
+    /// <summary>Saves every stored target, with this one in its place. The composition is always saved whole.</summary>
+    private Task Save()
+    {
+        if (_editing is not { } draft)
+            return Task.CompletedTask;
+
+        // Caught here rather than sent: the domain refuses it too, and saying so names the fix.
+        if (_generations.Where((_, index) => index != draft.Index).Any(generation => generation.Type == draft.Type))
+        {
+            _refusal = $"There is already {Article.Before(ExecutionTargetTypes.Label(draft.Type))} target. One per type is what keeps deploying into a slot a lookup.";
+            return Task.CompletedTask;
+        }
+
+        var targets = _generations.Select(Stored).ToList();
+
+        if (draft.Index is { } at)
+            targets[at] = draft.ToInput(IsEnvironment, Fields(draft));
+        else
+            targets.Add(draft.ToInput(IsEnvironment, Fields(draft)));
+
+        return Act(() => SaveAll(targets));
+    }
+
+    private async Task ConfirmRemove(string title, string message)
+    {
+        var confirm = await Dialogs.ShowAsync<ConfirmDialog>(title, new DialogParameters<ConfirmDialog>
+        {
+            { sheet => sheet.Message, message },
+            { sheet => sheet.ConfirmLabel, "Remove" },
+            { sheet => sheet.ConfirmColor, Color.Error },
+            { sheet => sheet.OnConfirm, RemoveCommand }
+        });
+
+        if (await confirm.Result is { Canceled: false })
+            Dialog.Close(DialogResult.Ok(true));
+    }
+
+    private Task<MutationOutcome> RemoveCommand() =>
+        SaveAll([.. _generations.Where((_, at) => at != _editing?.Index).Select(Stored)]);
+
+    private async Task<MutationOutcome> SaveAll(List<TargetGenerationInput> targets) =>
+        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftComposition.ExecuteAsync(
+            new UpdateBlueprintDraftCompositionInput
+            {
+                Id = BlueprintId,
+                VersionId = VersionId,
+                KeepSlotLevel = _hasSlotLevel,
+                SlotTool = _slotTool,
+                GeneratesTargets = targets,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
+            }));
+
+    private static TargetGenerationInput Stored(ITargetGenerationFields generation) => new()
+    {
+        Level = generation.Level,
+        Type = generation.Type,
+        Method = generation.Method,
+        Connection =
+        [
+            .. generation.Connection.Select(field => new TargetConnectionFieldInput
+            {
+                Field = field.Field,
+                Reference = field.Reference
+            })
+        ]
+    };
+
+    /// <summary>
+    /// Sends one command. The sheet closes once the server accepts it, and says why when the server refuses it.
+    /// </summary>
+    private async Task Act(Func<Task<MutationOutcome>> command)
+    {
+        _busy = true;
+        _refusal = null;
+
+        try
+        {
+            var outcome = await command();
+
+            if (!outcome.Succeeded)
+            {
+                _refusal = outcome.Message;
+                return;
+            }
+
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>A target as the form holds it.</summary>
+    private sealed class GenerationDraft
+    {
+        /// <summary>Its position among the stored targets. It is null for a target that is being added.</summary>
+        public int? Index { get; init; }
+
+        public string Level { get; set; } = EnvironmentLevels.Slot;
+
+        public string Type { get; set; } = string.Empty;
+
+        public string Method { get; set; } = string.Empty;
+
+        public Dictionary<string, string> Connection { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Whether every field it must map says where it is read from.</summary>
+        public bool Maps(IReadOnlyList<string> fields) =>
+            fields.Count > 0 && fields.All(name => !string.IsNullOrWhiteSpace(Connection.GetValueOrDefault(name)));
+
+        public TargetGenerationInput ToInput(bool isEnvironment, IReadOnlyList<string> fields) => new()
+        {
+            Level = isEnvironment ? Level : EnvironmentLevels.Slot,
+            Type = Type,
+            Method = Method,
+            Connection =
+            [
+                .. fields.Select(name => new TargetConnectionFieldInput
+                {
+                    Field = name,
+                    Reference = Connection.GetValueOrDefault(name)?.Trim() ?? string.Empty
+                })
+            ]
+        };
+    }
+}

@@ -1,0 +1,30 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+  Identity's own guards, tested without a host. These are decisions a UserManager makes about a single
+  account — no database, no token, no app graph — so they belong in the fast suite rather than behind the
+  one fixture that starts Postgres, Redis and Temporal.
+
+  Distinct from Lembos.IntegrationTests, which exists for the questions only a running platform can answer.
+  A guard that refuses an operation is not one of those: it refuses or it does not.
+  -->
+  <ItemGroup>
+    <!--
+    A real relational store for the one test that is about a transaction rather than about a decision.
+    Whether the activation and the trigger it owes commit together cannot be answered by a fake store: the
+    guarantee *is* that one SaveChanges carries both.
+    -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Identity\Lembos.Identity.Server\Lembos.Identity.Server.csproj" />
+  </ItemGroup>
+
+</Project>

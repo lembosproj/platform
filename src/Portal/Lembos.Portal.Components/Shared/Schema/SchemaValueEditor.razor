@@ -1,0 +1,175 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    A JSON value entered as its type asks — the one value editor of the Portal: a select for a closed set or a
+    boolean, a number field for a number, a text field for a string, an entry at a time for a map, a member at a time
+    for an object that declares its members, an item at a time for an array. Read from one model of the schema
+    (JsonSchemaNode) and drawn as underlined fields that sit in a table row. Only what the schema does not say enough
+    about — a tuple, a union — is written as JSON.
+*@
+
+
+@switch (Node?.Type)
+{
+    case JsonSchemaType.Map:
+        <SchemaMapEditor Value="@Value" ValueChanged="@ValueChanged" ValueSchema="@Node.Items" />
+        break;
+
+    case JsonSchemaType.Choice:
+        <MudSelect T="string" Value="@Scalar" ValueChanged="@SetText" Variant="Variant.Text" Margin="Margin.Dense"
+                   Dense="true" Clearable="true" Placeholder="@Placeholder" aria-label="@(Label ?? "Value")">
+            @foreach (var choice in Node.Choices)
+            {
+                <MudSelectItem T="string" Value="@choice">@choice</MudSelectItem>
+            }
+        </MudSelect>
+        break;
+
+    case JsonSchemaType.Boolean:
+        <MudSelect T="string" Value="@Scalar" ValueChanged="@SetBoolean" Variant="Variant.Text" Margin="Margin.Dense"
+                   Dense="true" Clearable="true" Placeholder="@Placeholder" aria-label="@(Label ?? "Value")">
+            <MudSelectItem T="string" Value="@("true")">true</MudSelectItem>
+            <MudSelectItem T="string" Value="@("false")">false</MudSelectItem>
+        </MudSelect>
+        break;
+
+    case JsonSchemaType.Integer or JsonSchemaType.Number:
+        <MudTextField T="string" Value="@(_malformed ? _typed : Scalar)" ValueChanged="@SetNumber" Variant="Variant.Text" Margin="Margin.Dense"
+                      Immediate="true" InputMode="InputMode.numeric" Placeholder="@Placeholder" AutoFocus="@AutoFocus"
+                      Error="@_malformed" ErrorText="Not a number." Class="contract-code-field"
+                      aria-label="@(Label ?? "Value")" />
+        break;
+
+    case JsonSchemaType.Object:
+        <SchemaObjectEditor Schema="@Node" Value="@Value" ValueChanged="@ValueChanged" />
+        break;
+
+    case JsonSchemaType.Array:
+        <SchemaListEditor ItemSchema="@Node.Items" Unique="@Node.Unique" Value="@Value" ValueChanged="@ValueChanged" />
+        break;
+
+    case JsonSchemaType.Text:
+        <MudTextField T="string" Value="@Scalar" ValueChanged="@SetText" Variant="Variant.Text" Margin="Margin.Dense"
+                      Immediate="true" Placeholder="@Placeholder" Class="contract-code-field" AutoFocus="@AutoFocus"
+                      aria-label="@(Label ?? "Value")" />
+        break;
+
+    default:
+        <MudTextField T="string" Value="@Value" ValueChanged="@ValueChanged" Variant="Variant.Text"
+                      Margin="Margin.Dense" Immediate="true" Placeholder="@(Placeholder ?? "As JSON — a string is quoted.")" AutoFocus="@AutoFocus"
+                      Error="@(Malformed is not null)" ErrorText="@Malformed" Class="contract-code-field"
+                      aria-label="@(Label ?? "Value")" />
+        break;
+}
+
+@code {
+    /// <summary>The JSON Schema fragment the value is of, or null for any.</summary>
+    [Parameter] public string? TypeSchema { get; set; }
+
+    /// <summary>
+    /// The schema as already read, such as a member's or an item's. It is passed down rather than read again.
+    /// </summary>
+    [Parameter] public JsonSchemaNode? Schema { get; set; }
+
+    /// <summary>The value, as JSON.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    [Parameter] public string? Label { get; set; }
+
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>
+    /// Whether the field to type in takes the focus. An item that was just added is the next thing typed.
+    /// </summary>
+    [Parameter] public bool AutoFocus { get; set; }
+
+    private bool _malformed;
+
+    /// <summary>
+    /// A number as typed while it does not parse yet, so that it is not removed while the author is still typing.
+    /// </summary>
+    private string? _typed;
+
+    private JsonSchemaNode? Node { get; set; }
+
+    private string? _readSchema;
+
+    /// <summary>
+    /// Reads the schema once per schema, not on every render, because a cell renders again on each keystroke.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (Schema is not null)
+        {
+            Node = Schema;
+        }
+        else if (_readSchema != TypeSchema || Node is null)
+        {
+            _readSchema = TypeSchema;
+            Node = string.IsNullOrWhiteSpace(TypeSchema) ? null : JsonSchemaNode.Parse(TypeSchema);
+        }
+    }
+
+    private JsonNode? Parsed
+    {
+        get
+        {
+            try
+            {
+                return string.IsNullOrWhiteSpace(Value) ? null : JsonNode.Parse(Value);
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>A scalar as typed: a string unquoted, anything else as written.</summary>
+    private string? Scalar => Parsed switch
+    {
+        null => null,
+        JsonValue value when value.TryGetValue<string>(out var text) => text,
+        { } other => other.ToJsonString()
+    };
+
+    private string? Malformed
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Value))
+                return null;
+
+            try
+            {
+                JsonNode.Parse(Value);
+                return null;
+            }
+            catch (JsonException)
+            {
+                return "Not JSON. A string is written in quotes.";
+            }
+        }
+    }
+
+    private Task SetText(string? entered) =>
+        ValueChanged.InvokeAsync(string.IsNullOrEmpty(entered) ? null : JsonValue.Create(entered).ToJsonString());
+
+    private Task SetBoolean(string? entered) =>
+        ValueChanged.InvokeAsync(string.IsNullOrEmpty(entered) ? null : entered);
+
+    /// <summary>
+    /// Holds a number as typed until it parses, such as <c>-</c> before <c>-1</c>. It is sent only once it parses.
+    /// </summary>
+    private Task SetNumber(string? entered)
+    {
+        _typed = entered;
+        _malformed = !string.IsNullOrWhiteSpace(entered) && !double.TryParse(entered, out _);
+        return _malformed
+            ? Task.CompletedTask
+            : ValueChanged.InvokeAsync(string.IsNullOrWhiteSpace(entered) ? null : entered.Trim());
+    }
+}

@@ -1,0 +1,43 @@
+@implements IAsyncDisposable
+
+@*
+    Two versions of a document, what changed between them marked: what was applied against what is there now.
+    Read-only, as CodeViewer is. Two switches, each on or off: Compact shows only what changed, with a few lines around
+    it, and off shows it among everything that did not; Split puts the two sides in two columns, and off draws one
+    column with what was removed above what replaced it. At first it is compact, in one column.
+
+    The plain rendering comes first and stays until the diff is drawn, so a reader whose script never loads still
+    has both sides, without the marks.
+*@
+
+<div class="code-diff">
+    <div class="code-diff-bar">
+        @if (_split)
+        {
+            <div class="code-diff-sides" aria-hidden="true">
+                <span>@BeforeLabel</span>
+                <span>@AfterLabel</span>
+            </div>
+        }
+        else
+        {
+            <div class="code-diff-legend" aria-hidden="true">
+                <span class="code-diff-removed">− @BeforeLabel</span>
+                <span class="code-diff-added">+ @AfterLabel</span>
+            </div>
+        }
+        <span class="code-diff-mode" role="group" aria-label="How the diff is drawn">
+            <button type="button" class="@ToggleClass(_compact)" aria-pressed="@(_compact ? "true" : "false")"
+                    title="Only what changed, with a few lines around it" @onclick="@ToggleCompact">Compact</button>
+            <button type="button" class="@ToggleClass(_split)" aria-pressed="@(_split ? "true" : "false")"
+                    title="The two sides in two columns" @onclick="@ToggleSplit">Split</button>
+        </span>
+    </div>
+
+    <div class="code-diff-plain @(_ready ? "code-diff-hidden" : "")">
+        <pre class="code-diff-body" tabindex="0" aria-label="@BeforeLabel" style="@MaxHeightStyle">@Before</pre>
+        <pre class="code-diff-body" tabindex="0" aria-label="@AfterLabel" style="@MaxHeightStyle">@After</pre>
+    </div>
+
+    <div id="@_diffId" class="code-diff-view @(_ready ? "" : "code-diff-hidden")"></div>
+</div>

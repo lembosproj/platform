@@ -1,0 +1,99 @@
+@*
+    Editing an entity's links out — a runbook, a dashboard, a repository.
+
+    A row per link rather than one box of text. A link is two things, a label and an address, and the pair
+    has to stay together; a textarea of URLs makes the reader invent a separator and gives them nowhere to
+    put the label.
+
+    The URL is what a link *is*, so it is the required half. A link with no title still works — the list
+    falls back to showing the address — where a title with no address is nothing at all.
+*@
+
+<div>
+    <div class="d-flex align-center justify-space-between mb-1">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Label</MudText>
+        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text"
+                   Color="Color.Primary" OnClick="@Add">
+            Add link
+        </MudButton>
+    </div>
+
+    @if (Values.Count == 0)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            None yet. Links appear on the entity's page for anyone who opens it.
+        </MudText>
+    }
+
+    @foreach (var (link, index) in Values.Select((link, index) => (link, index)))
+    {
+        <div class="link-row" @key="index">
+            <MudTextField T="string" Value="@link.Title" ValueChanged="@(value => SetTitle(index, value))"
+                          Label="Title" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                          Placeholder="Runbook" />
+
+            <MudTextField T="string" Value="@link.Url" ValueChanged="@(value => SetUrl(index, value))"
+                          Label="URL" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                          Required="true" Placeholder="https://…"
+                          Error="@(IsBlank(link.Url) && !IsBlank(link.Title))"
+                          ErrorText="A link needs an address." />
+
+            <MudTooltip Text="Remove">
+                <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Color="Color.Default"
+                               OnClick="@(() => Remove(index))" aria-label="Remove link" />
+            </MudTooltip>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Links";
+
+    [Parameter] public IReadOnlyList<EntityLinkInput> Values { get; set; } = [];
+
+    [Parameter] public EventCallback<IReadOnlyList<EntityLinkInput>> ValuesChanged { get; set; }
+
+    private static bool IsBlank(string? value) => string.IsNullOrWhiteSpace(value);
+
+    private Task Add() => Publish([.. Values, new EntityLinkInput { Url = string.Empty }]);
+
+    private Task Remove(int index) => Publish([.. Values.Where((_, i) => i != index)]);
+
+    private Task SetTitle(int index, string? title) =>
+        Replace(index, link => new EntityLinkInput
+        {
+            Url = link.Url,
+            Title = title,
+            // Icon and type are carried rather than edited. Nothing in the Portal sets them and the command
+            // replaces the metadata whole, so rebuilding a link without them would quietly drop whatever put
+            // them there.
+            Icon = link.Icon,
+            Type = link.Type
+        });
+
+    private Task SetUrl(int index, string? url) =>
+        Replace(index, link => new EntityLinkInput
+        {
+            Url = url ?? string.Empty,
+            Title = link.Title,
+            Icon = link.Icon,
+            Type = link.Type
+        });
+
+    private Task Replace(int index, Func<EntityLinkInput, EntityLinkInput> update) =>
+        Publish([.. Values.Select((link, i) => i == index ? update(link) : link)]);
+
+    /// <summary>
+    /// Publishes the list, dropping any row with no address.
+    /// </summary>
+    /// <remarks>
+    /// A reader adds a link by adding a blank row. The row exists before they type into it, so it must not be sent.
+    /// Blank rows are dropped on publish rather than refused on save. Otherwise the reader would get a validation error
+    /// about a row they created by clicking Add and then decided not to use.
+    /// </remarks>
+    private Task Publish(IReadOnlyList<EntityLinkInput> links) => ValuesChanged.InvokeAsync(links);
+
+    /// <summary>What the command should receive: the rows that have an address.</summary>
+    public static List<EntityLinkInput> Complete(IReadOnlyList<EntityLinkInput> links) =>
+        [.. links.Where(link => !IsBlank(link.Url))];
+}

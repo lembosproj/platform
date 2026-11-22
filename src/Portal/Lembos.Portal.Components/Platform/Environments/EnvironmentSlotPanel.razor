@@ -1,0 +1,409 @@
+@*
+    One slot: what is standing in it, where it runs and what has run there — and, on the Slot allocation tab, whether new
+    work may be scheduled here and every act on the slot, beside the details that decide them. The Overview shows
+    the same details with no acts (ShowsActs).
+
+    The page's acts stay the page's. Recreating the slot opens a dialog that re-reads the environment when it succeeds,
+    so this raises it and the page carries it out. Tearing the slot down is in the page's Actions menu.
+*@
+
+@* Whether new work may be scheduled here, and the acts that
+   change it — for a slot the version in force declares and
+   that has an instance, built or still being built. The state
+   is kept on the instance, so a slot with none has nothing to
+   mark, and one torn down takes nothing whatever it is marked. *@
+@if (ShowsActs
+     && Environment.EffectiveVersion is { } inForce
+     && EnvironmentStanding.DeclaredSlot(inForce, Slot.Name) is { } declaredSlot
+     && Slot.Instance is { } marked
+     && !EnvironmentStanding.IsTornDown(marked.Lifecycle))
+{
+    <SlotStatePanel EnvironmentId="@Environment.Id"
+                    SlotName="@declaredSlot.Name"
+                    State="@marked.SlotState"
+                    DrainingUntil="@marked.DrainingUntil"
+                    StateReason="@marked.StateReason"
+                    StateChangedAt="@marked.StateChangedAt"
+                    Stands="@marked.IsStanding"
+                    DependsOn="@declaredSlot.DependsOn"
+                    IsProduction="@EnvironmentStages.IsProduction(Environment.Stage)"
+                    Changed="@OnStateChanged"
+                    OnOpenWorkflow="@OnOpenWorkflow" />
+}
+
+@*
+    A slot going away, or gone: what it is doing, or how to have it back. Tearing a slot down is offered in the page's
+    Actions menu.
+*@
+@if (Slot.Instance is { } standingSlot)
+{
+    @if (standingSlot.Lifecycle is InstanceLifecycle.Terminating)
+    {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+            Being torn down. Its drain and the teardown of each level are steps of its teardown —
+            <MudLink Href="@LatestWorkHref(standingSlot)" Typo="Typo.body2">follow it in Activity</MudLink>.
+        </MudAlert>
+    }
+    else if (standingSlot.Lifecycle is InstanceLifecycle.Terminated)
+    {
+        @* Gone, on purpose. Its state and last observation
+           would describe a slot that no longer stands, so this is
+           all it says — and how to have it back. *@
+        @*
+            How to have it back depends on what the version in force says
+            about it, and the server refuses a recreate the version
+            contradicts. So that is said here rather than discovered in the
+            dialog: a slot the version no longer declares has nothing to be
+            recreated as. A slot cordoned or draining before its teardown comes
+            back schedulable, so nothing has to be cleared first.
+        *@
+        var declaredNow = EnvironmentStanding.DeclaredSlot(Environment.EffectiveVersion, standingSlot.SlotName);
+        <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                  Icon="@LembosIcons.Ui.Delete">
+            <div class="slot-torn-down">
+                <MudText Typo="Typo.body2">
+                    Torn down <Timestamp Value="@standingSlot.Audit?.LastModifiedAt" />.
+                    Nothing stands here, so work placed on this slot has nowhere to run.
+                    <MudLink Href="@LatestWorkHref(standingSlot)" Typo="Typo.body2">See the teardown</MudLink>.
+                    @if (declaredNow is null)
+                    {
+                        <span> The version in force no longer declares it, so there is nothing to recreate it as.</span>
+                    }
+                </MudText>
+                @if (ShowsActs && declaredNow is not null)
+                {
+                    <div class="d-flex" style="gap:.5rem">
+                        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentInstancesWrite">
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary"
+                                       StartIcon="@LembosIcons.Ui.Restore"
+                                       OnClick="@(() => OnRecreate.InvokeAsync(standingSlot))">
+                                Recreate
+                            </MudButton>
+                        </PermissionView>
+                    </div>
+                }
+            </div>
+        </MudAlert>
+    }
+
+}
+
+@if (Slot.Instance is { Lifecycle: InstanceLifecycle.Terminated })
+{
+    @* Said by the notice above; nothing here stands to describe. *@
+}
+else if (Slot.Instance is not { } instance)
+{
+    @* Declared and not realised is a real state, and a
+       different one from "no such slot". *@
+    <InlineEmpty Text="Nothing has been built here. Work placed
+                       in this slot has nowhere to run until
+                       the environment is built." />
+}
+else
+{
+    @* Said above the facts, because it changes what every one of them means: a
+       slot nothing declares is running with nothing describing it. *@
+    @if (!Standing.IsDeclared(instance.SlotName))
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+            The version in force does not declare this Slot. It is running with
+            nothing describing it.
+        </MudAlert>
+    }
+
+    @*
+        History first.
+
+        What has run here was a link at the bottom of the outputs card, which meant
+        the first question a reader has about a slot — "has anything happened to
+        this, and did it work" — was answered last and on another tab. An empty
+        outputs table and a failed build an hour ago are the same picture without it.
+    *@
+    <MudGrid>
+        @*
+            Instance only. What a version *declares* about this slot lives on
+            the Versions tab, beside the version that declares it.
+
+            A "Declared by" card sat here with a version picker of its own, which
+            was the right diagnosis and the wrong cure: it gave the slot a second
+            version selector, disagreeing with the page's own, and it hid itself
+            entirely whenever an environment had only one version — so the case it
+            existed for, reading an older version's account of a slot, was the one
+            case it could not serve.
+            <para/>
+            A slot is not a third thing beside version and instance. It is a
+            slot that each of them says something about, so each of them says it:
+            the Versions tab carries what a version declares about its slots, and
+            this tab carries what is standing in one.
+        *@
+        @*
+            What is actually standing in the slot — the instance half, as one
+            column beside the declaration.
+
+            Stacked rather than set out as a third card on a row of its own, which
+            is where "Runs on" ended up when all three were peers: two cards on the
+            first row and one alone on the second, with the page's own argument —
+            declaration on one side, instance on the other — contradicted by the
+            arrangement. Where a slot runs is a fact about the instance, so it
+            belongs under the rest of them.
+        *@
+        @*
+            Side by side again, now that the declaration has gone to the
+            Versions tab where it belongs.
+
+            These two were stacked in one half-row while a "Declared by" card
+            held the other; with that gone the column left an empty half of
+            every screen, and two cards of six facts each read perfectly well
+            abreast.
+        *@
+        @if (!ShowsActs)
+        {
+        @*
+            The facts straight under the slot's own header line, in two columns — no card of their own: the slot's
+            section is already the frame, and a titled card inside it read as a box in a box.
+        *@
+        <MudItem xs="12">
+                <PropertyList Columns="2">
+                    @* Both halves: a live slot that is cordoned
+                       stands and takes no new placements. *@
+                    <Property Name="Schedulable">
+                        <MudText Typo="Typo.body2">
+                            @(instance.IsSchedulable
+                                ? "Yes"
+                                : !instance.IsLive
+                                    ? $"No — {StatusPresentation.Label(instance.Lifecycle).ToLowerInvariant()}"
+                                    : !instance.IsStanding
+                                        ? "No — its slot level is not built yet"
+                                    : $"No — slot {(instance.SlotState is { } state ? StatusPresentation.Label(state) : "undeclared").ToLowerInvariant()}")
+                        </MudText>
+                    </Property>
+                    <Property Name="Last observed">
+                        @if (instance.ObservedAt is not null)
+                        {
+                            <Timestamp Value="@instance.ObservedAt" />
+                        }
+                        else
+                        {
+                            @* Nothing has reported, which is not the same as
+                               unhealthy — and the two are routinely read as one
+                               another. *@
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Nothing has reported on this yet.
+                            </MudText>
+                        }
+                    </Property>
+                    <Property Name="Last healthy">
+                        <Timestamp Value="@instance.LastHealthyAt" />
+                    </Property>
+                    <Property Name="Applied">
+                        @if (!instance.IsStanding)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Nothing of its own is built yet to compare.
+                            </MudText>
+                        }
+                        else if (instance.IsOutOfDate)
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Info">
+                                Out of date: what is built is not what the version asks for.
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Up to date: matches what was asked for.
+                            </MudText>
+                        }
+                    </Property>
+                    <Property Name="Owner" Value="@instance.Owner?.Name" />
+
+                    @*
+                        The slot's own provenance, as two rows rather than the
+                        half-width History card it was.
+
+                        That card sat alone on the last row of the tab with two
+                        lines in it and empty space beside — the same demotion the
+                        page's own audit card got, and for the same reason. When a
+                        instance was first built and when anything last touched
+                        it belongs with the rest of how it stands.
+                    *@
+                    <Property Name="Built">
+                        @if (instance is { IsLive: true, IsStanding: false })
+                        {
+                            @* The landing zone it shares stands; the slot level does not — the build it
+                               would date is not there. *@
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Not built yet — its slot level has not been built
+                            </MudText>
+                        }
+                        else if (Standing.BuiltAt(instance.SlotName) is { } builtAt)
+                        {
+                            <MudText Typo="Typo.body2" HtmlTag="span">
+                                <Timestamp Value="@builtAt" />
+                            </MudText>
+                        }
+                        else if (!instance.IsLive)
+                        {
+                            @* A slot recreated after a teardown keeps its record,
+                               so the record's age is not when anything was built. *@
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Not built yet
+                            </MudText>
+                        }
+                        else
+                        {
+                            @* Live, with its build older than the attempts loaded
+                               here: when the slot was realised is the best left. *@
+                            <MudText Typo="Typo.body2" HtmlTag="span">
+                                <Timestamp Value="@instance.Audit?.CreatedAt" />
+                            </MudText>
+                            @if (instance.Audit?.CreatedBy is { } builder)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    by <ActorLink Actor="@builder" />
+                                </MudText>
+                            }
+                        }
+                    </Property>
+
+                    <Property Name="Last changed">
+                        @if (instance.Audit?.LastModifiedAt is null)
+                        {
+                            @* Never modified is a fact, not a gap: nothing has
+                               touched this since it was built. *@
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                Never changed
+                            </MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" HtmlTag="span">
+                                <Timestamp Value="@instance.Audit?.LastModifiedAt" />
+                            </MudText>
+                            @if (instance.Audit?.LastModifiedBy is { } editor)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    by <ActorLink Actor="@editor" />
+                                </MudText>
+                            }
+                        }
+                    </Property>
+                </PropertyList>
+        </MudItem>
+        }
+        else
+        {
+        @*
+            Where it runs, on the Slot allocation tab beside the acts — the target a cordon or a recreate is about.
+            The Overview reads the slot's details instead.
+        *@
+        <MudItem xs="12" Class="d-flex">
+            <DetailCard Title="Runs on">
+                <Actions>
+                    <CardNote Title="Runs on" Summary="where work in this slot goes">
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            The <em>registered</em> target is the account this slot's
+                            levels are provisioned into. A <em>generated</em> one is what
+                            they built there — a cluster shared by every slot, a namespace
+                            of this one — reached by exchanging that account's credential.
+                            A rollout goes to this slot's generated target of the type its
+                            blueprint needs, then the environment's, then the registered one.
+                        </MudText>
+                    </CardNote>
+                </Actions>
+                <ChildContent>
+                @*
+                    Every target of this slot, indented by the blueprint's own
+                    levels: the account, what the foundation generated in
+                    it, and this slot's own under that (ADR005).
+                *@
+                @if (instance.Targets.Count > 0)
+                {
+                    var slotTargets = Standing.TargetsFor(instance);
+
+                    <div class="target-lines">
+            @foreach (var target in slotTargets)
+            {
+                <TargetLine @key="target.Id" Target="@target"
+                            Depth="@EnvironmentStanding.DepthOf(target, slotTargets)" />
+            }
+        </div>
+
+                    <TargetGenerationNotes Generations="@Environment.TargetGenerations.Where(generation => generation.SlotName == instance.SlotName)" />
+
+                    @foreach (var bound in instance.Targets.Where(bound => !Environment.ExecutionTargets.Any(target => target.Id == bound.TargetId)))
+                    {
+                        @* Bound to a target the version no longer names. *@
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">
+                            Bound for @bound.Key to
+                            <MudLink Href="@EntityTypes.ExecutionTargets.HrefFor(bound.TargetId)" Typo="Typo.caption">@(bound.Target?.QualifiedName ?? bound.Key)</MudLink>,
+                            which the version in force no longer names.
+                        </MudText>
+                    }
+
+                    @* Bound once, when the slot was first built, and not re-derived
+                       per deployment — so this is where work here runs, not where it
+                       would run if something resolved again now. *@
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-2">
+                        Bound <Timestamp Value="@instance.TargetBoundAt" />
+                    </MudText>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined"
+                              Dense="true">
+                        Nothing is bound, so work placed on this slot has nowhere
+                        to run.
+                    </MudAlert>
+                }
+
+                </ChildContent>
+            </DetailCard>
+        </MudItem>
+
+        @*
+            The state Lembos keeps for what is built here — the slot's level and each workload's — and the work holding
+            each, beside the acts: releasing a lock work left behind is one of them. The foundation's is on its own card.
+        *@
+        <MudItem xs="12">
+            <DetailCard Title="State">
+                <KeptState EnvironmentId="@Environment.Id" SlotName="@instance.SlotName" />
+            </DetailCard>
+        </MudItem>
+
+        }
+    </MudGrid>
+}
+
+@code {
+    /// <summary>
+    /// The newest work at the slot, open on the Activity tab. While the slot is being torn down, that work is its
+    /// teardown.
+    /// </summary>
+    private string LatestWorkHref(IGetEnvironment_Environment_Instances slot) =>
+        slot.LatestGroupExecution is IGroupExecutionSummaryFields latest
+            ? EnvironmentLinks.Workflow(Environment.Id, latest.WorkflowId)
+            : EnvironmentLinks.Activity(Environment.Id);
+
+    /// <summary>The environment as the page read it, and what the page works out from it.</summary>
+    [Parameter, EditorRequired] public EnvironmentStanding Standing { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SlotRow Slot { get; set; } = null!;
+
+    /// <summary>
+    /// Whether the slot's acts are offered: cordoning, draining, tearing down and recreating. They are offered on the
+    /// Allocation tab, beside the details that decide them. The Overview shows the details alone.
+    /// </summary>
+    [Parameter] public bool ShowsActs { get; set; }
+
+    /// <summary>Raised when the slot's state changed from its own panel: cordoned, drained or uncordoned.</summary>
+    [Parameter] public EventCallback OnStateChanged { get; set; }
+
+    [Parameter] public EventCallback<IGetEnvironment_Environment_Instances> OnRecreate { get; set; }
+
+    /// <inheritdoc cref="SlotStatePanel.OnOpenWorkflow"/>
+    [Parameter] public EventCallback<Guid> OnOpenWorkflow { get; set; }
+
+    private IGetEnvironment_Environment Environment => Standing.Environment;
+}

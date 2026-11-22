@@ -1,0 +1,42 @@
+@*
+    Moving something between software systems.
+
+    Components, APIs and resources all sit in one, and all three move the same way. The system is optional
+    for an API — a shared contract can be catalogued before anyone owns it — and required for the other two,
+    which is a difference the server states rather than this dialog.
+*@
+
+<EntityFormDialog ConfirmLabel="Move" SuccessMessage="@($"{Type.Singular} moved.")" OnSubmit="@Submit"
+                  Description="@Description">
+    <ChildContent Context="errors">
+        <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)"
+                              Required="@Required"
+                              Error="@(errors.Has(SystemField) || errors.Has(GeneralField))"
+                              ErrorText="@(errors.First(SystemField) ?? errors.First(GeneralField))"
+                              HelperText="@(Required ? null : "Clear the field to leave this outside any system.")" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string SystemField = "SoftwareSystemId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public EntityType Type { get; set; } = null!;
+
+    [Parameter] public SoftwareSystemOption? CurrentSystem { get; set; }
+
+    /// <summary>False only for an API, which may exist without a system.</summary>
+    [Parameter] public bool Required { get; set; } = true;
+
+    [Parameter, EditorRequired] public Func<Guid?, Task<MutationOutcome>> Move { get; set; } = null!;
+
+    private SoftwareSystemOption? _system;
+
+    private string Description =>
+        $"Moving this {Type.Singular.ToLowerInvariant()} changes which system it is delivered with. "
+        + "It keeps its own name, owner and dependencies.";
+
+    protected override void OnInitialized() => _system = CurrentSystem;
+
+    private Task<MutationOutcome> Submit() => Move(_system?.Id);
+}

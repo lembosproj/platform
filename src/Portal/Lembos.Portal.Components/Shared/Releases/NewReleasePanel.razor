@@ -1,0 +1,201 @@
+@inject IOrchestratorClient Orchestrator
+@inject ISnackbar Snackbar
+
+@*
+    Creating a release of this component: the artifact it ships and the spec version it ships with — the one in force
+    unless another published one is picked. Nothing else: creating is releasing, and the release walks that version's
+    path on its own, each stop entered once the ones before it are reached and held only by promotion-time policy
+    (ADR015).
+
+    A panel beside the path rather than a dialog over it, because the path is what the release is about.
+*@
+
+<div class="new-release">
+    <div class="new-release-head">
+        <div>
+            <MudText Typo="Typo.h6">Create a new release</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">@ComponentName</MudText>
+        </div>
+        <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" aria-label="Close"
+                       OnClick="@(() => OnClose.InvokeAsync())" />
+    </div>
+
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">
+        It deploys as soon as it is created and walks the spec version's path on its own, stopping only where a policy
+        asks somebody to agree.
+    </MudText>
+
+    @if (_loading)
+    {
+        <LoadingSkeleton Shape="LoadingShape.Form" Rows="2" />
+    }
+    else if (_loadProblem is { } loadProblem)
+    {
+        <RequestState Error="@loadProblem" OnRetry="@LoadAsync" />
+    }
+    else
+    {
+        <section class="new-release-section">
+            @if (_artifacts.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">
+                    This component has no artifact that can be released. Publish one, or check whether the artifacts it
+                    has are quarantined.
+                </MudAlert>
+            }
+            else
+            {
+                <MudSelect T="Guid?" Label="Artifact" Value="@_artifactId" Dense="true" Variant="Variant.Text"
+                           ValueChanged="@(value => _artifactId = value)">
+                    @foreach (var artifact in _artifacts)
+                    {
+                        <MudSelectItem T="Guid?" Value="@artifact.Id">@Describe(artifact)</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        </section>
+
+        <section class="new-release-section">
+            @if (_versions.Count == 0)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Variant="Variant.Text">
+                    This component has no published spec version, so a release has no path to walk. Publish one first.
+                </MudAlert>
+            }
+            else
+            {
+                <MudSelect T="Guid?" Label="Spec version" Value="@_specVersionId" Dense="true" Variant="Variant.Text"
+                           HelperText="Its path, values and chart are what the release walks with, whatever is published after."
+                           ValueChanged="@(value => _specVersionId = value)">
+                    @foreach (var version in _versions)
+                    {
+                        <MudSelectItem T="Guid?" Value="@version.Id">
+                            @version.VersionTag@(version.Id == _inForce ? " · in force" : string.Empty)
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            }
+        </section>
+
+        <section class="new-release-section">
+            <MudTextField T="string" Label="Description" @bind-Value="_description" Lines="3" Variant="Variant.Text" />
+        </section>
+    }
+
+    @if (_problem is { Length: > 0 } problem)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Text" Class="mb-3">@problem</MudAlert>
+    }
+
+    <div class="new-release-actions">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   Disabled="@(_busy || _artifactId is null || _specVersionId is null)" OnClick="@CreateAsync">
+            Create and deploy
+        </MudButton>
+        <MudButton Variant="Variant.Text" OnClick="@(() => OnClose.InvokeAsync())">Cancel</MudButton>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid ComponentId { get; set; }
+
+    [Parameter] public string? ComponentName { get; set; }
+
+    /// <summary>Raised with the new release's id once it exists.</summary>
+    [Parameter] public EventCallback<Guid> OnCreated { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private IReadOnlyList<IGetDeployableArtifacts_DeployableArtifacts> _artifacts = [];
+    private IReadOnlyList<IGetReleasableSpecVersions_Spec_Versions> _versions = [];
+    private Guid? _inForce;
+    private Guid? _artifactId;
+    private Guid? _specVersionId;
+    private string? _description;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _loadProblem;
+    private string? _problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadProblem = null;
+
+        try
+        {
+            var artifacts = await Orchestrator.GetDeployableArtifacts.ExecuteAsync(ComponentId);
+            var specs = await Orchestrator.GetReleasableSpecVersions.ExecuteAsync(ComponentId);
+
+            if (artifacts.IsErrorResult() || specs.IsErrorResult())
+            {
+                _loadProblem = (artifacts.IsErrorResult() ? artifacts.Errors : specs.Errors)[0].Message;
+                return;
+            }
+
+            _artifacts = artifacts.Data?.DeployableArtifacts ?? [];
+            _inForce = specs.Data?.Spec?.EffectiveVersion?.Id;
+
+            // The published ones, the one in force first — a draft or a withdrawn version is not something to ship.
+            _versions =
+            [
+                .. (specs.Data?.Spec?.Versions ?? [])
+                    .Where(version => version.Status is VersionStatus.Published or VersionStatus.Deprecated)
+                    .OrderByDescending(version => version.Id == _inForce)
+            ];
+
+            // The newest build and the version in force are what somebody almost always wants — still choices.
+            _artifactId = _artifacts.FirstOrDefault()?.Id;
+            _specVersionId = _inForce ?? _versions.FirstOrDefault()?.Id;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    /// <summary>A build as somebody recognises it: the tag a person reads, and the digest that is deployed.</summary>
+    private static string Describe(IGetDeployableArtifacts_DeployableArtifacts artifact)
+    {
+        var digest = artifact.Digest is { Length: > 7 } full ? full[..14] : artifact.Digest;
+
+        return artifact.Tag is { Length: > 0 } tag ? $"{tag} · {digest}" : digest;
+    }
+
+    private async Task CreateAsync()
+    {
+        if (_artifactId is not { } artifactId || _specVersionId is not { } specVersionId)
+            return;
+
+        _busy = true;
+        _problem = null;
+
+        try
+        {
+            var outcome = await Orchestrator.CreateComponentRelease.ExecuteAsync(new CreateComponentReleaseInput
+            {
+                ComponentId = ComponentId,
+                ArtifactId = artifactId,
+                SpecVersionId = specVersionId,
+                Description = string.IsNullOrWhiteSpace(_description) ? null : _description.Trim()
+            });
+
+            var result = MutationOutcome.From(outcome);
+
+            if (!result.Succeeded || outcome.Data?.CreateComponentRelease is not { } created)
+            {
+                _problem = result.Message ?? "The release was not created.";
+                return;
+            }
+
+            Snackbar.Add($"Created {created.Name}, deploying.", Severity.Success);
+            await OnCreated.InvokeAsync(created.Id);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

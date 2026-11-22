@@ -1,0 +1,17 @@
+@page "/platform/environments/{Id:guid}/builder"
+@attribute [Authorize]
+@inject NavigationManager Navigation
+
+@*
+    Where the stepped builder used to be. A version is now written in the view that shows it (ADR017), so a bookmark
+    or a link into the builder lands on the versions rather than on a page that is not there.
+
+    Replaces the history entry, so the back button leaves rather than bouncing off this.
+*@
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    protected override void OnInitialized() =>
+        Navigation.NavigateTo($"{EntityTypes.Environments.HrefFor(Id)}?tab={TabKeys.Versions}", replace: true);
+}

@@ -1,0 +1,134 @@
+@inherits SpecDraftSheet
+@using Lembos.Core.Delivery
+
+@*
+    An environment added to where a draft runs, and the slots of it, one instance each. It joins the release path where
+    it usually belongs — after the stage below it in promotion order — and its stage's sheet changes that. Its slots
+    deploy in the order the environment gives them until its stage's sheet sets one of its own.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded)
+        {
+            <LoadingSkeleton />
+        }
+        else if (_design is null)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                @_undrawn Draw its release path again before changing where it runs.
+            </MudAlert>
+        }
+        else if (Addable.Count == 0)
+        {
+            <InlineEmpty Text="It runs in every environment there is." />
+        }
+        else
+        {
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
+            }
+
+            <MudSelect T="Guid?" Value="@_environmentId" ValueChanged="@Choose" Label="Environment" Variant="Variant.Text"
+                       Margin="Margin.Dense" Dense="true" Required="true"
+                       HelperText="Where it runs. Each environment is placed once.">
+                @foreach (var environment in Addable)
+                {
+                    <MudSelectItem T="Guid?" Value="@environment.Id">
+                        @environment.Name · @environment.Stage
+                    </MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (Chosen is { } chosen)
+            {
+                <MudText Typo="Typo.subtitle2" Class="mt-4">Slots</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
+                    Where in @chosen.Name it runs, one instance each.
+                </MudText>
+
+                @if (chosen.Slots.Count == 0)
+                {
+                    <InlineEmpty Text="@($"{chosen.Name} declares no slots yet.")" />
+                }
+
+                @foreach (var slot in chosen.Slots)
+                {
+                    <div class="d-flex align-center" style="gap:.5rem" @key="slot.Name">
+                        @* A draining slot can be left, never joined: a version naming it would not publish. *@
+                        <MudCheckBox T="bool" Value="@_slots.Contains(slot.Name)" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                     Disabled="@(slot.State == DeliveryDesign.DrainingState && !_slots.Contains(slot.Name))"
+                                     ValueChanged="@(on => Toggle(slot.Name, on))" Label="@slot.Name" />
+                        @if (SlotNote(slot) is { } note)
+                        {
+                            <MudText Typo="Typo.caption" Color="@(slot.State == DeliveryDesign.DrainingState ? Color.Warning : Color.Default)"
+                                     Class="mud-text-secondary">@note</MudText>
+                        }
+                    </div>
+                }
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        <MudButton StartIcon="@(LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(Busy || _design is null || Chosen is null || _slots.Count == 0)"
+                   OnClick="@AddPlacement">
+            Add
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private DeliveryDesign? _design;
+    private string? _undrawn;
+    private Guid? _environmentId;
+    private HashSet<string> _slots = new(StringComparer.Ordinal);
+
+    protected override void OnFirstRead(ISpecVersionFields version) => (_design, _undrawn) = ReadDelivery();
+
+    private DesignEnvironment? Chosen =>
+        DesignEnvironments.FirstOrDefault(environment => environment.Id == _environmentId);
+
+    /// <summary>The environments not placed yet, in promotion order.</summary>
+    private IReadOnlyList<DesignEnvironment> Addable =>
+    [
+        .. DesignEnvironments
+            .Where(environment => _design?.BoxOf(environment.Id) is null)
+            .OrderBy(environment => environment.StageOrder)
+            .ThenBy(environment => environment.Name, StringComparer.OrdinalIgnoreCase)
+    ];
+
+    /// <summary>Choosing an environment proposes every slot it can take new work in.</summary>
+    private void Choose(Guid? id)
+    {
+        _environmentId = id;
+        _slots = Chosen is { } environment ? [.. DeliveryDesign.Nameable(environment)] : [];
+    }
+
+    private void Toggle(string slot, bool on)
+    {
+        if (on)
+            _slots.Add(slot);
+        else
+            _slots.Remove(slot);
+    }
+
+    private static string? SlotNote(DesignSlot slot) =>
+        slot.State == DeliveryDesign.DrainingState
+            ? $"draining{(slot.DrainingUntil is { } until ? $" until {until:yyyy-MM-dd}" : "")} — nothing new is released there; a version naming it cannot be published"
+        : !slot.Realised ? "declared, not built yet"
+        : null;
+
+    private Task AddPlacement()
+    {
+        var environment = Chosen!;
+        _design!.Add(environment, _slots);
+        return SaveDelivery(_design);
+    }
+}

@@ -1,0 +1,31 @@
+@*
+    A version's notes, under its head — and on a draft, the Edit that changes them. Said even when empty on a draft,
+    since that is where an author adds them.
+*@
+
+@if (!string.IsNullOrWhiteSpace(Notes) || IsDraft)
+{
+    <div class="d-flex align-start" style="gap:.5rem">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="flex:1">
+            @(string.IsNullOrWhiteSpace(Notes) ? "No notes yet." : Notes)
+        </MudText>
+        @if (IsDraft)
+        {
+            <PermissionView Permission="@Permission">
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@LembosIcons.Ui.Edit" OnClick="@OnEdit">
+                    Edit
+                </MudButton>
+            </PermissionView>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Notes { get; set; }
+
+    [Parameter] public bool IsDraft { get; set; }
+
+    [Parameter, EditorRequired] public string Permission { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback OnEdit { get; set; }
+}

@@ -1,0 +1,136 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    Two ways to write the same JSON value: a form, or the literal.
+
+    Wrapped around any editor that produces one — the schema-driven parameter forms and the schema-free
+    output builder both — so that the choice is offered the same way and implemented once. It was written
+    twice before this existed, and the second copy is where "switching back from unfinished JSON silently
+    empties the field" would have lived on.
+
+    Neither mode serves everybody. The form is what makes a nested value writable by somebody who does not
+    think in JSON; the literal is faster for anybody who does, and is the only practical way to paste one
+    in from a chart's README. They are the same value, so switching is not a conversion.
+*@
+
+<div class="d-flex align-center justify-space-between mb-2">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Label</MudText>
+
+    <MudButtonGroup Size="Size.Small" Variant="Variant.Outlined">
+        <MudButton Color="@(_editingCode ? Color.Default : Color.Primary)"
+                   OnClick="@(() => Show(code: false))">
+            Builder
+        </MudButton>
+        <MudButton Color="@(_editingCode ? Color.Primary : Color.Default)"
+                   OnClick="@(() => Show(code: true))">
+            Code
+        </MudButton>
+    </MudButtonGroup>
+</div>
+
+@if (_editingCode)
+{
+    @*
+        Validated on every keystroke but not rejected on one: a half-typed object is not a mistake, so the
+        problem is shown and the value simply stops travelling up until it parses. Emitting null in the
+        meantime would read as "this has no value", which is a different declaration.
+    *@
+    <MudTextField T="string" Value="@_code" ValueChanged="@CodeChanged" Lines="@Lines"
+                  Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                  Class="json-authoring-code" spellcheck="false"
+                  Error="@(Problem is not null)" ErrorText="@Problem"
+                  HelperText="JSON. Switching back to the builder reads whatever is here." />
+}
+else
+{
+    @*
+        Keyed on the generation, which is what makes switching back from code actually reach the form.
+
+        Editors that hold their own state seed it once and then own it — deliberately, so that a parent
+        echoing changes back down cannot take the caret mid-edit. The cost is that they do not notice a
+        value replaced from outside, and pasting a document into the code box and returning is exactly
+        that. A changed key remounts the editor, which is the one thing that does reseed it.
+    *@
+    @ChildContent(_generation)
+}
+
+@code {
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>The value both modes edit.</summary>
+    [Parameter] public JsonNode? Value { get; set; }
+
+    [Parameter] public EventCallback<JsonNode?> ValueChanged { get; set; }
+
+    /// <summary>
+    /// The form. It is given a generation number to use as its key, so that a value that arrives from the code editor
+    /// mounts the form again.
+    /// </summary>
+    [Parameter, EditorRequired] public RenderFragment<int> ChildContent { get; set; } = null!;
+
+    [Parameter] public int Lines { get; set; } = 8;
+
+    private bool _editingCode;
+    private string _code = string.Empty;
+    private int _generation;
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    /// <summary>
+    /// Switches between the two modes and carries the value across, so that neither mode starts again from nothing.
+    /// </summary>
+    private void Show(bool code)
+    {
+        if (code == _editingCode)
+            return;
+
+        if (code)
+        {
+            _code = Value?.ToJsonString(Indented) ?? "null";
+        }
+        else if (TryParse(_code, out _))
+        {
+            // The form is remounted so it reads what the code box now holds.
+            _generation++;
+        }
+        else
+        {
+            // Unfinished JSON keeps the reader where they are rather than discarding the thought. The
+            // error under the field already says what is wrong with it.
+            return;
+        }
+
+        _editingCode = code;
+    }
+
+    private Task CodeChanged(string? code)
+    {
+        _code = code ?? string.Empty;
+
+        return TryParse(_code, out var parsed) ? ValueChanged.InvokeAsync(parsed) : Task.CompletedTask;
+    }
+
+    private string? Problem =>
+        _editingCode && _code.Trim().Length > 0 && !TryParse(_code, out _)
+            ? "Not valid JSON yet."
+            : null;
+
+    private static bool TryParse(string text, out JsonNode? node)
+    {
+        node = null;
+
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
+
+        try
+        {
+            node = JsonNode.Parse(text);
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+}

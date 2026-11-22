@@ -1,0 +1,364 @@
+# A component's declaration of what it needs to run — the values its blueprint asks the spec side for,
+# resource needs by type and size, and how many slots it occupies. Developer-owned, versioned, and
+# naming no environment,
+# blueprint, cluster or concrete size: those are the platform's half, supplied by the environment version, and
+# the split is what lets one declaration become a container in a PR environment and a managed instance in
+# production.
+#
+# No list operation here, and none is missing. A InstanceSpec has no name of its own — it is identified by
+# the component that owns it — so there is no population to browse and nothing to name a row by. It is
+# reached only through its component, which is why it is a tab there rather than an entry on the rail.
+
+# Declaring the spec itself, which carries no content: a spec is the container its versions live in, and it
+# exists so that the first version has somewhere to be published to.
+mutation CreateInstanceSpec($input: CreateInstanceSpecInput!) {
+  createInstanceSpec(input: $input) {
+    id
+  }
+}
+
+# ── A draft, section by section (ADR017) ──
+#
+# A version starts as a draft written against a blueprint version — empty, or copied from another — and each section
+# is saved on its own where the version is read. Nothing a draft says is checked against the blueprint until it is
+# published; its readiness says beforehand what publishing would refuse.
+
+mutation StartInstanceSpecDraft($input: StartInstanceSpecDraftInput!) {
+  startInstanceSpecDraft(input: $input) {
+    id
+  }
+}
+
+# The blueprint version it runs and is checked against. The values are kept; the readiness names any it no longer
+# takes.
+mutation SetInstanceSpecDraftBlueprint($input: SetInstanceSpecDraftBlueprintInput!) {
+  setInstanceSpecDraftBlueprint(input: $input) {
+    id
+  }
+}
+
+# Where it runs, and the path a release walks. An environment kept keeps its overrides.
+mutation SetInstanceSpecDraftDelivery($input: SetInstanceSpecDraftDeliveryInput!) {
+  setInstanceSpecDraftDelivery(input: $input) {
+    id
+  }
+}
+
+# The version's values and each placed environment's overrides, whole.
+mutation SetInstanceSpecDraftInputs($input: SetInstanceSpecDraftInputsInput!) {
+  setInstanceSpecDraftInputs(input: $input) {
+    id
+  }
+}
+
+mutation SetInstanceSpecDraftRetention($input: SetInstanceSpecDraftRetentionInput!) {
+  setInstanceSpecDraftRetention(input: $input) {
+    id
+  }
+}
+
+mutation SetInstanceSpecDraftNotes($input: SetInstanceSpecDraftNotesInput!) {
+  setInstanceSpecDraftNotes(input: $input) {
+    id
+  }
+}
+
+mutation RenameInstanceSpecDraft($input: RenameInstanceSpecDraftInput!) {
+  renameInstanceSpecDraft(input: $input) {
+    id
+  }
+}
+
+# Removes the draft rather than withdrawing it, which is what frees the tag to be used again.
+mutation DiscardInstanceSpecDraftVersion($input: DiscardInstanceSpecDraftVersionInput!) {
+  discardInstanceSpecDraftVersion(input: $input) {
+    id
+  }
+}
+
+# Publishing a draft that already exists, under its own tag.
+mutation PublishExistingInstanceSpecVersion($input: PublishExistingInstanceSpecVersionInput!) {
+  publishExistingInstanceSpecVersion(input: $input) {
+    id
+  }
+}
+
+# Discouraged, still resolvable. Anything already resolving through it keeps working.
+mutation DeprecateInstanceSpecVersion($input: DeprecateInstanceSpecVersionInput!) {
+  deprecateInstanceSpecVersion(input: $input) {
+    id
+  }
+}
+
+# Out of service. Nothing may resolve through it, so anything that still does becomes a finding rather than
+# a working configuration.
+mutation WithdrawInstanceSpecVersion($input: WithdrawInstanceSpecVersionInput!) {
+  withdrawInstanceSpecVersion(input: $input) {
+    id
+  }
+}
+
+# Who may change the declaration. The spec's owner is tracked separately from the component's because the
+# spec is the developer's statement of intent — per ADR006 a developer reaches their own InstanceSpec and
+# not the platform-owned environment that satisfies it.
+mutation ChangeInstanceSpecOwner($input: ChangeInstanceSpecOwnerInput!) {
+  changeInstanceSpecOwner(input: $input) {
+    id
+  }
+}
+
+# ── What a version page reads of a spec version ──
+
+# One version whole, as the component's and the resource's Version tab both draw it — so one view renders either.
+fragment SpecVersionFields on InstanceSpecVersion {
+  id
+  versionTag
+  status
+  # Changes with every edit of the draft, so a page knows to redraw what it built from the last one.
+  contentHash
+  isEffective
+  # Whether this version may still be resolved through. A withdrawn one may not.
+  isResolvable
+  description
+  # The blueprint version it runs everywhere it lands, and the schema its values are checked against: the spec pins
+  # the blueprint, the blueprint the chart.
+  blueprintVersionId
+  # Where this version wants to run, and what each environment supplies instead of its own values.
+  intent {
+    ...SpecPlacementFields
+  }
+  # The path as declared; null walks the environments it names, a stage at a time.
+  releaseGraph {
+    ...ReleaseGraphFields
+  }
+  # What may be done to a resource's realisation once nothing asks for it. Null for a component.
+  retention {
+    ...SpecRetentionFields
+  }
+  inputValues {
+    ...InputValueFields
+  }
+  # Where each section of a draft stands — the reading publishing refuses from (ADR017). Null on anything else.
+  readiness {
+    ...ReadinessSectionFields
+  }
+  # What this version leaves: a placement standing where it no longer names, and what its release does about each.
+  # Read for a draft and for the version in force, so the page draws what publishing, or the next release, takes away.
+  departures {
+    ...SpecDepartureFields
+  }
+}
+
+# One place a version leaves, as the server reads it: a fragment of its own so every page draws it from one type.
+fragment SpecDepartureFields on SpecDeparture {
+  workloadInstanceId
+  environmentId
+  environmentName
+  slotName
+  action
+  detail
+  afterStage
+}
+
+# What a release is asked at one environment's entry gate now, as the server works it out from the gate's own
+# evaluation (ADR015): each promotion-time policy that applies and what it asks, and a freeze or a suspension. Read for
+# the spec rather than each version, since every version going there is asked the same.
+fragment EntryGateFields on EntryGate {
+  environmentId
+  asksAnything
+  # Every release stops there now: frozen, suspended, or a policy refuses every one.
+  holds
+  frozen
+  suspended
+  policies {
+    ...GatePolicyFields
+  }
+}
+
+# One policy at an entry gate: a fragment of its own, so the sheet reads it through one type wherever it is selected.
+fragment GatePolicyFields on GatePolicy {
+  policyId
+  policyName
+  versionTag
+  refuses
+  # What it asks, a sentence each, written by the server: who has to agree, and what each build is checked for.
+  asks
+}
+
+fragment SpecRetentionFields on RetentionPolicy {
+  deletionProtected
+  orphanGrace
+  snapshotBeforeDecommission
+}
+
+fragment SpecPlacementFields on PlacementIntentEntry {
+  environmentId
+  slotNames
+  # The order a release deploys to them, as rounds of slots deployed together; null follows the environment's order.
+  slotRounds
+  # What the environment reads instead of the version's values, and what each slot reads over that — each a layer
+  # once added, whether or not it says anything yet.
+  hasEnvironmentLayer
+  inputOverrides {
+    ...InputValueFields
+  }
+  # How each input a layer sets lies over the layer above: merged or overridden, a list of objects matched on a key.
+  inputRules {
+    ...InputMergeRuleFields
+  }
+  slotOverrides {
+    slotName
+    inputValues {
+      ...InputValueFields
+    }
+    rules {
+      ...InputMergeRuleFields
+    }
+  }
+}
+
+fragment InputMergeRuleFields on InputMergeRule {
+  inputName
+  mode
+  key
+}
+
+# What a spec draft's sheets choose from, in one document whichever sheet asks: the blueprint versions it may be
+# written against with what each asks the spec side for, the environments it may name and their slots, and what
+# it may read a value from. The draft itself is read here too, so a sheet that saves row by row re-reads one shape.
+query GetSpecAuthoring($id: UUID!, $isResource: Boolean!) {
+  component(id: $id) @skip(if: $isResource) {
+    id
+    qualifiedName
+    blueprint {
+      ...SpecAuthoringBlueprint
+    }
+  }
+
+  resource(id: $id) @include(if: $isResource) {
+    id
+    qualifiedName
+    blueprint {
+      ...SpecAuthoringBlueprint
+    }
+  }
+
+  # Its version, which every command a sheet sends expects (ADR008): the spec is its own aggregate, so the version
+  # the page notes for the component or resource is not the one a draft edit moves.
+  componentSpec: instanceSpecForComponent(componentId: $id) @skip(if: $isResource) {
+    id
+    audit {
+      concurrencyToken
+    }
+    versions {
+      ...SpecVersionFields
+    }
+  }
+
+  resourceSpec: instanceSpecForResource(resourceId: $id) @include(if: $isResource) {
+    id
+    audit {
+      concurrencyToken
+    }
+    versions {
+      ...SpecVersionFields
+    }
+  }
+
+  # The stage vocabulary, in promotion order: the designer's lanes, including a stage no environment is at yet.
+  stages: environmentStages {
+    value
+    order
+    isProduction
+  }
+
+  # The environments a version can name: the slots each declares, and which of them stand. A slot declared and not
+  # yet built is a legitimate place to want to run; the designer says which stand now. 50 is the schema's page cap.
+  environments(take: 50) {
+    items {
+      id
+      qualifiedName
+      stage
+      stageOrder
+      type
+      effectiveVersion {
+        slots {
+          name
+          dependsOn
+        }
+      }
+      # Whether new work may land in a slot, and the day a draining one was asked to be empty by. Kept on the slot's
+      # instance rather than on the version, so a slot not built yet has no state of its own.
+      instances {
+        id
+        slotName
+        slotState
+        drainingUntil
+      }
+    }
+  }
+
+  # What a value may be read from: the component's declared catalogue dependencies — publishing refuses a reference to
+  # anything else — and the outputs each one's blueprint promises. A resource's spec reads none.
+  targets: componentDependencyOutputs(componentId: $id) @skip(if: $isResource) {
+    targetType
+    targetId
+    qualifiedName
+    # Empty means the blueprint promises nothing in particular, not that there is nothing to read.
+    outputKeys
+    # The same, each with its type, so a value is offered only the outputs that fit it.
+    outputs {
+      name
+      typeSchema
+    }
+  }
+}
+
+fragment SpecAuthoringBlueprint on Blueprint {
+  id
+  qualifiedName
+  # Whose mark each slot's card carries in the version's path, as a release's graph draws it.
+  toolType
+  # What a new draft is offered first. Null is a real answer: nothing has confirmed any version's artifact.
+  latestRunnableVersion {
+    id
+  }
+  versions {
+    ...SpecBlueprintVersionFields
+  }
+}
+
+# A blueprint version as a spec draft reads it: whether it may be written against and run, and what it asks the spec
+# side for.
+fragment SpecBlueprintVersionFields on BlueprintVersion {
+  id
+  versionTag
+  # Two axes, deliberately separate: status says whether it may be written against, isRunnable whether its artifact is
+  # there. A version can be worth writing against while its artifact is briefly unreachable.
+  status
+  isRunnable
+  # A component's or resource's version has one tool, and what it takes is that tool's.
+  tool {
+    inputs {
+      ...InputDefinitionFields
+    }
+  }
+}
+
+# What a version's inputs come to in one environment it runs in, or one slot of it — every layer, the blueprint's
+# answers and its defaults, resolved as a placement there would be. What a layer's "Reads" column shows.
+query GetSpecVersionValues($id: UUID!, $versionId: UUID!, $environmentId: UUID!, $slotName: String) {
+  instanceSpecVersionValues(id: $id, versionId: $versionId, environmentId: $environmentId, slotName: $slotName) {
+    slotName
+    inputsJson
+    unresolved
+    # What the place reads, layered as the server layers it, each value with the layer it comes from — what a layer's
+    # rows say "inherited" or "template" from.
+    values {
+      layer
+      value {
+        ...InputValueFields
+      }
+    }
+  }
+}

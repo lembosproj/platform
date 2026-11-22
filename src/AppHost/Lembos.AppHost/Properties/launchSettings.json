@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "applicationUrl": "https://lembos.dev.localhost:17257;http://lembos.dev.localhost:15246",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "https://lembos.dev.localhost:21050",
+        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "https://lembos.dev.localhost:22123"
+      }
+    },
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "applicationUrl": "http://lembos.dev.localhost:15246",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_ENVIRONMENT": "Development",
+        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://lembos.dev.localhost:19151",
+        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "http://lembos.dev.localhost:20175"
+      }
+    }
+  }
+}

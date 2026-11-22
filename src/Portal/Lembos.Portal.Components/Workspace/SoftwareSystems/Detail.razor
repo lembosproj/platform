@@ -1,0 +1,548 @@
+@page "/workspace/software-systems/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetSoftwareSystem_SoftwareSystem>
+
+@using Forms = Lembos.Portal.Components.Workspace.SoftwareSystems.Dialogs
+@using ComponentForms = Lembos.Portal.Components.Workspace.Components.Dialogs
+@using ApiForms = Lembos.Portal.Components.Workspace.Apis.Dialogs
+@using ResourceForms = Lembos.Portal.Components.Workspace.Resources.Dialogs
+
+@*
+    Catalog slice. A software system is a grouping, so what a reader wants from this page is what is in it.
+
+    One contents table, not a tab per kind. "What is in this system" is a single question; three tabs make
+    someone visit all of them to find one name, and hide the shape — that a system is nine components and no
+    APIs at all is the thing they came to see.
+
+    All three lists are fetched once, together, because the map needs every one of them and the map is on the
+    first tab.
+*@
+
+<PageTitle>@(EntityName ?? "Software system") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such software system"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been archived, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to software systems
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } system)
+        {
+            <PageHeader Title="@system.QualifiedName" Description="@system.Metadata?.Description"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@system.Status" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(system)" />
+                </Actions>
+            </PageHeader>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    @* Who owns it and where it sits, as places to go; then its own facts in one grid; then the
+                       map across the whole row. See the business domain page. *@
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@system.Owner?.Id" Name="@system.Owner?.Name" />
+                                    @* Legal, and worth stating rather than leaving blank: a system outside the
+                                       hierarchy is one nobody has placed. *@
+                                    <RelatedLink Label="Business domain" Type="@EntityTypes.BusinessDomains"
+                                                 Id="@system.BusinessDomain?.Id" Name="@system.BusinessDomain?.QualifiedName"
+                                                 EmptyText="Not placed in the hierarchy" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Name" Value="@system.Name" />
+                                    <Property Name="Namespace" Value="@system.Namespace" />
+                                    <Property Name="Status"><StatusChip Value="@system.Status" /></Property>
+                                    <AuditProperties CreatedAt="@system.Audit?.CreatedAt"
+                                                     CreatedBy="@system.Audit?.CreatedBy"
+                                                     ModifiedAt="@system.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@system.Audit?.LastModifiedBy" />
+                                    <MetadataProperties Tags="@system.Metadata?.Tags" Links="@LinksOf(system)" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <DetailCard Title="Relations" Icon="@LembosIcons.CatalogDependency" IconColor="Color.Info">
+                                <Actions><MapHelp /></Actions>
+                                <ChildContent>
+                                    <RequestState Busy="@_contentsBusy" Error="@_contentsError"
+                                                  OnRetry="@LoadContents">
+                                        <RelationsMap Data="@Graph" Note="@GraphNote"
+                                                      EmptyDescription="Nothing has been declared under this system yet." />
+                                    </RequestState>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                <MudTabPanel Text="@Counts.Labelled("Contents", ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.SoftwareSystem" IconColor="Color.Error">
+                    <CatalogEntryTable Title="Contents" Entries="@_contentsRows" Types="@ContainedTypes"
+                                       Totals="@ContentsTotals"
+                                       Selected="@ContentsType" SelectedChanged="@OnContentsTypeChanged"
+                                       Page="@_contentsPage" PageChanged="@OnContentsPageChanged"
+                                       Busy="@_contentsBusy" Error="@_contentsError" OnRetry="@LoadContents"
+                                       EmptyTitle="Nothing in this system yet"
+                                       EmptyDescription="Components, APIs and resources declared under this system appear here.">
+                        <Actions>
+                            @* One button per kind would be four controls for an action nobody takes often.
+                               A menu keeps them together and each entry behind its own permission. *@
+                            <EntityActionMenu Items="@CreateActions" Label="New" />
+                        </Actions>
+                    </CatalogEntryTable>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@system.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// The number of rows of each kind to fetch.
+    /// </summary>
+    /// <remarks>
+    /// The limit is for the map on the overview. The map draws every row it holds, and it says so when the fetch
+    /// reaches the limit. The Contents table pages on the server instead, and it reuses these rows for any page they
+    /// already cover.
+    /// </remarks>
+    private const int ContentsLimit = 50;
+
+    /// <summary>
+    /// The Contents tab's filter and page in the URL. The filter is <c>type</c> rather than "kind", because the schema
+    /// calls the kind of entity a row is its type (<c>subjectTypes</c>, <c>entityType</c>). A slot's instances filter
+    /// on <c>type</c> too.
+    /// </summary>
+    private const string ContentsTypeParam = "type";
+    private const string ContentsPageParam = "page";
+
+    // The dialog keys, as they appear in the URL.
+    private const string RenameDialog = "rename";
+    private const string DetailsDialog = "details";
+    private const string MoveDialog = "move";
+    private const string OwnerDialog = "owner";
+    private const string ArchiveDialog = "archive";
+    private const string RestoreDialog = "restore";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IListComponentsInSystem_Components? _components;
+    private IListApisInSystem_Apis? _apis;
+    private IListResourcesInSystem_Resources? _resources;
+
+    private bool _contentsBusy = true;
+    private string? _contentsError;
+    private int _contentsPage = 1;
+    private IReadOnlyList<CatalogEntry> _contentsRows = [];
+
+    /// <summary>The latest page asked for, so an answer to an earlier one that arrives late is dropped.</summary>
+    private int _contentsAsked;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Contents, TabKeys.Audit];
+
+    protected override EntityType Type => EntityTypes.SoftwareSystems;
+
+    protected override string? EntityName => Entity?.QualifiedName;
+
+    /// <summary>The kinds a system can hold, in the order the catalogue lists them.</summary>
+    private static readonly EntityType[] ContainedTypes =
+        [EntityTypes.Components, EntityTypes.Apis, EntityTypes.Resources];
+
+    private string ContentsType { get; set; } = CatalogEntryTable.AllTypes;
+
+    /// <summary>
+    /// The three lists as one, in the catalogue's own kind order and alphabetical within each.
+    /// </summary>
+    /// <remarks>
+    /// The order is fixed, not the order in which the answers arrive, so that the table is stable. The three requests
+    /// resolve in whatever order the network returns them, and rows that moved around on every reload would be
+    /// unreadable.
+    /// </remarks>
+    private IReadOnlyList<CatalogEntry> Contents =>
+    [
+        .. (_components?.Items ?? []).Select(ComponentEntry),
+        .. (_apis?.Items ?? []).Select(ApiEntry),
+        .. (_resources?.Items ?? []).Select(ResourceEntry)
+    ];
+
+    private static CatalogEntry ComponentEntry(IListComponentsInSystem_Components_Items component) =>
+        new(component.Id, EntityTypes.Components, component.QualifiedName,
+            component.Metadata?.Description, component.Lifecycle, component.Status);
+
+    private static CatalogEntry ApiEntry(IListApisInSystem_Apis_Items api) =>
+        new(api.Id, EntityTypes.Apis, api.QualifiedName, null, api.Lifecycle, api.Status,
+            // The published version, which is what tells a usable contract from a draft one.
+            Detail: api.LatestPublishedVersionTag);
+
+    private static CatalogEntry ResourceEntry(IListResourcesInSystem_Resources_Items resource) =>
+        new(resource.Id, EntityTypes.Resources, resource.QualifiedName,
+            resource.Metadata?.Description, null, resource.Status);
+
+    /// <summary>Each kind's whole count, in the order the table lists them.</summary>
+    private IReadOnlyList<(EntityType Type, int Total)> TypeTotals =>
+    [
+        (EntityTypes.Components, _components?.TotalCount ?? 0),
+        (EntityTypes.Apis, _apis?.TotalCount ?? 0),
+        (EntityTypes.Resources, _resources?.TotalCount ?? 0)
+    ];
+
+    private IReadOnlyDictionary<string, int> ContentsTotals =>
+        TypeTotals.ToDictionary(entry => entry.Type.Slug, entry => entry.Total);
+
+    // Back to the first page: page three of everything is not page three of one kind.
+    private void OnContentsTypeChanged(string kind) =>
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [ContentsTypeParam] = kind == CatalogEntryTable.AllTypes ? null : kind,
+            [ContentsPageParam] = null
+        });
+
+    private void OnContentsPageChanged(int page) =>
+        SetQueryParam(ContentsPageParam, page <= 1 ? null : page.ToString());
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            [RenameDialog] = new(PermissionNames.CatalogSystemsWrite, () => WithEntity(Rename)),
+            [DetailsDialog] = new(PermissionNames.CatalogSystemsWrite, () => WithEntity(EditDetails)),
+            [MoveDialog] = new(PermissionNames.CatalogSystemsWrite, () => WithEntity(Move)),
+            [OwnerDialog] = new(PermissionNames.CatalogSystemsWrite, () => WithEntity(ChangeOwner)),
+            [ArchiveDialog] = new(PermissionNames.CatalogSystemsArchive, () => WithEntity(Archive)),
+            [RestoreDialog] = new(PermissionNames.CatalogSystemsArchive, () => WithEntity(Restore)),
+            [NewComponentDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(_ => CreateComponent())),
+            [NewApiDialog] = new(PermissionNames.CatalogApisWrite, () => WithEntity(_ => CreateApi())),
+            [NewResourceDialog] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(_ => CreateResource()))
+        };
+
+    private IReadOnlyList<EntityAction> ActionsFor(IGetSoftwareSystem_SoftwareSystem system)
+    {
+        var archived = system.Status == SoftwareSystemStatus.Archived;
+
+        var actions = new List<EntityAction>
+        {
+            new("Rename", LembosIcons.Ui.Rename, PermissionNames.CatalogSystemsWrite, Opens(RenameDialog)),
+            new("Edit details", LembosIcons.Ui.Edit, PermissionNames.CatalogSystemsWrite, Opens(DetailsDialog)),
+            new("Move", LembosIcons.Ui.Move, PermissionNames.CatalogSystemsWrite, Opens(MoveDialog)),
+            new("Change owner", LembosIcons.Ui.ChangeOwner, PermissionNames.CatalogSystemsWrite, Opens(OwnerDialog))
+        };
+
+        // One or the other, never both: the aggregate is in one state, and a menu listing both describes a
+        // thing that could be in neither.
+        actions.Add(ArchiveOrRestore(archived, PermissionNames.CatalogSystemsArchive, ArchiveDialog, RestoreDialog));
+
+        return actions;
+    }
+
+    // The create keys, as they appear in the URL.
+    private const string NewComponentDialog = "new-component";
+    private const string NewApiDialog = "new-api";
+    private const string NewResourceDialog = "new-resource";
+
+    /// <summary>
+    /// The actions that create something inside this system, one per kind it can hold.
+    /// </summary>
+    /// <remarks>
+    /// Each one fills in this system, because the reader is already on its page. People most often open one of these
+    /// after they look at the contents and notice that something is missing.
+    /// </remarks>
+    private IReadOnlyList<EntityAction> CreateActions =>
+    [
+        new("New component", EntityTypes.Components.Icon, PermissionNames.CatalogComponentsWrite,
+            Opens(NewComponentDialog)),
+        new("New API", EntityTypes.Apis.Icon, PermissionNames.CatalogApisWrite, Opens(NewApiDialog)),
+        new("New resource", EntityTypes.Resources.Icon, PermissionNames.CatalogResourcesWrite,
+            Opens(NewResourceDialog))
+    ];
+
+    /// <summary>This system, in the shape the create dialogs take it.</summary>
+    private SoftwareSystemOption? AsOption =>
+        Entity is { } system ? new SoftwareSystemOption(system.Id, system.QualifiedName, null) : null;
+
+    private Task CreateComponent() =>
+        ShowDialogAsync<ComponentForms.CreateComponent>("New component", new DialogParameters
+        {
+            { nameof(ComponentForms.CreateComponent.System), AsOption }
+        });
+
+    private Task CreateApi() =>
+        ShowDialogAsync<ApiForms.CreateApi>("New API", new DialogParameters
+        {
+            { nameof(ApiForms.CreateApi.System), AsOption }
+        });
+
+    private Task CreateResource() =>
+        ShowDialogAsync<ResourceForms.CreateResource>("New resource", new DialogParameters
+        {
+            { nameof(ResourceForms.CreateResource.System), AsOption }
+        });
+
+    protected override async Task<(string?, IGetSoftwareSystem_SoftwareSystem?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetSoftwareSystem.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.SoftwareSystem);
+    }
+
+    protected override Task OnEntityLoadedAsync() => LoadContents();
+
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        base.OnQueryParamsChanged(query);
+
+        // An unknown type filters to nothing at all, which reads as an empty system rather than a bad link.
+        ContentsType = query.Get(ContentsTypeParam) is { } type && ContainedTypes.Any(kind => kind.Slug == type)
+            ? type
+            : CatalogEntryTable.AllTypes;
+        _contentsPage = Math.Max(1, query.Get<int>(ContentsPageParam) ?? 1);
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        if (!_contentsBusy && (query.WasChanged(ContentsTypeParam) || query.WasChanged(ContentsPageParam)))
+        {
+            await LoadContentsPage();
+            StateHasChanged();
+        }
+    }
+
+    /// <summary>
+    /// Fetches the system's contents with three operations at the same time.
+    /// </summary>
+    /// <remarks>
+    /// They share nothing. One after the other, the page would wait for three round trips to draw one table.
+    /// </remarks>
+    private async Task LoadContents()
+    {
+        _contentsBusy = true;
+        _contentsError = null;
+        StateHasChanged();
+
+        try
+        {
+            var components = Orchestrator.ListComponentsInSystem.ExecuteAsync(
+                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+            var apis = Orchestrator.ListApisInSystem.ExecuteAsync(
+                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+            var resources = Orchestrator.ListResourcesInSystem.ExecuteAsync(
+                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+
+            await Task.WhenAll(components, apis, resources);
+
+            // The first failure, not a merged one: three copies of the same connection error stacked in one
+            // alert says three things went wrong.
+            _contentsError = FirstError(await components) ?? FirstError(await apis) ?? FirstError(await resources);
+
+            _components = (await components).Data?.Components;
+            _apis = (await apis).Data?.Apis;
+            _resources = (await resources).Data?.Resources;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_contentsError is null)
+            await LoadContentsPage();
+
+        _contentsBusy = false;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Loads the page of the table on screen. It uses the map's rows where they cover the page, and asks the server
+    /// otherwise.
+    /// </summary>
+    private async Task LoadContentsPage()
+    {
+        var asked = ++_contentsAsked;
+        var rows = new List<CatalogEntry>();
+
+        try
+        {
+            foreach (var slice in MultiTypePage.Of(TypeTotals, ContentsType, _contentsPage, CatalogEntryTable.PerPage))
+            {
+                var (error, sliceRows) = await ContentsSliceAsync(slice);
+
+                if (error is not null)
+                {
+                    if (asked == _contentsAsked)
+                        _contentsError = error;
+                    return;
+                }
+
+                rows.AddRange(sliceRows);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (asked == _contentsAsked)
+            _contentsRows = rows;
+    }
+
+    private async Task<(string? Error, IEnumerable<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice)
+    {
+        var held = Contents.Where(entry => entry.Type == slice.Type).ToList();
+
+        if (slice.Skip + slice.Take <= held.Count)
+            return (null, held.GetRange(slice.Skip, slice.Take));
+
+        if (slice.Type == EntityTypes.Components)
+        {
+            var result = await Orchestrator.ListComponentsInSystem.ExecuteAsync(
+                Id, slice.Skip, slice.Take, ComponentCancellationToken);
+            return (FirstError(result), (result.Data?.Components?.Items ?? []).Select(ComponentEntry));
+        }
+
+        if (slice.Type == EntityTypes.Apis)
+        {
+            var result = await Orchestrator.ListApisInSystem.ExecuteAsync(
+                Id, slice.Skip, slice.Take, ComponentCancellationToken);
+            return (FirstError(result), (result.Data?.Apis?.Items ?? []).Select(ApiEntry));
+        }
+
+        var resources = await Orchestrator.ListResourcesInSystem.ExecuteAsync(
+            Id, slice.Skip, slice.Take, ComponentCancellationToken);
+        return (FirstError(resources), (resources.Data?.Resources?.Items ?? []).Select(ResourceEntry));
+    }
+
+    private static string? FirstError<T>(IOperationResult<T> result) where T : class =>
+        result.IsErrorResult() ? result.Errors[0].Message : null;
+
+    private RelationsGraphData Graph
+    {
+        get
+        {
+            if (Entity is not { } system)
+                return RelationsGraphData.Empty;
+
+            return GraphBuilder
+                .Around(system.Id, system.QualifiedName, EntityTypes.SoftwareSystems)
+                .Within(system.BusinessDomain?.Id, system.BusinessDomain?.QualifiedName,
+                    EntityTypes.BusinessDomains)
+                // A row per kind. Mixed, a system's contents are one long row in which nothing groups; a kind at
+                // a time, the picture answers "what does this expose" and "what does it run on" at a glance.
+                .HoldingAll(_components?.Items, EntityTypes.Components,
+                    component => component.Id, component => component.QualifiedName)
+                .HoldingAll(_apis?.Items, EntityTypes.Apis,
+                    api => api.Id, api => api.QualifiedName)
+                .HoldingAll(_resources?.Items, EntityTypes.Resources,
+                    resource => resource.Id, resource => resource.QualifiedName)
+                .Build();
+        }
+    }
+
+    /// <summary>Everything in the system, not only the rows fetched. Each kind is fetched up to a limit.</summary>
+    private int ContentsTotal => (_components?.TotalCount ?? 0) + (_apis?.TotalCount ?? 0) + (_resources?.TotalCount ?? 0);
+
+    /// <summary>
+    /// A note for when a kind's fetch reached its limit, so that the map does not quietly show only part of the
+    /// contents.
+    /// </summary>
+    private string? GraphNote
+    {
+        get
+        {
+            var shown = Contents.Count;
+
+            return ContentsTotal > shown ? $"Showing {shown} of {ContentsTotal}." : null;
+        }
+    }
+
+    private Task Rename(IGetSoftwareSystem_SoftwareSystem system) =>
+        ShowDialogAsync<Forms.RenameSoftwareSystem>($"Rename {system.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.RenameSoftwareSystem.Id), system.Id },
+            { nameof(Forms.RenameSoftwareSystem.CurrentName), system.QualifiedName }
+        });
+
+    private Task EditDetails(IGetSoftwareSystem_SoftwareSystem system) =>
+        ShowDialogAsync<Forms.EditSoftwareSystemDetails>($"Edit {system.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.EditSoftwareSystemDetails.Id), system.Id },
+            { nameof(Forms.EditSoftwareSystemDetails.CurrentDescription), system.Metadata?.Description },
+            { nameof(Forms.EditSoftwareSystemDetails.CurrentTags), system.Metadata?.Tags },
+            { nameof(Forms.EditSoftwareSystemDetails.CurrentLinks), LinkInputsOf(system) }
+        });
+
+    private Task Move(IGetSoftwareSystem_SoftwareSystem system) =>
+        ShowDialogAsync<Forms.MoveSoftwareSystem>($"Move {system.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.MoveSoftwareSystem.Id), system.Id },
+            {
+                nameof(Forms.MoveSoftwareSystem.CurrentDomain),
+                system.BusinessDomain is { } domain
+                    ? new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type)
+                    : null
+            }
+        });
+
+    private Task ChangeOwner(IGetSoftwareSystem_SoftwareSystem system) =>
+        ShowDialogAsync<Forms.ChangeSoftwareSystemOwner>($"Change owner of {system.QualifiedName}", new DialogParameters
+        {
+            { nameof(Forms.ChangeSoftwareSystemOwner.Id), system.Id },
+            {
+                nameof(Forms.ChangeSoftwareSystemOwner.CurrentOwner),
+                system.Owner is { } owner ? new GroupOption(owner.Id, owner.Name, null) : null
+            }
+        });
+
+    private Task Archive(IGetSoftwareSystem_SoftwareSystem system) =>
+        ArchiveAsync(system.QualifiedName,
+            message: "The system stays in the catalogue and stops being offered as somewhere to put new things.",
+            consequence: "Its components, APIs and resources keep pointing at it. Archiving a system does not archive its contents.",
+            success: "Software system archived.",
+            archive: async () => MutationOutcome.From(await Orchestrator.ArchiveSoftwareSystem
+                .ExecuteAsync(new ArchiveSoftwareSystemInput { Id = system.Id })));
+
+    private Task Restore(IGetSoftwareSystem_SoftwareSystem system) =>
+        RestoreAsync(system.QualifiedName,
+            message: "The system becomes available again as somewhere to put new things.",
+            success: "Software system restored.",
+            restore: async () => MutationOutcome.From(await Orchestrator.RestoreSoftwareSystem
+                .ExecuteAsync(new RestoreSoftwareSystemInput { Id = system.Id })));
+
+    /// <summary>
+    /// The system's links in the shape the metadata command takes them.
+    /// </summary>
+    /// <remarks>
+    /// Carried through an edit rather than dropped: the command replaces the whole metadata object, so
+    /// omitting them would delete every link as a side effect of changing a description.
+    /// </remarks>
+    private static List<EntityLinkInput> LinkInputsOf(IGetSoftwareSystem_SoftwareSystem system) =>
+        system.Metadata?.Links?
+            .Select(link => new EntityLinkInput
+            {
+                Url = link.Url,
+                Title = link.Title,
+                Icon = link.Icon,
+                Type = link.Type
+            })
+            .ToList() ?? [];
+
+    private static IReadOnlyList<(string?, string)> LinksOf(IGetSoftwareSystem_SoftwareSystem system) =>
+        system.Metadata?.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];
+}

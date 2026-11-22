@@ -1,0 +1,37 @@
+/* Only so the rules below reach into the button; it takes no part in the bar's layout. */
+.notification-bell {
+    display: contents;
+}
+
+/* Held to the button's height: as an inline box the badge's root would add a line's descent under it, and the bell
+   would sit higher than the bar's other buttons. */
+.notification-bell ::deep .mud-badge-root {
+    display: inline-flex;
+    line-height: 0;
+}
+
+/* Where MudBlazor puts an overlapping badge on a bare glyph — 12px in from its corner — moved in by the button's own
+   12px of padding, so it sits on the bell rather than on the button's corner. A click on it is the button's. */
+.notification-bell ::deep .mud-badge.mud-badge-top.right.mud-badge-overlap {
+    inset: auto auto calc(100% - 24px) calc(100% - 24px);
+    pointer-events: none;
+}
+
+/* A glance, not a page: wide enough for a title on one or two lines, never wider than a phone. */
+.notification-glance {
+    width: min(24rem, calc(100vw - 2rem));
+}
+
+/* Unread titles in bold, as on the notifications page. */
+::deep .notification-glance-unread {
+    font-weight: 600;
+}
+
+/* Titles wrap rather than run under the edge of the panel. */
+::deep .notification-glance-item .mud-typography {
+    white-space: normal;
+}
+
+::deep .notification-glance-all {
+    justify-content: center;
+}

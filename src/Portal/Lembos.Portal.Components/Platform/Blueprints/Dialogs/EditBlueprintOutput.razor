@@ -1,0 +1,41 @@
+@inherits BlueprintRowSheet
+
+@*
+    One output of a draft, opened from its row, or a new one, built as its type asks (OutputBuilder) — a sheet of its
+    own, as every row of a version is edited (ADR017).
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (Refusal is { } refusal)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                      ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                @refusal
+            </MudAlert>
+        }
+
+        @if (!Loaded || _draft is null)
+        {
+            <LoadingSkeleton />
+        }
+        else
+        {
+            <OutputBuilder Draft="@_draft" Tool="@Tool" IsEnvironment="@IsEnvironment" Declared="@Declared"
+                           DeclaredNote="@(Declared is { } declared ? Compared?.DeclaredSentence(declared.Aspects) : null)"
+                           Changed="@StateHasChanged" />
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Cancel" Disabled="@Busy">Cancel</MudButton>
+        @if (OutputName is not null)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@RemoveOutput">Remove</MudButton>
+        }
+        <MudButton StartIcon="@(OutputName is null ? LembosIcons.Ui.Add : LembosIcons.Ui.Check)" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || _draft is null || _draft.Problem() is not null)" OnClick="@SaveOutput">
+            @(OutputName is null ? "Add" : "Save")
+        </MudButton>
+    </DialogActions>
+</MudDialog>

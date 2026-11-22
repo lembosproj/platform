@@ -1,0 +1,101 @@
+@*
+    A graph drawn in columns, left to right, its boxes holding columns or wrapping rows of their own, and the lines
+    between what is drawn, measured where it stands (FlowCanvas). One drawing for a workflow's graph and the relations
+    map (ADR017): each draws its own nodes and says what a box's head and edges hold, and this lays the rest out the same
+    way for both, so the two read as one kind of picture.
+
+    Scrolled sideways rather than wrapped at its top level: a graph that wrapped drew a later column under an earlier
+    one, and its lines crossed back over the boxes. Inside a box, rows wrap where the caller asks (Wraps), so a container
+    holding thirty things grows down rather than off the side.
+*@
+
+<div class="@($"graph-frame{(Wraps ? " graph-wraps" : null)}")">
+    <FlowCanvas Edges="@Edges" Label="@Label" Class="graph-canvas" Arrows="@Arrows" Stacks="@Stacks">
+        @ColumnsOf(Columns)
+    </FlowCanvas>
+</div>
+
+@code {
+    private RenderFragment ColumnsOf(IReadOnlyList<GraphColumn> columns) =>
+        @<div class="graph-columns">
+            @foreach (var column in columns)
+            {
+                <div class="graph-column">
+                    @foreach (var item in column.Items)
+                    {
+                        @ItemOf(item)
+                    }
+                </div>
+            }
+        </div>;
+
+    private RenderFragment ItemOf(GraphItem item) => item switch
+    {
+        GraphBoxItem box => BoxOf(box),
+        GraphNodeItem { Node: var node } => Node(node),
+        _ => _ => { }
+    };
+
+    /// <summary>
+    /// A box: its head, then what it holds. It holds rows that wrap, or columns with what is drawn on its left and
+    /// right edges. When a box is itself a node, lines meet it at the middle of its side, as they meet a card.
+    /// </summary>
+    private RenderFragment BoxOf(GraphBoxItem item)
+    {
+        var sides = Sides?.Invoke(item);
+        var flowNode = FlowNodeOf?.Invoke(item);
+
+        return @<section class="@($"graph-box {BoxClass?.Invoke(item)}".TrimEnd())" @key="item.Box.Key" aria-label="@item.Box.Title"
+                         data-flow-node="@flowNode">
+                    <header class="graph-box-head">
+                        @if (BoxHead is not null)
+                        {
+                            @BoxHead(item)
+                        }
+                        else
+                        {
+                            <span class="graph-box-title">@item.Box.Title</span>
+                            @if (item.Box.Caption is { Length: > 0 } caption)
+                            {
+                                <span class="graph-box-caption">@caption</span>
+                            }
+                        }
+                    </header>
+                    @if (item.Bands is { } bands)
+                    {
+                        <div class="graph-bands">
+                            @foreach (var band in bands)
+                            {
+                                <div class="graph-band">
+                                    @if (band.Title is { Length: > 0 } title)
+                                    {
+                                        <span class="graph-band-title">@title</span>
+                                    }
+                                    <div class="graph-band-items">
+                                        @foreach (var inner in band.Items)
+                                        {
+                                            @ItemOf(inner)
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="graph-box-row">
+                            @sides?.Left
+                            @if (sides?.Body is { } body)
+                            {
+                                <div class="graph-columns">@body</div>
+                            }
+                            else
+                            {
+                                @ColumnsOf(sides?.Between ?? item.Columns)
+                            }
+                            @sides?.Right
+                        </div>
+                    }
+                </section>;
+    }
+}

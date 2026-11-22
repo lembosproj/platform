@@ -1,0 +1,195 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    A draft's document — the one section of an API specification version (ADR017). Its notes are their own section,
+    edited where they are read.
+
+    The current document is loaded before the form is shown. A form that opened empty would ask the reader to retype
+    a specification in order to change a line of it.
+
+    Only a draft: a published version is the contract consumers wrote code against, so it is frozen — correcting one
+    means publishing another version.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Document saved." OnSubmit="@Submit"
+                  Description="@($"Version {VersionTag} is still a draft, so its document can change. Nothing is integrating against it yet.")">
+    <ChildContent Context="errors">
+        @if (_busy)
+        {
+            @* The form is not shown until it can be shown filled in. *@
+            <div class="d-flex align-center justify-center pa-4">
+                <MudProgressCircular Size="Size.Medium" Indeterminate="true" />
+            </div>
+        }
+        else if (_error is { Length: > 0 } failure)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@failure</MudAlert>
+        }
+        else if (!_loaded)
+        {
+            @*
+                The tag named nothing. A stale page rather than a broken one — the draft was published or
+                withdrawn by somebody else while this list was on screen.
+            *@
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
+                Version @VersionTag no longer exists on this API. Close this and reload the page.
+            </MudAlert>
+        }
+        else if (!_isDraft)
+        {
+            @*
+                Reachable: the row said Draft when it was rendered, and somebody else published it since.
+                Said here rather than left to the server, because the server's refusal would arrive after the
+                reader had retyped the document.
+            *@
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">
+                Version @VersionTag is @_status and its content is frozen. Correcting it means publishing
+                another version under a different tag.
+            </MudAlert>
+        }
+        else
+        {
+            @* Two ways to carry a contract, exclusive in practice: a version points at a document or contains
+               one. Which one the draft currently uses is what this starts on. *@
+            <MudRadioGroup T="bool" Value="@_inline" ValueChanged="@(value => _inline = value)">
+                <MudRadio T="bool" Value="false" Size="Size.Small">Link</MudRadio>
+                <MudRadio T="bool" Value="true" Size="Size.Small">Document</MudRadio>
+            </MudRadioGroup>
+
+            @if (_inline)
+            {
+                @* The contract itself, in the editor rather than in a box of ten rows. A draft is edited
+                   here repeatedly until it is right, which is exactly the case a ten-row window is worst
+                   for. *@
+                <DocumentEditor @bind-Value="_content" Label="Specification"
+                                ContentType="@_contentType"
+                                Error="@(errors.Has(ContentField) || errors.Has(GeneralField))"
+                                ErrorText="@(errors.First(ContentField) ?? errors.First(GeneralField))"
+                                HelperText="The document itself. Stored with the version and frozen on publish."
+                                MinHeight="@EditorHeight" MaxHeight="@EditorHeight" />
+
+                <MudSelect T="string" @bind-Value="_contentType" Label="Content type" Variant="Variant.Text"
+                           Margin="Margin.Dense" Dense="true" Clearable="true"
+                           HelperText="How to parse it. Guessed from the text if left empty.">
+                    <MudSelectItem T="string" Value="@("application/json")">application/json</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("application/yaml")">application/yaml</MudSelectItem>
+                </MudSelect>
+            }
+            else
+            {
+                <MudTextField @bind-Value="_url" Label="Specification URL" Variant="Variant.Text"
+                              Margin="Margin.Dense" Immediate="true" AutoFocus="true" Placeholder="https://…"
+                              Error="@(errors.Has(UrlField) || errors.Has(GeneralField))"
+                              ErrorText="@(errors.First(UrlField) ?? errors.First(GeneralField))"
+                              HelperText="Where the document lives. The explorer fetches it from the reader's browser, so it has to be reachable from there." />
+            }
+
+            @*
+                Said where the switch is, because switching carriers is a discard rather than an addition: the
+                command takes the pair whole, so saving with one of them filled in clears the other.
+            *@
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                A version carries one or the other. Saving this as
+                @(_inline ? "a document clears the link" : "a link clears the document").
+            </MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ContentField = "Content";
+
+    /// <summary>
+    /// The sheet's height minus what is around the editor: the header, the choice, the content type, the note and the
+    /// actions. The document then takes the rest of the sheet rather than a box of its own. It is never shorter than
+    /// the editor's minimum height. A document being designed is the one thing on this sheet, and it is long.
+    /// </summary>
+    private const string EditorHeight = "max(16rem, calc(100dvh - 29rem))";
+    private const string UrlField = "Url";
+
+    /// <summary>
+    /// The error key of the refusal "either content or a URL is required". The rule is about the pair, so the refusal
+    /// names neither field. The sheet shows it on whichever of the two fields the reader is looking at.
+    /// </summary>
+    private const string GeneralField = "";
+
+    /// <summary>The API the draft belongs to.</summary>
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    /// <summary>The draft's tag, which its document is read by.</summary>
+    [Parameter, EditorRequired] public string VersionTag { get; set; } = string.Empty;
+
+    private bool _busy = true;
+    private bool _loaded;
+    private bool _isDraft;
+    private string? _error;
+    private string? _status;
+
+    private string? _url;
+    private string? _content;
+    private string? _contentType;
+    private bool _inline;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Orchestrator.GetApiSpecVersion.ExecuteAsync(Id, VersionTag);
+
+        if (result.IsErrorResult())
+        {
+            _error = result.Errors[0].Message;
+        }
+        else if (result.Data?.Api?.SpecVersion is { } version)
+        {
+            _loaded = true;
+            _status = StatusPresentation.Label(version.Status).ToLowerInvariant();
+            _isDraft = version.Status == VersionStatus.Draft;
+
+            _content = version.Content;
+            _contentType = version.ContentType;
+            _url = version.Url;
+
+            // Which carrier the draft actually uses, rather than a default: a draft holding a body opens on the
+            // body, one holding a URL on the URL — and one started empty on the editor, where a contract being
+            // designed is written.
+            _inline = string.IsNullOrWhiteSpace(version.Url);
+        }
+
+        _busy = false;
+    }
+
+    private async Task<MutationOutcome> Submit()
+    {
+        // The Save button belongs to the shell, so it is live while this is loading or while the alerts above
+        // are showing. Refusing here keeps a click in either state from sending a command built out of
+        // nothing — which for this command would blank the draft's body.
+        if (_busy)
+            return new MutationOutcome(false, "Still loading this draft — try again in a moment.", "VALIDATION");
+
+        if (!_loaded)
+            return new MutationOutcome(false, $"Version {VersionTag} no longer exists on this API.", "CONFLICT");
+
+        if (!_isDraft)
+            return new MutationOutcome(
+                false, $"Version {VersionTag} is {_status} and its content can no longer change.", "CONFLICT");
+
+        var content = _inline && !string.IsNullOrWhiteSpace(_content) ? _content : null;
+        var url = !_inline && !string.IsNullOrWhiteSpace(_url) ? _url : null;
+        var contentType = _inline ? _contentType : null;
+
+        var result = await Orchestrator.SetApiSpecDraftDocument.ExecuteAsync(
+            new SetApiSpecDraftDocumentInput
+            {
+                Id = Id,
+                VersionId = VersionId,
+                Content = content,
+                ContentType = contentType,
+                Url = url,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

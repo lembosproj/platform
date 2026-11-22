@@ -1,0 +1,64 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@*
+    Who has to agree to an intent a draft covers, stated as what it is — a number of distinct people from the groups
+    near the work — rather than as a fact nobody could supply when policy is judged. None asks for nobody. Who in those
+    groups may agree is the approve permission's, never the person who asked (ADR006).
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Approval saved." OnSubmit="@Submit"
+                  Description="How many distinct people must agree before what this covers goes ahead, and from where.">
+    <ChildContent Context="errors">
+        <MudNumericField T="int" @bind-Value="_approvers" Label="Approvers" Min="0" Max="5"
+                         Variant="Variant.Text" Margin="Margin.Dense" Style="max-width:8rem"
+                         HelperText="@(_approvers == 0 ? "Nobody has to agree" : PolicyVocabulary.ApproversHelp)"
+                         Error="@(errors.Has(GeneralField))" ErrorText="@errors.First(GeneralField)" />
+
+        @if (_approvers > 0)
+        {
+            <MudSelect T="string" @bind-Value="_scope" Label="From" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+                       HelperText="@($"People there holding {PermissionNames.AutomationWorkflowsApprove}")">
+                @foreach (var (value, label) in ApprovalVocabulary.Scopes)
+                {
+                    <MudSelectItem T="string" Value="@value">@label</MudSelectItem>
+                }
+            </MudSelect>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public Guid VersionId { get; set; }
+
+    [Parameter] public int Approvers { get; set; }
+
+    /// <summary>
+    /// The scope the draft has, by name. Null for a draft that asks nobody, which starts at the default.
+    /// </summary>
+    [Parameter] public string? Scope { get; set; }
+
+    private int _approvers;
+    private string _scope = nameof(ApproverScope.OwningGroupAndAbove);
+
+    protected override void OnInitialized()
+    {
+        _approvers = Approvers;
+        _scope = Scope ?? nameof(ApproverScope.OwningGroupAndAbove);
+    }
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.SetPolicyDraftApproval.ExecuteAsync(new SetPolicyDraftApprovalInput
+        {
+            Id = Id,
+            VersionId = VersionId,
+            ApprovalRequirement = _approvers > 0
+                ? new PolicyApprovalRequirementInput { Approvers = _approvers, Scope = _scope }
+                : null,
+            ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+        }));
+}

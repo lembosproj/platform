@@ -1,0 +1,254 @@
+@using Microsoft.AspNetCore.Antiforgery
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using Lembos.Identity.Server.Configuration
+@using Microsoft.Extensions.Options
+
+@inject IdentityRedirectManager RedirectManager
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IUserStore<ApplicationUser> UserStore
+@inject IHttpContextAccessor HttpContextAccessor
+@inject IAntiforgery Antiforgery
+@inject NavigationManager NavigationManager
+@inject IPersistentSnackbar PersistentSnackbar
+@inject ISnackbar Snackbar
+@inject IOptions<IdentityServerConfig> Configuration
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h6">External Logins</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Link or remove external logins</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressCircular Indeterminate="true"/>
+        }
+        else
+        {
+            <MudGrid>
+                @if (_currentLogins?.Count > 0)
+                {
+                    <MudItem xs="12">
+                        <MudTable T="UserLoginInfo" Items="_currentLogins" Dense="true" Hover="true"
+                                  Breakpoint="Breakpoint.Sm">
+                            <ToolBarContent>
+                                <MudText
+                                    Typo="Typo.h6">Registered Logins</MudText>
+                                <MudSpacer/>
+                            </ToolBarContent>
+                            <ColGroup>
+                                <col style="width: @(_showRemoveButton ? "90%" : "100%");"/>
+                                @if (_showRemoveButton)
+                                {
+                                    <col style="width: 10%;"/>
+                                }
+                            </ColGroup>
+                            <HeaderContent>
+                                <MudTh>Provider</MudTh>
+                                @if (_showRemoveButton)
+                                {
+                                    <MudTh
+                                        Class="d-flex justify-end">Actions</MudTh>
+                                }
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Provider">
+                                    <MudText Typo="Typo.subtitle1">
+                                        <BrandIcon Brand="@ExternalProviderBrand.Of(Configuration.Value, context.LoginProvider)"
+                                                   Fallback="@LembosIcons.Ui.Linked"
+                                                   Label="@(context.ProviderDisplayName ?? context.LoginProvider)"/>
+                                    </MudText>
+                                </MudTd>
+                                @if (_showRemoveButton)
+                                {
+                                    <MudTd Class="d-flex justify-end">
+                                        @if (IsDirectoryLogin(context))
+                                        {
+                                            @* Explained, not merely disabled. "This is how your account is
+                                               managed" is actionable; a greyed-out button is a puzzle. The
+                                               refusal itself lives in DirectorySourcedUserManager — this only
+                                               saves the user from discovering it by clicking. *@
+                                            <MudTooltip Text="@($"Your account is managed through {context.ProviderDisplayName ?? context.LoginProvider}. Access is granted and revoked there.")">
+                                                <MudIcon Icon="@LembosIcons.Ui.Lock" Size="Size.Small"
+                                                         Color="Color.Default"/>
+                                            </MudTooltip>
+                                        }
+                                        else
+                                        {
+                                            <MudIconButton Icon="@LembosIcons.Ui.Unlink" Disabled="_changing"
+                                                           OnClick="@(async () => await RemoveLoginAsync(context))"
+                                                           UserAttributes="@(new Dictionary<string, object?> { { "aria-label", $"Remove this {context.ProviderDisplayName ?? context.LoginProvider} login from your account" } })"/>
+                                        }
+                                    </MudTd>
+                                }
+                            </RowTemplate>
+                            <PagerContent>
+                                <MudTablePager PageSizeOptions="@([5, 10, 20])"/>
+                            </PagerContent>
+                        </MudTable>
+                    </MudItem>
+                }
+                @if (_otherLogins?.Count > 0)
+                {
+                    <MudItem xs="12">
+                        <MudTable T="AuthenticationScheme" Items="_otherLogins" Dense="true" Hover="true"
+                                  Breakpoint="Breakpoint.Sm">
+                            <ToolBarContent>
+                                <MudText
+                                    Typo="Typo.h6">Add another service to log in</MudText>
+                                <MudSpacer/>
+                            </ToolBarContent>
+                            <ColGroup>
+                                <col style="width: 90%;"/>
+                                <col style="width: 10%;"/>
+                            </ColGroup>
+                            <HeaderContent>
+                                <MudTh>Provider</MudTh>
+                                <MudTh Class="d-flex justify-end">Actions</MudTh>
+                            </HeaderContent>
+                            <RowTemplate>
+                                <MudTd DataLabel="Provider">
+                                    <MudText Typo="Typo.subtitle1">
+                                        <BrandIcon Brand="@ExternalProviderBrand.Of(Configuration.Value, context.Name)"
+                                                   Fallback="@LembosIcons.Ui.Linked"
+                                                   Label="@(context.DisplayName ?? context.Name)"/>
+                                    </MudText>
+                                </MudTd>
+                                <MudTd Class="d-flex justify-end">
+                                    <form action="account/manage/link-external-login" method="post"
+                                          name="@context.Name">
+                                        <AntiforgeryToken/>
+                                        <button type="submit" name="provider" value="@context.Name"
+                                                aria-label="@($"Log in using your {context.DisplayName ?? context.Name} account")"
+                                                class="mud-button-root mud-icon-button mud-primary-text hover:mud-primary-hover mud-ripple mud-ripple-icon">
+                                            <span class="mud-icon-button-label">
+                                                <MudIcon Icon="@LembosIcons.Ui.Linked" Size="Size.Medium"
+                                                         Color="Color.Primary"/>
+                                            </span>
+                                        </button>
+                                    </form>
+                                </MudTd>
+                            </RowTemplate>
+                            <PagerContent>
+                                <MudTablePager PageSizeOptions="@([5, 10, 20])"/>
+                            </PagerContent>
+                        </MudTable>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="@(() => Dialog.Cancel())" Disabled="@_changing">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    private bool _loading = true;
+    private bool _changing;
+    private IList<UserLoginInfo>? _currentLogins;
+    private IList<AuthenticationScheme>? _otherLogins;
+    private bool _showRemoveButton;
+
+    private AntiforgeryTokenSet _tokens = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _loading = true;
+        try
+        {
+            _currentLogins = await UserManager.GetLoginsAsync(User);
+            _otherLogins =
+            [
+                .. (await SignInManager.GetExternalAuthenticationSchemesAsync())
+                .Where(auth => _currentLogins.All(ul => auth.Name != ul.LoginProvider))
+            ];
+
+            string? passwordHash = null;
+            if (UserStore is IUserPasswordStore<ApplicationUser> userPasswordStore && HttpContextAccessor.HttpContext is not null)
+            {
+                passwordHash = await userPasswordStore.GetPasswordHashAsync(User, HttpContextAccessor.HttpContext.RequestAborted);
+            }
+
+            _showRemoveButton = passwordHash is not null || _currentLogins.Count > 1;
+
+            if (HttpContextAccessor.HttpContext is not null)
+            {
+                _tokens = Antiforgery.GetTokens(HttpContextAccessor.HttpContext);
+            }
+
+            await HandleLinkExternalLoginStatusAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // The login the directory identifies this account by. Distinct from "any external login": a second,
+    // unrelated provider the user attached themselves is still theirs to detach.
+    private bool IsDirectoryLogin(UserLoginInfo login) =>
+        User.IsDirectorySourced
+        && string.Equals(User.DirectoryProvider, login.LoginProvider, StringComparison.Ordinal);
+
+    private async Task RemoveLoginAsync(UserLoginInfo login)
+    {
+        _changing = true;
+        var result = await UserManager.RemoveLoginAsync(User, login.LoginProvider, login.ProviderKey);
+        if (!result.Succeeded)
+        {
+            // The refusal carries its own explanation, which is worth showing: "managed through GitHub" tells
+            // the user where to go, and the generic message tells them nothing.
+            Snackbar.Add(
+                result.Errors.FirstOrDefault()?.Description ?? "The external login was not removed.",
+                Severity.Error);
+        }
+        else
+        {
+            await PersistentSnackbar.AddAfterReloadAsync("The external login was removed.", Severity.Success);
+            RedirectManager.RedirectToCurrentPageWithRefreshedSignin();
+        }
+    }
+
+    private async Task HandleLinkExternalLoginStatusAsync()
+    {
+        var uri = NavigationManager.ToAbsoluteUri(NavigationManager.Uri);
+        var query = QueryHelpers.ParseQuery(uri.Query);
+
+        if (!query.TryGetValue("status", out var status)) return;
+        var message = (string?)status switch
+        {
+            "invalid-user" => "Could not load external login user info.",
+            "invalid-link" => "Could not load external login info.",
+            "linked" => "The external login was added.",
+            _ => null
+        };
+
+        // Build a new query dictionary without "status"
+        var newQuery = query
+            .Where(kvp => !string.Equals(kvp.Key, "status", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(kvp => kvp.Key, object? (kvp) => kvp.Value.ToString());
+
+        // Construct the URL with the filtered query (keeps path and other params)
+        var basePath = uri.GetLeftPart(UriPartial.Path);
+        var cleanedUri = NavigationManager.GetUriWithQueryParameters(basePath, newQuery);
+
+        if (message is not null)
+        {
+            await PersistentSnackbar.AddAfterReloadAsync(message, status == "linked" ? Severity.Success : Severity.Error);
+        }
+
+        // Use a normal navigation so Blazor updates the URL/UI without a full HTTP reload
+        NavigationManager.NavigateTo(cleanedUri, forceLoad: true);
+    }
+
+}

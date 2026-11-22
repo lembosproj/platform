@@ -1,0 +1,215 @@
+@page "/workspace/apis"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListApis_Apis_Items>
+
+@using Forms = Lembos.Portal.Components.Workspace.Apis.Dialogs
+
+@* Catalog slice. An Api's published version is a column rather than a detail: one with none is an interface
+   that exists and offers nothing to integrate against, and that is worth seeing without opening the row. *@
+
+<PageTitle>APIs · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.CatalogApisWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New API
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([.. Types.Select(type => (type, ProviderBrands.NameOf(type)))])" Branded="true" Fallback="@LembosIcons.Api" />
+
+        <FilterMenu Label="Lifecycle" Value="@Facet(LifecycleFacet)" ValueChanged="@(value => SetFacet(LifecycleFacet, value))"
+                    Options="@([.. Lifecycles.Select(stage => (stage, stage))])" />
+
+        <FilterPopover Label="In system" ValueText="@_systemFilter?.QualifiedName"
+                       OnClear="@(() => OnSystemFilterChanged(null))">
+            <SoftwareSystemPicker Label="In system" Value="@_systemFilter"
+                                  ValueChanged="@OnSystemFilterChanged"
+                                  HelperText="Show only what belongs to this system." />
+        </FilterPopover>
+
+        @* Archived rows are hidden by default, so this is how you find one to restore. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="API" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Api">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Software system</MudTh>
+                        <MudTh>Published</MudTh>
+                        <MudTh>Lifecycle</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="api">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(api.Id)">@api.QualifiedName</a>
+                            @if (!string.IsNullOrWhiteSpace(api.Metadata?.Description))
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @api.Metadata.Description
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Type">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                                <BrandIcon Brand="@ProviderBrands.Of(api.Type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(api.Type)" />
+                            </MudChip>
+                        </MudTd>
+                        <MudTd DataLabel="Software system">
+                            @if (api.SoftwareSystem is { } system)
+                            {
+                                <MudLink Href="@EntityTypes.SoftwareSystems.HrefFor(system.Id)">@system.Name</MudLink>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Published">
+                            @if (api.LatestPublishedVersionTag is { Length: > 0 } tag)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@tag</MudChip>
+                            }
+                            else
+                            {
+                                @* Declared and unusable is a real state, and not the same as absent. *@
+                                <MudTooltip Text="Every version is still a draft — nothing is offered to consumers yet.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
+                                        none
+                                    </MudChip>
+                                </MudTooltip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Lifecycle"><StatusChip Value="@api.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@api.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string TypeFacet = "type";
+    private const string LifecycleFacet = "lifecycle";
+    private const string StatusFacet = "status";
+
+    // Both closed sets in the domain, so the dropdowns can be spelled here: an option outside them is a
+    // filter that matches nothing, which reads as an empty catalogue rather than as a bad choice of filter.
+    private static readonly string[] Types = ["OpenApi", "AsyncApi", "GraphQL", "GRPC", "SOAP"];
+
+    private static readonly string[] Lifecycles =
+        ["experimental", "beta", "production", "deprecated", "retired"];
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Apis;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, TypeFacet, LifecycleFacet, StatusFacet, SystemFacet];
+    /// <summary>The system id in the URL, so that "everything in order-management" has its own address.</summary>
+    private const string SystemFacet = "system";
+
+    /// <summary>
+    /// The system as the picker knows it, which the URL cannot carry.
+    /// </summary>
+    /// <remarks>
+    /// The page resolves it when it opens with the parameter already set. A shared link then shows the system's name,
+    /// rather than a blank control above a filtered list. Such a list looks as if it narrowed itself.
+    /// </remarks>
+    private SoftwareSystemOption? _systemFilter;
+
+    private void OnSystemFilterChanged(SoftwareSystemOption? system)
+    {
+        _systemFilter = system;
+        SetFacet(SystemFacet, system?.Id.ToString());
+    }
+
+    protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
+    {
+        await base.OnQueryParamsChangedAsync(query);
+
+        if (Facet(SystemFacet) is null)
+        {
+            _systemFilter = null;
+            return;
+        }
+
+        if (_systemFilter is not null && _systemFilter.Id.ToString() == Facet(SystemFacet))
+            return;
+
+        if (FacetId(SystemFacet) is { } systemId)
+        {
+            var result = await Orchestrator.GetSoftwareSystem.ExecuteAsync(systemId, ComponentCancellationToken);
+
+            if (!result.IsErrorResult() && result.Data?.SoftwareSystem is { } system)
+                _systemFilter = new SoftwareSystemOption(system.Id, system.QualifiedName,
+                    system.Metadata?.Description);
+        }
+    }
+
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every interface."
+            : "An API is declared here so consumers can find the contract before they integrate against it.";
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.CatalogApisWrite, Create) };
+
+    /// <summary>Opens the create dialog, pre-filled with the system currently being filtered on.</summary>
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreateApi>(
+            "New API",
+            new DialogParameters<Forms.CreateApi> { { form => form.System, _systemFilter } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListApis_Apis_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListApis.ExecuteAsync(
+            Search, Facet(TypeFacet), Facet(LifecycleFacet), Facet(StatusFacet), FacetId(SystemFacet),
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListApis_Apis_Items>(
+                result.Data?.Apis?.TotalCount ?? 0,
+                result.Data?.Apis?.Items ?? []));
+    }
+}

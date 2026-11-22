@@ -1,0 +1,10 @@
+@inherits PolicyRuleFieldsBase<PresenceRuleDraft>
+
+@* Whether the fact must be given: no value to compare. *@
+
+<BuilderFields>
+    <BuilderField Label="Present" Wide="true">
+        <MudSwitch T="bool" @bind-Value="Draft.Present" Color="Color.Primary"
+                   Label="@(Draft.Present ? "The fact must be given and not empty." : "The fact must be absent or empty.")" />
+    </BuilderField>
+</BuilderFields>

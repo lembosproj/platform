@@ -1,0 +1,30 @@
+@*
+    Who did something, as a link to them where there is somewhere to go.
+
+    A person is a user with a page of their own, and "who created this" is usually asked on the way to "and what
+    else do they look after" — so the name leads there. A service account leads to its page the same way, since
+    "which machine did this, and what else may it do" is the question an entry written by one raises. A name
+    with no actor at all is the platform acting for itself, and stays text.
+
+    Inherits the text it sits in, because it sits in two: a caption under a timestamp and a row of the audit
+    trail.
+
+    The link is offered only to a reader who may open that kind's pages. For anyone else it would be a click
+    into a refusal, and the name alone already answers the question they asked.
+*@
+
+@if (Actor is { } author && TypeOf(author) is { } kind)
+{
+    <PermissionView Permission="@kind.ReadPermission">
+        <ChildContent>
+            <MudLink Href="@kind.HrefFor(author.Id)" Typo="Typo.inherit">@NameOf(author)</MudLink>
+        </ChildContent>
+        <Denied>
+            <span>@NameOf(author)</span>
+        </Denied>
+    </PermissionView>
+}
+else
+{
+    <span>@(Actor is { } actor ? NameOf(actor) : Fallback)</span>
+}

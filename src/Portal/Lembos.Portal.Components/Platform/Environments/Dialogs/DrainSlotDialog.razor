@@ -1,0 +1,126 @@
+@*
+    Drains a slot, tears it down, or moves the deadline of the drain that holds it — one sheet, because a slot's teardown
+    is a drain that does not keep the slot (ADR012).
+
+    A drain is a workflow. Nothing new lands in the slot, nothing there is rolled out to, and a release of a spec version
+    that still names the slot is refused. It waits for what stands there to leave: each placement's owner publishes a
+    version that leaves the slot and tears their placement down. Then it tears the slot down, unless it keeps the slot.
+    The deadline is a notice to those owners and nothing more: past it the platform removes nothing, and the server marks
+    their placements as overdue.
+
+    Sent again while a drain holds the slot, only the deadline moves, so the sheet says so and offers only that. A drain
+    that keeps the slot cannot be turned into a teardown: it is cancelled first. The reason is optional and shown beside
+    the slot's state; a slot already draining opens with its reason in the field, so moving the deadline does not lose it.
+*@
+
+<EntityFormDialog ConfirmLabel="@ConfirmLabel" ConfirmColor="@(MovesDeadline ? Color.Primary : Color.Error)" OnSubmit="@Submit"
+                  CanSubmit="@CanSubmit" SuccessMessage="@SuccessMessage">
+    <ChildContent Context="errors">
+        @if (!_loaded)
+        {
+            <LoadingSkeleton Rows="3" />
+        }
+        else if (RefusesTeardown)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Slot <strong>@SlotName</strong> is draining, and its drain keeps the slot. Cancel that drain first, then tear the slot down.
+            </MudAlert>
+        }
+        else if (MovesDeadline)
+        {
+            <MudText Typo="Typo.body2">
+                Slot <strong>@SlotName</strong> is draining.
+                @(_holder?.KeepsSlot switch
+                {
+                    true => "Once the slot is empty, it is kept.",
+                    false => "Once the slot is empty, it is torn down.",
+                    null => null
+                })
+                Saving sets or moves its deadline.
+            </MudText>
+        }
+        else if (TearsDown)
+        {
+            <MudText Typo="Typo.body2">This drains <strong>@SlotName</strong> and then tears it down:</MudText>
+            <ol class="drain-steps">
+                <li>Nothing new lands here, and nothing here is rolled out to.</li>
+                <li>
+                    It waits for everything placed here to leave. Each placement's owner publishes a spec version that no
+                    longer names the slot, and tears their placement down.
+                </li>
+                <li>Then it destroys what the slot's level built, and the execution targets generated for it. The slot ends.</li>
+            </ol>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                The foundation every slot shares stays, even if this is the last slot on it. Tearing the environment down
+                is what removes that. Until the destroy starts, you can cancel the drain, and the slot is schedulable again.
+            </MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">
+                What stands in <strong>@SlotName</strong> has to leave. Nothing new lands here, nothing here is rolled
+                out to, and a release of a spec version that still names this slot is refused.
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Draining moves nothing by itself. Each placement's owner publishes a spec version that no longer names
+                the slot, and tears their placement down. The drain waits until the slot is empty.
+            </MudText>
+        }
+
+        @if (_loaded && !RefusesTeardown)
+        {
+            @if (!MovesDeadline && _standing is { } standing)
+            {
+                <MudText Typo="Typo.body2">
+                    @(standing == 0 ? "Nothing stands here now." : Placements(standing))
+                </MudText>
+
+                @* What draining would take, asked before deciding to drain: each placement, what it needs to leave and why. *@
+                @if (standing > 0)
+                {
+                    @if (_blocked)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                            Some of what stands here waits on a decision the platform cannot take for its owner. The drain
+                            stays blocked until they act.
+                        </MudAlert>
+                    }
+                    <DrainOccupants EnvironmentId="@EnvironmentId" SlotName="@SlotName" WhatHeader="Stands here" />
+                }
+            }
+
+            @if (!MovesDeadline && !TearsDown)
+            {
+                <div>
+                    <MudCheckBox T="bool" @bind-Value="_keep" Label="Keep the slot once it is empty" Color="Color.Primary"
+                                 Dense="true" />
+                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                        Unchecked, the slot is torn down once it is empty; checked, it stays drained and nothing is destroyed.
+                    </MudText>
+                </div>
+            }
+
+            @if (!MovesDeadline && NewDrainTearsDown && IsProduction)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    This is production, so the destroy is planned and then waits for somebody to approve it.
+                </MudText>
+            }
+
+            <MudDatePicker Label="Deadline" @bind-Date="_date" Variant="Variant.Text" Margin="Margin.Dense"
+                           MinDate="@Time.ToLocal(Time.GetUtcNow()).Date.AddDays(1)" Clearable="@(!MovesDeadline)"
+                           HelperText="@DeadlineHelp" />
+
+            <MudTextField @bind-Value="_reason" Label="Reason" Variant="Variant.Text" Margin="Margin.Dense"
+                          Lines="2" MaxLength="@MaxReasonLength" Counter="@MaxReasonLength" Immediate="true"
+                          Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)"
+                          HelperText="Optional. Shown beside the slot's state, and recorded in its history." />
+
+            @if (TearsDown && !MovesDeadline)
+            {
+                <MudTextField @bind-Value="_typed" Immediate="true" Label="@($"Type '{SlotName}' to confirm")"
+                              Variant="Variant.Text" Margin="Margin.Dense" />
+            }
+        }
+    </ChildContent>
+</EntityFormDialog>

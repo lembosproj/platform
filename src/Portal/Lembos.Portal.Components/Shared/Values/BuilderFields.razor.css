@@ -1,0 +1,6 @@
+.builder-fields {
+    display: grid;
+    gap: .5rem 1.25rem;
+    align-items: start;
+    margin-bottom: .5rem;
+}

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Lembos Portal</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <DefaultIcons />
+    <link rel="manifest" href="@Assets["manifest.json"]">
+    <meta name="msapplication-config" content="@Assets["browser-config.xml"]" />
+    <meta name="theme-color" content="#272727">
+    <ResourcePreloader />
+    <DefaultStyles />
+    <link href="@Assets["Lembos.Portal.WebApp.styles.css"]" rel="stylesheet" />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+<body>
+<Routes @rendermode="PageRenderMode" />
+@if (PageRenderMode is not null)
+{
+    <ReconnectModal />
+}
+@*
+    Nothing beyond the framework's own scripts.
+
+    This document used to load a graph library and RapiDoc — about 1.2MB between them — on every page, for two
+    components that did not exist yet, including on the redirect that sends an anonymous visitor to sign in.
+    They are ES modules imported by the components that need them now (see PortalInterop), so RapiDoc is
+    fetched the first time somebody opens an API and never on any other page.
+*@
+<DefaultScripts IsInteractiveServerRenderMode="@(PageRenderMode is not null)" />
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

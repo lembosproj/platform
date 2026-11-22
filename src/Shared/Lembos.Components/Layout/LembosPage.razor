@@ -1,0 +1,85 @@
+@* Shared page component providing a consistent page skeleton *@
+@* Used by both Identity and Portal pages *@
+
+<MudStack Spacing="2">
+    @if (Loading)
+    {
+        @if (LoadingSkeleton is not null)
+        {
+            @LoadingSkeleton
+        }
+        else
+        {
+            <Loading />
+        }
+    }
+    else if (NotFound)
+    {
+        @NotFoundContent
+    }
+    else
+    {
+        @if (HeaderContent is not null)
+        {
+            @HeaderContent
+        }
+        else
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                <div>
+                    @* Rendered as h1: this is the page's title, and it is what FocusOnNavigate moves focus
+                       to after a navigation. Typo styles it; HtmlTag makes it the document's first heading —
+                       without which the hierarchy starts at h4 and the page has no h1 at all. *@
+                    <MudText Typo="Typo.h4" HtmlTag="h1">@Title</MudText>
+                    @if (!string.IsNullOrEmpty(Subtitle))
+                    {
+                        <MudText Typo="Typo.subtitle1">@Subtitle</MudText>
+                    }
+                </div>
+                @if (Actions is not null)
+                {
+                    <MudStack Row="true" Spacing="1">
+                        @Actions
+                    </MudStack>
+                }
+            </MudStack>
+        }
+
+        @ChildContent
+    }
+</MudStack>
+
+@code {
+
+    /// <summary>The page's <c>h1</c>, styled as h4.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    [Parameter]
+    public bool Loading { get; set; }
+
+    [Parameter]
+    public bool NotFound { get; set; }
+
+    /// <summary>Replaces the default skeleton while <see cref="Loading"/> is true.</summary>
+    [Parameter]
+    public RenderFragment? LoadingSkeleton { get; set; }
+
+    /// <summary>Shown instead of the page while <see cref="NotFound"/> is true.</summary>
+    [Parameter]
+    public RenderFragment? NotFoundContent { get; set; }
+
+    /// <summary>Action buttons to the right of the title.</summary>
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+
+    /// <summary>Replaces the default title, subtitle and actions.</summary>
+    [Parameter]
+    public RenderFragment? HeaderContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

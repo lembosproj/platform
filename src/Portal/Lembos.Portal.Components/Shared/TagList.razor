@@ -1,0 +1,18 @@
+@*
+    An entity's tags. Nothing at all when there are none — a label reading "Tags" over an empty row says
+    less than the absence does.
+*@
+
+@if (Tags is { Count: > 0 })
+{
+    <div class="d-flex flex-wrap" style="gap:.25rem">
+        @foreach (var tag in Tags)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@tag</MudChip>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<string>? Tags { get; set; }
+}

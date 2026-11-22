@@ -1,0 +1,44 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Making a component part of another one, or standing it on its own again.
+
+    The parent is what answers "why is this deployed when nobody deploys it" on the overview, so changing it
+    changes how the component is read — which is why it is its own action rather than a field in the details
+    form. A component cannot become its own ancestor; the server refuses that, and the form stays open on the
+    refusal.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Parent changed." OnSubmit="@Submit"
+                  Description="A part is read through the component it belongs to.">
+    <ChildContent Context="errors">
+        <CatalogTargetPicker Type="@EntityTypes.Components" Label="Part of" Value="@_parent"
+                             ValueChanged="@(value => _parent = value)" Exclude="@Id"
+                             Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Clear it to make this component stand on its own.
+        </MudText>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ParentField = "ParentComponentId";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>What it is part of now, so the picker opens on it rather than empty.</summary>
+    [Parameter] public CatalogTargetOption? CurrentParent { get; set; }
+
+    private CatalogTargetOption? _parent;
+
+    protected override void OnInitialized() => _parent = CurrentParent;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        // Null detaches it, which is a change somebody may want rather than an omission to guard against.
+        var result = await Orchestrator.ChangeComponentParent.ExecuteAsync(
+            new ChangeComponentParentInput { Id = Id, ParentComponentId = _parent?.Id });
+
+        return MutationOutcome.From(result);
+    }
+}

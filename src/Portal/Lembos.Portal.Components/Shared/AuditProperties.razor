@@ -1,0 +1,43 @@
+@*
+    When the entity came into being and when it last changed, and who did each — as two rows of the facts list
+    they belong with, inside a PropertyList.
+
+    Distinct from the Audit tab, which is the event trail. This answers "is this current" at a glance — a
+    component last touched two years ago is a different thing from one touched this morning, and that is a
+    judgement a reader makes before reading anything else on the page.
+*@
+
+<Property Name="Created">
+    <MudText Typo="Typo.body2" HtmlTag="span"><Timestamp Value="@CreatedAt" /></MudText>
+    @if (CreatedBy is { } author)
+    {
+        <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">by <ActorLink Actor="@author" /></MudText>
+    }
+</Property>
+
+<Property Name="Last changed">
+    @if (ModifiedAt is null)
+    {
+        @* Never modified is a fact, not a gap: nothing has touched this since it was created, which an em dash
+           would leave the reader to infer. *@
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Never changed</MudText>
+    }
+    else
+    {
+        <MudText Typo="Typo.body2" HtmlTag="span"><Timestamp Value="@ModifiedAt" /></MudText>
+        @if (ModifiedBy is { } editor)
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">by <ActorLink Actor="@editor" /></MudText>
+        }
+    }
+</Property>
+
+@code {
+    [Parameter] public DateTimeOffset? CreatedAt { get; set; }
+
+    [Parameter] public IActorFields? CreatedBy { get; set; }
+
+    [Parameter] public DateTimeOffset? ModifiedAt { get; set; }
+
+    [Parameter] public IActorFields? ModifiedBy { get; set; }
+}

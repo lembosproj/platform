@@ -1,0 +1,75 @@
+.pub {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+/* A row per level: its name, what publishing does there, and what the preview planned. Lines are left out, as in a step's changes. */
+.pub ::deep .pub-levels table {
+    width: 100%;
+}
+
+.pub ::deep .pub-levels th,
+.pub ::deep .pub-levels td {
+    border-bottom: 0;
+    vertical-align: top;
+}
+
+.pub-level {
+    white-space: nowrap;
+}
+
+.pub-consequence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+}
+
+.pub ::deep .pub-preview-cell {
+    width: 9rem;
+    white-space: nowrap;
+}
+
+.pub-planning {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.pub-quiet {
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.pub ::deep .pub-failed,
+.pub-failed {
+    color: var(--mud-palette-error);
+    font-size: .8125rem;
+}
+
+/* How the preview stands, in one line under the table, with what the reader may do about it. */
+.pub-preview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}
+
+.pub-changes {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+/* What the version in force says of itself too: no news of this publish, so a quiet list rather than warnings. */
+.pub-standing ul {
+    margin: .25rem 0 0;
+    padding-left: 1.25rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .8125rem;
+}

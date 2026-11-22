@@ -1,0 +1,194 @@
+@page "/platform/execution-targets"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListExecutionTargets_ExecutionTargets_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.ExecutionTargets.Dialogs
+
+@*
+    Platform slice. An execution target is a place work runs, and the two facts that decide whether a row is
+    the one you want are what kind of thing it is, whether the platform can still reach it, and what it
+    table rather than behind the row because they are the routing key: a requirement asking for
+    `hardened-runtime` is satisfied by whichever targets declare it, so scanning the column is how you answer
+    "what would this rule actually pick?" without opening three of them.
+*@
+
+<PageTitle>Execution targets · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.InfrastructureExecutionTargetsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(RegisterDialog))">
+                Register target
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Provider" Value="@Facet(ProviderFacet)" ValueChanged="@(value => SetFacet(ProviderFacet, value))"
+                    Options="@([.. _providers.Select(provider => (provider, ProviderBrands.NameOf(provider)))])"
+                    Branded="true" Fallback="@LembosIcons.ExecutionTarget" />
+
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([.. ExecutionTargetTypes.All.Select(type => (type, ExecutionTargetTypes.Label(type)))])"
+                    Branded="true" Fallback="@LembosIcons.ExecutionTarget" />
+
+        @* Free text rather than a menu. The capability set is open — it grows whenever the platform coins
+           one — so a fixed list would quietly stop matching the newest ones, which is the failure that looks
+           like an empty platform rather than like a stale control. *@
+        <FilterPopover Label="Capability" ValueText="@Facet(CapabilityFacet)"
+                       OnClear="@(() => SetFacet(CapabilityFacet, null))">
+            <MudTextField T="string" Label="Capability" Value="@Facet(CapabilityFacet)"
+                          ValueChanged="@(value => SetFacet(CapabilityFacet, value))"
+                          DebounceInterval="300" Immediate="true" Variant="Variant.Text" Margin="Margin.Dense" HelperText="Matches targets declaring it" AutoFocus="true" />
+        </FilterPopover>
+
+        @* Draining is the one somebody looks for on purpose: it is capacity that still carries traffic and
+               will not take more, which is neither healthy nor gone. *@
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([.. ExecutionTargetStatuses.All.Select(status => (status, status))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="execution target" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.ExecutionTarget">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Provider</MudTh>
+                        <MudTh>Verified</MudTh>
+                        <MudTh>Type</MudTh>
+                        <MudTh>Capabilities</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="target">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(target.Id)">@target.QualifiedName</a>
+                            @* Only the exception is captioned: a generated target is a level of an environment
+                               blueprint, not an account somebody registered, and reads as one without this. *@
+                            @if (target.Generated() is { } generated)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    generated · @(generated.SlotName is { } slot ? $"slot {slot}" : "every slot")
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Provider">
+                            <BrandIcon Brand="@ProviderBrands.Of(target.Provider)" Fallback="@LembosIcons.ExecutionTarget"
+                                       Label="@ProviderBrands.NameOf(target.Provider)" />
+                        </MudTd>
+                        <MudTd DataLabel="Verified">@(target.CheckRequestedAt is null ? target.VerificationStatus.ToString() : "Checking…")</MudTd>
+                        <MudTd DataLabel="Type">@ExecutionTargetTypes.Label(target.Type)</MudTd>
+                        <MudTd DataLabel="Capabilities">
+                            @if (target.Capabilities.Count == 0)
+                            {
+                                @* Not decoration. A target advertising nothing satisfies only a requirement
+                                   that asks for nothing, so it is registered and effectively unroutable. *@
+                                <MudTooltip Text="Declares nothing, so only a requirement asking for nothing can place work here.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning"
+                                             Variant="Variant.Text">none</MudChip>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                <TagList Tags="@target.Capabilities" />
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@target.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string ProviderFacet = "provider";
+    private const string TypeFacet = "type";
+    private const string CapabilityFacet = "capability";
+    private const string StatusFacet = "status";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>
+    /// The providers that the target types belong to, as the server gives them. Empty until a page has arrived.
+    /// </summary>
+    private IReadOnlyList<string> _providers = [];
+
+    protected override EntityType Type => EntityTypes.ExecutionTargets;
+
+    protected override IReadOnlyList<string> Facets =>
+        [MineFacet, ProviderFacet, TypeFacet, CapabilityFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every execution target."
+            : "Nothing can be placed anywhere until a target is registered or provisioned by an environment blueprint.";
+
+    private const string RegisterDialog = "register";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [RegisterDialog] = new(PermissionNames.InfrastructureExecutionTargetsWrite, Register) };
+
+    /// <summary>
+    /// A target is registered here. Generated targets are never created by hand: an environment blueprint's level makes
+    /// them when it builds.
+    /// </summary>
+    /// <remarks>
+    /// Opens the new target rather than returning to the list. Registering asks for a connection check, and the answer
+    /// arrives on the detail page.
+    /// </remarks>
+    private async Task Register()
+    {
+        Guid? registered = null;
+
+        var dialog = await Dialogs.ShowAsync<Forms.RegisterExecutionTarget>(
+            "Register execution target",
+            new DialogParameters { { nameof(Forms.RegisterExecutionTarget.Registered), new Action<Guid>(id => registered = id) } },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is not { Canceled: false })
+            return;
+
+        if (registered is { } id)
+            NavigateAway(Type.HrefFor(id));
+        else
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListExecutionTargets_ExecutionTargets_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListExecutionTargets.ExecuteAsync(
+            Search, Facet(StatusFacet), Facet(ProviderFacet), Facet(TypeFacet), Facet(CapabilityFacet),
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        if (!result.IsErrorResult())
+            _providers = [.. (result.Data?.ExecutionTargetTypes ?? []).Select(type => type.Provider).Distinct()];
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListExecutionTargets_ExecutionTargets_Items>(
+                result.Data?.ExecutionTargets?.TotalCount ?? 0,
+                result.Data?.ExecutionTargets?.Items ?? []));
+    }
+}

@@ -1,0 +1,393 @@
+# ── What a tool's work reads before it runs ──
+#
+# An instance step group's tool work, and a connection check asking whether that work would get as far as its tool,
+# read the same shapes (ConnectionChecks.graphql), so the two cannot disagree about what the work would have tried.
+
+query GetEnvironmentForToolWork($id: UUID!) {
+  environment(id: $id) {
+    id
+    qualifiedName
+    # The built slots, so the work finds the instance of the slot it builds into.
+    instances {
+      id
+      slotName
+    }
+    effectiveVersion {
+      ...EnvironmentVersionForToolWork
+    }
+    # Every version, because a draft's plan is pinned to one that is deliberately not in force. Other work reads
+    # effectiveVersion above.
+    versions {
+      ...EnvironmentVersionForToolWork
+    }
+  }
+}
+
+# A version's slots, for the region a slot's dimensions name.
+fragment EnvironmentVersionForToolWork on EnvironmentVersion {
+  id
+  slots {
+    name
+    dimensions {
+      key
+      value
+    }
+  }
+}
+
+query GetBlueprintVersionForToolWork($id: UUID!) {
+  blueprintByVersion(versionId: $id) {
+    id
+    name
+    type
+    versions {
+      id
+      versionTag
+      status
+      availabilityStatus
+      tool {
+        ...BlueprintToolFields
+      }
+      # Pending checks: a source an author proposed and the platform has not yet found, and a check of the
+      # version itself. A check activity reads both and answers whichever is outstanding.
+      checkRequestedAt
+      candidate {
+        level
+        requestedAt
+        source {
+          ...ArtifactSource
+        }
+      }
+      ...SlotToolFields
+    }
+  }
+}
+
+# An environment blueprint's slot level, which a slot's work builds instead of the version's own module.
+fragment SlotToolFields on EnvironmentBlueprintVersion {
+  slotTool {
+    ...BlueprintToolFields
+  }
+}
+
+fragment BlueprintToolFields on BlueprintTool {
+  type
+  version
+  source {
+    ...ArtifactSource
+  }
+  ...HelmToolDriftFields
+  ...ModuleToolDriftFields
+}
+
+# What a chart's drift check does not count in its objects.
+fragment HelmToolDriftFields on HelmTool {
+  driftIgnores {
+    ...ObjectDriftIgnoreFields
+  }
+}
+
+fragment ObjectDriftIgnoreFields on ObjectDriftIgnore {
+  kind
+  name
+  paths
+}
+
+# What a module's drift check does not count in its resources.
+fragment ModuleToolDriftFields on ModuleTool {
+  driftIgnores {
+    ...ResourceDriftIgnoreFields
+  }
+}
+
+fragment ResourceDriftIgnoreFields on ResourceDriftIgnore {
+  type
+  address
+  attributes
+}
+
+# Where the artifact a tool step fetches lives, in its type's own fields.
+fragment ArtifactSource on BlueprintArtifactSource {
+  type
+  digest
+  path
+  ...ArtifactGitSource
+  ...ArtifactOciSource
+}
+
+fragment ArtifactGitSource on GitSource {
+  url
+  ref
+}
+
+fragment ArtifactOciSource on OciSource {
+  registry
+  package
+  tag
+}
+
+query GetExecutionTargetForToolWork($id: UUID!) {
+  executionTarget(id: $id) {
+    id
+    qualifiedName
+    provider
+    type
+    status
+    isAcceptingWork
+    ...TargetConnectionFields
+    # The bucket a level keeping its state in S3 in an AWS account keeps it in: null until the platform makes one.
+    ...ToolWorkStateBucketFields
+  }
+}
+
+fragment ToolWorkStateBucketFields on AwsAccountTarget {
+  stateBucket {
+    bucketName
+    region
+  }
+}
+
+# Where a target is: an emulator, an AWS account's partition region, a Cloudflare account, and a cluster's namespace — where a chart installed
+# into a generated cluster target goes. One fragment per type, so the namespace is read only from a type that has one.
+fragment TargetConnectionFields on ExecutionTarget {
+  emulatorUrl
+  ...AccountConnectionFields
+  ...ClusterConnectionFields
+  ...CloudflareConnectionFields
+  ...AzureConnectionFields
+  ...GcpConnectionFields
+}
+
+fragment AccountConnectionFields on AwsAccountTarget {
+  accountId
+  # Its partition's own region: where STS is asked, and the work's region when its slot names none.
+  defaultRegion
+}
+
+fragment AzureConnectionFields on AzureSubscriptionTarget {
+  subscriptionId
+  cloud
+  # Where a level keeping its state in Azure here keeps it: a location, and the names the platform does not give.
+  stateStorage {
+    ...ToolWorkStateStorageFields
+  }
+}
+
+fragment ToolWorkStateStorageFields on AzureStateStorage {
+  location
+  resourceGroup
+  storageAccount
+  container
+}
+
+# Where a level keeping its state in Cloud Storage here keeps it: a location, and a bucket name the platform does not
+# give. Named apart from an AWS account's bucket, whose shape is another.
+fragment GcpConnectionFields on GcpProjectTarget {
+  projectId
+  universeDomain
+  gcsStateBucket: stateBucket {
+    location
+    bucketName
+  }
+}
+
+# Named apart from an AWS account's, which may be null where a Cloudflare account's never is.
+fragment CloudflareConnectionFields on CloudflareAccountTarget {
+  cloudflareAccountId: accountId
+}
+
+fragment ClusterConnectionFields on KubernetesClusterTarget {
+  clusterNamespace
+}
+
+# What a tool works from, one shape per tool, as an instance step group's first step resolved it.
+fragment ToolContextFields on ToolContext {
+  type
+  ...ModuleContextFields
+  ...HelmContextFields
+}
+
+fragment ModuleContextFields on ModuleContext {
+  state {
+    ...TerraformStateFields
+  }
+  stateAddress
+  providers {
+    localName
+    alias
+    targetId
+    region
+  }
+}
+
+fragment HelmContextFields on HelmContext {
+  release
+  namespace
+}
+
+# Where a Terraform level keeps its state, one shape per backend.
+fragment TerraformStateFields on TerraformState {
+  type
+  ...S3StateFields
+  ...KubernetesStateFields
+  ...AzureRmStateFields
+  ...GcsStateFields
+}
+
+fragment S3StateFields on S3State {
+  key
+  prefix
+  lock {
+    type
+    ...DynamoTableLockFields
+  }
+}
+
+fragment DynamoTableLockFields on DynamoTableLock {
+  table
+}
+
+fragment KubernetesStateFields on KubernetesState {
+  key
+  namespace
+}
+
+fragment AzureRmStateFields on AzureRmState {
+  key
+  prefix
+}
+
+fragment GcsStateFields on GcsState {
+  key
+  prefix
+}
+
+# ── What a tool's work is given ──
+
+# Access to the state the platform keeps for an instance, handed to Terraform as the http backend's username and
+# password.
+mutation IssueStateAccess($input: IssueStateAccessInput!) {
+  issueStateAccess(input: $input) {
+    address
+    username
+    password
+    expiresAt
+    mayWrite
+  }
+}
+
+mutation IssueExecutionTargetSession($input: IssueExecutionTargetSessionInput!) {
+  issueExecutionTargetSession(input: $input) {
+    ...ExecutionTargetSessionFields
+  }
+}
+
+# What a step reaches a target with, a fragment per material: AWS keys, a kubeconfig, a cluster's API with a token or a
+# client certificate, a Cloudflare token, an Azure managed identity. Every selection of a session goes through this one fragment, so the client keeps one reader.
+fragment ExecutionTargetSessionFields on ExecutionTargetSession {
+  expiresAt
+  ...AwsSessionFields
+  ...KubeconfigSessionFields
+  ...KubeTokenSessionFields
+  ...KubeClientCertificateSessionFields
+  ...CloudflareSessionFields
+  ...AzureAmbientSessionFields
+  ...GcpAmbientSessionFields
+  ...GcpTokenSessionFields
+  ...AzureServicePrincipalSessionFields
+}
+
+# No keys for the ambient identity: the worker's own instance profile or IRSA is the credential.
+fragment AwsSessionFields on AwsSession {
+  keys {
+    accessKeyId
+    secretAccessKey
+    sessionToken
+  }
+  defaultRegion
+  emulatorUrl
+  usePathStyle
+}
+
+fragment KubeconfigSessionFields on KubeconfigSession {
+  kubeconfig
+}
+
+fragment KubeTokenSessionFields on KubeTokenSession {
+  host
+  certificateAuthority
+  skipsServerVerification
+  namespace
+  token
+}
+
+fragment KubeClientCertificateSessionFields on KubeClientCertificateSession {
+  host
+  certificateAuthority
+  skipsServerVerification
+  namespace
+  certificate
+  key
+}
+
+fragment CloudflareSessionFields on CloudflareSession {
+  token
+}
+
+# No secret: Google issues the identity's tokens to the worker itself.
+fragment GcpAmbientSessionFields on GcpAmbientSession {
+  universeDomain
+  project {
+    ...GcpProjectPlaceFields
+  }
+}
+
+# A token minted by the Orchestrator, from a key or by impersonation: the key never reaches the Worker. Its project is
+# named apart from the worker identity's, which a credential's own check leaves empty.
+fragment GcpTokenSessionFields on GcpTokenSession {
+  accessToken
+  serviceAccount
+  tokenProject: project {
+    ...GcpProjectPlaceFields
+  }
+}
+
+fragment GcpProjectPlaceFields on GcpProjectPlace {
+  projectId
+  universeDomain
+  emulatorUrl
+}
+
+# No secret: Azure issues the identity's tokens to the worker itself.
+fragment AzureAmbientSessionFields on AzureAmbientSession {
+  clientId
+  tenantId
+  subscription {
+    ...AzureSubscriptionPlaceFields
+  }
+}
+
+# Named apart from a managed identity's ids, which may be null where a service principal's never are.
+fragment AzureServicePrincipalSessionFields on AzureServicePrincipalSession {
+  principalTenantId: tenantId
+  principalClientId: clientId
+  clientSecret
+  signInUrl
+  subscription {
+    ...AzureSubscriptionPlaceFields
+  }
+}
+
+# The subscription an Azure session is for: what a provider block is written against.
+fragment AzureSubscriptionPlaceFields on AzureSubscriptionPlace {
+  subscriptionId
+  cloud
+  emulatorUrl
+}
+
+# ── What a tool's work sends ──
+
+# A chunk of a step's live output, kept against the step's execution while it runs (ADR013).
+mutation AppendExecutionLog($input: AppendExecutionLogInput!) {
+  appendExecutionLog(input: $input)
+}

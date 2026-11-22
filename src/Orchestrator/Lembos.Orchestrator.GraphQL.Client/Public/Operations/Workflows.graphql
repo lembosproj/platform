@@ -1,0 +1,93 @@
+# ── What a check or a reading found (ADR012, ADR018) ──
+#
+# A step's report, one shape per step type of a check or a reading, spread by the details' step selection
+# (WorkflowStepFields) beside the report types of work at instances.
+
+fragment ProbeTargetReportFields on ProbeTargetReport {
+  status
+  message
+}
+
+fragment VerifyIdentityReportFields on VerifyIdentityReport {
+  status
+  message
+  authenticatedAs
+}
+
+fragment ProbeSourceAccessReportFields on ProbeSourceAccessReport {
+  status
+  message
+}
+
+fragment ReadDirectoryReportFields on ReadDirectoryReport {
+  status
+  message
+}
+
+fragment FetchArtifactReportFields on FetchArtifactReport {
+  availability
+  message
+  digest
+}
+
+fragment ReadInterfaceReportFields on ReadInterfaceReport {
+  state
+  message
+  # What the module declares, which the reading's last batch is held to.
+  inputs
+  outputs
+  providers
+}
+
+fragment RecordInterfaceReportFields on RecordInterfaceReport {
+  recorded
+  batches
+}
+
+# Aliased: an import always says what it did, and a field of one name must have one shape across the reports.
+fragment ImportInterfaceReportFields on ImportInterfaceReport {
+  imported
+  summary: message
+}
+
+# One group execution as a list shows it: what it did, where and for whom, and how it stands.
+fragment GroupExecutionSummaryFields on GroupExecutionSummary {
+  id
+  workflowId
+  workflowType
+  attempt
+  groupKey
+  subjectType
+  subjectId
+  subjectName
+  instanceId
+  environmentId
+  environmentName
+  slotName
+  level
+  status
+  reachedAt
+  endedAt
+  error
+}
+
+# ── A step's transcript ──
+
+# A range of one step's transcript, read through the Orchestrator (ADR013). Without an offset it is the end of
+# it, which is where a failure explains itself. For a running step it is what has arrived so far, and `through`
+# names the last chunk it covers, so the live stream supplies the rest without a seam.
+query GetStepTranscript($stepId: UUID!, $offset: Long, $length: Int!) {
+  stepTranscript(stepId: $stepId, offset: $offset, length: $length) {
+    offset
+    length
+    text
+    totalBytes
+    totalLines
+    firstLine
+    isComplete
+    through {
+      attempt
+      sequence
+    }
+  }
+}

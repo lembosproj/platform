@@ -1,0 +1,45 @@
+@page "/go"
+@attribute [Authorize]
+@inject NavigationManager Navigation
+
+@*
+    Where a group's notification email leads (ADR019). A group has no inbox entry to open, so its message names the
+    place by ids — the Orchestrator never spells the Portal's routes — and this turns them into the page, as the
+    notification's own details would. A place the Portal has no page for says so rather than landing on an error.
+*@
+
+<PageTitle>Notifications · Lembos</PageTitle>
+
+@if (_nowhere)
+{
+    <RequestState IsEmpty="true" EmptyTitle="Nothing to open here" EmptyIcon="@LembosIcons.Ui.Notifications"
+                  EmptyDescription="The link names a place the Portal has no page for. Your notifications are in your inbox.">
+        <EmptyActions>
+            <MudButton Href="/notifications" Variant="Variant.Text" Color="Color.Primary">Open your inbox</MudButton>
+        </EmptyActions>
+    </RequestState>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "type")] public string? Type { get; set; }
+
+    [SupplyParameterFromQuery(Name = "id")] public Guid? Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "slot")] public string? Slot { get; set; }
+
+    [SupplyParameterFromQuery(Name = "release")] public Guid? Release { get; set; }
+
+    [SupplyParameterFromQuery(Name = "version")] public string? Version { get; set; }
+
+    [SupplyParameterFromQuery(Name = "workflow")] public Guid? Workflow { get; set; }
+
+    private bool _nowhere;
+
+    protected override void OnInitialized()
+    {
+        if (Type is { Length: > 0 } type && Id is { } id && NotificationLinks.HrefFor(type, id, Slot, Release, Version, Workflow) is { } href)
+            Navigation.NavigateTo(href, replace: true);
+        else
+            _nowhere = true;
+    }
+}

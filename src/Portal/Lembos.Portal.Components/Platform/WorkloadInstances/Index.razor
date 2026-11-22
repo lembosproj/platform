@@ -1,0 +1,191 @@
+@page "/platform/instances"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListWorkloadInstances_WorkloadInstances_Items>
+
+@*
+    The drift view, and the closest thing this platform has to a work queue.
+
+    One row is one building block in one slot of one environment. Three facts about it are carried in three
+    separate columns, and keeping them separate is the entire point of the screen:
+
+      Drift    — desired and observed disagree. Computed only for Live instances.
+      Observed — whether anything has reported at all. A Pending instance is not drifted, it has simply not
+                 been acted on, and rendering that as "no drift" reads as a clean bill of health.
+      Health   — what is running is failing. Deliberately excluded from drift: an instance running exactly
+                 the right versions and falling over is an application problem, and answering it as drift
+                 sends a reconciler to redeploy code that is already correct.
+
+    Fold any two of those together and somebody is sent to fix the wrong thing.
+*@
+
+<PageTitle>Instances · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    @* No search box: the query takes no search term. A box that narrowed nothing would read as a result set
+       that had been narrowed. *@
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        @* The work queue: the one facet somebody opens this list to set. *@
+        <FilterToggle Label="Drifted only" Value="@(Facet(DriftFacet) == DriftedOnly)"
+                      ValueChanged="@(on => SetFacet(DriftFacet, on ? DriftedOnly : null))" />
+
+        <FilterMenu Label="Health" Value="@Facet(HealthFacet)" ValueChanged="@(value => SetFacet(HealthFacet, value))"
+                    Options="@([.. HealthStatuses.All.Select(health => (health, health))])" />
+
+        <FilterMenu Label="Lifecycle" Value="@Facet(LifecycleFacet)" ValueChanged="@(value => SetFacet(LifecycleFacet, value))"
+                    Options="@([.. InstanceLifecycles.All.Select(lifecycle => (lifecycle, lifecycle))])" />
+
+        <FilterMenu Label="Type" Value="@Facet(TypeFacet)" ValueChanged="@(value => SetFacet(TypeFacet, value))"
+                    Options="@([.. InstanceTypes.All.Select(type => (type, type))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="instance" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.WorkloadInstance">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Subject</MudTh>
+                        <MudTh>Environment</MudTh>
+                        <MudTh>Slot</MudTh>
+                        <MudTh>Lifecycle</MudTh>
+                        <MudTh>Drift</MudTh>
+                        <MudTh>Health</MudTh>
+                        <MudTh>Last observed</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="instance">
+                        <MudTd DataLabel="Subject">
+                            @* Named, with its kind beside it: a component and the resource it uses stand in the same
+                               slots, and two rows reading as one id prefix looked like the same instance twice.
+                               The row is the instance, so the name opens it; the subject is a link from there. *@
+                            <div class="d-flex align-center" style="gap:.75rem">
+                                <ToneIcon Icon="@SubjectType(instance).Icon" Color="@SubjectType(instance).Color" Size="Size.Small" />
+                                <a class="row-link" href="@Type.HrefFor(instance.Id)" title="@instance.SubjectType">
+                                    @(WorkloadSubject.Of(instance)?.QualifiedName
+                                      ?? $"{instance.SubjectType} {EntityRef.ShortId(instance.SubjectId)}")
+                                </a>
+                            </div>
+                        </MudTd>
+                        <MudTd DataLabel="Environment">
+                            @if (instance.Environment is { } environment)
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MudLink Href="@EntityTypes.Environments.HrefFor(environment.Id)">
+                                        @environment.QualifiedName
+                                    </MudLink>
+                                    @if (EnvironmentStages.IsProduction(environment.Stage))
+                                    {
+                                        @* The one stage where reading the wrong row is expensive. *@
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Error"
+                                                 Variant="Variant.Text">prod</MudChip>
+                                    }
+                                </MudStack>
+                            }
+                            else
+                            {
+                                <MudTooltip Text="In an environment you do not have access to.">
+                                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Restricted</MudText>
+                                </MudTooltip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Slot">@instance.SlotName</MudTd>
+                        <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="Drift">
+                            @if (instance.HasDrifted)
+                            {
+                                <MudTooltip Text="A drift check found what stands changed outside Lembos.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning"
+                                             Variant="Variant.Text">drifted</MudChip>
+                                </MudTooltip>
+                            }
+                            else if (instance.IsOutOfDate)
+                            {
+                                @* Not drift: what stands is what Lembos applied, and a deploy would change it (ADR005). *@
+                                <MudTooltip Text="What runs is not what it is asked to run: a release is under way or did not finish.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Info"
+                                             Variant="Variant.Text">out of date</MudChip>
+                                </MudTooltip>
+                            }
+                            else if (instance.AwaitingFirstObservation)
+                            {
+                                @* Not "no drift". Nothing has reported, so there is nothing to compare
+                                   against — and saying "no drift" here would assert convergence the
+                                   platform has no evidence for. *@
+                                <MudTooltip Text="Nothing has reported yet, so there is nothing to compare against.">
+                                    <MudChip T="string" Size="Size.Small" Color="Color.Info"
+                                             Variant="Variant.Text">unobserved</MudChip>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">no drift</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Health"><StatusChip Value="@instance.Observed?.Health" /></MudTd>
+                        <MudTd DataLabel="Last observed"><Timestamp Value="@instance.ObservedAt" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string DriftFacet = "drift";
+    private const string HealthFacet = "health";
+    private const string LifecycleFacet = "lifecycle";
+    private const string TypeFacet = "type";
+
+    private const string DriftedOnly = "drifted";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.WorkloadInstances;
+
+    private static EntityType SubjectType(IListWorkloadInstances_WorkloadInstances_Items instance) =>
+        InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, DriftFacet, HealthFacet, LifecycleFacet, TypeFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? Facet(DriftFacet) == DriftedOnly
+                // The one empty result worth congratulating rather than explaining away.
+                ? "Nothing has drifted. Everything running matches what was asked for."
+                : "Nothing matches the current filters. Clear them to see every instance."
+            : "Nothing is running yet. An instance appears once something is deployed into an environment.";
+
+    protected override async Task<(string?, PagedItems<IListWorkloadInstances_WorkloadInstances_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListWorkloadInstances.ExecuteAsync(
+            Facet(TypeFacet), Facet(LifecycleFacet), Facet(HealthFacet),
+            environmentId: null, subjectId: null,
+            // Null rather than false when unset: false would be a filter asking for instances that have not
+            // drifted, which is not what an unset control means.
+            Facet(DriftFacet) == DriftedOnly ? true : null,
+            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListWorkloadInstances_WorkloadInstances_Items>(
+                result.Data?.WorkloadInstances?.TotalCount ?? 0,
+                result.Data?.WorkloadInstances?.Items ?? []));
+    }
+}

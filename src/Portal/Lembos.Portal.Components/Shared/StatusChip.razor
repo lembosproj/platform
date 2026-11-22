@@ -1,0 +1,75 @@
+@*
+    One status, rendered the same way everywhere it appears.
+
+    A component rather than a chip spelled per page, because the alternative is each page choosing its own
+    colour for the same word — and two screens disagreeing about whether "deprecated" deserves a warning is a
+    disagreement about whether the reader should act.
+*@
+
+@if (Value is Enum || Value is string { Length: > 0 })
+{
+    @if (Style.Muted && !Outlined)
+    {
+        @* The ordinary case, spending no colour. See StatusPresentation for why. *@
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Text</MudText>
+    }
+    else if (Style.Explanation is { Length: > 0 } explanation)
+    {
+        <MudTooltip Text="@explanation">
+            <MudChip T="string" Size="Size.Small" Variant="@ChipVariant" Color="@Style.Color">@Text</MudChip>
+        </MudTooltip>
+    }
+    else
+    {
+        <MudChip T="string" Size="Size.Small" Variant="@ChipVariant" Color="@Style.Color">@Text</MudChip>
+    }
+}
+else
+{
+    @* An em dash, not an empty cell: absent and "the column failed to render" look identical otherwise. *@
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+}
+
+@code {
+    /// <summary>
+    /// The status: a generated enum, or a word for the few fields that still arrive as strings. It decides the colour,
+    /// and also the text unless a label overrides it.
+    /// </summary>
+    [Parameter] public object? Value { get; set; }
+
+    /// <summary>
+    /// What to show instead of <see cref="Value"/>, where the wire spelling is not English.
+    /// </summary>
+    /// <remarks>
+    /// It is separate from <see cref="Value"/> so that the colour still depends on the wire form. If the readable
+    /// spelling were passed as the value instead, such as "Pending binding" for <c>PendingBinding</c>, it would miss
+    /// the style table. A status that needs attention would then render in the same grey as one that does not.
+    /// </remarks>
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>
+    /// Which vocabulary <see cref="Value"/> is from, where the word is one the scales disagree about.
+    /// </summary>
+    /// <remarks>
+    /// The default is the shared catalogue table, which is what every lifecycle, availability and health reading
+    /// wants. A run or a step must name its own scale. Otherwise a failed apply is explained as an environment that
+    /// never came up, which is the collision that <see cref="StatusScale"/> exists to stop.
+    /// </remarks>
+    [Parameter] public StatusScale Scale { get; set; } = StatusScale.Any;
+
+    /// <summary>
+    /// Drawn as an outlined chip even when the status is the ordinary one. This is for a chip beside a page's title,
+    /// where it sits in a row of outlined chips and a bare word would look like a stray label.
+    /// </summary>
+    [Parameter] public bool Outlined { get; set; }
+
+    private Variant ChipVariant => Outlined ? Variant.Outlined : Variant.Text;
+
+    private string? Text => !string.IsNullOrWhiteSpace(Label)
+        ? Label
+        : Value is Enum status ? StatusPresentation.Label(status) : Value as string;
+
+    private StatusStyle Style => Value is Enum status
+        ? StatusPresentation.For(status)
+        : StatusPresentation.For(Value as string, Scale);
+}

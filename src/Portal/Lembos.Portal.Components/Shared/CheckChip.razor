@@ -1,0 +1,46 @@
+@*
+    A connection check as one chip beside the thing it checked — what it found, coloured by whether that is
+    good news — opening on the whole reading: when it was taken, what it said, and the way to ask again.
+
+    The chip carries only the answer, so a property list stays a list of facts rather than gaining a paragraph
+    per checked field. Everything ConnectionCheck says is one click away, said by ConnectionCheck itself, so
+    the chip and the full reading cannot disagree about what "checking" or "never checked" means.
+*@
+
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
+         OpenChanged="@OnOpenChanged">
+    <ActivatorContent Context="menu">
+        @* Thinner than a small chip, inline: it sits on a property row beside a value, and the chip's markup is
+           MudBlazor's, which this file's scoped CSS never reaches. *@
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@ChipColor"
+                 Class="check-chip ma-0" Style="height:18px; font-size:.7rem; padding:0 .45rem"
+                 aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")"
+                 aria-label="@($"{Title}: {ChipText}. Show details")" title="@Hint"
+                 OnClick="@(args => menu.ToggleAsync(args))">
+            @if (Pending)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" Style="width:10px;height:10px" />
+            }
+            @ChipText
+        </MudChip>
+    </ActivatorContent>
+    <ChildContent>
+        <div class="check-popover" role="dialog" aria-label="@Title">
+            <MudText Typo="Typo.subtitle2">@Title</MudText>
+
+            <ConnectionCheck Status="@Status" Tone="@ChipColor" CheckedAt="@CheckedAt" Message="@Message"
+                             Pending="@Pending" Permission="@Permission" Request="@Request"
+                             DisabledReason="@DisabledReason" />
+
+            @if (ChildContent is not null)
+            {
+                <MudDivider />
+                @ChildContent
+            }
+
+            <div class="check-popover-acts">
+                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@CloseAsync">Close</MudButton>
+            </div>
+        </div>
+    </ChildContent>
+</MudMenu>

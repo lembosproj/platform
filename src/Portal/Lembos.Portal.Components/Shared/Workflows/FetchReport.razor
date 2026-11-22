@@ -1,0 +1,16 @@
+@*
+    What fetching an artifact found: whether it is there, and the digest its reference resolved to — the bytes a run
+    would get, which a pinned digest is compared against.
+*@
+
+<div class="d-flex align-center flex-wrap" style="gap:.375rem">
+    <StatusChip Value="@Availability" Outlined="true" />
+    @if (Digest is { Length: > 0 } digest)
+    {
+        <MudText Typo="Typo.caption">at <code class="text-break">@digest</code></MudText>
+    }
+</div>
+@if (Message is { Length: > 0 } message)
+{
+    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space: pre-wrap;">@message</MudText>
+}

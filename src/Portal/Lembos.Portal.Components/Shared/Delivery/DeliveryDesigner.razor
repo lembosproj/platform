@@ -1,0 +1,372 @@
+@using Lembos.Core.Delivery
+@using PathNode = Lembos.Portal.Components.Shared.Graphs.GraphNode
+@using PathEdge = Lembos.Portal.Components.Shared.Graphs.GraphEdge
+@using PathBox = Lembos.Portal.Components.Shared.Graphs.GraphBox
+@*
+    Where a version runs and the order it gets there, drawn as the release that walks it (ADR005): the graph a release of
+    it draws on its Activity, with nothing run yet, so the path an author designs reads as the release it becomes.
+
+    A stage is one environment and the slots of it this version runs in: a box titled by the environment's stage and
+    name, its entry gate on its left edge, a card per slot, and its way out on the right. Stages run after the stages they
+    name — in sequence, or alongside each other where two name the same ones — and within a stage the slots deploy in
+    the stage's own rounds or the order the environment gives them, a round at a time, a line from each round to the
+    next. That is the whole
+    vocabulary, and it is the shape the domain's release graph has: DeliveryDesign derives every edge from it, and is
+    tested without this page.
+
+    A view, not an editor: on a draft each stage's box carries an Edit that the page opens a sheet for, and which slots a
+    stage covers is the placement's to say, not the path's. Each place carries the inputs mark — an environment's box in
+    its head, a slot's card at its end — and opens its input layer, or on a draft the sheet that adds one: the page says
+    which (LayerLinks).
+
+    An environment's entry gate says what a release is asked there before any release is made, as the server works it
+    out from the gate's own evaluation (ADR015): a gate where promotion-time policy applies is drawn in the info colour,
+    one where every release stops now — a freeze, a suspension, a policy refusing — in the warning colour, and each opens
+    a sheet that lists what it asks. A gate that asks nothing keeps its dashed outline and opens nothing.
+
+    What the version leaves is drawn apart, below the path: a box marked "leaving" per environment, a teardown card per
+    slot taken away. It is not part of the path every release walks — the first release of the version takes it away,
+    once — so it is a small graph of its own rather than a stage. A placement its retention keeps is not taken away, so
+    it has no card, only a line under the graphs. The server says what leaves and what its release does about each; this
+    only draws it (ADR005).
+*@
+
+<div class="designer">
+    @if (Design.IsEmpty)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">This version places nowhere, so its path has no stages.</MudText>
+    }
+    else
+    {
+        <WorkflowGraphView Shape="@Shape" Work="@Work" Label="Stages of this version" HrefFor="@HrefOf"
+                           BoxActions="@(EditStage.HasDelegate || LayerLinks is not null ? StageActions : null)"
+                           CardMark="@(LayerLinks is null ? null : SlotMark)" />
+
+        @if (Leaving is { Nodes.Count: > 0 } leaving)
+        {
+            <MudText Typo="Typo.caption" Class="d-block mud-text-secondary mt-2">Taken away once, by the first release of this version:</MudText>
+            <WorkflowGraphView Shape="@leaving" Work="@Work" Label="What this version takes away" />
+        }
+
+        @foreach (var (text, warns) in Notes)
+        {
+            <MudText Typo="Typo.caption" Color="@(warns ? Color.Warning : Color.Default)"
+                     Class="@(warns ? "d-block" : "d-block mud-text-secondary")">@text</MudText>
+        }
+    }
+</div>
+
+@code {
+    private sealed record LeavingBox(Guid EnvironmentId, string Name, IReadOnlyList<ISpecDepartureFields> Rows)
+    {
+        /// <summary>
+        /// Whether what leaves goes once the release has reached the environment, because the version still runs there.
+        /// </summary>
+        public bool AfterStage => Rows.Any(row => row.AfterStage);
+    }
+
+    private IReadOnlyList<LeavingBox> LeavingBoxes =>
+    [
+        .. Departures
+            .GroupBy(departure => departure.EnvironmentId)
+            .Select(group => new LeavingBox(
+                group.Key,
+                group.First().EnvironmentName ?? EnvironmentOf(group.Key)?.Name ?? "an environment",
+                [.. group.OrderBy(departure => departure.SlotName, StringComparer.Ordinal)]))
+            .OrderBy(box => box.Name, StringComparer.Ordinal)
+    ];
+
+    // ── The graph ──
+    //
+    // Keyed as a release's groups are keyed for its graph: a node's group key is its own key, which its work is found by.
+
+    private static string StageKey(string stage) => $"stage-{stage}";
+
+    private static string BoxKey(Guid environmentId) => $"env-{environmentId:N}";
+
+    private static string LeavingKey(Guid environmentId) => $"leaving-{environmentId:N}";
+
+    private static string EntryKey(Guid environmentId) => $"entry-{environmentId:N}";
+
+    private static string ExitKey(Guid environmentId) => $"exit-{environmentId:N}";
+
+    private static string DeployKey(Guid environmentId, string slot) => $"deploy-{environmentId:N}-{slot}";
+
+    private static string TeardownKey(Guid environmentId, string slot) => $"teardown-{environmentId:N}-{slot}";
+
+    /// <summary>
+    /// A box per stage that holds a box per environment, as a release's graph has. Each environment's box holds its
+    /// entry gate, a card per slot in its rounds, and its exit gate.
+    /// </summary>
+    private GraphShape Shape
+    {
+        get
+        {
+            List<PathBox> boxes = [];
+            List<PathNode> nodes = [];
+            List<PathEdge> edges = [];
+            Dictionary<string, string> places = new(StringComparer.Ordinal);
+
+            void InStage(string? stage, string key, string title, string? caption)
+            {
+                var stageKey = StageKey(stage ?? "unknown");
+
+                if (boxes.All(box => box.Key != stageKey))
+                    boxes.Add(new PathBox(stageKey, stage ?? "unknown", null, null));
+
+                boxes.Add(new PathBox(key, title, caption, stageKey));
+            }
+
+            void Node(string key, string label, string box) => nodes.Add(new PathNode(key, label, key, box));
+
+            foreach (var box in Design.Boxes)
+            {
+                var id = box.EnvironmentId;
+                var key = BoxKey(id);
+                InStage(EnvironmentOf(id)?.Stage, key, box.Title, box.Name is null ? null : NameOf(box));
+
+                Node(EntryKey(id), "Entry", key);
+
+                var before = new List<string> { EntryKey(id) };
+
+                foreach (var round in RoundsOf(box))
+                {
+                    var keys = round.Select(slot => DeployKey(id, slot)).ToList();
+
+                    foreach (var (slot, slotKey) in round.Zip(keys))
+                    {
+                        Node(slotKey, slot, key);
+                        places[slotKey] = $"{id}/{slot}";
+                    }
+
+                    edges.AddRange(before.SelectMany(from => keys.Select(to => new PathEdge(from, to))));
+                    before = keys;
+                }
+
+                Node(ExitKey(id), "Exit", key);
+                edges.AddRange(before.Select(from => new PathEdge(from, ExitKey(id))));
+
+                // Without a path of its own a version's stages are walked in promotion order by the server, so no line
+                // is drawn between them here, as before.
+                if (Design.HasPath)
+                    edges.AddRange(box.After.Select(earlier => new PathEdge(ExitKey(earlier.EnvironmentId), EntryKey(id))));
+            }
+
+            _slotOf = places;
+            return new GraphShape(nodes, edges, boxes);
+        }
+    }
+
+    /// <summary>
+    /// What the version takes away, drawn apart from its path. Each environment has a box marked "leaving" inside its
+    /// stage's box, with a teardown card per slot. It has no gates and no lines, because it runs once, with the first
+    /// release, and not as a stage.
+    /// </summary>
+    private GraphShape Leaving
+    {
+        get
+        {
+            List<PathBox> boxes = [];
+            List<PathNode> nodes = [];
+
+            foreach (var leaving in LeavingBoxes)
+            {
+                var id = leaving.EnvironmentId;
+                var stageKey = StageKey(EnvironmentOf(id)?.Stage ?? "unknown");
+                var key = LeavingKey(id);
+
+                if (boxes.All(box => box.Key != stageKey))
+                    boxes.Add(new PathBox(stageKey, EnvironmentOf(id)?.Stage ?? "unknown", null, null));
+
+                boxes.Add(new PathBox(key, leaving.Name, "leaving", stageKey));
+                nodes.AddRange(TakenAway(id).Select(row => new PathNode(TeardownKey(id, row.SlotName), row.SlotName, TeardownKey(id, row.SlotName), key)));
+            }
+
+            return new GraphShape(nodes, [], boxes);
+        }
+    }
+
+    /// <summary>
+    /// What each node is: a gate, a deploy that carries the blueprint's tool, or a teardown that says what happens to
+    /// the slot.
+    /// </summary>
+    private IReadOnlyDictionary<string, GroupWork> Work
+    {
+        get
+        {
+            var work = new Dictionary<string, GroupWork>(StringComparer.Ordinal);
+
+            foreach (var box in Design.Boxes)
+            {
+                var gate = GateOf(box.EnvironmentId);
+                work[EntryKey(box.EnvironmentId)] = new GroupWork(
+                    null, StepGroupType.Destination, null, Note: GateNote(gate),
+                    Mark: gate is not { AsksAnything: true } ? null : gate.Holds ? GateMark.Holds : GateMark.Asks);
+                work[ExitKey(box.EnvironmentId)] = new GroupWork(null, StepGroupType.Gate, null);
+
+                foreach (var slot in box.Slots)
+                    work[DeployKey(box.EnvironmentId, slot)] = new GroupWork(null, StepGroupType.Release, null, Tool);
+            }
+
+            foreach (var leaving in LeavingBoxes)
+            {
+                foreach (var row in TakenAway(leaving.EnvironmentId))
+                {
+                    work[TeardownKey(leaving.EnvironmentId, row.SlotName)] =
+                        new GroupWork(null, StepGroupType.Teardown, null, Tool, row.Action == "Destroy" ? "destroys it" : null);
+                }
+            }
+
+            return work;
+        }
+    }
+
+    /// <summary>
+    /// What a stage's box offers in its head: a link to the environment's input layer, or to the sheet that adds one.
+    /// On a draft it also offers Edit.
+    /// </summary>
+    private RenderFragment<string> StageActions => key =>
+        @<span>
+            @if (Design.Boxes.FirstOrDefault(box => BoxKey(box.EnvironmentId) == key) is { } box)
+            {
+                @if (LayerLinks?.Invoke(box.EnvironmentId.ToString()) is { } link)
+                {
+                    <MudIconButton Icon="@LembosIcons.Ui.Inputs" Size="Size.Small" Href="@link.Href"
+                                   aria-label="@LayerLabel(link, NameOf(box))" title="@LayerLabel(link, NameOf(box))" />
+                }
+                @if (EditStage.HasDelegate)
+                {
+                    <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {box.Title}")"
+                                   OnClick="@EditFor(box)" />
+                }
+            }
+        </span>;
+
+    /// <summary>
+    /// A slot's card opens its input layer, or the sheet that adds one. An entry gate that asks something opens the
+    /// sheet that lists what it asks. An exit gate and what the version takes away open nothing.
+    /// </summary>
+    private string? HrefOf(string nodeKey) =>
+        LinkOf(nodeKey)?.Href
+        ?? (GateLinks is { } links
+            && Design.Boxes.FirstOrDefault(box => EntryKey(box.EnvironmentId) == nodeKey) is { } box
+            && GateOf(box.EnvironmentId) is { AsksAnything: true }
+                ? links(box.EnvironmentId)
+                : null);
+
+    private IEntryGateFields? GateOf(Guid environmentId) =>
+        Gates.FirstOrDefault(gate => gate.EnvironmentId == environmentId);
+
+    /// <summary>What an entry gate asks, in a few words for its tooltip: "frozen, 2 policies".</summary>
+    private static string? GateNote(IEntryGateFields? gate)
+    {
+        if (gate is not { AsksAnything: true })
+            return null;
+
+        var parts = new List<string>();
+
+        if (gate.Frozen is not null)
+            parts.Add("frozen");
+        if (gate.Suspended is not null)
+            parts.Add("releases suspended");
+        if (gate.Policies.Count > 0)
+            parts.Add(gate.Policies.Count == 1 ? "1 policy" : $"{gate.Policies.Count} policies");
+
+        return string.Join(", ", parts);
+    }
+
+    private LayerLink? LinkOf(string nodeKey) =>
+        LayerLinks is { } links && _slotOf.TryGetValue(nodeKey, out var place) ? links(place) : null;
+
+    /// <summary>
+    /// The inputs mark at the end of a slot's card, like the one an environment's box has in its head. The card is the
+    /// link, and the mark says where it goes.
+    /// </summary>
+    private RenderFragment<string> SlotMark => nodeKey =>
+        @<span>
+            @if (LinkOf(nodeKey) is { } link && _slotOf.TryGetValue(nodeKey, out var place))
+            {
+                <MudIcon Icon="@LembosIcons.Ui.Inputs" Size="Size.Small" Title="@LayerLabel(link, place[(place.IndexOf('/') + 1)..])" />
+            }
+        </span>;
+
+    private static string LayerLabel(LayerLink link, string place) =>
+        link.Adds ? $"Add input layer for {place}" : $"Input layer of {place}";
+
+    /// <summary>
+    /// What a release of the version takes away in an environment: every slot that leaves there, except those kept.
+    /// </summary>
+    private IReadOnlyList<ISpecDepartureFields> TakenAway(Guid environmentId) =>
+        [.. LeavingBoxes.Where(leaving => leaving.EnvironmentId == environmentId).SelectMany(leaving => leaving.Rows).Where(row => row.Action != "Kept")];
+
+    /// <summary>
+    /// The notes shown under the graph: what an author has to fix about a stage, and what happens to what leaves each
+    /// environment, and when.
+    /// </summary>
+    private IReadOnlyList<(string Text, bool Warns)> Notes =>
+    [
+        .. Design.Boxes.SelectMany(box => Warnings(box).Select(warning => ($"{box.Title}: {warning}", true))),
+        .. LeavingBoxes.Select(leaving => ($"Leaving {leaving.Name}: {Summary(leaving)}", false))
+    ];
+
+    /// <summary>
+    /// What happens to what leaves an environment: what is kept and why, or else when the rest is taken away.
+    /// </summary>
+    private static string Summary(LeavingBox leaving) =>
+        leaving.Rows.FirstOrDefault(row => row.Action == "Kept")?.Detail
+        ?? (leaving.AfterStage
+            ? $"taken away by the release in {leaving.Name}, once its slots there are deployed."
+            : "taken away as the release starts.");
+
+    private DesignEnvironment? EnvironmentOf(Guid environmentId) =>
+        Environments.FirstOrDefault(environment => environment.Id == environmentId);
+
+    private string NameOf(DesignBox box) => EnvironmentOf(box.EnvironmentId)?.Name ?? box.EnvironmentName;
+
+    /// <summary>
+    /// The stage's slots in rounds, earliest first, as a release lays them out (ADR015). These are the stage's own
+    /// rounds where it set them. Otherwise they are the rounds that its environment's slot order gives.
+    /// </summary>
+    private IReadOnlyList<IReadOnlyList<string>> RoundsOf(DesignBox box)
+    {
+        if (box.Rounds is { } own)
+            return SlotOrder.Fit(own, box.Slots);
+
+        var declared = EnvironmentOf(box.EnvironmentId)?.Slots.Select(slot => new OrderedSlot(slot.Name, slot.DependsOn)).ToList() ?? [];
+        var waitsFor = SlotOrder.WaitsFor(declared, box.Slots);
+
+        return SlotOrder.Rounds(box.Slots.Select(slot => new OrderedSlot(slot, waitsFor[slot])));
+    }
+
+    /// <summary>What an author has to fix about a stage.</summary>
+    private IReadOnlyList<string> Warnings(DesignBox box)
+    {
+        var warnings = new List<string>();
+
+        if (EnvironmentOf(box.EnvironmentId) is { } environment)
+        {
+            warnings.AddRange(box.Slots
+                .Where(name => environment.Slots.All(slot => !string.Equals(slot.Name, name, StringComparison.Ordinal)))
+                .Select(missing => $"'{missing}' is not declared by {environment.Name} any more."));
+
+            // A draining slot refuses every release naming it, so the stage has to stop naming it — said beside the
+            // stage, where the author fixes it, rather than by the publish that would not go.
+            warnings.AddRange(box.Slots
+                .Select(name => environment.Slots.FirstOrDefault(slot => string.Equals(slot.Name, name, StringComparison.Ordinal)))
+                .Where(slot => slot is { State: DeliveryDesign.DrainingState })
+                .Select(slot => $"'{slot!.Name}' is draining{Until(slot)} — remove it from this stage. Nothing new is released there."));
+        }
+
+        if (!box.Slots.Any())
+            warnings.Add("Covers no slot.");
+
+        return warnings;
+    }
+
+    private static string Until(DesignSlot slot) =>
+        slot.DrainingUntil is { } until ? $" until {until:yyyy-MM-dd}" : "";
+
+    // Built here rather than written as a lambda in the template: a template in @code is compiled before this project's
+    // components are known, and a lambda handed to one has no type to become.
+    private EventCallback EditFor(DesignBox box) => EventCallback.Factory.Create(this, () => EditStage.InvokeAsync(box));
+}

@@ -1,0 +1,31 @@
+@* The heading every page inside AccountLayout shares.
+
+   Collapsed into one component because it was repeated on each of them, and a repeated fragment drifts:
+   one page had grown a different size and spacing from the other thirteen without anything to catch it.
+
+   The heading renders as <h1> while looking like h5. Typo sets the appearance, HtmlTag the semantics, and
+   the two were previously conflated — every page started its heading hierarchy at h4 or h5, so the document
+   had no first-level heading at all. That is what Routes.razor's FocusOnNavigate looks for to move focus
+   after navigation, so a keyboard or screen-reader user was silently left at the top of the document on
+   every page change. *@
+
+<PageTitle>@Title</PageTitle>
+
+<MudText Typo="Typo.h5" HtmlTag="h1" Align="Align.Center" Class="mb-4">@(Heading ?? Title)</MudText>
+
+@ChildContent
+
+@code {
+    /// <summary>The document title, shown in the browser tab.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The visible heading, when it should read differently from the document title — "Forgot your password?"
+    /// in the tab, "Reset your password" on the page. Defaults to <see cref="Title"/>.
+    /// </summary>
+    [Parameter]
+    public string? Heading { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

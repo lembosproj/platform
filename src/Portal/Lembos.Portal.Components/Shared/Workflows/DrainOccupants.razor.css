@@ -1,0 +1,33 @@
+/* A short list read beside the step: no lines between the rows, as an output table read beside other things. */
+.drain-occupants {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .8125rem;
+}
+
+.drain-occupants th {
+    padding: 0 .75rem .375rem 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    font-weight: 400;
+    text-align: left;
+}
+
+.drain-occupants td {
+    padding: .25rem .75rem .25rem 0;
+    vertical-align: baseline;
+}
+
+.drain-occupant-kind {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+}
+
+.drain-occupant-why {
+    color: var(--mud-palette-text-secondary);
+}
+
+.drain-occupant-blocked {
+    color: var(--mud-palette-warning);
+}

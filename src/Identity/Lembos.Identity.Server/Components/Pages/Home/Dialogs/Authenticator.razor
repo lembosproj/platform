@@ -1,0 +1,265 @@
+@inherits OwningComponentBase
+
+@using Lembos.Core.Authorization
+@using Microsoft.AspNetCore.Identity
+
+@inject AdministratorSecondFactor Administrators
+@inject ISnackbar Snackbar
+
+@*
+    An authenticator app as the second factor of a password account: enrol, replace the recovery codes, turn
+    it off.
+
+    Beside Passkeys rather than inside it, because the two answer different questions. A passkey replaces the
+    password and is two factors on its own; this is what a password account adds to its password. Offered only
+    to an account that has a password, since a code asked for after nothing protects nothing, and never to a
+    directory-sourced one, whose provider owns its sign-in (DirectorySourcedUserManager refuses it anyway).
+
+    Every change is a write on the circuit, through services the sheet owns (OwningComponentBase) and an account
+    it reads afresh when it opens, for the reason the Passkeys sheet gives. What the circuit cannot do is the
+    cookie: every change here moves the account's security stamp, which ends the person's other sessions — the
+    point of turning a second factor on — and would end this one too at the next check. So the sheet reports
+    whether it changed anything, and the page refreshes this session's cookie over HTTP when it closes, as the
+    password sheet does.
+*@
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Spacing="0">
+            <MudText Typo="Typo.h6">Authenticator app</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">A code from your phone after your password</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressCircular Indeterminate="true"/>
+        }
+        else if (_recoveryCodes is not null)
+        {
+            <RecoveryCodeList Codes="@_recoveryCodes"/>
+        }
+        else if (!_enrolled)
+        {
+            <MudStack Spacing="3">
+                @if (_mustHave)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Administrators must have one here. Set it up now, or your next sign-in with a password will
+                        ask you to before anything else.
+                    </MudAlert>
+                }
+
+                <MudText Typo="Typo.body2">
+                    Once it is on, signing in with your password also asks for the six-digit code your app shows.
+                    Signing in with a passkey does not: a passkey is already two factors.
+                </MudText>
+
+                @if (_key is not null)
+                {
+                    <AuthenticatorSetup Key="@_key"/>
+                }
+
+                <MudTextField @bind-Value="_code" @bind-Value:after="ClearCodeError" Label="The six-digit code the app now shows"
+                              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
+                              Error="@(_codeError is not null)" ErrorText="@_codeError"
+                              UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code", ["inputmode"] = "numeric" })"/>
+            </MudStack>
+        }
+        else if (_turningOff)
+        {
+            <MudStack Spacing="3">
+                <MudText Typo="Typo.body2">
+                    Enter a code from the app, or one of your recovery codes, to turn it off.
+                    @(_mustHave
+                        ? "As an administrator, your next sign-in with a password will ask you to set one up again."
+                        : "Afterwards your password alone signs you in.")
+                </MudText>
+
+                <MudTextField @bind-Value="_code" @bind-Value:after="ClearCodeError" Label="A code from the app, or a recovery code"
+                              Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" AutoFocus="true"
+                              Error="@(_codeError is not null)" ErrorText="@_codeError"
+                              UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code" })"/>
+            </MudStack>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                    On. Signing in with your password asks for a code from your app.
+                </MudAlert>
+
+                <MudText Typo="Typo.body2">
+                    @RecoveryCodesLeft If you have lost them, replace them: the new ones are shown once, and the
+                    old ones stop working.
+                </MudText>
+
+                <MudText Typo="Typo.body2">
+                    New phone? Turn it off with a code from the old one, or a recovery code, then set it up again on
+                    the new one.
+                </MudText>
+            </MudStack>
+        }
+    </DialogContent>
+    @* Only what the state allows, and each of those usable: a code that is missing is said under its field when
+       the button is pressed, rather than by a button that sits disabled with no reason given. *@
+    <DialogActions>
+        @if (_turningOff && _recoveryCodes is null)
+        {
+            <MudButton OnClick="@CancelTurnOff" Disabled="@_changing">Cancel</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@TurnOffAsync" Disabled="@_changing">Turn off</MudButton>
+        }
+        else
+        {
+            <MudButton OnClick="@Close" Disabled="@_changing">@(_recoveryCodes is null ? "Close" : "I have saved them")</MudButton>
+
+            @if (!_loading && _recoveryCodes is null)
+            {
+                if (!_enrolled)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@ConfirmAsync"
+                               Disabled="@_changing">Turn on</MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@RegenerateAsync"
+                               Disabled="@_changing">New recovery codes</MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@StartTurnOff"
+                               Disabled="@_changing">Turn off</MudButton>
+                }
+            }
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private bool _loading = true;
+    private bool _changing;
+    private bool _changed;
+    private bool _enrolled;
+    private bool _mustHave;
+    private bool _turningOff;
+    private string? _codeError;
+    private int _recoveryLeft;
+    private string _code = "";
+    private AuthenticatorKey? _key;
+    private IReadOnlyList<string>? _recoveryCodes;
+
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+
+    [Parameter, EditorRequired] public ApplicationUser User { get; set; } = null!;
+
+    private UserManager<ApplicationUser> _users = null!;
+    private AuthenticatorEnrolment _enrolment = null!;
+    private ApplicationUser _account = null!;
+
+    private string RecoveryCodesLeft => _recoveryLeft switch
+    {
+        0 => "You have no recovery codes left.",
+        1 => "You have one recovery code left.",
+        var count => $"You have {count} recovery codes left."
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _users = ScopedServices.GetRequiredService<UserManager<ApplicationUser>>();
+        _enrolment = ScopedServices.GetRequiredService<AuthenticatorEnrolment>();
+
+        try
+        {
+            _account = await _users.FindByIdAsync(User.Id.ToString()) ?? User;
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _enrolled = await _users.GetTwoFactorEnabledAsync(_account);
+        _mustHave = Administrators.Required && await _users.IsInRoleAsync(_account, BuiltInRoles.AdministratorName);
+        _recoveryLeft = _enrolled ? await _users.CountRecoveryCodesAsync(_account) : 0;
+
+        if (!_enrolled)
+        {
+            // Generating the first key moves the security stamp, so opening the sheet is already a change.
+            _changed |= string.IsNullOrEmpty(await _users.GetAuthenticatorKeyAsync(_account));
+            _key = await _enrolment.KeyAsync(_account);
+        }
+    }
+
+    private Task ConfirmAsync() =>
+        RequireCode() ? ChangeAsync(() => _enrolment.ConfirmAsync(_account, _code), "Your authenticator is on.") : Task.CompletedTask;
+
+    private Task RegenerateAsync() =>
+        ChangeAsync(() => _enrolment.RegenerateRecoveryCodesAsync(_account), "New recovery codes made. The old ones no longer work.");
+
+    private Task TurnOffAsync() =>
+        RequireCode()
+            ? ChangeAsync(() => _enrolment.TurnOffAsync(_account, _code), "Your authenticator is off. To use a new one, scan the new key below.")
+            : Task.CompletedTask;
+
+    private void StartTurnOff()
+    {
+        _code = "";
+        _codeError = null;
+        _turningOff = true;
+    }
+
+    private void CancelTurnOff()
+    {
+        _code = "";
+        _codeError = null;
+        _turningOff = false;
+    }
+
+    private void ClearCodeError() => _codeError = null;
+
+    /// <summary>Says under the field that a code is needed, and whether one was given.</summary>
+    private bool RequireCode()
+    {
+        _codeError = string.IsNullOrWhiteSpace(_code) ? "Enter the code first." : null;
+        return _codeError is null;
+    }
+
+    private async Task ChangeAsync(Func<Task<SecondFactorChange>> change, string done)
+    {
+        if (_changing) return;
+        _changing = true;
+
+        try
+        {
+            var result = await change();
+            if (!result.Succeeded)
+            {
+                // A wrong code belongs under the field it was typed in; anything else is the sheet's to say.
+                if (!_enrolled || _turningOff)
+                    _codeError = result.Error ?? "That code does not match.";
+                else
+                    Snackbar.Add(result.Error ?? "That did not work.", Severity.Error);
+
+                return;
+            }
+
+            _changed = true;
+            _code = "";
+            _turningOff = false;
+            Snackbar.Add(done, Severity.Success);
+
+            if (result.RecoveryCodes.Count > 0)
+                _recoveryCodes = result.RecoveryCodes;
+            else
+                await LoadAsync();
+        }
+        finally
+        {
+            _changing = false;
+        }
+    }
+
+    /// <summary>Closes the sheet, saying whether the page should refresh the session's cookie.</summary>
+    private void Close() => Dialog.Close(DialogResult.Ok(_changed));
+
+}

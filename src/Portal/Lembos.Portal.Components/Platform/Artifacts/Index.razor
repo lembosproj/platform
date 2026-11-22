@@ -1,0 +1,174 @@
+@page "/platform/artifacts"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListArtifacts_Artifacts_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.Artifacts.Dialogs
+
+@*
+    Every build the platform knows about.
+
+    What decides whether a row is the one you want is which component it builds and which build it is — so
+    the component and the digest are columns, the tag beside the repository as the label it is. Status only
+    carries colour when it is not Available: a quarantined build and one gone from the registry are the rows
+    somebody came looking for.
+
+    The contract filters by status and repository and has no search, so a search reads the newest
+    fifty on the page rather than pretending to ask the server.
+*@
+
+<PageTitle>Artifacts · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.InfrastructureArtifactsWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(PublishDialog))">
+                Publish artifact
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterPopover Label="Repository" ValueText="@Facet(RepositoryFacet)"
+                       OnClear="@(() => SetFacet(RepositoryFacet, null))">
+            <MudTextField T="string" Label="Repository" Value="@Facet(RepositoryFacet)"
+                          ValueChanged="@(value => SetFacet(RepositoryFacet, value))"
+                          DebounceInterval="300" Immediate="true" Variant="Variant.Text" Margin="Margin.Dense" AutoFocus="true" />
+        </FilterPopover>
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([.. ArtifactStatuses.All.Select(status => (status, status))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="artifact" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Artifact">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Artifact</MudTh>
+                        <MudTh>Component</MudTh>
+                        <MudTh>Digest</MudTh>
+                        <MudTh>Supply chain</MudTh>
+                        <MudTh>Published</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="artifact">
+                        <MudTd DataLabel="Artifact">
+                            <a class="row-link" href="@Type.HrefFor(artifact.Id)">@artifact.Repository@(artifact.Tag is { } tag ? $":{tag}" : "")</a>
+                        </MudTd>
+                        <MudTd DataLabel="Component">
+                            @if (artifact.Component is { } component)
+                            {
+                                <MudLink Href="@EntityTypes.Components.HrefFor(component.Id)">@component.QualifiedName</MudLink>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Digest">
+                            <MudTooltip Text="@artifact.Digest">
+                                <code>@ArtifactNames.ShortDigest(artifact.Digest)</code>
+                            </MudTooltip>
+                        </MudTd>
+                        <MudTd DataLabel="Supply chain">
+                            @* Said only when something is missing. Signed with an SBOM is what every
+                               build should be, and a column of ticks would say nothing. *@
+                            @if (artifact is { IsSigned: true, HasSbom: true })
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">signed · sbom</MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Warning">
+                                    @string.Join(" · ", new[] { artifact.IsSigned ? null : "unsigned", artifact.HasSbom ? null : "no sbom" }.OfType<string>())
+                                </MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Published"><Timestamp Value="@artifact.PublishedAt" /></MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@artifact.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string RepositoryFacet = "repository";
+    private const string StatusFacet = "status";
+
+    /// <summary>
+    /// How far back a search reads: the contract has no search argument, and the server refuses a page larger
+    /// than fifty rather than clamping it.
+    /// </summary>
+    private const int SearchWindow = 50;
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Artifacts;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, RepositoryFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every artifact."
+            : "Nothing has been published yet. A component's pipeline publishes one on every successful build.";
+
+    private const string PublishDialog = "publish";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [PublishDialog] = new(PermissionNames.InfrastructureArtifactsWrite, Publish) };
+
+    private async Task Publish()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.PublishArtifact>(
+            "Publish artifact", new DialogParameters(),
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListArtifacts_Artifacts_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var searching = Search is { Length: > 0 };
+
+        var result = await Orchestrator.ListArtifacts.ExecuteAsync(
+            null, Facet(RepositoryFacet), Facet(StatusFacet),
+            searching ? 0 : Skip, searching ? SearchWindow : PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        if (result.IsErrorResult())
+            return (result.Errors[0].Message, null);
+
+        var items = result.Data?.Artifacts?.Items ?? [];
+
+        if (!searching)
+            return (null, new PagedItems<IListArtifacts_Artifacts_Items>(result.Data?.Artifacts?.TotalCount ?? 0, items));
+
+        var matching = items
+            .Where(artifact => artifact.Coordinate.Contains(Search!, StringComparison.OrdinalIgnoreCase)
+                               || artifact.Digest.Contains(Search!, StringComparison.OrdinalIgnoreCase)
+                               || artifact.Component?.QualifiedName.Contains(Search!, StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+
+        return (null, new PagedItems<IListArtifacts_Artifacts_Items>(
+            matching.Count, InMemoryPage.Of(matching, PageNumber, PageSize)));
+    }
+}

@@ -1,0 +1,181 @@
+@page "/account/second-factor"
+
+@using System.ComponentModel.DataAnnotations
+@using Lembos.Identity.Server.Configuration
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Options
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IWorkflowTriggerWriter Triggers
+@inject IOptions<IdentityServerConfig> Configuration
+@inject IdentityRedirectManager RedirectManager
+@inject ILogger<LoginWithSecondFactor> Logger
+
+@*
+    The second half of a password sign-in: a code from the authenticator, or a recovery code in its place.
+
+    One box for either, told apart by shape (AuthenticatorEnrolment.IsAuthenticatorCode), because a person
+    who has lost their phone should not have to find a second page to say so. Under /account, so the
+    per-address limit on the sign-in form covers it too; and every wrong code counts towards the account's
+    lockout exactly as a wrong password does, from the same budget. A right password does not reset that
+    budget while a code is still owed, so wrong passwords and wrong codes add up.
+*@
+
+<AccountPage Title="Second factor" Heading="Enter your code">
+
+<StatusMessage Message="@_errorMessage"/>
+
+<MudText Align="Align.Center" Class="mb-2">
+    Open your authenticator app and enter the six-digit code it shows. Lost the app? Enter one of your
+    recovery codes instead.
+</MudText>
+
+<EditForm EditContext="_editContext" method="post" OnValidSubmit="@SubmitAsync" FormName="second-factor">
+    <DataAnnotationsValidator/>
+
+    <MudStaticTextField For="() => Input.Code" @bind-Value="Input.Code"
+                        Label="Code" Variant="Variant.Text" Margin="Margin.Dense"
+                        Class="my-4" UserAttributes="@(new Dictionary<string, object?>
+                                                         { { "autocomplete", "one-time-code" }, { "aria-required", "true" }, { "autofocus", true } })"
+                        FullWidth="true"/>
+
+    <MudStaticCheckBox For="@(() => Input.RememberBrowser)" @bind-Value="Input.RememberBrowser" Class="ml-n3"
+                       Label="@($"Don't ask again on this browser for {RememberDays} days")"/>
+
+    <MudStaticButton Class="mt-4" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+                     FormAction="FormAction.Submit" FullWidth="true">
+        Continue
+    </MudStaticButton>
+</EditForm>
+
+<MudText Align="Align.Center" Class="mt-4">
+    <MudLink Href="/account/login" Typo="Typo.button">Back to sign-in</MudLink>
+</MudText>
+
+</AccountPage>
+
+@code {
+    private string? _errorMessage;
+    private EditContext _editContext = null!;
+    private ApplicationUser? _user;
+    private bool _enrolling;
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = null!;
+
+    [SupplyParameterFromForm] private InputModel Input { get; set; } = null!;
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    /// <summary>The sign-in form's "Remember me": whether the session outlives the browser.</summary>
+    [SupplyParameterFromQuery] private bool RememberMe { get; set; }
+
+    private int RememberDays => (int)Configuration.Value.Identity.Login.SecondFactor.RememberBrowserFor.TotalDays;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new InputModel();
+        _editContext = new EditContext(Input);
+
+        // The framework's two-factor cookie, written when the password was accepted and good for five minutes.
+        // Without it there is no account to ask about, and nothing to finish.
+        _user = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+        if (_user is null)
+        {
+            RedirectManager.RedirectToWithStatus(LoginUrl(),
+                "Error: Your sign-in took too long to finish. Sign in again.", HttpContext);
+            return;
+        }
+
+        if (!await UserManager.GetTwoFactorEnabledAsync(_user))
+        {
+            _enrolling = true;
+            RedirectManager.RedirectTo("account/second-factor/enrol", Next());
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        // An account still owed enrolment may hold a key it scanned and never confirmed, and a code from it
+        // would satisfy the framework's check here — signing in without the second factor ever being turned
+        // on. The redirect above does not stop a posted form from reaching this handler, so this does.
+        if (_user is null || _enrolling)
+            return;
+
+        SignInResult result;
+        if (AuthenticatorEnrolment.IsAuthenticatorCode(Input.Code, out var code))
+        {
+            // Lockout, the archived-account refusal and the failure count are the framework's, inside this call.
+            result = await SignInManager.TwoFactorAuthenticatorSignInAsync(code, RememberMe, Input.RememberBrowser);
+        }
+        else
+        {
+            result = await RecoveryCodeSignInAsync(AuthenticatorEnrolment.RecoveryCode(Input.Code));
+        }
+
+        if (result.Succeeded)
+        {
+            if (await SignInCompletion.CompleteAsync(HttpContext, UserManager, Triggers, _user, Logger) is { } refused)
+            {
+                _errorMessage = refused;
+                return;
+            }
+
+            Logger.LogInformation("User {UserId} signed in with a second factor.", _user.Id);
+            RedirectManager.RedirectTo(ReturnUrl);
+        }
+        else if (result.IsLockedOut)
+        {
+            Logger.LogWarning("User {UserId} locked out at the second factor.", _user.Id);
+            RedirectManager.RedirectTo("account/lockout");
+        }
+        else if (result.IsNotAllowed)
+        {
+            _errorMessage = "Error: This account cannot sign in. Please contact an administrator.";
+        }
+        else
+        {
+            _errorMessage = "Error: That code is not right. Check the app shows the code for this account and try again.";
+        }
+    }
+
+    /// <summary>The framework's recovery-code sign-in, with the two checks it leaves out.</summary>
+    /// <remarks>
+    /// Unlike the code path, the framework's version neither asks whether the account may sign in nor counts a wrong
+    /// code. Both are restored here, so an account locked out or archived since its password was accepted is not let in
+    /// by a recovery code, and a recovery code follows the same rule as a code.
+    /// </remarks>
+    private async Task<SignInResult> RecoveryCodeSignInAsync(string recoveryCode)
+    {
+        if (await UserManager.IsLockedOutAsync(_user!))
+            return SignInResult.LockedOut;
+
+        if (!await SignInManager.CanSignInAsync(_user!))
+            return SignInResult.NotAllowed;
+
+        var result = await SignInManager.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+        if (result.Succeeded)
+        {
+            Logger.LogWarning("User {UserId} signed in with a recovery code.", _user!.Id);
+            return result;
+        }
+
+        await UserManager.AccessFailedAsync(_user!);
+        return await UserManager.IsLockedOutAsync(_user!) ? SignInResult.LockedOut : SignInResult.Failed;
+    }
+
+    private Dictionary<string, object?> Next() => new() { ["returnUrl"] = ReturnUrl, ["rememberMe"] = RememberMe };
+
+    private string LoginUrl() => string.IsNullOrEmpty(ReturnUrl)
+        ? "account/login"
+        : $"account/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "Enter the code from your app, or a recovery code.")]
+        [StringLength(32)]
+        public string Code { get; set; } = "";
+
+        public bool RememberBrowser { get; set; }
+    }
+
+}

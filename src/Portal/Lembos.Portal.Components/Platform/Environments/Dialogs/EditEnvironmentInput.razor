@@ -1,0 +1,110 @@
+@inherits EnvironmentDraftSheet
+
+@*
+    One input of a draft, at the level it belongs to — the foundation's from the version, the slot level's from
+    one slot — answered as its type asks with the shared builders (Shared/Values): an object a property at a time, a list
+    an item at a time, a map an entry at a time. What the blueprint answers itself is read in its place; what is left
+    unset reads the blueprint's default, and says where that comes from.
+*@
+
+<MudDialog>
+    <DialogContent>
+        @if (ReadProblem is { } problem)
+        {
+            <RequestState Error="@problem" OnRetry="@ReloadAsync" />
+        }
+        else if (!Loaded || Version is null)
+        {
+            <LoadingSkeleton />
+        }
+        else if (Input is not { } input)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Not an input the blueprint version leaves to the environment at this level — clear it.
+            </MudAlert>
+        }
+        else
+        {
+            <div class="d-flex align-center flex-wrap mb-1" style="gap:.5rem">
+                <SchemaType Schema="@Side?.RawJson" Brief="true" />
+                @if (input.Required)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning">required</MudText>
+                }
+            </div>
+            @if (!string.IsNullOrWhiteSpace(input.Description))
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary mb-3">@input.Description</MudText>
+            }
+
+            @if (Refusal is { } refusal)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+                          ShowCloseIcon="true" CloseIconClicked="@(() => Refusal = null)">
+                    @refusal
+                </MudAlert>
+            }
+
+            <MudText Typo="Typo.subtitle2" Class="mb-1">@(SlotLevel ? $"Slot {SlotName}" : "Every slot")</MudText>
+
+            @if (IsObject || EntrySchema is not null)
+            {
+                @* A secret, which the module mounts, can answer any object whole. *@
+                <div class="env-whole-mode">
+                    <MudRadioGroup T="bool" Value="@_secretWhole" ValueChanged="@SecretWholeChanged" Class="env-whole-radios">
+                        <MudRadio T="bool" Value="false" Size="Size.Small" Color="Color.Primary">@(IsObject ? "Properties" : "Entries")</MudRadio>
+                        <MudRadio T="bool" Value="true" Size="Size.Small" Color="Color.Primary">Secret</MudRadio>
+                    </MudRadioGroup>
+                </div>
+            }
+
+            @if ((IsObject || EntrySchema is not null) && _secretWhole)
+            {
+                <AnswerField Answer="@_whole" Schema="@Side" Label="@InputName" OnChange="@Changed" ShowMode="false" />
+            }
+            else if (IsObject)
+            {
+                <ObjectAnswers Schema="@(Whole is { Type: JsonSchemaType.Object } whole ? whole : Side!)" Editable="@EditableMembers"
+                               Answers="@_props" UnsetLabel="Default" StandingOf="@BlueprintAt" OnChange="@Changed" />
+            }
+            else if (ItemSchema is { } itemSchema)
+            {
+                @if (_items.Count == 0 && BlueprintAt(string.Empty) is { Json: { } fallback } standing)
+                {
+                    @* Nothing written yet: the blueprint's default stands, read as the inputs table reads a list — or, empty,
+                       said in a word. *@
+                    <SourcedValue Text="@(Answer.Parse(fallback) is System.Text.Json.Nodes.JsonArray { Count: 0 } ? "no items" : null)" Source="@standing.Source" />
+                    @if (Answer.Parse(fallback) is System.Text.Json.Nodes.JsonArray { Count: > 0 })
+                    {
+                    <div class="mt-1 mb-2">
+                        <InputsTable Inputs="@([input])" Compact="true" Supplied="@(new System.Text.Json.Nodes.JsonObject { [input.Name] = Answer.Parse(fallback) }.ToJsonString())" />
+                    </div>
+                    }
+                }
+                <ListAnswers ItemSchema="@itemSchema" Items="@_items" StandingOf="@ItemDefault" OnChange="@Changed" />
+            }
+            else if (EntrySchema is { } entrySchema)
+            {
+                <MapAnswers Entries="@_entries" ValueSchema="@entrySchema" OnChange="@Changed" />
+            }
+            else
+            {
+                <AnswerField Answer="@_whole" Schema="@Side" UnsetLabel="Default" Standing="@BlueprintAt(string.Empty)"
+                             Label="@InputName" OnChange="@Changed" />
+            }
+        }
+    </DialogContent>
+
+    <DialogActions>
+        @* The foot reads right to left, the confirming act first: Save, Clear, Cancel. *@
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@Done" Disabled="@Busy">Cancel</MudButton>
+        @if (Loaded && AnySupplied)
+        {
+            <MudButton StartIcon="@LembosIcons.Ui.Delete" Variant="Variant.Text" Color="Color.Error" Disabled="@Busy" OnClick="@ClearValue">Clear</MudButton>
+        }
+        <MudButton StartIcon="@LembosIcons.Ui.Check" Color="Color.Primary" Variant="Variant.Filled"
+                   Disabled="@(Busy || !Loaded || !CanSave)" OnClick="@SaveValue">
+            Save
+        </MudButton>
+    </DialogActions>
+</MudDialog>

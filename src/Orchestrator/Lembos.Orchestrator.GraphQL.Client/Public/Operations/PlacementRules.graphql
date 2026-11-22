@@ -1,0 +1,186 @@
+# Placement rules: which workloads may be placed into which environments.
+#
+# A rule admits; it does not place. What a row has to say is the pair it matches — a workload selector and an
+# environment selector — whether it allows or denies that pair, and how it ranks against a rule that also
+# matches: specificity first, priority to break a tie.
+
+# Every rule, filtered by status on the server and by everything else on the page. The contract has no search
+# argument, and the set is small by design: a platform with hundreds of rules has stopped being able to say
+# why anything went where.
+query ListPlacementRules($status: String, $take: Int, $ownerIds: [UUID!]) {
+  placementRules(status: $status, take: $take, ownerIds: $ownerIds) {
+    totalCount
+    items {
+      ...PlacementRuleDetail
+    }
+  }
+}
+
+query GetPlacementRule($id: UUID!) {
+  placementRule(id: $id) {
+    ...PlacementRuleDetail
+    ownerId
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+fragment PlacementRuleDetail on PlacementRule {
+  id
+  name
+  description
+  mode
+  status
+  priority
+  specificity
+  workloadSelector {
+    subjectType
+    subjectId
+    softwareSystemId
+    businessDomainId
+    ownerGroupId
+    blueprintType
+  }
+  environmentSelector {
+    environmentId
+    environmentType
+    stage
+  }
+  allowedSlots {
+    environmentId
+    slotName
+  }
+}
+
+# The names a selector's ids stand for. A selector stores ids, and "component 01a0c406…" is not something a
+# reader can check a rule against — so the page asks for the populations a selector can point into and
+# resolves them itself.
+#
+# Read leniently: each list needs its own read permission, and a reader missing one should lose those names
+# rather than the page. The caller takes whatever came back and ignores the errors.
+query ListPlacementVocabulary {
+  environments(take: 50) {
+    items {
+      id
+      qualifiedName
+      stage
+      type
+      effectiveVersion {
+        slots {
+          name
+        }
+      }
+    }
+  }
+  businessDomains(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+  softwareSystems(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+  groups(take: 50) {
+    items {
+      id
+      name
+    }
+  }
+  components(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+  resources(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+}
+
+mutation CreatePlacementRule($input: CreatePlacementRuleInput!) {
+  createPlacementRule(input: $input) {
+    id
+  }
+}
+
+mutation RenamePlacementRule($input: RenamePlacementRuleInput!) {
+  renamePlacementRule(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePlacementRuleDescription($input: UpdatePlacementRuleDescriptionInput!) {
+  updatePlacementRuleDescription(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePlacementRuleWorkloadSelector($input: UpdatePlacementRuleWorkloadSelectorInput!) {
+  updatePlacementRuleWorkloadSelector(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePlacementRuleEnvironmentSelector($input: UpdatePlacementRuleEnvironmentSelectorInput!) {
+  updatePlacementRuleEnvironmentSelector(input: $input) {
+    id
+  }
+}
+
+mutation UpdatePlacementRuleAllowedSlots($input: UpdatePlacementRuleAllowedSlotsInput!) {
+  updatePlacementRuleAllowedSlots(input: $input) {
+    id
+  }
+}
+
+mutation ChangePlacementRuleMode($input: ChangePlacementRuleModeInput!) {
+  changePlacementRuleMode(input: $input) {
+    id
+  }
+}
+
+mutation ChangePlacementRulePriority($input: ChangePlacementRulePriorityInput!) {
+  changePlacementRulePriority(input: $input) {
+    id
+  }
+}
+
+mutation SuspendPlacementRule($input: SuspendPlacementRuleInput!) {
+  suspendPlacementRule(input: $input) {
+    id
+  }
+}
+
+mutation ResumePlacementRule($input: ResumePlacementRuleInput!) {
+  resumePlacementRule(input: $input) {
+    id
+  }
+}
+
+mutation ArchivePlacementRule($input: ArchivePlacementRuleInput!) {
+  archivePlacementRule(input: $input) {
+    id
+  }
+}
+
+mutation RestorePlacementRule($input: RestorePlacementRuleInput!) {
+  restorePlacementRule(input: $input) {
+    id
+  }
+}

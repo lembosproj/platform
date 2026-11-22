@@ -1,0 +1,40 @@
+@inject IOrchestratorClient Orchestrator
+@inject EditedEntity Edited
+
+@* Ownership is accountability, not a label: the owning group is who the platform holds responsible for what
+   sits under this domain. Its own command, and its own dialog. *@
+
+<EntityFormDialog ConfirmLabel="Change owner" SuccessMessage="Owner changed." OnSubmit="@Submit"
+                  Description="The owning group is accountable for this domain and answers for what is declared under it.">
+    <ChildContent Context="errors">
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string OwnerField = "OwnerId";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public GroupOption? CurrentOwner { get; set; }
+
+    private GroupOption? _owner;
+
+    protected override void OnInitialized() => _owner = CurrentOwner;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeBusinessDomainOwner.ExecuteAsync(
+            new ChangeBusinessDomainOwnerInput
+            {
+                Id = Id,
+                OwnerId = _owner?.Id ?? Guid.Empty,
+                ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

@@ -1,0 +1,136 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    An object's value entered a member at a time: each member its type declares, on a line of its own, entered as
+    its own type asks — a nested object the same way, one level in. Keys beyond its members only where the type
+    opens itself (additionalProperties true, or a schema their values follow), added as a map's entries are: a
+    blueprint that names an object's members has said what it takes, and JSON Schema's open default is not a
+    statement anyone made — the blueprint version says so where it means it.
+*@
+
+<div class="object-value">
+    @foreach (var (name, member) in Schema.Properties)
+    {
+        <div class="object-value-member" @key="name">
+            <div class="object-value-name">
+                <code class="contract-code">@name</code>
+                @if (Schema.IsRequired(name))
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Warning" Inline="true" Class="ml-1">required</MudText>
+                }
+            </div>
+            <div class="object-value-field">
+                <SchemaValueEditor Schema="@member" Value="@MemberValue(name)" ValueChanged="@(json => SetAsync(name, json))"
+                                   Label="@name" Placeholder="@SchemaText.TypeOf(member.RawJson)" />
+            </div>
+        </div>
+    }
+
+    @if (Schema.OpenKeys)
+    {
+        <SchemaMapEditor Value="@Extras" ValueChanged="@SetExtrasAsync" ValueSchema="@Schema.ExtraKeys" AddLabel="Add property" />
+    }
+</div>
+
+@code {
+    /// <summary>The object, as JSON.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The object's type. Its properties are the members offered.</summary>
+    [Parameter, EditorRequired] public JsonSchemaNode Schema { get; set; } = null!;
+
+    private JsonObject _value = [];
+
+    /// <summary>What this editor last sent, so its own echo does not reset what is being typed.</summary>
+    private string? _sent;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _sent && _sent is not null)
+            return;
+
+        _value = Parse(Value);
+    }
+
+    private string? MemberValue(string name) => _value[name]?.ToJsonString();
+
+    private bool Declared(string key) => Schema.Properties.Any(member => member.Key == key);
+
+    /// <summary>The keys the value holds beyond the members, as one object.</summary>
+    private string? Extras
+    {
+        get
+        {
+            var extras = new JsonObject();
+
+            foreach (var (key, node) in _value.Where(entry => !Declared(entry.Key)))
+                extras[key] = node?.DeepClone();
+
+            return extras.Count == 0 ? null : extras.ToJsonString();
+        }
+    }
+
+    /// <summary>
+    /// Replaces the added keys with the ones the map editor sends. A key that names a member belongs to the member and
+    /// is not added.
+    /// </summary>
+    private Task SetExtrasAsync(string? json)
+    {
+        foreach (var key in _value.Select(entry => entry.Key).Where(key => !Declared(key)).ToList())
+            _value.Remove(key);
+
+        foreach (var (key, node) in Parse(json).Where(entry => !Declared(entry.Key)))
+            _value[key] = node?.DeepClone();
+
+        return SendAsync();
+    }
+
+    /// <summary>
+    /// Sets or clears a member, then sends the whole object. An object left with no members is no value.
+    /// </summary>
+    private Task SetAsync(string name, string? json)
+    {
+        JsonNode? node = null;
+
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                node = JsonNode.Parse(json);
+            }
+            catch (JsonException)
+            {
+                // Still being typed; sent once it is JSON.
+                return Task.CompletedTask;
+            }
+        }
+
+        if (node is null)
+            _value.Remove(name);
+        else
+            _value[name] = node;
+
+        return SendAsync();
+    }
+
+    private Task SendAsync()
+    {
+        _sent = _value.Count == 0 ? null : _value.ToJsonString();
+        return ValueChanged.InvokeAsync(_sent);
+    }
+
+    private static JsonObject Parse(string? json)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(json) ? [] : JsonNode.Parse(json) as JsonObject ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+}

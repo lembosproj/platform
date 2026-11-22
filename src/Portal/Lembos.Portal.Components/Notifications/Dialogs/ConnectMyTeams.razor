@@ -1,0 +1,42 @@
+@using System.Security.Claims
+@inject IOrchestratorClient Orchestrator
+@inject AuthenticationStateProvider Authentication
+
+@*
+    The reader's own Teams, by the email their organisation's directory knows them by — their Lembos email, most often,
+    so it is filled in. The Lembos app sends them a code in a Teams chat, and nothing else is sent until they enter it —
+    so nobody has another person's notifications sent to them.
+*@
+
+<EntityFormDialog ConfirmLabel="Send me a code" SuccessMessage="A code is on its way to your Teams." OnSubmit="@Submit"
+                  Description="The Lembos app sends you a code in a Teams chat. Enter it here to have your notifications sent there.">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_email" Label="Your email in Teams" Variant="Variant.Text" Margin="Margin.Dense"
+                      InputType="InputType.Email" Required="true" AutoFocus="true"
+                      HelperText="Your Lembos email; change it if Teams knows you by another."
+                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string AddressField = "Address.TeamsUser.Email";
+
+    private string _email = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var reader = (await Authentication.GetAuthenticationStateAsync()).User;
+        _email = reader.FindFirst("email")?.Value ?? reader.FindFirst(ClaimTypes.Email)?.Value ?? string.Empty;
+    }
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.SetMyNotificationAddress.ExecuteAsync(
+            new SetMyNotificationAddressInput
+            {
+                Address = new PersonalDestinationAddressInput { TeamsUser = new TeamsUserAddressInput { Email = _email.Trim() } }
+            });
+
+        return MutationOutcome.From(result);
+    }
+}

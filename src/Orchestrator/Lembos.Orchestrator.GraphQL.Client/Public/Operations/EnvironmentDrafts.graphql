@@ -1,0 +1,33 @@
+# The environment blueprint versions a draft may be built from — what its Built from sheet chooses among. 50 is the
+# server's own per-field maximum; past it a picker needs search.
+query GetEnvironmentBlueprintVersionChoices {
+  blueprints(type: "Environment", status: "Active", take: 50) {
+    items {
+      id
+      qualifiedName
+      versions {
+        id
+        versionTag
+        status
+        isRunnable
+      }
+    }
+  }
+}
+
+# The targets a draft or one of its slots may run on. Only the ones accepting work: naming a decommissioned target
+# declares a binding that can never be made.
+query GetEnvironmentTargetChoices {
+  executionTargets(status: "Active", take: 50) {
+    items {
+      id
+      qualifiedName
+      type
+      # Whether an environment may pin its provider's region, so the sheet offers the field only where it means something.
+      takesRegion
+      # A target an environment's blueprint generated is reached through its slot and never named.
+      ...TargetOriginFields
+      capabilities
+    }
+  }
+}

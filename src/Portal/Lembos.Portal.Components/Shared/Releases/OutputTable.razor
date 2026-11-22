@@ -1,0 +1,219 @@
+@*
+    A set of name/value pairs, as a table — and, when a second side is supplied, the two of them compared.
+
+    Full width and wrapping, because the values are not short. An EKS cluster's CA certificate is about
+    1.5 KB of base64 on one line, and a cell that does not wrap puts the whole page into horizontal scroll
+    for it — which is what the blueprint parameters table already solved by forcing the table to 100% and
+    letting the value column wrap.
+
+    ── Why the comparison lives here rather than in a component of its own ──
+
+    The Slot tab carried two of these stacked: "Declared outputs" and "Outputs", each a full-width table
+    with its own paragraph, each answering half a question. The interesting reading is the difference — a
+    name declared and never produced resolves to nothing for every blueprint that reads
+    `environment.outputs.*` — and stacking them made that the one thing the page could not show.
+
+    A sibling component was the first attempt. Blazor's scoped CSS put a stop to it: these rules reach
+    elements written in *this* file only, so a second table would need its own copy of the column widths and
+    wrapping, free to drift from this one. One component with an optional second side is the arrangement the
+    styling actually permits.
+
+    The value cell is OutputValue, which is where masking and clamping live: a comparison renders two per
+    row, and one copy of those rules is what keeps both sides telling the same story.
+*@
+
+@if (Visible.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Empty</MudText>
+}
+else
+{
+    <div class="output-scroll">
+        <MudSimpleTable Dense="true" Hover="true" Elevation="0" Bordered="@(!Plain)"
+                        Class="@($"output-table{(Plain ? " output-plain" : null)}")">
+            <thead>
+                <tr>
+                    <th class="output-name">Name</th>
+                    @if (Comparing)
+                    {
+                        <th class="output-half">@CompareLabel</th>
+                        <th class="output-half">@ValueLabel</th>
+                    }
+                    else
+                    {
+                        <th>@ValueLabel</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Visible)
+                {
+                    <tr @key="row.Name">
+                        <td class="output-name">
+                            <div class="d-flex align-center flex-wrap" style="gap:.35rem">
+                                <MudText Typo="Typo.body2">@row.Name</MudText>
+                                @if (row.Sensitive)
+                                {
+                                    <MudIcon Icon="@LembosIcons.Ui.Lock" Size="Size.Small"
+                                             Class="mud-text-secondary" Title="Marked sensitive" />
+                                }
+                            </div>
+
+                            @* The verdict under the name rather than in a column of its own: a fourth column
+                               is mostly empty cells taking width the values need, and the finding belongs
+                               beside the thing it is about. *@
+                            @if (Verdict(row) is { Length: > 0 } verdict)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text"
+                                         Color="@VerdictColour(row)" Class="ma-0 mt-1">@verdict</MudChip>
+                            }
+                        </td>
+
+                        @if (Comparing)
+                        {
+                            <td class="output-half">
+                                <OutputValue Json="@row.CompareJson" Sensitive="@row.Sensitive"
+                                             Absent="@CompareAbsent" />
+                            </td>
+                            <td class="output-half">
+                                <OutputValue Json="@row.Json" Sensitive="@row.Sensitive"
+                                             Absent="@ValueAbsent" />
+                            </td>
+                        }
+                        else
+                        {
+                            <td>
+                                <OutputValue Json="@row.Json" Sensitive="@row.Sensitive" />
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    </div>
+}
+
+@code {
+    /// <summary>The values this table is about. In a comparison, the right-hand side.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<OutputRow> Rows { get; set; } = [];
+
+    /// <summary>
+    /// The other side, where there is one. Supplying it turns the table into a comparison.
+    /// </summary>
+    /// <remarks>
+    /// Null and empty are different on purpose. Null means this table is not comparing anything. An empty list means it
+    /// is comparing against a side that declares nothing. That is a finding, because every produced output is then
+    /// undeclared.
+    /// </remarks>
+    [Parameter] public IReadOnlyList<OutputRow>? Compare { get; set; }
+
+    [Parameter] public string ValueLabel { get; set; } = "Value";
+
+    [Parameter] public string CompareLabel { get; set; } = "Declared";
+
+    /// <summary>What to say where this side has no value for a name the other side has.</summary>
+    [Parameter] public string ValueAbsent { get; set; } = "not produced";
+
+    [Parameter] public string CompareAbsent { get; set; } = "not declared";
+
+    [Parameter] public string Empty { get; set; } = "Nothing.";
+
+    /// <summary>
+    /// Without lines between the rows, for a short list of names and values shown beside other things.
+    /// </summary>
+    [Parameter] public bool Plain { get; set; }
+
+    private bool Comparing => Compare is not null;
+
+    /// <summary>One name, and the value each side has for it.</summary>
+    private sealed record Line(string Name, string? Json, string? CompareJson, bool Sensitive);
+
+    /// <summary>
+    /// The rows as drawn: one side as given, or the union of two with the findings first.
+    /// </summary>
+    /// <remarks>
+    /// The union, because each side alone hides a state worth showing. Declared and not produced is the state that
+    /// breaks rollouts. Produced and not declared is the opposite and is harmless. Naming it stops a reader from
+    /// treating the two as the same fault.
+    /// <para>
+    /// Sensitivity is taken from either side. Only the produced side carries the flag, because Terraform marks its own
+    /// outputs and a declaration written by hand has nothing to mark. A value masked on one side and shown on the other
+    /// would be a mask that protects nothing.
+    /// </para>
+    /// </remarks>
+    private IReadOnlyList<Line> Visible
+    {
+        get
+        {
+            if (Compare is not { } compare)
+                return [.. Rows.Select(row => new Line(row.Name, row.Json, null, row.Sensitive))];
+
+            var left = compare.ToDictionary(row => row.Name, StringComparer.Ordinal);
+            var right = Rows.ToDictionary(row => row.Name, StringComparer.Ordinal);
+
+            return
+            [
+                .. left.Keys
+                    .Concat(right.Keys)
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(name =>
+                    {
+                        left.TryGetValue(name, out var declared);
+                        right.TryGetValue(name, out var produced);
+
+                        return new Line(
+                            name,
+                            produced?.Json,
+                            declared?.Json,
+                            (declared?.Sensitive ?? false) || (produced?.Sensitive ?? false));
+                    })
+                    // An environment publishing thirty outputs with one mismatch is a table nobody scrolls,
+                    // and the mismatch is what the page was opened for.
+                    .OrderByDescending(line => Verdict(line) is { Length: > 0 })
+                    .ThenBy(line => line.Name, StringComparer.Ordinal)
+            ];
+        }
+    }
+
+    /// <summary>
+    /// What is wrong with this row. Null when nothing is wrong, and when the table is not comparing.
+    /// </summary>
+    /// <remarks>
+    /// Compared on the readable form rather than on the stored JSON, so <c>"alb"</c> and <c>alb</c> are not reported
+    /// as a difference. The quotes belong to the wire format, and a reader looking at two cells that render the same
+    /// would otherwise be told they disagree.
+    /// </remarks>
+    private string? Verdict(Line line)
+    {
+        if (!Comparing)
+            return null;
+
+        return line switch
+        {
+            // The one that breaks rollouts: a blueprint wiring into this name resolves to nothing.
+            { CompareJson: not null, Json: null } => "never produced",
+
+            // The opposite direction gets no mark at all, and that is a correction rather than an
+            // oversight. A Terraform module emits everything it knows — subnet ids, role ARNs, a
+            // kubeconfig reference — while a version hand-declares the handful a blueprint wires into, so
+            // "produced but not declared" is the *ordinary* case and marking it flagged a dozen rows on a
+            // healthy slot. A verdict that fires on the normal case is not a verdict. The cell in the
+            // declared column already reads "not declared" for anybody who wants to know.
+
+            { CompareJson: { } declared, Json: { } produced }
+                when !string.Equals(
+                    OutputValue.Readable(declared),
+                    OutputValue.Readable(produced),
+                    StringComparison.Ordinal) => "differs",
+
+            _ => null
+        };
+    }
+
+    private Color VerdictColour(Line line) => Verdict(line) switch
+    {
+        "never produced" => Color.Error,
+        "differs" => Color.Warning,
+        _ => Color.Default
+    };
+}

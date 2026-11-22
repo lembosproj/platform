@@ -1,0 +1,58 @@
+/* A column: the head and the toolbar keep their height, and the body takes the rest and scrolls. */
+.list-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* The versions' and the releases' head, to the pixel, so moving between tabs does not move the title. */
+.list-panel-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .75rem .5rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.list-panel-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    padding: .625rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* Beside other lists in one tab (ListSizings.Stacked): what each of the sizings means to the column. */
+.list-panel-content {
+    flex: 0 0 auto;
+}
+
+.list-panel-bounded {
+    flex: 0 1 auto;
+}
+
+.list-panel-rest {
+    flex: 1 0 auto;
+}
+
+.list-panel-share {
+    flex: 1 1 0;
+}
+
+/* A list straight under another starts with a rule, as its rows end without one. */
+.list-panel + .list-panel {
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.list-panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.list-panel-body-padded {
+    padding: 1rem;
+}

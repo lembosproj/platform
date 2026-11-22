@@ -1,0 +1,20 @@
+@*
+    A facet that is on or off — "Drifted only" — as a pill beside the FilterMenu pills, with a tick when it is on.
+*@
+
+<button type="button" class="@($"filter-pill{(Value ? " filter-pill-on" : null)}")" aria-pressed="@(Value ? "true" : "false")"
+        @onclick="@(() => ValueChanged.InvokeAsync(!Value))">
+    @if (Value)
+    {
+        <MudIcon Icon="@LembosIcons.Ui.Check" Size="Size.Small" />
+    }
+    <span class="filter-pill-value">@Label</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public bool Value { get; set; }
+
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+}

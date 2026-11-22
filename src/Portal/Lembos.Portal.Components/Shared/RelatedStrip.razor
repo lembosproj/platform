@@ -1,0 +1,10 @@
+@*
+    The relations of an entity, as a row of tiles at the head of its Overview (see RelatedLink): what it belongs
+    to and what it is built from, before the facts about the entity itself.
+*@
+
+<div class="related-strip">@ChildContent</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

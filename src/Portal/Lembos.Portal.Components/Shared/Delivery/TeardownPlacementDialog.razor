@@ -1,0 +1,46 @@
+@*
+    Takes a component's or a resource's placement away from one slot: a teardown workflow that destroys what stands
+    there and then ends the placement (ADR005, ADR012). It says what the workflow will do — a component's release is
+    uninstalled; a resource is destroyed only as the retention of the spec version that placed it allows, after the
+    grace it declares — and that decommission policy may hold it for a person. The server's refusals come back in its
+    own words.
+*@
+
+<EntityFormDialog ConfirmLabel="Tear down" ConfirmColor="Color.Error" OnSubmit="@Submit"
+                  CanSubmit="@(!string.IsNullOrWhiteSpace(_reason))"
+                  SuccessMessage="@($"Taking {SubjectName} away from {Place}.")">
+    <ChildContent Context="errors">
+        @if (IsResource)
+        {
+            <MudText Typo="Typo.body2">
+                Destroys <strong>@SubjectName</strong> in <strong>@Place</strong>, and then ends the placement. The
+                retention of the spec version that placed it applies: the teardown is refused while that retention
+                protects it, and the module is asked to take a snapshot first where the retention says so.
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                A teardown workflow does this. It first waits out any grace that the retention declares. Then it plans
+                the destroy and asks decommission policy, which may ask somebody to approve it. Until the destroy starts,
+                you can cancel it, and the placement stays.
+            </MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">
+                Uninstalls <strong>@SubjectName</strong> from <strong>@Place</strong>: what its rollouts installed there
+                is removed, and then the placement ends.
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                A teardown workflow does this. It plans the uninstall and asks decommission policy, which may ask
+                somebody to approve it. Until the uninstall starts, you can cancel it, and the placement stays.
+            </MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">
+                Where the version in force still names this slot, the next release places it here again. To leave for
+                good, publish a version that no longer names it.
+            </MudText>
+        }
+
+        <MudTextField @bind-Value="_reason" Label="Why" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
+                      Immediate="true" AutoFocus="true" Error="@(errors?.ContainsKey("reason") == true)"
+                      ErrorText="@(errors?.GetValueOrDefault("reason")?.FirstOrDefault())" />
+    </ChildContent>
+</EntityFormDialog>

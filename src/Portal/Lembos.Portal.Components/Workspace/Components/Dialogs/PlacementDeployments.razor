@@ -1,0 +1,104 @@
+@*
+    What stood at one placement, newest first: the artifact and the spec version each deployment ran, when it was
+    deployed, the work that made it — a link to it in Activity — and how it ended. Opened from a row of the Distribution
+    tab. Each is named as the Distribution tab names it, so the sheet fits without scrolling sideways.
+
+    "Roll back to this" is offered only where the server says a rollback may go back to the deployment
+    (canBeReturnedTo): an earlier one that was replaced and ran a build. Asking for it makes a release workflow, which
+    the Activity tab lists. The sheet closes with that workflow, and the page opens it there.
+*@
+
+@using Lembos.Portal.Components.Platform.Artifacts
+
+<MudDialog>
+    <DialogContent>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-3">
+            Newest first. A rollback deploys an earlier build again, with the spec version it ran with.
+        </MudText>
+
+        @* A placement that is gone is not one where nothing was deployed: the link is stale, and it says so. *@
+        <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
+                      IsEmpty="@(!_busy && _error is null && _deployments.Count == 0)"
+                      EmptyTitle="@(_gone ? "No such placement" : "Nothing deployed yet")"
+                      EmptyIcon="@(_gone ? LembosIcons.Ui.SearchOff : LembosIcons.Rollout)"
+                      EmptyDescription="@(_gone
+                                            ? "It may have been torn down, or the link may be stale."
+                                            : "A deployment is recorded here once something is installed in this slot.")">
+            <MudTable Items="@_deployments" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                <HeaderContent>
+                    <MudTh>Artifact</MudTh>
+                    <MudTh>Spec</MudTh>
+                    <MudTh>Deployed</MudTh>
+                    <MudTh>Made by</MudTh>
+                    <MudTh>Ended</MudTh>
+                    <MudTh />
+                </HeaderContent>
+                <RowTemplate Context="deployment">
+                    <MudTd DataLabel="Artifact">
+                        @if (deployment.ArtifactId is not { } artifactId)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">none</MudText>
+                        }
+                        else
+                        {
+                            @* By its tag, its whole coordinate on hover; linked even where this reader cannot read its
+                               name, since the artifact's page says why. *@
+                            <MudLink Href="@EntityTypes.Artifacts.HrefFor(artifactId)" Typo="Typo.body2"
+                                     title="@deployment.Artifact?.Coordinate">
+                                @(deployment.Artifact is { } artifact ? ArtifactNames.Of(artifact.Tag, artifact.Digest) : "one you cannot read")
+                            </MudLink>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Spec">
+                        <MudText Typo="Typo.body2" Class="@(deployment.SpecVersionTag is null ? "mud-text-secondary" : null)">
+                            @(deployment.SpecVersionTag is { } spec ? $"spec {spec}" : deployment.SpecVersionId is null ? "none" : "one you cannot read")
+                        </MudText>
+                    </MudTd>
+                    <MudTd DataLabel="Deployed"><Timestamp Value="@deployment.DeployedAt" /></MudTd>
+                    <MudTd DataLabel="Made by">
+                        @if (deployment.MadeBy is { } work && WorkflowLinks.Of(work) is { } workHref)
+                        {
+                            <MudLink Href="@workHref" Typo="Typo.body2">@MadeBy(work)</MudLink>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">work that is gone</MudText>
+                        }
+                    </MudTd>
+                    <MudTd DataLabel="Ended">
+                        @if (deployment.Ending is { } ending)
+                        {
+                            <MudText Typo="Typo.body2">@StatusPresentation.Label(ending)</MudText>
+                            @if (deployment.EndedAt is { } endedAt)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    <Timestamp Value="@endedAt" />
+                                </MudText>
+                            }
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2"><strong>Stands now</strong></MudText>
+                        }
+                    </MudTd>
+                    <MudTd>
+                        @if (deployment.CanBeReturnedTo)
+                        {
+                            <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Warning"
+                                           StartIcon="@LembosIcons.Ui.Restore" Class="text-none"
+                                           OnClick="@(() => RollBackAsync(deployment))">
+                                    Roll back to this
+                                </MudButton>
+                            </PermissionView>
+                        }
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </RequestState>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())">Close</MudButton>
+    </DialogActions>
+</MudDialog>

@@ -1,0 +1,17 @@
+@*
+    What is picked in a workflow — a group of its graph, a step of a group — said in one line that opens the choices, as
+    a select does. Only on a narrow screen: there the graph and the steps each take the width, and shown whole they push
+    the step read off the screen. The choices open as a small modal over the workflow, as a dialog opened from a sheet
+    does (ADR017); the parent draws them there while open, and the backdrop and Escape close them
+    (Lembos.Components.Sheets.js).
+*@
+
+<button type="button" class="@($"wf-picker{(Expanded ? " wf-picker-open" : null)}")" data-picker
+        aria-expanded="@(Expanded ? "true" : "false")" aria-controls="@Controls" aria-label="@Label" @onclick="@OnToggle">
+    <span class="wf-picker-picked">@ChildContent</span>
+    <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" Class="wf-picker-caret" />
+</button>
+@if (Expanded)
+{
+    <div class="wf-picker-backdrop" aria-hidden="true" @onclick="@OnToggle"></div>
+}

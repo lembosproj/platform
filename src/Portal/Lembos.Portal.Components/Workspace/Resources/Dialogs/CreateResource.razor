@@ -1,0 +1,77 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Creating a resource: one command, so one form.
+
+    Shorter than a component's by one field. A resource has no lifecycle — there is no beta database — so
+    what it is reduces to a name, who owns it, what it is delivered with, and the blueprint that brings it
+    into being.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Resource created." OnSubmit="@Submit"
+                  Description="A resource is a provisioned dependency — a database, a queue, a bucket. Like a component, minus the artifact.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+
+        <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)" Required="true"
+                              Error="@errors.Has(SystemField)" ErrorText="@errors.First(SystemField)"
+                              HelperText="Which system this is provisioned for." />
+
+        @* Resource blueprints only. A resource built from a component blueprint is a mistake the domain
+           refuses, and one nobody could anticipate from the names. *@
+        <BlueprintPicker Type="Resource" Value="@_blueprint" ValueChanged="@(value => _blueprint = value)"
+                         Required="true"
+                         Error="@errors.Has(BlueprintField)" ErrorText="@errors.First(BlueprintField)"
+                         HelperText="How this is provisioned. There is no artifact, so this is the whole of it." />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this holds, and who reads it." />
+
+        <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)" />
+
+        <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string OwnerField = "OwnerId";
+    private const string SystemField = "SoftwareSystemId";
+    private const string BlueprintField = "BlueprintId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Preselects the system, when created from a system's own page.</summary>
+    [Parameter] public SoftwareSystemOption? System { get; set; }
+
+    private string _name = string.Empty;
+    private string? _description;
+    private GroupOption? _owner;
+    private SoftwareSystemOption? _system;
+    private BlueprintOption? _blueprint;
+    private IReadOnlyList<string> _tags = [];
+    private IReadOnlyList<EntityLinkInput> _links = [];
+
+    protected override void OnInitialized() => _system = System;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateResource.ExecuteAsync(new CreateResourceInput
+        {
+            Name = _name,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            SoftwareSystemId = _system?.Id ?? Guid.Empty,
+            BlueprintId = _blueprint?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
+            Tags = [.. _tags],
+            Links = LinkEditor.Complete(_links)
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

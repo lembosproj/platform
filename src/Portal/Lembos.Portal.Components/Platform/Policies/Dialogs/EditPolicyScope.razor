@@ -1,0 +1,50 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    What a policy governs. Named entities are kept as they are — they are set by whatever named them — and
+    the domain refuses a type list that no longer covers one of them, so the refusal is shown here rather than
+    the list being silently widened.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Scope updated." OnSubmit="@Submit"
+                  Description="Changing what a policy governs changes which acts it is evaluated against from now on.">
+    <ChildContent Context="errors">
+        <PolicyScopeField @bind-Value="_types" />
+
+        @if (SpecificEntities.Count > 0)
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                Also names @SpecificEntities.Count specific entit@(SpecificEntities.Count == 1 ? "y" : "ies"), kept as they are.
+            </MudText>
+        }
+
+        @if ((errors.First(GeneralField) ?? errors.First(ScopeField)) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string ScopeField = "Scope";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public IReadOnlyList<string> EntityTypes { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<string> SpecificEntities { get; set; } = [];
+
+    private IReadOnlyList<string> _types = [];
+
+    protected override void OnInitialized() => _types = [.. EntityTypes];
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdatePolicyScope.ExecuteAsync(new UpdatePolicyScopeInput
+        {
+            Id = Id,
+            Scope = _types.Count == 0 && SpecificEntities.Count == 0
+                ? null
+                : new PolicyScopeInput { EntityTypes = [.. _types], SpecificEntities = [.. SpecificEntities] }
+        }));
+}

@@ -1,0 +1,28 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Integrations\Lembos.Integrations.Ci\Lembos.Integrations.Ci.csproj" />
+  </ItemGroup>
+
+  <!--
+  The wrappers and the script they share, laid out as in src/Integrations: the tests hold each wrapper to the inputs
+  the program reads, resolve the path each fetches the script by, and run the script itself.
+  -->
+  <ItemGroup>
+    <None Include="..\..\..\src\Integrations\fetch-ci.sh" Link="Integrations\fetch-ci.sh"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\GitHub\publish-artifact\action.yml" Link="Integrations\GitHub\publish-artifact\action.yml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\GitLab\publish-artifact.yml" Link="Integrations\GitLab\publish-artifact.yml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\AzureDevOps\publish-artifact.yml" Link="Integrations\AzureDevOps\publish-artifact.yml"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

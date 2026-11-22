@@ -1,0 +1,273 @@
+# ── Workflows at instances: provision, release, teardown, drain and preview workflows (ADR012) ──
+#
+# The acts on a workflow (approve, reject, retry, cancel, roll back) and the fragments a step's report is read through.
+# A slot's panel and the drain sheet read a drain only to say whether it keeps the slot.
+
+# One drain workflow, showing its latest attempt unless another is named.
+query GetDrainWorkflow($id: UUID!, $attempt: Int) {
+  drainWorkflow(id: $id, attempt: $attempt) {
+    id
+    ...DrainWorkflowFields
+  }
+}
+
+# The slot a drain empties, and whether the slot is kept once it is empty.
+fragment DrainWorkflowFields on DrainWorkflow {
+  slotName
+  keepsSlot
+}
+
+# Why a person asked for the teardown.
+fragment TeardownWorkflowFields on TeardownWorkflow {
+  reason
+}
+
+# What an instance step group works on, fixed when its workflow was made.
+fragment InstanceStepGroupFields on InstanceStepGroup {
+  level
+  instanceId
+  environmentId
+  slotName
+  tool
+  blueprintVersionId
+  environmentVersionId
+  specVersionId
+}
+
+# A teardown step group waits out the grace of its retention first, where it has one. A resource's module may be asked
+# to snapshot what it destroys.
+fragment TeardownStepGroupFields on TeardownStepGroup {
+  grace
+  snapshotBeforeDestroy
+}
+
+# A drain step group waits for its slot to empty. Where the slot has no level of its own and is not kept, the group also
+# ends the slot.
+fragment DrainStepGroupFields on DrainStepGroup {
+  slotInstanceId
+  slotName
+  endsSlot
+}
+
+# A gate of one environment a release goes into: its entry gate, which its deploys and teardowns follow, or its exit
+# gate, which follows them.
+fragment DestinationStepGroupFields on DestinationStepGroup {
+  nodeKey
+  environmentId
+  leaves
+  exits
+}
+
+fragment StepTranscriptFields on StepTranscript {
+  bytes
+  lines
+  removedAt
+  removalPolicy
+  head
+  tail
+  omittedLines
+}
+
+# The configuration the first step worked out: the target the tool ran against, and its state and providers or its
+# release.
+fragment ResolvedConfigurationReportFields on ResolveConfigurationReport {
+  executionTargetId
+  executionTarget {
+    id
+    qualifiedName
+  }
+  toolContext {
+    ...ToolContextFields
+  }
+}
+
+fragment PlanReportFields on PlanReport {
+  hasChanges
+  add
+  change
+  destroy
+}
+
+fragment DiffReportFields on DiffReport {
+  hasChanges
+  objectsChanged
+}
+
+# Who a policy step waits for and who agreed. The server works out `isMet` and each requirement's `outstanding`.
+fragment PolicyApprovalsFields on PolicyApprovals {
+  isMet
+  owed {
+    policyId
+    policyName
+    scope
+    required
+    collected
+    outstanding
+    canApprove
+    canReject
+    # Why the person reading may not agree for it, while the step waits; the server's, as the act would be refused.
+    cannotApproveBecause
+    approvals {
+      approvedById
+      approvedBy {
+        ...ActorFields
+      }
+      approvedAt
+      comment
+    }
+  }
+  rejectedById
+  rejectedBecause
+  rejectedFor
+}
+
+# The names of what a module published, and which are sensitive. The values are never read here.
+fragment PublishedOutputsFields on ReadOutputsReport {
+  outputNames
+  sensitiveNames
+}
+
+fragment ReleaseStatusFields on ReadStatusReport {
+  outputNames
+  sensitiveNames
+}
+
+# When a teardown's grace ends. A destroy's and an uninstall's reports carry only their type, as an apply's does.
+fragment GraceReportFields on AwaitGraceReport {
+  notBefore
+}
+
+# How many placements still stand in a draining slot, and when its drain asked for it to be empty. Whether the drain is
+# overdue is the server's to say, on each placement.
+fragment AwaitEmptyReportFields on AwaitEmptyReport {
+  standing
+  deadline
+}
+
+# How much of the work on its environment a published version's provision waits for: the provisions made before it, and
+# the levels other work holds; and whether it waited at all. What it waits for is said in the step's reason.
+fragment AwaitQueueReportFields on AwaitQueueReport {
+  ahead
+  busy
+  waited
+}
+
+# How a release's destination treats other releases of its subject, and the release it waits behind or that took its
+# place. What else it waits for is said in the step's reason.
+fragment AwaitDestinationReportFields on AwaitDestinationReport {
+  discipline
+  behind
+  supersededBy
+}
+
+# What a release did in an environment, said as it leaves it: how many slots it deployed to, and how many placements it
+# took away.
+fragment ExitDestinationReportFields on ExitDestinationReport {
+  deployed
+  takenAway
+}
+
+# How many versions of the instance's state the platform kept and deleted when it ended the instance.
+fragment DecommissionReportFields on DecommissionReport {
+  stateVersionsDeleted
+}
+
+# The policy verdicts at the step's checkpoints, what they ask people for, and the approvals given, policy by policy,
+# where they ask for any. The server works out `blocks`, and which verdicts are `checks` of the work rather than a
+# policy that only asks people to agree.
+fragment PolicyReportFields on EvaluatePolicyReport {
+  checkpoints
+  blocks
+  verdicts {
+    ...PolicyVerdictFields
+  }
+  checks {
+    ...PolicyVerdictFields
+  }
+  asks {
+    policyId
+    policyName
+    required
+    scope
+  }
+  approvals {
+    ...PolicyApprovalsFields
+  }
+}
+
+fragment PolicyVerdictFields on PolicyEvaluation {
+  policyId
+  policyName
+  evaluationPhase
+  enforcement
+  ruleSummary
+  outcome
+  message
+  isBlocking
+  requiresApproval
+  undecided
+  requiredApprovals
+  approverScope
+}
+
+# ── What a person does to an instance step group ──
+
+# Decides at a policy step that waits for approvals, for every policy the person decides at once: a no for any rejects
+# the step, and nothing after it happens. The server refuses the person who asked for the work, anyone outside a
+# policy's scope, and anyone who agreed for it already.
+mutation DecideWorkflowStep($input: DecideWorkflowStepInput!) {
+  decideWorkflowStep(input: $input)
+}
+
+# Decides whether a release goes into a destination its promotion-time policies ask people to agree to, for every policy
+# at once: a no for any stops the release there. The server refuses the person who published the version, anyone outside
+# a policy's scope, and anyone who agreed already.
+mutation DecideDestination($input: DecideDestinationInput!) {
+  decideDestination(input: $input)
+}
+
+# Opens the next attempt of a workflow whose latest attempt ended without succeeding. What succeeded is kept.
+mutation RetryWorkflow($input: RetryWorkflowInput!) {
+  retryWorkflow(input: $input)
+}
+
+# Asks a group to stop: at once where nothing runs, otherwise once its tool has stopped.
+mutation CancelGroupExecution($input: CancelGroupExecutionInput!) {
+  cancelGroupExecution(input: $input)
+}
+
+# Returns a component's instance to an earlier deployment, named by what made it. The server checks the choice, and
+# answers the release workflow it made.
+mutation RollBackToDeployment($input: RollBackToDeploymentInput!) {
+  rollBackToDeployment(input: $input) {
+    id
+  }
+}
+
+# What a tool works from at an instance, one shape per tool, as the group's first step worked it out.
+fragment ToolContextFields on ToolContext {
+  type
+  ...ModuleContextFields
+  ...HelmContextFields
+}
+
+fragment ModuleContextFields on ModuleContext {
+  state {
+    ...TerraformStateFields
+  }
+  stateAddress
+  providers {
+    key
+    targetId
+    region
+    target {
+      id
+      qualifiedName
+    }
+  }
+}
+
+fragment HelmContextFields on HelmContext {
+  release
+  namespace
+}

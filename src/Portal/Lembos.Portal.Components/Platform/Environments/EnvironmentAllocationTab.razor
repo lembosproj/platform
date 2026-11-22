@@ -1,0 +1,118 @@
+@*
+    How work is distributed over the environment's slots: the table of every slot first, then one open beside the
+    list — whether new work may be scheduled there with Cordon, Uncordon and Drain, recreating it,
+    where it runs, and the instances it hosts, which are what every one of those acts moves. The acts sit
+    beside what decides them; the Overview reads each slot's details without them.
+
+    The slot open is the page's, in the URL (EnvironmentLinks.SlotParam), so a link names a slot.
+*@
+
+<VersionSwitcher Label="Slots" NameColumn="Slot" BackLabel="Back to every slot"
+                 Options="@Options" Selected="@Selected" SelectedChanged="@SelectedChanged"
+                 Open="@(Open is not null)" OnClose="@Close">
+    <ChildContent>
+        @if (Open is { } slot)
+        {
+            <MudStack Spacing="3">
+                <SlotHead Standing="@Standing" Slot="@slot" />
+
+                <EnvironmentSlotPanel Standing="@Standing" Slot="@slot" ShowsActs="true"
+                                      OnStateChanged="@OnStateChanged"
+                                      OnRecreate="@OnRecreate"
+                                      OnOpenWorkflow="@OnOpenWorkflow" />
+
+                <SlotInstances @key="slot.Name" EnvironmentId="@Standing.Environment.Id" Slot="@slot.Name" Revision="@Revision" />
+            </MudStack>
+        }
+    </ChildContent>
+</VersionSwitcher>
+
+@code {
+    [Parameter, EditorRequired] public EnvironmentStanding Standing { get; set; } = null!;
+
+    /// <summary>The open slot, by name. Null for the table of every slot.</summary>
+    [Parameter] public string? Selected { get; set; }
+
+    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+
+    /// <summary>
+    /// Changes whenever the page learns that the environment changed. The tab then reads the hosted instances again.
+    /// </summary>
+    [Parameter] public int Revision { get; set; }
+
+    /// <inheritdoc cref="EnvironmentSlotPanel.OnStateChanged"/>
+    [Parameter] public EventCallback OnStateChanged { get; set; }
+
+    [Parameter] public EventCallback<IGetEnvironment_Environment_Instances> OnRecreate { get; set; }
+
+    /// <inheritdoc cref="SlotStatePanel.OnOpenWorkflow"/>
+    [Parameter] public EventCallback<Guid> OnOpenWorkflow { get; set; }
+
+    private SlotRow? Open => Standing.SlotRows.FirstOrDefault(slot => string.Equals(slot.Name, Selected, StringComparison.OrdinalIgnoreCase));
+
+    private Task Close() => SelectedChanged.InvokeAsync(null);
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>How many instances each slot hosts, by slot. A slot that is missing is still being counted.</summary>
+    private readonly Dictionary<string, int> _hosted = new(StringComparer.OrdinalIgnoreCase);
+
+    private int _countedRevision = -1;
+
+    /// <summary>
+    /// Reads each slot's total as one page with one row per slot. There are only a few slots, and the table needs the
+    /// count, not the instances themselves. The open slot lists the instances.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_countedRevision == Revision)
+            return;
+
+        _countedRevision = Revision;
+
+        foreach (var slot in Standing.SlotRows)
+        {
+            var result = await Orchestrator.GetEnvironmentWorkloads.ExecuteAsync(
+                Standing.Environment.Id, slot.Name, null, null, null, null, 0, 1);
+
+            if (result.Data?.WorkloadInstances is { } page)
+                _hosted[slot.Name] = page.TotalCount;
+        }
+    }
+
+    /// <summary>
+    /// Each slot as the table shows it: its name, with its state where it is not schedulable; its dimensions; the slots
+    /// it depends on; how many instances it hosts and whether they are out of date; and its health. Where the slot is
+    /// not standing, the table shows "Not built" or its lifecycle in place of its health.
+    /// </summary>
+    private IReadOnlyList<SwitchOption<string>> Options =>
+    [
+        .. Standing.SlotRows.Select(slot =>
+        {
+            var declared = EnvironmentStanding.DeclaredSlot(Standing.Environment.EffectiveVersion, slot.Name);
+            var state = slot.Instance?.SlotState is { } named && named != SlotState.Schedulable ? named.ToString().ToLowerInvariant() : null;
+            var hosted = _hosted.TryGetValue(slot.Name, out var count)
+                ? count == 1 ? "1 instance" : $"{count} instances"
+                : null;
+
+            return new SwitchOption<string>(
+                slot.Name,
+                slot.Name,
+                Status: slot.Instance is { IsStanding: true, Observed.Health: { } health } ? health.ToString()
+                    : slot.Instance is { IsLive: true } ? "Not built"
+                    : slot.Instance?.Lifecycle.ToString(),
+                Detail: slot.Instance is null or { IsLive: true, IsStanding: false } ? "not built" : state,
+                Notes: declared?.Dimensions is { Count: > 0 } dimensions
+                    ? string.Join(", ", dimensions.Select(dimension => $"{dimension.Key}={dimension.Value}"))
+                    : null,
+                Summary: string.Join(" · ", new[]
+                {
+                    declared is null ? "not declared by the version in force"
+                        : declared.DependsOn is { Count: > 0 } dependsOn ? $"depends on {string.Join(", ", dependsOn)}"
+                        : null,
+                    hosted,
+                    slot.Instance is { IsOutOfDate: true, IsStanding: true } ? "out of date" : null
+                }.OfType<string>()));
+        })
+    ];
+}

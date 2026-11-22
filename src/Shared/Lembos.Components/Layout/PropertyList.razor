@@ -1,0 +1,34 @@
+@*
+    A detail page's facts, as a description list.
+
+    A real <dl> rather than a two-column table, which is what these were. A table announces rows and columns
+    to a screen reader and asks it to read coordinates; a description list announces a term and its
+    definition, which is what "Namespace: accounts" actually is.
+*@
+
+@* In a frame of its own width, so two pairs go abreast only where the list itself has room, wherever it sits. *@
+<div class="properties-frame">
+    <dl class="@($"properties {(Tiles ? "properties-tiles" : Columns > 1 ? $"properties-{Columns}up" : null)}")">
+        @ChildContent
+    </dl>
+</div>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>How many term-and-value pairs sit side by side on a wide screen.</summary>
+    /// <remarks>
+    /// One suits a card in a third of a row. Two is for a list that has the whole row. It falls back to one column
+    /// where the list itself is narrow, such as on a phone.
+    /// </remarks>
+    [Parameter] public int Columns { get; set; } = 1;
+
+    /// <summary>
+    /// Each pair as a tile (the term over its value, on a tint), in as many columns as the width holds. Overrides
+    /// <see cref="Columns"/>.
+    /// </summary>
+    /// <remarks>
+    /// For an entity's facts at the top of its Overview, where they are scanned rather than read down.
+    /// </remarks>
+    [Parameter] public bool Tiles { get; set; }
+}

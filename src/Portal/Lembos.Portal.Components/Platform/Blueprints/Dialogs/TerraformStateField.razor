@@ -1,0 +1,52 @@
+@*
+    Where a Terraform level keeps its state (ADR011, ADR012): with Lembos unless the author says otherwise, or in a
+    backend of the target each environment answers its key with. A word per backend, and that backend's own fields
+    beneath it.
+*@
+
+<MudSelect T="TerraformStateType" @bind-Value="Draft.Type" Label="State" Variant="Variant.Text" Margin="Margin.Dense"
+           Dense="true" Error="@Error" ErrorText="@ErrorText">
+    <MudSelectItem T="TerraformStateType" Value="TerraformStateType.Platform">Lembos</MudSelectItem>
+    <MudSelectItem T="TerraformStateType" Value="TerraformStateType.S3">S3</MudSelectItem>
+    <MudSelectItem T="TerraformStateType" Value="TerraformStateType.Kubernetes">Kubernetes</MudSelectItem>
+    <MudSelectItem T="TerraformStateType" Value="TerraformStateType.AzureRm">Azure</MudSelectItem>
+    <MudSelectItem T="TerraformStateType" Value="TerraformStateType.Gcs">Cloud Storage</MudSelectItem>
+</MudSelect>
+
+@switch (Draft.Type)
+{
+    case TerraformStateType.S3:
+        <S3StateFields Draft="@Draft" Reached="@Reached" />
+        break;
+
+    case TerraformStateType.Kubernetes:
+        <KubernetesStateFields Draft="@Draft" Reached="@Reached" />
+        break;
+
+    case TerraformStateType.AzureRm:
+        <AzureRmStateFields Draft="@Draft" Reached="@Reached" />
+        break;
+
+    case TerraformStateType.Gcs:
+        <GcsStateFields Draft="@Draft" Reached="@Reached" />
+        break;
+
+    default:
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            Lembos keeps it: every version kept, locked while a run holds it, and read only by the run it was handed to.
+        </MudText>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public TerraformStateDraft Draft { get; set; } = null!;
+
+    /// <summary>
+    /// What a reading found that the level's module reaches. The keys that a backend may use are offered from it.
+    /// </summary>
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+
+    [Parameter] public bool Error { get; set; }
+
+    [Parameter] public string? ErrorText { get; set; }
+}

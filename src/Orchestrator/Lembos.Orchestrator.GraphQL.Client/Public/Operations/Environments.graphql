@@ -1,0 +1,692 @@
+# The Delivery slice's first list page. An environment is where work is promoted into, and the two
+# facts that decide whether a row is the one you want are its stage — which is what governance matches on —
+# and its status. Which workloads may reach it is a placement question, asked of the rules rather than read
+# off the environment.
+query ListEnvironments(
+  $search: String
+  $status: String
+  $type: String
+  $stage: String
+  $skip: Int
+  $take: Int
+  # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
+  $ownerIds: [UUID!]
+) {
+  environments(
+    search: $search
+    status: $status
+    type: $type
+    stage: $stage
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      stage
+      status
+      description
+    }
+  }
+}
+
+# The detail page. An environment is a versioned declaration and a set of realisations, and the two answer
+# different questions: the version says what it is *meant* to be, the instances say how it actually stands.
+# Whether the environment is usable is read from the instances — a single verdict on the environment could
+# only say the whole thing is up or down, and neither is true of one whose German slot is failing.
+query GetEnvironment($id: UUID!) {
+  environment(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    type
+    stage
+    status
+    description
+    archiveReason
+    archivedAt
+    # Whether releases may enter it now — a freeze holds every release at its stops until lifted.
+    releasesFrozenAt
+    releaseFreezeReason
+    owner {
+      id
+      name
+    }
+    # What new realisations resolve from. Read off the flag the server sets rather than picked from the
+    # list: which version is in force is a domain decision, not "the newest published one".
+    effectiveVersion {
+      ...EnvironmentVersionDetail
+    }
+    # Every version, and every one of them in full.
+    #
+    # The declaration used to be selected only on the effective version, with the list carrying tags and
+    # statuses. That made the version rows unclickable — there was nothing behind them to render — and
+    # "what did this environment look like when that slot was realised" unanswerable from the Portal,
+    # which is the question a version history exists to answer.
+    versions {
+      ...EnvironmentVersionDetail
+      # When and by whom it was started and published, and which levels stand built from it: what its row says.
+      audit {
+        ...VersionAuditFields
+      }
+      builtIn {
+        foundation
+        slots
+      }
+      # Where each section of a draft stands — the server's reading, null on a version that is not a draft.
+      readiness {
+        ...ReadinessSectionFields
+      }
+    }
+    # What work here runs in: the registered targets the version in force names, then every target its
+    # blueprint — or a resource realised here — generated, with where each came from (ADR011).
+    executionTargets {
+      id
+      qualifiedName
+      type
+      status
+      ...ExecutionTargetConnectionFields
+      verificationStatus
+      ...TargetOriginFields
+    }
+    # Where each target the blueprint declares stands, per slot — and the fields no level produced where
+    # one was not made. What turns an absent cluster into a reason.
+    targetGenerations {
+      slotName
+      level
+      type
+      state
+      targetId
+      unresolved
+    }
+    # The landing zone every slot stands on, an instance of its own: it falls out of date and is deployed on its own level, so
+    # no slot's state says how it stands. Null until the environment is first realised.
+    foundation {
+      ...FoundationInstanceFields
+    }
+    # Why there is nothing to tear down, which disables the teardown rather than offering one the server refuses.
+    teardownRefusal
+    # How this environment actually stands, one entry per slot — in full, because the Slot tab renders
+    # one of these whole rather than as a row.
+    instances {
+      id
+      slotName
+      lifecycle
+      isOutOfDate
+      # Whether the realisation stands, and whether new work may land on it. Two facts rather than one: a live
+      # slot that is cordoned takes rollouts and no new placements.
+      isLive
+      # Live, and its slot level built at least once: what work lands on. Live alone turns true when the shared
+      # landing zone is observed, before any slot level exists.
+      isStanding
+      # The slot's state is kept on its instance, not on the version: cordoning or draining a slot builds nothing,
+      # so it publishes nothing. Null where the version in force no longer declares the slot.
+      slotState
+      isSchedulable
+      # The day a drain asked the slot to be empty by, why it was cordoned or drained, and when its state last
+      # changed — what the slot's panel says beside the state.
+      drainingUntil
+      stateReason
+      stateChangedAt
+      lastHealthyAt
+      observedAt
+      targetBoundAt
+      # What stands on the slot's own level now; null where nothing does, or where the slot has no level of its own and
+      # stands on the foundation.
+      deployment {
+        deployedAt
+      }
+      # The newest work at the slot — a build, a drain, a teardown — whatever it came to: what the slot's header says it
+      # was last doing, opening that work's details.
+      latestGroupExecution {
+        ...GroupExecutionSummaryFields
+      }
+      observed {
+        health
+      }
+      owner {
+        id
+        name
+      }
+      # Every target the slot was bound to, each under the key a module asks for it by. A key bound once keeps its
+      # target, so this is where work runs, as against where the version says a new slot would.
+      targets {
+        ...EnvironmentTargetFields
+      }
+      # What the substrate run actually produced, as against the version's declared half. A reader
+      # comparing the two is why both are on the page.
+      realizationOutputs {
+        name
+        json
+        # Terraform's own answer, carried through. Without it a kubeconfig and a cluster name arrive
+        # indistinguishable and both get rendered in full.
+        sensitive
+      }
+      audit {
+        concurrencyToken
+        createdAt
+        lastModifiedAt
+        createdBy {
+          ...ActorFields
+        }
+        lastModifiedBy {
+          ...ActorFields
+        }
+      }
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# Everything a version declares, which is what both the card and the history render.
+#
+# One fragment rather than the selection written twice: the effective version and the one a reader picked
+# out of the history are the same shape, and two copies of it drift until the two views disagree about
+# what a version says.
+fragment EnvironmentVersionDetail on EnvironmentVersion {
+  id
+  versionTag
+  status
+  description
+  isEffective
+  contentHash
+  blueprintVersionId
+  # The targets its runs reach, home first, each under the key a module asks for it by (ADR011).
+  targets {
+    ...EnvironmentTargetFields
+  }
+  # What each slot's runs reach, with what the slot names in place of the version's — worked out by the API.
+  slotTargets {
+    slotName
+    targets {
+      ...EnvironmentTargetFields
+    }
+  }
+  requiredCapabilities
+  allowsCrossTargetSlots
+  # Everything a version says about one slot, not the two fields a table happened to have columns for.
+  #
+  # The Portal renders a version's account of a slot beside what is standing in it, and a reader
+  # comparing the two is owed all of the declaration: a per-slot target is how a cross-target
+  # arrangement is expressed at all, and the substrate blueprint and its values are what a slot's
+  # own build is made from. Selected here rather than left out because no screen asked for them yet —
+  # which is how "this slot runs somewhere else" became a fact the platform held and never showed.
+  slots {
+    name
+    # The slots a release reaches before this one. Whether new work may land in a slot is not here: it is kept on
+    # the slot's instance.
+    dependsOn
+    dimensions {
+      key
+      value
+    }
+    outputOverrides {
+      name
+      json
+      sensitive
+    }
+    # What this slot names in place of the version's targets, or beside them. Only meaningful on a version that
+    # permits cross-target slots, which is why the two are read together.
+    targets {
+      ...SlotTargetFields
+    }
+    # What the version supplies to that substrate blueprint. Same shape as every other parameter value
+    # in the model — a literal, a reference, a template or a derivation — because a slot's substrate
+    # takes parameters the same way anything else does.
+    inputValues {
+      ...InputValueFields
+    }
+  }
+  # The authored half of environment.outputs.* — what a blueprint wires into. The produced half arrives
+  # on the instance, from the substrate run.
+  declaredOutputs {
+    name
+    json
+    sensitive
+  }
+  # What the version supplies to its blueprint's foundation; each slot's values above are for the
+  # slot level.
+  inputValues {
+    ...InputValueFields
+  }
+}
+
+# A target an environment names, under its key. The target itself rather than its id: the environment's own list is the
+# version in force's, so a first draft, or one naming another target, would find nothing there.
+fragment EnvironmentTargetFields on EnvironmentTarget {
+  key
+  type
+  provider
+  alias
+  region
+  targetId
+  target {
+    id
+    qualifiedName
+  }
+}
+
+# A target a slot names in place of its version's, or beside them. Its key is its target's provider and its alias.
+fragment SlotTargetFields on TargetEntry {
+  targetId
+  alias
+  region
+  target {
+    id
+    qualifiedName
+    type
+    provider
+  }
+}
+
+# One supplied value and how it is said. A fragment so the version's values and each slot's share one type, and the tab
+# describes both with one method.
+fragment InputValueFields on InputValue {
+  name
+  expression {
+    ...ValueExpressionFields
+  }
+}
+
+# How the foundation stands, as its own card before the slots. A fragment so the card is written against it rather than
+# against this page's operation.
+fragment FoundationInstanceFields on FoundationInstance {
+  id
+  lifecycle
+  isOutOfDate
+  observedAt
+  observed {
+    health
+  }
+  # What stands now; null where nothing does. The version it came from is read off the page's versions by id.
+  deployment {
+    deployedAt
+    environmentVersionId
+  }
+}
+
+# ── The version lifecycle ──
+#
+# Draft → Published → Deprecated → Withdrawn, the same machine every versioned building block shares. The
+# two transitions here are the ones a person performs on a version that already stands; drafting and
+# publishing live with the builder that writes them.
+#
+# No reactivate, and none is missing: the schema has no contract to bring a withdrawn environment version
+# back, unlike a blueprint's. A version taken out of service is superseded rather than restored.
+
+# Discouraged, not broken: still resolvable for anything already pinned to it.
+mutation DeprecateEnvironmentVersion($input: DeprecateEnvironmentVersionInput!) {
+  deprecateEnvironmentVersion(input: $input) {
+    id
+  }
+}
+
+# Out of service entirely. Anything still resolving through it is a finding rather than a working
+# configuration, which is why this one asks for a reason.
+mutation WithdrawEnvironmentVersion($input: WithdrawEnvironmentVersionInput!) {
+  withdrawEnvironmentVersion(input: $input) {
+    id
+  }
+}
+
+# ── Slot state ──
+#
+# Cordoning and uncordoning each change the state of one slot's instance. Neither publishes a version or starts a
+# release, so an incident is not held up by a draft or a build. Each returns the slot's instance; the page re-reads the
+# environment after, as it does after every act on a slot.
+
+mutation CordonSlot($input: CordonSlotInput!) {
+  cordonSlot(input: $input) {
+    id
+  }
+}
+
+mutation UncordonSlot($input: UncordonSlotInput!) {
+  uncordonSlot(input: $input) {
+    id
+  }
+}
+
+# A drain is a workflow (ADR012): it waits for the slot to empty and then tears the slot down, unless it keeps the
+# slot. Sent again while a drain waits, it only moves the deadline and answers the same workflow. The page opens the
+# workflow it answers.
+mutation DrainSlot($input: DrainSlotInput!) {
+  drainSlot(input: $input) {
+    id
+  }
+}
+
+# What emptying a slot takes: each occupant and what moving it off needs, and the release graph nodes that
+# stop being reachable. Asked of any slot, so the cost can be read before draining.
+query GetSlotDrainPlan($environmentId: UUID!, $slotName: String!) {
+  slotDrainPlan(environmentId: $environmentId, slotName: $slotName) {
+    environmentId
+    environmentName
+    slotName
+    slotState
+    # The drain's deadline and whether it has passed with something still here — the server's reading, since
+    # "overdue" is a claim about the occupants as much as the date. Past it nothing is removed.
+    deadline
+    isOverdue
+    isEmpty
+    isBlocked
+    # The slot's realisation, and the drain that holds it, where one does.
+    environmentInstanceId
+    drainWorkflowId
+    occupants {
+      workloadInstanceId
+      subjectType
+      subjectId
+      subjectName
+      lifecycle
+      action
+      blocked
+      detail
+      instanceSpecId
+      specOwnerId
+      ownerId
+      # Whether the reader may tear this one down from here — what the command would accept.
+      canTearDown
+    }
+    releaseNodes {
+      instanceSpecId
+      subjectId
+      versionId
+      versionTag
+      nodeKey
+      becomesUnreachable
+    }
+  }
+}
+
+# ── What runs here ──
+#
+# Every component and resource placed in this environment, slot by slot — the Workloads tab. Paged and
+# filtered on the server, because a production environment can carry hundreds of these and the filters a
+# reader reaches for (one slot, only what drifted, only what is unhealthy) are the ones the store can answer.
+query GetEnvironmentWorkloads(
+  $environmentId: UUID!
+  $slotName: String
+  $type: String
+  $lifecycle: String
+  $health: String
+  $driftedOnly: Boolean
+  $skip: Int
+  $take: Int
+) {
+  workloadInstances(
+    environmentId: $environmentId
+    slotName: $slotName
+    type: $type
+    lifecycle: $lifecycle
+    health: $health
+    driftedOnly: $driftedOnly
+    skip: $skip
+    take: $take
+  ) {
+    totalCount
+    items {
+      id
+      type
+      subjectType
+      subjectId
+      slotName
+      lifecycle
+      hasDrifted
+      isOutOfDate
+      awaitingFirstObservation
+      observedAt
+      observed {
+        health
+      }
+      desired {
+        artifact {
+          tag
+          digest
+        }
+      }
+      ...ComponentInstanceSubjectFields
+      ...ResourceInstanceSubjectFields
+    }
+  }
+}
+
+# ── The environment itself ──
+#
+# Name, description, owner and whether it is in use. Archiving refuses new versions and new builds and leaves
+# every standing slot alone — tearing a slot down is its own act, one slot at a time.
+
+mutation RenameEnvironment($input: RenameEnvironmentInput!) {
+  renameEnvironment(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateEnvironmentDescription($input: UpdateEnvironmentDescriptionInput!) {
+  updateEnvironmentDescription(input: $input) {
+    id
+    description
+  }
+}
+
+mutation ChangeEnvironmentOwner($input: ChangeEnvironmentOwnerInput!) {
+  changeEnvironmentOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveEnvironment($input: ArchiveEnvironmentInput!) {
+  archiveEnvironment(input: $input) {
+    id
+    status
+    archiveReason
+  }
+}
+
+mutation RestoreEnvironment($input: RestoreEnvironmentInput!) {
+  restoreEnvironment(input: $input) {
+    id
+    status
+  }
+}
+
+# ── Tearing a slot down ──
+#
+# A slot is torn down by a drain that does not keep it (DrainSlot above): it waits for what stands there to leave, then
+# destroys the slot level. The foundation stays; only an environment's teardown takes it.
+
+# Brings a torn-down slot back, built from the version in force. Starts the same realisation a publish does.
+mutation RecreateEnvironmentInstance($input: RecreateEnvironmentInstanceInput!) {
+  recreateEnvironmentInstance(input: $input) {
+    id
+    lifecycle
+  }
+}
+
+# Declaring an environment: a name, a stage, a type and an owner. Nothing is built — what it runs on and what
+# it is made of is its first version, authored in the builder straight after.
+mutation CreateEnvironment($input: CreateEnvironmentInput!) {
+  createEnvironment(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+# Tears the whole environment down — the one teardown that takes the landing zone. A teardown workflow drains every
+# slot, waits for what stands in each to leave, tears each slot level down, and then the foundation they share. The
+# page opens the workflow it answers.
+mutation TearDownEnvironment($input: TearDownEnvironmentInput!) {
+  tearDownEnvironment(input: $input) {
+    id
+  }
+}
+
+# What every level of a version comes to — the foundation, then each slot — its inputs and outputs
+# materialised as a run would resolve them. One query for all of them: the readiness band and the Inputs & outputs
+# tab both want every level.
+query GetEnvironmentVersionResolution($environmentId: UUID!, $versionId: UUID!) {
+  environmentVersionResolution(environmentId: $environmentId, versionId: $versionId) {
+    foundation {
+      ...EnvironmentLevelValues
+    }
+    slots {
+      ...EnvironmentLevelValues
+    }
+  }
+}
+
+fragment EnvironmentLevelValues on EnvironmentVersionValues {
+  level
+  slotName
+  inputsJson
+  unresolved
+  outputs {
+    name
+    json
+    sensitive
+    # A foundation output this slot publishes its own value for, as the server decided.
+    overridesFoundation
+  }
+}
+
+# The Inputs & outputs tab in one document: the contract of the blueprint version the environment is built from,
+# and what every level of the version in force comes to.
+query GetEnvironmentValues($blueprintVersionId: UUID!, $environmentId: UUID!, $versionId: UUID!) {
+  blueprintByVersion(versionId: $blueprintVersionId) {
+    id
+    versions {
+      ...BlueprintVersionContract
+    }
+  }
+  environmentVersionResolution(environmentId: $environmentId, versionId: $versionId) {
+    foundation {
+      ...EnvironmentLevelValues
+    }
+    slots {
+      ...EnvironmentLevelValues
+    }
+  }
+}
+
+# ── A draft, section by section (ADR017) ──
+#
+# Started on a target, from another version or empty; then each card's sheet saves its own section.
+
+mutation StartEnvironmentDraft($input: StartEnvironmentDraftInput!) {
+  startEnvironmentDraft(input: $input)
+}
+
+mutation RenameEnvironmentDraft($input: RenameEnvironmentDraftInput!) {
+  renameEnvironmentDraft(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftNotes($input: SetEnvironmentDraftNotesInput!) {
+  setEnvironmentDraftNotes(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftBlueprintVersion($input: SetEnvironmentDraftBlueprintVersionInput!) {
+  setEnvironmentDraftBlueprintVersion(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftHosting($input: SetEnvironmentDraftHostingInput!) {
+  setEnvironmentDraftHosting(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftTarget($input: SetEnvironmentDraftTargetInput!) {
+  setEnvironmentDraftTarget(input: $input) {
+    id
+  }
+}
+
+mutation RemoveEnvironmentDraftTarget($input: RemoveEnvironmentDraftTargetInput!) {
+  removeEnvironmentDraftTarget(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftSlot($input: SetEnvironmentDraftSlotInput!) {
+  setEnvironmentDraftSlot(input: $input) {
+    id
+  }
+}
+
+mutation RemoveEnvironmentDraftSlot($input: RemoveEnvironmentDraftSlotInput!) {
+  removeEnvironmentDraftSlot(input: $input) {
+    id
+  }
+}
+
+mutation SetEnvironmentDraftOutput($input: SetEnvironmentDraftOutputInput!) {
+  setEnvironmentDraftOutput(input: $input) {
+    id
+  }
+}
+
+mutation RemoveEnvironmentDraftOutput($input: RemoveEnvironmentDraftOutputInput!) {
+  removeEnvironmentDraftOutput(input: $input) {
+    id
+  }
+}
+
+# The order a release reaches the slots in: what every slot depends on, at once.
+mutation SetEnvironmentDraftSlotOrder($input: SetEnvironmentDraftSlotOrderInput!) {
+  setEnvironmentDraftSlotOrder(input: $input) {
+    id
+  }
+}
+
+# One input whole — itself and every part of it — as an input's own sheet saves it.
+mutation SetEnvironmentDraftInput($input: SetEnvironmentDraftInputInput!) {
+  setEnvironmentDraftInput(input: $input) {
+    id
+  }
+}
+
+# Holding every release at this environment's stops, and letting them in again.
+mutation FreezeEnvironmentReleases($input: FreezeEnvironmentReleasesInput!) {
+  freezeEnvironmentReleases(input: $input) {
+    id
+    releasesFrozenAt
+  }
+}
+
+mutation UnfreezeEnvironmentReleases($input: UnfreezeEnvironmentReleasesInput!) {
+  unfreezeEnvironmentReleases(input: $input) {
+    id
+    releasesFrozenAt
+  }
+}
+
+# The newest build of an environment, for its band: a published version's provision, or a slot's Recreate.
+query GetLastBuild($environmentId: UUID!) {
+  activity(subjectId: $environmentId, types: ["Provision"], take: 1) {
+    items {
+      id
+      status
+      createdAt
+    }
+  }
+}

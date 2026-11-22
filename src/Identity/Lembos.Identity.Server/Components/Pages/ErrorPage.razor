@@ -1,0 +1,16 @@
+﻿@page "/error"
+@using System.Diagnostics
+@layout MainLayout
+
+<PageTitle>Error</PageTitle>
+
+<Error RequestId="@RequestId" />
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

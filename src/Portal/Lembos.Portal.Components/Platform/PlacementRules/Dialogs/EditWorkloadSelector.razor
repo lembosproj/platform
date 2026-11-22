@@ -1,0 +1,32 @@
+@inject IOrchestratorClient Orchestrator
+
+@* Which workloads the rule matches, replaced whole. Clearing every field makes it match every workload. *@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Workloads updated." OnSubmit="@Submit"
+                  Description="Changing what a rule matches changes what may be placed next. It cannot move anything already running.">
+    <ChildContent Context="errors">
+        <WorkloadSelectorFields Model="@Model" Changed="@StateHasChanged" />
+
+        @if ((errors.First(GeneralField) ?? errors.First(SelectorField)) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+        }
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string SelectorField = "WorkloadSelector";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public WorkloadSelectorModel Model { get; set; } = null!;
+
+    private async Task<MutationOutcome> Submit() =>
+        MutationOutcome.From(await Orchestrator.UpdatePlacementRuleWorkloadSelector.ExecuteAsync(
+            new UpdatePlacementRuleWorkloadSelectorInput
+            {
+                Id = Id,
+                WorkloadSelector = Model.IsEmpty ? null : Model.ToInput()
+            }));
+}

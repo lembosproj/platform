@@ -1,0 +1,25 @@
+/* The slash sits between the two boxes at the baseline of their text, not their containers — the helper
+   text below makes the boxes taller than the inputs, so centring on the row would float it. */
+.qualified-name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: .5rem;
+    align-items: start;
+}
+
+.qualified-name-separator {
+    padding-top: 1.5rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* Stacked on a narrow screen, where two side-by-side inputs leave neither readable. The slash is dropped
+   rather than left dangling between rows: the labels already say which part is which. */
+@media (max-width: 599.98px) {
+    .qualified-name {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .qualified-name-separator {
+        display: none;
+    }
+}

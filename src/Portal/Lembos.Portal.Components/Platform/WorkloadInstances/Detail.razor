@@ -1,0 +1,817 @@
+@page "/platform/instances/{Id:guid}"
+@attribute [Authorize]
+@inherits EntityDetailPageBase<IGetWorkloadInstance_WorkloadInstance>
+@using System.Text.Json.Nodes
+@using Lembos.Portal.Components.Platform.Artifacts
+@using Lembos.Portal.Components.Platform.Environments
+
+@*
+    One building block, in one slot, in one environment: what it should be running against what it is.
+
+    Read-only. Changing desired state is a deployment, not an edit, and it belongs on that slice.
+
+    The comparison is the page. Showing only the verdict — "drifted" — says two things disagree without saying which,
+    which is exactly the question somebody opens this page with. The Overview compares the versions; the inputs and
+    what stands are each a diff, in a tab of their own. Health is shown beside them and is deliberately *not* drift.
+*@
+
+<PageTitle>@(EntityName ?? "Instance") · Lembos</PageTitle>
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+              IsEmpty="@NotFound"
+              EmptyTitle="No such instance"
+              EmptyIcon="@LembosIcons.Ui.SearchOff"
+              EmptyDescription="It may have been terminated, or the link may be stale.">
+    <EmptyActions>
+        <MudButton Href="@Type.Href" Variant="Variant.Text" Color="Color.Primary">
+            Back to instances
+        </MudButton>
+    </EmptyActions>
+    <ChildContent>
+        @if (Entity is { } instance)
+        {
+            <PageHeader Title="@Title(instance)"
+                        Icon="@Type.Icon" IconColor="@Type.Color">
+                <Actions>
+                    <StatusChip Value="@instance.Lifecycle" Outlined="true" />
+                    <EntityActionMenu Items="@ActionsFor(instance)" />
+                </Actions>
+            </PageHeader>
+
+            @*
+                The verdict, on the band above the tabs like every other detail page's figures: three outcomes
+                rather than two, because "nothing has reported" is not convergence and must not be shown as it.
+                The sentence explaining it opens the comparison it summarises.
+            *@
+            <StatusBand>
+                <StatFigure Label="Drift" Value="@DriftFigure(instance)"
+                            Hint="Whether what stands was changed outside Lembos, as the latest drift check found it."
+                            Href="@TabHref(TabKeys.WhatStands)"
+                            Tone="@(Drifted(instance) ? Color.Warning : Color.Default)" />
+                <StatFigure Label="Applied" Value="@(OutOfDate(instance) ? "out of date" : "up to date")"
+                            Hint="Whether what runs is the versions and the values it is asked to run with. A deploy would change one that is out of date."
+                            Tone="@(OutOfDate(instance) ? Color.Info : Color.Default)" />
+                <StatFigure Label="Health" Value="@HealthFigure(instance)"
+                            Hint="What the execution plane last said about it. Not part of drift." />
+                <StatFigure Label="Last observed"
+                            Value="@(instance.ObservedAt is { } observed ? RelativeTime.Ago(observed) : "never")"
+                            Hint="When anything last reported on this instance." />
+                <StatFigure Label="Desired set"
+                            Value="@(instance.DesiredSetAt is { } set ? RelativeTime.Ago(set) : "never")"
+                            Hint="When the platform last changed what this instance should be running." />
+            </StatusBand>
+
+            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
+                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
+                     TabHeaderClass="mud-theme-transparent">
+                <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <MudGrid>
+                        @* The verdict first, on its own: drifted is a warning, never an error (ADR017). Inset as the
+                           sections under it are, since a tab's grid has no gutter of its own. *@
+                        @if (Drifted(instance))
+                        {
+                            <MudItem xs="12">
+                                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mx-4 mt-4">
+                                    Drifted. What stands was changed outside Lembos.
+                                    <MudLink Href="@TabHref(TabKeys.WhatStands)" Typo="Typo.body2" Class="ml-1">See what stands.</MudLink>
+                                </MudAlert>
+                            </MudItem>
+                        }
+
+                        @* Out of date is not drift: what stands is what Lembos applied, and a deploy would change it — a
+                           release under way or one that did not finish, or values that moved on (ADR005). Said apart, and
+                           as information. *@
+                        @if (OutOfDate(instance))
+                        {
+                            <MudItem xs="12">
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mx-4 mt-4">
+                                    Out of date. @OutOfDateLine(instance)
+                                    @if (instance.Drift is { InputsDiffer: true })
+                                    {
+                                        <MudLink Href="@TabHref(TabKeys.Inputs)" Typo="Typo.body2" Class="ml-1">See the inputs.</MudLink>
+                                    }
+                                </MudAlert>
+                            </MudItem>
+                        }
+                        else if (instance.AwaitingFirstObservation)
+                        {
+                            <MudItem xs="12">
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mx-4 mt-4">
+                                    Nothing has reported on this instance yet, so there is nothing to compare against. This is
+                                    not the same as having no drift.
+                                </MudAlert>
+                            </MudItem>
+                        }
+                        else if (!IsLive(instance))
+                        {
+                            @* Drift is computed only for Live instances, so "no drift" on a Pending one is an artefact
+                               of the gate rather than a statement about the world. Saying so is the honest version. *@
+                            <MudItem xs="12">
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mx-4 mt-4">
+                                    Drift is only computed for live instances. This one is
+                                    @StatusPresentation.Label(instance.Lifecycle).ToLowerInvariant(), so the versions below
+                                    are context rather than a verdict.
+                                </MudAlert>
+                            </MudItem>
+                        }
+
+                        @*
+                            Where it is and whose it is, as places to go — the subject, its destination, the
+                            slot, the owner — then how it has been reporting, in one grid: the relations are the
+                            facts a reader follows, and as text they would have to be retyped into a search.
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
+                                <RelatedStrip>
+                                    <RelatedLink Label="@instance.SubjectType" Type="@SubjectType(instance)"
+                                                 Id="@instance.SubjectId" Name="@SubjectName(instance)" />
+                                    <RelatedLink Label="Environment" Type="@EntityTypes.Environments"
+                                                 Id="@instance.Environment?.Id" Name="@instance.Environment?.QualifiedName"
+                                                 Detail="@(instance.Environment is { } stage ? EnvironmentStages.Label(stage.Stage) : null)"
+                                                 EmptyText="Not one you have access to" />
+                                    <RelatedLink Label="Slot" Type="@EntityTypes.EnvironmentInstances" Name="@instance.SlotName"
+                                                 Href="@(instance.Environment is { } environment
+                                                           ? EnvironmentLinks.Slot(environment.Id, instance.SlotName)
+                                                           : null)" />
+                                    <RelatedLink Label="Owner" Type="@EntityTypes.Groups"
+                                                 Id="@instance.Owner?.Id" Name="@instance.Owner?.Name" />
+                                </RelatedStrip>
+
+                                <PropertyList Tiles="true">
+                                    <Property Name="Lifecycle">
+                                        <StatusChip Value="@instance.Lifecycle" />
+                                    </Property>
+                                    <Property Name="Health">
+                                        <StatusChip Value="@instance.Observed?.Health" />
+                                    </Property>
+                                    <Property Name="Reported by"
+                                              Value="@instance.Observed?.ReportedBy" HideWhenEmpty="true" />
+                                    <Property Name="Last observed">
+                                        <Timestamp Value="@instance.ObservedAt" />
+                                    </Property>
+                                    <Property Name="Last healthy">
+                                        @*
+                                            Kept apart from "last observed" on purpose. An instance observed a minute
+                                            ago and last healthy three days ago is a different story from one nobody
+                                            has looked at in three days, and a single timestamp tells neither.
+                                        *@
+                                        <Timestamp Value="@instance.LastHealthyAt" />
+                                    </Property>
+                                    <Property Name="Desired set">
+                                        <Timestamp Value="@instance.DesiredSetAt" />
+                                    </Property>
+                                    @if (instance.LatestGroupExecution is { } work)
+                                    {
+                                        @* The newest work here, whatever it came to, opened where it is acted on. *@
+                                        <Property Name="Last work">
+                                            <MudLink Href="@LatestGroupExecutionHref(work)">@StatusPresentation.Label(work.Status)</MudLink>
+                                            @if ((work.EndedAt ?? work.ReachedAt) is { } at)
+                                            {
+                                                <MudSpacer/><Timestamp Value="@at" />
+                                            }
+                                        </Property>
+                                    }
+                                    <AuditProperties CreatedAt="@instance.Audit?.CreatedAt"
+                                                     CreatedBy="@instance.Audit?.CreatedBy"
+                                                     ModifiedAt="@instance.Audit?.LastModifiedAt"
+                                                     ModifiedBy="@instance.Audit?.LastModifiedBy" />
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+
+                        @*
+                            The comparison this page exists for, on its Overview: the versions desired against observed,
+                            a tile each — each the server's. The inputs and what stands are each a diff, so each has a tab
+                            of its own.
+                        *@
+                        <MudItem xs="12">
+                            <DetailCard Title="Desired against observed" Icon="@LembosIcons.DesiredState"
+                                        IconColor="@(instance.IsOutOfDate || instance.AwaitingFirstObservation ? Color.Info : Color.Success)">
+                                <PropertyList Tiles="true">
+                                    @foreach (var row in Comparison(instance))
+                                    {
+                                        <Property Name="@row.Field">
+                                            <MudText Typo="Typo.body2">@row.Desired</MudText>
+                                            <MudText Typo="Typo.caption" Class="@(row.Differs ? "mud-info-text" : "mud-text-secondary")">
+                                                observed @row.Observed
+                                            </MudText>
+                                        </Property>
+                                    }
+                                </PropertyList>
+
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary pt-2">
+                                    Out of date is the versions or the inputs not being what it is asked to run with: what stands
+                                    is what Lembos applied, and a deploy would change it. Drift is what stands changed outside
+                                    Lembos, as a drift check finds it. Health is part of neither: an instance running exactly
+                                    what was asked for and failing is an application problem, and treating it as drift would
+                                    send a reconciler to redeploy correct code.
+                                </MudText>
+                            </DetailCard>
+                        </MudItem>
+
+                        <MudItem xs="12">
+                            <DetailCard Title="What produced this intent" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
+                                @*
+                                    Desired-only pins, with no observed counterpart — which is why they are here
+                                    rather than as rows that would render an empty right-hand column and read as
+                                    things that failed to report. Each opens the version it names.
+                                *@
+                                <PropertyList Tiles="true">
+                                    <Property Name="Spec version">
+                                        @if (instance.Desired?.SpecVersionTag is { } specTag)
+                                        {
+                                            <MudLink Href="@VersionHref(SubjectType(instance).HrefFor(instance.SubjectId), specTag)"
+                                                     Typo="Typo.body2">spec @specTag</MudLink>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @(instance.Desired?.InstanceSpecVersionId is null ? "placed by hand" : "not one you can read")
+                                            </MudText>
+                                        }
+                                    </Property>
+                                    <Property Name="Environment version">
+                                        @if (instance.Desired?.EnvironmentVersionTag is { } environmentTag && instance.Environment is { } placedIn)
+                                        {
+                                            <MudLink Href="@VersionHref(EntityTypes.Environments.HrefFor(placedIn.Id), environmentTag)"
+                                                     Typo="Typo.body2">@environmentTag</MudLink>
+                                        }
+                                        else
+                                        {
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                                @(instance.Desired?.EnvironmentVersionId is null ? "not recorded" : "not one you can read")
+                                            </MudText>
+                                        }
+                                    </Property>
+                                </PropertyList>
+                            </DetailCard>
+                        </MudItem>
+                    </MudGrid>
+                </MudTabPanel>
+
+                @*
+                    Each input its version declares, with its type and the value it was applied with, read as a spec's
+                    version reads its own: an object by its members, a list by its items. A dependency's outputs or an
+                    environment's values change without a new version of this one, so where any input would be applied
+                    with another value now, a Now column says what, for those inputs only, and marks their rows. A secret
+                    is its reference, never its value.
+                *@
+                <MudTabPanel Text="Inputs" Icon="@LembosIcons.Ui.Inputs"
+                             IconColor="@(instance.Drift is { IsOutOfDate: true } ? Color.Info : Color.Default)">
+                    <ListPanel Title="Inputs">
+                        @if (instance.Drift is not { } drift)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">Not one you can read.</MudText>
+                        }
+                        else if (!drift.InputsKnown)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">@drift.InputsUnknownBecause</MudText>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Class="px-4 py-2">@InputsLine(drift.Inputs)</MudText>
+
+                            @if (drift.Inputs.Count > 0)
+                            {
+                                var applied = AppliedJson(drift.Inputs);
+
+                                <div class="px-4 pb-2">
+                                    <InputsTable Inputs="@Declared(drift.Inputs)" Supplied="@applied" Resolved="@applied"
+                                                 ResolvedInValue="true" Sources="@AppliedSources(drift.Inputs)"
+                                                 ValueLabel="Applied with" NotGiven="not given"
+                                                 Compared="@(drift.InputsDiffer ? NowJson(drift.Inputs) : null)"
+                                                 Changes="@Changes(drift.Inputs)"
+                                                 Empty="Its version declares none of the values it was applied with." />
+                                </div>
+
+                                @if (Undeclared(drift.Inputs) is { Count: > 0 } undeclared)
+                                {
+                                    @* A value with no input to read it as has no type to draw it by, so it is named rather
+                                       than left out unsaid. *@
+                                    <MudText Typo="Typo.caption" Class="d-block mud-text-secondary px-4">
+                                        @(undeclared.Count == 1 ? "Not an input of its version" : "Not inputs of its version"), so not in the table:
+                                        @string.Join(", ", undeclared).
+                                    </MudText>
+                                }
+                            }
+
+                            @if (drift.Unresolved.Count > 0)
+                            {
+                                <MudText Typo="Typo.caption" Class="d-block mud-warning-text px-4">
+                                    Not worked out now, so left out of what it would be applied with: @string.Join(", ", drift.Unresolved).
+                                </MudText>
+                            }
+                        }
+                    </ListPanel>
+                </MudTabPanel>
+
+                @*
+                    What the deployment that stands published, as its run recorded it (ADR005): each output its version
+                    declares, where it is read from and its value — a sensitive one's never sent here. Only a run records a
+                    value, so what a consumer reads is what stands. A module's output declares no type, so where its version
+                    says none the type is the one Terraform reported with the value.
+                *@
+                <MudTabPanel Text="Outputs" Icon="@LembosIcons.Ui.Outputs" IconColor="Color.Default">
+                    <ListPanel Title="Outputs">
+                        @if (instance.Drift?.Outputs is not { } published)
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">Not one you can read.</MudText>
+                        }
+                        else
+                        {
+                            @if (published.NoneBecause is { } none)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">@none</MudText>
+                            }
+                            else if (instance.Drift.Deployed is { } recorder)
+                            {
+                                <MudText Typo="Typo.body2" Class="px-4 py-2">
+                                    <span class="mud-text-secondary">Recorded by the run that deployed it,</span>
+                                    <MudLink Href="@WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), recorder.WorkflowId)"
+                                             Typo="Typo.body2">@RelativeTime.Ago(recorder.DeployedAt)</MudLink>.
+                                </MudText>
+                            }
+
+                            @if (published.Outputs.Count > 0)
+                            {
+                                var outputs = published.Outputs.Cast<IInstanceOutputFields>().ToList();
+
+                                <div class="px-4 pb-2">
+                                    <OutputsTable Outputs="@([.. outputs.Select(output => (IOutputDefinitionFields)output.Definition)])"
+                                                  Values="@OutputValues(outputs)" Sensitive="@SensitiveOutputs(outputs)"
+                                                  ReportedTypes="@ReportedTypes(outputs)" Remarks="@ReportedTypeRemarks(outputs)"
+                                                  ValuesAbsent="not recorded" />
+                                </div>
+                            }
+                        }
+                    </ListPanel>
+                </MudTabPanel>
+
+                @*
+                    What stands, as the latest drift check found it: what was changed outside Lembos since its tool last
+                    applied, as Terraform shows it. Versions and inputs are compared whenever the page is read; what stands
+                    is only known by asking the tool, so it is as old as the check.
+                *@
+                <MudTabPanel Text="What stands" Icon="@LembosIcons.Work.DriftCheck"
+                             IconColor="@(instance.Drift?.LatestCheck is { FoundDrift: true } ? Color.Warning : Color.Default)">
+                    <ListPanel Title="What stands">
+                        <Toolbar>
+                            @* The state Lembos keeps of what stands, where it keeps any: a chart keeps none, and nor does a
+                               level that keeps its state in its target. *@
+                            @if (instance.KeptState is { } kept)
+                            {
+                                <div class="d-flex align-center flex-wrap" style="gap:.5rem">
+                                    <MudText Typo="Typo.body2">State</MudText>
+                                    <KeptState File="@kept" Unlocked="@Load" />
+                                </div>
+                            }
+                        </Toolbar>
+                        <Actions>
+                            @if (instance.Drift is { CanBeChecked: true })
+                            {
+                                <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                                    <ListHeadButton Label="Check for drift" Icon="@LembosIcons.Work.DriftCheck"
+                                                    Disabled="@_requestingCheck" OnClick="@CheckForDrift" />
+                                </PermissionView>
+                            }
+                        </Actions>
+                        <ChildContent>
+                            @if (instance.Drift is not { } standing)
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">Not one you can read.</MudText>
+                            }
+                            else if (standing.LatestCheck is { } check)
+                            {
+                                @* When, and the check itself; what it found is the report's to say, once. *@
+                                <MudText Typo="Typo.body2" Class="px-4 pt-2">
+                                    <span class="mud-text-secondary">Checked</span>
+                                    <MudLink Href="@WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), check.WorkflowId)"
+                                             Typo="Typo.body2">@RelativeTime.Ago(check.CheckedAt)</MudLink>.
+                                    @if (check.Report is null)
+                                    {
+                                        @(check.FoundDrift ? DriftFound(check.Count) : "Nothing was changed outside Lembos.")
+                                    }
+                                </MudText>
+                                @if (check.Report is { } report)
+                                {
+                                    <div class="px-4 pb-4">
+                                        <DriftReport Report="@report" />
+                                    </div>
+                                }
+                            }
+                            else if (standing.Deployed is { } deployed)
+                            {
+                                @* Before any check, what stands is what its deployment left: said with its work, so the reader
+                                   sees what Lembos last left there before asking the tool what changed since. A deployment
+                                   made before what stands was kept says only what the latest one to change anything set. *@
+                                <MudText Typo="Typo.body2" Class="px-4 pt-2">
+                                    <span class="mud-text-secondary">Deployed</span>
+                                    <MudLink Href="@WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), deployed.WorkflowId)"
+                                             Typo="Typo.body2">@RelativeTime.Ago(deployed.DeployedAt)</MudLink>.
+                                    <span class="mud-text-secondary">
+                                        @(standing.CannotBeCheckedBecause ?? "Not checked for drift since: a drift check asks its tool what was changed outside Lembos, and changes nothing.")
+                                    </span>
+                                </MudText>
+                                <div class="px-4 pb-4 pt-2">
+                                    @if (deployed.Standing is { } held)
+                                    {
+                                        @* What its work recorded standing, each a panel as a drift check draws it, what the
+                                           deployment changed first. *@
+                                        <StandingReport Resources="@held" Omitted="@deployed.StandingOmitted"
+                                                        Chart="@(instance.Deployment?.ToolType == BlueprintToolType.Helm)" />
+                                    }
+                                    else if (deployed.LastChanged is not { } changed)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                            None of its kept deployments says what it changed. Its log does.
+                                        </MudText>
+                                    }
+                                    else if (changed.WorkflowId == deployed.WorkflowId)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mud-text-secondary pb-1">What it set:</MudText>
+                                        <ChangesTable Rows="@DeployedRows(changed)" Omitted="@changed.Omitted" Frame="wf-changes-whole" />
+                                    }
+                                    else
+                                    {
+                                        @* The deployment that stands found what stood already as asked, so what stands is what an
+                                           earlier one set: that one is shown, said as such. *@
+                                        <MudText Typo="Typo.body2" Class="pb-1">
+                                            <span class="mud-text-secondary">It changed nothing. What the deployment</span>
+                                            <MudLink Href="@WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), changed.WorkflowId)"
+                                                     Typo="Typo.body2">@RelativeTime.Ago(changed.DeployedAt)</MudLink>
+                                            <span class="mud-text-secondary">set:</span>
+                                        </MudText>
+                                        <ChangesTable Rows="@DeployedRows(changed)" Omitted="@changed.Omitted" Frame="wf-changes-whole" />
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary px-4 py-2">
+                                    @(standing.CannotBeCheckedBecause ?? "Nothing stands here yet.")
+                                </MudText>
+                            }
+                        </ChildContent>
+                    </ListPanel>
+                </MudTabPanel>
+
+                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                    <AuditTrail EntityId="@instance.Id" />
+                </MudTabPanel>
+            </MudTabs>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>
+    /// The subject's Activity tab, with the work open on its group. The work is followed and acted on there.
+    /// </summary>
+    private static string LatestGroupExecutionHref(IGroupExecutionSummaryFields work) =>
+        WorkflowLinks.Group(
+            (work.SubjectType == "resource" ? EntityTypes.Resources : EntityTypes.Components).HrefFor(work.SubjectId),
+            work.WorkflowId, work.Attempt, work.GroupKey);
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override IReadOnlyList<string> Tabs =>
+        [TabKeys.Overview, TabKeys.Inputs, TabKeys.Outputs, TabKeys.WhatStands, TabKeys.Audit];
+
+    private const string TeardownDialog = "teardown";
+    private const string KeepDialog = "keep";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
+        {
+            // Only where the server says it may be torn down: a link followed later opens nothing it would refuse.
+            [TeardownDialog] = new(PermissionNames.AutomationWorkflowsWrite, () =>
+                WithEntity(instance => instance.CannotBeTornDownBecause is null ? TearDown(instance) : Task.CompletedTask)),
+            [KeepDialog] = new(PermissionNames.AutomationWorkflowsWrite, () => WithEntity(Keep))
+        };
+
+    /// <summary>
+    /// Ending it is an act of its owner: a teardown workflow that uninstalls or destroys what is deployed here (ADR005,
+    /// ADR012). An instance that is being taken away can be kept instead, once its teardown has ended without
+    /// finishing. What is deployed at a live instance can be checked for drift, and it can be torn down. Each action is
+    /// available only when the server says it can be done. When it cannot, the action says why, rather than refusing
+    /// after the reason for a teardown was typed and sent.
+    /// </summary>
+    private IReadOnlyList<EntityAction> ActionsFor(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Lifecycle switch
+        {
+            InstanceLifecycle.Terminating =>
+            [
+                new EntityAction("Keep", LembosIcons.Ui.Restore, PermissionNames.AutomationWorkflowsWrite, Opens(KeepDialog))
+            ],
+            InstanceLifecycle.Terminated => [],
+            _ =>
+            [
+                .. instance is { Lifecycle: InstanceLifecycle.Live, Drift: { } drift }
+                    ?
+                    [
+                        new EntityAction("Check for drift", LembosIcons.Work.DriftCheck, PermissionNames.AutomationWorkflowsWrite,
+                            CheckForDrift, DisabledReason: drift.CannotBeCheckedBecause)
+                    ]
+                    : Array.Empty<EntityAction>(),
+                new EntityAction("Tear down", LembosIcons.Ui.Delete, PermissionNames.AutomationWorkflowsWrite, Opens(TeardownDialog),
+                    Destructive: true, DisabledReason: instance.CannotBeTornDownBecause)
+            ]
+        };
+
+    private bool _requestingCheck;
+
+    /// <summary>
+    /// Asks for a drift check, and opens it where it is followed: its subject's Activity tab. A refusal — other work
+    /// holds the instance — is shown in the server's words.
+    /// </summary>
+    private async Task CheckForDrift()
+    {
+        if (Entity is not { } instance || _requestingCheck)
+            return;
+
+        _requestingCheck = true;
+
+        try
+        {
+            var result = await Orchestrator.RequestDriftCheck.ExecuteAsync(
+                new RequestDriftCheckInput { InstanceId = instance.Id });
+
+            if (MutationOutcome.From(result) is { Succeeded: false } refused)
+            {
+                Snackbar.Add(refused.Message ?? "The drift check was refused.", Severity.Error);
+                return;
+            }
+
+            if (result.Data?.RequestDriftCheck?.Id is { } workflowId)
+                Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), workflowId));
+        }
+        finally
+        {
+            _requestingCheck = false;
+        }
+    }
+
+    /// <summary>What the latest drift check found, in a sentence.</summary>
+    private static string DriftFound(int count) =>
+        count == 1 ? "1 resource was changed outside Lembos." : $"{count} resources were changed outside Lembos.";
+
+    /// <summary>A version on its owner's Versions tab.</summary>
+    private static string VersionHref(string ownerHref, string tag) =>
+        $"{ownerHref}?tab={TabKeys.Versions}&version={Uri.EscapeDataString(tag)}";
+
+    protected override EntityType Type => EntityTypes.WorkloadInstances;
+
+    protected override string? EntityName => Entity is { } instance ? Title(instance) : null;
+
+    /// <summary>
+    /// Asks for the teardown, and opens the workflow it made where it is followed: its subject's Activity tab.
+    /// </summary>
+    private async Task TearDown(IGetWorkloadInstance_WorkloadInstance instance)
+    {
+        Guid? made = null;
+
+        await ShowDialogAsync<TeardownPlacementDialog>($"Tear down {SubjectName(instance)} here?", new DialogParameters
+        {
+            { nameof(TeardownPlacementDialog.InstanceId), instance.Id },
+            { nameof(TeardownPlacementDialog.SubjectType), instance.SubjectType },
+            { nameof(TeardownPlacementDialog.SubjectName), SubjectName(instance) },
+            { nameof(TeardownPlacementDialog.EnvironmentName), instance.Environment?.QualifiedName },
+            { nameof(TeardownPlacementDialog.SlotName), instance.SlotName },
+            { nameof(TeardownPlacementDialog.OnMade), (Action<Guid>)(id => made = id) }
+        });
+
+        if (made is { } workflowId)
+            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), workflowId));
+    }
+
+    private Task Keep(IGetWorkloadInstance_WorkloadInstance instance) =>
+        ConfirmAsync(
+            title: $"Keep {SubjectName(instance)} here?",
+            message: "It reads as standing again, as it did before the teardown was asked for.",
+            consequence: "Refused while its teardown is still under way: cancel that teardown to keep it.",
+            confirmLabel: "Keep",
+            success: $"{SubjectName(instance)} is kept.",
+            command: async () => MutationOutcome.From(await Orchestrator.KeepPlacement.ExecuteAsync(new KeepPlacementInput
+            {
+                SubjectType = instance.SubjectType,
+                SubjectId = instance.SubjectId,
+                EnvironmentId = instance.EnvironmentId,
+                SlotName = instance.SlotName
+            })),
+            confirmColor: Color.Primary);
+
+    /// <summary>
+    /// One version desired against observed, a tile on the Overview.
+    /// </summary>
+    /// <param name="Differs">
+    /// Computed for each row rather than read from <c>hasDrifted</c>, so that the marks and the verdict come from the
+    /// same comparison that the domain makes. A row-level flag derived from the aggregate's boolean would mark every
+    /// row when any one of them differed.
+    /// </param>
+    private sealed record ComparisonRow(string Field, string Desired, string Observed, bool Differs);
+
+    private static EntityType SubjectType(IGetWorkloadInstance_WorkloadInstance instance) =>
+        InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
+
+    /// <summary>
+    /// What the instance is of, by name, or its subject type and short id when the reader cannot read the entry.
+    /// </summary>
+    private static string SubjectName(IGetWorkloadInstance_WorkloadInstance instance) =>
+        WorkloadSubject.Of(instance)?.QualifiedName ?? $"{instance.SubjectType} {EntityRef.ShortId(instance.SubjectId)}";
+
+    /// <summary>The instance as somebody names it: what it is of, and the destination it is in.</summary>
+    private static string Title(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Environment is { } environment
+            ? $"{SubjectName(instance)} in {environment.QualifiedName}/{instance.SlotName}"
+            : $"{SubjectName(instance)} in {instance.SlotName}";
+
+
+    private static string HealthFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Observed?.Health is { Length: > 0 } health ? health.ToLowerInvariant() : "not reported";
+
+    private static string DriftFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
+        Drifted(instance) ? "drifted"
+        : instance.AwaitingFirstObservation ? "nothing reported"
+        : !IsLive(instance) ? "not computed"
+        // Drift is what a check finds, so an instance nobody has checked is not said to have none.
+        : instance.Drift is { LatestCheck: null } ? "not checked"
+        : "no drift";
+
+    private static bool IsLive(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Lifecycle == InstanceLifecycle.Live;
+
+    /// <summary>
+    /// The four things the domain's drift comparison uses, in the order it compares them.
+    /// </summary>
+    /// <remarks>
+    /// The last row is the resolved values as a whole rather than a replica count. Which of a blueprint's values matter
+    /// is for the blueprint to decide. A page that showed one of them would suggest that the platform converges on that
+    /// one value and on nothing else the chart takes.
+    /// </remarks>
+    private static IReadOnlyList<ComparisonRow> Comparison(IGetWorkloadInstance_WorkloadInstance instance)
+    {
+        var desired = instance.Desired;
+        var observed = instance.Observed;
+
+        return
+        [
+            new ComparisonRow(
+                "Blueprint version",
+                Named(desired?.BlueprintVersionTag, desired?.BlueprintVersionId),
+                Named(observed?.BlueprintVersionTag, observed?.BlueprintVersionId),
+                desired?.BlueprintVersionId != observed?.BlueprintVersionId),
+            new ComparisonRow(
+                "Artifact",
+                Named(desired?.Artifact is { } wanted ? ArtifactNames.Of(wanted.Tag, wanted.Digest) : null, desired?.ArtifactId),
+                Named(observed?.Artifact is { } running ? ArtifactNames.Of(running.Tag, running.Digest) : null, observed?.ArtifactId),
+                desired?.ArtifactId != observed?.ArtifactId),
+            // Said for where what stands came from, and not marked: a new spec version that changes no value deploys
+            // nothing, and what its values change is the inputs' to say.
+            new ComparisonRow(
+                "Spec version",
+                desired?.SpecVersionTag ?? (desired?.InstanceSpecVersionId is null ? "—" : "not one you can read"),
+                instance.Deployment?.SpecVersionTag ?? "—",
+                Differs: false)
+        ];
+    }
+
+    /// <summary>
+    /// Whether it has drifted, as the server works it out: the versions differ, or the latest drift check found that
+    /// what is deployed has changed. Inputs that differ make it out of date instead (<c>isOutOfDate</c>).
+    /// </summary>
+    private static bool Drifted(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Drift?.HasDrifted ?? instance.HasDrifted;
+
+    /// <summary>
+    /// Whether it is out of date, as the server works it out: its versions are not what it is asked to run, or its
+    /// inputs are not the values it was applied with.
+    /// </summary>
+    private static bool OutOfDate(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Drift?.IsOutOfDate ?? instance.IsOutOfDate;
+
+    /// <summary>Why it is out of date, in a sentence: its versions, how many of its inputs, or both.</summary>
+    private static string OutOfDateLine(IGetWorkloadInstance_WorkloadInstance instance)
+    {
+        var inputs = instance.Drift?.Inputs.Count(input => input.Change != InputChange.Same) ?? 0;
+        var versions = instance.Drift?.VersionsDiffer ?? instance.IsOutOfDate;
+
+        return (versions, inputs) switch
+        {
+            (true, 0) => "What runs is not what it is asked to run: a release is under way or did not finish.",
+            (true, 1) => "What runs is not what it is asked to run, and one input is not the value it was applied with.",
+            (true, _) => $"What runs is not what it is asked to run, and {inputs} inputs are not the values they were applied with.",
+            (false, 1) => "One input is not the value it was applied with, so a deploy would change it.",
+            _ => $"{inputs} inputs are not the values they were applied with, so a deploy would change them."
+        };
+    }
+
+    /// <summary>What a deployment here set, as a changes table lists it.</summary>
+    private static IReadOnlyList<ChangesTable.ChangeRow> DeployedRows(
+        IGetWorkloadInstance_WorkloadInstance_Drift_Deployed_LastChanged changed) =>
+        [.. changed.Changes.Cast<IAppliedChangeFields>().Select(ChangesTable.ChangeRow.Applied)];
+
+    /// <summary>Each recorded output's value, by name, as JSON. A sensitive output is never among them.</summary>
+    private static IReadOnlyDictionary<string, string?> OutputValues(IReadOnlyList<IInstanceOutputFields> outputs) =>
+        outputs.Where(output => output.Recorded && !output.Sensitive)
+            .ToDictionary(output => output.Definition.Name, output => output.Json, StringComparer.Ordinal);
+
+    private static IReadOnlySet<string> SensitiveOutputs(IReadOnlyList<IInstanceOutputFields> outputs) =>
+        outputs.Where(output => output.Sensitive).Select(output => output.Definition.Name).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>The type each output's tool reported, where its version declares none.</summary>
+    private static IReadOnlyDictionary<string, string> ReportedTypes(IReadOnlyList<IInstanceOutputFields> outputs) =>
+        outputs.Where(output => string.IsNullOrWhiteSpace(output.Definition.TypeSchema) && output.ReportedTypeSchema is not null)
+            .ToDictionary(output => output.Definition.Name, output => output.ReportedTypeSchema!, StringComparer.Ordinal);
+
+    /// <summary>
+    /// Says where a type came from when it is not the version's: what the tool reported at the last apply.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> ReportedTypeRemarks(IReadOnlyList<IInstanceOutputFields> outputs) =>
+        ReportedTypes(outputs).ToDictionary(type => type.Key, _ => "type as its tool reported it", StringComparer.Ordinal);
+
+    /// <summary>The state of the inputs, in a sentence above the table.</summary>
+    private static string InputsLine(IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs)
+    {
+        var differing = inputs.Count(input => input.Change != InputChange.Same);
+
+        return (inputs.Count, differing) switch
+        {
+            (0, _) => "Its module takes no inputs.",
+            (1, 0) => "Its one input is the same as applied.",
+            (var all, 0) => $"All {all} inputs are the same as applied.",
+            (var all, 1) => $"1 of {all} inputs is not what it was applied with.",
+            (var all, var some) => $"{some} of {all} inputs are not what they were applied with."
+        };
+    }
+
+    /// <summary>The inputs its versions declare, in their order, as the table reads them.</summary>
+    private static IReadOnlyList<IInputDefinitionFields> Declared(
+        IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        [.. inputs.Select(input => input.Definition).OfType<IInputDefinitionFields>()];
+
+    /// <summary>A value on either side that neither version declares an input for, by name.</summary>
+    private static IReadOnlyList<string> Undeclared(IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        [.. inputs.Where(input => input.Definition is null).Select(input => input.Name)];
+
+    /// <summary>
+    /// What it was applied with, as one JSON object by name. An input that was not given is not in it.
+    /// </summary>
+    private static string AppliedJson(IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        ValuesJson(inputs.Select(input => (input.Name, input.Applied)));
+
+    /// <summary>What it would be applied with now, as one JSON object by name.</summary>
+    private static string NowJson(IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        ValuesJson(inputs.Select(input => (input.Name, input.Now)));
+
+    private static string ValuesJson(IEnumerable<(string Name, string? Json)> values)
+    {
+        var all = new JsonObject();
+
+        foreach (var (name, json) in values)
+        {
+            if (json is not null)
+                all[name] = JsonNode.Parse(json);
+        }
+
+        return all.ToJsonString();
+    }
+
+    /// <summary>
+    /// Marks each applied value as set here, where it is read. What it was applied with is the whole story, so no value
+    /// says that it came from the blueprint or a default, as a layer of a spec does.
+    /// </summary>
+    private static IReadOnlyDictionary<string, ValueSource> AppliedSources(
+        IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        inputs.Where(input => input.Applied is not null)
+            .ToDictionary(input => input.Name, _ => new ValueSource(ValueSource.SetHere), StringComparer.Ordinal);
+
+    /// <summary>Each input whose value now is not the one applied, with the word its row is marked by.</summary>
+    private static IReadOnlyDictionary<string, string> Changes(
+        IReadOnlyList<IGetWorkloadInstance_WorkloadInstance_Drift_Inputs> inputs) =>
+        inputs.Where(input => input.Change != InputChange.Same)
+            .ToDictionary(
+                input => input.Name,
+                input => input.Change switch
+                {
+                    InputChange.Added => "added",
+                    InputChange.Removed => "removed",
+                    _ => "changed"
+                },
+                StringComparer.Ordinal);
+
+    /// <summary>
+    /// A pin by its name. It reads "not one you can read" when it is set but its name is withheld, and an em dash when
+    /// it is absent, so that "nothing here" never reads as a rendering failure.
+    /// </summary>
+    private static string Named(string? name, Guid? id) => name ?? (id is null ? "—" : "not one you can read");
+
+    protected override async Task<(string?, IGetWorkloadInstance_WorkloadInstance?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.GetWorkloadInstance.ExecuteAsync(Id, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, result.Data?.WorkloadInstance);
+    }
+}

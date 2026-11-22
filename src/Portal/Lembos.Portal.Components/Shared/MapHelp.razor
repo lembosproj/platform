@@ -1,0 +1,40 @@
+@*
+    How to use the map, behind an (i).
+
+    A menu rather than a tooltip: a tooltip appears on hover, and hover does not exist on a touch screen —
+    so the one reader most likely to be unsure what a map of boxes and lines wants from them is the one who could
+    not have found the explanation.
+*@
+
+@*
+    The icon is the menu's own activator, not a button inside ActivatorContent.
+
+    A MudIconButton in that slot handles the click itself and never passes it on, so the control looked
+    exactly right, announced itself to a screen reader, and did nothing at all when pressed — which is worse
+    than having no help affordance, because it reads as broken software rather than as missing help.
+*@
+<MudMenu Icon="@LembosIcons.Ui.Info" Size="Size.Small" Color="Color.Default" Dense="true"
+         AriaLabel="How to read this map"
+         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+    <ChildContent>
+        <div class="pa-4" style="max-width:22rem">
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Reading the map</MudText>
+
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                A box drawn <em>inside</em> another is contained by it — a component inside its software
+                system, inside its business domain — and a component's box holds the blueprint that designs it
+                and the APIs it provides.
+            </MudText>
+
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mb-2">
+                A line is a different kind of relation, and it says which: what depends on this stands on its
+                left, and what it depends on or consumes on its right.
+            </MudText>
+
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                The outlined one is the page you are on. Every other name goes to its own page, where the map
+                is drawn around it.
+            </MudText>
+        </div>
+    </ChildContent>
+</MudMenu>

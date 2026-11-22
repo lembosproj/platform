@@ -1,0 +1,6 @@
+/* Numbered again, since the theme resets list styles: the order is the point — drain, wait, then destroy. */
+.drain-steps {
+    list-style: decimal;
+    margin: .25rem 0 .5rem 1.25rem;
+    font-size: var(--mud-typography-body2-size);
+}

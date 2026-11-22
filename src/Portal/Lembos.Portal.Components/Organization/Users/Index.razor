@@ -1,0 +1,134 @@
+@page "/organization/users"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListUsers_Users_Items>
+
+@using Forms = Lembos.Portal.Components.Organization.Users.Dialogs
+
+@* Organization slice. Same shape as the catalog lists — which is the point of having a worked example. *@
+
+<PageTitle>Users · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.OrganizationUsersInvite">
+            @if (Policy.CanManage)
+            {
+                <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Filled"
+                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(InviteDialog))">
+                    Invite user
+                </MudButton>
+            }
+            else
+            {
+                @* Disabled rather than absent: the reader holds the permission, so hiding it would say the
+                   platform has no such action when the truth is that this installation is directory-sourced
+                   and membership of the directory is the invitation. *@
+                <MudTooltip Text="@Policy.DirectoryOwns("Platform membership")">
+                    <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Filled"
+                               Color="Color.Primary" Disabled="true">
+                        Invite user
+                    </MudButton>
+                </MudTooltip>
+            }
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([("Active", "Active"), ("Archived", "Archived")])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="user" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Group">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Email</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="user">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(user.Id)">@user.Name</a>
+                        </MudTd>
+                        <MudTd DataLabel="Email">@user.Email</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@user.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string StatusFacet = "status";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    /// <summary>Who owns the people on this platform. This decides whether anyone can be invited.</summary>
+    [Inject] private UserManagementPolicy Policy { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Users;
+
+    protected override IReadOnlyList<string> Facets => [StatusFacet];
+
+    /// <summary>
+    /// Says why the list is empty in terms of who fills it, which differs by mode.
+    /// </summary>
+    /// <remarks>
+    /// A directory-sourced platform with nobody in it is waiting for a sync. A self-managed one is waiting for somebody
+    /// to invite the first person. Those are different situations with different next actions, and one sentence that
+    /// covers both tells the reader to do nothing in the case where they should act.
+    /// </remarks>
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see everyone."
+            : Policy.CanManage
+                ? "This platform owns its people. Invite somebody to get started."
+                : "In directory-sourced mode the roster arrives from the directory on a schedule.";
+
+    private const string InviteDialog = "invite";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [InviteDialog] = new(PermissionNames.OrganizationUsersInvite, Invite) };
+
+    private async Task Invite()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.InviteUser>(
+            "Invite user",
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListUsers_Users_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListUsers.ExecuteAsync(
+            Search, Facet(StatusFacet), Skip, PageSize, cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListUsers_Users_Items>(
+                result.Data?.Users?.TotalCount ?? 0,
+                result.Data?.Users?.Items ?? []));
+    }
+}

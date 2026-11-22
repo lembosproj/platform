@@ -1,0 +1,145 @@
+@page "/platform/policies"
+@attribute [Authorize]
+@inherits EntityListPageBase<IListPolicies_Policies_Items>
+
+@using Forms = Lembos.Portal.Components.Platform.Policies.Dialogs
+
+@*
+    Every guardrail, and what each is doing now.
+
+    What decides whether a row matters is its version in force: whether it enforces, warns or only records,
+    and when it is checked. A policy with no version in force governs nothing, which is the row worth colour —
+    it reads as a guardrail and guards nothing.
+*@
+
+<PageTitle>Policies · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
+    <Actions>
+        <PermissionView Permission="@PermissionNames.GovernancePoliciesWrite">
+            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
+                New policy
+            </MudButton>
+        </PermissionView>
+    </Actions>
+
+    <Filters>
+        @* "Mine" first: it is the filter somebody opens a list with, and the others narrow what it leaves. *@
+        <FilterToggle Label="Owned by my groups" Value="@IsMine" ValueChanged="@SetMine" />
+        <FilterMenu Label="Category" Value="@Facet(CategoryFacet)" ValueChanged="@(value => SetFacet(CategoryFacet, value))"
+                    Options="@([.. PolicyVocabulary.Categories.Select(category => (category, PolicyVocabulary.Label(category)))])" />
+
+        <FilterMenu Label="Evaluated" Value="@Facet(PhaseFacet)" ValueChanged="@(value => SetFacet(PhaseFacet, value))"
+                    Options="@([.. PolicyVocabulary.Phases.Select(phase => (phase, PolicyVocabulary.Label(phase)))])" />
+
+        <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
+                    Options="@([.. PolicyVocabulary.Statuses.Select(status => (status, status))])" />
+    </Filters>
+
+    <Count>
+        <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="policy" PluralOverride="policies" />
+    </Count>
+
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+                      IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
+                      EmptyIcon="@LembosIcons.Policy">
+            <EmptyActions>
+                @if (IsFiltered)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@ClearFilters">
+                        Clear filters
+                    </MudButton>
+                }
+            </EmptyActions>
+            <ChildContent>
+                <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Category</MudTh>
+                        <MudTh>Governs</MudTh>
+                        <MudTh>In force</MudTh>
+                        <MudTh>Evaluated</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="policy">
+                        <MudTd DataLabel="Name">
+                            <a class="row-link" href="@Type.HrefFor(policy.Id)">@policy.QualifiedName</a>
+                        </MudTd>
+                        <MudTd DataLabel="Category">@PolicyVocabulary.Label(policy.Category)</MudTd>
+                        <MudTd DataLabel="Governs">
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                @PolicyVocabulary.Scope(policy.Scope.EntityTypes, policy.Scope.SpecificEntities)
+                            </MudText>
+                        </MudTd>
+                        <MudTd DataLabel="In force">
+                            @if (policy.EffectiveVersion is { } version)
+                            {
+                                <span>@version.VersionTag</span>
+                                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
+                                    @StatusPresentation.Label(version.Enforcement).ToLowerInvariant() · @version.Rules.Count rule@(version.Rules.Count == 1 ? "" : "s")
+                                </MudText>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Color="Color.Warning">none — guards nothing</MudText>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Evaluated">@PolicyVocabulary.Label(policy.EffectiveVersion?.EvaluationPhase)</MudTd>
+                        <MudTd DataLabel="Status"><StatusChip Value="@policy.Status" /></MudTd>
+                    </RowTemplate>
+                </MudTable>
+
+                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    private const string CategoryFacet = "category";
+    private const string PhaseFacet = "phase";
+    private const string StatusFacet = "status";
+
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Policies;
+
+    protected override IReadOnlyList<string> Facets => [MineFacet, CategoryFacet, PhaseFacet, StatusFacet];
+
+    protected override string EmptyDescription =>
+        IsFiltered
+            ? "Nothing matches the current filters. Clear them to see every policy."
+            : "No guardrails yet. Everything the placement rules admit may proceed unchecked.";
+
+    private const string CreateDialog = "new";
+
+    protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
+        new Dictionary<string, DialogRoute> { [CreateDialog] = new(PermissionNames.GovernancePoliciesWrite, Create) };
+
+    private async Task Create()
+    {
+        var dialog = await Dialogs.ShowAsync<Forms.CreatePolicy>(
+            "New policy", new DialogParameters(),
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await Load();
+    }
+
+    protected override async Task<(string?, PagedItems<IListPolicies_Policies_Items>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        var result = await Orchestrator.ListPolicies.ExecuteAsync(
+            Search, Facet(CategoryFacet), Facet(PhaseFacet), Facet(StatusFacet), Skip, PageSize,
+            await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, new PagedItems<IListPolicies_Policies_Items>(
+                result.Data?.Policies?.TotalCount ?? 0,
+                result.Data?.Policies?.Items ?? []));
+    }
+}

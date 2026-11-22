@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+    What a team's pipeline runs to tell the platform about something it built. A release publishes it as one
+    self-contained file per runner platform (release.yml, `ci`), so a pipeline needs no .NET of its own; a CI
+    system's wrapper — ../GitHub, ../GitLab and ../AzureDevOps — fetches the file for its runner with ../fetch-ci.sh,
+    sets the inputs as environment variables and runs it, so a wrapper for another CI system is a file beside those
+    rather than a second client.
+
+    It builds against the generated client and the exported schema like any other consumer, so a schema change
+    that breaks what a pipeline sends fails this repository's build rather than a team's release.
+    -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Integrations.Ci.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
+        <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Lembos.Orchestrator.GraphQL.Client.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Microsoft.Extensions.Http" />
+    </ItemGroup>
+
+</Project>

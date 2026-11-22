@@ -1,0 +1,93 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Declaring an environment: one command, so one form.
+
+    No version here, for the same reason a blueprint's create form has none. An environment is a name with a
+    history; what it runs on, what it is built from and which slots it offers are its first version — a draft
+    started on its Versions tab, which is where creating one lands next (ADR017).
+
+    Stage and type are the two fields people mix up, so each says what it is for beside the choice.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Environment created. Its first version is next."
+                  OnSubmit="@Submit"
+                  Description="Where work is promoted into. Declare it here; its first version — what it runs on, what it is built from, its slots — comes next, as a draft.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            NamespaceHelper="Groups the environments of one estate — for example northwind."
+                            NameHelper="Unique within the namespace — for example prod or perf-eu." />
+
+        <MudSelect T="string" @bind-Value="_stage" Label="Stage" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(StageField)" ErrorText="@errors.First(StageField)"
+                   HelperText="What governance matches on: a guardrail scoped to production applies to every environment in it.">
+            @foreach (var stage in EnvironmentStages.All)
+            {
+                <MudSelectItem T="string" Value="@stage">@EnvironmentStages.Label(stage)</MudSelectItem>
+            }
+        </MudSelect>
+
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)"
+                   HelperText="How it is provisioned and shared — a different axis from the stage.">
+            @foreach (var type in EnvironmentTypes.All)
+            {
+                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+            }
+        </MudSelect>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this environment is for, and what may be broken here." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string StageField = "Stage";
+    private const string TypeField = "Type";
+    private const string OwnerField = "OwnerId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>
+    /// Where a refusal about reach is shown, under the owner picker. As in ChangeOwnerDialog, the refusal names no
+    /// field on purpose.
+    /// </summary>
+    private const string GeneralField = "";
+
+    /// <summary>Receives the new environment's id, so the caller can take the reader to its first version.</summary>
+    [Parameter] public Action<Guid>? Created { get; set; }
+
+    private string _name = string.Empty;
+    private string _stage = EnvironmentStages.Development;
+    private string _type = EnvironmentTypes.Shared;
+    private string? _description;
+    private GroupOption? _owner;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateEnvironment.ExecuteAsync(new CreateEnvironmentInput
+        {
+            Name = _name,
+            Stage = _stage,
+            Type = _type,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+        });
+
+        var outcome = MutationOutcome.From(result);
+
+        if (outcome.Succeeded && result.Data?.CreateEnvironment?.Id is { } id)
+            Created?.Invoke(id);
+
+        return outcome;
+    }
+}

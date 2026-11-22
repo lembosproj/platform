@@ -1,0 +1,178 @@
+# ── What the worker reads and reports of an instance step group's plan and apply halves (ADR012) ──
+#
+# An instance step group works on one instance: a component's or resource's in a slot, an environment's foundation, or
+# a slot. It uses the tool its blueprint version names. The Orchestrator does the first step: it works out the
+# configuration and completes the step with it. The worker then prepares the workspace and plans, and asks the
+# Orchestrator to evaluate policy, whose step waits for the people it asks to agree. Once it passes, the worker plans again,
+# applies only a plan that matches the approved one, and reports what the instance published. A teardown group plans a
+# destroy instead, destroys only the approved one, and asks the Orchestrator to end the instance.
+
+# One attempt of a provision, release, teardown or preview workflow: what each of its instance step groups works on,
+# and the status of each step. An activity that runs a second time reads it again, so it leaves a step that has already
+# ended alone.
+query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
+  workflowAttempt(workflowId: $workflowId, attempt: $attempt) {
+    id
+    subjectType
+    subjectId
+    attempts {
+      sequence
+      status
+    }
+    groups {
+      key
+      # A preview's group only plans: it changes nothing, writes no state and recovers nothing.
+      type
+      ...InstanceStepGroupFields
+      ...ReleaseStepGroupFields
+      ...TeardownStepGroupFields
+    }
+    executions {
+      id
+      groupKey
+      # Plus one, this is the attempt number for a step's output chunks. A step tried again after its worker went away
+      # then never reuses the first try's chunk numbers.
+      interruptions
+      # Whether a person asked the group to stop while a step ran: the worker stops and ends no more steps.
+      isStopping
+      steps {
+        ...InstanceStepFields
+      }
+    }
+  }
+}
+
+# Fixed when the workflow was made: what the group applies or plans, where, and with which versions.
+fragment InstanceStepGroupFields on InstanceStepGroup {
+  level
+  instanceId
+  environmentId
+  slotName
+  tool
+  blueprintVersionId
+  environmentVersionId
+  specVersionId
+}
+
+# The build a release step group deploys; the Orchestrator already passes it to the chart through the input values.
+fragment ReleaseStepGroupFields on ReleaseStepGroup {
+  artifactId
+}
+
+# A teardown step group destroys what stands at its instance and ends the instance. The Orchestrator waits out the grace
+# before the plan half starts. The module of a resource is asked to snapshot what it destroys.
+fragment TeardownStepGroupFields on TeardownStepGroup {
+  grace
+  snapshotBeforeDestroy
+}
+
+fragment InstanceStepFields on StepExecution {
+  # What a step's transcript and live output are keyed by.
+  id
+  stepKey
+  type
+  status
+  error
+  reason
+  report {
+    type
+    ...ResolvedConfigurationFields
+  }
+}
+
+# The configuration the group's first step worked out: the target the tool runs against, and the tool's state and
+# providers or its release. It has the same shape a run records.
+fragment ResolvedConfigurationFields on ResolveConfigurationReport {
+  executionTargetId
+  toolContext {
+    ...ToolContextFields
+  }
+}
+
+# The input values the module is called with, worked out by the Orchestrator once the first step has finished, and the
+# objects a chart's extract outputs read once it is installed.
+query GetInstanceInputs($groupExecutionId: UUID!) {
+  instanceInputs(groupExecutionId: $groupExecutionId) {
+    valuesJson
+    outputNames
+    unresolved
+    extractions {
+      output
+      apiVersion
+      kind
+      name
+      path
+      segments {
+        member
+        index
+      }
+    }
+  }
+}
+
+# Works out the configuration and completes the group's first step. If it cannot, the step fails with the reason.
+mutation ResolveInstanceConfiguration($input: ResolveInstanceConfigurationInput!) {
+  resolveInstanceConfiguration(input: $input)
+}
+
+# Completes a step whose type only reports that it finished, such as preparing the workspace, with what it printed.
+mutation CompleteWorkflowStep($input: CompleteWorkflowStepInput!) {
+  completeWorkflowStep(input: $input)
+}
+
+# Records what the plan found: whether applying it would change anything, and how much, where the tool counted.
+mutation RecordPlan($input: RecordPlanInput!) {
+  recordPlan(input: $input)
+}
+
+# Records what a drift check found changed outside the tool, and keeps it on the instance it checked.
+mutation RecordDrift($input: RecordDriftInput!) {
+  recordDrift(input: $input)
+}
+
+# Records what an apply or a destroy did to each resource its plan named; with an error, the step failed part of the way.
+mutation RecordApply($input: RecordApplyInput!) {
+  recordApply(input: $input)
+}
+
+# Evaluates the policies at the step's checkpoint and records each verdict on the step. A preview's verdicts never fail
+# it.
+mutation EvaluateInstancePolicy($input: EvaluateInstancePolicyInput!) {
+  evaluateInstancePolicy(input: $input)
+}
+
+# A step whose worker went away. It goes back to pending and is tried again in the same attempt.
+mutation InterruptWorkflowStep($input: InterruptWorkflowStepInput!) {
+  interruptWorkflowStep(input: $input)
+}
+
+# Records what comparing a chart's rendered manifest with what is installed found, and the fingerprint of the
+# difference.
+mutation RecordDiff($input: RecordDiffInput!) {
+  recordDiff(input: $input)
+}
+
+# Starts the apply or the upgrade once the plan made again has the approved plan's fingerprint. False when it has not:
+# the step has failed saying so, and the worker changes nothing.
+mutation StartApply($input: StartApplyInput!) {
+  startApply(input: $input)
+}
+
+# What an instance published once it was applied: a module's outputs, or nothing for a chart, whose outputs the
+# Orchestrator reads from its mappings, and what its tool recorded standing — each resource of the state, each object of
+# the release. The instance records it as what stands there.
+mutation RecordOutputs($input: RecordOutputsInput!) {
+  recordOutputs(input: $input)
+}
+
+# Ends the instance of a teardown group once what stood there is gone: what stood ends as decommissioned, the placement
+# ends, and the Terraform state the platform kept for it is deleted. Sent after the destroy or the uninstall passed, or
+# was skipped because nothing was left to take away.
+mutation DecommissionInstance($input: DecommissionInstanceInput!) {
+  decommissionInstance(input: $input)
+}
+
+# A group a person asked to stop has stopped: the step that ran ends with what it printed, and the rest are cancelled.
+mutation MarkGroupCancelled($input: MarkGroupCancelledInput!) {
+  markGroupCancelled(input: $input)
+}

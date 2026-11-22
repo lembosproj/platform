@@ -1,0 +1,199 @@
+@*
+    One place answered: how — left to what stands there, a value, a template where the type is text, a dependency's
+    output where one may be read, a secret in a vault where the type takes an object — then the answer as that way
+    asks. Left unset, it says what the place reads and
+    where that comes from. Switched to a value, it starts from that, so changing one thing is one edit.
+*@
+
+<div class="@(ShowMode ? "answer" : "answer answer-only")">
+    @if (ShowMode)
+    {
+    @* Keyed on what unset is called: the select keeps the text of the item chosen, and "Inherit" turning into "Default"
+       under an override changes the text, not the value. *@
+    <MudSelect @key="@UnsetLabel" T="string" Value="@Answer.Mode" ValueChanged="@ModeChanged" Variant="Variant.Text" Margin="Margin.Dense"
+               Dense="true" Class="answer-mode" aria-label="@($"How {Label} is answered")">
+        @if (UnsetLabel is { } unset)
+        {
+            <MudSelectItem T="string" Value="@Answer.Unset">@unset</MudSelectItem>
+        }
+        <MudSelectItem T="string" Value="@Answer.Value">Value</MudSelectItem>
+        @if (AllowsTemplate)
+        {
+            <MudSelectItem T="string" Value="@Answer.Template">Template</MudSelectItem>
+        }
+        @if (Candidates.Count > 0 || Answer.Mode == Answer.Dependency)
+        {
+            <MudSelectItem T="string" Value="@Answer.Dependency">Dependency</MudSelectItem>
+        }
+        @if (AllowsSecret || Answer.Mode == Answer.Secret)
+        {
+            <MudSelectItem T="string" Value="@Answer.Secret">Secret</MudSelectItem>
+        }
+    </MudSelect>
+    }
+
+    <div class="answer-value">
+        @switch (Answer.Mode)
+        {
+            case Answer.Value:
+                <SchemaValueEditor Schema="@Schema" Value="@Answer.Json" ValueChanged="@JsonChanged" Label="@Label" />
+                break;
+            case Answer.Template:
+                <MudTextField T="string" Value="@Answer.Text" ValueChanged="@TextChanged" Variant="Variant.Text"
+                              Margin="Margin.Dense" Immediate="true" Class="contract-code-field" aria-label="@($"Template for {Label}")"
+                              Placeholder="{{ component.name }}.{{ environment.outputs.ingress_domain }}" />
+                break;
+            case Answer.Dependency:
+                <div class="answer-dependency">
+                    <MudSelect T="string" Value="@Answer.Target" ValueChanged="@TargetChanged" Variant="Variant.Text"
+                               Margin="Margin.Dense" Dense="true" aria-label="@($"Dependency {Label} reads")">
+                        @foreach (var target in Candidates)
+                        {
+                            <MudSelectItem T="string" Value="@target.Key">@target.Label</MudSelectItem>
+                        }
+                    </MudSelect>
+                    @* A select where the dependency says what it publishes of this type, a field where it does not:
+                       a blueprint naming no outputs promises nothing in particular, not nothing. *@
+                    @if (OutputsOf(Answer.Target) is { Count: > 0 } outputs)
+                    {
+                        <MudSelect T="string" Value="@Answer.Output" ValueChanged="@OutputChanged" Variant="Variant.Text"
+                                   Margin="Margin.Dense" Dense="true" aria-label="@($"Output {Label} reads")">
+                            @foreach (var output in outputs)
+                            {
+                                <MudSelectItem T="string" Value="@output">@output</MudSelectItem>
+                            }
+                        </MudSelect>
+                    }
+                    else
+                    {
+                        <MudTextField T="string" Value="@Answer.Output" ValueChanged="@OutputChanged" Variant="Variant.Text"
+                                      Margin="Margin.Dense" Immediate="true" Placeholder="output" aria-label="@($"Output {Label} reads")" />
+                    }
+                </div>
+                break;
+            case Answer.Secret:
+                <SecretFields VaultPath="@Answer.Text" VaultPathChanged="@TextChanged" Key="@Answer.SecretKey"
+                              KeyChanged="@SecretKeyChanged" Version="@Answer.SecretVersion"
+                              VersionChanged="@SecretVersionChanged" Label="@Label" />
+                break;
+            default:
+                <div class="answer-standing">
+                    @if (Missing)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">Required, and nothing stands here — give it a value.</MudText>
+                    }
+                    else
+                    {
+                        <SourcedValue Json="@Standing?.Json" Text="@Standing?.Text" Source="@Standing?.Source" />
+                    }
+                </div>
+                break;
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Answer Answer { get; set; } = new();
+
+    /// <summary>The place's type. Null for any type.</summary>
+    [Parameter] public JsonSchemaNode? Schema { get; set; }
+
+    [Parameter] public IReadOnlyList<AnswerTarget> Targets { get; set; } = [];
+
+    /// <summary>
+    /// The label for leaving it unset, such as "Default" or "Inherit". Null where it must be answered.
+    /// </summary>
+    [Parameter] public string? UnsetLabel { get; set; }
+
+    /// <summary>The value it has while unset.</summary>
+    [Parameter] public Standing? Standing { get; set; }
+
+    /// <summary>The place's name, for its fields' labels.</summary>
+    [Parameter] public string Label { get; set; } = "value";
+
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    /// <summary>Whether the place is required and has no value while it is unset. This blocks a save.</summary>
+    [Parameter] public bool Missing { get; set; }
+
+    /// <summary>Whether the way it is answered is chosen here; false where the caller has chosen it already.</summary>
+    [Parameter] public bool ShowMode { get; set; } = true;
+
+    /// <summary>
+    /// The dependencies that publish an output of this place's type. A reference may name only these.
+    /// </summary>
+    private IReadOnlyList<AnswerTarget> Candidates => [.. Targets.Where(target => target.Offers(Schema?.RawJson))];
+
+    private bool AllowsTemplate => Schema is null || Schema.Type is JsonSchemaType.Text or JsonSchemaType.Unknown;
+
+    /// <summary>
+    /// A secret resolves to a reference that the module mounts, which is an object. So only a place that takes an
+    /// object is offered a secret.
+    /// </summary>
+    private bool AllowsSecret =>
+        Schema is null || Schema.Type is JsonSchemaType.Object or JsonSchemaType.Map or JsonSchemaType.Unknown;
+
+    private IReadOnlyList<string> OutputsOf(string? key) =>
+        Targets.FirstOrDefault(target => target.Key == key)?.OutputsFor(Schema?.RawJson) ?? [];
+
+    private Task ModeChanged(string? mode)
+    {
+        Answer.Mode = mode ?? Answer.Unset;
+
+        if (Answer.Mode == Answer.Value && string.IsNullOrWhiteSpace(Answer.Json))
+            Answer.Json = Standing?.Json;
+
+        if (Answer is { Mode: Answer.Dependency, Target: null } && Candidates.Count > 0)
+        {
+            Answer.Target = Candidates[0].Key;
+            Answer.Output = OutputsOf(Answer.Target).FirstOrDefault();
+        }
+
+        return OnChange.InvokeAsync();
+    }
+
+    private Task JsonChanged(string? json)
+    {
+        Answer.Json = json;
+        return OnChange.InvokeAsync();
+    }
+
+    private Task TextChanged(string? text)
+    {
+        Answer.Text = text;
+        return OnChange.InvokeAsync();
+    }
+
+    /// <summary>
+    /// A new dependency keeps the output only if it publishes it, so a reference never names an output that is not
+    /// there.
+    /// </summary>
+    private Task TargetChanged(string? key)
+    {
+        Answer.Target = key;
+        var outputs = OutputsOf(key);
+
+        if (outputs.Count > 0 && !outputs.Contains(Answer.Output ?? string.Empty))
+            Answer.Output = outputs[0];
+
+        return OnChange.InvokeAsync();
+    }
+
+    private Task OutputChanged(string? output)
+    {
+        Answer.Output = output;
+        return OnChange.InvokeAsync();
+    }
+
+    private Task SecretKeyChanged(string? key)
+    {
+        Answer.SecretKey = key;
+        return OnChange.InvokeAsync();
+    }
+
+    private Task SecretVersionChanged(string? version)
+    {
+        Answer.SecretVersion = version;
+        return OnChange.InvokeAsync();
+    }
+}

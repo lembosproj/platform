@@ -1,0 +1,43 @@
+@*
+    Describing anything whose description is its own contract.
+
+    Generic for the reason RenameDialog is: the act is the same on every kind — one field of prose, saved whole,
+    empty meaning "remove it". Eight copies of this dialog differed only in the mutation they called and the
+    helper line under the field, so those are what a page supplies.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Description updated." OnSubmit="@Submit">
+    <ChildContent Context="errors">
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="4" AutoFocus="true"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="@HelperText" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    /// <summary>
+    /// The field the server names in a refusal, so the refusal is shown on the control that caused it.
+    /// </summary>
+    private const string DescriptionField = "Description";
+
+    [Parameter] public string? CurrentDescription { get; set; }
+
+    /// <summary>
+    /// What a description of this type is for. A note that leaving it empty removes it is added after it.
+    /// </summary>
+    [Parameter] public string? Helper { get; set; }
+
+    /// <summary>Saves the description; null removes it.</summary>
+    [Parameter, EditorRequired] public Func<string?, Task<MutationOutcome>> Save { get; set; } = null!;
+
+    private string? _description;
+
+    private string HelperText => Helper is { Length: > 0 } helper
+        ? $"{helper} Leave empty to remove it."
+        : "Leave empty to remove it.";
+
+    protected override void OnInitialized() => _description = CurrentDescription;
+
+    private Task<MutationOutcome> Submit() => Save(string.IsNullOrWhiteSpace(_description) ? null : _description);
+}

@@ -1,0 +1,69 @@
+@*
+    The top of every page: what this is, and what you can do here.
+
+    No breadcrumbs. The trail lives in the app bar, published by the page through BreadcrumbService and
+    rendered once by the layout — a second copy here would be the same trail in two places, free to disagree
+    the moment a page set one and not the other. The
+    description is not decoration — most of these aggregates are named after a domain concept whose meaning is
+    not guessable from the name, and a screen that assumes the reader already knows is a screen only its
+    author can use.
+*@
+
+<div class="mb-4">
+    <div class="d-flex flex-wrap align-start justify-space-between" style="gap:1rem">
+        <div class="page-header-identity">
+            @if (Icon is not null)
+            {
+                <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Large" Class="page-header-icon" />
+            }
+            <div class="page-header-text">
+                <MudText Typo="Typo.h5">@Title</MudText>
+                @if (!string.IsNullOrWhiteSpace(Description))
+                {
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@Description</MudText>
+                }
+                @if (Provenance is not null)
+                {
+                    <div class="mt-1">@Provenance</div>
+                }
+            </div>
+        </div>
+
+        @if (Actions is not null)
+        {
+            @* Wrapped so a page's action slot never has to know how it is aligned. *@
+            <div class="d-flex align-center" style="gap:.5rem">@Actions</div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>What this aggregate is for, in a sentence. Taken from the Module doc under docs/domain.</summary>
+    [Parameter] public string? Description { get; set; }
+
+    /// <summary>
+    /// The glyph of what the page is about (on a Portal page, its entity type), on a tile of its colour beside the
+    /// title. The page shows what sort of thing it is about before the name is read.
+    /// </summary>
+    [Parameter] public string? Icon { get; set; }
+
+    [Parameter] public Color IconColor { get; set; } = Color.Primary;
+
+    /// <summary>
+    /// A line under the description, for whatever a page needs to say about itself before its tabs.
+    /// </summary>
+    /// <remarks>
+    /// A slot, not parameters, because Identity also renders this library and its pages have no audit trail.
+    /// <para>
+    /// <b>Not named <c>Meta</c>.</b> Razor matches element names against HTML's case-insensitively, so a child-content
+    /// parameter called <c>Meta</c> is parsed as the void element <c>&lt;meta&gt;</c>. The error then blames the
+    /// component around it for never being closed.
+    /// </para>
+    /// </remarks>
+    [Parameter] public RenderFragment? Provenance { get; set; }
+
+    /// <summary>The page's actions. Each one should be behind a <c>PermissionView</c> (ADR017).</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

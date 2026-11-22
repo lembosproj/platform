@@ -1,0 +1,63 @@
+@*
+    Loading, failed, empty and content are four different facts, and this is the only place the Portal decides
+    how each looks.
+
+    A component rather than a convention, because the convention is the thing that erodes. The failure this
+    prevents is a screen that lies: an empty table that was actually a failed fetch is indistinguishable from
+    a real absence of rows, and on a control plane that is the difference between "nothing is deployed" and
+    "we cannot see what is deployed". A page that renders through this cannot express that confusion, because
+    the empty branch is only reachable when the request succeeded.
+
+    The failed branch always offers a retry. A transient failure with no way back leaves a reload as the only
+    recovery, which on an authenticated page costs the user their place.
+*@
+
+@* A wait is drawn only once it has lasted a moment (AfterAMoment): most reads come back before a spinner would be seen. *@
+@if (Busy && BusyContent is not null)
+{
+    <div role="status" aria-live="polite" aria-label="@(BusyLabel ?? "Loading")">
+        <AfterAMoment>@BusyContent</AfterAMoment>
+    </div>
+}
+else if (Busy)
+{
+    <div role="status" aria-live="polite" aria-label="@(BusyLabel ?? "Loading")">
+        <AfterAMoment>
+            <div class="d-flex justify-center align-center pa-8">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" aria-label="Loading" />
+                @if (!string.IsNullOrWhiteSpace(BusyLabel))
+                {
+                    <MudText Typo="Typo.body2" Class="ml-4 mud-text-secondary">@BusyLabel</MudText>
+                }
+            </div>
+        </AfterAMoment>
+    </div>
+}
+else if (!string.IsNullOrWhiteSpace(Error))
+{
+    @*
+        The server's own message, not a generic one. The Orchestrator's error filter guarantees what reaches
+        here is caller-facing — a policy's authored refusal, or which field failed validation — so replacing
+        it with "something went wrong" would discard the only part that says what to do.
+    *@
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="my-4">
+        <div class="d-flex align-center justify-space-between" style="gap:1rem">
+            <MudText Typo="Typo.body2">@Error</MudText>
+            @if (OnRetry.HasDelegate)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
+                           StartIcon="@LembosIcons.Ui.Refresh" OnClick="OnRetry">
+                    Retry
+                </MudButton>
+            }
+        </div>
+    </MudAlert>
+}
+else if (IsEmpty)
+{
+    <EmptyState Icon="@EmptyIcon" Title="@EmptyTitle" Description="@EmptyDescription" Actions="@EmptyActions" />
+}
+else
+{
+    @ChildContent
+}

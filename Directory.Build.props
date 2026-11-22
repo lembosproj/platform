@@ -1,0 +1,33 @@
+<Project>
+
+    <PropertyGroup>
+        <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <SuppressNETCoreSdkPreviewMessage>true</SuppressNETCoreSdkPreviewMessage>
+        <DebugType>embedded</DebugType>
+        <DebugSymbols>true</DebugSymbols>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!--
+          Vulnerability auditing, on. It was off, with no note saying why, in a repo that treats warnings as
+          errors and runs Dependabot weekly — so the one check that reports a *known* CVE in a dependency was
+          the one thing switched off.
+
+          Mode "all" audits transitive packages too, which is where this class of problem usually is: nothing
+          here references a vulnerable package directly, and a direct-only audit would have said so.
+        -->
+        <NuGetAudit>true</NuGetAudit>
+        <NuGetAuditMode>all</NuGetAuditMode>
+        <NuGetAuditLevel>moderate</NuGetAuditLevel>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- NetEscapades.EnumGenerators.Generators uses DescriptionAttribute to generate the enum values -->
+        <EnumGenerator_EnumMetadataSource>DescriptionAttribute</EnumGenerator_EnumMetadataSource>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- Forces all test projects to use the centralized configuration file -->
+        <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --config-file "$(MSBuildThisFileDirectory).testconfig.json"</TestingPlatformCommandLineArguments>
+    </PropertyGroup>
+
+</Project>

@@ -1,0 +1,449 @@
+# The Platform slice's second list page. An execution target is something the platform is connected to — a
+# cloud account or a standalone cluster — so what distinguishes two rows is what kind of thing
+# it is, whether the platform can still reach it, and what it advertises. Capabilities are qualitative claims
+# a version's requirements are checked against; whether a blueprint can run there follows from the type.
+query ListExecutionTargets(
+  $search: String
+  $status: String
+  $provider: String
+  $type: String
+  $capability: String
+  $skip: Int
+  $take: Int
+  $ownerIds: [UUID!]
+) {
+  executionTargets(
+    search: $search
+    status: $status
+    provider: $provider
+    type: $type
+    capability: $capability
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      provider
+      type
+      status
+      # Carried alongside status rather than derived from it in the page: the domain decides what "accepting
+      # work" means, and a target that is draining is active-looking and must not receive anything new.
+      isAcceptingWork
+      # Whether the platform could reach it last time it tried. Separate from status, because a target
+      # nobody has drained can still have stopped answering.
+      verificationStatus
+      # Set while a check is outstanding, so a row can say "checking" instead of repeating a stale answer.
+      checkRequestedAt
+      emulatorUrl
+      capabilities
+      # Registered or built, and if built, where. A generated target is a level of an environment blueprint
+      # made reachable, so the list says which environment it belongs to rather than leaving it to read as
+      # one more account somebody registered.
+      ...TargetOriginFields
+    }
+  }
+  # The providers a filter offers, as the types yield them: the server's, so a new type needs no copy here.
+  executionTargetTypes {
+    type
+    provider
+  }
+}
+
+# The detail page. Unlike a blueprint, a target has no versions — it is mutable, and the facts worth reading
+# are where it is, how the platform authenticates, whether that still works, and what it advertises.
+query GetExecutionTarget($id: UUID!) {
+  executionTarget(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    provider
+    type
+    status
+    isAcceptingWork
+    description
+    # Where it came from: a generated target's builder, environment, slot and the registered target it is
+    # reached through (ADR011); a registered one's credential — who that is, never its secret: the only path
+    # that yields anything usable is a session issued to a run. A generated target names none: it is reached
+    # through its parent's.
+    origin {
+      ...OriginFields
+      ...OriginCredentialFields
+    }
+    # Where it is, with its type's own fields. accountId is what a run asserts it reached, so a run cannot
+    # silently land in the wrong account; a present emulator is what marks this one.
+    ...ExecutionTargetConnectionFields
+    # An AWS account's bucket, an Azure subscription's storage, or a GCP project's bucket, for its levels' state.
+    ...StateBucketFields
+    ...StateStorageFields
+    ...GcsStateBucketFields
+    method
+    # An observation, so it carries when it was taken. A stale Reachable is worse than Unknown, which is
+    # why changing the connection or the credential clears it.
+    verificationStatus
+    verifiedAt
+    verificationMessage
+    # Set from the moment a check is asked for until the check made for it ends, answered or not.
+    checkRequestedAt
+    # The routing key. Empty is a real answer and a consequential one: a target advertising nothing
+    # satisfies only a version that requires nothing.
+    capabilities
+    owner {
+      id
+      name
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+
+  # What environment blueprints built through this target, for the band's figure and the note under it; the
+  # tab pages the rows itself (ListGeneratedTargets). Only a registered target can be a parent, so the page
+  # ignores this for a generated one.
+  generatedHere: executionTargets(parentId: $id, take: 50) {
+    totalCount
+    items {
+      isAcceptingWork
+      # Selected as the target's own origin is: an origin has no id, so one reader reads every selection of it here.
+      origin {
+        ...OriginFields
+        ...OriginCredentialFields
+      }
+    }
+  }
+}
+
+# One page of what was built through a registered target — the Generated here tab's own query, so it pages on
+# the server.
+query ListGeneratedTargets($parentId: UUID!, $skip: Int, $take: Int) {
+  executionTargets(parentId: $parentId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      status
+      ...TargetOriginFields
+    }
+  }
+}
+
+# How a target came to be (ADR011): registered, naming a credential, or generated by an environment blueprint — what
+# built it, in which environment and slot, and the registered target it is reached through. The same selection wherever
+# an operation reads an origin: an origin has no id, and StrawberryShake reads every selection of one type in an
+# operation with one reader, so a smaller one would starve the rest. The detail page adds the credential to it, beside
+# OriginFields rather than beside this: a field selected both in a fragment and next to it loses what is next to it.
+fragment TargetOriginFields on ExecutionTarget {
+  origin {
+    ...OriginFields
+  }
+}
+
+fragment OriginFields on TargetOrigin {
+  # Whether people edit it: a generated target follows what its blueprint builds.
+  isEditable
+  ...RegisteredOriginFields
+  ...GeneratedOriginFields
+}
+
+fragment RegisteredOriginFields on RegisteredOrigin {
+  credentialId
+}
+
+fragment GeneratedOriginFields on GeneratedOrigin {
+  parentId
+  generatedByType
+  generatedById
+  environmentId
+  slotName
+}
+
+# Who a registered target's credential authenticates as — never its secret. The detail page's alone: a list asking it
+# would need the credentials' read permission of every reader.
+fragment OriginCredentialFields on RegisteredOrigin {
+  credential {
+    id
+    qualifiedName
+    type
+    origin {
+      ...CredentialOriginFields
+    }
+    ...CredentialIdentityFields
+  }
+}
+
+# The bucket a level keeping its state in S3 in an AWS account keeps it in — null until the platform makes one on first
+# use.
+fragment StateBucketFields on AwsAccountTarget {
+  stateBucket {
+    bucketName
+    region
+  }
+}
+
+fragment StateStorageFields on AzureSubscriptionTarget {
+  stateStorage {
+    ...AzureStateStorageFields
+  }
+}
+
+# Named apart from an AWS account's bucket, whose shape is another.
+fragment GcsStateBucketFields on GcpProjectTarget {
+  gcsStateBucket: stateBucket {
+    ...GcsStateBucketValueFields
+  }
+}
+
+fragment GcsStateBucketValueFields on GcsStateBucket {
+  location
+  bucketName
+}
+
+fragment AzureStateStorageFields on AzureStateStorage {
+  resourceGroup
+  storageAccount
+  container
+  location
+}
+
+# Names for the environments generated targets belong to. The origin carries only an id, and "built in
+# northwind/staging" is the sentence a reader wants — not a link titled "this environment". Its own query
+# because it needs delivery:environments:read: folded into the page's query, a reader without it would lose
+# the whole page rather than the names.
+query ListEnvironmentNames {
+  environments(take: 50) {
+    items {
+      id
+      qualifiedName
+    }
+  }
+}
+
+# ── Managing a registered target ──
+#
+# A generated target has none of these: it follows what its blueprint's level builds, and the domain refuses
+# a hand edit that the next build would silently overwrite.
+
+mutation RegisterExecutionTarget($input: RegisterExecutionTargetInput!) {
+  registerExecutionTarget(input: $input) {
+    id
+  }
+}
+
+# The credentials a target owned by $ownerId may name: its group's and its ancestors', of a type some target
+# authenticates with (ADR011). The sheet narrows them to the ones its target type takes.
+query ListTargetCredentials($ownerId: UUID!) {
+  credentials(purpose: "ExecutionTarget", usableByOwnerId: $ownerId, take: 50) {
+    items {
+      id
+      qualifiedName
+      type
+      origin {
+        ...CredentialOriginFields
+      }
+    }
+  }
+}
+
+# What the Edit connection sheet starts from: where a registered target is now, in full — its emulator's path style, its
+# CA and its state bucket included, which no page shows — and what stands on it, which decides whether where it is can
+# change.
+query GetExecutionTargetConnection($id: UUID!) {
+  executionTarget(id: $id) {
+    id
+    type
+    emulatorUrl
+    ...AwsAccountConnectionEditFields
+    ...KubernetesClusterConnectionEditFields
+    ...CloudflareAccountConnectionEditFields
+    ...AzureSubscriptionConnectionEditFields
+    ...GcpProjectConnectionEditFields
+  }
+  executionTargetUse(id: $id) {
+    placeIsFixed
+    whyPlaceIsFixed
+    instances
+    generatedTargets
+  }
+}
+
+fragment AwsAccountConnectionEditFields on AwsAccountTarget {
+  accountId
+  partition
+  usePathStyle
+  stateBucket {
+    bucketName
+    region
+  }
+}
+
+fragment KubernetesClusterConnectionEditFields on KubernetesClusterTarget {
+  serverUrl
+  certificateAuthority
+}
+
+fragment AzureSubscriptionConnectionEditFields on AzureSubscriptionTarget {
+  subscriptionId
+  cloud
+  stateStorage {
+    ...AzureStateStorageFields
+  }
+}
+
+fragment GcpProjectConnectionEditFields on GcpProjectTarget {
+  projectId
+  universeDomain
+  gcsStateBucket: stateBucket {
+    ...GcsStateBucketValueFields
+  }
+}
+
+# Named apart from an AWS account's, which may be null where a Cloudflare account's never is.
+fragment CloudflareAccountConnectionEditFields on CloudflareAccountTarget {
+  cloudflareAccountId: accountId
+}
+
+# Says where a registered target now is. Answers on the target, which is checked again.
+mutation UpdateExecutionTargetConnection($input: UpdateExecutionTargetConnectionInput!) {
+  updateExecutionTargetConnection(input: $input) {
+    id
+  }
+}
+
+mutation ChangeExecutionTargetCredential($input: ChangeExecutionTargetCredentialInput!) {
+  changeExecutionTargetCredential(input: $input) {
+    id
+  }
+}
+
+# Asks the worker to try the target again. The answer arrives on the target itself, which is why this returns
+# the field the page watches rather than a result.
+mutation RequestExecutionTargetCheck($input: RequestExecutionTargetCheckInput!) {
+  requestExecutionTargetCheck(input: $input) {
+    id
+    checkRequestedAt
+  }
+}
+
+mutation RenameExecutionTarget($input: RenameExecutionTargetInput!) {
+  renameExecutionTarget(input: $input) {
+    id
+  }
+}
+
+mutation UpdateExecutionTargetDescription($input: UpdateExecutionTargetDescriptionInput!) {
+  updateExecutionTargetDescription(input: $input) {
+    id
+  }
+}
+
+mutation ChangeExecutionTargetOwner($input: ChangeExecutionTargetOwnerInput!) {
+  changeExecutionTargetOwner(input: $input) {
+    id
+  }
+}
+
+mutation ReplaceExecutionTargetCapabilities($input: ReplaceExecutionTargetCapabilitiesInput!) {
+  replaceExecutionTargetCapabilities(input: $input) {
+    id
+  }
+}
+
+mutation DrainExecutionTarget($input: DrainExecutionTargetInput!) {
+  drainExecutionTarget(input: $input) {
+    id
+  }
+}
+
+mutation ActivateExecutionTarget($input: ActivateExecutionTargetInput!) {
+  activateExecutionTarget(input: $input) {
+    id
+  }
+}
+
+mutation DecommissionExecutionTarget($input: DecommissionExecutionTargetInput!) {
+  decommissionExecutionTarget(input: $input) {
+    id
+  }
+}
+
+# Each type of target with its rules and the credential types it takes — the rules themselves, so the register sheet
+# offers only what the target will accept, and a blueprint's target generation offers each exchange with the fields
+# its target is given.
+query ListExecutionTargetTypes {
+  executionTargetTypes {
+    ...ExecutionTargetTypeRulesFields
+  }
+}
+
+# A type of target's rules as a form reads them, and each way to authenticate to it.
+fragment ExecutionTargetTypeRulesFields on ExecutionTargetTypeRules {
+  type
+  provider
+  takesRegion
+  credentialTypes
+  methods {
+    ...CredentialMethodRulesFields
+  }
+}
+
+fragment CredentialMethodRulesFields on CredentialMethodRules {
+  method
+  exchangesFrom
+  generatedFields
+}
+
+# Where a target is, with each type's own fields under a fragment of its own, so a page reads the type it has rather
+# than nulls for every field another type has.
+fragment ExecutionTargetConnectionFields on ExecutionTarget {
+  emulatorUrl
+  ...AwsAccountConnectionFields
+  ...AzureSubscriptionConnectionFields
+  ...GcpProjectConnectionFields
+  ...KubernetesClusterConnectionFields
+  ...CloudflareAccountConnectionFields
+}
+
+fragment AwsAccountConnectionFields on AwsAccountTarget {
+  accountId
+  partition
+}
+
+fragment AzureSubscriptionConnectionFields on AzureSubscriptionTarget {
+  subscriptionId
+  cloud
+}
+
+fragment GcpProjectConnectionFields on GcpProjectTarget {
+  projectId
+  universeDomain
+}
+
+fragment KubernetesClusterConnectionFields on KubernetesClusterTarget {
+  serverUrl
+  clusterNamespace
+  eks {
+    ...EksClusterFields
+  }
+}
+
+fragment EksClusterFields on EksCluster {
+  clusterName
+  region
+}
+
+# Named apart from an AWS account's, which may be null where a Cloudflare account's never is.
+fragment CloudflareAccountConnectionFields on CloudflareAccountTarget {
+  cloudflareAccountId: accountId
+}

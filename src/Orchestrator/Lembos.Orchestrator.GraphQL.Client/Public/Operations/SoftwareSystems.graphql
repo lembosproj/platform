@@ -1,0 +1,180 @@
+# The Catalog's SoftwareSystems slice.
+#
+# The grouping every other module references, which is why the detail page's job is mostly to answer "what
+# is in it" — a system with no components and no apis is a name somebody reserved, and that is worth being
+# able to see.
+query ListSoftwareSystems(
+  $search: String
+  $status: String
+  $businessDomainId: UUID
+  $skip: Int
+  $take: Int
+  # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
+  $ownerIds: [UUID!]
+) {
+  softwareSystems(
+    search: $search
+    status: $status
+    businessDomainId: $businessDomainId
+    skip: $skip
+    take: $take
+    ownerIds: $ownerIds
+  ) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      status
+      metadata {
+        description
+      }
+      owner {
+        name
+      }
+      businessDomain {
+        id
+        qualifiedName
+      }
+    }
+  }
+}
+
+query GetSoftwareSystem($id: UUID!) {
+  softwareSystem(id: $id) {
+    id
+    name
+    namespace
+    qualifiedName
+    status
+    metadata {
+      description
+      tags
+      links {
+        title
+        url
+        icon
+        type
+      }
+    }
+    owner {
+      id
+      name
+    }
+    businessDomain {
+      id
+      qualifiedName
+      type
+    }
+    audit {
+      concurrencyToken
+      createdAt
+      lastModifiedAt
+      createdBy {
+        ...ActorFields
+      }
+      lastModifiedBy {
+        ...ActorFields
+      }
+    }
+  }
+}
+
+# What the system contains, one operation per kind so each keeps its own paging and each tab fetches only
+# when it is opened.
+query ListComponentsInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
+  components(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      lifecycle
+      status
+      metadata {
+        description
+      }
+    }
+  }
+}
+
+query ListApisInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
+  apis(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      type
+      lifecycle
+      status
+      latestPublishedVersionTag
+    }
+  }
+}
+
+query ListResourcesInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
+  resources(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+    totalCount
+    items {
+      id
+      qualifiedName
+      status
+      metadata {
+        description
+      }
+    }
+  }
+}
+
+# ── Commands ──
+#
+# One mutation per user action, for the same reason as business domains: a system's name, its metadata, the
+# domain it sits under and the group that owns it are four independent contracts. A single Save spanning them
+# would have no way to describe a partial failure.
+#
+# There is no change-type here. A software system has no type — it is the grouping, and what varies is what
+# is inside it.
+
+mutation CreateSoftwareSystem($input: CreateSoftwareSystemInput!) {
+  createSoftwareSystem(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation RenameSoftwareSystem($input: RenameSoftwareSystemInput!) {
+  renameSoftwareSystem(input: $input) {
+    id
+    qualifiedName
+  }
+}
+
+mutation UpdateSoftwareSystemMetadata($input: UpdateSoftwareSystemMetadataInput!) {
+  updateSoftwareSystemMetadata(input: $input) {
+    id
+  }
+}
+
+mutation ChangeSoftwareSystemBusinessDomain($input: ChangeSoftwareSystemBusinessDomainInput!) {
+  changeSoftwareSystemBusinessDomain(input: $input) {
+    id
+  }
+}
+
+mutation ChangeSoftwareSystemOwner($input: ChangeSoftwareSystemOwnerInput!) {
+  changeSoftwareSystemOwner(input: $input) {
+    id
+  }
+}
+
+mutation ArchiveSoftwareSystem($input: ArchiveSoftwareSystemInput!) {
+  archiveSoftwareSystem(input: $input) {
+    id
+    status
+  }
+}
+
+mutation RestoreSoftwareSystem($input: RestoreSoftwareSystemInput!) {
+  restoreSoftwareSystem(input: $input) {
+    id
+    status
+  }
+}

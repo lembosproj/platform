@@ -1,0 +1,55 @@
+@page "/not-found"
+@layout PortalLayout
+@using Lembos.Components.Icons
+@using Lembos.Portal.Components.Shared
+@using Microsoft.AspNetCore.Http
+
+@*
+    An address that names no page, drawn inside the Portal rather than as the framework's one line of text.
+
+    Reached two ways, and both land here: the Router's NotFoundPage for an unknown route inside a circuit, and
+    status-code re-execution for one opened directly, refreshed or followed from a link — which is how a stale
+    link actually arrives. Inside the layout, so the rail and the app bar are still there to go somewhere else
+    with; a bare page leaves the reader the back button and nothing more.
+
+    A detail page whose id names nothing is not this page. It has its own not-found state (ADR017), which can
+    say what kind of thing was missing and link back to that list; this one only knows the address was wrong.
+*@
+
+<PageTitle>@Title · Lembos</PageTitle>
+
+<div class="not-found">
+    <ToneIcon Icon="@LembosIcons.Ui.SearchOff" Color="Color.Primary" Size="Size.Large" />
+
+    <MudText Typo="Typo.h5" HtmlTag="h1" Class="mt-4">@Title</MudText>
+    <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2">@Explanation</MudText>
+
+    <div class="not-found-acts mt-6">
+        <MudButton Href="/" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@LembosIcons.Ui.Home">
+            Overview
+        </MudButton>
+        @foreach (var module in PortalModule.All)
+        {
+            <MudButton Href="@($"/{module.Root}")" Variant="Variant.Outlined" StartIcon="@module.Icon">
+                @module.Label
+            </MudButton>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Present while the page is prerendered for a re-executed request; null inside a circuit.</summary>
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    /// <summary>
+    /// Re-execution sends every bodyless error here, not only 404s. A 400 shown as "page not found" sends the reader
+    /// looking for a typo in an address that was fine, so other codes say what they were.
+    /// </summary>
+    private int Status => HttpContext?.Response.StatusCode is >= 400 and var code ? code : 404;
+
+    private string Title => Status == 404 ? "Page not found" : "This request could not be completed";
+
+    private string Explanation => Status == 404
+        ? "Nothing in the Portal lives at this address. The link may be mistyped, or what it pointed at may have moved."
+        : $"The server answered {Status}. Going back and trying again usually works; if it does not, the address may be wrong.";
+}

@@ -1,0 +1,94 @@
+@*
+    A slot in one line: its name, whether new work may be scheduled there, whether it stands and is healthy, and
+    what its newest work is doing — the line a reader scans to decide where to look. The Overview's slot cards and the
+    Slot allocation tab's rail both lead with it, so a slot reads the same in both.
+
+    Cordoned and draining are said because they change what the slot is for; schedulable is the norm and says
+    nothing. The state is the slot instance's, so a slot not built yet has none to say. Drift and ill health are
+    different failures and the details tell them apart; here they are badges.
+*@
+
+<div class="slot-head">
+    <MudIcon Icon="@LembosIcons.Slot" Size="Size.Small" Class="mud-text-secondary" />
+    <span class="slot-head-name">@Slot.Name</span>
+
+    @if (Slot.Instance is { SlotState: { } state } && state != SlotState.Schedulable)
+    {
+        <MudTooltip Text="@SlotStates.Describe(state)">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@SlotStates.ColourOf(state)">
+                @state.ToString().ToLowerInvariant()
+            </MudChip>
+        </MudTooltip>
+    }
+
+    @if (Slot.Instance is not { } standing)
+    {
+        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">not built</MudChip>
+    }
+    else
+    {
+        @*
+            Two facts, one shown at a time: while the slot stands its health is the news, and live is the norm; while
+            it is being built or torn down, that is the news, and its health would describe something not there.
+        *@
+        @if (standing is { Lifecycle: InstanceLifecycle.Live, IsStanding: false })
+        {
+            @* Live on the landing zone every slot shares, with nothing of its own built: neither healthy nor drifted —
+               there is no slot yet to be either. *@
+            <MudTooltip Text="Its slot level has not been built yet.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default">not built</MudChip>
+            </MudTooltip>
+        }
+        else if (standing.Lifecycle == InstanceLifecycle.Live)
+        {
+            <MudTooltip Text="Health — what the slot was last observed doing.">
+                <StatusChip Value="@standing.Observed.Health" />
+            </MudTooltip>
+        }
+        else
+        {
+            <MudTooltip Text="Lifecycle — whether the slot is built and standing.">
+                <StatusChip Value="@standing.Lifecycle" />
+            </MudTooltip>
+        }
+
+        @if (standing is { IsOutOfDate: true, IsStanding: true })
+        {
+            @* Behind what its version asks for, which a build changes: information, never drift (ADR005). *@
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info">out of date</MudChip>
+        }
+
+        @if (!Standing.IsDeclared(Slot.Name))
+        {
+            <MudTooltip Text="The version in force does not declare this slot.">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Warning">undeclared</MudChip>
+            </MudTooltip>
+        }
+
+        @*
+            The newest work at the slot, as the server says it, where it did not succeed: a build running or waiting, a
+            drain, one that failed. A success is said by when the slot was built, so the header never puts an older
+            "succeeded" beside a newer "built".
+        *@
+        @if (ShowsLastRollout && standing.LatestGroupExecution is IGroupExecutionSummaryFields latest
+             && latest.Status is not (StepStatus.Succeeded or StepStatus.Inactive or StepStatus.Skipped))
+        {
+            <span class="slot-head-when">
+                <MudLink Href="@WorkflowLinks.Workflow(EntityTypes.Environments.HrefFor(Standing.Environment.Id), latest.WorkflowId)"
+                         Typo="Typo.caption">
+                    last work @StatusPresentation.Label(latest.Status).ToLowerInvariant()
+                    <Timestamp Value="@(latest.EndedAt ?? latest.ReachedAt)" />
+                </MudLink>
+            </span>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EnvironmentStanding Standing { get; set; } = null!;
+
+    [Parameter, EditorRequired] public SlotRow Slot { get; set; } = null!;
+
+    /// <summary>Whether the last rollout is shown. It is not shown in the rail, which is too narrow for it.</summary>
+    [Parameter] public bool ShowsLastRollout { get; set; } = true;
+}

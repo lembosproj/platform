@@ -1,0 +1,189 @@
+using System.Text.RegularExpressions;
+
+namespace Lembos.Integrations.Ci.Tests;
+
+/// <summary>
+/// Each CI system's wrapper against the inputs the program reads. Nothing else connects the two: a CI system passes
+/// an unmapped input nowhere and says nothing, and the program sees an empty variable.
+/// </summary>
+[TestClass]
+public partial class WrapperMetadataTests
+{
+    private const string GitHub = "GitHub";
+    private const string GitLab = "GitLab";
+    private const string AzureDevOps = "AzureDevOps";
+
+    private static readonly string Integrations = Path.Combine(AppContext.BaseDirectory, "Integrations");
+
+    // What the GitLab template takes from the project's or group's CI/CD variables rather than as inputs.
+    private static readonly string[] ConnectionVariables =
+        ["LEMBOS_CLIENT_ID", "LEMBOS_PRIVATE_KEY", "LEMBOS_IDENTITY_URL", "LEMBOS_ORCHESTRATOR_URL"];
+
+    /// <summary>One wrapper as these tests read it.</summary>
+    /// <param name="Reference">How the file refers to an input's value.</param>
+    /// <param name="Own">
+    /// Inputs the wrapper uses itself rather than passing to the program, each with the variable it reaches instead,
+    /// if any.
+    /// </param>
+    /// <param name="FromSettings">Variables taken from the CI system's settings rather than declared as inputs.</param>
+    /// <param name="Script">Where the wrapper fetches fetch-ci.sh from, resolved against the test's copy.</param>
+    private sealed record Wrapper(
+        string Text,
+        IReadOnlyList<string> Inputs,
+        Func<string, string> VariableFor,
+        Func<string, string> Reference,
+        IReadOnlyDictionary<string, string?> Own,
+        IReadOnlyList<string> FromSettings,
+        string Script);
+
+    [GeneratedRegex(@"^inputs:\n((?:  .*\n|\n)*)", RegexOptions.Multiline)]
+    private static partial Regex ActionInputs();
+
+    [GeneratedRegex(@"^  ([a-z][a-z-]*):\s*$", RegexOptions.Multiline)]
+    private static partial Regex ActionInputName();
+
+    [GeneratedRegex(@"^  inputs:\n((?:    .*\n|\n)*)", RegexOptions.Multiline)]
+    private static partial Regex SpecInputs();
+
+    [GeneratedRegex(@"^    ([a-z][a-z-]*):\s*$", RegexOptions.Multiline)]
+    private static partial Regex SpecInputName();
+
+    [GeneratedRegex(@"^parameters:\n((?:  .*\n|\n)*)", RegexOptions.Multiline)]
+    private static partial Regex Parameters();
+
+    [GeneratedRegex(@"^  - name: ([A-Za-z]+)\s*$", RegexOptions.Multiline)]
+    private static partial Regex ParameterName();
+
+    [GeneratedRegex(@"^\s+(LEMBOS_[A-Z_]+): (.+)$", RegexOptions.Multiline)]
+    private static partial Regex Variable();
+
+    [GeneratedRegex(@"""\$GITHUB_ACTION_PATH/([^""]+)""")]
+    private static partial Regex ActionScript();
+
+    [GeneratedRegex(@"https://raw\.githubusercontent\.com/lembosproj/platform/\$LEMBOS_CI_VERSION/src/Integrations/(\S+)""")]
+    private static partial Regex DownloadedScript();
+
+    [GeneratedRegex("(?<=[a-z0-9])(?=[A-Z])")]
+    private static partial Regex WordBoundary();
+
+    private static Wrapper Read(string wrapper)
+    {
+        switch (wrapper)
+        {
+            case GitHub:
+                {
+                    var text = File.ReadAllText(Path.Combine(Integrations, "GitHub", "publish-artifact", "action.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(ActionInputName(), ActionInputs().Match(text).Groups[1].Value),
+                        PipelineInputs.VariableFor,
+                        input => $"${{{{ inputs.{input} }}}}",
+                        new Dictionary<string, string?>(),
+                        [],
+                        Path.Combine(Integrations, "GitHub", "publish-artifact", ActionScript().Match(text).Groups[1].Value));
+                }
+            case GitLab:
+                {
+                    var text = File.ReadAllText(Path.Combine(Integrations, "GitLab", "publish-artifact.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(SpecInputName(), SpecInputs().Match(text).Groups[1].Value),
+                        PipelineInputs.VariableFor,
+                        input => $"$[[ inputs.{input} ]]",
+                        new Dictionary<string, string?>
+                        {
+                            ["version"] = "LEMBOS_CI_VERSION",
+                            ["needs"] = null,
+                            ["stage"] = null,
+                            ["job-name"] = null,
+                            ["image"] = null
+                        },
+                        ConnectionVariables,
+                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value));
+                }
+            case AzureDevOps:
+                {
+                    var text = File.ReadAllText(Path.Combine(Integrations, "AzureDevOps", "publish-artifact.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(ParameterName(), Parameters().Match(text).Groups[1].Value),
+                        parameter => PipelineInputs.VariableFor(WordBoundary().Replace(parameter, "-")),
+                        parameter => $"${{{{ parameters.{parameter} }}}}",
+                        new Dictionary<string, string?> { ["version"] = "LEMBOS_CI_VERSION", ["stepName"] = null },
+                        [],
+                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value));
+                }
+            default:
+                throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, null);
+        }
+    }
+
+    private static IReadOnlyList<string> Names(Regex name, string block) =>
+        [.. name.Matches(block).Select(match => match.Groups[1].Value)];
+
+    private static Dictionary<string, string> Variables(string text) =>
+        Variable().Matches(text).ToDictionary(match => match.Groups[1].Value, match => match.Groups[2].Value.Trim());
+
+    // Why: an input declared and not mapped is accepted by the CI system and dropped on the floor, so a team that
+    // sets it gets a build registered without it and no word of why.
+    [TestMethod]
+    [DataRow(GitHub)]
+    [DataRow(GitLab)]
+    [DataRow(AzureDevOps)]
+    public void EveryInput_ReachesTheProgramUnderItsDerivedName(string name)
+    {
+        var wrapper = Read(name);
+        var variables = Variables(wrapper.Text);
+
+        Assert.IsTrue(wrapper.Inputs.Count >= 8, "The inputs were not found; the parsing here has drifted from the file.");
+        foreach (var input in wrapper.Inputs)
+        {
+            var variable = wrapper.Own.TryGetValue(input, out var own) ? own : wrapper.VariableFor(input);
+            if (variable is null)
+                continue;
+
+            Assert.IsTrue(variables.TryGetValue(variable, out var value), $"'{input}' is not passed as {variable}.");
+            Assert.AreEqual(wrapper.Reference(input), value, $"{variable} does not carry '{input}'.");
+        }
+    }
+
+    // Why: provenance is filled from the pipeline's context rather than asked of the team, so nothing but the
+    // wrapper supplies it; a variable renamed on one side would make every publish fail as "required" in every
+    // repository that uses it.
+    [TestMethod]
+    [DataRow(GitHub)]
+    [DataRow(GitLab)]
+    [DataRow(AzureDevOps)]
+    public void TheWrapperSuppliesEverythingTheProgramRequires(string name)
+    {
+        var wrapper = Read(name);
+        var environment = Variables(wrapper.Text).Keys
+            .Concat(wrapper.FromSettings)
+            .ToDictionary(variable => variable, _ => (string?)"set", StringComparer.Ordinal);
+        var inputs = new PipelineInputs(environment);
+
+        PlatformConnection.Read(inputs);
+        ArtifactPublication.Read(inputs);
+
+        var missing = inputs.Problems.Where(problem => problem.Contains("is required", StringComparison.Ordinal));
+        Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, missing));
+        foreach (var variable in wrapper.FromSettings)
+            Assert.Contains(variable, wrapper.Text, $"The file does not tell its reader to set {variable}.");
+    }
+
+    // Why: the script has moved once already. A wrapper still pointing where it was fails only in a team's
+    // pipeline, as a missing file or a 404, and only once a release carries it.
+    [TestMethod]
+    [DataRow(GitHub)]
+    [DataRow(GitLab)]
+    [DataRow(AzureDevOps)]
+    public void TheWrapperFetchesTheScriptFromWhereItIs(string name)
+    {
+        var wrapper = Read(name);
+
+        Assert.AreEqual(
+            Path.GetFullPath(Path.Combine(Integrations, "fetch-ci.sh")),
+            Path.GetFullPath(wrapper.Script));
+        Assert.IsTrue(File.Exists(wrapper.Script), $"{wrapper.Script} does not exist.");
+    }
+}

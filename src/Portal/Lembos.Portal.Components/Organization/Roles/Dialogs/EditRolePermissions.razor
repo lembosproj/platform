@@ -1,0 +1,38 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    What the role grants.
+
+    Replace rather than a diff of grants and revokes. The editor holds the whole set, so sending it whole is
+    one command with one outcome — where N adds and M removes is a sequence that can stop halfway and leave
+    a role granting something nobody chose, with nothing on screen to say which half applied.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Permissions updated." OnSubmit="@Submit"
+                  Description="Everyone holding this role is affected immediately. Removing a permission takes it away from all of them.">
+    <ChildContent Context="errors">
+        <PermissionEditor Values="@_permissions" ValuesChanged="@(values => _permissions = values)"
+                          Error="@errors.Has(PermissionsField)"
+                          ErrorText="@errors.First(PermissionsField)" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string PermissionsField = "Permissions";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public IReadOnlyList<string>? CurrentPermissions { get; set; }
+
+    private IReadOnlyList<string> _permissions = [];
+
+    protected override void OnInitialized() => _permissions = CurrentPermissions ?? [];
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ReplaceRolePermissions.ExecuteAsync(
+            new ReplaceRolePermissionsInput { Id = Id, Permissions = [.. _permissions] });
+
+        return MutationOutcome.From(result);
+    }
+}

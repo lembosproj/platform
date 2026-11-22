@@ -1,0 +1,19 @@
+@*
+    State in Kubernetes: the key of the cluster that keeps it, and the namespace its Secret is in. Never the cluster this
+    blueprint builds — taking the level down would take the record of what it built with it — which publishing refuses.
+*@
+
+<StateKeyField @bind-Value="Draft.KubernetesKey" Reached="@Reached" TargetTypes="@Clusters" Placeholder="kubernetes.ops"
+               HelperText="The key of the cluster that keeps it, in a Secret locked by a Lease beside it." />
+
+<MudTextField @bind-Value="Draft.Namespace" Label="Namespace" Variant="Variant.Text" Margin="Margin.Dense"
+              Immediate="true" Class="contract-code-field" Placeholder="default"
+              HelperText="Where the Secret is kept. Empty takes the target's namespace." />
+
+@code {
+    private static readonly ExecutionTargetType[] Clusters = [ExecutionTargetType.KubernetesCluster];
+
+    [Parameter, EditorRequired] public TerraformStateDraft Draft { get; set; } = null!;
+
+    [Parameter] public IProviderReadingFields? Reached { get; set; }
+}

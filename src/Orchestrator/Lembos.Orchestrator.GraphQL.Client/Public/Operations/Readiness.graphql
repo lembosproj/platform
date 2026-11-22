@@ -1,0 +1,7 @@
+# One section of a draft as the server reads it — what publishing refuses from (ADR017). A fragment so every version
+# page draws its band from one generated type.
+fragment ReadinessSectionFields on ReadinessSection {
+  section
+  state
+  note
+}

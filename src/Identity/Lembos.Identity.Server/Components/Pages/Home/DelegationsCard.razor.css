@@ -1,0 +1,25 @@
+/* The sessions table's look: a row per application, its facts across, its action at the end. */
+.delegations ::deep .delegations-table {
+    background: transparent;
+}
+
+.delegations ::deep .delegations-table th {
+    white-space: nowrap;
+}
+
+.delegations-application {
+    display: inline-flex;
+    align-items: center;
+    gap: .625rem;
+    font-weight: 500;
+}
+
+.delegations-muted {
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.delegations-action {
+    text-align: right;
+    white-space: nowrap;
+}

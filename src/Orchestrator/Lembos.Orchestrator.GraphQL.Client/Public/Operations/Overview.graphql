@@ -1,0 +1,129 @@
+# The home page: what is for the reader, what needs attention in what their groups own, and what that is (ADR019).
+#
+# Four operations rather than one, each read leniently by the page. Every field is gated on its own read
+# permission, and a reader who may not see runs should lose that section rather than the page.
+# Every list asks for 50: the server refuses more rather than clamping.
+
+# The work failing in what the reader's groups own: the last work at each of their instances, where it failed. Worked
+# out by the server, so a failure followed by a success at the same place is history rather than listed.
+query GetFailingGroupExecutions($ownerIds: [UUID!]!) {
+  failingGroupExecutions(ownerIds: $ownerIds) {
+    ...GroupExecutionSummaryFields
+  }
+}
+
+# How what the reader's groups own stands: drift, levels out of date, placements that must leave a draining slot,
+# quarantined builds.
+query GetOverviewHealth($ownerIds: [UUID!]!) {
+  driftedWorkloadInstances(ownerIds: $ownerIds) {
+    id
+    subjectId
+    subjectType
+    # The workload's name, read through its type; each is gated on its own catalog read.
+    ...ComponentInstanceSubjectFields
+    ...ResourceInstanceSubjectFields
+    environmentId
+    environment {
+      qualifiedName
+    }
+    slotName
+    ownerId
+  }
+  # Foundations and slots not built as their version asks, each on its own: a slot is named, a foundation is its
+  # environment's.
+  outOfDateEnvironmentInstances(ownerIds: $ownerIds) {
+    id
+    environmentId
+    environmentName
+    ownerId
+    ...OutOfDateSlotFields
+  }
+  # Placements their owners have to move: the slot they stand in is draining. Action needed rather than a finding —
+  # the environment's owner asked for it, and nothing is removed for them, not at the deadline either.
+  placementsInDrainingSlots(ownerIds: $ownerIds) {
+    id
+    subjectId
+    subjectType
+    ...ComponentInstanceSubjectFields
+    ...ResourceInstanceSubjectFields
+    environmentId
+    environment {
+      qualifiedName
+    }
+    slotName
+    slotDrainingUntil
+    # Whether the drain's deadline has passed with the placement still there: the server's reading.
+    isOverdue
+    ownerId
+  }
+  artifacts(status: "Quarantined", ownerIds: $ownerIds, take: 50) {
+    items {
+      id
+      repository
+      tag
+      quarantineReason
+      component {
+        qualifiedName
+      }
+    }
+  }
+}
+
+# What the reader owns, filtered on the server by their groups: five of each to show, and the true count for
+# "+N more". The groups themselves come from SearchGroups — the same read "mine" uses on every list.
+query GetOverviewOwned($ownerIds: [UUID!]!) {
+  environments(ownerIds: $ownerIds, take: 5) {
+    totalCount
+    items {
+      id
+      qualifiedName
+    }
+  }
+  softwareSystems(ownerIds: $ownerIds, take: 5) {
+    totalCount
+    items {
+      id
+      qualifiedName
+    }
+  }
+  components(ownerIds: $ownerIds, take: 5) {
+    totalCount
+    items {
+      id
+      qualifiedName
+    }
+  }
+  resources(ownerIds: $ownerIds, take: 5) {
+    totalCount
+    items {
+      id
+      qualifiedName
+    }
+  }
+  blueprints(ownerIds: $ownerIds, take: 5) {
+    totalCount
+    items {
+      id
+      qualifiedName
+    }
+  }
+}
+
+# What is for the reader: their inbox counted, and what in it still needs them — unread, or an approval nobody has
+# answered — newest first.
+query GetOverviewInbox {
+  inboxSummary {
+    unread
+    awaitingDecision
+  }
+  notifications(open: true, take: 6) {
+    totalCount
+    items {
+      ...NotificationFields
+    }
+  }
+}
+
+fragment OutOfDateSlotFields on SlotInstance {
+  slotName
+}

@@ -1,0 +1,17 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!--
+  The token client against a stand-in token endpoint: what it signs and sends, how it reads the answer, and when it
+  asks again. What Identity then does with the request is Lembos.IntegrationTests' question, asked of the real one.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
+  </ItemGroup>
+
+</Project>

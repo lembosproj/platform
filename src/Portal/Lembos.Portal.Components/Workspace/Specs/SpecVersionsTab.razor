@@ -1,0 +1,369 @@
+@inherits LembosComponentBase
+
+@*
+    A spec as the set of its versions, the same on a component's page and a resource's: the versions down the side,
+    the one in view beside them, and on a draft a sheet per section — or per row, for a placement, a stage of the path
+    or an input — where it is read (ADR017).
+
+    In the order an author decides them: what it runs, where it runs and what it is given there, the shared
+    configuration it reads, and the order a release takes through where it runs.
+
+    Called "Version" on the page rather than "Spec", which names the container rather than the thing a reader comes
+    here for: one version of the subject's delivery decision — what it is written against, where it runs, what it
+    supplies.
+*@
+
+@if (Error is { Length: > 0 } error)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@error</MudAlert>
+}
+else if (!HasSpec)
+{
+    @* No spec at all. The act is the point: a version needs somewhere to be written to. *@
+    <RequestState Busy="@Busy" IsEmpty="@(!Busy)"
+                  EmptyTitle="Nothing declared yet"
+                  EmptyIcon="@LembosIcons.InstanceSpec"
+                  EmptyDescription="@($"Nothing states how this {Subject} runs or where. Declaring a spec creates somewhere for that to be said; the first version says it.")">
+        <EmptyActions>
+            <PermissionView Permission="@WritePermission">
+                <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
+                           OnClick="@(() => Act(SpecActs.DeclareSpec))">
+                    Declare a spec
+                </MudButton>
+            </PermissionView>
+        </EmptyActions>
+    </RequestState>
+}
+else if (Selected is not { } version)
+{
+    @if (Busy)
+    {
+        <LoadingSkeleton />
+    }
+    else
+    {
+        <NoVersionYet Message="@($"The spec exists and declares nothing. Nothing deploying reads this {Subject} until a version is published.")"
+                      Permission="@WritePermission"
+                      OnNewVersion="@(() => Act(SpecActs.NewVersion))" />
+    }
+}
+else
+{
+    var draft = IsDraft(version);
+
+    <VersionSwitcher Options="@Options" Selected="@version.VersionTag" SelectedChanged="@SelectedChanged"
+                     Open="@VersionOpen" OnClose="@OnVersionClosed">
+        <Actions>
+            <NewVersionButton Permission="@WritePermission" OnClick="@(() => Act(SpecActs.NewVersion))" />
+        </Actions>
+        <ChildContent>
+            <MudStack Spacing="3">
+                <VersionHead Tag="@version.VersionTag">
+                    <Chips>
+                        <StatusChip Value="@version.Status" />
+                        @if (version.IsEffective)
+                        {
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary">in force</MudChip>
+                        }
+                    </Chips>
+                    <Actions>
+                        @* A withdrawn spec version has no contract to bring it back, so no Reactivate is handed in. *@
+                        <VersionActs Status="@version.Status" PublishBlocker="@Readiness.Blocker(version.Readiness)"
+                                     WritePermission="@WritePermission"
+                                     ArchivePermission="@ArchivePermission"
+                                     DiscardPermission="@ArchivePermission"
+                                     OnRename="@(() => Act(SpecActs.RenameDraft, version))"
+                                     OnDiscard="@(() => Act(SpecActs.DiscardDraft, version))"
+                                     OnPublish="@(() => Act(SpecActs.Publish, version))"
+                                     OnDeprecate="@(() => Act(SpecActs.Deprecate, version))"
+                                     OnWithdraw="@(() => Act(SpecActs.Withdraw, version))" />
+                    </Actions>
+                </VersionHead>
+
+                <VersionNotes Notes="@version.Description" IsDraft="@draft" Permission="@WritePermission"
+                              OnEdit="@(() => Act(SpecActs.Notes, version))" />
+
+                @if (draft)
+                {
+                    <ReadinessCard Items="@(version.Readiness ?? [])" />
+                }
+                else if (!version.IsEffective)
+                {
+                    <NotInForceNotice CurrentTag="@InForce?.VersionTag"
+                                      CurrentHref="@(InForce is { } current && VersionHref is { } href ? href(current.VersionTag) : null)" />
+                }
+
+                @* A withdrawn version may not be resolved through, so anything still pinned to it has nowhere to go —
+                   said on the page that owns the declaration, the earliest anyone can be told. *@
+                @if (!draft && !version.IsResolvable)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        Not resolvable: nothing may resolve through this version, so a deployment from it would fail.
+                    </MudAlert>
+                }
+
+                @if (_authoringProblem is { } authoringProblem)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                        @authoringProblem — the blueprint's inputs and the environments' slots could not be read.
+                    </MudAlert>
+                }
+
+                @if (_refusal is { } refusal)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true"
+                              ShowCloseIcon="true" CloseIconClicked="@(() => _refusal = null)">
+                        @refusal
+                    </MudAlert>
+                }
+
+                <MudGrid>
+                    <MudItem xs="12">
+                        @* What it runs and what its values are checked against: the spec pins the blueprint, the blueprint
+                           the chart. *@
+                        <DetailCard Title="Built against">
+                            <Actions>
+                                @if (draft)
+                                {
+                                    <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@WritePermission"
+                                                OnClick="@(() => Act(SpecActs.BuiltAgainst, version))" />
+                                }
+                            </Actions>
+                            <ChildContent>
+                                <PropertyList>
+                                    <Property Name="Blueprint">
+                                        @if (BlueprintId is { } blueprintId)
+                                        {
+                                            <MudLink Href="@EntityTypes.Blueprints.HrefFor(blueprintId)">@BlueprintName</MudLink>
+                                        }
+                                        else
+                                        {
+                                            @* Null can mean the reader may not read blueprints rather than that there is none. *@
+                                            <MudText Typo="Typo.body2" Class="mud-text-secondary">Not shown</MudText>
+                                        }
+                                    </Property>
+                                    <Property Name="Version"
+                                              Value="@(BlueprintVersionTag(version.BlueprintVersionId) ?? "one no longer listed")" />
+                                </PropertyList>
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        @* Where it runs is its path: a stage per environment, the slots it runs in there, the order they
+                           deploy in and what each waits for. A request — a placement rule with a name may refuse it, and
+                           the Distribution tab names the rule. *@
+                        <DetailCard Title="Destinations & release path">
+                            <Actions>
+                                @if (draft)
+                                {
+                                    @* Shown and turned off once every environment is used, rather than gone — a missing act
+                                       leaves the reader to guess why. *@
+                                    <MudTooltip Text="@(CanAddPlacement(version) ? null : "It runs in every environment there is.")">
+                                        <CardAction Label="Add environment" Icon="@LembosIcons.Ui.Add" Permission="@WritePermission"
+                                                    Disabled="@(!CanAddPlacement(version))"
+                                                    OnClick="@(() => OpenRow(SpecActs.Placement, SpecActs.NewPlacement))" />
+                                    </MudTooltip>
+                                }
+                            </Actions>
+                            <ChildContent>
+                                @if (version.Intent is not { Count: > 0 })
+                                {
+                                    <InlineEmpty Text="Nowhere yet. Publishing it runs nothing until a version says where." />
+                                }
+                                else if (_delivery is { Design: { } design })
+                                {
+                                    @if (version.ReleaseGraph is null)
+                                    {
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
+                                            No path of its own: its releases walk these stages in promotion order@(draft ? ", and editing a stage writes it" : "").
+                                        </MudText>
+                                    }
+                                    <DeliveryDesigner Design="@design" Environments="@_environments" Departures="@version.Departures"
+                                                      EditStage="@EditStageOf(version)" Tool="@_blueprint?.ToolType.ToString()"
+                                                      LayerLinks="@LayerLinkOf" Gates="@EntryGates" GateLinks="@GateLinkOf" />
+                                }
+                                else if (_delivery is { Undrawn: { } undrawn })
+                                {
+                                    @* Not redrawn unasked: a save would change a pipeline nobody edited. *@
+                                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                                        @undrawn
+                                        @if (draft)
+                                        {
+                                            <div class="mt-2">
+                                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="text-none" Disabled="@_busy"
+                                                           OnClick="@(() => RedrawAsync(version))">
+                                                    Draw it again from where it runs
+                                                </MudButton>
+                                            </div>
+                                        }
+                                    </MudAlert>
+                                }
+                                else
+                                {
+                                    @foreach (var entry in version.Intent)
+                                    {
+                                        <MudText Typo="Typo.body2" Class="d-block">@SpecVocabulary.Placement(entry, EnvironmentName)</MudText>
+                                    }
+                                }
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    <MudItem xs="12">
+                        @* What it is given, in layers: every environment, one environment, one slot there — the nearest
+                           layer winning. A layer is shown once it says something, or once it is added. *@
+                        <DetailCard Title="Inputs">
+                            <Actions>
+                                @if (draft)
+                                {
+                                    <CardAction Label="Add input layer" Icon="@LembosIcons.Ui.Add" Permission="@WritePermission"
+                                                Disabled="@(AddableLayers(version).Count == 0)" OnClick="@OpenLayerAdd" />
+                                }
+                            </Actions>
+                            <ChildContent>
+                                @InputsCard(version, draft)
+                            </ChildContent>
+                        </DetailCard>
+                    </MudItem>
+
+                    @* A resource's realisation holds data, so what may be done to one its version stops naming is part
+                       of the declaration (ADR005). A component's is not asked: stopping one destroys nothing. *@
+                    @if (IsResource)
+                    {
+                        <MudItem xs="12" Class="d-flex">
+                            <DetailCard Title="Retention">
+                                <Actions>
+                                    @if (draft)
+                                    {
+                                        <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit" Permission="@WritePermission"
+                                                    OnClick="@(() => Act(SpecActs.Retention, version))" />
+                                    }
+                                </Actions>
+                                <ChildContent>
+                                    <MudText Typo="Typo.body2">@SpecVocabulary.Retention(version.Retention)</MudText>
+                                </ChildContent>
+                            </DetailCard>
+                        </MudItem>
+                    }
+
+                </MudGrid>
+            </MudStack>
+        </ChildContent>
+    </VersionSwitcher>
+}
+
+@code {
+    /// <summary>
+    /// Every layer, stacked as the environment version view stacks its levels. Common comes first, then each
+    /// environment that says something, with its slots indented under it. Each layer is a panel headed by the layer
+    /// that opens on its inputs, and in a draft every panel is open. The inputs read as their blueprint declares them,
+    /// with objects and arrays as a tree: what the layer sets and, below Common, what it reads with the layers above. A
+    /// value is set for a whole input, on its own row.
+    /// </summary>
+    private RenderFragment InputsCard(ISpecVersionFields version, bool draft) => __builder =>
+    {
+        if (_loadedFor is null)
+        {
+            <LoadingSkeleton />
+            return;
+        }
+
+        var offered = OfferedInputs(version);
+
+        <div class="spec-layers">
+            <MudExpansionPanels MultiExpansion="true" Elevation="0" Outlined="true" Dense="true">
+                @foreach (var layer in LayersOf(version))
+                {
+                    var strays = StrayInputs(version, layer);
+                    var values = ValuesOf(layer);
+                    var opened = layer == _opened;
+
+                    @* The layer is the heading: its name, what it lies over, how much it sets — opened, its inputs. The one the
+                       path opened is open and marked. *@
+                    <MudExpansionPanel @key="@($"{version.Id}:{layer.Key}")" Expanded="@(draft || opened)"
+                                       Class="@(opened ? "spec-layer-opened" : null)" data-layer="@layer.Key"
+                                       Style="@(layer.SlotName is null ? null : "margin-left:1.5rem")">
+                        <TitleContent>
+                            <div class="d-flex align-baseline flex-wrap" style="gap:.5rem; width:100%">
+                                <MudText Typo="Typo.body2"><b>@(layer.SlotName ?? layer.Label(EnvironmentName))</b></MudText>
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                                    @LayerCaption(layer) · @SetCaption(layer, version)
+                                </MudText>
+                                @if (draft && !layer.IsCommon)
+                                {
+                                    @* Its own act, not a click on the heading: the panel stays as it is. *@
+                                    <span class="ml-auto" @onclick:stopPropagation="true">
+                                        <CardAction Label="Remove" Icon="@LembosIcons.Ui.Delete" Color="Color.Error" Permission="@WritePermission"
+                                                    OnClick="@RemoveLayerCallback(version, layer)" />
+                                    </span>
+                                }
+                            </div>
+                        </TitleContent>
+                        <ChildContent>
+                            @if (!layer.IsCommon)
+                            {
+                                <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-1">
+                                    @(layer.SlotName is null
+                                        ? "What this environment reads over every environment's values — each as it comes to here, then where it comes from."
+                                        : "What this slot reads over its environment's values — each as it would be given it, then where it comes from.")
+                                    @if (values?.Unresolved is { Count: > 0 } unresolved)
+                                    {
+                                        <text> Not known yet: @string.Join(", ", unresolved.Select(NamedReference)).</text>
+                                    }
+                                </MudText>
+                            }
+
+                            <InputsTable Inputs="@offered"
+                                         Supplied="@(SpecVocabulary.SuppliedJson(layer.ValuesIn(version)) ?? "{}")"
+                                         Resolved="@(layer.IsCommon ? SpecVocabulary.SuppliedJson(Literals(layer.ValuesIn(version))) ?? "{}" : values?.InputsJson ?? SpecVocabulary.SuppliedJson(layer.Reads(version)) ?? "{}")"
+                                         Written="@(layer.IsCommon ? null : SpecVocabulary.SuppliedJson(layer.Reads(version)))"
+                                         ResolvedInValue="true" Notes="@RuleNotes(layer, version)" Sources="@SourcesOf(layer, version)"
+                                         RowActions="@(draft ? InputActions(layer) : null)"
+                                         MemberActions="@(draft ? MemberActions(layer) : null)"
+                                         Empty="Nothing here is left to the spec: the blueprint answers every input itself." />
+
+                            @if (strays.Count > 0)
+                            {
+                                @* What a change of blueprint version left behind: named, so the readiness's refusal can be fixed here. *@
+                                <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mt-2">
+                                    Not an input of what it runs, so clear @(strays.Count == 1 ? "it" : "them"):
+                                </MudText>
+                                @foreach (var stray in strays)
+                                {
+                                    <div class="d-flex align-center" style="gap:.5rem">
+                                        <code class="spec-input">@stray</code>
+                                        @if (draft)
+                                        {
+                                            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Clear {stray}")"
+                                                           OnClick="@OpenInputFor(layer, stray)" />
+                                        }
+                                    </div>
+                                }
+                            }
+                        </ChildContent>
+                    </MudExpansionPanel>
+                }
+            </MudExpansionPanels>
+        </div>
+    };
+
+    /// <summary>
+    /// A collection nested in an input is edited on its own, because it merges or is replaced on its own.
+    /// </summary>
+    private RenderFragment<MemberRow> MemberActions(SpecLayer layer) => member => __builder =>
+    {
+        <PermissionView Permission="@WritePermission">
+            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {member.Name}")"
+                           OnClick="@OpenInputFor(layer, member.Name)" />
+        </PermissionView>
+    };
+
+    private RenderFragment<IInputDefinitionFields> InputActions(SpecLayer layer) => input => __builder =>
+    {
+        <PermissionView Permission="@WritePermission">
+            <MudIconButton Icon="@LembosIcons.Ui.Edit" Size="Size.Small" aria-label="@($"Edit {input.Name}")"
+                           OnClick="@OpenInputFor(layer, input.Name)" />
+        </PermissionView>
+    };
+}

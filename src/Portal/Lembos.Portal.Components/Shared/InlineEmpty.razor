@@ -1,0 +1,25 @@
+@*
+    Nothing here yet, said in one line inside a card.
+
+    RequestState's empty state — an icon, a title and a sentence, centred — is right at page or tab scope,
+    where it is the whole answer and the reader needs somewhere to go next. Inside a card it is 110 pixels of
+    full-width panel carrying one word of information, and a tab holding three such cards reads as a page
+    that failed to load rather than as an environment nothing has been built in yet.
+
+    An outlined info alert was the other thing used here. It is louder than the fact deserves: "this version
+    publishes nothing" is an ordinary state, and an alert box makes the reader stop and check whether
+    something is wrong.
+*@
+
+<MudText Typo="Typo.body2" Class="mud-text-secondary">
+    @Text
+    @ChildContent
+</MudText>
+
+@code {
+    /// <summary>What is missing and, where it matters, what would add it.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Anything the sentence needs that is not a plain string, such as a link to the action.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

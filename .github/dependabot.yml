@@ -1,0 +1,144 @@
+version: 2
+registries:
+  public-nuget:
+    type: nuget-feed
+    url: https://api.nuget.org/v3/index.json
+
+# How the updates are cut, for every ecosystem below:
+#
+# - Every minor and patch release lands in one pull request per ecosystem a week. One at a time they were a
+#   pull request per package — AWSSDK alone publishes most days — and for packages that share a version
+#   property (every HotChocolate package reads $(HotChocolateVersion)) a row of pull requests carrying the
+#   identical diff. Grouped rather than ignored: `ignore` applies to security updates too, so ignoring
+#   patches would hold back the release that fixes a CVE.
+# - A major arrives on its own, or with its family, because it has release notes somebody has to read.
+#   Groups take the first rule a dependency matches, so the families below only ever see majors.
+# - `chore` prefix, which is what .github/pull_request_template.md asks a dependency bump to be titled, and
+#   what keeps a bump from cutting a release by itself (release.config.mjs).
+#
+# What merges without a person is decided in .github/workflows/dependabot-auto-merge.yml, not here.
+updates:
+  - package-ecosystem: nuget
+    directory: "/"
+    registries:
+      - public-nuget
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    open-pull-requests-limit: 15
+    groups:
+      MinorAndPatch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      Aspire:
+        patterns:
+          - "Aspire.*"
+          - "CommunityToolkit.Aspire.*"
+          - "Microsoft.Extensions.ServiceDiscovery.*"
+      AspNetCoreHealthChecks:
+        patterns:
+          - "AspNetCore.HealthChecks.*"
+      AspNetCore:
+        patterns:
+          - "Microsoft.AspNetCore.*"
+          - "Microsoft.Extensions.Features"
+      MicrosoftExtensions:
+        patterns:
+          - "Microsoft.Extensions.*"
+          - "Microsoft.Bcl.*"
+      EntityFrameworkCore:
+        patterns:
+          - "Microsoft.EntityFrameworkCore.*"
+      FluentUi:
+        patterns:
+          - "Microsoft.FluentUI.*"
+      OpenTelemetry:
+        patterns:
+          - "OpenTelemetry.*"
+      Npgsql:
+        patterns:
+          - "Npgsql.*"
+      MicrosoftDotNet:
+        patterns:
+          - "Microsoft.DotNet.*"
+      HotChocolate:
+        patterns:
+          - "HotChocolate.*"
+          - "StrawberryShake.*"
+      AwsSdk:
+        patterns:
+          - "AWSSDK.*"
+      FluentValidation:
+        patterns:
+          - "FluentValidation*"
+      OpenIddict:
+        patterns:
+          - "OpenIddict.*"
+      Temporal:
+        patterns:
+          - "Temporalio*"
+
+  # The editor, graph and API-reference bundles under Lembos.Portal.Components are built from this lock file
+  # and committed, so without this entry they would never move again — and a vulnerable CodeMirror or
+  # rapidoc would ship in every image with nothing reporting it. A pull request from here moves the lock file
+  # and not the bundles; see JsPackages/README.md for finishing one.
+  - package-ecosystem: npm
+    directory: "/src/Portal/Lembos.Portal.Components/JsPackages"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      MinorAndPatch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      Editor:
+        patterns:
+          - "@codemirror/*"
+          - "codemirror-json-schema"
+      Bundles:
+        patterns:
+          - "rapidoc"
+          - "esbuild"
+
+  # The actions the workflows run. Pinned to a commit, with the release it was beside it: a tag can be moved
+  # to point at anything, a commit cannot. Dependabot moves the commit and rewrites the comment together.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      MinorAndPatch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # The SDK and chiseled runtime base images each Dockerfile builds from. The tags float on the 10.0 line, so
+  # the patch comes with every rebuild and this moves them a major at a time. Grouped, because the images
+  # should never ship on different .NET versions.
+  - package-ecosystem: docker
+    directories:
+      - "/src/Identity/Lembos.Identity.Server"
+      - "/src/Orchestrator/Lembos.Orchestrator.Api"
+      - "/src/Portal/Lembos.Portal.WebApp"
+      - "/src/Worker/Lembos.Platform.Worker"
+      - "/src/Setup/Lembos.Setup"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    groups:
+      DotNetImages:
+        patterns:
+          - "*"

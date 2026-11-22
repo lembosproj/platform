@@ -1,0 +1,69 @@
+@implements IAsyncDisposable
+@inject PortalInterop Interop
+
+@*
+    A container whose boxes are joined by lines: the boxes are whatever is put in it, each marked with
+    `data-flow-node`, and the lines are drawn between them from where they actually sit, each with what it means at
+    its middle where it says.
+
+    The svg is rendered here and left empty, and the script fills it — Blazor owns nothing inside it, so a re-render
+    never takes the lines away, and the script redraws them whenever a box moves or grows. See `watchFlow` in
+    portal.js.
+*@
+
+<div class="@($"flow {Class}")" @ref="_element" data-flow-edges="@EdgesJson" data-flow-arrows="@(Arrows ? "true" : null)"
+     data-flow-stacks="@(Stacks ? "true" : null)" aria-label="@Label">
+    <svg class="flow-edges" aria-hidden="true"></svg>
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>The boxes, each carrying <c>data-flow-node</c> with its id.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The lines between them, by the boxes' ids.</summary>
+    [Parameter] public IReadOnlyList<FlowEdge> Edges { get; set; } = [];
+
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>
+    /// Whether each line ends in an arrow at the box it leads to, so the order reads without the layout.
+    /// </summary>
+    [Parameter] public bool Arrows { get; set; }
+
+    /// <summary>
+    /// Whether what is drawn side by side is stacked when it does not fit. The script marks the container
+    /// <c>data-stacked</c> while its content is wider than it, and the caller's styles say what stacking means.
+    /// </summary>
+    [Parameter] public bool Stacks { get; set; }
+
+    private ElementReference _element;
+    private bool _watching;
+
+    private string EdgesJson =>
+        System.Text.Json.JsonSerializer.Serialize(Edges.Select(edge => new[] { edge.From, edge.To, edge.Tone, edge.Label }));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            await Interop.WatchFlowAsync(_element);
+            _watching = true;
+        }
+        catch (JSDisconnectedException)
+        {
+            // The reader left before the lines could be drawn.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_watching)
+            await Interop.UnwatchFlowAsync(_element);
+    }
+}

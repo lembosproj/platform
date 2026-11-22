@@ -1,0 +1,147 @@
+@*
+    Editing what something depends on.
+
+    The command replaces the whole set, so this dialog opens on everything the entity has and sends back
+    everything it should keep. Removing a row here is how a dependency is deleted; there is no separate
+    delete, and a partial send would silently drop the rest.
+
+    Two shapes, because the domain allows two. A component may relate to anything in the catalogue in any of
+    three ways, so its rows carry a relation and a kind. A resource may only depend on other resources — the
+    domain refuses everything else — so its rows carry neither, and the editor becomes a list of resources.
+    Offering the choices and reporting the refusal would teach that rule by breaking it.
+*@
+
+<EntityFormDialog ConfirmLabel="Save" SuccessMessage="Dependencies updated." OnSubmit="@Submit"
+                  Description="@Description">
+    <ChildContent Context="errors">
+        @if (errors.Has(GeneralField) || errors.Has(DependenciesField))
+        {
+            @* Refusals here are about the set rather than about any one row — a cycle, a target the domain
+               will not accept — so they are shown once, above, rather than pinned to a row that may not be
+               the one at fault. *@
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                @(errors.First(DependenciesField) ?? errors.First(GeneralField))
+            </MudAlert>
+        }
+
+        @if (_rows.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                Nothing yet. @(Restricted
+                    ? "A resource can be provisioned on its own unless it needs another one first."
+                    : "Add what this implements, calls, or needs in place before it can run.")
+            </MudText>
+        }
+
+        @foreach (var (row, index) in _rows.Select((row, index) => (row, index)))
+        {
+            <div class="dependency-row" @key="row">
+                @if (!Restricted)
+                {
+                    <MudSelect T="string" Value="@row.Type" ValueChanged="@(value => SetType(row, value))"
+                               Label="Relation" Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
+                        @foreach (var type in CatalogDependencyTypes.All)
+                        {
+                            <MudSelectItem T="string" Value="@type">
+                                @CatalogDependencyTypes.Describe(type)
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+
+                    <MudSelect T="string" Value="@row.TargetType.Slug" ValueChanged="@(value => SetTargetType(row, value))"
+                               Label="Type" Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
+                        @foreach (var kind in TargetTypes)
+                        {
+                            <MudSelectItem T="string" Value="@kind.Slug">@kind.Singular</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                <CatalogTargetPicker Type="@row.TargetType" Value="@row.Target" Exclude="@Id"
+                                     ValueChanged="@(value => row.Target = value)"
+                                     Label="@(Restricted ? "Resource" : "Target")" />
+
+                <MudTooltip Text="Remove">
+                    <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small"
+                                   OnClick="@(() => _rows.RemoveAt(index))" aria-label="Remove dependency" />
+                </MudTooltip>
+            </div>
+        }
+
+        <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text"
+                   Color="Color.Primary" OnClick="@Add" Class="align-self-start">
+            Add dependency
+        </MudButton>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string DependenciesField = "Dependencies";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter, EditorRequired] public EntityType Type { get; set; } = null!;
+
+    /// <summary>
+    /// True for a resource, which may only depend on other resources.
+    /// </summary>
+    /// <remarks>
+    /// Passed in rather than derived from <see cref="Type"/>, so the rule lives with the page that knows the
+    /// domain's reason for it and this dialog stays a form.
+    /// </remarks>
+    [Parameter] public bool Restricted { get; set; }
+
+    [Parameter] public IReadOnlyList<CatalogDependencyDraft> Current { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<List<CatalogDependencyInput>, Task<MutationOutcome>> Save { get; set; } = null!;
+
+    private static readonly EntityType[] TargetTypes =
+        [EntityTypes.Components, EntityTypes.Apis, EntityTypes.Resources];
+
+    private List<CatalogDependencyDraft> _rows = [];
+
+    private string Description =>
+        Restricted
+            ? "A resource may only depend on other resources. This replaces the whole set — anything removed here is removed."
+            : "This replaces the whole set. Anything removed here is removed.";
+
+    protected override void OnInitialized() => _rows = [.. Current];
+
+    private void Add() => _rows.Add(Restricted
+        ? new CatalogDependencyDraft
+        {
+            Type = CatalogDependencyTypes.DependsOn,
+            TargetType = EntityTypes.Resources
+        }
+        : new CatalogDependencyDraft());
+
+    private static void SetType(CatalogDependencyDraft row, string? type) =>
+        row.Type = type ?? CatalogDependencyTypes.DependsOn;
+
+    /// <summary>
+    /// Changing the target's type clears the target.
+    /// </summary>
+    /// <remarks>
+    /// The target belonged to the previous type, and keeping it would send a component's id labelled as an API. The
+    /// server would accept that as a well-formed reference to something that does not exist.
+    /// </remarks>
+    private static void SetTargetType(CatalogDependencyDraft row, string? slug)
+    {
+        row.TargetType = TargetTypes.FirstOrDefault(kind => kind.Slug == slug) ?? EntityTypes.Resources;
+        row.Target = null;
+    }
+
+    private Task<MutationOutcome> Submit() => Save(
+    [
+        // Incomplete rows are dropped rather than refused: a blank row is how somebody adds one, and an
+        // error about a row they created by clicking Add and thought better of is pedantry.
+        .. _rows.Where(row => row.IsComplete).Select(row => new CatalogDependencyInput
+        {
+            Type = row.Type,
+            TargetType = row.Target!.TargetType,
+            TargetId = row.Target.Id
+        })
+    ]);
+}

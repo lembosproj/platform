@@ -1,0 +1,117 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
+@*
+    A map's value — tags, labels, annotations — entered an entry at a time: a key, its value as the map's value type
+    asks, and "Add entry" for the next. The keys are the author's, so there are no fields to offer until they add one;
+    typing the whole object as JSON was the only way before, and the braces were most of the work.
+*@
+
+<div class="d-flex flex-column" style="gap:.25rem">
+    @foreach (var entry in _entries)
+    {
+        <div class="d-flex align-start" style="gap:.5rem" @key="entry">
+            @* The key keeps a fixed share and the value takes the rest: a key is a word, a value can be a sentence. *@
+            <div style="flex:0 0 min(12rem, 35%); min-width:0">
+                <MudTextField T="string" Value="@entry.Key" ValueChanged="@(key => SetKey(entry, key))" Variant="Variant.Text"
+                              Margin="Margin.Dense" Immediate="true" Placeholder="key" Class="contract-code-field"
+                              AutoFocus="@(entry == _added)" aria-label="Key" />
+            </div>
+            <div style="flex:1; min-width:0">
+                <SchemaValueEditor Schema="@ValueSchema" Value="@entry.Json" ValueChanged="@(json => SetValue(entry, json))"
+                               Label="@($"Value of {entry.Key}")" />
+            </div>
+            <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" aria-label="@($"Remove {entry.Key}")"
+                           OnClick="@(() => RemoveAsync(entry))" />
+        </div>
+    }
+
+    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+               Class="align-self-start" OnClick="@Add">
+        @AddLabel
+    </MudButton>
+</div>
+
+@code {
+    /// <summary>The map, as a JSON object.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+
+    /// <summary>The type of every value, or null for any.</summary>
+    [Parameter] public JsonSchemaNode? ValueSchema { get; set; }
+
+    [Parameter] public string AddLabel { get; set; } = "Add entry";
+
+    private sealed class Entry
+    {
+        public string Key { get; set; } = string.Empty;
+
+        public string? Json { get; set; }
+    }
+
+    private List<Entry> _entries = [];
+
+    /// <summary>What this editor last sent, so its own echo does not reset the rows being typed.</summary>
+    private string? _sent;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _sent && _entries.Count > 0)
+            return;
+
+        _entries = [.. SchemaText.Entries(Value).Select(entry => new Entry { Key = entry.Key, Json = entry.Json })];
+    }
+
+    /// <summary>
+    /// The entry just added, whose key takes the focus, because the key is the next thing the author types.
+    /// </summary>
+    private Entry? _added;
+
+    private void Add()
+    {
+        _added = new Entry();
+        _entries.Add(_added);
+    }
+
+    private Task SetKey(Entry entry, string? key)
+    {
+        entry.Key = key?.Trim() ?? string.Empty;
+        return SendAsync();
+    }
+
+    private Task SetValue(Entry entry, string? json)
+    {
+        entry.Json = json;
+        return SendAsync();
+    }
+
+    private Task RemoveAsync(Entry entry)
+    {
+        _entries.Remove(entry);
+        return SendAsync();
+    }
+
+    /// <summary>
+    /// Sends every entry with a key and a value that parses. An entry that is half typed is kept on screen, not sent.
+    /// </summary>
+    private Task SendAsync()
+    {
+        var map = new JsonObject();
+
+        foreach (var entry in _entries.Where(entry => entry.Key.Length > 0 && !string.IsNullOrWhiteSpace(entry.Json)))
+        {
+            try
+            {
+                map[entry.Key] = JsonNode.Parse(entry.Json!);
+            }
+            catch (JsonException)
+            {
+                // Still being typed; sent once it is JSON.
+            }
+        }
+
+        _sent = map.Count == 0 ? null : map.ToJsonString();
+        return ValueChanged.InvokeAsync(_sent);
+    }
+}

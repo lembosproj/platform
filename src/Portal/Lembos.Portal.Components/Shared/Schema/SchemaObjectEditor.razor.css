@@ -1,0 +1,22 @@
+.object-value {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+.object-value-member {
+    display: flex;
+    align-items: baseline;
+    gap: .75rem;
+}
+
+.object-value-name {
+    flex: none;
+    width: 10rem;
+    overflow-wrap: anywhere;
+}
+
+.object-value-field {
+    flex: 1;
+    min-width: 0;
+}

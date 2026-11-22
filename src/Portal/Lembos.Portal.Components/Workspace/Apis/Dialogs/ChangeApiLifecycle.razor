@@ -1,0 +1,44 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Moving an API through its lifecycle.
+
+    What this says is aimed at consumers rather than at the platform: deprecating an interface is how a team
+    tells everyone integrating against it to migrate, and it is the only signal they get.
+*@
+
+<EntityFormDialog ConfirmLabel="Change lifecycle" SuccessMessage="Lifecycle changed." OnSubmit="@Submit"
+                  Description="This is what consumers read to decide whether to depend on this interface, and when to migrate off it.">
+    <ChildContent Context="errors">
+        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true"
+                   Error="@(errors.Has(LifecycleField) || errors.Has(GeneralField))"
+                   ErrorText="@(errors.First(LifecycleField) ?? errors.First(GeneralField))">
+            @foreach (var stage in LifecycleStages.All)
+            {
+                <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>
+            }
+        </MudSelect>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string LifecycleField = "Lifecycle";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    [Parameter] public string? CurrentLifecycle { get; set; }
+
+    private string _lifecycle = LifecycleStages.Experimental;
+
+    protected override void OnInitialized() => _lifecycle = CurrentLifecycle ?? LifecycleStages.Experimental;
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.ChangeApiLifecycle.ExecuteAsync(
+            new ChangeApiLifecycleInput { Id = Id, Lifecycle = _lifecycle });
+
+        return MutationOutcome.From(result);
+    }
+}

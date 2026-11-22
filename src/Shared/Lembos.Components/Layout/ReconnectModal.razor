@@ -1,0 +1,41 @@
+﻿<dialog id="components-reconnect-modal" data-nosnippet>
+    <div id="reconnect-connecting">
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            <div class="components-rejoining-animation" aria-hidden="true">
+                <div></div>
+                <div></div>
+            </div>
+            @* Ordinary text: a reconnect in progress is a status, not a problem. Colouring all three states
+               warning-orange made a routine reconnect look like a fault. *@
+            <MudText Typo="Typo.body1" Align="Align.Center">
+                Reconnecting to the server...
+            </MudText>
+        </MudStack>
+    </div>
+
+    <div id="reconnect-retrying">
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            <div class="components-rejoining-animation" aria-hidden="true">
+                <div></div>
+                <div></div>
+            </div>
+            @* Warning: still recoverable, but no longer the happy path. *@
+            <MudText Typo="Typo.body1" Align="Align.Center" Color="Color.Warning">
+                Reconnect failed. Trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+            </MudText>
+        </MudStack>
+    </div>
+
+    <div id="reconnect-failed">
+        <MudStack AlignItems="AlignItems.Center" Spacing="3">
+            @* Error: automatic recovery has given up and the user has to act. *@
+            <MudText Typo="Typo.body1" Align="Align.Center" Color="Color.Error">
+                Failed to reconnect.<br/>Please retry or reload the page.
+            </MudText>
+            @* Filled, not text: this is the one state where the user has to do something, so the control
+               should look like a button rather than a label that happens to carry an icon. *@
+            <MudButton id="components-reconnect-button" Variant="Variant.Filled"
+                       StartIcon="@LembosIcons.Ui.Refresh" Color="Color.Primary">Retry</MudButton>
+        </MudStack>
+    </div>
+</dialog>

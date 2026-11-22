@@ -1,0 +1,95 @@
+@inject IOrchestratorClient Orchestrator
+
+@*
+    Declaring a blueprint: one command, so one form.
+
+    No version here, deliberately, and for the same reason an Api's first specification is not in its create
+    form. A blueprint is a name with a history; a version is its content frozen at a coordinate. Folding the
+    first version into this dialog would make the two look like one act and would put the artifact fields —
+    the ones that cannot be corrected once published — in the form the reader is least prepared for them in.
+
+    Type is the field to read twice. It is fixed for the blueprint's life, because a blueprint that provisioned
+    a resource yesterday and an environment today is two blueprints, and every environment or spec that pinned it
+    would silently now mean something else.
+*@
+
+<EntityFormDialog ConfirmLabel="Create" SuccessMessage="Blueprint created." OnSubmit="@Submit"
+                  Description="A blueprint has a name and a history of versions, each frozen once published. Declare it here; publish versions against it afterwards.">
+    <ChildContent Context="errors">
+        <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            NamespaceHelper="Groups related blueprints — for example platform."
+                            NameHelper="Unique within the namespace — for example postgres-cluster." />
+
+        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)"
+                   HelperText="@TypeHelper">
+            @foreach (var type in BlueprintTypes.All)
+            {
+                <MudSelectItem T="string" Value="@type">@type</MudSelectItem>
+            }
+        </MudSelect>
+
+        @* Said before the choice rather than discovered after it. This is the one field on the form that a
+           later edit cannot correct. *@
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+            Type is fixed once the blueprint exists. Everything else here can be changed later.
+        </MudAlert>
+
+        <MudSelect T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
+                   Margin="Margin.Dense" Dense="true" Required="true"
+                   Error="@errors.Has(ToolField)" ErrorText="@errors.First(ToolField)"
+                   HelperText="The tool these versions are expected to use. Each version pins its own, so this is what the catalogue filters by.">
+            @foreach (var tool in Tools.All)
+            {
+                <MudSelectItem T="string" Value="@tool">
+                    <BrandIcon Brand="@ProviderBrands.Of(tool)" Fallback="@LembosIcons.Tool" Label="@tool" />
+                </MudSelectItem>
+            }
+        </MudSelect>
+
+        <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
+                     Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+
+        <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
+                      Margin="Margin.Dense" Lines="3"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      HelperText="What this provisions, and when somebody should reach for it rather than for the one beside it." />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string NameField = "Name";
+    private const string TypeField = "Type";
+    private const string ToolField = "Tool";
+    private const string OwnerField = "OwnerId";
+    private const string DescriptionField = "Description";
+
+    /// <summary>Where a reach refusal is shown. See ChangeOwnerDialog: the refusal names no field on purpose.</summary>
+    private const string GeneralField = "";
+
+    private string _name = string.Empty;
+    private string _type = BlueprintTypes.Component;
+    private string _tool = Tools.Terraform;
+    private string? _description;
+    private GroupOption? _owner;
+
+    /// <summary>Says what the selected type means, so that the reader does not need to know all three types.</summary>
+    private string TypeHelper => BlueprintTypes.Explain(_type);
+
+    private async Task<MutationOutcome> Submit()
+    {
+        var result = await Orchestrator.CreateBlueprint.ExecuteAsync(new CreateBlueprintInput
+        {
+            Name = _name,
+            Type = _type,
+            ToolType = _tool,
+            OwnerId = _owner?.Id ?? Guid.Empty,
+            Description = string.IsNullOrWhiteSpace(_description) ? null : _description
+        });
+
+        return MutationOutcome.From(result);
+    }
+}

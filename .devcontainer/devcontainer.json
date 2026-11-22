@@ -1,0 +1,59 @@
+{
+  "name": "Lembos Platform (.NET 10 + Aspire)",
+  "image": "mcr.microsoft.com/devcontainers/base:noble",
+  "features": {
+    "ghcr.io/devcontainers/features/dotnet:2": {
+      "version": "10.0"
+    },
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  // The dotnet SDK version itself is resolved from global.json (rollForward:
+  // latestFeature) once the 10.0 feature above installs a matching SDK — this
+  // mirrors how CI resolves it via actions/setup-dotnet + global-json-file,
+  // rather than pinning an independent version here.
+  "postCreateCommand": "dotnet tool install -g Aspire.Cli && dotnet restore Lembos.slnx",
+  // Exit code 4 is a partial trust: OpenSSL trusts the certificate and the browser stores a container does not
+  // have do not. OpenSSL is the one .NET's HttpClient — and so the integration suite — reads, through
+  // SSL_CERT_DIR below, the same way pr-validation does it.
+  "postStartCommand": "dotnet dev-certs https --trust || true",
+  "remoteEnv": {
+    "PATH": "${containerEnv:PATH}:${containerEnv:HOME}/.dotnet/tools",
+    "SSL_CERT_DIR": "${containerEnv:HOME}/.aspnet/dev-certs/trust:/usr/lib/ssl/certs",
+    // HTTPS dev-cert trust doesn't meaningfully propagate to a container's
+    // own trust store, so use Aspire's standard devcontainer workaround
+    // instead of fighting cert trust for local-only inner-loop traffic.
+    "ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit",
+        "ms-dotnettools.csharp",
+        "ms-azuretools.vscode-docker",
+        "editorconfig.editorconfig",
+        "davidanson.vscode-markdownlint"
+      ],
+      "settings": {
+        "dotnet.defaultSolution": "Lembos.slnx"
+      }
+    }
+  },
+  // The gateway's two ports — the only ones this repository writes down (PlatformConfig.Gateway) — and the
+  // dashboard as the app host's launch profile binds it. Every *.dev.localhost name resolves to loopback in the
+  // host's browser, so forwarding the gateway port is what makes https://portal.dev.localhost:8433 answer.
+  "forwardPorts": [8433, 8080, 17257],
+  "portsAttributes": {
+    "8433": {
+      "label": "Gateway (HTTPS)",
+      "onAutoForward": "openBrowserOnce"
+    },
+    "8080": {
+      "label": "Gateway (HTTP)"
+    },
+    "17257": {
+      "label": "Aspire Dashboard"
+    }
+  },
+  "remoteUser": "vscode"
+}

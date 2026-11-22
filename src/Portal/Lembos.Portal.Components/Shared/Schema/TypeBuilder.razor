@@ -1,0 +1,83 @@
+@*
+    What a type's kind asks, as labelled fields under the card's head that chose the kind (TypeKindSelect) and said
+    whether null is a value too: a closed set's values, a list's item type and whether its items are unique, a map's value type, a
+    tuple's positions, or the fragment as JSON where the fields cannot say it. Whether an object takes keys beyond its
+    properties is said at the foot of its properties, beside adding one. The cell-sized SchemaTypeEditor says the same in one row.
+*@
+
+@if (HasDetails)
+{
+    <BuilderFields>
+        @switch (Type.Type)
+        {
+            case SchemaTypeDraft.Tuple:
+                @* A position takes a kind that asks nothing more: a tuple of lists or objects is written in the JSON view. *@
+                @for (var at = 0; at < Type.Positions.Count; at++)
+                {
+                    var index = at;
+                    var position = Type.Positions[index];
+
+                    <BuilderField Label="@($"Position {index + 1}")">
+                        <div class="d-flex align-center" style="gap:.5rem">
+                            <MudSelect T="string" Value="@position.Type" ValueChanged="@(kind => BecomePosition(index, kind))"
+                                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))"
+                                       aria-label="@($"Type at position {index + 1}")">
+                                @foreach (var (kind, label) in TypeKinds.Offered(Kinds, position.Type).Where(entry => PositionKinds.Contains(entry.Type) || entry.Type == position.Type))
+                                {
+                                    <MudSelectItem T="string" Value="@kind">@label</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Disabled="@(Type.Positions.Count == 1)"
+                                           aria-label="@($"Remove position {index + 1}")" OnClick="@(() => RemovePosition(index))" />
+                        </div>
+                    </BuilderField>
+                }
+                <BuilderField Label="">
+                    <MudButton StartIcon="@LembosIcons.Ui.Add" Size="Size.Small" Variant="Variant.Text" OnClick="@AddPosition">Add position</MudButton>
+                </BuilderField>
+                break;
+
+            case SchemaTypeDraft.OneOf:
+                <BuilderField Label="Values" Wide="true">
+                    <ValueChips Values="@Type.Values" ValuesChanged="@ValuesChanged" Placeholder="Add a value"
+                                Empty="None yet: a closed set needs at least one." Label="A value of the set" />
+                </BuilderField>
+                break;
+
+            case SchemaTypeDraft.List or SchemaTypeDraft.Map when Type.Items is { } items:
+                <BuilderField Label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">
+                    <MudSelect T="string" Value="@items.Type" ValueChanged="@BecomeItems" Variant="Variant.Text"
+                               Margin="Margin.Dense" Dense="true" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))"
+                               aria-label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">
+                        @foreach (var (kind, label) in TypeKinds.Offered(Kinds, items.Type).Where(entry => entry.Type != Type.Type))
+                        {
+                            <MudSelectItem T="string" Value="@kind">@label</MudSelectItem>
+                        }
+                    </MudSelect>
+                </BuilderField>
+                @if (Type.Type == SchemaTypeDraft.List)
+                {
+                    <BuilderField Label="Items">
+                        <MudCheckBox T="bool" @bind-Value="Type.Unique" Dense="true" Size="Size.Small" Color="Color.Primary"
+                                     Label="unique" aria-label="Each item once — a set" />
+                    </BuilderField>
+                }
+                @if (items.Type == SchemaTypeDraft.OneOf)
+                {
+                    <BuilderField Label="Allowed values" Wide="true">
+                        <ValueChips Values="@items.Values" ValuesChanged="@ItemValuesChanged" Placeholder="Add a value"
+                                    Empty="None yet: a closed set needs at least one." Label="A value each item may be" />
+                    </BuilderField>
+                }
+                break;
+
+            case SchemaTypeDraft.Json:
+                <BuilderField Label="Schema" Wide="true">
+                    <MudTextField @bind-Value="Type.Raw" Variant="Variant.Text" Margin="Margin.Dense" Lines="3" Sizing="InputSizing.Auto"
+                                  Immediate="true" Class="contract-code-field" Placeholder='{"type": "integer", "minimum": 1}'
+                                  aria-label="JSON Schema" />
+                </BuilderField>
+                break;
+        }
+    </BuilderFields>
+}

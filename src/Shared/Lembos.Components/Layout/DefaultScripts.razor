@@ -1,0 +1,14 @@
+@* The scripts of our own load only with a circuit: a statically rendered page never calls either. *@
+<script src="@Assets["_framework/blazor.web.js"]"></script>
+<script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+@if (IsInteractiveServerRenderMode)
+{
+    <script src="@Assets["_content/Lembos.Components/js/Lembos.Components.js"]"></script>
+    <script src="@Assets["_content/Lembos.Components/js/Lembos.Components.Reconnect.js"]"></script>
+    <script src="@Assets["_content/Lembos.Components/js/Lembos.Components.Sheets.js"]"></script>
+}
+
+@code
+{
+    [Parameter] public bool IsInteractiveServerRenderMode { get; set; }
+}

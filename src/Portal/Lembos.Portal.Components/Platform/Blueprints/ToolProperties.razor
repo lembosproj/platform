@@ -1,0 +1,18 @@
+@*
+    How a blueprint level is applied: its tool, and the build pinned or that it is left to the platform's default. What
+    only a module's level has — its providers and its state — has cards of its own (ModuleToolCards).
+*@
+
+<PropertyList>
+    <Property Name="Tool">
+        <MudText Typo="Typo.body2">
+            <BrandIcon Brand="@ProviderBrands.Of(Tool.Type)" Fallback="@LembosIcons.Tool"
+                       Label="@Tool.Type.ToString()" />
+        </MudText>
+    </Property>
+    <Property Name="Tool version" Value="@(Tool.Version ?? "The platform's default")" />
+</PropertyList>
+
+@code {
+    [Parameter, EditorRequired] public IBlueprintToolFields Tool { get; set; } = null!;
+}
