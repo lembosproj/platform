@@ -290,6 +290,13 @@ regions is not a missing role, so a run it refuses says so in Azure's words. An 
 at its own address, and the `azurerm` backend reaches a blob only at Azure's own host, so state in Azure is refused
 against an emulator, as `azuread` is.
 
+**A run never registers an Azure resource provider.** Registering one changes the whole subscription, and a principal
+scoped to a resource group may not do it, so `azurerm`'s own attempt would fail the plan. Which resource providers a
+subscription has is its operator's to decide. Each `azurerm` major release is stopped by another variable, and 4.x
+refuses both together, so the variable is chosen from the release that init installed: `ARM_SKIP_PROVIDER_REGISTRATION`
+for 3.x and `ARM_RESOURCE_PROVIDER_REGISTRATIONS=none` for 4.x. From 5.0 the provider registers nothing unless asked.
+A module that configures its own `azurerm` block is given nothing, and decides for itself.
+
 A GCP project's state bucket is its own on the same terms: **its location must be said**, a region such as
 `europe-west1` or a multi-region such as `EU`, and a project that says none refuses state in Cloud Storage before a run
 starts. Its name may be said too; left out, it is the platform's, fixed per project. The run makes a missing bucket,
@@ -383,6 +390,8 @@ first step would refuse; that step is still the authoritative gate.
   cannot move it into its own group; it names it from where it is.
 - **A generated target does not drain with its slot**
   ([LEP 0001](../../leps/0001-deferred-capability-register/README.md)).
+- **An Azure subscription's operator registers the resource providers its modules use.** A run that reaches one that is
+  not registered fails with Azure's answer, which can read as an API version that was not found.
 
 ### Rejected alternatives
 
@@ -390,6 +399,8 @@ first step would refuse; that step is still the authoritative gate.
   capability is a lie nothing can detect.
 - **Work minting targets freely** — every generated target has a registered parent, so accounts stay an
   organisational act.
+- **Registration as a blueprint setting** — it changes a whole subscription, which the blueprint's author does not own,
+  and the blueprint runs in many.
 - **Targets declared on the environment and slot versions** — only a blueprint containing both levels can
   check a mapping against both output schemas.
 - **A target bundling vendors** — one account per vendor is what a credential reaches and what a contract names; a

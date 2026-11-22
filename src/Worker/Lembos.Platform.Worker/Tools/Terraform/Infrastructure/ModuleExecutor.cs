@@ -530,6 +530,17 @@ internal sealed class ModuleExecutor(
         if (!initialised.Succeeded)
             Fail($"{terraform.Name} init failed.", initialised.Transcript);
 
+        // Read once init has chosen the release: the variable that stops registration differs between releases. A module
+        // that configures its own azurerm block decides for itself.
+        var lockFile = Path.Combine(workspace, ".terraform.lock.hcl");
+
+        if (providers.Blocks.OfType<AzureProviderBlock>().Any(block => block.LocalName == "azurerm")
+            && File.Exists(lockFile)
+            && AzureRmRegistration.Setting(await File.ReadAllTextAsync(lockFile, ct)) is { } registration)
+        {
+            environment[registration.Key] = registration.Value;
+        }
+
         // What this pass linked is what the sweeper must keep: use is the only signal it has.
         PluginCacheLock.TouchLinkedProviders(workspace, workspaceConfig.PluginCacheDirectory, terraformLogger);
 
