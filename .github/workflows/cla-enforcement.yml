@@ -2,12 +2,12 @@ name: CLA Enforcement
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
-    branches-ignore:
-      - "dependabot/**"
 
 jobs:
   enforce-cla:
-    if: ${{ github.actor != 'dependabot[bot]' }}
+    # The pull request's author, not github.actor: a person who reopens or re-runs a Dependabot pull request
+    # becomes the actor, and the check would then ask Dependabot for a CLA. A skipped job counts as passed.
+    if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
     name: Enforce CLA Agreement
     runs-on: ubuntu-latest
     steps:
