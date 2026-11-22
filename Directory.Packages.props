@@ -114,7 +114,7 @@
   </ItemGroup>
   <ItemGroup Label="OpenIddict Packages">
     <PackageVersion Include="OpenIddict.AspNetCore" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="MailKit" Version="4.18.2" />
+    <PackageVersion Include="MailKit" Version="5.0.0" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
