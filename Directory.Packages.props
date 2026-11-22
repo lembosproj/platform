@@ -9,7 +9,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspnetVersion>10.0.15</AspnetVersion>
+    <AspnetVersion>11.0.0</AspnetVersion>
     <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
     <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
     <MicrosoftExtensionsLatesVersion>10.11.1</MicrosoftExtensionsLatesVersion>
