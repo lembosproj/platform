@@ -201,7 +201,7 @@ public static class InputLayering
     /// </summary>
     private static string Rebased(string name, string path, int index) =>
         ValuePath.ItemOf(name, path) is { } at
-            ? at.Path.Length == 0 ? $"{path}[{index}]" : $"{path}[{index}].{at.Path}"
+            ? at.Path.Length == 0 || at.Path.StartsWith('[') ? $"{path}[{index}]{at.Path}" : $"{path}[{index}].{at.Path}"
             : name;
 
     /// <summary>
@@ -353,7 +353,7 @@ public static class InputLayering
         if (value.Name != input || Parse(LiteralOf(value)) is not JsonObject fields || fields.Count == 0)
             return [value];
 
-        return fields.Select(field => InputValue.Literal($"{input}.{field.Key}", field.Value?.ToJsonString() ?? "null"));
+        return fields.Select(field => InputValue.Literal(ValuePath.Member(input, field.Key), field.Value?.ToJsonString() ?? "null"));
     }
 
     /// <summary>

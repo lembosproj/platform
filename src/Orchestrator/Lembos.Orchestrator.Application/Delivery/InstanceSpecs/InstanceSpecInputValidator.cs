@@ -539,8 +539,8 @@ internal sealed class InstanceSpecInputValidator(
             // The type the rule is for: the input's, or — for a property's own rule — that property's within it.
             var type = ParseNode(input.TypeSchema) as System.Text.Json.Nodes.JsonObject;
 
-            foreach (var segment in ValuePath.MemberPath(rule.InputName).Split('.', StringSplitOptions.RemoveEmptyEntries))
-                type = type?["properties"]?[segment] as System.Text.Json.Nodes.JsonObject;
+            foreach (var segment in ValuePath.Parse(ValuePath.MemberPath(rule.InputName)).Where(segment => !segment.IsIndex))
+                type = type?["properties"]?[segment.Member!] as System.Text.Json.Nodes.JsonObject;
 
             if (type is null && rule.InputName != input.Name)
             {

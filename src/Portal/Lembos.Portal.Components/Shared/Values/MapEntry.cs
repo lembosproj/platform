@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Lembos.Core.Delivery;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Schema;
 
@@ -57,11 +58,14 @@ public sealed class MapEntry
             .Select(field => OfJson(field.Key, field.Value, valueSchema))
             .ToList();
 
-        foreach (var value in values.Where(value => value.Name.StartsWith(name + ".", StringComparison.Ordinal)))
-        {
-            var rest = value.Name[(name.Length + 1)..];
+        var depth = ValueName.Parse(name).Count;
 
-            if (FieldOf(rest, valueSchema) is var (key, field))
+        foreach (var value in values.Where(value => value.Name.StartsWith(name + ".", StringComparison.Ordinal)
+                                                    || value.Name.StartsWith(name + "[\"", StringComparison.Ordinal)))
+        {
+            var (rest, keyAndField) = EntryOf(value.Name, name, depth, valueSchema);
+
+            if (keyAndField is var (key, field))
             {
                 var entry = entries.FirstOrDefault(entry => entry.Key == key);
 
@@ -84,11 +88,16 @@ public sealed class MapEntry
         return entries;
     }
 
+    /// <remarks>
+    /// Each entry is named by its key in the grammar the Orchestrator reads (<see cref="ValueName"/>): a key with a dot,
+    /// as most Kubernetes keys have, in quotes. Joined with a dot, <c>nodeSelector.lembos.dev/role</c> was placed as
+    /// <c>{lembos: {"dev/role": ...}}</c>.
+    /// </remarks>
     public static List<InputValueInput> Write(string name, IEnumerable<MapEntry> entries, JsonSchemaNode? valueSchema = null) =>
     [
         .. entries.SelectMany(entry => HasMembers(valueSchema) && entry.ByMember
-            ? entry.Members.Select(member => member.Value.Written($"{name}.{entry.Key}.{member.Key}"))
-            : [entry.Answer.Written($"{name}.{entry.Key}")]).OfType<InputValueInput>()
+            ? entry.Members.Select(member => member.Value.Written(ValueName.Member(ValueName.Member(name, entry.Key), member.Key)))
+            : [entry.Answer.Written(ValueName.Member(name, entry.Key))]).OfType<InputValueInput>()
     ];
 
     /// <summary>
@@ -102,6 +111,32 @@ public sealed class MapEntry
               && ObjectAnswers.AreAnswered(valueSchema!, entry.Members, null)
             : entry.Answer.IsComplete))
         && entries.Select(entry => entry.Key).Distinct(StringComparer.Ordinal).Count() == entries.Count;
+
+    /// <summary>
+    /// The entry a value names below map <paramref name="name"/>: its key, and the field when it names one of an object
+    /// entry's fields. <c>Whole</c> is the key where the value names a whole entry.
+    /// </summary>
+    /// <remarks>
+    /// Read by the grammar names are written in. A name stored before keys were quoted, <c>annotations.lembos.dev/role</c>,
+    /// has more steps than an entry and a field; it is read as before, the rest of the name as the key.
+    /// </remarks>
+    private static (string Whole, (string Key, string Field)? KeyAndField) EntryOf(
+        string valueName, string name, int depth, JsonSchemaNode? valueSchema)
+    {
+        var under = ValueName.Parse(valueName).Skip(depth).ToList();
+
+        if (under is [{ Member: { } key }])
+            return (key, null);
+
+        if (under is [{ Member: { } entry }, { Member: { } field }] && HasMembers(valueSchema)
+            && valueSchema!.Properties.Any(property => property.Key == field))
+        {
+            return (entry, (entry, field));
+        }
+
+        var rest = valueName[(name.Length + 1)..];
+        return (rest, FieldOf(rest, valueSchema));
+    }
 
     /// <summary>
     /// The entry and field that a value's name points to below the map, such as <c>cartDb.endpoint</c>, when its last

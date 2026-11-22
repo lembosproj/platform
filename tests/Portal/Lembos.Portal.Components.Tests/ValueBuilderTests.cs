@@ -87,6 +87,62 @@ public class ValueBuilderTests
         Assert.AreSequenceEqual(["labels.team", "labels.tier"], MapEntry.Write("labels", entries).Select(value => value.Name).ToList());
     }
 
+    // Why: a map's entry is named by its key, and Kubernetes keys hold dots. Joined with a dot, nodeSelector's
+    // lembos.dev/role entry was stored as nodeSelector.lembos.dev/role, which the Orchestrator placed as
+    // {lembos: {"dev/role": ...}} and the table showed the same way (found in the AKS install test of 1.0.0-rc.1).
+    [TestMethod]
+    public void AKeyWithADot_IsWrittenQuoted_ReadBackAsOneKey_AndShownAsOne()
+    {
+        var entries = new List<MapEntry> { new() { Key = "lembos.dev/role", Answer = new Answer { Mode = Answer.Value, Json = "\"cache\"" } } };
+
+        var written = MapEntry.Write("nodeSelector", entries);
+
+        Assert.AreEqual("nodeSelector[\"lembos.dev/role\"]", written.Single().Name);
+        var stored = Values.Literal(written.Single().Name, "\"cache\"");
+        Assert.AreEqual("lembos.dev/role", MapEntry.Read([stored], "nodeSelector").Single().Key);
+        Assert.AreEqual("""{"nodeSelector":{"lembos.dev/role":"cache"}}""", Lembos.Portal.Components.Shared.Contract.SuppliedValues.Json([stored]));
+    }
+
+    // Why: a key with a dot stored before keys were quoted still reads back as the key it was, so a sheet opened on it
+    // writes it again, quoted, instead of losing it.
+    [TestMethod]
+    public void AKeyStoredBeforeQuoting_IsReadBackWhole()
+    {
+        var entries = MapEntry.Read([Values.Literal("nodeSelector.lembos.dev/role", "\"cache\"")], "nodeSelector");
+
+        Assert.AreEqual("lembos.dev/role", entries.Single().Key);
+        Assert.AreEqual("nodeSelector[\"lembos.dev/role\"]", MapEntry.Write("nodeSelector", entries).Single().Name);
+    }
+
+    // Why: an object entry answered a field at a time keeps its quoted key, and each field is read back into it.
+    [TestMethod]
+    public void AnObjectEntryWithADotInItsKey_ReadsItsFieldsBackIntoTheEntry()
+    {
+        var entries = new List<MapEntry>
+        {
+            new()
+            {
+                Key = "cart.db",
+                Answer = new Answer(),
+                Members =
+                {
+                    ["endpoint"] = new Answer { Mode = Answer.Value, Json = "\"postgres:5432\"" },
+                    ["url"] = new Answer { Mode = Answer.Value, Json = "\"postgresql://postgres:5432/cart\"" }
+                }
+            }
+        };
+
+        var written = MapEntry.Write("resourceBindings", entries, Binding);
+
+        Assert.AreSequenceEqual(
+            ["resourceBindings[\"cart.db\"].endpoint", "resourceBindings[\"cart.db\"].url"],
+            written.Select(value => value.Name).ToList());
+
+        var read = MapEntry.Read([.. written.Select(value => Values.Literal(value.Name, value.Expression.Literal!))], "resourceBindings", Binding);
+        Assert.AreEqual("cart.db", read.Single().Key);
+        Assert.AreSequenceEqual(["endpoint", "url"], read.Single().Members.Keys.Order(StringComparer.Ordinal).ToList());
+    }
+
     private static readonly JsonSchemaNode Binding = JsonSchemaNode.Parse(
         """{"type":"object","properties":{"endpoint":{"type":"string"},"url":{"type":"string"},"secretRef":{"type":"string"}}}""");
 

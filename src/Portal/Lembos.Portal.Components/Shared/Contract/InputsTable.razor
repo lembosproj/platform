@@ -1,3 +1,4 @@
+@using Lembos.Core.Delivery
 @*
     What a version takes, read as a tree: each input, then its type's members below it, each with what the
     blueprint answers there.
@@ -403,7 +404,7 @@ else
 
                     @foreach (var (key, value) in IsOpen(input.Name, shown) ? entries : [])
                     {
-                        var entryPath = $"{(row.Path.Length == 0 ? "" : row.Path + ".")}{key}";
+                        var entryPath = ValueName.Member(row.Path, key);
                         var fields = FieldsOf(input, row, value);
 
                         <tr @key="@($"{input.Name}:{row.Path}:entry:{key}")">
@@ -467,7 +468,7 @@ else
 
                         @foreach (var (field, fieldValue) in fields)
                         {
-                            var fieldSource = entriesKnown ? SourceOf(input, $"{entryPath}.{field}", null) : Unknown(SourceOf(input, $"{entryPath}.{field}", null));
+                            var fieldSource = entriesKnown ? SourceOf(input, ValueName.Member(entryPath, field), null) : Unknown(SourceOf(input, ValueName.Member(entryPath, field), null));
 
                             <tr @key="@($"{input.Name}:{row.Path}:entry:{key}:{field}")">
                                 <td>
@@ -499,7 +500,7 @@ else
                                 }
                                 @if (ComparedColumn)
                                 {
-                                    <td>@ComparedAt(input, $"{entryPath}.{field}", null, false)</td>
+                                    <td>@ComparedAt(input, ValueName.Member(entryPath, field), null, false)</td>
                                 }
                                 @if (RowActions is not null)
                                 {

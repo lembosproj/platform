@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Lembos.Core.Delivery;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Values;
 
@@ -108,21 +109,18 @@ public sealed record ValueSource(string Word, string? Detail = null)
     {
         // A table path names an item `[2].name`; a value names it `ports[2].name`, the index on the name it is of.
         var full = path.Length == 0 ? inputName : $"{inputName}.{path}".Replace(".[", "[", StringComparison.Ordinal);
-        var place = full;
+        var segments = ValueName.Parse(full);
 
-        while (true)
+        // Walked up a step at a time by the grammar, not cut at the last dot, which can sit inside a quoted key.
+        for (var count = segments.Count; count > 0; count--)
         {
             // A whole value is where a member comes from only if it holds that member: a literal object is laid over
             // the default member by member, so what it leaves out still comes from the blueprint.
-            if (sources.TryGetValue(place, out var source))
-                return place == full || Holds(source.Literal, full[place.Length..].TrimStart('.')) ? source : null;
-
-            var cut = Math.Max(place.LastIndexOf('.'), place.LastIndexOf('['));
-            if (cut <= 0)
-                return null;
-
-            place = place[..cut];
+            if (sources.TryGetValue(ValueName.Join(segments.Take(count)), out var source))
+                return count == segments.Count || Holds(source.Literal, segments.Skip(count)) ? source : null;
         }
+
+        return null;
     }
 
     /// <summary>
@@ -151,20 +149,20 @@ public sealed record ValueSource(string Word, string? Detail = null)
     }
 
     /// <summary>
-    /// Whether a literal has something at a dotted path below it. Anything that is not a literal is taken whole.
+    /// Whether a literal has something at a path below it. Anything that is not a literal is taken whole.
     /// </summary>
-    private static bool Holds(JsonNode? literal, string path)
+    private static bool Holds(JsonNode? literal, IEnumerable<ValueNameSegment> path)
     {
         if (literal is null)
             return true;
 
         var node = literal;
 
-        foreach (var segment in path.Split('.'))
+        foreach (var segment in path)
         {
-            node = segment is ['[', .., ']'] && int.TryParse(segment[1..^1], out var index)
+            node = segment.Index is { } index
                 ? node is JsonArray items && index < items.Count ? items[index] : null
-                : node is JsonObject fields ? fields[segment] : null;
+                : node is JsonObject fields ? fields[segment.Member!] : null;
 
             if (node is null)
                 return false;
