@@ -7,12 +7,13 @@ permissions:
 # make it in GitHub a required check for PR's
 on:
   pull_request:
-    branches-ignore:
-      - "dependabot/**"
 
 jobs:
   lint:
-    if: ${{ github.actor != 'dependabot[bot]' }}
+    # The pull request's author, not github.actor: a person who reopens or re-runs a Dependabot pull request
+    # becomes the actor, and the lint would then run on a change that only moves dependencies. A skipped job counts as
+    # passed.
+    if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
 
     steps:
