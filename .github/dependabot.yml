@@ -13,6 +13,9 @@ registries:
 #   patches would hold back the release that fixes a CVE.
 # - A major arrives on its own, or with its family, because it has release notes somebody has to read.
 #   Groups take the first rule a dependency matches, so the families below only ever see majors.
+# - Except a .NET major. ASP.NET Core, Microsoft.Extensions, EF Core and the base images move to a new .NET
+#   together with the SDK and the target framework, as one change made on purpose, so their majors are ignored.
+#   Only majors: a security patch on the current .NET line still arrives. Remove these rules in that change.
 # - `chore` prefix, which is what .github/pull_request_template.md asks a dependency bump to be titled, and
 #   what keeps a bump from cutting a release by itself (release.config.mjs).
 #
@@ -27,6 +30,25 @@ updates:
     commit-message:
       prefix: chore
     open-pull-requests-limit: 15
+    ignore:
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Features"
+        update-types: ["version-update:semver-major"]
+      # The Microsoft.Extensions packages released with the runtime. ServiceDiscovery and Http.Resilience are not
+      # among them: they ship with Aspire and run on the current .NET.
+      - dependency-name: "Microsoft.Extensions.Caching.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.DependencyInjection*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Hosting.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Http"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Logging.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
     groups:
       MinorAndPatch:
         patterns:
@@ -126,7 +148,8 @@ updates:
 
   # The SDK and chiseled runtime base images each Dockerfile builds from. The tags float on the 10.0 line, so
   # the patch comes with every rebuild and this moves them a major at a time. Grouped, because the images
-  # should never ship on different .NET versions.
+  # should never ship on different .NET versions. The major is ignored for now, with the packages' (see the top);
+  # until that rule is removed this entry offers nothing.
   - package-ecosystem: docker
     directories:
       - "/src/Identity/Lembos.Identity.Server"
@@ -138,6 +161,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: chore
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       DotNetImages:
         patterns:
