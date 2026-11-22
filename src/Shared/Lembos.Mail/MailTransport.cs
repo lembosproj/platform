@@ -1,3 +1,4 @@
+using MailKit;
 using MailKit.Net.Smtp;
 using MimeKit;
 
@@ -51,7 +52,7 @@ public static class MailTransport
     public static async Task<bool> ProbeAsync(MailRelay relay, CancellationToken cancellationToken = default)
     {
         using var client = await ConnectAsync(relay, cancellationToken);
-        var offersLogin = client.Capabilities.HasFlag(SmtpCapabilities.Authentication);
+        var offersLogin = client.Capabilities.Contains(SmtpCapability.Authentication);
 
         await client.DisconnectAsync(quit: true, cancellationToken);
         return offersLogin;
