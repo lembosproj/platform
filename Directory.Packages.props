@@ -19,7 +19,7 @@
     <EfCoreVersion>10.0.15</EfCoreVersion>
     <DispatchRVersion>2.3.1</DispatchRVersion>
     <TemporalVersion>1.22.0</TemporalVersion>
-    <HotChocolateVersion>16.7.6</HotChocolateVersion>
+    <HotChocolateVersion>16.7.7</HotChocolateVersion>
     <OpenTelemetryVersion>1.21.0</OpenTelemetryVersion>
   </PropertyGroup>
   <ItemGroup Label="GraphQL">
@@ -119,7 +119,7 @@
     <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.7.3" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.8.1" />
   </ItemGroup>
   <ItemGroup Label="Mediator Packages">
     <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />
@@ -127,12 +127,12 @@
   <ItemGroup Label="UI Packages">
     <PackageVersion Include="MudBlazor" Version="9.14.0" />
     <PackageVersion Include="Blazored.LocalStorage" Version="4.5.0" />
-    <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.1.0" />
+    <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.2.0" />
   </ItemGroup>
   <ItemGroup Label="Platform Packages">
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
-    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1" />
-    <PackageVersion Include="Azure.Identity" Version="1.17.1" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Google.Apis.Auth" Version="1.78.0" />
     <PackageVersion Include="AWSSDK.S3" Version="4.1.2" />
     <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.3" />
@@ -140,7 +140,7 @@
     Roles made in the AWS emulator, as an account's owner would make them: the app host's, which the sample's accounts
     are reached as, and the integration suite's, which its transcript store assumes.
     -->
-    <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.0.103.17" />
+    <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.1.3" />
     <PackageVersion Include="KubernetesClient" Version="21.0.8" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
