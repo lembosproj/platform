@@ -104,7 +104,6 @@ public class S3TranscriptStoreTests
         var store = new TranscriptStore(
             objects,
             new TranscriptProtector(new EphemeralDataProtectionProvider()),
-            config,
             NullLogger<TranscriptStore>.Instance);
 
         var groupExecutionId = Guid.CreateVersion7();

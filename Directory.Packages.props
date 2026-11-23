@@ -133,6 +133,7 @@
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
     <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1.1" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="Google.Apis.Auth" Version="1.78.0" />
     <PackageVersion Include="AWSSDK.S3" Version="4.1.2" />
     <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.3" />

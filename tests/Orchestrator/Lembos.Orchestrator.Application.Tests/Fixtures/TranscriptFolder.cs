@@ -22,8 +22,8 @@ internal sealed class TranscriptFolder : IDisposable
     public TranscriptStore Store() => Over(new FileTranscriptObjects(Root));
 
     /// <summary>The same store over other objects — a bucket's stand-in, for the S3 layout.</summary>
-    public TranscriptStore Over(ITranscriptObjects objects, TranscriptsConfig? config = null) =>
-        new(objects, Protector, config ?? new TranscriptsConfig(), NullLogger<TranscriptStore>.Instance);
+    public TranscriptStore Over(ITranscriptObjects objects) =>
+        new(objects, Protector, NullLogger<TranscriptStore>.Instance);
 
     public void Dispose()
     {

@@ -19,6 +19,9 @@
              building infrastructure in AWS is Terraform's, in the worker. -->
         <PackageReference Include="AWSSDK.SecurityToken" />
         <PackageReference Include="AWSSDK.S3" />
+        <!-- Transcripts in an Azure storage container, signed in as the pod's managed identity (ADR013). -->
+        <PackageReference Include="Azure.Identity" />
+        <PackageReference Include="Azure.Storage.Blobs" />
         <!-- A Google service account's key is exchanged here for an access token, and an account is impersonated as
              the Orchestrator's own Google identity, found the standard way: the key never reaches a worker. -->
         <PackageReference Include="Google.Apis.Auth" />

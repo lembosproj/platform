@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lembos.Core.Configuration;
 using Lembos.Orchestrator.Infrastructure.Aws;
 
@@ -10,9 +11,11 @@ public sealed class TranscriptsConfig : IValidatableConfig
 
     public const string DiskStore = "Disk";
     public const string S3Store = "S3";
+    public const string AzureBlobStore = "AzureBlob";
 
     /// <summary>
-    /// <c>Disk</c> or <c>S3</c>: the chart's <c>transcripts.mode</c>, <c>simple</c> or <c>external</c>.
+    /// <c>Disk</c>, <c>S3</c> or <c>AzureBlob</c>: the chart's <c>transcripts.mode</c>, <c>simple</c> or
+    /// <c>external</c>, and in <c>external</c> its <c>provider</c>.
     /// </summary>
     /// <remarks>
     /// Changing it moves where new transcripts go. A transcript kept before stays where it was, and can be read only
@@ -38,13 +41,20 @@ public sealed class TranscriptsConfig : IValidatableConfig
 
     public S3TranscriptsConfig S3 { get; set; } = new();
 
+    public AzureBlobTranscriptsConfig AzureBlob { get; set; } = new();
+
+    public bool UsesDisk => string.Equals(Store, DiskStore, StringComparison.OrdinalIgnoreCase);
+
     public bool UsesS3 => string.Equals(Store, S3Store, StringComparison.OrdinalIgnoreCase);
+
+    public bool UsesAzureBlob => string.Equals(Store, AzureBlobStore, StringComparison.OrdinalIgnoreCase);
 
     public IEnumerable<string> Validate()
     {
-        if (!string.Equals(Store, DiskStore, StringComparison.OrdinalIgnoreCase) && !UsesS3)
+        if (!UsesDisk && !UsesS3 && !UsesAzureBlob)
         {
-            yield return $"{SectionName}:Store is '{Store}'. It must be {DiskStore} or {S3Store}.";
+            yield return
+                $"{SectionName}:Store is '{Store}'. It must be {DiskStore}, {S3Store} or {AzureBlobStore}.";
         }
 
         // A negative age would make every transcript due the moment its step ended.
@@ -54,6 +64,14 @@ public sealed class TranscriptsConfig : IValidatableConfig
         if (UsesS3)
         {
             foreach (var problem in S3.Validate())
+                yield return problem;
+
+            yield break;
+        }
+
+        if (UsesAzureBlob)
+        {
+            foreach (var problem in AzureBlob.Validate())
                 yield return problem;
 
             yield break;
@@ -151,4 +169,68 @@ public sealed class S3TranscriptsConfig
             SecretAccessKey: SecretAccessKey,
             RoleArn: RoleArn,
             ExternalId: ExternalId);
+}
+
+/// <summary>A container in an Azure storage account.</summary>
+/// <remarks>
+/// The platform's own container, configured with the deployment like the S3 bucket, and not chosen from the execution
+/// targets (ADR013).
+/// </remarks>
+public sealed partial class AzureBlobTranscriptsConfig
+{
+    private const string Section = $"{TranscriptsConfig.SectionName}:AzureBlob";
+
+    /// <summary>
+    /// The account's blob endpoint, such as <c>https://acme.blob.core.windows.net</c>. An emulator's endpoint names
+    /// the account in its path.
+    /// </summary>
+    public string ServiceUrl { get; set; } = string.Empty;
+
+    public string Container { get; set; } = string.Empty;
+
+    /// <summary>Prepended to every name, so the container can be shared. Ends in <c>/</c> when it names a folder.</summary>
+    public string Prefix { get; set; } = "transcripts/";
+
+    /// <summary>
+    /// The user-assigned managed identity to sign in as. Empty takes the one that AKS workload identity names for
+    /// the pod, or else the machine's system-assigned identity.
+    /// </summary>
+    public string ClientId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The account's key, for an account that accepts keys, or an emulator. Empty signs in as the pod's managed
+    /// identity, which is the better answer where there is one.
+    /// </summary>
+    public string AccountKey { get; set; } = string.Empty;
+
+    internal IEnumerable<string> Validate()
+    {
+        if (string.IsNullOrWhiteSpace(ServiceUrl))
+        {
+            yield return $"{Section}:ServiceUrl is empty. The Azure Blob store needs the storage account's blob "
+                         + "endpoint, such as https://acme.blob.core.windows.net.";
+        }
+        else if (!Uri.TryCreate(ServiceUrl, UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http"))
+        {
+            yield return $"{Section}:ServiceUrl is '{ServiceUrl}', which is not an absolute http or https URL.";
+        }
+
+        // Azure refuses any other name on the first write, which comes long after startup said nothing.
+        if (!ContainerName().IsMatch(Container))
+        {
+            yield return $"{Section}:Container is '{Container}'. A container name has 3 to 63 lowercase letters, "
+                         + "digits and single hyphens, and starts and ends with a letter or digit.";
+        }
+
+        // A client ID chooses an identity to sign in as. With a key nothing signs in, and the operator who wrote it
+        // would believe the container was reached as that identity.
+        if (!string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(AccountKey))
+        {
+            yield return $"{Section}:ClientId and {Section}:AccountKey are both set. Give the key, or the identity "
+                         + "to sign in as, not both.";
+        }
+    }
+
+    [GeneratedRegex("^(?=.{3,63}$)[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial Regex ContainerName();
 }

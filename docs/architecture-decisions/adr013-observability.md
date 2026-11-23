@@ -66,7 +66,7 @@ The Orchestrator is the only writer ([ADR002](./adr002-system-design.md)): the W
 chunk through it, so keeping them needs a destination rather than a new path, and a Worker writing the store
 itself would be a second writer of what a step did and would hold a storage credential on every pod.
 
-The store keeps **encrypted files**, in one of two places that follow the chart's dependency modes:
+The store keeps **encrypted files**, in one of three places that follow the chart's dependency modes:
 
 - **`Disk`** (`simple`, the default) — a directory, `Transcripts:Directory`, set like the Worker's tool
   workspace: `.lembos/transcripts` under `aspire start`, a mounted volume in the chart. Several replicas need a
@@ -75,18 +75,22 @@ The store keeps **encrypted files**, in one of two places that follow the chart'
   endpoint. Reached by a role assumed through STS (`RoleArn`, with an `ExternalId` where the trust policy asks for
   one), by keys from the setup spec, or by the pod's own workload identity — a role from the keys where both are
   given, from the pod's identity otherwise, and renewed before it expires.
+- **`AzureBlob`** (`external` on Azure) — a container in an Azure storage account. Reached as the pod's managed
+  identity, through AKS workload identity where the pod has it, or by the account's key where the account accepts
+  keys. Its own store rather than a volume mounted from Blob Storage: a mounted container renames a file by copying
+  it, and each pod caches what the container holds, so one replica would see another's chunks late.
 
-**The bucket is deployment configuration, not an execution target.** A target is an account the platform deploys
-into, managed in the Portal by whoever owns it, and archived, rotated and re-pointed as teams change; the bucket
-is the platform's own, like its database. Taking the bucket's identity from a target would let archiving that
-target stop the platform keeping transcripts, and let whoever may edit it point every team's transcripts — which
-carry whatever tools printed — at an account of their choosing. It would also need a target before a fresh install
-could keep anything. What the two share is how AWS is reached: the three ways in, and one piece of code
-(`Infrastructure/Aws`) that the session broker ([ADR011](./adr011-execution-targets.md)) and the bucket both build
-their clients from.
+**The bucket or the container is deployment configuration, not an execution target.** A target is an account the
+platform deploys into, managed in the Portal by whoever owns it, and archived, rotated and re-pointed as teams
+change; the bucket is the platform's own, like its database. Taking the bucket's identity from a target would let
+archiving that target stop the platform keeping transcripts, and let whoever may edit it point every team's
+transcripts — which carry whatever tools printed — at an account of their choosing. It would also need a target
+before a fresh install could keep anything. What the bucket and the targets share is how AWS is reached: the three
+ways in, and one piece of code (`Infrastructure/Aws`) that the session broker
+([ADR011](./adr011-execution-targets.md)) and the bucket both build their clients from.
 
 Not the database: a transcript is megabytes written once and read rarely, and rows would put it beside the
-state every request touches. The layout is the same in both places. While a step runs its folder holds a file
+state every request touches. The layout is the same in every place. While a step runs its folder holds a file
 per chunk whose **name is its index** — attempt, sequence, length and line count — so a range is found by
 listing, without decrypting anything before it. When the step ends the chunks become **segments of a fixed
 size**, each encrypted on its own, and a `sealed` file with the totals; the chunks go. A seal retried after its
@@ -96,8 +100,8 @@ looking as if it were still going. A step that runs again after it ended discard
 new one; an interrupted attempt's chunks stay, ahead of the next attempt's.
 
 Encrypted with the Orchestrator's Data Protection key ring, under a purpose of its own, the way the credential
-protectors do: a transcript carries whatever a tool printed, so read access on the volume or the bucket must
-not be read access on that.
+protectors do: a transcript carries whatever a tool printed, so read access on the volume, the bucket or the container
+must not be read access on that.
 
 **The state Lembos keeps lives in the same store** ([ADR012](./adr012-workflows.md)), under `states/`, for the same
 reasons: state holds every attribute of every resource, sensitive ones included. Retention never reaches it: a state
@@ -235,8 +239,8 @@ across every aggregate. A type argument beside an id would be a second way to ge
   event-shape change to follow it.
 - The connection count is bounded by the keys a pod shows, not by the circuits on it.
 - A reader hears only about what they may read, and the decision costs a set lookup.
-- An operator can give read access to the volume or the bucket without giving access to what tools printed: every
-  transcript is encrypted with the Orchestrator's key ring.
+- An operator can give read access to the volume, the bucket or the container without giving access to what tools
+  printed: every transcript is encrypted with the Orchestrator's key ring.
 - A Portal that cannot keep up says so: without its watcher key it refuses to start, rather than showing stale pages.
 
 ### Negative

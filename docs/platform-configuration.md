@@ -72,20 +72,23 @@ under which policy the rest went.
 
 Where transcripts are kept is the Orchestrator's own configuration, because nothing else reads or writes them:
 
-| Setting                                                   | Means                                                                    |
-|-----------------------------------------------------------|--------------------------------------------------------------------------|
-| `Transcripts:Store`                                       | `Disk` (the default) or `S3`                                             |
-| `Transcripts:Directory`                                   | Where `Disk` keeps them; absolute, like the Worker's tool workspace      |
-| `Transcripts:S3:Bucket`, `Prefix`, `Region`, `ServiceUrl` | The bucket; `ServiceUrl` for a store that is not AWS's — MinIO, GCS      |
-| `Transcripts:S3:ForcePathStyle`                           | Path-style addressing, for the stores that serve no virtual-hosted names |
-| `Transcripts:S3:AccessKeyId`, `SecretAccessKey`           | Keys, or both empty for the pod's own workload identity                  |
-| `Transcripts:S3:RoleArn`, `ExternalId`                    | A role to assume for the bucket, from the keys or the pod's own identity |
+| Setting                                                   | Means                                                                                                 |
+|-----------------------------------------------------------|-------------------------------------------------------------------------------------------------------|
+| `Transcripts:Store`                                       | `Disk` (the default), `S3` or `AzureBlob`                                                             |
+| `Transcripts:Directory`                                   | Where `Disk` keeps them; absolute, like the Worker's tool workspace                                   |
+| `Transcripts:S3:Bucket`, `Prefix`, `Region`, `ServiceUrl` | The bucket; `ServiceUrl` for a store that is not AWS's — MinIO, GCS                                   |
+| `Transcripts:S3:ForcePathStyle`                           | Path-style addressing, for the stores that serve no virtual-hosted names                              |
+| `Transcripts:S3:AccessKeyId`, `SecretAccessKey`           | Keys, or both empty for the pod's own workload identity                                               |
+| `Transcripts:S3:RoleArn`, `ExternalId`                    | A role to assume for the bucket, from the keys or the pod's own identity                              |
+| `Transcripts:AzureBlob:ServiceUrl`, `Container`, `Prefix` | The storage account's blob endpoint, and the container in it                                          |
+| `Transcripts:AzureBlob:ClientId`                          | The user-assigned managed identity to sign in as; empty takes the pod's own                           |
+| `Transcripts:AzureBlob:AccountKey`                        | The account's key, for an account that accepts keys or an emulator; empty uses the pod's own identity |
 
 The app host keeps them on disk in `.lembos/transcripts`, beside the Worker's tool workspace; the Orchestrator's
 image keeps them in `/var/lib/lembos/transcripts`, as the Worker's image keeps its workspace under
 `/var/lib/lembos`. Outside Development the Orchestrator refuses the temporary directory, where they would go with
-the container. The chart's `transcripts` dependency mounts a volume there in `simple` mode, or names a bucket in
-`external`.
+the container. The chart's `transcripts` dependency mounts a volume there in `simple` mode, or names a bucket or a
+container in `external`.
 
 ## Audit retention
 
@@ -97,10 +100,10 @@ once its entity has that many newer ones, so the Audit tab of something nobody h
 came to be. Workflows (releases among them), their group executions and artifacts are left out of the floor: each is a
 handful of entries of finished history, and together they write nearly all of the trail.
 
-| Setting                        | Default        | Goes to              | Means                                                                                                   |
-|--------------------------------|----------------|----------------------|---------------------------------------------------------------------------------------------------------|
-| `platform:audit:retention`     | `365.00:00:00` | Orchestrator, Worker | The age past which an entry is removed; zero keeps all                                                  |
-| `platform:audit:keepPerEntity` | `100`          | Orchestrator         | Each entity's newest entries kept whatever their age, but for workflows, group executions and artifacts |
+| Setting                        | Default        |
+|--------------------------------|----------------|
+| `platform:audit:retention`     | `365.00:00:00` |
+| `platform:audit:keepPerEntity` | `100`          |
 
 The sweep removes the oldest entries first, at most 200 a batch and 50 batches a run, so a large backlog is many
 short deletes over several runs, never one that holds the table. Each batch leaves an entry saying how many went and
@@ -128,9 +131,9 @@ than the interval — and to the Worker, which registers the hourly `drift-sweep
 interval. The sweep runs on the Worker's `drift` queue as the Drift Reconciler, so the Worker is sent that account's
 key as it is sent the others'.
 
-| Setting                   | Default    | Goes to              | Means                                                               |
-|---------------------------|------------|----------------------|---------------------------------------------------------------------|
-| `platform:drift:interval` | `06:00:00` | Orchestrator, Worker | How old a placement's latest check may be; zero turns the sweep off |
+| Setting                   | Default    |
+|---------------------------|------------|
+| `platform:drift:interval` | `06:00:00` |
 
 A check reads the cloud account or the cluster and changes nothing (ADR005). At six hours each placement costs four
 checks a day. The sweep starts at most a hundred checks an hour, so a platform with more placements is checked over
@@ -182,10 +185,10 @@ its own, and an account a directory owns is held to its provider's second factor
 
 Two more settings are Identity's own:
 
-| Setting                                          | Default       | Means                                                                                    |
-|--------------------------------------------------|---------------|------------------------------------------------------------------------------------------|
-| `Identity:Login:SecondFactor:RememberBrowserFor` | `14.00:00:00` | How long "Don't ask again on this browser" spares a browser the code; not renewed by use |
-| `Identity:Login:SecondFactor:IssuerName`         | `Lembos`      | The name an authenticator app lists the code under; worth changing per installation      |
+| Setting                                          | Default       |
+|--------------------------------------------------|---------------|
+| `Identity:Login:SecondFactor:RememberBrowserFor` | `14.00:00:00` |
+| `Identity:Login:SecondFactor:IssuerName`         | `Lembos`      |
 
 Under the chart they go in `identity.env`, as `Identity__Login__SecondFactor__RememberBrowserFor` and
 `Identity__Login__SecondFactor__IssuerName`.

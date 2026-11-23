@@ -191,6 +191,12 @@ public static class LembosApp
     /// </summary>
     public static Uri AwsEmulator { get; private set; } = null!;
 
+    /// <summary>
+    /// The Azure emulator's endpoint, which serves Blob Storage for the stores that write to a container — run
+    /// transcripts in the chart's external mode on Azure.
+    /// </summary>
+    public static Uri AzureEmulator { get; private set; } = null!;
+
     /// <summary>MailPit's web API, where what the platform sent can be read back.</summary>
     public static Uri MailPit { get; private set; } = null!;
 
@@ -382,6 +388,7 @@ public static class LembosApp
         };
 
         AwsEmulator = _app.GetEndpoint("floci-aws", "aws");
+        AzureEmulator = _app.GetEndpoint("floci-az", "azure");
         MailPit = _app.GetEndpoint("smtp", "http");
 
         // Kept after migrations moved to the host's starting phase, where they now complete before Kestrel

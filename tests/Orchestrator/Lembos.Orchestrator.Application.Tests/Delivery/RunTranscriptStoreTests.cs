@@ -34,7 +34,7 @@ public class RunTranscriptStoreTests
     private TranscriptStore Store(string where) =>
         where == Disk
             ? _folder.Store()
-            : _folder.Over(_bucket, new TranscriptsConfig { S3 = { Prefix = "transcripts/" } });
+            : _folder.Over(_bucket);
 
     private static TranscriptChunk Chunk(Guid stepId, int sequence, string text, int attempt = 1) =>
         new(RunId, stepId, attempt, sequence, text);
@@ -248,6 +248,8 @@ public class RunTranscriptStoreTests
         public string Scheme => "s3";
 
         public string Location => "transcripts-test";
+
+        public string KeyPrefix => "transcripts/";
 
         public Task PutAsync(string key, byte[] content, CancellationToken ct)
         {

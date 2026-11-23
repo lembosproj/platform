@@ -102,8 +102,12 @@ public static class DependencyInjection
     {
         services.Replace(ServiceDescriptor.Singleton(new TranscriptRetention(config.Retention)));
         services.Replace(ServiceDescriptor.Singleton(config));
-        services.Replace(ServiceDescriptor.Singleton<ITranscriptObjects>(
-            config.UsesS3 ? new S3TranscriptObjects(config.S3) : new FileTranscriptObjects(config.Directory)));
+        services.Replace(ServiceDescriptor.Singleton<ITranscriptObjects>(config switch
+        {
+            { UsesS3: true } => new S3TranscriptObjects(config.S3),
+            { UsesAzureBlob: true } => new AzureBlobTranscriptObjects(config.AzureBlob),
+            _ => new FileTranscriptObjects(config.Directory)
+        }));
 
         return services;
     }

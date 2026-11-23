@@ -90,16 +90,17 @@ builder.Services.AddOrchestratorInfrastructure();
 
 // ── Transcripts ──
 // Where step transcripts are kept and for how long (ADR013): files on a volume unless the deployment names a
-// bucket, encrypted under the key ring below either way. Never the temporary directory outside development, where
-// a restart would take every transcript with it.
-if (!config.Transcripts.UsesS3
+// bucket or a container, encrypted under the key ring below in every case. Never the temporary directory outside
+// development, where a restart would take every transcript with it.
+if (config.Transcripts.UsesDisk
     && string.Equals(config.Transcripts.Directory, TranscriptsConfig.DefaultDirectory, StringComparison.Ordinal)
     && !builder.Environment.IsDevelopment())
 {
     throw new InvalidOperationException(
         $"{TranscriptsConfig.SectionName}:{nameof(TranscriptsConfig.Directory)} is the temporary directory. "
-        + "Outside Development transcripts kept there are lost with the container; give a mounted volume, or keep "
-        + $"them in a bucket with {TranscriptsConfig.SectionName}:{nameof(TranscriptsConfig.Store)}=S3.");
+        + "Outside Development transcripts kept there are lost with the container. Give a mounted volume, or keep "
+        + $"them in a bucket or a container with {TranscriptsConfig.SectionName}:{nameof(TranscriptsConfig.Store)}="
+        + $"{TranscriptsConfig.S3Store} or {TranscriptsConfig.AzureBlobStore}.");
 }
 
 builder.Services.AddTranscripts(config.Transcripts);

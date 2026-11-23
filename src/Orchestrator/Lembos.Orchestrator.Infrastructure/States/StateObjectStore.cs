@@ -7,12 +7,12 @@ using Microsoft.AspNetCore.DataProtection;
 namespace Lembos.Orchestrator.Infrastructure.States;
 
 /// <summary>
-/// Each version of kept state as an immutable, encrypted object, in the same store as the transcripts: a volume or a
-/// bucket (ADR013).
+/// Each version of kept state as an immutable, encrypted object, in the same store as the transcripts: a volume, a
+/// bucket or a container (ADR013).
 /// </summary>
 /// <remarks>
 /// State holds every attribute of every resource, including those a module marked sensitive. So it is encrypted under
-/// a purpose of its own, and read access to the volume or the bucket is not read access to the state. Each version has
+/// a purpose of its own, and read access to the volume, the bucket or the container is not read access to the state. Each version has
 /// a new key, so a write never replaces what a version already named.
 /// </remarks>
 internal sealed class StateObjectStore(ITranscriptObjects objects, IDataProtectionProvider provider) : IStateObjectStore

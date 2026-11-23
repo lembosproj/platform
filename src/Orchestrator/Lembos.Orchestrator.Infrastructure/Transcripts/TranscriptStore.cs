@@ -9,12 +9,12 @@ using Microsoft.Extensions.Logging;
 namespace Lembos.Orchestrator.Infrastructure.Transcripts;
 
 /// <summary>
-/// Step transcripts as encrypted files, on a volume or in a bucket, with the same layout in both (ADR013).
+/// Step transcripts as encrypted files, on a volume, in a bucket or in a container, with the same layout in each
+/// (ADR013).
 /// </summary>
 internal sealed class TranscriptStore(
     ITranscriptObjects objects,
     TranscriptProtector protector,
-    TranscriptsConfig config,
     ILogger<TranscriptStore> logger) : ITranscriptStore
 {
     /// <summary>
@@ -121,7 +121,7 @@ internal sealed class TranscriptStore(
 
         await objects.DeleteAsync(objects.Location, folder, ct);
 
-        // Sealed somewhere other than where this store writes now — another bucket, before it changed.
+        // Sealed somewhere other than where this store writes now — another bucket or container, before it changed.
         if (reference is not null && Parse(reference) is var (scheme, location, prefix, _)
             && scheme == objects.Scheme && (location != objects.Location || prefix != folder))
         {
@@ -231,9 +231,8 @@ internal sealed class TranscriptStore(
 
     // ── Names ──
 
-    /// <summary>A step's folder: under the configured prefix in a bucket, at the root of a volume.</summary>
-    private string Folder(Guid stepId) =>
-        $"{(objects.Scheme == "s3" ? config.S3.Prefix : string.Empty)}{stepId:N}/";
+    /// <summary>A step's folder: under the configured prefix in a bucket or a container, at the root of a volume.</summary>
+    private string Folder(Guid stepId) => $"{objects.KeyPrefix}{stepId:N}/";
 
     private static string ChunkKey(string folder, int attempt, int sequence, byte[] text) =>
         string.Create(

@@ -70,7 +70,7 @@ mode stays on 1.29 because Temporal stopped publishing the `auto-setup` image it
 
 | Component                       | Version                                                        | Pinned in                                                                  |
 |---------------------------------|----------------------------------------------------------------|----------------------------------------------------------------------------|
-| .NET SDK                        | `10.0.112`, rolling forward                                    | `global.json`                                                              |
+| .NET SDK                        | `10.0.404`, rolling forward                                    | `global.json`                                                              |
 | ASP.NET Core, EF Core           | `10.0.15`                                                      | `Directory.Packages.props`                                                 |
 | Aspire                          | `17.0.0`; its Npgsql EF Core client `17.0.0-preview.1.26567.5` | `Directory.Packages.props`; DCP and the dashboard come from the Aspire CLI |
 | Temporal .NET SDK               | `1.21.0`                                                       | `Directory.Packages.props`                                                 |
