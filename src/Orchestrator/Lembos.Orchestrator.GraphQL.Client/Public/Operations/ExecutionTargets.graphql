@@ -126,8 +126,8 @@ query GetExecutionTarget($id: UUID!) {
 
 # One page of what was built through a registered target — the Generated here tab's own query, so it pages on
 # the server.
-query ListGeneratedTargets($parentId: UUID!, $skip: Int, $take: Int) {
-  executionTargets(parentId: $parentId, skip: $skip, take: $take) {
+query ListGeneratedTargets($parentId: UUID!, $search: String, $skip: Int, $take: Int) {
+  executionTargets(parentId: $parentId, search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       id

@@ -1,0 +1,48 @@
+/* The button: the open section in a box the width of the page, its caret at the end. */
+.section-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .5rem .875rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.section-picker:hover,
+.section-picker:focus-visible {
+    border-color: var(--mud-palette-text-primary);
+}
+
+.section-picker:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}
+
+/* A section, in the button and in the list: glyph on its tile, label, count, spaced as a tab is. */
+.section-picker-row {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+}
+
+/* The menu as wide as the button. */
+/* The width of its row wherever it stands: in a module's flex row it shrank to its label. */
+.section-picker-box {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+}
+
+.section-picker-box ::deep .mud-menu {
+    display: block;
+    width: 100%;
+}

@@ -204,8 +204,9 @@ group's steps, each after the one before:
   resource address with its actions, or the manifest difference. The apply plans again, and the Orchestrator starts it
   only when the new plan has the same fingerprint. If it differs, the step fails and says that something changed
   outside Lembos since the approval. Nothing in Lembos could have changed the instance, because the group held it. An
-  apply interrupted mid-change is retried in its attempt only while its new plan still matches; otherwise it fails,
-  and a person's retry plans and asks for approval again.
+  apply interrupted mid-change is retried in its attempt only while its new plan still matches. Otherwise it fails,
+  and says that its own earlier try was interrupted partway, which is the likely reason the plan differs. A
+  person's retry plans what is left and asks for approval again.
 - **A plan names what it changes.** The plan step lists each resource it would create, update, delete or replace, and
   the diff step each object a chart would add, change or remove, by the name a reader finds it by in the cloud or the
   cluster. Reads and no-ops are left out, as Terraform's own summary leaves them. The list keeps no values, which can

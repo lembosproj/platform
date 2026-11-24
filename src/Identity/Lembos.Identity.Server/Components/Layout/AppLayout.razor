@@ -3,14 +3,14 @@
 
 @*
     The Portal's chrome (AppChrome), so the account page sits in the same frame as the pages it is reached from:
-    the same rail, the same remembered drawer, the version at its foot. What differs is handed in — the one entry
+    the same rail, the version at its foot. What differs is handed in — the one entry
     this server has, and an account menu that lists the person's roles, since this is the page about them.
 *@
 
 <AppChrome>
     <NavigationMenu>
         <MudNavMenu Color="Color.Primary" Bordered="true">
-            <MudNavLink Match="NavLinkMatch.All" Icon="@LembosIcons.Ui.ManageAccount" Href="/">Account</MudNavLink>
+            <RailLink Match="NavLinkMatch.All" Icon="@LembosIcons.Ui.ManageAccount" Href="/" Label="Account" />
         </MudNavMenu>
     </NavigationMenu>
     <AccountMenu>

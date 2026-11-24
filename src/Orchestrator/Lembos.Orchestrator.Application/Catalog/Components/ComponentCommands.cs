@@ -259,6 +259,7 @@ public sealed record ReplaceComponentDependenciesCommand(
 
 internal sealed class ReplaceComponentDependenciesCommandHandler(
     IComponentRepository repository,
+    IInstanceSpecRepository specs,
     ICurrentPrincipal principal,
     IOwnershipGuard ownership) : IRequestHandler<ReplaceComponentDependenciesCommand, ValueTask<Guid>>
 {
@@ -270,7 +271,13 @@ internal sealed class ReplaceComponentDependenciesCommandHandler(
         var component = await CatalogHandlerSupport.LoadReachableAsync(
             repository.GetAsync, ownership, request.Id, ComponentHandlers.EntityType, cancellationToken);
 
-        component.ReplaceDependencies(RequestMapping.ToDependencies(request.Dependencies), actorId);
+        var dependencies = RequestMapping.ToDependencies(request.Dependencies);
+
+        // Before the aggregate is touched, as an archive's guard is: a refusal must find nothing changed.
+        await CatalogDependencyGuard.EnsureNoReadDependencyRemovedAsync(
+            specs, EntityRef.To(ComponentHandlers.EntityType, component.Id), component.Dependencies, dependencies, cancellationToken);
+
+        component.ReplaceDependencies(dependencies, actorId);
         repository.Update(component);
         return component.Id;
     }

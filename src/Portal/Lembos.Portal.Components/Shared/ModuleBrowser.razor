@@ -1,234 +1,48 @@
-@inject NavigationManager Nav
-
 @*
-    A module, browsed: which aggregate you are looking at, and the aggregate itself.
+    A list page's parts of the module frame (ModuleLayout): its search, its count and its one action in the results
+    card's head, and its filters in a sheet. The rows are this component's own content,
+    which the frame draws as its body. The frame stays while the reader moves between lists; these parts change with
+    the page.
 
-    A rail rather than a landing page listing the module's aggregates as cards. A landing page costs a click
-    and spends it on a menu — and with most kinds unbuilt, most of its cards are disabled, so the first thing
-    the Portal shows anyone entering a module is a page saying no. The rail says the same thing about what
-    exists, without standing between the reader and the one aggregate they came for.
-
-    Two arrangements of the kinds, and only one of them is rendered at a time. On a desktop the rail is a
-    column: every kind visible, one click each. Below the drawer's breakpoint there is no column to put that
-    in, so the kind becomes a dropdown — which has the property the horizontal strip does not, that the
-    selected kind is legible without scrolling. MudHidden renders one branch or the other; neither exists until
-    the circuit reports the viewport size, which is why the rail pops in rather than arriving with the first
-    paint.
-
-    The facets are pills either way: under the kinds in the rail, and a row under the search where there is
-    no rail. Only one of the two is rendered, so there is never a second copy of a facet to disagree.
+    The filters are a FilterSheet behind the funnel after the count, so the head stays one line; its badge counts the
+    filters set, so a narrowed list says so while the sheet is closed.
 *@
 
-<PageHeader Title="@Type.Label" Description="@Type.Description" Icon="@Type.Icon" IconColor="@Type.Color">
-    <Actions>@Actions</Actions>
-</PageHeader>
-
-<div class="browser page-fill">
-    <MudHidden Breakpoint="Breakpoint.MdAndUp" Invert="true">
-        @* ── Desktop: the rail ── *@
-        <aside class="browser-rail">
-            <MudPaper Outlined="true" Elevation="0" Class="pa-2">
-                @*
-                    Under headings, because a module holds more than one kind of thing. Workspace lists
-                    what a developer's software is and what happens to it; nine entries in one column made
-                    those look like one list, and the four delivery entries — three of them not yet built —
-                    read as the bottom of the catalog rather than as a section of their own.
-
-                    The heading is rendered per group rather than once as "Type": a single label over two
-                    seams says less than the two names do.
-                *@
-                <MudNavMenu Color="Color.Primary" Dense="true">
-                    @foreach (var (group, kinds) in Groups)
-                    {
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary px-2 browser-group">
-                            @group
-                        </MudText>
-
-                        @foreach (var kind in kinds)
-                        {
-                            @* Gated per kind, not per module: a reader who may see components but not
-                               blueprints should not be offered an entry that answers "you may not view
-                               this". *@
-                            <PermissionView Permission="@kind.ReadPermission">
-                                @if (kind.Built)
-                                {
-                                    <MudNavLink Href="@kind.Href" Icon="@kind.Icon" IconColor="@kind.Color"
-                                                Match="NavLinkMatch.Prefix">
-                                        @kind.Label
-                                    </MudNavLink>
-                                }
-                                else
-                                {
-                                    @* Listed and unreachable. The aggregate exists in the platform; the
-                                       screen does not. Omitting it would describe a smaller platform than
-                                       the one behind it. *@
-                                    <MudTooltip Text="@NotBuiltHint(kind)" Placement="Placement.Right">
-                                        <MudNavLink Icon="@kind.Icon" Disabled="true">@kind.Label</MudNavLink>
-                                    </MudTooltip>
-                                }
-                            </PermissionView>
-                        }
-                    }
-                </MudNavMenu>
-            </MudPaper>
-
-            @if (Filters is not null)
-            {
-                @* The facets beside the results, as pills — the shape every filter row in the Portal has — wrapping
-                   within the rail's width under the kinds they narrow. *@
-                <MudPaper Outlined="true" Elevation="0" Class="pa-3 mt-3">
-                    <div class="browser-filters-head">
-                        <MudText Typo="Typo.overline" Class="mud-text-secondary">Filters</MudText>
-                        @if (ActiveFilterCount > 0 && OnClearFilters.HasDelegate)
-                        {
-                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
-                                       OnClick="@OnClearFilters">Clear</MudButton>
-                        }
-                    </div>
-                    <div class="browser-filters">@Filters</div>
-                </MudPaper>
-            }
-        </aside>
-    </MudHidden>
-
-    <MudHidden Breakpoint="Breakpoint.MdAndUp">
-        @* ── Phone and tablet: a dropdown ── *@
-        <div class="browser-compact">
-            <MudSelect T="string" Value="@Type.Slug" ValueChanged="@GoToType" Label="Type"
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                       Class="browser-compact-type" aria-label="Choose what to browse">
-                @*
-                    Flat, where the rail is grouped. MudBlazor's select has no group construct, and the
-                    alternative — a disabled option standing in for a heading — puts something in the
-                    listbox that reads as a choice to anything not looking at it, which is a worse answer
-                    than no heading.
-
-                    The kinds are still in the same order, so the grouping survives as adjacency. Iterated
-                    ungrouped rather than flattened from the groups, because the order is the list's own.
-                *@
-                @foreach (var kind in Types)
-                {
-                    <PermissionView Permission="@kind.ReadPermission">
-                        @* Disabled rather than absent, for the same reason as the rail — and a dropdown is
-                           where the difference matters most, because a reader cannot see what was left out
-                           of a list they have to open. *@
-                        <MudSelectItem T="string" Value="@kind.Slug" Disabled="@(!kind.Built)">
-                            @kind.Label@(kind.Built ? "" : " — not built yet")
-                        </MudSelectItem>
-                    </PermissionView>
-                }
-            </MudSelect>
-        </div>
-    </MudHidden>
-
-    @*
-        The results as one card that reaches the bottom of the window: what narrows them — the search, the count —
-        in its head, and the rows scrolling beneath it with their column headings held at the top. The search was
-        a field floating above the table, the count a line between them, and the page scrolled the headings and
-        the search away together; a long list was read with neither in view.
-    *@
-    <section class="browser-content">
-        <div class="browser-card">
-            @if (SearchChanged.HasDelegate || Count is not null)
-            {
-                <div class="browser-card-head">
-                    @if (SearchChanged.HasDelegate)
-                    {
-                        <MudTextField T="string" Value="@Search" ValueChanged="@SearchChanged" DebounceInterval="300"
-                                      Placeholder="@($"Search {Type.Label.ToLowerInvariant()}")"
-                                      Adornment="Adornment.Start" AdornmentIcon="@LembosIcons.Ui.Search"
-                                      Variant="Variant.Text" Underline="false" Margin="Margin.Dense"
-                                      Class="browser-search" Immediate="true" Clearable="true"
-                                      aria-label="@($"Search {Type.Label.ToLowerInvariant()}")" />
-                    }
-                    else
-                    {
-                        <MudSpacer />
-                    }
-
-                    @if (Count is not null)
-                    {
-                        <div class="browser-count">@Count</div>
-                    }
-                </div>
-            }
-
-            @if (Filters is not null)
-            {
-                @* Below the drawer's breakpoint there is no rail, so the same pills are a row under the search. *@
-                <MudHidden Breakpoint="Breakpoint.MdAndUp">
-                    <div class="browser-card-toolbar">
-                        @Filters
-                        @if (ActiveFilterCount > 0 && OnClearFilters.HasDelegate)
-                        {
-                            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" Class="ml-auto"
-                                       OnClick="@OnClearFilters">Clear filters</MudButton>
-                        }
-                    </div>
-                </MudHidden>
-            }
-
-            <div class="browser-card-body list-body">
-                @ChildContent
-            </div>
-        </div>
-    </section>
-</div>
-
-@code {
-    /// <summary>The aggregate in view. Supplies the title, the description and the rail's selection.</summary>
-    [Parameter, EditorRequired] public EntityType Type { get; set; } = null!;
-
-    /// <summary>
-    /// The page's actions. Usually this is one action that creates an item of this type. Each action sits behind its
-    /// own permission.
-    /// </summary>
-    [Parameter] public RenderFragment? Actions { get; set; }
-
-    /// <summary>
-    /// Facets. Offer only what the schema can filter on. A control that narrows nothing is worse than no control,
-    /// because it makes the results look narrowed.
-    /// </summary>
-    [Parameter] public RenderFragment? Filters { get; set; }
-
-    /// <summary>
-    /// How many facets are set. When any facet is set, the page offers "Clear filters" at the end of the pill row.
-    /// </summary>
-    [Parameter] public int ActiveFilterCount { get; set; }
-
-    /// <summary>Unsets every facet. The page provides it, because the facets live in the page's URL.</summary>
-    [Parameter] public EventCallback OnClearFilters { get; set; }
-
-    [Parameter] public string? Search { get; set; }
-
-    /// <summary>Omit to render no search box, for an aggregate whose query takes no search term.</summary>
-    [Parameter] public EventCallback<string?> SearchChanged { get; set; }
-
-    /// <summary>
-    /// How many items there are, shown at the end of the head: a <c>ResultCount</c> and anything that qualifies it.
-    /// </summary>
-    [Parameter] public RenderFragment? Count { get; set; }
-
-    [Parameter] public RenderFragment? ChildContent { get; set; }
-
-    private IReadOnlyList<EntityType> Types => EntityTypes.In(Type.Module);
-
-    /// <summary>The same kinds under their headings, for the rail.</summary>
-    private IReadOnlyList<(string Group, IReadOnlyList<EntityType> Types)> Groups =>
-        EntityTypes.GroupedIn(Type.Module);
-
-    private static string NotBuiltHint(EntityType kind) => $"{kind.Label} has no screen yet.";
-
-    /// <summary>
-    /// Navigates on selection. The dropdown is a router, not a piece of state. That is why nothing here stores the
-    /// chosen slug. The URL already holds it, and a separate field could only disagree with it.
-    /// </summary>
-    private void GoToType(string? slug)
-    {
-        if (Types.FirstOrDefault(kind => kind.Slug == slug) is { Built: true } destination
-            && destination.Slug != Type.Slug)
-        {
-            Nav.NavigateTo(destination.Href);
-        }
-    }
+@if (Actions is not null)
+{
+    <SectionContent SectionName="@ModuleSections.Actions">@Actions</SectionContent>
 }
+
+@if (SearchChanged.HasDelegate)
+{
+    <SectionContent SectionName="@ModuleSections.Search">
+        <div class="browser-search-box">
+            <MudTextField T="string" Value="@Search" ValueChanged="@SearchChanged" DebounceInterval="300"
+                          Placeholder="@($"Search {Type.Label.ToLowerInvariant()}")"
+                          Adornment="Adornment.Start" AdornmentIcon="@LembosIcons.Ui.Search"
+                          Variant="Variant.Text" Underline="false" Margin="Margin.Dense"
+                          Class="browser-search" Immediate="true" Clearable="true"
+                          aria-label="@($"Search {Type.Label.ToLowerInvariant()}")" />
+        </div>
+    </SectionContent>
+}
+
+@if (Count is not null)
+{
+    <SectionContent SectionName="@ModuleSections.Count">
+        @* The rail and the trail already name the kind, so the count is the number alone. *@
+        <CascadingValue Name="@ResultCount.NumberOnlyCascade" Value="true" IsFixed="true">@Count</CascadingValue>
+    </SectionContent>
+}
+
+@if (Filters is not null)
+{
+    <SectionContent SectionName="@ModuleSections.FilterToggle">
+        <FilterSheet Title="@($"Filter {Type.Label.ToLowerInvariant()}")" ActiveCount="@ActiveFilterCount"
+                     OnClear="@OnClearFilters" Permission="@Type.ReadPermission">
+            @Filters
+        </FilterSheet>
+    </SectionContent>
+}
+
+@ChildContent

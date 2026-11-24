@@ -1,31 +1,46 @@
 @*
-    What changed, above the tabs.
+    What changed, as a card on the Overview.
 
-    A detail page's header says what the thing is called and the tab beneath says what it is made of.
-    Neither answers the question people actually arrive with, which is "is this all right, and what has
-    happened to it lately" — and answering that used to mean reading an alert, opening a second tab, and
-    working a selector. The band answers it in one row, in the place the reader is already looking.
+    A detail page's header says what the thing is called and the tabs say what it is made of. Neither answers the
+    question people actually arrive with, which is "is this all right, and what has happened to it lately" — and
+    answering that used to mean reading an alert, opening a second tab, and working a selector. The band answers it
+    in one row, where a page opens.
 
-    Identity is deliberately absent. Name, namespace, stage and owner are on the page already, twice over
-    between the title and the facts card, and a band repeating them would spend the one row that is read
-    on the facts least likely to be the reason anybody opened the page.
+    Identity is deliberately absent. Name, namespace, status and relations are on the page once already, in the
+    header and the Overview's tiles, and a band repeating them would spend the one row that is read on the facts
+    least likely to be the reason anybody opened the page.
 
     Figures rather than alerts. The alert stack this replaces said "2 slots are not what the published
     version asks for" and then the card beneath said "2 slots want attention" — the same fact, twice,
     neither of them a link to the slots in question.
 *@
 
-<div class="status-band mb-3">
-    @ChildContent
-</div>
+@*
+    Where it is drawn. The band is a card on the Overview (OverviewSection, an outlet after the Overview's Details
+    card, or at its top where there is none), so the other tabs keep the height it took for their own content. Off the Overview, a figure that
+    needs attention is one chip on the title's line (PageHeader.AttentionSection), naming it and leading back to the
+    Overview: a problem is never out of sight, and a band of figures that are all fine is.
 
-@code {
-    /// <summary>
-    /// The figures. Three to five.
-    /// </summary>
-    /// <remarks>
-    /// The limit is not enforced, but it is real. At six figures the row wraps on a laptop into something that looks
-    /// like two bands, and a reader stops treating it as one answer.
-    /// </remarks>
-    [Parameter] public RenderFragment? ChildContent { get; set; }
+    To know that on any tab, the figures are also rendered here, unseen, where each reports its tone (StatFigure).
+*@
+
+<CascadingValue Value="this" IsFixed="true">
+    <div class="status-band-tones" hidden>@ChildContent</div>
+</CascadingValue>
+
+<SectionContent SectionName="@OverviewSection">
+    @* A card like the Overview's others, so its title is a heading a screen reader can move to. *@
+    <DetailCard Title="At a glance" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+        <div class="status-band">@ChildContent</div>
+    </DetailCard>
+</SectionContent>
+
+@if (!OnOverview && Attention.Count > 0)
+{
+    <SectionContent SectionName="@PageHeader.AttentionSection">
+        <a href="@OverviewHref" class="@($"status-attention status-attention-{(Worst == Color.Error ? "error" : "warning")}")">
+            <MudIcon Icon="@LembosIcons.Ui.Warning" Size="Size.Small" />
+            <span>Needs attention: @string.Join(", ", Attention)</span>
+        </a>
+    </SectionContent>
 }

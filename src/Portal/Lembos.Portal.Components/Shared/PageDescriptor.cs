@@ -32,18 +32,18 @@ namespace Lembos.Portal.Components.Shared;
 /// running instances, and Catalog models none of these.
 /// </para>
 /// </remarks>
-public sealed record PortalModule(string Label, string Icon, string Root)
+public sealed record PortalModule(string Label, string Icon, string Emblem, string Root)
 {
     /// <summary>The developer's side: software you own, and everything about it.</summary>
     public static readonly PortalModule Workspace =
-        new("Workspace", LembosIcons.SoftwareSystem, "workspace");
+        new("Workspace", LembosIcons.Workspace, LembosIcons.Emblem.Workspace, "workspace");
 
     /// <summary>The platform engineer's side: the estate everything else runs on.</summary>
     public static readonly PortalModule Platform =
-        new("Platform", LembosIcons.Environment, "platform");
+        new("Platform", LembosIcons.Platform, LembosIcons.Emblem.Platform, "platform");
 
     public static readonly PortalModule Organization =
-        new("Organization", LembosIcons.Group, "organization");
+        new("Organization", LembosIcons.Organization, LembosIcons.Emblem.Organization, "organization");
 
     /// <summary>
     /// In reading order: your software, the estate it runs on, and the people who may touch either.

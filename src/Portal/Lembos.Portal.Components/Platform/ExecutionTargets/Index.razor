@@ -18,10 +18,7 @@
                ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
     <Actions>
         <PermissionView Permission="@PermissionNames.InfrastructureExecutionTargetsWrite">
-            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
-                       OnClick="@(() => OpenDialogByKey(RegisterDialog))">
-                Register target
-            </MudButton>
+            <ListHeadButton Label="Register target" OnClick="@(() => OpenDialogByKey(RegisterDialog))" />
         </PermissionView>
     </Actions>
 
@@ -43,7 +40,8 @@
                        OnClear="@(() => SetFacet(CapabilityFacet, null))">
             <MudTextField T="string" Label="Capability" Value="@Facet(CapabilityFacet)"
                           ValueChanged="@(value => SetFacet(CapabilityFacet, value))"
-                          DebounceInterval="300" Immediate="true" Variant="Variant.Text" Margin="Margin.Dense" HelperText="Matches targets declaring it" AutoFocus="true" />
+                          DebounceInterval="300" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          HelperText="Matches targets declaring it" />
         </FilterPopover>
 
         @* Draining is the one somebody looks for on purpose: it is capacity that still carries traffic and
@@ -57,7 +55,7 @@
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.ExecutionTarget">
             <EmptyActions>

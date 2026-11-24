@@ -57,6 +57,12 @@ public interface IAuditLogReadStore
     Task<PagedResult<AuditLogEntryModel>> ListAsync(ListAuditLogQuery query, CancellationToken ct = default);
 
     /// <summary>
+    /// How many entries of each event the query's other filters leave, its own event names set aside, so a reader
+    /// picking events sees every one the trail holds.
+    /// </summary>
+    Task<IReadOnlyList<AuditEventCountDto>> CountByEventAsync(ListAuditLogQuery query, CancellationToken ct = default);
+
+    /// <summary>
     /// The entries recorded before <paramref name="cutoff"/>, oldest first. Retention removes these next. Each entity
     /// keeps its newest <paramref name="keepPerEntity"/> entries, except for the types that <c>AuditLog.FloorExempt</c>
     /// names.
@@ -78,11 +84,13 @@ public interface IAuditLogReadStore
 /// because the deployment the reader asks about is in the history of three other entities. The type is the one that
 /// the subject's reference carries: <c>component</c>, <c>resource</c>, <c>environment</c>.
 /// </param>
+/// <param name="EventNames">Entries of any of these events. Matched exactly, so a reader picks from the trail's own.</param>
+/// <param name="Search">Words in an entry's sentence, or in the name its entity had when it was written.</param>
 [RequiresPermission(PermissionNames.GovernanceAuditLogRead)]
 public sealed record ListAuditLogQuery(
     Guid? EntityId = null,
     string? EntityType = null,
-    string? EventName = null,
+    IReadOnlyList<string>? EventNames = null,
     Guid? ActorId = null,
     ActorType? ActorType = null,
     DateTimeOffset? From = null,
@@ -90,7 +98,8 @@ public sealed record ListAuditLogQuery(
     string? SubjectType = null,
     Guid? SubjectId = null,
     int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize)
+    int PageSize = Paging.DefaultPageSize,
+    string? Search = null)
     : IQuery<ListAuditLogQuery, PagedResult<AuditLogEntryModel>>;
 
 internal sealed class ListAuditLogQueryHandler(IAuditLogReadStore store, AuditedWorkflows workflows)
@@ -103,6 +112,38 @@ internal sealed class ListAuditLogQueryHandler(IAuditLogReadStore store, Audited
         var page = await store.ListAsync(request, cancellationToken);
         return page with { Items = await workflows.WithWorkflowsAsync(page.Items, cancellationToken) };
     }
+}
+
+/// <summary>How many entries of one event a trail holds, for its event filter's choices.</summary>
+public sealed record AuditEventCountDto(string EventName, int Count);
+
+/// <summary>
+/// Each event a trail holds, with how many entries it has, under the same filters as <see cref="ListAuditLogQuery"/>
+/// but its events. The event filter offers these, rather than a box to type an exact name into.
+/// </summary>
+[RequiresPermission(PermissionNames.GovernanceAuditLogRead)]
+public sealed record ListAuditEventCountsQuery(
+    Guid? EntityId = null,
+    string? EntityType = null,
+    Guid? ActorId = null,
+    ActorType? ActorType = null,
+    DateTimeOffset? From = null,
+    DateTimeOffset? To = null,
+    string? SubjectType = null,
+    Guid? SubjectId = null)
+    : IQuery<ListAuditEventCountsQuery, IReadOnlyList<AuditEventCountDto>>;
+
+internal sealed class ListAuditEventCountsQueryHandler(IAuditLogReadStore store)
+    : IRequestHandler<ListAuditEventCountsQuery, ValueTask<IReadOnlyList<AuditEventCountDto>>>
+{
+    public async ValueTask<IReadOnlyList<AuditEventCountDto>> Handle(
+        ListAuditEventCountsQuery request,
+        CancellationToken cancellationToken) =>
+        await store.CountByEventAsync(
+            new ListAuditLogQuery(
+                request.EntityId, request.EntityType, null, request.ActorId, request.ActorType,
+                request.From, request.To, request.SubjectType, request.SubjectId),
+            cancellationToken);
 }
 
 /// <summary>

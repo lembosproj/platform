@@ -1,0 +1,17 @@
+@*
+    One facet of a list where several choices can be set at once, such as the events of an audit trail: a select in
+    the filters' sheet (FilterSheet), each choice ticked or not. None ticked is no filter, said as AnyText.
+
+    A field of the sheet only. Unlike FilterMenu it has no pill form, because a pill that names five values at once is
+    wider than any row it could sit in.
+*@
+
+<MudSelect T="string" Label="@Label" MultiSelection="true" SelectAll="false"
+           SelectedValues="@Values" SelectedValuesChanged="@ChangedAsync"
+           MultiSelectionTextFunc="@Summary" Placeholder="@AnyText"
+           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Clearable="true">
+    @foreach (var (value, text) in Choices)
+    {
+        <MudSelectItem T="string" Value="@value">@text</MudSelectItem>
+    }
+</MudSelect>

@@ -21,6 +21,17 @@ public abstract class LembosPageBase : LembosComponentBase
 {
     [Inject] protected BreadcrumbService Breadcrumbs { get; set; } = null!;
 
+    [Inject] private PageActivity Activity { get; set; } = null!;
+
+    /// <summary>Starts the bar under the app bar. Call it when the page starts a read that the reader waits for.</summary>
+    protected void ReadingStarted() => Activity.Started(this);
+
+    /// <summary>Stops the bar, unless another page has started a read since.</summary>
+    protected void ReadingEnded() => Activity.Ended(this);
+
+    /// <summary>A page left in the middle of a read never ends it, so leaving ends it.</summary>
+    protected override void OnDisposing() => ReadingEnded();
+
     /// <summary>
     /// What this page is. It drives the breadcrumb trail and nothing else. A page that needs no trail returns null,
     /// which clears the trail that the last page left.

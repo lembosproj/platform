@@ -32,15 +32,15 @@
         {
             <PageHeader Title="@group.Name" Description="@group.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@group.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(group)" />
                 </Actions>
             </PageHeader>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
@@ -52,8 +52,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@group.Name" />
-                                    <Property Name="Status"><StatusChip Value="@group.Status" /></Property>
                                     <Property Name="Members" Value="@group.MemberCount.ToString()" />
                                     <AuditProperties CreatedAt="@group.Audit?.CreatedAt"
                                                      CreatedBy="@group.Audit?.CreatedBy"
@@ -84,15 +82,14 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Members", group.MemberCount)" ToolTip="@Counts.Whole(group.MemberCount)" Icon="@LembosIcons.User" IconColor="Color.Secondary">
-                    <ListPanel Title="Members" Count="@group.MemberCount">
+                <MudTabPanel Text="Members" Tag="@(group.MemberCount)" ToolTip="@Counts.Whole(group.MemberCount)" Icon="@LembosIcons.User" IconColor="@EntityTypes.Users.Color">
+                    <ListPanel Title="Members" Count="@group.MemberCount"
+                               Search="@_memberSearch" SearchChanged="@(text => _memberSearch = Searched(text))"
+                               NothingToNarrow="@(!_membersBusy && _membersError is null && Members.Count == 0)">
                         <Actions>
-                            <PermissionView Permission="@PermissionNames.OrganizationGroupsManage">
-                                <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Text"
-                                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(AddMemberDialog))">
-                                    Add member
-                                </MudButton>
-                            </PermissionView>
+                            <ListHeadButton Label="Add member" Icon="@LembosIcons.Ui.PersonAdd"
+                                            Permission="@PermissionNames.OrganizationGroupsManage"
+                                            OnClick="@(() => OpenDialogByKey(AddMemberDialog))" />
                         </Actions>
                         <ChildContent>
                             @*
@@ -102,12 +99,12 @@
                                 reporting why, rather than a detail page that renders nothing.
                             *@
                             <RequestState Busy="@_membersBusy" Error="@_membersError" OnRetry="@LoadMembers"
-                                          IsEmpty="@(!_membersBusy && _membersError is null && Members.Count == 0)"
-                                          EmptyTitle="Nobody in this group yet"
+                                          IsEmpty="@(!_membersBusy && _membersError is null && ShownMembers.Count == 0)"
+                                          EmptyTitle="@(Members.Count > 0 ? "Nothing matches" : "Nobody in this group yet")"
                                           EmptyIcon="@LembosIcons.User"
                                           EmptyDescription="A group with no members owns things nobody reaches.">
                                 <ChildContent>
-                                    <MudTable Items="@Members" Hover="true" Dense="true" Elevation="0"
+                                    <MudTable Items="@ShownMembers" Hover="true" Dense="true" Elevation="0"
                                               Breakpoint="Breakpoint.Sm">
                                         <HeaderContent>
                                             <MudTh>Name</MudTh>
@@ -142,24 +139,22 @@
                     </ListPanel>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Subgroups", _children?.TotalCount ?? 0)" ToolTip="@Counts.Whole(_children?.TotalCount ?? 0)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
-                    <ListPanel Title="Subgroups" Count="@_children?.TotalCount">
+                <MudTabPanel Text="Subgroups" Tag="@(_children?.TotalCount ?? 0)" ToolTip="@Counts.Whole(_children?.TotalCount ?? 0)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                    <ListPanel Title="Subgroups" Count="@_children?.TotalCount"
+                               Search="@_childSearch" SearchChanged="@SearchChildren"
+                               NothingToNarrow="@(!_childrenBusy && _childrenError is null && Children.Count == 0)">
                         <Actions>
-                            <PermissionView Permission="@PermissionNames.OrganizationGroupsWrite">
-                                <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
-                                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(CreateChildDialog))">
-                                    New subgroup
-                                </MudButton>
-                            </PermissionView>
+                            <ListHeadButton Label="New subgroup" Permission="@PermissionNames.OrganizationGroupsWrite"
+                                            OnClick="@(() => OpenDialogByKey(CreateChildDialog))" />
                         </Actions>
                         <ChildContent>
                             <RequestState Busy="@_childrenBusy" Error="@_childrenError" OnRetry="@LoadChildren"
-                                          IsEmpty="@(!_childrenBusy && _childrenError is null && Children.Count == 0)"
-                                          EmptyTitle="No subgroups"
+                                          IsEmpty="@(!_childrenBusy && _childrenError is null && ShownChildren.Count == 0)"
+                                          EmptyTitle="@(Children.Count > 0 ? "Nothing matches" : "No subgroups")"
                                           EmptyIcon="@LembosIcons.Group"
                                           EmptyDescription="Groups nested under this one appear here. Their owners are reachable by this group's members.">
                                 <ChildContent>
-                                    <MudTable Items="@Children" Hover="true" Dense="true" Elevation="0"
+                                    <MudTable Items="@ShownChildren" Hover="true" Dense="true" Elevation="0"
                                               Breakpoint="Breakpoint.Sm">
                                         <HeaderContent>
                                             <MudTh>Name</MudTh>
@@ -193,14 +188,14 @@
 
                 @* Its own request and its own refusal: reading them takes reach to the group, which reading the group does
                    not (ADR020), so a reader outside its chain is told why here rather than shown a group with none. *@
-                <MudTabPanel Text="@Counts.Labelled("Webhooks", WebhookCount(group))" ToolTip="@Counts.Whole(WebhookCount(group))" Icon="@LembosIcons.Ui.Webhook" IconColor="Color.Secondary">
+                <MudTabPanel Text="Webhooks" Tag="@(WebhookCount(group))" ToolTip="@Counts.Whole(WebhookCount(group))" Icon="@LembosIcons.Ui.Webhook" IconColor="Color.Secondary">
                     <GroupWebhooksTab GroupId="@group.Id" GroupName="@group.Name" CountChanged="@OnWebhookCountChanged" />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, group.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@group.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
@@ -250,6 +245,43 @@
     private IReadOnlyList<IListGroupMembers_Group_Members> Members => _members;
 
     private IReadOnlyList<IListChildGroups_Groups_Items> Children => _children?.Items ?? [];
+
+    // ── Searching the lists ──
+    //
+    // Members are read whole, so they are searched here. Subgroups are paged, so a search asks the server, and its
+    // answer is kept apart from the whole list, which the tab's count and the hierarchy graph read.
+
+    private string? _memberSearch;
+
+    private string? _childSearch;
+
+    private IReadOnlyList<IListChildGroups_Groups_Items>? _childMatches;
+
+    private static string? Searched(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private IReadOnlyList<IListGroupMembers_Group_Members> ShownMembers =>
+        _memberSearch is not { } text
+            ? Members
+            : [.. Members.Where(member => member.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                         || member.Email.Contains(text, StringComparison.OrdinalIgnoreCase))];
+
+    private IReadOnlyList<IListChildGroups_Groups_Items> ShownChildren =>
+        _childSearch is null ? Children : _childMatches ?? [];
+
+    private async Task SearchChildren(string? text)
+    {
+        _childSearch = Searched(text);
+        _childMatches = null;
+
+        if (_childSearch is not { } search)
+            return;
+
+        var result = await Orchestrator.ListChildGroups.ExecuteAsync(
+            Id, search, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
+
+        if (search == _childSearch)
+            _childMatches = result.Data?.Groups?.Items ?? [];
+    }
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
         new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
@@ -336,7 +368,7 @@
         try
         {
             var result = await Orchestrator.ListChildGroups.ExecuteAsync(
-                Id, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
+                Id, search: null, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
 
             _childrenError = result.IsErrorResult() ? result.Errors[0].Message : null;
             _children = result.Data?.Groups;

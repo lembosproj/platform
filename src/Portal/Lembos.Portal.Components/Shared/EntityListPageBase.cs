@@ -1,4 +1,6 @@
+using Lembos.Components.Layout;
 using Lembos.Orchestrator.GraphQL.Client;
+using Lembos.Portal.Components.Layout;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -21,7 +23,11 @@ public sealed record PagedItems<T>(int TotalCount, IReadOnlyList<T> Items)
 /// Each page keeps only what is its own: the operation it sends, the columns it renders and the facets its query
 /// accepts. Everything in this class is the part that must be the same on every list page.
 /// </para>
+/// <para>
+/// Every list is drawn in <see cref="ModuleLayout"/>, so the module's frame stays on screen from one list to the next.
+/// </para>
 /// </remarks>
+[Layout(typeof(ModuleLayout))]
 public abstract class EntityListPageBase<TItem> : LembosPageBase
 {
     protected const int PageSize = 25;
@@ -46,7 +52,38 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
 
     protected PagedItems<TItem> Page { get; private set; } = PagedItems<TItem>.Empty;
 
+    /// <summary>The first read is in flight, or the read after a failure. Nothing is on screen to keep.</summary>
     protected bool Busy { get; private set; } = true;
+
+    /// <summary>
+    /// A read is in flight over rows that are on screen, after the reader changed the search, a filter or the page.
+    /// </summary>
+    /// <remarks>
+    /// Not <see cref="Busy"/>, because a loading state takes the table away the moment the read starts. A read that
+    /// comes back quickly then shows as a blank flash and a new table, as if the whole page had loaded again. The
+    /// rows stay until the new ones replace them, and the bar under the app bar marks the wait (<c>PageProgress</c>).
+    /// </remarks>
+    protected bool Refreshing { get; private set; }
+
+    /// <summary>
+    /// What the list shows during its first read: the Lembos mark filling with its colour, until the rows replace it.
+    /// Passed to <c>RequestState</c> as its <c>BusyContent</c>.
+    /// </summary>
+    /// <remarks>
+    /// Not a spinner, and not an outline of the rows. The frame around it stays on screen (<see cref="ModuleLayout"/>),
+    /// and an outline whose rows differed from the real ones in height and columns made the swap a jump.
+    /// </remarks>
+    protected static RenderFragment LoadingMark { get; } = builder =>
+    {
+        builder.OpenComponent<LogoLoading>(0);
+        builder.CloseComponent();
+    };
+
+    /// <summary>Whether the last read succeeded, so its rows are on screen to keep while the next read runs.</summary>
+    private bool _shown;
+
+    /// <summary>Counts reads, so that only the newest one's answer is shown.</summary>
+    private int _reads;
 
     protected string? Error { get; private set; }
 
@@ -194,16 +231,23 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
 
     protected async Task Load()
     {
-        Busy = true;
+        var read = ++_reads;
+
+        if (_shown)
+            Refreshing = true;
+        else
+            Busy = true;
+
         Error = null;
+        ReadingStarted();
         StateHasChanged();
+
+        string? error;
+        PagedItems<TItem>? results;
 
         try
         {
-            var (error, results) = await FetchAsync(ComponentCancellationToken);
-
-            Error = error;
-            Page = results ?? PagedItems<TItem>.Empty;
+            (error, results) = await FetchAsync(ComponentCancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -212,7 +256,17 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
             return;
         }
 
+        // A reader who types a search or clicks through filters starts a read before the last one answers. The
+        // answers can arrive in either order, and the older one would put rows for an earlier filter under the new one.
+        if (read != _reads)
+            return;
+
+        Error = error;
+        Page = results ?? PagedItems<TItem>.Empty;
+        _shown = error is null;
         Busy = false;
+        Refreshing = false;
+        ReadingEnded();
         StateHasChanged();
 
         await FollowShownAsync();
@@ -224,18 +278,21 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
     /// Re-reads the page of results without the page showing that it is doing so.
     /// </summary>
     /// <remarks>
-    /// <see cref="Load"/> sets <c>Busy</c> and renders the list as loading. That is right when the reader changed a
-    /// filter. It is wrong when a row changed: the table would go blank and come back only for a status chip.
+    /// <see cref="Load"/> marks the list as updating. That is right when the reader changed a filter. It is wrong when
+    /// a row changed, because nobody asked: a status chip would bring a progress bar with it.
     /// Errors are ignored for the same reason as in the detail page's quiet refresh. A list that is out of date for
     /// a moment is better than an error page for a request that nobody made.
     /// </remarks>
     protected async Task RefreshQuietlyAsync()
     {
+        var read = _reads;
+
         try
         {
             var (error, results) = await FetchAsync(ComponentCancellationToken);
 
-            if (error is null && results is not null)
+            // A read the reader started meanwhile has the newer filter, so its answer wins.
+            if (error is null && results is not null && read == _reads)
             {
                 Page = results;
                 await FollowShownAsync();

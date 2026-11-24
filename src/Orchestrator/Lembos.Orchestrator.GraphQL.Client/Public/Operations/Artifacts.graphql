@@ -28,8 +28,8 @@ query ListArtifacts($componentId: UUID, $repository: String, $status: String, $s
 
 # One component's builds, newest first — its Artifacts tab, paged on the server. The commit and ref are what tell
 # two builds of one tag apart, and say which branch a pipeline pushed from.
-query ListComponentArtifacts($componentId: UUID!, $skip: Int, $take: Int) {
-  artifacts(componentId: $componentId, skip: $skip, take: $take) {
+query ListComponentArtifacts($componentId: UUID!, $search: String, $skip: Int, $take: Int) {
+  artifacts(componentId: $componentId, search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       id

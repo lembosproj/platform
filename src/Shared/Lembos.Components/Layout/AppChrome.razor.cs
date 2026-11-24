@@ -34,21 +34,13 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     /// </summary>
     private static readonly string AppRelease = AppVersion.Split('-')[0];
 
+    /// <summary>Whether the drawer is expanded. On a desktop it never is; on a phone this is the overlay.</summary>
     private bool _drawerOpen;
-
-    /// <summary>
-    /// The drawer state worked out from the cookie and the viewport, or <c>null</c> once the reader has toggled it.
-    /// </summary>
-    /// <remarks>
-    /// Kept as a target, not applied once, because the drawer can overrule a plain assignment (see
-    /// <see cref="OnDrawerOpenChanged"/>).
-    /// </remarks>
-    private bool? _target;
 
     /// <summary>Whether the drawer is currently the phone's overlay rather than the desktop's rail.</summary>
     /// <remarks>
     /// Below the drawer's breakpoint a mini drawer becomes a temporary one, which hides instead of collapsing and
-    /// closes itself. A tap on a phone must not change the remembered preference.
+    /// closes itself.
     /// </remarks>
     private bool _compact;
 
@@ -58,20 +50,9 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
 
     [Inject] private NavigationManager Navigation { get; set; } = null!;
 
-    [Inject] private LayoutService Layout { get; set; } = null!;
-
     [Inject] private IBrowserViewportService Viewport { get; set; } = null!;
 
     private string _path = string.Empty;
-
-    private string ToggleDrawerIcon =>
-        _drawerOpen ? LembosIcons.Ui.MenuOpen : LembosIcons.Ui.Menu;
-
-    /// <summary>
-    /// The desktop toggle's label. It says "collapse", not "hide", because the rail keeps every entry reachable. The
-    /// phone has its own button beside this one in the bar.
-    /// </summary>
-    private string ToggleDrawerLabel => _drawerOpen ? "Collapse navigation" : "Expand navigation";
 
     protected override void OnInitialized()
     {
@@ -83,44 +64,21 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
 
         Navigation.LocationChanged += OnLocationChanged;
         _path = new Uri(Navigation.Uri).AbsolutePath;
-
-        // Prerender has no viewport to ask and no interop to ask it with, so the remembered preference is
-        // the only thing available — and it is enough for the case that matters, which is somebody who
-        // expanded the drawer once seeing it expanded on the next page rather than watching it widen after
-        // the fact. With nothing remembered it is the rail, at every width: the labels cost a content column
-        // of tables 144px, and they are one click away for whoever wants them, who is then remembered.
-        _drawerOpen = Layout.CurrentLayoutState.DrawerOpen ?? false;
     }
 
-    /// <remarks>
-    /// The cookie is read again here, because the circuit is a different scope from the request that prerendered the
-    /// page and starts without the value <see cref="OnInitialized"/> read.
-    /// </remarks>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            // Subscribed before the preference is resolved, and fired immediately, so that _compact is
-            // already known below — a remembered "expanded" must not reopen the overlay on a phone.
+            // Fired immediately, so that _compact is already known below.
             await Viewport.SubscribeAsync(this, fireImmediately: true);
 
-            var remembered = await Layout.ReadDrawerPreferenceAsync();
-
-            _target = !_compact && remembered is true;
-
-            // Above the breakpoint the drawer has already opened itself, and it did so by writing its own
-            // copy of Open rather than by raising OpenChanged — so it is open while this layout still holds
-            // false, and neither side knows. That divergence is self-sealing: the drawer re-reads Open only
-            // when the value it is *passed* changes, and passing the false we already hold is not a change.
-            //
-            // So agree with it first. Claiming the state it is actually in costs nothing on screen, and it
-            // makes the correction on the next pass a change — the only kind the drawer acts on. The two
-            // have to be separate render passes, which is why this returns rather than falling through:
-            // assignments within one pass are batched, and the drawer would see only the final value.
-            //
-            // Only above the breakpoint. Below it the drawer is a closed overlay, and claiming it is open
-            // would throw it across the page for a frame.
-            if (!_compact && _target is false)
+            // Above the breakpoint the drawer opens itself once the circuit starts, and it does so by writing its
+            // own copy of Open rather than by raising OpenChanged. So it is open while this component still holds
+            // false, and the drawer re-reads Open only when the value it is passed changes. Claiming the state it
+            // is in makes the fold below a change, the only kind it acts on. These have to be separate renders:
+            // assignments within one are batched, and the drawer would see only the last value.
+            if (!_compact)
             {
                 _drawerOpen = true;
 
@@ -130,10 +88,11 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
             }
         }
 
-        // This settles rather than loops: once the value matches, nothing re-renders to run it again.
-        if (_target is { } target && _drawerOpen != target)
+        // On a desktop the drawer is always the rail. This settles rather than loops: once it is closed, nothing
+        // re-renders to run it again.
+        if (!_compact && _drawerOpen)
         {
-            _drawerOpen = target;
+            _drawerOpen = false;
 
             StateHasChanged();
         }
@@ -141,9 +100,8 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
 
     /// <summary>Accepts the drawer's own report of whether it is open.</summary>
     /// <remarks>
-    /// The drawer opens and closes itself, at start-up and whenever an overlay is dismissed, so this is the only way
-    /// to know what it shows. <see cref="OnAfterRenderAsync"/> corrects the state a render later, which is the
-    /// earliest the drawer can be told anything.
+    /// The drawer closes itself when its overlay is dismissed, and this is how the phone's toggle learns it.
+    /// <see cref="OnAfterRenderAsync"/> folds a desktop's drawer back to the rail.
     /// </remarks>
     private void OnDrawerOpenChanged(bool open) => _drawerOpen = open;
 
@@ -155,11 +113,10 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
 
         _compact = compact;
 
-        // Narrowing past the breakpoint turns the rail into an overlay, and an overlay that inherits the
-        // rail's open state covers the page nobody asked to leave. Widening leaves the drawer alone: the
-        // rail is the honest default, and re-expanding on a resize would override a preference.
-        if (_compact)
-            _drawerOpen = false;
+        // Narrowing past the breakpoint turns the rail into an overlay, and an overlay that inherits an open state
+        // covers the page nobody asked to leave. Widening makes the drawer open itself, as at start-up, so it is
+        // folded back the same way: claim the state it is in, and the next render returns it to the rail.
+        _drawerOpen = !_compact;
 
         await InvokeAsync(StateHasChanged);
     }
@@ -197,19 +154,10 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
         InvokeAsync(StateHasChanged);
     }
 
-    /// <remarks>
-    /// The preference is saved only here. When the drawer closes itself, the reader has not chosen anything. Saving
-    /// that, or a toggle of the phone's overlay, would let one tap on a phone decide how the drawer opens on a desktop.
-    /// </remarks>
-    private async Task ToggleDrawerAsync()
+    /// <summary>Opens or closes the phone's overlay. A desktop has no control that calls it.</summary>
+    private void ToggleDrawer()
     {
-        // The resolved default stops applying the moment there is a choice to apply instead.
-        _target = null;
-
         _drawerOpen = !_drawerOpen;
-
-        if (!_compact)
-            await Layout.SetDrawerOpenAsync(_drawerOpen);
     }
 
     public async ValueTask DisposeAsync()

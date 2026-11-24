@@ -36,8 +36,10 @@
 
             <PageHeader Title="@component.QualifiedName" Description="@component.Metadata?.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@component.Lifecycle" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(component)" />
                 </Actions>
             </PageHeader>
@@ -45,25 +47,16 @@
             @*
                 What this component is doing, above the tabs.
 
-                Identity is deliberately absent — the title and the facts card between them say the name,
-                the namespace and the owner twice already, and a band repeating them would spend the one
-                row that is definitely read on the facts least likely to be why anybody opened the page.
+                Identity is deliberately absent, the blueprint included: the header names the component and the
+                Overview's tiles relate it, and a band repeating them would spend the one row that is read on
+                the facts least likely to be why anybody opened the page.
 
                 Every figure here is a step of the delivery sequence, in its order. That is not decoration:
-                read left to right the band is "this is the chart, this is the declaration, this is where
-                it is placed, this is what happened last, this is what is actually there" — which is the
-                sequence the Running tab draws in full, and the thing this page previously left the reader
-                to assemble from five tabs.
+                read left to right the band is "this is the declaration, this is where it is placed, this is
+                what happened last" — the sequence the Distribution tab draws in full, which this page
+                previously left the reader to assemble from several tabs.
             *@
             <StatusBand>
-                <StatFigure Label="Blueprint"
-                            Value="@(component.Blueprint?.QualifiedName ?? "not shown")"
-                            Detail="@component.Blueprint?.ToolType.ToString()"
-                            Hint="The chart this component deploys from."
-                            Href="@(component.Blueprint is { } blueprint
-                                      ? EntityTypes.Blueprints.HrefFor(blueprint.Id)
-                                      : null)" />
-
                 <StatFigure Label="Spec" Value="@delivery.SpecFigure" Detail="@delivery.SpecNote"
                             Hint="The declaration anything deploying now reads: which blueprint, and the values for it."
                             Href="@SpecFigureHref"
@@ -85,9 +78,7 @@
                 for, so they stay first and together; the trail is a different question — who changed this —
                 and giving it a tab keeps it one click away without it competing with the description.
             *@
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         @*
@@ -117,11 +108,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@component.Name" />
-                                    <Property Name="Namespace" Value="@component.Namespace" />
-                                    <Property Name="Lifecycle">
-                                        <StatusChip Value="@component.Lifecycle" />
-                                    </Property>
                                     <Property Name="Status">
                                         <StatusChip Value="@component.Status" />
                                     </Property>
@@ -133,6 +119,11 @@
                                     <MetadataProperties Tags="@component.Metadata?.Tags" Links="@Links(component)" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
 
                         @* Who is told of its runs and releases, between what it is and what it is linked to. *@
@@ -156,7 +147,7 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Dependencies", Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
+                <MudTabPanel Text="Dependencies" Tag="@(Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
                              Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
                     @*
                         What has to exist before this can run. The same table the groupings use,
@@ -164,8 +155,9 @@
                         deprecated API is the thing most worth noticing here, which a bare list of
                         names would not show.
                     *@
-                    <CatalogEntryTable Title="Depends on" Entries="@Dependencies" Types="@DependableTypes"
-                                       Sizing="@DependencySizing.First"
+                    @* One direction only. Who uses it is on the Overview's relations graph, and a second list here
+                       halved the room of the one the reader acts on. *@
+                    <CatalogEntryTable Title="Dependencies" ReadPermission="@PermissionNames.CatalogComponentsRead" Entries="@Dependencies" Types="@DependableTypes"
                                        Selected="@DependenciesType"
                                        SelectedChanged="@OnDependenciesTypeChanged"
                                        Page="@_dependenciesPage"
@@ -173,24 +165,24 @@
                                        EmptyTitle="Nothing declared"
                                        EmptyDescription="This component declares no dependencies. It can be deployed without anything else being provisioned first.">
                         <Actions>
-                            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
-                                        Permission="@PermissionNames.CatalogComponentsWrite"
-                                        OnClick="@(() => OpenDialogByKey(DependenciesDialog))" />
+                            <ListHeadButton Label="Add dependency" Permission="@PermissionNames.CatalogComponentsWrite"
+                                            OnClick="@(() => OpenDialogByKey(AddDependencyDialog))" />
                         </Actions>
+                        <RowActions Context="entry">
+                            @* Offered only where the server would allow it: a dependency a spec version in service
+                               reads is refused (CatalogDependencyGuard). *@
+                            @if (IsRemovable(entry))
+                            {
+                                <PermissionView Permission="@PermissionNames.CatalogComponentsWrite">
+                                    <MudTooltip Text="Remove dependency">
+                                        <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small"
+                                                       aria-label="@($"Remove the dependency on {entry.QualifiedName}")"
+                                                       OnClick="@(() => OpenDialogByKey(RemoveDependencyDialog, DependencyKey(entry)))" />
+                                    </MudTooltip>
+                                </PermissionView>
+                            }
+                        </RowActions>
                     </CatalogEntryTable>
-
-                    @*
-                        The other direction, read from the dependents' own declarations. Not editable here: an
-                        edge belongs to the thing that declares it, and the way to remove one is on that page.
-                    *@
-                    <CatalogEntryTable Title="Used by" Entries="@Dependents" Types="@DependentTypes"
-                                       Sizing="@DependencySizing.Second"
-                                       Selected="@DependentsType"
-                                       SelectedChanged="@(kind => DependentsType = kind)"
-                                       Page="@_dependentsPage"
-                                       PageChanged="@(page => _dependentsPage = page)"
-                                       EmptyTitle="Nothing depends on this"
-                                       EmptyDescription="No other component declares this one as a dependency." />
                 </MudTabPanel>
 
                 @*
@@ -218,7 +210,7 @@
                     Plural with its count, like every other counted tab: the tab renders one, and the rail
                     beside it is how the rest are reached.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Versions", SpecVersions.Count)" ToolTip="@Counts.Whole(SpecVersions.Count)" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
+                <MudTabPanel Text="Versions" Tag="@(SpecVersions.Count)" ToolTip="@Counts.Whole(SpecVersions.Count)" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
                     <SpecVersionsTab Busy="@DeliveryBusy" Error="@DeliveryError" HasSpec="@(Spec is not null)"
                                      Selected="@Selected" InForce="@Current" Options="@VersionOptions"
                                      SelectedChanged="@OnVersionChanged" VersionOpen="@VersionOpen" OnVersionClosed="@CloseVersion"
@@ -242,7 +234,7 @@
                     Where it *wants* to run, and which rule refused it, is the version's to say — on the Version
                     tab, beside the intent that asked.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Distribution", delivery.PlacedCount)" ToolTip="@Counts.Whole(delivery.PlacedCount)"
+                <MudTabPanel Text="Distribution" Tag="@(delivery.PlacedCount)" ToolTip="@Counts.Whole(delivery.PlacedCount)"
                              Icon="@LembosIcons.WorkloadInstance" IconColor="Color.Warning">
                     <ComponentDistributionTab Delivery="@delivery" Busy="@DeliveryBusy" Error="@DeliveryError"
                                               OnRetry="@OnEntityLoadedAsync" VersionHref="@VersionHref"
@@ -262,7 +254,7 @@
                     rollbacks and its placements' teardowns. A row opens the workflow's details beside the rows, or as a
                     sheet over them on a smaller screen. New release starts one from here.
                 *@
-                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     @if (SuspensionNotice is { } suspended)
                     {
                         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@suspended</MudAlert>
@@ -281,10 +273,10 @@
 
                 @* The trail of who changed what. "Audit" on every detail page, and "Activity" is the work that ran —
                    two tabs called the same thing is how a reader stops trusting either. *@
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, component.Id, "component")" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@component.Id" SubjectType="component" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
@@ -592,7 +584,8 @@
     private const string OwnerDialog = "owner";
     private const string ArchiveDialog = "archive";
     private const string RestoreDialog = "restore";
-    private const string DependenciesDialog = "dependencies";
+    private const string AddDependencyDialog = "add-dependency";
+    private const string RemoveDependencyDialog = "remove-dependency";
     private const string SpecOwnerDialog = "spec-owner";
     private const string ReleaseSettingsDialog = "release-settings";
 
@@ -608,7 +601,9 @@
             [OwnerDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(ChangeOwner)),
             [ArchiveDialog] = new(PermissionNames.CatalogComponentsArchive, () => WithEntity(Archive)),
             [RestoreDialog] = new(PermissionNames.CatalogComponentsArchive, () => WithEntity(Restore)),
-            [DependenciesDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(EditDependencies)),
+            [AddDependencyDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(AddDependency)),
+            [RemoveDependencyDialog] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(component =>
+                ForSubject(Dependencies.Where(IsRemovable), DependencyKey, entry => RemoveDependency(component, entry)))),
             [SpecActs.DeclareSpec] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(DeclareSpec)),
             [SpecOwnerDialog] = new(PermissionNames.CatalogComponentsWrite, ChangeSpecOwner),
             [SpecActs.NewVersion] = new(PermissionNames.CatalogComponentsWrite, () => WithEntity(StartSpecDraft)),
@@ -761,32 +756,49 @@
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
                     })));
 
-    /// <summary>
-    /// Opens the editor for the whole dependency set.
-    /// </summary>
+    /// <summary>Adds one dependency.</summary>
     /// <remarks>
-    /// The dialog starts from what the detail query already resolved, so it opens on names rather than ids. A target
-    /// that the reader may not read resolves to none of the three. Dropping it from the editor would delete it without
-    /// a word on save, so the editor keeps those rows as they are.
+    /// The sheet sends back the current set beside the new one, from what the detail query already resolved. A target
+    /// the reader may not read is kept as it is, so adding one does not delete another the reader was never shown.
     /// </remarks>
-    private Task EditDependencies(IGetComponent_Component component) =>
-        ShowDialogAsync<EditDependenciesDialog>($"Dependencies of {component.QualifiedName}", new DialogParameters
+    private Task AddDependency(IGetComponent_Component component) =>
+        ShowDialogAsync<Shared.Dialogs.AddDependencyDialog>($"Add a dependency to {component.QualifiedName}", new DialogParameters
         {
-            { nameof(EditDependenciesDialog.Id), component.Id },
-            { nameof(EditDependenciesDialog.Type), Type },
-            { nameof(EditDependenciesDialog.Current), DependencyDrafts(component) },
-            {
-                nameof(EditDependenciesDialog.Save),
-                new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(
-                    async dependencies => MutationOutcome.From(
-                        await Orchestrator.ReplaceComponentDependencies.ExecuteAsync(
-                            new ReplaceComponentDependenciesInput
-                            {
-                                Id = component.Id,
-                                Dependencies = dependencies
-                            })))
-            }
+            { nameof(Shared.Dialogs.AddDependencyDialog.Id), component.Id },
+            { nameof(Shared.Dialogs.AddDependencyDialog.Current), DependencyDrafts(component) },
+            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => ReplaceComponentDependenciesAsync(component, dependencies)) }
         });
+
+    /// <summary>Removes one dependency, after the reader confirms.</summary>
+    private Task RemoveDependency(IGetComponent_Component component, CatalogEntry entry) =>
+        ConfirmAsync(
+            title: $"Remove the dependency on {entry.QualifiedName}?",
+            message: $"{component.QualifiedName} no longer lists {entry.QualifiedName} among its dependencies.",
+            consequence: "It leaves the relations graph. No spec version in service reads from it, so nothing deployed changes.",
+            confirmLabel: "Remove",
+            success: "Dependency removed.",
+            command: () => ReplaceComponentDependenciesAsync(component,
+            [
+                .. DependencyDrafts(component)
+                    .Where(draft => DraftKey(draft) != DependencyKey(entry))
+                    .Select(draft => draft.ToInput())
+            ]));
+
+    private async Task<MutationOutcome> ReplaceComponentDependenciesAsync(IGetComponent_Component component, List<CatalogDependencyInput> dependencies) =>
+        MutationOutcome.From(await Orchestrator.ReplaceComponentDependencies.ExecuteAsync(
+            new ReplaceComponentDependenciesInput { Id = component.Id, Dependencies = dependencies }));
+
+    /// <summary>
+    /// A dependency's key in the address: its relation and its target, since one component may both provide and
+    /// consume one API.
+    /// </summary>
+    private static string DependencyKey(CatalogEntry entry) => $"{entry.Description}-{entry.Id}";
+
+    private static string DraftKey(CatalogDependencyDraft draft) => $"{draft.Type}-{draft.Target?.Id}";
+
+    /// <summary>Not read by a spec version in service, as the server says (<c>dependencyReads</c>).</summary>
+    private bool IsRemovable(CatalogEntry entry) =>
+        !(Entity?.DependencyReads ?? []).Any(read => read.TargetId == entry.Id);
 
     /// <summary>The current dependencies in the shape the editor holds them.</summary>
     private static List<CatalogDependencyDraft> DependencyDrafts(IGetComponent_Component component) =>
@@ -1073,24 +1085,4 @@
         return builder.Build();
     }
 
-    private (ListSizing First, ListSizing Second) DependencySizing =>
-        ListSizings.Stacked(Dependencies.Count, Dependents.Count);
-
-    /// <summary>What declares a dependency on this component, as the dependents declared it.</summary>
-    private IReadOnlyList<CatalogEntry> Dependents =>
-    [
-        .. (Entity?.Dependents ?? []).Select(dependent => new CatalogEntry(
-            dependent.SourceId,
-            EntityTypes.BySlug(dependent.SourceType + "s") ?? EntityTypes.Components,
-            dependent.SourceQualifiedName,
-            dependent.Type,
-            null,
-            dependent.SourceStatus))
-    ];
-
-    private static readonly EntityType[] DependentTypes = [EntityTypes.Components];
-
-    private string DependentsType { get; set; } = CatalogEntryTable.AllTypes;
-
-    private int _dependentsPage = 1;
 }

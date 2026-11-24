@@ -29,6 +29,14 @@ public partial class FilterMenu : ComponentBase
     /// <summary>What the menu calls no filter, such as "Any" or "Any time".</summary>
     [Parameter] public string AnyText { get; set; } = "Any";
 
+    /// <summary>Set inside the filters' sheet, where the facet is a select (see <see cref="FilterForm"/>).</summary>
+    [CascadingParameter] private FilterForm? Form { get; set; }
+
+    private string TextOf(string? value) =>
+        string.IsNullOrEmpty(value) ? AnyText : Options.FirstOrDefault(option => option.Value == value).Text ?? value;
+
+    private Task SelectAsync(string? value) => ChooseAsync(string.IsNullOrEmpty(value) ? null : value);
+
     private string Current =>
         Value is null ? AnyText : Options.FirstOrDefault(option => option.Value == Value).Text ?? Value;
 

@@ -283,7 +283,8 @@ public sealed record ListWorkloadInstancesQuery(
     int Page = Paging.DefaultPage,
     int PageSize = Paging.DefaultPageSize,
     string? SlotName = null,
-    IReadOnlyList<Guid>? OwnerIds = null)
+    IReadOnlyList<Guid>? OwnerIds = null,
+    string? Search = null)
     : IQuery<ListWorkloadInstancesQuery, PagedResult<WorkloadInstanceModel>>;
 
 internal sealed class ListWorkloadInstancesQueryHandler(IWorkloadInstanceReadStore store)

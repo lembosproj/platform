@@ -12,3 +12,14 @@
     justify-content: flex-end;
     gap: .25rem;
 }
+
+/* In the filters' sheet: the field across the sheet, its Clear under it at the end. */
+.filter-form-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.filter-form-field ::deep > .mud-button-root {
+    align-self: flex-end;
+}

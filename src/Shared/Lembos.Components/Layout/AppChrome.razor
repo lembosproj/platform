@@ -9,8 +9,8 @@
     MudThemeProvider wherever a page composed it — two providers disagreeing about dark mode, seen as a theme
     that flips back on navigation.
 
-    The bar has two arrangements, not one that reflows. On a desktop it is toolbar-like: toggle, search, then
-    the breadcrumb trail saying where you are. On a phone there is no room for a trail, so the bar becomes an
+    The bar has two arrangements, not one that reflows. On a desktop it is toolbar-like: the breadcrumb trail
+    saying where you are, then the bar's controls. On a phone there is no room for a trail, so the bar becomes an
     identity strip — menu, brand, account — and the theme toggle moves into the drawer, which is the only
     place left with room for it.
 *@
@@ -18,13 +18,9 @@
 <MudLayout Class="page-app-layout">
     <MudAppBar Class="page-appbar" Color="Color.Default" Elevation="0">
         @*
-            One control, two metaphors, chosen by CSS rather than by measuring the viewport.
-
-            The drawer is a different thing at each width — a rail that widens on a desktop, an overlay that
-            appears on a phone — and one icon cannot describe both. Which is on screen is decided here by the
-            same breakpoint classes the rest of this bar uses, so the right one is in the prerendered markup;
-            picking it from the measured viewport instead would render the desktop icon first and swap it
-            once JavaScript arrived, on every page load.
+            Phone only. On a desktop the drawer is always the rail, so there is nothing to open; on a phone it is an
+            overlay, and this is the way to it. Shown by the same breakpoint classes the rest of this bar uses, so it
+            is right in the prerendered markup.
         *@
         <div class="d-md-none">
             @*
@@ -35,16 +31,9 @@
                 deliberate on a bar this narrow.
             *@
             <MudTooltip Text="@(_drawerOpen ? "Hide navigation" : "Show navigation")">
-                <MudIconButton OnClick="@ToggleDrawerAsync" Icon="@LembosIcons.Ui.Navigation"
+                <MudIconButton OnClick="@ToggleDrawer" Icon="@LembosIcons.Ui.Navigation"
                                Color="Color.Inherit"
                                aria-label="@(_drawerOpen ? "Hide navigation" : "Show navigation")" />
-            </MudTooltip>
-        </div>
-
-        <div class="d-none d-md-block">
-            <MudTooltip Text="@ToggleDrawerLabel">
-                <MudIconButton OnClick="@ToggleDrawerAsync" Icon="@ToggleDrawerIcon" Color="Color.Inherit"
-                               Edge="Edge.Start" aria-label="@ToggleDrawerLabel" />
             </MudTooltip>
         </div>
 
@@ -72,11 +61,9 @@
     </MudAppBar>
 
     @*
-        Mini rather than Responsive: closed is a rail of icons, not nothing. The content column is
-        deliberately uncapped (see .page-content in the shared stylesheet) because these pages are tables, and a table is
-        worth more per column that fits — so the 144px between a 200px drawer and a 56px rail is width the
-        page can actually spend. What the rail buys back is that navigating away from a module no longer
-        costs a round trip through a drawer you cannot see.
+        Mini, and on a desktop always collapsed: a rail of icons, each named by its tooltip (RailLink). There is no
+        wider form to expand to. The content column is deliberately uncapped (see .page-content in the shared
+        stylesheet) because these pages are tables, and a table is worth more per column that fits.
 
         Below Md the variant degrades to Temporary on its own, so the phone still gets the overlay it had.
     *@
@@ -95,7 +82,7 @@
             <MudToolBar Gutters="false" Class="page-gray-bg">
                 <MudTooltip Text="Close">
                     <MudIconButton Icon="@LembosIcons.Ui.Close" Color="Color.Inherit"
-                                   OnClick="@ToggleDrawerAsync" aria-label="Close navigation" />
+                                   OnClick="@ToggleDrawer" aria-label="Close navigation" />
                 </MudTooltip>
                 <MudSpacer />
                 @*
@@ -147,7 +134,7 @@
         The content column fills the screen rather than stopping at a fixed container width. See .page-content
         in the shared stylesheet for why the cap is gone rather than merely raised.
     *@
-    <MudMainContent Class="pt-16">
+    <MudMainContent Class="page-main">
         <div class="page-content">
             @ChildContent
         </div>

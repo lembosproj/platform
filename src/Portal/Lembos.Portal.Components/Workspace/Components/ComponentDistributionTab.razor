@@ -23,7 +23,9 @@
     placement back to an earlier deployment. That changes what runs in a slot the component already stands in, and it
     is a release workflow of its own, which the Activity tab lists and opens.
 *@
-<ListPanel Title="Instances" Count="@(Busy || Error is not null ? null : Total)">
+<ListPanel Title="Instances" Count="@(Busy || Error is not null ? null : Total)"
+           Search="@_search" SearchChanged="@OnSearchChanged"
+           NothingToNarrow="@(!Busy && Error is null && Total == 0)">
     <Note>
         <CardNote Title="Instances"
                   Summary="one per slot, with what it is pinned to">
@@ -39,8 +41,8 @@
     <ChildContent>
         <RequestState Busy="@Busy" Error="@(Error ?? _fetchError)"
                       OnRetry="@OnRetry"
-                      IsEmpty="@(!Busy && Error is null && Total == 0)"
-                      EmptyTitle="Not placed anywhere"
+                      IsEmpty="@(!Busy && Error is null && Shown == 0)"
+                      EmptyTitle="@(Total > 0 ? "Nothing matches" : "Not placed anywhere")"
                       EmptyIcon="@LembosIcons.WorkloadInstance"
                       EmptyDescription="Where this runs is the version's to say. A slot appears here once a release carrying it is promoted there.">
             @* A placement in a draining slot is its owner's to move; one past its deadline is said apart. *@
@@ -177,7 +179,7 @@
                 </RowTemplate>
             </MudTable>
 
-            <Pager Count="@InMemoryPage.CountFor(Total, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
+            <Pager Count="@InMemoryPage.CountFor(Shown, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
         </RequestState>
     </ChildContent>
 </ListPanel>
@@ -234,7 +236,38 @@
     /// <summary>
     /// What the page on screen was read for: the delivery's list and the page number. So the page is read only once.
     /// </summary>
-    private (IReadOnlyList<IComponentPlacement> Held, int Page)? _fetchedFor;
+    private (IReadOnlyList<IComponentPlacement> Held, int Page, string? Search)? _fetchedFor;
+
+    /// <summary>
+    /// What the rows are searched for: an environment's or a slot's name. Matched here where the tab holds every
+    /// placement, and by the server where it reads pages.
+    /// </summary>
+    private string? _search;
+
+    /// <summary>How many the server found for the search, where it reads pages.</summary>
+    private int? _fetchedTotal;
+
+    private bool Matches(IComponentPlacement instance) =>
+        _search is not { } text
+        || instance.SlotName.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || instance.Environment?.QualifiedName?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>How many rows the search leaves, over every page.</summary>
+    private int Shown => HoldsAll ? Instances.Count(Matches) : _fetchedTotal ?? Total;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_page > 1)
+        {
+            SetQueryParam(PageParam, null);
+            return;
+        }
+
+        await FetchAsync();
+    }
 
     /// <summary>Every placement, as the server counts them.</summary>
     private int Total => Delivery?.PlacedCount ?? 0;
@@ -244,7 +277,7 @@
     /// <summary>The page on screen, in the order the path promotes through its environments.</summary>
     private IEnumerable<IComponentPlacement> Rows =>
         HoldsAll
-            ? InMemoryPage.Of([.. InPromotionOrder(Instances)], _page, PageSize)
+            ? InMemoryPage.Of([.. InPromotionOrder(Instances.Where(Matches))], _page, PageSize)
             : InPromotionOrder(_fetched ?? []);
 
     private IEnumerable<IComponentPlacement> InPromotionOrder(IEnumerable<IComponentPlacement> placements) =>
@@ -310,16 +343,17 @@
             return;
         }
 
-        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _page)
+        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _page && done.Search == _search)
             return;
 
-        _fetchedFor = (Instances, _page);
+        _fetchedFor = (Instances, _page, _search);
 
         var result = await Orchestrator.ListComponentPlacements.ExecuteAsync(
-            Delivery.Component.Id, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+            Delivery.Component.Id, _search, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
 
         _fetchError = result.IsErrorResult() ? result.Errors[0].Message : null;
         _fetched = result.Data?.Placements?.Items ?? [];
+        _fetchedTotal = result.Data?.Placements?.TotalCount;
     }
 
     private static Color StateColor(IComponentPlacement instance) =>

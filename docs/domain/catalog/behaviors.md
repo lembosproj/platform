@@ -118,6 +118,13 @@ sequenceDiagram
     end
 ```
 
+Before the set is replaced, the handler refuses to remove a `DependsOn` edge that one of the entry's spec versions
+in service (published or deprecated) reads an output from. A spec reads only the entries its subject declares a
+dependency on, so removing one would leave that version reading nothing at its next placement. The refusal names
+the versions and the outputs (`CatalogDependencyGuard`). A resource's `ReplaceDependencies` is guarded the same way.
+A component's and a resource's `dependencyReads` field lists those reads, so a caller offers a remove only on the
+others.
+
 ## Rename, change metadata, change ownership
 
 The namespace is part of the name, so moving an entity between namespaces is a `Rename`. That is how a

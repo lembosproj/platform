@@ -153,4 +153,69 @@ public class SpecReferenceIntegrityTests
         await CatalogArchiveGuard.EnsureNoLiveSpecReferencesAsync(
             Specs(), unreferenced, "'something-else'", default);
     }
+
+    // ── Removing a dependency ──
+
+    // Why: the same versions, read from the subject's side. The Portal offers a remove only where this is empty, so a
+    // lookup that missed a read would offer a remove the server then refuses.
+    [TestMethod]
+    public async Task ASubjectsReads_NameTheEntryTheVersionAndTheOutput()
+    {
+        // Given
+        var (target, componentId) = await SeedReadingSpecAsync();
+
+        // When
+        var reads = await Specs().ListInServiceDependencyReadsAsync([EntityRef.To(CatalogEntityTypes.Component, componentId)]);
+
+        // Then
+        var read = reads.Single();
+        Assert.AreEqual(target, read.Target);
+        Assert.AreEqual("1.4.0", read.VersionTag);
+        Assert.AreSequenceEqual(["endpoint"], [.. read.OutputKeys]);
+    }
+
+    // Why: a spec reads only what its subject declares a dependency on, so removing one a published version reads
+    // would succeed quietly and leave that version's next placement reading nothing.
+    [TestMethod]
+    public async Task RemovingADependencyAVersionReads_IsRefusedAndNamesTheVersion()
+    {
+        // Given
+        var (target, componentId) = await SeedReadingSpecAsync();
+
+        // When
+        var remove = async () => await CatalogDependencyGuard.EnsureNoReadDependencyRemovedAsync(
+            Specs(), EntityRef.To(CatalogEntityTypes.Component, componentId),
+            [CatalogDependency.OnResource(target.Id)], [], default);
+
+        // Then
+        var error = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(remove);
+        Assert.Contains("1.4.0", error.Message);
+        Assert.Contains("endpoint", error.Message);
+    }
+
+    // Why: a withdrawn version resolves through nothing, so it must not keep a dependency in place forever.
+    [TestMethod]
+    public async Task RemovingADependencyOnlyAWithdrawnVersionRead_IsAllowed()
+    {
+        // Given
+        var (target, componentId) = await SeedReadingSpecAsync(VersionStatus.Withdrawn);
+
+        // When / Then
+        await CatalogDependencyGuard.EnsureNoReadDependencyRemovedAsync(
+            Specs(), EntityRef.To(CatalogEntityTypes.Component, componentId),
+            [CatalogDependency.OnResource(target.Id)], [], default);
+    }
+
+    [TestMethod]
+    public async Task KeepingADependencyAVersionReads_WhileRemovingAnother_IsAllowed()
+    {
+        // Given
+        var (target, componentId) = await SeedReadingSpecAsync();
+        var unread = CatalogDependency.OnResource(Guid.CreateVersion7());
+
+        // When / Then
+        await CatalogDependencyGuard.EnsureNoReadDependencyRemovedAsync(
+            Specs(), EntityRef.To(CatalogEntityTypes.Component, componentId),
+            [CatalogDependency.OnResource(target.Id), unread], [CatalogDependency.OnResource(target.Id)], default);
+    }
 }

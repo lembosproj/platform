@@ -1,3 +1,5 @@
+@using Microsoft.AspNetCore.Components.Sections
+
 @*
     The top of every page: what this is, and what you can do here.
 
@@ -9,15 +11,22 @@
     author can use.
 *@
 
-<div class="mb-4">
-    <div class="d-flex flex-wrap align-start justify-space-between" style="gap:1rem">
+@* Sized to sit above a page's content rather than compete with it: the page is the frame's body, not its title. *@
+<div class="mb-3">
+    <div class="page-header-row d-flex flex-wrap align-start justify-space-between" style="gap:1rem">
         <div class="page-header-identity">
             @if (Icon is not null)
             {
-                <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Large" Class="page-header-icon" />
+                <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Medium" Class="page-header-icon" />
             }
             <div class="page-header-text">
-                <MudText Typo="Typo.h5">@Title</MudText>
+                @* The page's one h1: a screen reader's list of headings starts here, and the router focuses it after a
+                   navigation (FocusOnNavigate). What qualifies the name, such as its status, follows it on the line. *@
+                <div class="page-header-title">
+                    <MudText Typo="Typo.h6" HtmlTag="h1">@Title</MudText>
+                    @Chips
+                    <SectionOutlet SectionName="@AttentionSection" />
+                </div>
                 @if (!string.IsNullOrWhiteSpace(Description))
                 {
                     <MudText Typo="Typo.body2" Class="mud-text-secondary mt-1">@Description</MudText>
@@ -36,34 +45,3 @@
         }
     </div>
 </div>
-
-@code {
-    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
-
-    /// <summary>What this aggregate is for, in a sentence. Taken from the Module doc under docs/domain.</summary>
-    [Parameter] public string? Description { get; set; }
-
-    /// <summary>
-    /// The glyph of what the page is about (on a Portal page, its entity type), on a tile of its colour beside the
-    /// title. The page shows what sort of thing it is about before the name is read.
-    /// </summary>
-    [Parameter] public string? Icon { get; set; }
-
-    [Parameter] public Color IconColor { get; set; } = Color.Primary;
-
-    /// <summary>
-    /// A line under the description, for whatever a page needs to say about itself before its tabs.
-    /// </summary>
-    /// <remarks>
-    /// A slot, not parameters, because Identity also renders this library and its pages have no audit trail.
-    /// <para>
-    /// <b>Not named <c>Meta</c>.</b> Razor matches element names against HTML's case-insensitively, so a child-content
-    /// parameter called <c>Meta</c> is parsed as the void element <c>&lt;meta&gt;</c>. The error then blames the
-    /// component around it for never being closed.
-    /// </para>
-    /// </remarks>
-    [Parameter] public RenderFragment? Provenance { get; set; }
-
-    /// <summary>The page's actions. Each one should be behind a <c>PermissionView</c> (ADR017).</summary>
-    [Parameter] public RenderFragment? Actions { get; set; }
-}

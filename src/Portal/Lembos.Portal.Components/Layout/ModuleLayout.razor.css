@@ -1,0 +1,283 @@
+/*
+    Two columns on a desktop; one column on a phone, the kinds as a dropdown above the results; wider gutters on an
+    ultra-wide.
+
+    One DOM in all three, arranged by CSS. Rendering a second copy of the rail for small screens would put two live
+    instances of every filter control on the page, bound to the same fields, and the page would then have two
+    answers to what is selected.
+*/
+/* One line above the frame, close under the app bar: what the kind is. */
+.browser-head {
+    margin: -.375rem 0 .625rem;
+}
+
+.browser-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.browser-actions:empty {
+    display: none;
+}
+
+/* The page's heading, for a screen reader only (see ModuleLayout.razor). */
+.browser-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* A narrow gap: the rail and the card are two boxes of one height, and a wide channel between them split the page. */
+.browser {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+/* A little more room for the rail once the screen is wide enough that the results are not competing for it. */
+@media (min-width: 1600px) {
+    .browser {
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+        gap: 1.25rem;
+    }
+}
+
+/* Stays put while a long result set scrolls past, so switching kinds does not mean scrolling back to the top. */
+.browser-rail {
+    position: sticky;
+    top: 5rem;
+}
+
+/*
+    An unbuilt kind is wrapped in a tooltip to explain itself, and MudTooltip's wrapper is inline-flex, so two of
+    them in a row flow onto the same line. Only the wrapper is straightened; the link inside keeps its own layout.
+*/
+.browser-rail ::deep .mud-tooltip-root {
+    display: block;
+    width: 100%;
+}
+
+/* The dropdown is the kinds below the drawer's breakpoint only. */
+.browser-compact {
+    display: none;
+}
+
+/* This and the minmax(0, …) above are both required: without them a wide table refuses to shrink and puts the whole
+   page into a horizontal scroll instead of scrolling within itself. */
+.browser-content {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/*
+    ── The results, as one card ──
+
+    A column: the head keeps its height, the body takes the rest and is the only thing that scrolls. On a window too
+    short to pin (see .page-fill in the shared stylesheet) nothing gives the card a height, so it grows with its rows
+    and the page scrolls.
+*/
+.browser-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+.browser-card-head {
+    container: list-head / inline-size;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 3rem;
+    padding: .25rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* At the end of the head, whether or not the list offers a search before it. */
+.browser-count {
+    flex: 0 0 auto;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+/* Another list's rows arrive where the last one's were, instead of appearing all at once. */
+.browser-card-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    animation: browser-body-in .2s ease-out;
+}
+
+/* While a list's first read runs, the mark sits in the middle of the card, whatever height the card has. A card too
+   short to have a height of its own (an unpinned window) gets enough for the mark. */
+.browser-card-body:has(.logo-loading) {
+    min-height: 12rem;
+}
+
+.browser-card-body ::deep .logo-loading {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+}
+
+@keyframes browser-body-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .browser-card-body {
+        animation: none;
+    }
+}
+
+/* The rows themselves — held headings, the 1rem inset, a row that is one link — are every list's, in the shared
+   stylesheet under `list-body`. */
+
+/* Pinned, the grid's one row is the window's height. The rail's box reaches the bottom as the results card does, so
+   the two columns end on one line, and the kinds scroll inside it if a window is too short for them all. */
+@media (min-width: 60rem) and (min-height: 45rem) {
+    .browser {
+        grid-template-rows: minmax(0, 1fr);
+        align-items: stretch;
+    }
+
+    .browser-rail {
+        position: static;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .browser-rail ::deep .browser-kinds {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .browser-rail ::deep .browser-kinds > .mud-navmenu {
+        flex: none;
+    }
+
+    .browser-mark {
+        flex: 1 1 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-top: 1rem;
+    }
+
+    .browser-mark ::deep svg {
+        height: 100%;
+        max-height: 8rem;
+        width: auto;
+        max-width: 70%;
+        opacity: .1;
+    }
+}
+
+/* Sized by the room under the kinds, and gone where that room would show it as a speck. Outside the pinned layout
+   the box is as tall as its kinds, so there is no room at all. */
+.browser-mark {
+    container-type: size;
+    min-height: 0;
+    color: var(--mud-palette-primary);
+}
+
+@container (max-height: 5rem) {
+    .browser-mark ::deep svg {
+        display: none;
+    }
+}
+
+/*
+    ── Below the drawer's breakpoint ──
+
+    One column: the dropdown above the results, in place of the rail.
+*/
+@media (max-width: 959.98px) {
+    .browser {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    .browser-rail {
+        position: static;
+    }
+
+    .browser-rail ::deep .browser-kinds {
+        display: none;
+    }
+
+    .browser-compact {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+    }
+}
+
+/* Compact rows: the rail is a list of names to pick from, and every row it does not take, the results do. Each tile
+   starts on the line its group's heading starts on, and the selected kind is drawn as a selected tab is: a rounded
+   wash of the primary colour. The rail and the tabs are both "where am I", so they look alike. */
+/* A hair apart, as a detail page's tabs are, so a hovered kind's tint and the selected kind's do not run into one
+   shape. */
+.browser-rail ::deep .browser-kinds .mud-nav-link {
+    padding: .3125rem .5rem;
+    border-radius: 8px;
+    font-size: .875rem;
+    margin-bottom: 2px;
+}
+
+.browser-rail ::deep .browser-kinds .mud-nav-link.active {
+    background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+}
+
+/* On the label, where MudBlazor sets its own weight. */
+.browser-rail ::deep .browser-kinds .mud-nav-link.active .mud-nav-link-text {
+    font-weight: 600;
+}
+
+/* MudBlazor keeps a start margin on the label for the icon it would draw. Here the tile is inside the label. */
+.browser-rail ::deep .browser-kinds .mud-nav-link-text {
+    margin-inline-start: 0;
+}
+
+.browser-rail ::deep .browser-kind {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+/* Space above each heading but not the first, so the groups separate without the rail starting with a gap. Kept
+   small, so the rail fits a laptop's window with every kind in it. */
+.browser-rail ::deep .browser-group {
+    display: block;
+    margin-top: .5rem;
+    line-height: 1.75;
+}
+
+.browser-rail ::deep .browser-group:first-child {
+    margin-top: 0;
+}

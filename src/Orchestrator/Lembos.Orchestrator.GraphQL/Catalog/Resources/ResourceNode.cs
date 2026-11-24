@@ -31,6 +31,17 @@ public static partial class ResourceNode
         CancellationToken cancellationToken) =>
         await dependentsByTargetId.LoadAsync(resource.Id, cancellationToken) ?? [];
 
+    /// <summary>
+    /// The dependencies this resource's spec versions in service read outputs from, a row per version and entry. Removing
+    /// one of these is refused until no version in service reads it.
+    /// </summary>
+    [Operation<ListResourceDependencyReadsQuery>]
+    public static async Task<IReadOnlyList<DependencyReadDto>> GetDependencyReadsAsync(
+        [Parent] ResourceModel resource,
+        IDependencyReadsByResourceIdDataLoader dependencyReads,
+        CancellationToken cancellationToken) =>
+        await dependencyReads.LoadAsync(resource.Id, cancellationToken) ?? [];
+
     [FieldPermission(PermissionNames.OrganizationGroupsRead)]
     public static async Task<GroupModel?> GetOwnerAsync(
         [Parent] ResourceModel resource,

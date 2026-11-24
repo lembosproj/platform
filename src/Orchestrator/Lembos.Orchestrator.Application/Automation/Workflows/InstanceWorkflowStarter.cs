@@ -723,7 +723,9 @@ internal sealed class EvaluateInstancePolicyCommandHandler(
 /// </summary>
 /// <remarks>
 /// The group held its instance from the plan to here, so no other work in Lembos worked on it. A plan that differs
-/// means something changed outside Lembos, or in what the instance reads, and that was not approved.
+/// means something changed outside Lembos, or in what the instance reads, and that was not approved. The one exception
+/// is this step's own earlier try: interrupted after it made part of the approved changes, it leaves a plan that
+/// differs, and the step says so rather than blame something outside Lembos.
 /// </remarks>
 /// <param name="PlannedChanges">
 /// The fingerprint of the plan the worker made again, worked out as the plan step's was.
@@ -749,7 +751,9 @@ internal sealed class StartApplyCommandHandler(
         if (request.StepKey != group.ChangingStep)
             throw new OrchestratorDomainException($"Step '{request.StepKey}' does not change the instance.");
 
-        switch (execution.FindStep(request.StepKey)!.Status)
+        var changing = execution.FindStep(request.StepKey)!;
+
+        switch (changing.Status)
         {
             case StepStatus.Running:
                 return true;
@@ -767,10 +771,17 @@ internal sealed class StartApplyCommandHandler(
 
         if (approved is null || !string.Equals(approved, request.PlannedChanges, StringComparison.Ordinal))
         {
+            // A step interrupted while it worked goes back to pending, but keeps when it first started.
             execution.FailStep(
                 request.StepKey,
-                $"The plan changed since it was approved, so nothing was applied in {step.Where}. Something changed "
-                + "there outside Lembos, or in what it reads. Ask for a new apply to plan and approve it again.",
+                changing.StartedAt is null
+                    ? $"The plan changed since it was approved, so nothing was applied in {step.Where}. Something "
+                      + "changed there outside Lembos, or in what it reads. Ask for a new apply to plan and approve it "
+                      + "again."
+                    : $"The plan changed since it was approved, so nothing more was applied in {step.Where}. An "
+                      + "earlier try of this step was interrupted when its worker went away, and it had made part of "
+                      + "the approved changes. That is the likely reason the plan differs now. Ask for it again, to "
+                      + "plan what is left and approve that.",
                 principal.PrincipalId);
 
             return false;

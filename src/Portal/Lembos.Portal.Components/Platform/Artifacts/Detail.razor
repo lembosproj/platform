@@ -31,8 +31,10 @@
         {
             <PageHeader Title="@Title(artifact)" Description="@(artifact.Component is { } c ? $"A build of {c.QualifiedName}." : null)"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@artifact.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(artifact)" />
                 </Actions>
             </PageHeader>
@@ -70,10 +72,9 @@
                             Hint="When the pipeline recorded this build." />
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                     <MudGrid>
                         <MudItem xs="12" lg="6">
                             <DetailCard Title="Build" Icon="@Type.Icon" IconColor="@Type.Color">
@@ -231,10 +232,10 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, artifact.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@artifact.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

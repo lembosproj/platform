@@ -1,0 +1,24 @@
+@*
+    One entry of the navigation rail: its icon, and its label as a tooltip beside it.
+
+    The rail is the only form the drawer takes on a desktop, so the label is never on screen there. It stays in the
+    link, clipped out of sight rather than removed, so a screen reader still reads it; the tooltip is for a sighted
+    reader, who otherwise has only the glyph to go on.
+
+    Not inline, so the wrapper is a block row like the link it holds. Inline, two entries flowed onto one line.
+*@
+
+<MudTooltip Text="@Label" Placement="Placement.Right" Inline="false">
+    <MudNavLink Href="@Href" Icon="@Icon" Match="@Match">@Label</MudNavLink>
+</MudTooltip>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = string.Empty;
+
+    /// <summary>Required: on the rail the icon is all a reader sees of the entry.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public NavLinkMatch Match { get; set; } = NavLinkMatch.Prefix;
+}

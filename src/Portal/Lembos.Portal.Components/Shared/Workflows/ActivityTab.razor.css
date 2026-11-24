@@ -27,55 +27,6 @@
     overflow-y: auto;
 }
 
-.activity-head {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    min-height: 3rem;
-    padding: .5rem .75rem .5rem 1rem;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-/* ── The kinds of work, each with how many there are ── */
-
-.activity-kinds {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .375rem;
-    padding: .625rem 1rem;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-.activity-kind {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    padding: .25rem .75rem;
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: 999px;
-    color: var(--mud-palette-text-primary);
-    font-size: .8125rem;
-    text-decoration: none;
-}
-
-.activity-kind:hover {
-    border-color: var(--mud-palette-primary);
-}
-
-.activity-kind:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
-    outline-offset: 2px;
-}
-
-.activity-kind-on {
-    border-color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-action-default-hover);
-}
-
-.activity-kind-count {
-    color: var(--mud-palette-text-secondary);
-    font-variant-numeric: tabular-nums;
-}
 
 /* ── The rows ── */
 
@@ -115,9 +66,6 @@
     box-shadow: inset 3px 0 0 var(--mud-palette-primary);
 }
 
-.activity ::deep .activity-row-icon {
-    color: var(--mud-palette-text-secondary);
-}
 
 .activity-row-description {
     display: flex;
@@ -256,12 +204,10 @@
     it is, who and when, then the counts and the status on one line under them.
 */
 @media (min-width: 100rem) and (min-height: 56.25rem) {
+    /* Wider with the window, so on an ultra-wide the rows' titles are read whole rather than cut beside a workflow
+       that leaves half the width unused. */
     .activity-split {
-        grid-template-columns: 22rem minmax(0, 1fr);
-    }
-
-    .activity-split .activity-kinds {
-        display: none;
+        grid-template-columns: clamp(22rem, 22vw, 32rem) minmax(0, 1fr);
     }
 
     .activity-split .activity-rows {
@@ -379,3 +325,6 @@
         justify-content: flex-start;
     }
 }
+
+
+

@@ -1,0 +1,27 @@
+@*
+    A detail page's tabs. The page hands in its MudTabPanels, each with its label as Text and what it counts, if
+    anything, as Tag; this draws them the same way on every page.
+
+    The count is a chip after the label rather than "(12)" inside it: read as part of the words it made each label a
+    different length at a glance, and a number in brackets is the one thing on the bar a reader does not want to
+    read as text.
+
+    Below the drawer's breakpoint the same sections are a dropdown above the content, and the bar is hidden by CSS:
+    seven tabs scrolled sideways showed two at a time, and the rest were sections nobody knew were there. Both are
+    rendered, with no element around them: a page that fills the window finds its tabs as a direct child of its
+    content (see `.page-content:has(> .mud-tabs)` in the shared stylesheet).
+*@
+
+<div class="detail-tabs-select">
+    <SectionPicker Options="@Sections" Selected="@Index" SelectedChanged="@IndexChanged" />
+</div>
+
+@* Cascaded, so a tab whose count only its own content knows (Activity) can report it for the tab's chip. *@
+<CascadingValue Value="this" IsFixed="true">
+<MudTabs @ref="_tabs" Elevation="0" Rounded="true" ActivePanelIndex="@Index" ActivePanelIndexChanged="@IndexChanged"
+         TabPanelsClass="pt-2" TabHeaderClass="mud-theme-transparent detail-tabs-bar"
+         TabPanelHeader="@TabCount" TabPanelHeaderPosition="TabHeaderPosition.After" MinimumTabWidth="0"
+         HideSlider="true">
+    @ChildContent
+</MudTabs>
+</CascadingValue>

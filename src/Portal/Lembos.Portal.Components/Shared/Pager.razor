@@ -5,12 +5,25 @@
     and tells the reader nothing they did not already see.
 *@
 
+@*
+    Two forms, one shown by width (Pager.razor.css). Every page number takes a phone's width twice over, so there the
+    pager wrapped onto two lines and ran under the scroll-to-top button; on a phone it is the step and the place.
+*@
 @if (Count > 1)
 {
-    <div class="d-flex justify-center mt-4">
-        <MudPagination Count="@Count" Selected="@Selected" SelectedChanged="@SelectedChanged"
-                       Variant="Variant.Text" Rectangular="true" />
-    </div>
+    <nav class="pager" aria-label="Pages">
+        <div class="pager-full">
+            <MudPagination Count="@Count" Selected="@Selected" SelectedChanged="@SelectedChanged"
+                           Variant="Variant.Text" Rectangular="true" />
+        </div>
+        <div class="pager-compact">
+            <MudIconButton Icon="@LembosIcons.Ui.PreviousPage" Size="Size.Small" Disabled="@(Selected <= 1)"
+                           OnClick="@(() => SelectedChanged.InvokeAsync(Selected - 1))" aria-label="Previous page" />
+            <span class="pager-place" aria-live="polite">@Selected of @Count</span>
+            <MudIconButton Icon="@LembosIcons.Ui.NextPage" Size="Size.Small" Disabled="@(Selected >= Count)"
+                           OnClick="@(() => SelectedChanged.InvokeAsync(Selected + 1))" aria-label="Next page" />
+        </div>
+    </nav>
 }
 
 @code {

@@ -7,7 +7,9 @@
 
 @using Lembos.Portal.Components.Platform.Artifacts
 
-<ListPanel Title="Artifacts of this component" Count="@(_busy || _error is not null ? null : _total)">
+<ListPanel Title="Artifacts of this component" Count="@(_busy || _error is not null ? null : _total)"
+           Search="@_search" SearchChanged="@OnSearchChanged" CountsItsTab="@(_search is null)"
+           NothingToNarrow="@(!_busy && _error is null && _total == 0 && _search is null)">
     <ChildContent>
         <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
                       IsEmpty="@(!_busy && _error is null && _items.Count == 0)"
@@ -60,6 +62,23 @@
     private IReadOnlyList<IListComponentArtifacts_Artifacts_Items> _items = [];
     private int _total;
     private int _page = 1;
+
+    /// <summary>What the rows are searched for, on the server: the list is paged there.</summary>
+    private string? _search;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_page > 1)
+        {
+            SetQueryParam(PageParam, null);
+            return;
+        }
+
+        await LoadAsync();
+    }
     private bool _busy = true;
     private string? _error;
 
@@ -68,7 +87,7 @@
     /// </summary>
     private string? _loadedQuery;
 
-    private string Query => $"{ComponentId}|{_page}";
+    private string Query => $"{ComponentId}|{_page}|{_search}";
 
     private int TotalPages => InMemoryPage.CountFor(_total, PageSize);
 
@@ -103,7 +122,7 @@
         _loadedQuery = Query;
 
         var result = await Orchestrator.ListComponentArtifacts.ExecuteAsync(
-            ComponentId, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+            ComponentId, _search, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
 
         if (result.IsErrorResult())
         {

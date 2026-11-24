@@ -126,6 +126,12 @@ query GetComponent($id: UUID!) {
         status
       }
     }
+    # The dependencies a spec version in service reads, which the server refuses to remove. The tab offers a remove
+    # only on the others.
+    dependencyReads {
+      targetId
+      versionTag
+    }
     # The other direction: what declares a dependency on this. Read from every dependent's own declaration, so
     # the picture drawn from here has the edges the dependents drew — a component that could not say who used it
     # was half a graph.

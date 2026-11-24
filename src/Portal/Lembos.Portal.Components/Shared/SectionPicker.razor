@@ -1,0 +1,64 @@
+@*
+    A choice of sections — a detail page's tabs, a module's kinds — as a menu the width of the page, for a screen too
+    narrow for a tab bar or a rail. The open section is drawn as its rows are: glyph, label, count. A menu rather than
+    a select, which can show its value only as text.
+*@
+
+<div class="section-picker-box">
+@* FullWidth widens the button; RelativeWidth widens the list under it to match, which FullWidth alone does not. *@
+<MudMenu FullWidth="true" RelativeWidth="DropdownWidth.Adaptive" AnchorOrigin="Origin.BottomLeft"
+         TransformOrigin="Origin.TopLeft" Dense="true"
+         OpenChanged="@(open => _open = open)">
+    <ActivatorContent Context="menu">
+        <button type="button" class="section-picker" aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")"
+                aria-label="@($"{Label}: {Current?.Label}")" @onclick="@(args => menu.ToggleAsync(args))">
+            @if (Current is { } current)
+            {
+                @Row(current)
+            }
+            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+        </button>
+    </ActivatorContent>
+    <ChildContent>
+        @for (var index = 0; index < Options.Count; index++)
+        {
+            var at = index;
+            var option = Options[at];
+            if (option.Permission is { Length: > 0 } permission)
+            {
+                <PermissionView Permission="@permission">@Item(option, at)</PermissionView>
+            }
+            else
+            {
+                @Item(option, at)
+            }
+        }
+    </ChildContent>
+</MudMenu>
+</div>
+
+@code {
+    private RenderFragment Item(SectionOption option, int at) =>
+        @<MudMenuItem Disabled="@option.Disabled" OnClick="@(() => SelectedChanged.InvokeAsync(at))"
+                      Class="@(at == Selected ? "section-picker-current" : null)">
+            @Row(option)
+        </MudMenuItem>;
+
+    /// <summary>A section as its tab or rail entry is drawn: its glyph, its label, and what it counts.</summary>
+    private static RenderFragment Row(SectionOption option) =>
+        @<span class="section-picker-row">
+            @if (option.Icon is { Length: > 0 } icon)
+            {
+                <ToneIcon Icon="@icon" Color="@option.IconColor" Size="Size.Small" />
+            }
+            <span>@option.Label</span>
+            @if (option.Count is > 0 and var count)
+            {
+                <CountChip Count="@count" />
+            }
+            @if (option.Note is { Length: > 0 } note)
+            {
+                <span class="mud-text-secondary">— @note</span>
+            }
+        </span>;
+}

@@ -1,17 +1,28 @@
 @*
-    A facet that is on or off — "Drifted only" — as a pill beside the FilterMenu pills, with a tick when it is on.
+    A facet that is on or off — "Drifted only" — as a pill beside the FilterMenu pills, with a tick when it is on. In
+    the filters' sheet, a switch.
 *@
 
-<button type="button" class="@($"filter-pill{(Value ? " filter-pill-on" : null)}")" aria-pressed="@(Value ? "true" : "false")"
-        @onclick="@(() => ValueChanged.InvokeAsync(!Value))">
-    @if (Value)
-    {
-        <MudIcon Icon="@LembosIcons.Ui.Check" Size="Size.Small" />
-    }
-    <span class="filter-pill-value">@Label</span>
-</button>
+@if (Form is not null)
+{
+    <MudSwitch T="bool" Value="@Value" ValueChanged="@ValueChanged" Label="@Label" Color="Color.Primary" />
+}
+else
+{
+    <button type="button" class="@($"filter-pill{(Value ? " filter-pill-on" : null)}")" aria-pressed="@(Value ? "true" : "false")"
+            @onclick="@(() => ValueChanged.InvokeAsync(!Value))">
+        @if (Value)
+        {
+            <MudIcon Icon="@LembosIcons.Ui.Check" Size="Size.Small" />
+        }
+        <span class="filter-pill-value">@Label</span>
+    </button>
+}
 
 @code {
+    /// <summary>Set inside the filters' sheet, where the facet is a switch (see <see cref="FilterForm"/>).</summary>
+    [CascadingParameter] private FilterForm? Form { get; set; }
+
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
     [Parameter] public bool Value { get; set; }

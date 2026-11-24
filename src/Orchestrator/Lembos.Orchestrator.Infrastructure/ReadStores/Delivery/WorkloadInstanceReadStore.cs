@@ -38,6 +38,32 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
             var slotName = query.SlotName.Trim().ToLowerInvariant();
             source = source.Where(instance => instance.SlotName == slotName);
         }
+        // What tells instances apart in a list: what is placed (in one environment's list), or where (in one
+        // subject's). Names are value objects stored whole, so they are matched here and the instances by the
+        // references found.
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            bool Named(object name) => name.ToString()!.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+            var environments = (await context.Environments.AsNoTracking().ToListAsync(ct))
+                .Where(environment => Named(environment.Name))
+                .Select(environment => EntityRef.To(DeliveryEntityTypes.Environment, environment.Id))
+                .ToList();
+            var subjects = (await context.Components.AsNoTracking().ToListAsync(ct))
+                .Where(component => Named(component.Name))
+                .Select(component => EntityRef.To(CatalogEntityTypes.Component, component.Id))
+                .Concat((await context.Resources.AsNoTracking().ToListAsync(ct))
+                    .Where(resource => Named(resource.Name))
+                    .Select(resource => EntityRef.To(CatalogEntityTypes.Resource, resource.Id)))
+                .ToList();
+            var slot = term.ToLowerInvariant();
+
+            source = source.Where(instance =>
+                (instance.SlotName != null && instance.SlotName.Contains(slot))
+                || environments.Contains(instance.EnvironmentRef)
+                || subjects.Contains(instance.SubjectRef));
+        }
         if (query.SubjectId is { } subjectId)
         {
             // Compared whole, like EnvironmentRef above, because an EntityRef is stored as one converted

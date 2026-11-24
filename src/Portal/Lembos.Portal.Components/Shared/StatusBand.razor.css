@@ -1,14 +1,46 @@
 /*
-    One line of pills, wrapping where there is not room.
-
-    A grid of bordered cells was what this was: five columns, each three lines deep, and a row about
-    seventy-five pixels tall carrying five facts. A wrapped flex row of pills carries the same five in one
-    line at any width this page is read at, and degrades to two lines rather than to five columns of
-    ellipsis.
+    The figures as tiles, as many abreast as the width holds, in their card. Each figure sits in its tooltip's
+    wrapper, which is what the grid lays out.
 */
 .status-band {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: .625rem;
+}
+
+.status-band ::deep > .mud-tooltip-root {
+    display: block;
+    min-width: 0;
+}
+
+@media (max-width: 599.98px) {
+    .status-band {
+        grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+        gap: .5rem;
+    }
+}
+
+/* Off the Overview, on the title's line: what needs attention, in the tone of the worst of it, leading back. */
+.status-attention {
+    display: inline-flex;
     align-items: center;
-    gap: .25rem;
+    gap: .375rem;
+    padding: .125rem .625rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.status-attention:hover,
+.status-attention:focus-visible {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.status-attention-warning {
+    color: var(--mud-palette-warning);
+}
+
+.status-attention-error {
+    color: var(--mud-palette-error);
 }

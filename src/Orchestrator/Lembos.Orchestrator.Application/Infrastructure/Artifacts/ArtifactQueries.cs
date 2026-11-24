@@ -113,7 +113,8 @@ public sealed record ListArtifactsQuery(
     string? Repository = null,
     int Page = Paging.DefaultPage,
     int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
+    IReadOnlyList<Guid>? OwnerIds = null,
+    string? Search = null)
     : IQuery<ListArtifactsQuery, PagedResult<ArtifactModel>>;
 
 internal sealed class ListArtifactsQueryHandler(IArtifactReadStore store)

@@ -3,25 +3,16 @@
     bottom of the tab — the shape the versions and the releases already have, so every list on a detail page
     reads the same way whichever tab it is on.
 
-    What narrows the rows — a kind filter, the facets — is a toolbar under the head rather than a column beside
-    the rows: a tab is already narrower than a page, and a rail inside it would leave the table half the width.
+    Its head is the PanelHead every list shares. What narrows the rows is in it, behind its funnel (FilterSheet). The toolbar under the head is for what is not a filter, such as the groups
+    a list reaches through.
 *@
 
 <section class="@($"list-panel{SizingClass}")">
-    <header class="list-panel-head">
-        @if (Within is { Length: > 0 } within)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@within ›</MudText>
-        }
-        <MudText Typo="Typo.subtitle2">@Title</MudText>
-        @if (Count is { } count)
-        {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@count</MudText>
-        }
-        <MudSpacer />
-        @Note
-        @Actions
-    </header>
+    <PanelHead Title="@Title" Within="@Within" Count="@Count" Note="@Note" Actions="@Actions" Filters="@Filters"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@OnClearFilters"
+               FilterPermission="@FilterPermission" FilterKey="@FilterKey"
+               Search="@Search" SearchChanged="@SearchChanged" NothingToNarrow="@NothingToNarrow"
+               CountsItsTab="@CountsItsTab" />
 
     @if (Toolbar is not null)
     {

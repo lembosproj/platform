@@ -62,6 +62,7 @@ public abstract class PortalTestContext : BunitContext
             Sent.Add, type => Answers.GetValueOrDefault(type), type => Refusals.GetValueOrDefault(type)));
         Services.AddSingleton<IEntityActivityHub>(ActivityHub);
         Services.AddScoped<EditedEntity>();
+        Services.AddScoped<PageActivity>();
         Services.AddSingleton(Inert.Of<IExecutionLogStream>());
         Services.AddScoped<InboxFeed>();
         Services.AddSingleton(Inert.Of<ISpecDocumentFetcher>());

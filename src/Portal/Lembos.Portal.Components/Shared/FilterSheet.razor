@@ -1,0 +1,44 @@
+@inherits LembosComponentBase
+
+@*
+    A list's filters, behind a funnel: the button, with a badge counting the filters set, and the side sheet it opens,
+    where each filter is a form field (FilterForm). One component for every list that narrows — a module's list, a
+    tab's list, the inbox — so they open, read and close alike.
+
+    A dialog like any other (ADR017): an address (?dialog=filters), under the permission its list is read with. The
+    sheet stays open while the reader narrows, so each change shows in the rows beside it.
+*@
+
+@*
+    A light, see-through tint rather than a fill: the filled primary is the list's act beside it (ListHeadButton), and
+    two filled buttons side by side read as two acts of one weight. Its word shows where the head has room, as the
+    act's does.
+*@
+<MudTooltip Text="@(Disabled ? "Nothing to filter yet" : "Filters")">
+    <MudBadge Content="@ActiveCount" Visible="@(ActiveCount > 0)" Color="Color.Primary" Overlap="true" Bordered="true">
+        <span class="@($"filter-sheet-toggle{(ActiveCount > 0 ? " filter-sheet-toggle-on" : null)}")">
+            <MudButton StartIcon="@LembosIcons.Ui.FilterList" Size="Size.Small" Variant="Variant.Text"
+                       Color="@(ActiveCount > 0 ? Color.Primary : Color.Default)" Disabled="@Disabled"
+                       OnClick="@Opens(Key)" aria-label="Filters">
+                <span class="filter-sheet-toggle-label">Filters</span>
+            </MudButton>
+        </span>
+    </MudBadge>
+</MudTooltip>
+
+<MudDialog @ref="_sheet" Visible="@IsOpen" VisibleChanged="@OnVisibleChanged" Options="@SheetOptions">
+    <TitleContent>@Title</TitleContent>
+    <DialogContent>
+        <div class="filter-sheet-fields">
+            <CascadingValue Value="FilterForm.Instance" IsFixed="true">@ChildContent</CascadingValue>
+        </div>
+    </DialogContent>
+    @* Last in the markup, first on the sheet: a sheet's actions run in reverse, so the confirming one leads. *@
+    <DialogActions>
+        @if (ActiveCount > 0 && OnClear.HasDelegate)
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@OnClear">Clear filters</MudButton>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@Close">Done</MudButton>
+    </DialogActions>
+</MudDialog>

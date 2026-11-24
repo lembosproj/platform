@@ -29,12 +29,12 @@
         {
             <PageHeader Title="@role.Name" Description="@role.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@role.Status" Outlined="true" />
                     @if (role.IsBuiltIn)
                     {
                         @*
-                            No action menu at all, and a reason in its place.
+                            No action menu at all (see Actions), and a reason in its place.
 
                             Every command on a role is refused for a built-in one — the permission set
                             Administrator carries is what makes the seeded admin able to recover the system.
@@ -48,27 +48,25 @@
                             </MudChip>
                         </MudTooltip>
                     }
-                    else
+                    else if (role.AwaitsIdentitySync)
                     {
-                        @if (role.AwaitsIdentitySync)
-                        {
-                            <NotYetInEffectChip Explanation="A change to what this role grants has not reached sign-in yet. Until it does, its holders' tokens carry the role as it was." />
-                        }
+                        <NotYetInEffectChip Explanation="A change to what this role grants has not reached sign-in yet. Until it does, its holders' tokens carry the role as it was." />
+                    }
+                </Chips>
+                <Actions>
+                    @if (!role.IsBuiltIn)
+                    {
                         <EntityActionMenu Items="@ActionsFor(role)" />
                     }
                 </Actions>
             </PageHeader>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
                             <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@role.Name" />
-                                    <Property Name="Status"><StatusChip Value="@role.Status" /></Property>
                                     <Property Name="Origin"
                                               Value="@(role.IsBuiltIn ? "Built-in" : "Custom")" />
                                     <Property Name="Permissions"
@@ -88,70 +86,26 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Permissions", role.PermissionCount)" ToolTip="@Counts.Whole(role.PermissionCount)"
+                <MudTabPanel Text="Permissions" Tag="@(role.PermissionCount)" ToolTip="@Counts.Whole(role.PermissionCount)"
                              Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
-                    <ListPanel Title="Permissions" Count="@role.PermissionCount" Padded="true">
+                    @* A role that grants nothing is assignable and useless, and the empty state says so rather than an empty list. *@
+                    <PermissionsTable Title="Permissions" Permissions="@(Entity?.Permissions ?? [])"
+                                      EmptyDescription="Holding this role is the same as holding no role at all.">
                         <Actions>
                             @if (!role.IsBuiltIn)
                             {
-                                <PermissionView Permission="@PermissionNames.OrganizationRolesManage">
-                                    <MudButton StartIcon="@LembosIcons.Ui.Edit" Variant="Variant.Text"
-                                               Color="Color.Primary"
-                                               OnClick="@(() => OpenDialogByKey(PermissionsDialog))">
-                                        Edit permissions
-                                    </MudButton>
-                                </PermissionView>
+                                <ListHeadButton Label="Edit permissions" Icon="@LembosIcons.Ui.Edit"
+                                                Permission="@PermissionNames.OrganizationRolesManage"
+                                                OnClick="@(() => OpenDialogByKey(PermissionsDialog))" />
                             }
                         </Actions>
-                        <ChildContent>
-                            @if (Scopes.Count == 0)
-                            {
-                                @* A role that grants nothing is assignable and useless, and the two states
-                                   are told apart here rather than by an empty list that reads as loading. *@
-                                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                                    This role grants nothing. Holding it is the same as holding no role at all.
-                                </MudAlert>
-                            }
-                            else
-                            {
-                                @foreach (var scope in Scopes)
-                                {
-                                    <div class="mb-4">
-                                        <MudText Typo="Typo.overline" Class="mud-text-secondary">
-                                            @scope.Key
-                                        </MudText>
-                                        <div class="d-flex flex-wrap mt-1" style="gap:.375rem">
-                                            @foreach (var permission in scope)
-                                            {
-                                                @if (Permission.IsInternalValue(permission))
-                                                {
-                                                    <MudTooltip Text="Only a service account may hold this. No person is given it, whatever their role.">
-                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                                 Icon="@LembosIcons.ServiceAccount" IconColor="Color.Warning">
-                                                            @permission
-                                                        </MudChip>
-                                                    </MudTooltip>
-                                                }
-                                                else
-                                                {
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
-                                                        @permission
-                                                    </MudChip>
-                                                }
-                                            }
-                                        </div>
-                                    </div>
-                                }
-                            }
-                        </ChildContent>
-                    </ListPanel>
+                    </PermissionsTable>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, role.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@role.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
@@ -172,24 +126,6 @@
     protected override EntityType Type => EntityTypes.Roles;
 
     protected override string? EntityName => Entity?.Name;
-
-    /// <summary>
-    /// The permissions grouped by scope, in <c>scope:resource:action</c> order.
-    /// </summary>
-    /// <remarks>
-    /// The permissions are parsed from the string rather than fetched as structured data. The role carries them as
-    /// strings, and a second request only to learn how to split at a colon would gain nothing. Anything that does not
-    /// split is shown whole under its own heading rather than dropped. A permission the reader cannot see is worse than
-    /// one displayed oddly.
-    /// </remarks>
-    private IReadOnlyList<IGrouping<string, string>> Scopes =>
-    [
-        .. (Entity?.Permissions ?? [])
-        .GroupBy(
-            permission => permission.Split(':') is [{ Length: > 0 } scope, ..] ? scope : "other",
-            StringComparer.OrdinalIgnoreCase)
-        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
-    ];
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
         new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)

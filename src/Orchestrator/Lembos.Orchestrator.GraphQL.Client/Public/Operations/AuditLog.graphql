@@ -13,26 +13,28 @@
 query ListAuditLog(
   $entityId: UUID
   $entityType: String
-  $eventName: String
+  $eventNames: [String!]
   $actorId: UUID
   $actorType: ActorType
   $from: DateTime
   $to: DateTime
   $subjectType: String
   $subjectId: UUID
+  $search: String
   $skip: Int
   $take: Int
 ) {
   auditLog(
     entityId: $entityId
     entityType: $entityType
-    eventName: $eventName
+    eventNames: $eventNames
     actorId: $actorId
     actorType: $actorType
     from: $from
     to: $to
     subjectType: $subjectType
     subjectId: $subjectId
+    search: $search
     skip: $skip
     take: $take
   ) {
@@ -65,7 +67,7 @@ query ListAuditLog(
 query ListAuditEntries(
   $entityId: UUID
   $entityType: String
-  $eventName: String
+  $eventNames: [String!]
   $actorId: UUID
   $actorType: ActorType
   $from: DateTime
@@ -76,7 +78,7 @@ query ListAuditEntries(
   auditLog(
     entityId: $entityId
     entityType: $entityType
-    eventName: $eventName
+    eventNames: $eventNames
     actorId: $actorId
     actorType: $actorType
     from: $from
@@ -118,6 +120,39 @@ query GetAuditRetention {
   auditRetention {
     since
     notice
+  }
+}
+
+# Each event a trail holds and how many entries it has, under the trail's other filters: the event filter's choices.
+# A trail and the platform-wide log both ask it, with the arguments they list by.
+query ListAuditEventCounts(
+  $entityId: UUID
+  $entityType: String
+  $actorType: ActorType
+  $from: DateTime
+  $to: DateTime
+  $subjectType: String
+  $subjectId: UUID
+) {
+  auditEventCounts(
+    entityId: $entityId
+    entityType: $entityType
+    actorType: $actorType
+    from: $from
+    to: $to
+    subjectType: $subjectType
+    subjectId: $subjectId
+  ) {
+    eventName
+    count
+  }
+}
+
+# How many entries an entity's trail holds, for its Audit tab's chip before the tab is opened. Asked as the trail asks
+# with no filter set, so the chip and the trail agree.
+query CountAuditLog($entityId: UUID, $subjectType: String, $subjectId: UUID) {
+  auditLog(entityId: $entityId, subjectType: $subjectType, subjectId: $subjectId, take: 1) {
+    totalCount
   }
 }
 

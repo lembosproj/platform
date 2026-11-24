@@ -22,10 +22,7 @@
                ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
     <Actions>
         <PermissionView Permission="@PermissionNames.InfrastructureArtifactsWrite">
-            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
-                       OnClick="@(() => OpenDialogByKey(PublishDialog))">
-                Publish artifact
-            </MudButton>
+            <ListHeadButton Label="Publish artifact" OnClick="@(() => OpenDialogByKey(PublishDialog))" />
         </PermissionView>
     </Actions>
 
@@ -36,7 +33,7 @@
                        OnClear="@(() => SetFacet(RepositoryFacet, null))">
             <MudTextField T="string" Label="Repository" Value="@Facet(RepositoryFacet)"
                           ValueChanged="@(value => SetFacet(RepositoryFacet, value))"
-                          DebounceInterval="300" Immediate="true" Variant="Variant.Text" Margin="Margin.Dense" AutoFocus="true" />
+                          DebounceInterval="300" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </FilterPopover>
 
         <FilterMenu Label="Status" Value="@Facet(StatusFacet)" ValueChanged="@(value => SetFacet(StatusFacet, value))"
@@ -48,7 +45,7 @@
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.Artifact">
             <EmptyActions>

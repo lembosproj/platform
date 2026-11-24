@@ -32,8 +32,10 @@
         {
             <PageHeader Title="@Title(instance)"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@instance.Lifecycle" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(instance)" />
                 </Actions>
             </PageHeader>
@@ -61,9 +63,7 @@
                             Hint="When the platform last changed what this instance should be running." />
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         @* The verdict first, on its own: drifted is a warning, never an error (ADR017). Inset as the
@@ -138,9 +138,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Lifecycle">
-                                        <StatusChip Value="@instance.Lifecycle" />
-                                    </Property>
                                     <Property Name="Health">
                                         <StatusChip Value="@instance.Observed?.Health" />
                                     </Property>
@@ -177,6 +174,11 @@
                                                      ModifiedBy="@instance.Audit?.LastModifiedBy" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
 
                         @*
@@ -455,10 +457,10 @@
                     </ListPanel>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, instance.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@instance.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

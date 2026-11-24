@@ -18,6 +18,9 @@ public partial class FilterPopover : ComponentBase
     /// <summary>Unsets the facet. The popover's Clear is offered only when there is something to clear.</summary>
     [Parameter] public EventCallback OnClear { get; set; }
 
+    /// <summary>Set inside the filters' sheet, where the field is drawn in place (see <see cref="FilterForm"/>).</summary>
+    [CascadingParameter] private FilterForm? Form { get; set; }
+
     private MudMenu? _menu;
 
     private bool Active => !string.IsNullOrWhiteSpace(ValueText);

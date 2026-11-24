@@ -1,23 +1,31 @@
 @*
-    The act at the head of a list — New version, New release — drawn the same way on every page that lists versions or
-    work. Over the whole list it carries its name on one line. Where the list is the narrow column beside an open item,
-    the name broke over two lines and stood taller than the head, so there it is its icon alone, its name said on hover
-    and to a screen reader. The list says which, by the cascading value it puts round its head's acts.
+    A list's act — New, New version, Add member, Check now — at the end of the list's head, named by its tooltip and to a
+    screen reader. The same on a module's results card and on a detail page's tab, so an act is found in one place and
+    looks one way everywhere. Disabled, the tooltip says why instead.
+
+    An icon where the head is short of room: there the act stands beside the count of what it adds to, which says what
+    it is about, and a labelled button took the head's line on a phone. Where the head is wide it has room to spare,
+    and the act says its verb beside its icon (ListHeadButton.razor.css).
 *@
 
-@if (BesideDetails)
+@if (Permission is { Length: > 0 } permission)
 {
-    <MudTooltip Text="@Label">
-        <MudIconButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Icon="@Icon" aria-label="@Label"
-                       Disabled="@Disabled" OnClick="@OnClick" />
-    </MudTooltip>
+    <PermissionView Permission="@permission">@Button</PermissionView>
 }
 else
 {
-    <span class="list-head-button">
-        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icon"
-                   Disabled="@Disabled" OnClick="@OnClick">
-            @Label
-        </MudButton>
-    </span>
+    @Button
+}
+
+@code {
+    private RenderFragment Button => @<MudTooltip Text="@(Disabled && DisabledReason is not null ? DisabledReason : Label)">
+        <span class="list-head-button">
+            <MudButton StartIcon="@Icon" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
+                       OnClick="@OnClick" Disabled="@Disabled" aria-label="@Label"
+                       aria-haspopup="@(Expanded is null ? null : "menu")"
+                       aria-expanded="@(Expanded is { } expanded ? (expanded ? "true" : "false") : null)">
+                <span class="list-head-button-label">@Shown</span>
+            </MudButton>
+        </span>
+    </MudTooltip>;
 }

@@ -16,7 +16,11 @@
     <div class="wf-group-steps">
         <header class="wf-group-head">
             <MudText Typo="Typo.subtitle2" Class="wf-group-title">@Title</MudText>
-            <StatusChip Value="@(Execution?.Status ?? StepStatus.Pending)" Label="@(Execution is null ? "Not reached" : null)" />
+            @* Left to the step where the group is one step: the two chips said one fact twice, side by side. *@
+            @if (Group.Steps.Count > 1 || Execution is null)
+            {
+                <StatusChip Value="@(Execution?.Status ?? StepStatus.Pending)" Label="@(Execution is null ? "Not reached" : null)" />
+            }
         </header>
 
         @if (Facts is { Length: > 0 } facts)

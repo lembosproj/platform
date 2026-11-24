@@ -39,6 +39,15 @@ public interface IInstanceSpecReader
     Task<IReadOnlyList<SpecVersionReference>> ListInServiceReferencesToAsync(
         EntityRef target,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// The other direction: what the spec versions of each subject still in service read from other entries. A
+    /// dependency they read cannot be removed (see <c>CatalogDependencyGuard</c>).
+    /// </summary>
+    /// <remarks>Counts the same versions as <see cref="ListInServiceReferencesToAsync"/>.</remarks>
+    Task<IReadOnlyList<DependencyRead>> ListInServiceDependencyReadsAsync(
+        IReadOnlyCollection<EntityRef> subjects,
+        CancellationToken ct = default);
 }
 
 public interface IInstanceSpecRepository : IRepository<InstanceSpec>, IInstanceSpecReader
@@ -55,4 +64,13 @@ public sealed record SpecVersionReference(
     string Status,
     Guid SubjectId,
     string SubjectQualifiedName,
+    IReadOnlyList<string> OutputKeys);
+
+/// <summary>One spec version still in service reading outputs of a catalogue entry its subject depends on.</summary>
+/// <param name="OutputKeys">Which of the entry's outputs it reads. Distinct, in name order.</param>
+public sealed record DependencyRead(
+    EntityRef Subject,
+    EntityRef Target,
+    Guid VersionId,
+    string VersionTag,
     IReadOnlyList<string> OutputKeys);

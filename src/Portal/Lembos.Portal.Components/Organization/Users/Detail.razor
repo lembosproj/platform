@@ -34,12 +34,14 @@
         {
             <PageHeader Title="@user.Name" Description="@user.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@user.Status" Outlined="true" />
                     @if (user.AwaitsIdentitySync)
                     {
                         <NotYetInEffectChip Explanation="A role or status change has not reached sign-in yet. Until it does, this person's tokens carry their access as it was." />
                     }
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(user)" />
                 </Actions>
             </PageHeader>
@@ -55,17 +57,13 @@
                 </MudAlert>
             }
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
                             <DetailCard Title="Details" Icon="@LembosIcons.Ui.Info">
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@user.Name" />
                                     <Property Name="Email" Value="@user.Email" />
-                                    <Property Name="Status"><StatusChip Value="@user.Status" /></Property>
                                     <Property Name="Owned by"
                                               Value="@(Policy.CanManage ? "This platform" : "External directory")" />
                                     <AuditProperties CreatedAt="@user.Audit?.CreatedAt"
@@ -136,7 +134,7 @@
                         </MudItem>
 
                         <MudItem xs="12" md="6" Class="d-flex">
-                            <DetailCard Title="Roles" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
+                            <DetailCard Title="Roles" Icon="@LembosIcons.Role" IconColor="@EntityTypes.Roles.Color">
                                 <Actions>
                                     @if (Roles.Count > 0)
                                     {
@@ -161,7 +159,7 @@
                                                 {
                                                     <MudChip T="string" Size="Size.Small"
                                                              Variant="Variant.Outlined"
-                                                             Icon="@LembosIcons.Role" IconColor="Color.Secondary"
+                                                             Icon="@LembosIcons.Role" IconColor="@EntityTypes.Roles.Color"
                                                              Href="@EntityTypes.Roles.HrefFor(role.Id)">
                                                         @role.Name
                                                     </MudChip>
@@ -191,8 +189,10 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Groups", Groups.Count)" ToolTip="@Counts.Whole(Groups.Count)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
-                    <ListPanel Title="Groups" Count="@Groups.Count">
+                <MudTabPanel Text="Groups" Tag="@(Groups.Count)" ToolTip="@Counts.Whole(Groups.Count)" Icon="@LembosIcons.Group" IconColor="Color.Secondary">
+                    <ListPanel Title="Groups" Count="@Groups.Count"
+                               Search="@_groupSearch" SearchChanged="@(text => _groupSearch = Searched(text))"
+                               NothingToNarrow="@(!_membershipsBusy && _membershipsError is null && Groups.Count == 0)">
                         <ChildContent>
                             @*
                                 Read-only here, deliberately. Membership is written from the group's side —
@@ -203,12 +203,12 @@
                             *@
                             <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
                                           OnRetry="@LoadMemberships"
-                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Groups.Count == 0)"
-                                          EmptyTitle="In no groups"
+                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && ShownGroups.Count == 0)"
+                                          EmptyTitle="@(Groups.Count > 0 ? "Nothing matches" : "In no groups")"
                                           EmptyIcon="@LembosIcons.Group"
                                           EmptyDescription="They reach nothing that is owned. Add them from a group's own page.">
                                 <ChildContent>
-                                    <MudTable Items="@Groups" Hover="true" Dense="true" Elevation="0"
+                                    <MudTable Items="@ShownGroups" Hover="true" Dense="true" Elevation="0"
                                               Breakpoint="Breakpoint.Sm">
                                         <HeaderContent>
                                             <MudTh>Name</MudTh>
@@ -233,26 +233,23 @@
                     </ListPanel>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Roles", Roles.Count)" ToolTip="@Counts.Whole(Roles.Count)" Icon="@LembosIcons.Role" IconColor="Color.Secondary">
-                    <ListPanel Title="Roles" Count="@Roles.Count">
+                <MudTabPanel Text="Roles" Tag="@(Roles.Count)" ToolTip="@Counts.Whole(Roles.Count)" Icon="@LembosIcons.Role" IconColor="@EntityTypes.Roles.Color">
+                    <ListPanel Title="Roles" Count="@Roles.Count"
+                               Search="@_roleSearch" SearchChanged="@(text => _roleSearch = Searched(text))"
+                               NothingToNarrow="@(!_membershipsBusy && _membershipsError is null && Roles.Count == 0)">
                         <Actions>
-                            <PermissionView Permission="@PermissionNames.OrganizationUsersManage">
-                                <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Text"
-                                           Color="Color.Primary"
-                                           OnClick="@(() => OpenDialogByKey(AssignRoleDialog))">
-                                    Assign role
-                                </MudButton>
-                            </PermissionView>
+                            <ListHeadButton Label="Assign role" Permission="@PermissionNames.OrganizationUsersManage"
+                                            OnClick="@(() => OpenDialogByKey(AssignRoleDialog))" />
                         </Actions>
                         <ChildContent>
                             <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
                                           OnRetry="@LoadMemberships"
-                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Roles.Count == 0)"
-                                          EmptyTitle="Holds no roles"
+                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && ShownRoles.Count == 0)"
+                                          EmptyTitle="@(Roles.Count > 0 ? "Nothing matches" : "Holds no roles")"
                                           EmptyIcon="@LembosIcons.Role"
                                           EmptyDescription="They can sign in and do nothing. A role is what grants anything at all.">
                                 <ChildContent>
-                                    <MudTable Items="@Roles" Hover="true" Dense="true" Elevation="0"
+                                    <MudTable Items="@ShownRoles" Hover="true" Dense="true" Elevation="0"
                                               Breakpoint="Breakpoint.Sm">
                                         <HeaderContent>
                                             <MudTh>Name</MudTh>
@@ -283,52 +280,22 @@
                     </ListPanel>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Permissions", EffectiveCount)" ToolTip="@Counts.Whole(EffectiveCount)"
+                <MudTabPanel Text="Permissions" Tag="@(EffectiveCount)" ToolTip="@Counts.Whole(EffectiveCount)"
                              Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
-                    <ListPanel Title="Effective permissions" Count="@EffectiveCount" Padded="true">
-                        <ChildContent>
-                            <RequestState Busy="@_membershipsBusy" Error="@_membershipsError"
-                                          OnRetry="@LoadMemberships"
-                                          IsEmpty="@(!_membershipsBusy && _membershipsError is null && Permissions.Count == 0)"
-                                          EmptyTitle="Grants nothing"
-                                          EmptyIcon="@LembosIcons.Permission"
-                                          EmptyDescription="No active role grants them anything. Assigning a role is what changes this.">
-                                <ChildContent>
-                                    @*
-                                        The union across their active roles, as the server computed it —
-                                        archived roles excluded and duplicates collapsed. Shown apart from
-                                        the roles because "what can this person actually do" is the question
-                                        an administrator arrives with, and answering it by asking them to add
-                                        up three role pages is not answering it.
-                                    *@
-                                    @foreach (var scope in Permissions)
-                                    {
-                                        <div class="mb-4">
-                                            <MudText Typo="Typo.overline" Class="mud-text-secondary">
-                                                @scope.Key
-                                            </MudText>
-                                            <div class="d-flex flex-wrap mt-1" style="gap:.375rem">
-                                                @foreach (var permission in scope)
-                                                {
-                                                    <MudChip T="string" Size="Size.Small"
-                                                             Variant="Variant.Outlined"
-                                                             Icon="@LembosIcons.Permission" IconColor="Color.Secondary">
-                                                        @permission
-                                                    </MudChip>
-                                                }
-                                            </div>
-                                        </div>
-                                    }
-                                </ChildContent>
-                            </RequestState>
-                        </ChildContent>
-                    </ListPanel>
+                    @*
+                        The union across their active roles, as the server computed it: archived roles left out and duplicates
+                        collapsed. Apart from the roles, because "what can this person do" is the question an administrator arrives
+                        with, and adding up three role pages is not an answer to it.
+                    *@
+                    <PermissionsTable Title="Effective permissions" Permissions="@Permissions"
+                                      Busy="@_membershipsBusy" Error="@_membershipsError" OnRetry="@LoadMemberships"
+                                      EmptyDescription="No active role grants them anything. Assigning a role is what changes this." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, user.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@user.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
@@ -376,15 +343,26 @@
 
     private IReadOnlyList<IGetUserMemberships_User_Roles> Roles => _memberships?.Roles ?? [];
 
-    /// <summary>The effective set, grouped by scope — the same shape the role page uses.</summary>
-    private IReadOnlyList<IGrouping<string, string>> Permissions =>
-    [
-        .. (_memberships?.EffectivePermissions ?? [])
-        .GroupBy(
-            permission => permission.Split(':') is [{ Length: > 0 } scope, ..] ? scope : "other",
-            StringComparer.OrdinalIgnoreCase)
-        .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
-    ];
+    private IReadOnlyList<string> Permissions => _memberships?.EffectivePermissions ?? [];
+
+    // ── Searching the lists ── read whole, so searched here, by name and description.
+
+    private string? _groupSearch;
+
+    private string? _roleSearch;
+
+    private static string? Searched(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static bool Matches(string? text, string name, string? description) =>
+        text is null
+        || name.Contains(text, StringComparison.OrdinalIgnoreCase)
+        || description?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
+
+    private IReadOnlyList<IGetUserMemberships_User_Groups> ShownGroups =>
+        [.. Groups.Where(group => Matches(_groupSearch, group.Name, group.Description))];
+
+    private IReadOnlyList<IGetUserMemberships_User_Roles> ShownRoles =>
+        [.. Roles.Where(role => Matches(_roleSearch, role.Name, role.Description))];
 
     /// <summary>How many permissions they hold in total, across every active role.</summary>
     private int EffectiveCount => _memberships?.EffectivePermissions?.Count ?? 0;

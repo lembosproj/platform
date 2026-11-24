@@ -33,26 +33,22 @@
            rest. The URL keeps the dates themselves, so a link pasted next week still names the same window. *@
         <FilterMenu Label="When" Value="@WhenValue" ValueChanged="@OnWhenChanged" Options="@WhenOptions"
                     AnyText="Any time" />
+
+        @* The events the log holds under the other filters, each with its count: picked, never typed, since the
+           server matches a name exactly. *@
+        <FilterMultiMenu Label="Event" Values="@EventNames" ValuesChanged="@(names => SetFacet(EventFacet, AuditEventNames.Format(names)))"
+                         Options="@AuditEventNames.Options(_eventCounts)" />
     </Filters>
 
-    @* The event filter has no control of its own, so it is shown where it can be undone — above the
-       entries it narrows, in the reader's words rather than the kebab-case the server matches on. In
-       the filter panel it was a raw event name wider than the panel it sat in. *@
     <Count>
         <div class="d-flex align-center flex-wrap" style="gap:.5rem 1rem">
             <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="entry" PluralOverride="entries" />
-            @if (Facet(EventFacet) is { } eventName)
-            {
-                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small"
-                         OnClose="@(() => SetFacet(EventFacet, null))">
-                    Only:&nbsp;<AuditEventName Value="@eventName" />
-                </MudChip>
-            }
+            <AuditNotes Retention="@_retention?.Notice" Undescribed="@Page.Items.Any(entry => entry.Description is null)" />
         </div>
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.AuditLog">
             <EmptyActions>
@@ -64,8 +60,6 @@
                 }
             </EmptyActions>
             <ChildContent>
-                <AuditNotes Retention="@_retention?.Notice" Undescribed="@Page.Items.Any(entry => entry.Description is null)" />
-
                 <MudTable Items="@Page.Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
                     <HeaderContent>
                         <MudTh Style="white-space:nowrap">When</MudTh>
@@ -77,8 +71,7 @@
                     <RowTemplate Context="entry">
                         <MudTd DataLabel="When" Style="white-space:nowrap"><Timestamp Value="@entry.Timestamp" /></MudTd>
                         <MudTd DataLabel="What happened">
-                            <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description"
-                                            OnEventClick="@(() => SetFacet(EventFacet, entry.EventName))" />
+                            <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description" />
                         </MudTd>
                         <MudTd DataLabel="About">
                             @if (WorkflowHref(entry) is { } workflowHref)
@@ -159,6 +152,11 @@
     ];
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    private IReadOnlyList<string> EventNames => AuditEventNames.Parse(Facet(EventFacet));
+
+    /// <summary>The events the log holds under the other filters, for the Event field. Empty until read.</summary>
+    private IReadOnlyList<IListAuditEventCounts_AuditEventCounts> _eventCounts = [];
 
     /// <summary>The entries whose payload is open. Several at once, so two can be compared.</summary>
     private readonly HashSet<Guid> _expanded = [];
@@ -307,8 +305,15 @@
             _retention = kept.Data?.AuditRetention;
         }
 
+        var events = EventNames;
         var result = await Orchestrator.ListAuditEntries.ExecuteAsync(
-            null, Facet(EntityTypeFacet), Facet(EventFacet), null, actorType, from, to, Skip, PageSize, cancellation);
+            null, Facet(EntityTypeFacet), events.Count == 0 ? null : [.. events], null, actorType, from, to, Skip, PageSize,
+            cancellation);
+
+        // A failed read leaves the Event field with what is already chosen; the log still reads.
+        var counts = await Orchestrator.ListAuditEventCounts.ExecuteAsync(
+            null, Facet(EntityTypeFacet), actorType, from, to, null, null, cancellation);
+        _eventCounts = counts.IsErrorResult() ? [] : counts.Data?.AuditEventCounts ?? [];
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

@@ -28,15 +28,6 @@
     overflow-y: auto;
 }
 
-.versions-head {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    min-height: 3rem;
-    padding: .5rem .75rem .5rem 1rem;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
 .versions-columns,
 .versions-row-main {
     display: grid;
@@ -165,8 +156,9 @@
 
 /* A wide and tall screen: the version beside the list, which narrows to the tag and what it is, the status under it. */
 @media (min-width: 100rem) and (min-height: 56.25rem) {
+    /* Wider with the window, as Activity's list is beside a workflow. */
     .versions-split {
-        grid-template-columns: 18rem minmax(0, 1fr);
+        grid-template-columns: clamp(18rem, 20vw, 30rem) minmax(0, 1fr);
     }
 
     .versions-split .versions-columns {

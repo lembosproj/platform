@@ -13,10 +13,7 @@
                ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
     <Actions>
         <PermissionView Permission="@PermissionNames.CatalogResourcesWrite">
-            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
-                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
-                New resource
-            </MudButton>
+            <ListHeadButton Label="New resource" OnClick="@(() => OpenDialogByKey(CreateDialog))" />
         </PermissionView>
     </Actions>
 
@@ -47,7 +44,7 @@
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.Resource">
             <EmptyActions>

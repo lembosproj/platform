@@ -35,7 +35,36 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = context.AuditLog.AsNoTracking().Include(entry => entry.Actor).AsQueryable();
+        var source = Filtered(query).Include(entry => entry.Actor);
+
+        var total = await source.CountAsync(ct);
+        var items = await source
+            .OrderByDescending(entry => entry.Timestamp)
+            .ThenByDescending(entry => entry.Id)
+            .Skip(skip).Take(pageSize)
+            .Select(entry => Project(entry))
+            .ToListAsync(ct);
+
+        return new PagedResult<AuditLogEntryModel>(items, page, pageSize, total);
+    }
+
+    public async Task<IReadOnlyList<AuditEventCountDto>> CountByEventAsync(
+        ListAuditLogQuery query,
+        CancellationToken ct = default)
+    {
+        var counts = await Filtered(query with { EventNames = null })
+            .GroupBy(entry => entry.EventName)
+            .Select(group => new { EventName = group.Key, Count = group.Count() })
+            .ToListAsync(ct);
+
+        return [.. counts.OrderBy(count => count.EventName, StringComparer.Ordinal)
+            .Select(count => new AuditEventCountDto(count.EventName, count.Count))];
+    }
+
+    /// <summary>The entries a query's filters leave, unordered and unpaged: what the list pages and the counts group.</summary>
+    private IQueryable<AuditLog> Filtered(ListAuditLogQuery query)
+    {
+        var source = context.AuditLog.AsNoTracking();
 
         if (query.EntityId is { } entityId)
             source = source.Where(entry => entry.EntityId == entityId);
@@ -62,8 +91,15 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
         }
         if (!string.IsNullOrWhiteSpace(query.EntityType))
             source = source.Where(entry => entry.EntityType == query.EntityType);
-        if (!string.IsNullOrWhiteSpace(query.EventName))
-            source = source.Where(entry => entry.EventName == query.EventName);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            source = source.Where(entry =>
+                (entry.Description != null && entry.Description.Contains(term))
+                || (entry.EntityName != null && entry.EntityName.Contains(term)));
+        }
+        if (query.EventNames is { Count: > 0 } eventNames)
+            source = source.Where(entry => eventNames.Contains(entry.EventName));
         if (query.ActorId is { } actorId)
             source = source.Where(entry => entry.ActorId == actorId);
 
@@ -88,15 +124,7 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
             source = source.Where(entry => entry.Timestamp <= toUtc);
         }
 
-        var total = await source.CountAsync(ct);
-        var items = await source
-            .OrderByDescending(entry => entry.Timestamp)
-            .ThenByDescending(entry => entry.Id)
-            .Skip(skip).Take(pageSize)
-            .Select(entry => Project(entry))
-            .ToListAsync(ct);
-
-        return new PagedResult<AuditLogEntryModel>(items, page, pageSize, total);
+        return source;
     }
 
     public async Task<IReadOnlyList<Guid>> ListRecordedBeforeAsync(

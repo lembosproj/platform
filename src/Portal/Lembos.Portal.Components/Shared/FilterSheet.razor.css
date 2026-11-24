@@ -1,0 +1,49 @@
+/* The funnel: square and tinted where the head is short of room, the same height as the act beside it. */
+.filter-sheet-toggle {
+    display: inline-flex;
+}
+
+.filter-sheet-toggle ::deep .mud-button-root {
+    min-width: 0;
+    padding: 5px;
+    white-space: nowrap;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 8%, transparent);
+}
+
+.filter-sheet-toggle ::deep .mud-button-root:hover {
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent);
+}
+
+.filter-sheet-toggle-on ::deep .mud-button-root {
+    background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
+}
+
+.filter-sheet-toggle ::deep .mud-button-icon-start {
+    margin: 0;
+}
+
+.filter-sheet-toggle-label {
+    display: none;
+}
+
+/* With room in its head, the word beside the funnel, as the act beside it has its verb (ListHeadButton.razor.css). */
+@container list-head (min-width: 64rem) {
+    .filter-sheet-toggle ::deep .mud-button-root {
+        padding: 4px 10px;
+    }
+
+    .filter-sheet-toggle ::deep .mud-button-icon-start {
+        margin-inline: -2px 6px;
+    }
+
+    .filter-sheet-toggle-label {
+        display: inline;
+    }
+}
+
+/* A form: one field to a line, each as wide as the sheet. */
+.filter-sheet-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}

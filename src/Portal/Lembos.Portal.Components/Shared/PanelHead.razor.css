@@ -1,0 +1,59 @@
+/* The one head every list shares, to the pixel, so moving between tabs does not move the title or the acts. */
+.panel-head {
+    container: list-head / inline-size;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .5rem .75rem .5rem 1rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+/* A title its tab already says, for a screen reader only. */
+.panel-head-unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Pushes the count and the tools to the end of the line, whatever is or is not before them. */
+.panel-head-gap {
+    flex: 1 1 auto;
+}
+
+/* The head's own field, with no box of its own, as on a module's card: the card is the box. It takes the room the gap
+   would, so the gap gives way to it. */
+.panel-head-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.panel-head-search ::deep .mud-input-control {
+    margin: 0;
+}
+
+.panel-head:has(> .panel-head-search) > .panel-head-gap {
+    display: none;
+}
+
+/*
+    A head whose only children are its unseen title and the gap: no count, no note, no filters, and no act the reader
+    may take. A bar with nothing in it read as a part of the page that had failed to load. The title stays for a screen
+    reader.
+*/
+.panel-head:not(:has(> :not(.panel-head-unseen, .panel-head-gap))) {
+    min-height: 0;
+    padding: 0;
+    border-bottom: 0;
+}
+
+/* On a phone the head wraps rather than squeezing its title against its acts. */
+@media (max-width: 599.98px) {
+    .panel-head {
+        flex-wrap: wrap;
+    }
+}

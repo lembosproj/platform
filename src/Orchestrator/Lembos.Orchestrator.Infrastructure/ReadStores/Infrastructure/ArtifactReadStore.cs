@@ -39,6 +39,14 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
             source = source.Where(artifact => artifact.Status == status);
         if (!string.IsNullOrWhiteSpace(query.Repository))
             source = source.Where(artifact => artifact.Repository == query.Repository);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim();
+            source = source.Where(artifact =>
+                (artifact.Tag != null && artifact.Tag.Contains(term))
+                || artifact.Digest.Contains(term)
+                || artifact.Repository.Contains(term));
+        }
 
         // Owned by any of these groups. An empty list matches nothing rather than everything: "mine" for
         // somebody in no group is nothing, and reading it as no filter would hand them the whole platform.

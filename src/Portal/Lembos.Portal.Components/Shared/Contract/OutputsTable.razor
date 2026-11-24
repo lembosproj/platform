@@ -11,7 +11,8 @@
 else
 {
     @* Compact, it keeps to its card with the inputs table's columns, so the two read as one table cut in two. *@
-    <div class="@(Compact ? "contract-fit" : null)">
+    <div class="@(Compact ? "contract-fit" : null) contract-stack @(RowActions is null ? null : "contract-acts")"
+         style="@ContractColumns.Labels(Headings)">
     <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="contract-tree">
         @if (Compact)
         {
@@ -30,16 +31,9 @@ else
         }
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Type</th>
-                @if (!Compact)
+                @foreach (var heading in Headings)
                 {
-                    <th>Publisher</th>
-                    <th>Read from</th>
-                }
-                @if (Values is not null)
-                {
-                    <th>@ValuesLabel</th>
+                    <th>@heading</th>
                 }
                 @if (RowActions is not null)
                 {

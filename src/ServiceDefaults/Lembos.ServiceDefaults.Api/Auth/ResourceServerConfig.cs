@@ -31,6 +31,19 @@ public sealed class ResourceServerConfig : IValidatableConfig
     public string Url { get; set; } = string.Empty;
 
     /// <summary>
+    /// Where this API reaches Identity from inside the deployment, such as its Kubernetes Service. Empty reaches it
+    /// at <see cref="Url"/>.
+    /// </summary>
+    /// <remarks>
+    /// Discovery and introspection go here, and <see cref="Url"/> stays the issuer every token is checked against.
+    /// Identity pins its issuer and builds the discovery document's endpoints from the address it was asked at, so
+    /// the document fetched here names the public issuer and an introspection endpoint at this address. Without
+    /// it, every request this API authenticates depends on the public route to Identity: the load balancer and the
+    /// ingress controller. When that route breaks, no request is served at all.
+    /// </remarks>
+    public string InternalUrl { get; set; } = string.Empty;
+
+    /// <summary>
     /// The audience this API accepts. A token minted for another one is rejected rather than merely
     /// unauthorized, which is the difference between "not for you" and "not allowed".
     /// </summary>
@@ -80,6 +93,10 @@ public sealed class ResourceServerConfig : IValidatableConfig
     public ResourceServerConfig Resolved(Func<string?, string?> resolve)
     {
         Url = resolve(Url) ?? Url;
+
+        if (!string.IsNullOrWhiteSpace(InternalUrl))
+            InternalUrl = resolve(InternalUrl) ?? InternalUrl;
+
         return this;
     }
 
@@ -89,6 +106,14 @@ public sealed class ResourceServerConfig : IValidatableConfig
         // supported "no Identity deployed yet" case, and is handled before this runs.
         if (string.IsNullOrWhiteSpace(Url))
             yield return $"{SectionName}:Url is empty. There is no issuer to validate tokens against.";
+
+        if (!string.IsNullOrWhiteSpace(InternalUrl)
+            && (!Uri.TryCreate(InternalUrl, UriKind.Absolute, out var internalUrl)
+                || internalUrl.Scheme is not ("https" or "http")))
+        {
+            yield return $"{SectionName}:InternalUrl is '{InternalUrl}', which is not an absolute http or https URL. "
+                         + "Remove it to reach Identity at the issuer's address.";
+        }
 
         if (IntrospectionCacheLifetime < TimeSpan.Zero)
         {

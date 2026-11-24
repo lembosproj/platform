@@ -22,7 +22,8 @@ different places without the catalog having to describe every case.
 - **Typed by contract, not by label**: a component or resource declares the Blueprint that defines it,
   so "what is this thing" resolves to a shape the platform can act on rather than a string.
 - **Dependency graph**: what each entity provides, consumes, and depends on, held as references so the
-  graph can be traversed without loading the whole catalog. Each entity's page draws it as a map.
+  graph can be traversed without loading the whole catalog. Each entity's page draws it as a map. A dependency
+  that a spec version in service reads cannot be removed, so a published version never loses what it reads.
 - **Contracts with history**: an API's specification is versioned, because a consumer integrated
   against version 1 needs to see what it agreed to after version 2 lands.
 
@@ -352,7 +353,8 @@ past rather than only about the present.
   workflow records itself, so a trail reads as what was asked, decided and how it ended.
 - **Entries that say what happened**: each entry reads as its event's own sentence — "Renamed from payments to
   payments-gateway" — written when the entry is, and names the entity as it was called then.
-  The raw facts are one click behind it.
+  The raw facts are one click behind it. A trail is searched by its sentences and narrowed to any of the events it
+  holds, each offered with how many entries it has.
 - **A bounded trail**: entries older than a retention age are removed, but each entity keeps its newest entries
   ([Audit retention](./platform-configuration.md#audit-retention)).
 - **Told what waits on you**: a plan or a release waiting for your approval, and work, a release or a check failing

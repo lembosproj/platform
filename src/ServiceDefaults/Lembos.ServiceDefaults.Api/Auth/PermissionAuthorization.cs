@@ -118,6 +118,9 @@ public static class ClaimsPrincipalExtensions
 
 public static class AuthenticationExtensions
 {
+    /// <summary>How long a discovery or introspection call to Identity may take before it fails.</summary>
+    public static readonly TimeSpan IdentityCallTimeout = TimeSpan.FromSeconds(10);
+
     extension(IServiceCollection services)
     {
         /// <summary>
@@ -171,12 +174,25 @@ public static class AuthenticationExtensions
                         .SetClientId(config.ClientId)
                         .SetClientSecret(config.ClientSecret);
 
+                    // Discovery from inside the deployment where there is an address for it, which also moves
+                    // introspection there: the document names its endpoints at the address it was fetched from.
+                    if (!string.IsNullOrWhiteSpace(config.InternalUrl))
+                    {
+                        var discovery = new Uri(
+                            new Uri(config.InternalUrl.TrimEnd('/') + "/"),
+                            ".well-known/openid-configuration");
+
+                        options.Configure(validation => validation.ConfigurationEndpoint = discovery);
+                    }
+
                     // Reused for a short while rather than asked for on every request, which bounds what each
                     // API call costs Identity without giving up revocation — see IntrospectionCache.
                     options.AddEventHandler(IntrospectionCache.ReuseIntrospectedPrincipal.Descriptor);
                     options.AddEventHandler(IntrospectionCache.RememberIntrospectedPrincipal.Descriptor);
 
-                    options.UseSystemNetHttp();
+                    // Every authenticated request waits on these calls, so they fail within seconds (see ADR009).
+                    options.UseSystemNetHttp()
+                        .ConfigureHttpClient(client => client.Timeout = IdentityCallTimeout);
                     options.UseAspNetCore();
                 });
 

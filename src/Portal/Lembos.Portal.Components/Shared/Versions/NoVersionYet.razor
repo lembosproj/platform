@@ -6,7 +6,11 @@
 
 <EmptyState Icon="@LembosIcons.Ui.Description" Title="No versions yet" Description="@Message">
     <Actions>
-        <NewVersionButton Permission="@Permission" Disabled="@Disabled" OnClick="@OnNewVersion" />
+        @* Named in words here: an empty state has no count beside it to say what a bare plus would add. *@
+        <PermissionView Permission="@Permission">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@LembosIcons.Ui.Add"
+                       Disabled="@Disabled" OnClick="@OnNewVersion">New version</MudButton>
+        </PermissionView>
     </Actions>
 </EmptyState>
 

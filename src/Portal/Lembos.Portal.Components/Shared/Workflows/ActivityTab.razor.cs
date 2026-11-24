@@ -19,6 +19,7 @@ public partial class ActivityTab : LembosComponentBase
 
     [Parameter] public string Title { get; set; } = "Activity";
 
+
     /// <summary>The kinds the rows can be narrowed to, besides the default.</summary>
     [Parameter] public IReadOnlyList<ActivityKind> Kinds { get; set; } = [];
 
@@ -42,8 +43,7 @@ public partial class ActivityTab : LembosComponentBase
 
     /// <summary>
     /// What the subject's page starts from its Activity tab, at the end of the head. For example, a component's New
-    /// release. A <see cref="ListHeadButton"/> there is drawn as its icon alone while the list is the column beside a
-    /// workflow.
+    /// release.
     /// </summary>
     [Parameter] public RenderFragment? HeadActions { get; set; }
 
@@ -75,13 +75,30 @@ public partial class ActivityTab : LembosComponentBase
     private int _page = 1;
 
     /// <summary>What the rows were last read for, so a read is not repeated for nothing.</summary>
-    private (Guid Subject, string? Type, string? Status, int Page, int Revision)? _readFor;
+    private (Guid Subject, string? Type, string? Status, int Page, int Revision, string? Search)? _readFor;
 
     private Guid? OpenWorkflow => _workflow;
 
     private readonly SheetSlideIn _slideIn = new();
 
-    private bool Narrows => _type is not null || _status is not null;
+    private bool Narrows => _type is not null || _status is not null || _search is not null;
+
+    /// <summary>Words in a row's title. The server reads the newest work for it (<c>ListActivityQuery.Search</c>).</summary>
+    private string? _search;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_page > 1)
+        {
+            ToPage(1);
+            return;
+        }
+
+        await ReadIfAskedAsync();
+    }
 
     private int Pages => _total is { } total ? (int)Math.Ceiling(total / (double)PageSize) : 0;
 
@@ -154,7 +171,7 @@ public partial class ActivityTab : LembosComponentBase
 
     private async Task ReadIfAskedAsync()
     {
-        var asked = (SubjectId, _type, _status, _page, Revision);
+        var asked = (SubjectId, _type, _status, _page, Revision, _search);
 
         if (_readFor == asked)
             return;
@@ -173,6 +190,7 @@ public partial class ActivityTab : LembosComponentBase
             SubjectId,
             types.Count == 0 ? null : types,
             _status is { } status ? [status] : null,
+            _search,
             (_page - 1) * PageSize,
             PageSize,
             ComponentCancellationToken);
@@ -190,6 +208,7 @@ public partial class ActivityTab : LembosComponentBase
         (_rows, _compared) = (rows, compared);
         _total = result.Data?.Activity?.TotalCount ?? 0;
         _counts = result.Data?.ActivityCounts;
+
     }
 
     /// <summary>Each apply on the page beside the preview of its version, and each preview beside its apply.</summary>
@@ -254,19 +273,36 @@ public partial class ActivityTab : LembosComponentBase
             [WorkflowLinks.StepParam] = null
         });
 
-    /// <summary>A kind's chip, as a link. Picking a new kind starts again at the first page.</summary>
-    private string KindHref(string? kind) =>
-        Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    /// <summary>The tab's chip before the tab is opened: all of the subject's work, as the tab counts it.</summary>
+    public static TabCounter Counter(IOrchestratorClient orchestrator, Guid subjectId) =>
+        new(async cancellationToken =>
         {
-            [WorkflowLinks.TypeParam] = kind,
-            [WorkflowLinks.PageParam] = null
+            var result = await orchestrator.CountActivity.ExecuteAsync(subjectId, cancellationToken);
+            return result.IsErrorResult() ? null : result.Data?.ActivityCounts?.Total;
         });
 
-    private string KindClass(string? kind) => _type == kind ? "activity-kind activity-kind-on" : "activity-kind";
+    /// <summary>Each kind with how many workflows it holds, once the server has counted them.</summary>
+    internal IReadOnlyList<(string Value, string Text)> KindOptions =>
+        [.. Kinds.Select(kind => (kind.Key, _counts is { } counts ? $"{kind.Label} ({CountOf(counts, kind)})" : kind.Label))];
 
     /// <summary>How many workflows a kind holds, as the server counted them.</summary>
     private static int CountOf(IActivityCountsFields counts, ActivityKind kind) =>
         counts.ByType.Cast<IActivityCountFields>().Where(count => kind.Types.Contains(count.Type)).Sum(count => count.Count);
+
+    /// <summary>Picking a new kind starts again at the first page.</summary>
+    private void NarrowToKind(string? kind) =>
+        SetQueryParams(new Dictionary<string, string?> { [WorkflowLinks.TypeParam] = kind, [WorkflowLinks.PageParam] = null });
+
+    private void ClearFilters()
+    {
+        _search = null;
+        SetQueryParams(new Dictionary<string, string?>
+        {
+            [WorkflowLinks.TypeParam] = null,
+            [WorkflowLinks.StatusParam] = null,
+            [WorkflowLinks.PageParam] = null
+        });
+    }
 
     private void NarrowToStatus(string? status) =>
         SetQueryParams(new Dictionary<string, string?> { [WorkflowLinks.StatusParam] = status, [WorkflowLinks.PageParam] = null });

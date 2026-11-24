@@ -582,6 +582,29 @@ public class ProvisionApplyTests
         var apply = await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply);
         Assert.AreEqual(StepStatus.Failed, apply.Status);
         Assert.Contains("changed since it was approved", apply.Error!);
+        Assert.Contains("outside Lembos", apply.Error!);
+    }
+
+    // Why: the try before was this step's own, interrupted after part of the approved changes. Blaming something
+    // outside Lembos sent a person to look for a change nobody made.
+    [TestMethod]
+    public async Task AnApplyInterruptedPartway_SaysSo_WhenItsPlanNoLongerMatches()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+
+        // When
+        var changed = await StartApplyAsync(applied, "sha256:smaller");
+
+        // Then
+        Assert.IsFalse(changed);
+        var apply = await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply);
+        Assert.AreEqual(StepStatus.Failed, apply.Status);
+        Assert.Contains("interrupted when its worker went away", apply.Error!);
+        Assert.DoesNotContain("outside Lembos", apply.Error!);
     }
 
     [TestMethod]
@@ -1107,6 +1130,12 @@ public class ProvisionApplyTests
                     new GroupExecutionRepository(context), new WorkflowRepository(context), new StepTranscriptRecorder(store),
                     new TestPrincipal(null))
                 .Handle(new CompleteWorkflowStepCommand(groupExecutionId, stepKey), CancellationToken.None).AsTask();
+
+        public Task InterruptAsync(Guid groupExecutionId, string stepKey) =>
+            new InterruptWorkflowStepCommandHandler(
+                    new WorkflowStepMoves(
+                        new GroupExecutionRepository(context), new WorkflowRepository(context), new TestPrincipal(null)))
+                .Handle(new InterruptWorkflowStepCommand(groupExecutionId, stepKey), CancellationToken.None).AsTask();
     }
 
     /// <summary>What a person does to a group, sent through its handler as <paramref name="actorId"/>.</summary>

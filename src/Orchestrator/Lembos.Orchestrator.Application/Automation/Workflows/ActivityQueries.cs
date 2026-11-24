@@ -145,13 +145,18 @@ internal sealed class GetWorkflowQueryHandler(
 /// </param>
 /// <param name="Types">Only these <c>WorkflowType</c>s; none for all.</param>
 /// <param name="Statuses">Only work whose latest attempt has one of these <c>AttemptStatus</c>es; none for any.</param>
+/// <param name="Search">
+/// Words in a row's title. A title is worked out as the row is read (<see cref="WorkflowDetailReader"/>), not stored, so
+/// a search reads the newest <see cref="ListActivityQueryHandler.Searched"/> workflows and matches their titles.
+/// </param>
 [RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
 public sealed record ListActivityQuery(
     Guid SubjectId,
     IReadOnlyList<string>? Types = null,
     IReadOnlyList<string>? Statuses = null,
     int Page = 1,
-    int PageSize = Paging.DefaultPageSize) : IQuery<ListActivityQuery, PagedResult<WorkflowSummaryDto>>;
+    int PageSize = Paging.DefaultPageSize,
+    string? Search = null) : IQuery<ListActivityQuery, PagedResult<WorkflowSummaryDto>>;
 
 internal sealed class ListActivityQueryHandler(
     IWorkflowReader workflows,
@@ -173,6 +178,9 @@ internal sealed class ListActivityQueryHandler(
 
         var filter = await subjects.FilterOfAsync(request.SubjectId, types, statuses, cancellationToken);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+            return await SearchAsync(filter, request.Search.Trim(), page, pageSize, cancellationToken);
+
         var (found, total) = await workflows.PageAsync(filter, (page - 1) * pageSize, pageSize, cancellationToken);
         List<WorkflowSummaryDto> rows = [];
 
@@ -183,6 +191,29 @@ internal sealed class ListActivityQueryHandler(
         }
 
         return new PagedResult<WorkflowSummaryDto>(rows, page, pageSize, total);
+    }
+
+    /// <summary>How many of the newest workflows a search reads. A subject's work past these is older than a reader
+    /// searches for, and reading every title of a long history would make each keystroke a long wait.</summary>
+    internal const int Searched = 500;
+
+    private async Task<PagedResult<WorkflowSummaryDto>> SearchAsync(
+        WorkflowFilter filter, string term, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var (found, _) = await workflows.PageAsync(filter, 0, Searched, cancellationToken);
+        List<WorkflowSummaryDto> matches = [];
+
+        foreach (var workflow in found)
+        {
+            if (await details.SummarizeAsync(workflow, cancellationToken) is { } row
+                && row.Title.Contains(term, StringComparison.OrdinalIgnoreCase))
+            {
+                matches.Add(row);
+            }
+        }
+
+        return new PagedResult<WorkflowSummaryDto>(
+            [.. matches.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, matches.Count);
     }
 }
 

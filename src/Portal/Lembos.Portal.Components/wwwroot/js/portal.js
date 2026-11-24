@@ -838,3 +838,25 @@ export function unwatchClip(text) {
 export function bringIntoView(selector) {
     document.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
+
+// Moves focus to the page's title once a detail page has drawn it, so a screen reader announces the page that opened.
+// The router's own focus (FocusOnNavigate) runs before the entity has loaded, when there is no title yet. Only when
+// nothing else holds focus: a reader already typing in a field, or a dialog opened from the address, keeps it.
+export function focusTitle() {
+    const active = document.activeElement;
+    if (active && active !== document.body) {
+        return;
+    }
+
+    const title = document.querySelector('.page-header-title h1');
+    if (!title) {
+        return;
+    }
+
+    // A heading takes focus only with a tabindex; -1 keeps it out of the Tab order.
+    if (!title.hasAttribute('tabindex')) {
+        title.setAttribute('tabindex', '-1');
+    }
+
+    title.focus({ preventScroll: true });
+}

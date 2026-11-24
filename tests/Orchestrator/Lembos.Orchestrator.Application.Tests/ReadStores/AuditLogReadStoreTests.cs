@@ -103,4 +103,36 @@ public class AuditLogReadStoreTests
         Assert.IsGreaterThan(0, trail.TotalCount);
         Assert.IsTrue(trail.Items.All(entry => entry.EntityId == component.Id), "The spec's entries came back for the entity alone.");
     }
+
+    // Why: the Event filter offers each event the trail holds and narrows to any it sets. The counts set its own
+    // events aside, or picking one event would leave it the only choice and the reader could not add a second.
+    [TestMethod]
+    public async Task EventNames_NarrowToAnyOfThem_AndTheCountsStillOfferEveryEvent()
+    {
+        var (actor, owner) = TestData.SeedPrincipals(_database.Context);
+        var system = TestData.SoftwareSystem(owner.Id, actor.Id);
+        var component = TestData.Component(owner.Id, actor.Id, system.Id);
+        _database.Context.SoftwareSystems.Add(system);
+        _database.Context.Components.Add(component);
+        var spec = new InstanceSpec(
+            InstanceSpecType.Component, EntityRef.To(CatalogEntityTypes.Component, component.Id), owner.Id, actor.Id);
+        _database.Context.InstanceSpecs.Add(spec);
+        await _database.Context.SaveChangesAsync();
+
+        await using var reading = _database.NewContext();
+        var store = new AuditLogReadStore(reading);
+        var whole = new ListAuditLogQuery(SubjectType: "component", SubjectId: component.Id);
+
+        var counts = await store.CountByEventAsync(whole);
+        Assert.IsGreaterThan(1, counts.Count, "The trail should hold more than one event for this test to mean anything.");
+        Assert.AreEqual((await store.ListAsync(whole)).TotalCount, counts.Sum(count => count.Count));
+
+        var picked = counts[0].EventName;
+        var narrowed = await store.ListAsync(whole with { EventNames = [picked] });
+        Assert.AreEqual(counts[0].Count, narrowed.TotalCount);
+        Assert.IsTrue(narrowed.Items.All(entry => entry.EventName == picked));
+
+        var countsWhilePicked = await store.CountByEventAsync(whole with { EventNames = [picked] });
+        Assert.HasCount(counts.Count, countsWhilePicked);
+    }
 }

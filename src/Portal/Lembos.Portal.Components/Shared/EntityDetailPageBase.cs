@@ -328,20 +328,45 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
             ? new EntityAction("Restore", LembosIcons.Ui.Restore, permission, Opens(restoreKey), Destructive: true)
             : new EntityAction("Archive", LembosIcons.Ui.Archive, permission, Opens(archiveKey), Destructive: true);
 
+    /// <summary>The id the page last loaded. Null until the first load.</summary>
+    private Guid? _loadedId;
+
+    [Inject] private PortalInterop Interop { get; set; } = null!;
+
     /// <summary>
-    /// Re-fetches whenever the route parameter changes.
+    /// Set when the page arrives at an entity, so the load that follows moves focus to its title. A retry or a quiet
+    /// refresh of the same entity leaves focus where the reader put it.
+    /// </summary>
+    private bool _focusTitle;
+
+    /// <summary>
+    /// Re-fetches whenever the route parameter changes, and only then.
     /// </summary>
     /// <remarks>
     /// Not <c>OnInitializedAsync</c>. Navigating from one entity of this type to another reuses the component, so a
     /// fetch made only on initialise leaves the first entity on screen under the second one's URL. That is a screen
     /// that names one thing and describes another.
+    /// <para>
+    /// Not on every call either. The router sets the route parameters again on every navigation, and a tab, a sheet
+    /// or a filter is a navigation that changes only the query string. Loading again on each one put the whole page
+    /// back in its loading state, so a click on a tab looked like a full page load. The query string has its own hooks.
+    /// </para>
     /// </remarks>
-    protected override async Task OnParametersSetAsync() => await Load();
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+            return;
+
+        _loadedId = Id;
+        _focusTitle = RendererInfo.IsInteractive;
+        await Load();
+    }
 
     protected async Task Load()
     {
         Busy = true;
         Error = null;
+        ReadingStarted();
         StateHasChanged();
 
         // Followed from the route, before the first read, so nothing committed during it is missed.
@@ -360,6 +385,7 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
         }
 
         Busy = false;
+        ReadingEnded();
 
         if (Entity is { } shown)
             FollowShown(shown);
@@ -373,6 +399,14 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
         // then corrected — rather than left blank until the fetch lands, which reads as a page with no title.
         RefreshBreadcrumbs();
         StateHasChanged();
+
+        // The title exists only now, after the read; the router's focus ran before it (see focusTitle in portal.js).
+        // Before a dialog the address names, which takes focus for itself.
+        if (_focusTitle && Entity is not null)
+        {
+            _focusTitle = false;
+            await Interop.FocusTitleAsync();
+        }
 
         // A dialog named in the URL of the first request opens now, once its values exist to seed it. Load
         // runs again after every successful save, with the key still in the URL; the base knows that dialog

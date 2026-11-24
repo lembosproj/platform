@@ -1,6 +1,7 @@
 using Bunit;
 using Lembos.Core.Authorization;
 using Lembos.Portal.Components.Shared;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Lembos.Portal.Components.Tests.Rendering;
 
@@ -21,6 +22,8 @@ public class EntityListPageBaseTests : PortalTestContext
     };
 
     public EntityListPageBaseTests() => Holding(PermissionNames.OrganizationRolesManage);
+
+    private PageActivity Activity => Services.GetRequiredService<PageActivity>();
 
     private IRenderedComponent<ProbeListPage> Open(string query = "")
     {
@@ -88,6 +91,91 @@ public class EntityListPageBaseTests : PortalTestContext
 
         cut.WaitForAssertion(() => Assert.Contains("No roles match", cut.Markup));
         Assert.DoesNotContain("No roles yet", cut.Markup);
+    }
+
+    // Why: a loading state takes the table away the moment a read starts. A filter that answers quickly then showed
+    // as a blank flash and a new table, as if the whole page had loaded again.
+    [TestMethod]
+    public void ChangingAFilter_KeepsTheRowsOnScreen_UntilTheNewOnesArrive()
+    {
+        var cut = Open();
+        Rows(cut, 2);
+        _probe.Hold = new TaskCompletionSource();
+        _probe.Answer = _ => (null, new PagedItems<string>(1, ["admin"]));
+
+        cut.InvokeAsync(() => cut.Instance.Filter("Active"));
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.HasCount(2, cut.FindAll("li.row"));
+        Assert.IsEmpty(cut.FindAll("[role=status]"));
+        Assert.IsTrue(Activity.Reading, "The bar under the app bar does not show the wait.");
+
+        _probe.Hold.SetResult();
+
+        Rows(cut, 1);
+        Assert.IsFalse(Activity.Reading);
+    }
+
+    // Why: a page left in the middle of a read never ends it, and the bar would then run over the next page for good.
+    [TestMethod]
+    public void LeavingThePageMidRead_StopsTheBar()
+    {
+        _probe.Hold = new TaskCompletionSource();
+        var cut = Open();
+        cut.WaitForAssertion(() => Assert.IsTrue(Activity.Reading));
+
+        cut.Instance.Dispose();
+
+        Assert.IsFalse(Activity.Reading);
+    }
+
+    // Why: a reader clicking through filters starts a read before the last one answers. An older answer that
+    // arrived last put rows for the earlier filter under the newer one, and nothing on screen said so.
+    [TestMethod]
+    public async Task AnOlderReadAnsweringLast_DoesNotReplaceTheNewerRows()
+    {
+        var cut = Open();
+        Rows(cut, 2);
+        _probe.Answer = request => (null, request.Status == "Active"
+            ? new PagedItems<string>(1, ["admin"])
+            : new PagedItems<string>(3, ["old-1", "old-2", "old-3"]));
+
+        var older = _probe.Hold = new TaskCompletionSource();
+        await cut.InvokeAsync(() => cut.Instance.Filter("Active"));
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+
+        var newer = _probe.Hold = new TaskCompletionSource();
+        await cut.InvokeAsync(() => cut.Instance.Filter("Archived"));
+        cut.WaitForAssertion(() => Assert.HasCount(3, _probe.Requests));
+
+        newer.SetResult();
+        Rows(cut, 3);
+
+        older.SetResult();
+        await cut.InvokeAsync(() => { });
+        await cut.InvokeAsync(() => { });
+
+        Assert.HasCount(3, cut.FindAll("li.row"));
+        Assert.IsEmpty(cut.FindAll("[role=status]"));
+    }
+
+    // Why: after a failure there are no rows to keep, so the next read is a load again, not an update over an error.
+    [TestMethod]
+    public void AReadAfterAFailure_ShowsTheLoadingState()
+    {
+        _probe.Answer = _ => ("The Orchestrator is unavailable.", null);
+        var cut = Open();
+        cut.WaitForAssertion(() => Assert.Contains("The Orchestrator is unavailable.", cut.Markup));
+
+        _probe.Hold = new TaskCompletionSource();
+        _probe.Answer = _ => (null, new PagedItems<string>(1, ["admin"]));
+        cut.Find("button").Click();
+
+        cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindAll("[role=status][aria-label=Loading]")));
+        Assert.DoesNotContain("The Orchestrator is unavailable.", cut.Markup);
+
+        _probe.Hold.SetResult();
+        Rows(cut, 1);
     }
 
     // Why: so a filtered page is an address. A link someone sends has to open on what they were looking at.

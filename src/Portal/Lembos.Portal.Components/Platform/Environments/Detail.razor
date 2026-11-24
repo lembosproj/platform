@@ -32,13 +32,15 @@
 
             <PageHeader Title="@environment.QualifiedName" Description="@environment.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
                              Color="@(EnvironmentStages.IsProduction(environment.Stage) ? Color.Error : Color.Default)">
                         @EnvironmentStages.Label(environment.Stage)
                     </MudChip>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@environment.Type</MudChip>
                     <StatusChip Value="@environment.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(environment)" />
                 </Actions>
             </PageHeader>
@@ -113,10 +115,9 @@
                 the environment *is*; Allocation is what each slot hosts and what is done to it; Versions is the
                 history of the declaration.
             *@
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
+                    <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                     <EnvironmentOverviewTab Standing="@standing" VersionHref="@VersionHref" />
                 </MudTabPanel>
 
@@ -126,7 +127,7 @@
                     those acts move. In place of a flat list of instances: an instance is "environment × slot", so it
                     is found under its slot.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Slot allocation", standing.SlotRows.Count)" ToolTip="@Counts.Whole(standing.SlotRows.Count)"
+                <MudTabPanel Text="Slot allocation" Tag="@(standing.SlotRows.Count)" ToolTip="@Counts.Whole(standing.SlotRows.Count)"
                              Icon="@LembosIcons.Slot" IconColor="Color.Warning">
                     <EnvironmentAllocationTab Standing="@standing"
                                          Selected="@_openSlot" SelectedChanged="@OnOpenSlotChanged"
@@ -136,7 +137,7 @@
                                          OnOpenWorkflow="@OpenWorkflowAsync" />
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Versions", environment.Versions.Count)" ToolTip="@Counts.Whole(environment.Versions.Count)"
+                <MudTabPanel Text="Versions" Tag="@(environment.Versions.Count)" ToolTip="@Counts.Whole(environment.Versions.Count)"
                              Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
                     <EnvironmentVersionsTab Environment="@environment"
                                             Selected="@Selected"
@@ -161,7 +162,7 @@
                     the workflow's details beside the rows, or under its row on a phone. No button: publishing a version
                     is what starts a build.
                 *@
-                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All"
                                  Revision="@_revision" Empty="@NothingDoneHere"
                                  OnChanged="@RefreshEnvironmentAsync" />
@@ -177,10 +178,10 @@
                     slot, who withdrew the version everything was resolving from — and it was the one page
                     that could not answer.
                 *@
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, environment.Id, "environment")" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@environment.Id" SubjectType="environment" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
 
         }
     </ChildContent>

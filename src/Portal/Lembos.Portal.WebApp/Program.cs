@@ -360,6 +360,9 @@ builder.Services.AddScoped<CircuitHandler, SessionAuthorityCircuitHandler>();
 // What the open sheet edits, so it can say when that moved underneath it. Per circuit, like the dialogs.
 builder.Services.AddScoped<EditedEntity>();
 
+// Whether the page on screen is reading, for the bar under the app bar. Per circuit, like the page.
+builder.Services.AddScoped<PageActivity>();
+
 // ── UI ──
 builder.Services.AddLembosComponents();
 

@@ -146,7 +146,9 @@
                 }
 
 
-                @if (OpenGroup is { } picked)
+                @* A workflow of one group, such as a check, has nothing to choose between: its graph is one box, and the group
+                   below names itself. *@
+                @if (OpenGroup is { } picked && HasSeveralGroups(workflow))
                 {
                     var title = GroupTitle(workflow, picked);
 
@@ -156,10 +158,13 @@
                     </WorkflowPicker>
                 }
 
+                @if (HasSeveralGroups(workflow) || OpenGroup is null)
+                {
                 <div id="@_graphId" class="@($"wf-graph-pane{(_graphOpen || OpenGroup is null ? " wf-graph-pane-open" : null)}{(_graphOpen && OpenGroup is not null ? " wf-graph-pane-picking" : null)}")">
                     <WorkflowGraphView Graph="@workflow.Graph" Work="@WorkOf(workflow)" Selected="@OpenGroup"
                                        HrefFor="@(key => GroupHref(key, null))" Label="@workflow.Title" />
                 </div>
+                }
 
                 @if (OpenGroup is { } open && GroupOf(workflow, open) is { } group)
                 {

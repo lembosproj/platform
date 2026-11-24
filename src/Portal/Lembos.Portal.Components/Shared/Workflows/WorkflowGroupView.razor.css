@@ -21,7 +21,7 @@
 .wf-group {
     display: grid;
     flex: 1 1 0;
-    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+    grid-template-columns: minmax(13rem, clamp(16rem, 14vw, 24rem)) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 1.25rem;
     min-width: 0;

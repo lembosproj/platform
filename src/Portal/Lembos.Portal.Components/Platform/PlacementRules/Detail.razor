@@ -32,10 +32,12 @@
         {
             <PageHeader Title="@rule.Name" Description="@rule.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
                              Color="@(rule.Mode == PlacementMode.Deny ? Color.Error : Color.Default)">@rule.Mode</MudChip>
                     <StatusChip Value="@rule.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(rule)" />
                 </Actions>
             </PageHeader>
@@ -55,10 +57,6 @@
             }
 
             <StatusBand>
-                <StatFigure Label="Mode" Value="@rule.Mode.ToString()"
-                            Hint="Whether a workload and environment this rule matches are admitted or refused."
-                            Tone="@(rule.Mode == PlacementMode.Deny ? Color.Warning : Color.Default)" />
-
                 <StatFigure Label="Workloads" Value="@CountOrEvery(_names.Clauses(rule.WorkloadSelector).Count)"
                             Detail="@(_names.Clauses(rule.WorkloadSelector).Count == 0 ? "every workload" : "clauses")"
                             Hint="How narrowly the workload half matches. Each clause narrows it further." />
@@ -75,9 +73,7 @@
                             Hint="Specificity decides between matching rules; priority breaks a tie. Higher wins both." />
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
@@ -95,12 +91,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@NameOf(rule)" />
-                                    <Property Name="Namespace" Value="@NamespaceOf(rule)" HideWhenEmpty="true" />
-                                    <Property Name="Mode" Value="@rule.Mode.ToString()" />
-                                    <Property Name="Status">
-                                        <StatusChip Value="@rule.Status" />
-                                    </Property>
                                     <Property Name="Specificity" Value="@rule.Specificity.ToString()" />
                                     <Property Name="Priority" Value="@rule.Priority.ToString()" />
                                     <AuditProperties CreatedAt="@rule.Audit?.CreatedAt"
@@ -109,6 +99,11 @@
                                                      ModifiedBy="@rule.Audit?.LastModifiedBy" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
 
                         <MudItem xs="12" md="6" Class="d-flex">
@@ -229,10 +224,10 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, rule.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@rule.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

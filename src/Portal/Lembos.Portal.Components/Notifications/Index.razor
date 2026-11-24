@@ -19,9 +19,8 @@
 <PageHeader Title="Notifications" Description="What waits on your decision, and what failed in what you answer for."
             Icon="@LembosIcons.Ui.Notifications" IconColor="Color.Primary" />
 
-<MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex" ActivePanelIndexChanged="@OnTabChanged"
-         TabPanelsClass="pt-2" TabHeaderClass="mud-theme-transparent">
-    <MudTabPanel Text="@Counts.Labelled("Notifications", Inbox.Unread ?? 0)" ToolTip="@UnreadTip"
+<DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
+    <MudTabPanel Text="Notifications" Tag="@(Inbox.Unread ?? 0)" ToolTip="@UnreadTip"
                  Icon="@LembosIcons.Ui.Notifications" IconColor="Color.Primary">
         @*
             The versions' shape: every notification as a row, and — once one is picked — the list narrowed down the side
@@ -31,26 +30,18 @@
         *@
         <div class="@($"inbox page-fill {(OpenId is null ? "inbox-table" : "inbox-split")}")">
             <div class="inbox-list">
-                <div class="inbox-head">
-                    <MudText Typo="Typo.subtitle2">@ListTitle</MudText>
-                    @if (!Busy)
-                    {
-                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Total</MudText>
-                    }
-                    <MudSpacer />
-                    @if (Inbox.Unread is > 0)
-                    {
-                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
-                                   StartIcon="@LembosIcons.Ui.MarkRead" OnClick="@MarkAllReadAsync" Disabled="@_marking">
-                            Mark all read
-                        </MudButton>
-                    }
-                </div>
-                <div class="inbox-toolbar">
-                    <FilterMenu Label="Show" Value="@Show" ValueChanged="@OnShowChanged" Options="@ShowOptions" AnyText="All" />
-                    <FilterMenu Label="Topic" Value="@Topic" ValueChanged="@OnTopicChanged"
-                                Options="@NotificationTopics.Options" AnyText="Any" />
-                </div>
+                <PanelHead Title="@ListTitle" Count="@(Busy ? null : Total)" Filters="@InboxFilters"
+                           ActiveFilterCount="@((Show is null ? 0 : 1) + (Topic is null ? 0 : 1))"
+                           OnClearFilters="@ClearFilters"
+                           FilterPermission="@PermissionNames.OrganizationNotificationsRead">
+                    <Actions>
+                        @if (Inbox.Unread is > 0)
+                        {
+                            <ListHeadButton Label="Mark all read" Text="Mark all read" Icon="@LembosIcons.Ui.MarkRead"
+                                            OnClick="@MarkAllReadAsync" Disabled="@_marking" />
+                        }
+                    </Actions>
+                </PanelHead>
 
                 <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
                               IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
@@ -196,7 +187,7 @@
     <MudTabPanel Text="Settings" Icon="@LembosIcons.Ui.Settings" IconColor="Color.Default">
         <NotificationSettingsTab />
     </MudTabPanel>
-</MudTabs>
+</DetailTabs>
 
 @code {
     /// <summary>A row's status: how it ended once answered, unread, or read.</summary>
@@ -214,4 +205,12 @@
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Read</MudText>
         }
     </text>;
+
+    /// <summary>The inbox's filters, as the head's filter sheet draws them.</summary>
+    private RenderFragment InboxFilters =>
+        @<text>
+            <FilterMenu Label="Show" Value="@Show" ValueChanged="@OnShowChanged" Options="@ShowOptions" AnyText="All" />
+            <FilterMenu Label="Topic" Value="@Topic" ValueChanged="@OnTopicChanged"
+                        Options="@NotificationTopics.Options" AnyText="Any" />
+        </text>;
 }

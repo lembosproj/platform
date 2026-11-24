@@ -223,6 +223,15 @@ public sealed class ListAuditLogQueryValidator : AbstractValidator<ListAuditLogQ
     }
 }
 
+public sealed class ListAuditEventCountsQueryValidator : AbstractValidator<ListAuditEventCountsQuery>
+{
+    public ListAuditEventCountsQueryValidator() =>
+        RuleFor(query => query)
+            .Must(query => query.From is null || query.To is null || query.From <= query.To)
+            .WithName("From")
+            .WithMessage("'From' must not be later than 'To'.");
+}
+
 public sealed class ListAuditEntriesPastRetentionQueryValidator : AbstractValidator<ListAuditEntriesPastRetentionQuery>
 {
     public ListAuditEntriesPastRetentionQueryValidator() =>

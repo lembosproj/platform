@@ -1,0 +1,11 @@
+/* The icon beside its words, as a chip had it, without the chip's box. */
+.permissions-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+/* A note above the rows, inset as the rows' first column is. */
+.permissions-before {
+    padding: .75rem 1rem 0;
+}

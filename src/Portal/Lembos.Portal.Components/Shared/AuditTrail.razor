@@ -34,41 +34,27 @@
 }
 else
 {
-    <ListPanel Title="Audit trail" Count="@(_busy || _error is not null ? null : _page?.TotalCount)">
-        <Actions>
-            @if (IsFiltered)
-            {
-                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary" OnClick="@ClearFilters">
-                    Clear filters
-                </MudButton>
-            }
-        </Actions>
-        <Toolbar>
+    <ListPanel Title="Audit trail" Count="@(_busy || _error is not null ? null : _page?.TotalCount)"
+               ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters"
+               FilterPermission="@PermissionNames.GovernanceAuditLogRead"
+               NothingToNarrow="@(!_busy && _error is null && _page is { TotalCount: 0 } && !IsFiltered)"
+               Search="@_search" SearchChanged="@OnSearchChanged" CountsItsTab="@(!IsFiltered)">
+        <Note>
+            <AuditNotes Retention="@_retention?.Notice" Undescribed="@((_page?.Items ?? []).Any(entry => entry.Description is null))" />
+        </Note>
+        <Filters>
             @*
-                No free-text box for the event name.
-
-                The server matches it exactly — <c>entry.EventName == query.EventName</c> — so a text field invites
-                "created" and answers "nothing matches" for a trail that contains api-created. That is the worst kind
-                of filter: it does not fail, it lies. Clicking an event in the table filters by exactly that name
-                instead, which cannot be mistyped and needs no list of valid values.
+                The events this trail holds, each with its count (auditEventCounts), as choices. The server matches a
+                name exactly, so a box to type one into would answer "nothing matches" for a near miss, and a filter
+                that does not fail but lies is the worst kind.
             *@
+            <FilterMultiMenu Label="Event" Values="@_eventNames" ValuesChanged="@OnEventsChanged" Options="@EventOptions" />
             <FilterMenu Label="Actor" Value="@_actorType" ValueChanged="@OnActorTypeChanged" Options="@ActorOptions" />
             <FilterMenu Label="When" Value="@AuditPeriods.ValueOf(_from, _to, Today)" ValueChanged="@OnPeriodChanged"
                         Options="@AuditPeriods.Options(_from, _to, Today, Earliest)"
                         AnyText="Any time" />
-
-            @if (_eventName is { Length: > 0 } filtered)
-            {
-                @* The event filter has no menu of its own — it is set by clicking an event below — so it needs
-                   somewhere to be visible and somewhere to be undone. A filter you cannot see is one you forget is on. *@
-                <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small"
-                         OnClose="@(() => Refilter(EventParam, null))">
-                    Event: @filtered
-                </MudChip>
-            }
-        </Toolbar>
+        </Filters>
         <ChildContent>
-            <AuditNotes Retention="@_retention?.Notice" Undescribed="@((_page?.Items ?? []).Any(entry => entry.Description is null))" />
             <RequestState Busy="@_busy" Error="@_error" OnRetry="@Load"
                           IsEmpty="@(!_busy && _error is null && _page is { TotalCount: 0 })"
                           EmptyTitle="@(IsFiltered ? "Nothing matches" : "Nothing recorded yet")"
@@ -95,10 +81,7 @@ else
                         </HeaderContent>
                         <RowTemplate Context="entry">
                             <MudTd DataLabel="What happened">
-                                @* The chip narrows to exactly this event: it changes what this list shows, and does
-                                   not go anywhere. *@
-                                <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description"
-                                                OnEventClick="@(() => Refilter(EventParam, entry.EventName))" />
+                                <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description" />
                             </MudTd>
                             <MudTd DataLabel="Actor" Style="white-space:nowrap">
                                 <ActorChip Actor="@entry.Actor" />
@@ -156,7 +139,10 @@ else
     private bool _busy = true;
     private string? _error;
 
-    private string? _eventName;
+    private IReadOnlyList<string> _eventNames = [];
+
+    /// <summary>The events the trail holds under its other filters, for the Event field. Empty until read.</summary>
+    private IReadOnlyList<IListAuditEventCounts_AuditEventCounts> _eventCounts = [];
     private string? _actorType;
     private DateOnly? _from;
     private DateOnly? _to;
@@ -184,8 +170,12 @@ else
 
     private int TotalPages => _page is null ? 0 : (_page.TotalCount + PageSize - 1) / PageSize;
 
+    private int ActiveFilterCount =>
+        (_eventNames.Count > 0 ? 1 : 0) + (_actorType is { Length: > 0 } ? 1 : 0)
+        + (_from is not null || _to is not null ? 1 : 0);
+
     private bool IsFiltered =>
-        _eventName is { Length: > 0 } || _actorType is { Length: > 0 } || _from is not null || _to is not null;
+        _search is not null || _eventNames.Count > 0 || _actorType is { Length: > 0 } || _from is not null || _to is not null;
 
     /// <summary>The wire values, spelled as the schema's enum, in the reader's words.</summary>
     private static readonly IReadOnlyList<(string, string)> ActorOptions =
@@ -199,7 +189,7 @@ else
 
     protected override void OnQueryParamsChanged(QueryParamState query)
     {
-        _eventName = query.Get(EventParam) is { Length: > 0 } name ? name : null;
+        _eventNames = AuditEventNames.Parse(query.Get(EventParam));
         _actorType = query.Get(ActorParam) is { Length: > 0 } actor ? actor : null;
         _from = AuditPeriods.Parse(query.Get(AuditPeriods.FromParam));
         _to = AuditPeriods.Parse(query.Get(AuditPeriods.ToParam));
@@ -211,7 +201,7 @@ else
     /// </summary>
     private string? _loadedQuery;
 
-    private string Query => $"{EntityId}|{SubjectType}|{_eventName}|{_actorType}|{_from}|{_to}|{_pageNumber}";
+    private string Query => $"{EntityId}|{SubjectType}|{string.Join(',', _eventNames)}|{_search}|{_actorType}|{_from}|{_to}|{_pageNumber}";
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
@@ -246,6 +236,27 @@ else
     }
 
     private Task OnActorTypeChanged(string? value) => Refilter(ActorParam, value);
+
+    /// <summary>Words in an entry's sentence or its entity's name, searched on the server, since the trail is paged.</summary>
+    private string? _search;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_pageNumber > 1)
+        {
+            SetQueryParam(PageParam, null);
+            return;
+        }
+
+        await Load();
+    }
+
+    private Task OnEventsChanged(IReadOnlyList<string> names) => Refilter(EventParam, AuditEventNames.Format(names));
+
+    private IReadOnlyList<(string, string)> EventOptions => AuditEventNames.Options(_eventCounts);
 
     private Task OnPeriodChanged(string? value)
     {
@@ -292,7 +303,9 @@ else
         return Task.CompletedTask;
     }
 
-    private void ClearFilters() =>
+    private void ClearFilters()
+    {
+        _search = null;
         SetQueryParams(new Dictionary<string, string?>
         {
             [EventParam] = null,
@@ -301,6 +314,7 @@ else
             [AuditPeriods.ToParam] = null,
             [PageParam] = null
         });
+    }
 
     private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
 
@@ -318,15 +332,28 @@ else
         var result = await Orchestrator.ListAuditLog.ExecuteAsync(
             entityId: bySubject ? null : EntityId,
             entityType: null,
-            eventName: _eventName,
+            eventNames: _eventNames.Count == 0 ? null : [.. _eventNames],
             actorId: null,
             actorType: ParseActorType(_actorType),
             from: from,
             to: to,
             subjectType: bySubject ? SubjectType : null,
             subjectId: bySubject ? EntityId : null,
+            search: _search,
             skip: (_pageNumber - 1) * PageSize,
             take: PageSize);
+
+        // The Event field's choices, under the same filters but the events. A failed read leaves the field with the
+        // events already chosen, and the trail still reads.
+        var counts = await Orchestrator.ListAuditEventCounts.ExecuteAsync(
+            entityId: bySubject ? null : EntityId,
+            entityType: null,
+            actorType: ParseActorType(_actorType),
+            from: from,
+            to: to,
+            subjectType: bySubject ? SubjectType : null,
+            subjectId: bySubject ? EntityId : null);
+        _eventCounts = counts.IsErrorResult() ? [] : counts.Data?.AuditEventCounts ?? [];
 
         if (result.IsErrorResult())
             _error = result.Errors[0].Message;

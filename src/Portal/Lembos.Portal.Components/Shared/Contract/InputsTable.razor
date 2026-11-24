@@ -16,7 +16,8 @@
 else
 {
     @* The class on a plain element of this file: scoped styles do not reach a component's own markup. *@
-    <div class="@(Full ? "contract-full" : "contract-fit")">
+    <div class="@(Full ? "contract-full" : "contract-fit") contract-stack @(RowActions is null ? null : "contract-acts")"
+         style="@ContractColumns.Labels(Headings)">
     <MudSimpleTable Dense="true" Hover="true" Elevation="0" Class="contract-tree">
         @if (Full)
         {
@@ -59,27 +60,10 @@ else
         }
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Type</th>
-                @if (Full)
+                @* A reference or a template is read in full under Value, wrapped rather than behind an ellipsis. *@
+                @foreach (var heading in Headings)
                 {
-                    <th>Owner</th>
-                    <th>Provider</th>
-                    @* A reference or a template is read in full, wrapped rather than behind an ellipsis. *@
-                    <th>Value</th>
-                    <th>Default</th>
-                }
-                @if (Supplied is not null)
-                {
-                    <th>@ValueLabel</th>
-                }
-                @if (ResolvedColumn)
-                {
-                    <th>@ResolvedLabel</th>
-                }
-                @if (ComparedColumn)
-                {
-                    <th>@ComparedLabel</th>
+                    <th>@heading</th>
                 }
                 @if (RowActions is not null)
                 {

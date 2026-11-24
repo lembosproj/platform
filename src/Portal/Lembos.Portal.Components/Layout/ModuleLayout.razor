@@ -1,0 +1,168 @@
+@inherits LayoutComponentBase
+@layout PortalLayout
+@inject NavigationManager Nav
+
+@*
+    A module, browsed: the frame every list page shares. Its header, its rail of kinds and its results card stay on
+    screen while the reader moves from one list to another. Only the header's words, the selected kind and the rows
+    change. Each list page used to draw this frame itself, so every move threw it away and drew a new one, and a move
+    between two lists looked like a page load.
+
+    The page fills the frame's parts (ModuleSections) through ModuleBrowser: its actions, its search, its count and
+    the funnel that opens its filters. Its rows are the body. The kind in view is read from the address, the one place
+    that says which list this is.
+
+    A rail rather than a landing page listing the module's kinds as cards. A landing page costs a click and spends
+    it on a menu. The rail says what exists without standing between the reader and the list they came for.
+
+    One DOM at every width, arranged by CSS (ModuleLayout.razor.css). On a desktop the kinds are a column. Below the
+    drawer's breakpoint they are a dropdown, which keeps the selected kind readable without scrolling. Both are
+    always rendered, so the frame has its final shape in the first paint and nothing waits for the circuit to report
+    the window's width.
+*@
+
+@if (Type is { } type)
+{
+    @*
+        The kind's name is not drawn here: it is the rail's selected entry and the trail's last segment, and a third
+        copy as a title only took room. It stays as the page's heading for a screen reader, which reads neither a
+        selection nor the trail as a title. What only this row says is what the kind is.
+    *@
+    <div class="browser-head">
+        <h1 class="browser-heading">@type.Label</h1>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@type.Description</MudText>
+    </div>
+
+    <div class="browser page-fill">
+        <aside class="browser-rail">
+            <MudPaper Outlined="true" Elevation="0" Class="pa-2 browser-kinds">
+                @*
+                    Under headings, because a module holds more than one kind of thing. One column of nine entries
+                    made those look like one list.
+                *@
+                <MudNavMenu Color="Color.Primary" Dense="true">
+                    @foreach (var (group, kinds) in EntityTypes.GroupedIn(type.Module))
+                    {
+                        <MudText Typo="Typo.overline" Class="mud-text-secondary px-2 browser-group">
+                            @group
+                        </MudText>
+
+                        @foreach (var kind in kinds)
+                        {
+                            @* Gated per kind: a reader who may see components but not blueprints is not offered an
+                               entry that answers "you may not view this". *@
+                            <PermissionView Permission="@kind.ReadPermission">
+                                @if (kind.Built)
+                                {
+                                    @* On its tile, as the same kind is in a table row or a page header, so the
+                                       rail reads as a list of things rather than of words with marks beside them. *@
+                                    <MudNavLink Href="@kind.Href" Match="NavLinkMatch.Prefix">
+                                        <span class="browser-kind">
+                                            <ToneIcon Icon="@kind.Icon" Color="@kind.Color" Size="Size.Small" />
+                                            @kind.Label
+                                        </span>
+                                    </MudNavLink>
+                                }
+                                else
+                                {
+                                    @* Listed and unreachable. The aggregate exists in the platform; the screen does
+                                       not. Leaving it out would describe a smaller platform than the one behind it. *@
+                                    <MudTooltip Text="@($"{kind.Label} has no screen yet.")" Placement="Placement.Right">
+                                        <MudNavLink Disabled="true">
+                                            <span class="browser-kind">
+                                                <ToneIcon Icon="@kind.Icon" Color="Color.Default" Size="Size.Small" />
+                                                @kind.Label
+                                            </span>
+                                        </MudNavLink>
+                                    </MudTooltip>
+                                }
+                            </PermissionView>
+                        }
+                    }
+                </MudNavMenu>
+
+                @* The box reaches the window's bottom to end on the results card's line, and below the kinds it was an
+                   empty box. The module's emblem, faint, says where the reader is and asks for nothing. *@
+                <div class="browser-mark" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">@((MarkupString)type.Module.Emblem)</svg>
+                </div>
+            </MudPaper>
+
+            <div class="browser-compact">
+                @* The kinds as the detail pages offer their sections on a phone (SectionPicker): glyph, name, and an
+                   unbuilt kind listed but not offered, as the rail lists it. *@
+                <SectionPicker Label="Type" Options="@KindOptions(type)" Selected="@KindIndex(type)"
+                               SelectedChanged="@(index => GoToType(KindsOf(type)[index]))" />
+            </div>
+
+        </aside>
+
+        @*
+            The results as one card that reaches the bottom of the window: the search and the count in its head, and
+            the rows scrolling beneath it with their column headings held at the top.
+        *@
+        <section class="browser-content">
+            <div class="browser-card">
+                <div class="browser-card-head">
+                    <SectionOutlet SectionName="@ModuleSections.Search" />
+                    <div class="browser-count">
+                        <SectionOutlet SectionName="@ModuleSections.Count" />
+                    </div>
+                    @* After the count: the funnel that opens the filters' sheet, which narrows what it counts, and
+                       the page's one action (ListHeadButton), which adds to it. *@
+                    <div class="browser-actions">@*
+                     *@<SectionOutlet SectionName="@ModuleSections.FilterToggle" />@*
+                     *@<SectionOutlet SectionName="@ModuleSections.Actions" />@*
+                 *@</div>
+                </div>
+
+                @* Keyed by the kind, so another list's rows fade in where the last one's were. *@
+                <div class="browser-card-body list-body" @key="type">
+                    @Body
+                </div>
+            </div>
+        </section>
+    </div>
+}
+else
+{
+    @Body
+}
+
+@code {
+    private EntityType? Type => TypeAt(Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath);
+
+    /// <summary>
+    /// The kind a list's path names, or a module root's default kind. The root forwards there (ModuleRedirect), and
+    /// drawing that kind's frame meanwhile keeps the frame on screen when the reader picks a module in the app's rail.
+    /// </summary>
+    private static EntityType? TypeAt(string path)
+    {
+        if (EntityTypes.ByListPath(path) is { } type)
+            return type;
+
+        var module = PortalModule.All.FirstOrDefault(module =>
+            string.Equals($"/{module.Root}", path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+
+        return module is null ? null : EntityTypes.DefaultFor(module);
+    }
+
+    private static IReadOnlyList<EntityType> KindsOf(EntityType type) => EntityTypes.In(type.Module);
+
+    private static int KindIndex(EntityType type) => KindsOf(type).ToList().IndexOf(type);
+
+    private static IReadOnlyList<SectionOption> KindOptions(EntityType type) =>
+        [.. KindsOf(type).Select(kind => new SectionOption(
+            kind.Label, kind.Icon, IconColor: kind.Color, Permission: kind.ReadPermission,
+            Disabled: !kind.Built, Note: kind.Built ? null : "not built yet"))];
+
+    /// <summary>
+    /// Navigates on selection. The dropdown is a router, not a piece of state: the address already holds the kind, and
+    /// a separate field could only disagree with it.
+    /// </summary>
+    private void GoToType(EntityType destination)
+    {
+        if (destination is { Built: true } && destination != Type)
+            Nav.NavigateTo(destination.Href);
+    }
+}

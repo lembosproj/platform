@@ -28,18 +28,18 @@
         {
             <PageHeader Title="@api.QualifiedName" Description="@api.Metadata?.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
                         <BrandIcon Brand="@ProviderBrands.Of(api.Type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(api.Type)" />
                     </MudChip>
                     <StatusChip Value="@api.Lifecycle" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(api)" />
                 </Actions>
             </PageHeader>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     @*
                         What it belongs to, as places to go, then its own facts in one grid. The versions are
@@ -56,16 +56,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@api.Name" />
-                                    <Property Name="Namespace" Value="@api.Namespace" />
-                                    <Property Name="Type">
-                                        <MudText Typo="Typo.body2">
-                                            <BrandIcon Brand="@ProviderBrands.Of(api.Type)" Fallback="@LembosIcons.Api" Label="@ProviderBrands.NameOf(api.Type)" />
-                                        </MudText>
-                                    </Property>
-                                    <Property Name="Lifecycle">
-                                        <StatusChip Value="@api.Lifecycle" />
-                                    </Property>
                                     <Property Name="Status">
                                         <StatusChip Value="@api.Status" />
                                     </Property>
@@ -107,7 +97,7 @@
                     The versions as every versioned kind has them: a table of every version, and the one picked
                     opened beside it — here with its document, which is what a version of a contract is.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Versions", Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                <MudTabPanel Text="Versions" Tag="@(Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
                     @if (Selected is null)
                     {
                         <NoVersionYet Message="Nothing says what this contract offers until a version of it is written and published."
@@ -270,9 +260,9 @@
                     Who provides and who consumes this contract. An API declares no dependencies of its own — the
                     edges are on the components — so this is the one place the question is answerable from here.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Used by", Dependents.Count)" ToolTip="@Counts.Whole(Dependents.Count)"
+                <MudTabPanel Text="Used by" Tag="@(Dependents.Count)" ToolTip="@Counts.Whole(Dependents.Count)"
                              Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
-                    <CatalogEntryTable Title="Used by" Entries="@Dependents" Types="@DependentTypes"
+                    <CatalogEntryTable Title="Used by" ReadPermission="@PermissionNames.CatalogApisRead" Entries="@Dependents" Types="@DependentTypes"
                                        Selected="@DependentsType"
                                        SelectedChanged="@(kind => DependentsType = kind)"
                                        Page="@_dependentsPage"
@@ -281,10 +271,10 @@
                                        EmptyDescription="No component declares that it provides or consumes this API." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, api.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@api.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

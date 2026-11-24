@@ -2,7 +2,7 @@ using Lembos.Components.Models;
 
 namespace Lembos.Components.Services;
 
-/// <summary>Holds the reader's theme and drawer preferences and the dark mode state. Saves them in a cookie.</summary>
+/// <summary>Holds the reader's theme preference and the dark mode state. Saves them in a cookie.</summary>
 public class LayoutService(ICookieService cookieService)
 {
     public const string LayoutStateCookieName = $".Lembos.{nameof(LayoutState)}";
@@ -59,39 +59,6 @@ public class LayoutService(ICookieService cookieService)
         };
     }
 
-    /// <summary>Records whether the navigation drawer is expanded, without saving it.</summary>
-    /// <param name="open">The remembered state, or <c>null</c> if nobody has chosen one.</param>
-    /// <remarks>
-    /// Separate from <see cref="SetDrawerOpenAsync"/>, because this one carries the value already in the cookie into
-    /// the state during prerender, before interop exists to write anything back.
-    /// </remarks>
-    public void UpdateDrawerState(bool? open) => CurrentLayoutState.DrawerOpen = open;
-
-    /// <summary>Reads the remembered drawer preference from the cookie.</summary>
-    /// <returns>The remembered state, or <c>null</c> if nobody has chosen one.</returns>
-    /// <remarks>
-    /// For the interactive circuit, which is a different scope from the prerender and starts without the value
-    /// <see cref="UpdateDrawerState"/> set. Waiting for <see cref="ApplyLayoutStateAsync"/> does not work for a
-    /// component nested in the layout that calls it, because a child's first-render hook runs before its parent's.
-    /// </remarks>
-    public async Task<bool?> ReadDrawerPreferenceAsync()
-    {
-        var cookie = await cookieService.GetAsync<LayoutState>(LayoutStateCookieName);
-
-        CurrentLayoutState.DrawerOpen = cookie?.Value?.DrawerOpen;
-
-        return CurrentLayoutState.DrawerOpen;
-    }
-
-    /// <summary>Records the reader's drawer preference and saves it.</summary>
-    /// <remarks>Called only for a deliberate toggle, never for a drawer that closed itself.</remarks>
-    public async Task SetDrawerOpenAsync(bool open)
-    {
-        CurrentLayoutState.DrawerOpen = open;
-
-        await cookieService.SetAsync(LayoutStateCookieName, CurrentLayoutState, DateTime.UtcNow.AddDays(400));
-    }
-
     /// <summary>Applies the layout settings from the cookie, or saves the defaults when there is no cookie.</summary>
     public async Task ApplyLayoutStateAsync()
     {
@@ -104,7 +71,6 @@ public class LayoutService(ICookieService cookieService)
         {
             CurrentLayoutState.ThemeMode = cookie.Value.ThemeMode;
             CurrentLayoutState.SystemDarkMode = cookie.Value.SystemDarkMode;
-            CurrentLayoutState.DrawerOpen = cookie.Value.DrawerOpen;
         }
 
         UpdateDarkModeState();

@@ -50,9 +50,11 @@
     white-space: nowrap;
 }
 
+/* One line each, so a narrow window scrolls the table sideways instead of folding a date onto two lines. */
 .sessions-muted {
     font-size: .75rem;
     color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
 }
 
 .sessions-action {

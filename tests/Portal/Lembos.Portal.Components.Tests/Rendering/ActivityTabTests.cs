@@ -86,16 +86,22 @@ public sealed class ActivityTabTests : PortalTestContext
     // Why: each kind says how many workflows it holds, counted by the server over all of them. Counted from the rows
     // on screen, a kind would say 25 where there are 40.
     [TestMethod]
-    public void TheKinds_SayHowManyEachHolds_AndTheAddressSaysWhichIsShown()
+    public void TheKinds_SayHowManyEachHolds()
     {
         var cut = Tab();
 
-        cut.WaitForAssertion(() => Assert.Contains("All 14", Normalised(cut.Find(".activity-kind-on").TextContent)));
-        Assert.Contains("Releases 9", Normalised(cut.FindAll(".activity-kind").Last().TextContent));
+        cut.WaitForAssertion(() => Assert.Contains(("releases", "Releases (9)"), cut.Instance.KindOptions));
+    }
 
+    // Why: the kind is a filter in the funnel's sheet, so the funnel's badge is what says the rows are narrowed to one.
+    [TestMethod]
+    public void AKindInTheAddress_CountsAsAFilterSet()
+    {
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(WorkflowLinks.TypeParam, "releases"));
 
-        cut.WaitForAssertion(() => Assert.Contains("Releases", cut.Find(".activity-kind-on").TextContent));
+        var cut = Tab();
+
+        cut.WaitForAssertion(() => Assert.AreEqual("1", cut.Find(".panel-head .mud-badge").TextContent.Trim()));
     }
 
     // Why: a preview is worth its time only if the update that follows plans what it showed. An update's row says whether
@@ -124,7 +130,6 @@ public sealed class ActivityTabTests : PortalTestContext
         Assert.Contains("activity-tone-warning", cut.FindAll(".activity-row-facts").Single().ClassName!);
     }
 
-    private static string Normalised(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     // Why: opened, the workflow sits beside the rows on a wide and tall screen and is a sheet over them on a smaller one.
     // The close button, the backdrop and Escape (which follows the close button) are what return a reader to the rows, so

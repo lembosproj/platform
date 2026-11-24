@@ -157,7 +157,14 @@ one fragment (`ActivityRowFields`), and the server's count of each workflow type
   links are built in one place (`WorkflowLinks`), so a notification, an email, the home page and a page band open a
   workflow the same way.
 
-The action at the head of a list — New release, New version, Add webhook, Check now — is one part, `ListHeadButton`.
+The action at the head of a list — New release, New version, Add webhook, Check now — is one part, `ListHeadButton`:
+a filled icon at the end of the head, named by its tooltip and to a screen reader, on a module's results card and on a
+tab alike. Where the head is 64rem wide or more, with room to spare, its verb (New, Add) stands beside the icon; the list it
+heads already says what it adds to. A head that adds one of several kinds opens them from the same plus (`EntityActionMenu` with a `Label`). An
+empty state names its act in words, since no count stands beside it to say what a bare plus would add. A row's own
+act, such as removing a dependency, is an icon at the row's end, offered only where the server would allow it: a
+dependency a spec version in service reads has none (`dependencyReads`). A Dependencies tab lists one direction, what
+the entry depends on; who uses it is on the Overview's relations graph.
 Settings that hold every release, such as a component's suspension, are in the page's Actions.
 
 A Portal type that reads something for a page is a `…View` (`SpecDeliveryView`, `LevelRowView`), never the domain's
@@ -250,6 +257,12 @@ A list tab's filters and page are query parameters too, with the names its modul
 audit trail's are the audit log's (`event`, `actor`, `from`, `to`) — and its dates are whole days in the
 reader's time zone. Changing tab drops `page`, which belongs to the tab it was set on.
 
+A change to the query string is not a page load. A detail page reads its entity again only when the entity in the
+route changes. A tab, a dialog or a filter updates its own part of the page, and the rest stays on screen. A list
+whose search, filter or page changes keeps its rows until the new ones arrive. Only the first read, and the read after
+a failure, show the loading state: the Lembos mark, filling with its colour until the rows replace it. When the router keeps a page for another
+entity of its type, the page reads the tab and the dialog from the new address.
+
 A workflow open on a subject's Activity tab is `?tab=activity&workflow=…`, with `attempt`, `group` and `step` naming
 what is open in it, and the rows narrowed by `type` and `status` and paged by `page`. Opening another group drops
 `step`. The URL always names the step on screen: with none named, the details write the one they open on. A link to
@@ -266,6 +279,30 @@ declares them in `DialogRoutes`, as a page does. Anything a second page would co
 on success, a confirmation, a version switcher, following a group's live log — belongs there or in a `Shared`
 component, not in a page.
 
+Every list is drawn in `ModuleLayout`, the base's layout. The layout draws the module's frame once: a line with the
+kind's description, the rail of kinds and the results card. A list's one action — New, Register, Publish, Invite — is a
+plus after the count in the card's head (`ListHeadButton`), named by its tooltip, since what it adds is what the count
+counts. The kind's name is not drawn a
+third time as a title, because the rail's selection and the trail already show it; it stays as the page's heading for
+a screen reader. A list page fills the frame's parts through `ModuleBrowser`: its actions, its
+search, its count and its filters (Blazor sections). The filters are a sheet opened by a funnel after the count, an
+address like every dialog (`?dialog=filters`), and the rail holds only the kinds, so it fits a laptop's window. In the
+sheet each filter is a form field — a switch, a select, its picker — because the filter components draw themselves
+that way inside it (`FilterForm`); in a list tab's toolbar they stay pills. The sheet stays open while the reader
+narrows, so each change shows in the rows beside it. The funnel's badge counts the filters set, so a narrowed list
+says so while the sheet is closed. The count itself is the number alone, in a chip, since the rail and the trail name
+the kind. Its rows are the layout's body. The kind in view is read from the
+address, and a module's root draws its default kind's frame while it forwards there. So a move between lists, or a
+click on a module in the app's rail, changes the words and the rows and keeps the frame. The rail and the dropdown
+that replaces it on a phone are both rendered and arranged by CSS, so the frame has its final shape in the first
+paint. On a desktop the rail's box reaches the window's bottom with the results card, and the room under the kinds
+holds the Lembos mark, faint and decorative, where it fits.
+
+While a page reads something the reader waits for, the app bar fills with a light tint from the left
+(`PageProgress`, fed by `PageActivity`). It appears only after a short delay, because most reads answer before it
+would be seen. On a desktop the navigation drawer is always the rail of icons, each named by a tooltip
+(`RailLink`); on a phone it is an overlay opened from the bar.
+
 A detail page takes the common commands — rename, description, owner, archive and restore — from the base by
 supplying only the command. A page about something with versions derives from
 `VersionedEntityDetailPageBase<TEntity, TVersion>`, which carries the version in view and its fallback. A reference
@@ -278,6 +315,31 @@ Every detail page has the same three parts: the `PageHeader`, carrying the entit
 (`EntityType.Color`); a `StatusBand` of figures for what changes — delivery, versions, verdicts — on the pages
 that have such state; and tabs, each one box that reaches the bottom of the window and scrolls inside.
 
+Each fact is said once. The `StatusBand` is a card titled "At a glance" on the Overview, after Details, its figures
+tiles like the facts beside it; the other tabs keep its height for their own content. Off the Overview, a figure that
+needs attention is one chip on the title's line — "Needs attention: Signed, SBOM" — leading back to the Overview, so a
+problem is never out of sight while figures that are all fine are. A list or the Activity view whose title is its
+tab's label does not repeat it under the tab; the tab carries its count.
+
+The header holds identity: the name as the page's `h1`, which takes focus once the entity has loaded so a screen
+reader announces the page that opened (the router's own focus runs before there is a title); what qualifies it —
+status, lifecycle, type — as chips on the title's line (`Chips`); and the Actions menu alone at the right, a vertical
+ellipsis on a phone. The band holds only what changes; a relation such as the blueprint is a tile, not a figure. The
+Overview's tiles never repeat the header: no Name or Namespace beside a qualified title, no Status
+beside a status chip. A card's or a list's title is an `h2`, so a screen reader can move through the page by its
+headings.
+
+The tabs are `DetailTabs`: compact, each as wide as its label, in sentence case with neutral glyphs, the selected
+tab the one coloured thing on the bar, and what a tab counts as a chip after its label, never "(12)" inside it. The
+panel's `Tag` is the count the page already holds, or a `TabCounter` that reads it when the page is drawn, as Activity
+and Audit do, so every chip is on the bar before its tab is opened. Below the drawer's breakpoint the same sections are a
+`SectionPicker` above the content, the open one drawn as its tab is; a module's kinds use the same picker there. The
+selected tab is marked by colour, a tint and weight, without a line under it. On a phone the header scrolls away with the page, a list's
+filter chips take a line of their own, and a stacked row's icon closes its line on the right. A contract table — a
+version's inputs or outputs — narrower than a tablet is a block per row: the name and its type on one line, then each
+value on its own line after its column's heading (`ContractColumns`), so an expression is read whole instead of
+breaking at every letter in a column a few letters wide.
+
 - **Overview** opens with the entity's relations as `RelatedLink` tiles — owner, parent, system, blueprint —
   each a link to the other side, then its own facts as a `PropertyList` of tiles. A relation written as
   text is a dead end; the owner is a group with a page of its own. For the same reason, who created and last
@@ -285,15 +347,29 @@ that have such state; and tabs, each one box that reaches the bottom of the wind
   for a reader who may open it, plain text for a service account, which has no page. Long values read by machines —
   a build's digest, its coordinate, its commit — are a plain `PropertyList`, a value a row, each a `CopyableValue`:
   shortened, whole on hover, copied whole, and a link where it has a page of its own.
-- **A tab that is a list** is a `ListPanel`: a head with the title, the count and the actions; the filters as a
-  toolbar beneath; the rows flush, with the column headings held at the top. Versions, releases,
-  dependencies, contents, instances and the audit trail all take this shape, and a list is filtered and
-  paged in its tab, never finished in a dialog over it.
-- **Filters are pills, and nothing-to-show is one state.** A list's facets are a row of pills in its
-  toolbar — type chips, `FilterMenu`, `FilterToggle`, and `FilterPopover` for a typed or searched value —
-  never a row of form fields. On a module's list page the same pills sit in the rail under the entity types. Every
-  empty list, queue or tab is drawn by `EmptyState` (which `RequestState` uses too): a glyph, a title, what would put
-  something there, and the action that does.
+- **Every list has the same head**, `PanelHead`, laid out as a module's results card head: the title, then a search
+  where the rows are all on hand (the module's field), or else the explanation behind an (i) (`CardNote`); at the end
+  of the line the count as a pill (`CountPill`, the module's count), the funnel and the acts. A `ListPanel` is that head over flush rows; the versions, the Activity
+  view and the inbox use the same head over their own bodies. A title its tab already says ("Audit trail" under
+  Audit, `TabTitles`) is not drawn again, and its count is the tab's chip alone, never a pill as well. Nor is the title
+  of a list with a search, whose placeholder names it ("Search instances"), and under a tab that counts it has no pill. With nothing at
+  all to show, the head takes no room. A list is filtered and paged in its tab, never
+  finished in a dialog over it.
+- **Filters are a sheet, and nothing-to-show is one state.** A list's facets — `FilterMenu`, `FilterMultiMenu` where
+  several values may be set at once, `FilterToggle`, and `FilterPopover` for a typed or searched value — sit in a
+  `FilterSheet`: a funnel with a badge counting what is set, opening a side sheet (`?dialog=filters`) where each is a
+  form field. Module lists, tab lists and the inbox share it, and a kind filter with counts (Dependencies, Contents,
+  the kinds of work in Activity, the events of an audit trail) is one of its fields, each kind's count in its choice.
+  Nothing in a row filters when clicked: a filter is set in the sheet, where it is seen and undone.
+- **Every list is searched in its head.** A list read whole is searched where it is drawn; a list paged by the server
+  passes its search to the query (`search`), and a new search starts at the first page. A tab list keeps its search
+  in the component rather than the address, so it does not follow the reader to the next tab. Activity's titles are
+  worked out when read, so its search reads the subject's newest work (`ListActivityQuery.Search`). A list with no
+  rows and nothing narrowing it draws its search and funnel disabled (`NothingToNarrow`).
+- **A set of permissions is a table** (`PermissionsTable`): a row each, its area, what it is about and what it
+  allows in columns, and who may hold it, sorted by area.
+  Every empty list, queue or tab is drawn by `EmptyState` (which `RequestState` uses too): a glyph, a
+  title, what would put something there, and the action that does.
 - **A row is one link.** The row's name is a `row-link` anchor stretched across the row, so the row opens
   what it names wherever it is clicked, while staying an anchor the keyboard reaches and a middle-click
   opens. Any other link in the row keeps its own target. List pages and list tabs both work this way.

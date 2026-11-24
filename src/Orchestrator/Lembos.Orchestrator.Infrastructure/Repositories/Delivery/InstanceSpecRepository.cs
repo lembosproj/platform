@@ -58,9 +58,7 @@ internal sealed class InstanceSpecRepository(OrchestratorDbContext context) : II
             .AsNoTracking()
             .Where(value => EF.Property<EntityRef?>(value, InstanceSpecInputValueConfiguration.ReferenceTarget) == target)
             .Join(
-                context.InstanceSpecVersions.AsNoTracking()
-                    .Where(version => version.Status == VersionStatus.Published
-                                      || version.Status == VersionStatus.Deprecated),
+                context.InstanceSpecVersions.AsNoTracking().Where(InService),
                 value => value.OwnerVersionId,
                 version => version.Id,
                 (value, version) => new
@@ -107,6 +105,55 @@ internal sealed class InstanceSpecRepository(OrchestratorDbContext context) : II
                 .ThenBy(reference => reference.VersionTag, StringComparer.Ordinal)
         ];
     }
+
+    public async Task<IReadOnlyList<DependencyRead>> ListInServiceDependencyReadsAsync(
+        IReadOnlyCollection<EntityRef> subjects,
+        CancellationToken ct = default)
+    {
+        if (subjects.Count == 0)
+            return [];
+
+        var wanted = subjects.Distinct().ToList();
+
+        var rows = await context.InstanceSpecs.AsNoTracking()
+            .Where(spec => wanted.Contains(spec.SubjectRef))
+            .Join(
+                context.InstanceSpecVersions.AsNoTracking().Where(InService),
+                spec => spec.Id,
+                version => version.OwnerEntityId,
+                (spec, version) => new { spec.SubjectRef, VersionId = version.Id, version.VersionTag })
+            .Join(
+                context.Set<InputValue>().AsNoTracking()
+                    .Where(value => EF.Property<EntityRef?>(value, InstanceSpecInputValueConfiguration.ReferenceTarget) != null),
+                row => row.VersionId,
+                value => value.OwnerVersionId,
+                (row, value) => new
+                {
+                    row.SubjectRef,
+                    row.VersionId,
+                    row.VersionTag,
+                    Target = EF.Property<EntityRef?>(value, InstanceSpecInputValueConfiguration.ReferenceTarget)!,
+                    Path = EF.Property<string?>(value, InstanceSpecInputValueConfiguration.ReferencePath)!
+                })
+            .ToListAsync(ct);
+
+        return
+        [
+            .. rows
+                .GroupBy(row => (row.SubjectRef, row.Target, row.VersionId))
+                .Select(group => new DependencyRead(
+                    group.Key.SubjectRef,
+                    group.Key.Target,
+                    group.Key.VersionId,
+                    group.First().VersionTag,
+                    [.. group.Select(row => row.Path).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]))
+                .OrderBy(read => read.VersionTag, StringComparer.Ordinal)
+        ];
+    }
+
+    /// <summary>The versions anything may still resolve through. A withdrawn one is not, nor a draft.</summary>
+    private static readonly System.Linq.Expressions.Expression<Func<InstanceSpecVersion, bool>> InService =
+        version => version.Status == VersionStatus.Published || version.Status == VersionStatus.Deprecated;
 
     private IQueryable<InstanceSpec> WithVersions() =>
         context.InstanceSpecs

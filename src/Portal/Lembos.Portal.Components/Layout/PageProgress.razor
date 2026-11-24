@@ -1,0 +1,76 @@
+@implements IDisposable
+@inject PageActivity Activity
+
+@*
+    The app bar fills from the left while the page reads: a page that just opened, or a list after its search, a
+    filter or its page changed. The frame of the page stays on screen, so this is how the reader sees that the empty
+    part is coming.
+
+    A read has no known length, so the fill eases towards nine tenths and slows as it goes, and fades out from wherever
+    it reached once the read ends. It appears only after a short delay, in CSS, as every wait does: most reads answer
+    before a fill would be seen.
+*@
+
+<div class="page-progress @StateClass" role="progressbar" aria-label="Loading"
+     aria-hidden="@(_state == State.Filling ? "false" : "true")">
+    <div class="page-progress-fill"></div>
+</div>
+
+@code {
+    private enum State { Idle, Filling, Done }
+
+    /// <summary>How long a finished fill takes to fade before it is reset for the next read.</summary>
+    private static readonly TimeSpan FadeOut = TimeSpan.FromMilliseconds(450);
+
+    private State _state;
+
+    private CancellationTokenSource? _reset;
+
+    private string? StateClass => _state switch
+    {
+        State.Filling => "page-progress-filling",
+        State.Done => "page-progress-done",
+        _ => null
+    };
+
+    protected override void OnInitialized() => Activity.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        _reset?.Cancel();
+
+        if (Activity.Reading)
+        {
+            _state = State.Filling;
+            StateHasChanged();
+            return;
+        }
+
+        if (_state != State.Filling)
+            return;
+
+        _state = State.Done;
+        StateHasChanged();
+
+        // Reset once the fade has finished, so the next read fills from the left again.
+        var reset = _reset = new CancellationTokenSource();
+
+        try
+        {
+            await Task.Delay(FadeOut, reset.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        _state = State.Idle;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Activity.Changed -= OnChanged;
+        _reset?.Cancel();
+    }
+}

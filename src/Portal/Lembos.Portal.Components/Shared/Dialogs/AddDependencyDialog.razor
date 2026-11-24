@@ -1,0 +1,101 @@
+@*
+    Adding one dependency: what this relates to, and how.
+
+    The command replaces the whole set, so the dialog sends back everything the entity has with the new one added.
+    The page removes one from its row, so this dialog only ever adds.
+
+    Two shapes, because the domain allows two. A component may relate to anything in the catalogue in any of three
+    ways, so it picks a relation and a kind. A resource may only depend on other resources (the domain refuses
+    everything else), so it picks a resource and nothing more. Offering the choices and reporting the refusal would
+    teach that rule by breaking it.
+*@
+
+<EntityFormDialog ConfirmLabel="Add" SuccessMessage="Dependency added." OnSubmit="@Submit"
+                  Description="@Description">
+    <ChildContent Context="errors">
+        @if (errors.Has(GeneralField) || errors.Has(DependenciesField))
+        {
+            @* A refusal here is about the set, such as a cycle, not about a field, so it is shown once, above. *@
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                @(errors.First(DependenciesField) ?? errors.First(GeneralField))
+            </MudAlert>
+        }
+
+        @if (!Restricted)
+        {
+            <MudSelect T="string" Value="@_row.Type" ValueChanged="@SetType" Label="Relation"
+                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
+                @foreach (var type in CatalogDependencyTypes.All)
+                {
+                    <MudSelectItem T="string" Value="@type">@CatalogDependencyTypes.Describe(type)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <MudSelect T="string" Value="@_row.TargetType.Slug" ValueChanged="@SetTargetType" Label="Type"
+                       Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
+                @foreach (var kind in TargetTypes)
+                {
+                    <MudSelectItem T="string" Value="@kind.Slug">@kind.Singular</MudSelectItem>
+                }
+            </MudSelect>
+        }
+
+        <CatalogTargetPicker Type="@_row.TargetType" Value="@_row.Target" Exclude="@Id"
+                             ValueChanged="@(value => _row.Target = value)"
+                             Label="@(Restricted ? "Resource" : "Target")" />
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string DependenciesField = "Dependencies";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+
+    /// <summary>True for a resource, which may only depend on other resources.</summary>
+    /// <remarks>
+    /// Passed in rather than derived from the entity's type, so the rule lives with the page that knows the domain's
+    /// reason for it and this dialog stays a form.
+    /// </remarks>
+    [Parameter] public bool Restricted { get; set; }
+
+    /// <summary>What the entity depends on now, sent back unchanged beside the new one.</summary>
+    [Parameter] public IReadOnlyList<CatalogDependencyDraft> Current { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public Func<List<CatalogDependencyInput>, Task<MutationOutcome>> Save { get; set; } = null!;
+
+    private static readonly EntityType[] TargetTypes =
+        [EntityTypes.Components, EntityTypes.Apis, EntityTypes.Resources];
+
+    private CatalogDependencyDraft _row = new();
+
+    private string Description =>
+        Restricted
+            ? "A resource may only depend on other resources."
+            : "What this implements, calls, or needs in place before it can run.";
+
+    protected override void OnInitialized() => _row = Restricted
+        ? new CatalogDependencyDraft { Type = CatalogDependencyTypes.DependsOn, TargetType = EntityTypes.Resources }
+        : new CatalogDependencyDraft();
+
+    private void SetType(string? type) => _row.Type = type ?? CatalogDependencyTypes.DependsOn;
+
+    /// <summary>Changing the target's type clears the target.</summary>
+    /// <remarks>
+    /// The target belonged to the previous type, and keeping it would send a component's id labelled as an API. The
+    /// server would accept that as a well-formed reference to something that does not exist.
+    /// </remarks>
+    private void SetTargetType(string? slug)
+    {
+        _row.TargetType = TargetTypes.FirstOrDefault(kind => kind.Slug == slug) ?? EntityTypes.Resources;
+        _row.Target = null;
+    }
+
+    private Task<MutationOutcome> Submit() => _row.IsComplete
+        ? Save([.. Current.Append(_row).Where(row => row.IsComplete).Select(row => row.ToInput())])
+        : Task.FromResult(MutationOutcome.Refused(new Dictionary<string, string[]>
+        {
+            [DependenciesField] = [$"Pick the {(Restricted ? "resource" : "target")} it depends on."]
+        }));
+}

@@ -37,10 +37,6 @@ public partial class MainLayout : LayoutComponentBase, IDisposable
 
                 LayoutService.UpdateDarkModeState(settings.SystemDarkMode);
                 LayoutService.UpdateThemeModeState(settings.ThemeMode);
-
-                // Same reasoning as the theme, and the same window: a layout nested in this one reads the
-                // drawer state while it initialises, which is after this runs and before interop exists.
-                LayoutService.UpdateDrawerState(settings.DrawerOpen);
             }
 
             await PersistentSnackbar.RenderPersistedMessagesAsync();

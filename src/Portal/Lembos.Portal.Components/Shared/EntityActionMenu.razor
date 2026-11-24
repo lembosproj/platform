@@ -17,28 +17,34 @@
             @*
                 Two shapes, one gate. An entity's own commands open from an "Actions" pill — the filter pill's shape
                 and caret, so it reads as something that opens downward rather than as one more status chip beside
-                the title; an ellipsis said nothing about what it held. A labelled button is right for creating
-                things: it is the action a reader arrives wanting.
+                the title; an ellipsis said nothing about what it held. A menu of things to create is a list head's
+                plus, like every other act there.
             *@
             <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true"
                      OpenChanged="@(open => _open = open)">
                 <ActivatorContent Context="menu">
                     @if (Label is null)
                     {
-                        <button type="button" class="filter-pill" aria-haspopup="menu"
+                        <button type="button" class="filter-pill entity-actions-full" aria-haspopup="menu"
                                 aria-expanded="@(_open ? "true" : "false")"
                                 @onclick="@(args => menu.ToggleAsync(args))">
                             <span class="filter-pill-value">Actions</span>
                             <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
                         </button>
+
+                        @* On a phone, the same menu as an icon on the title's line: the pill took a line of its own
+                           there. Named "Actions" for a screen reader, which is what the pill says. No tooltip: a tap
+                           showed it past the screen's edge, and the page slid sideways to make room. *@
+                        <MudIconButton Icon="@LembosIcons.Ui.More" Size="Size.Small" Class="entity-actions-compact"
+                                       aria-label="Actions" aria-haspopup="menu"
+                                       aria-expanded="@(_open ? "true" : "false")"
+                                       OnClick="@(args => menu.ToggleAsync(args))" />
                     }
                     else
                     {
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@LembosIcons.Ui.Add" EndIcon="@LembosIcons.Ui.Dropdown"
-                                   aria-haspopup="menu" OnClick="@(args => menu.ToggleAsync(args))">
-                            @Label
-                        </MudButton>
+                        @* A list head's act, as ListHeadButton draws one: the plus named by its tooltip, opening on
+                           the kinds it can add. *@
+                        <ListHeadButton Label="@Label" Expanded="@_open" OnClick="@(args => menu.ToggleAsync(args))" />
                     }
                 </ActivatorContent>
                 <ChildContent>
@@ -87,7 +93,8 @@
     [Parameter, EditorRequired] public IReadOnlyList<EntityAction> Items { get; set; } = [];
 
     /// <summary>
-    /// Renders as a labelled button rather than the Actions pill. For a menu of things to create.
+    /// Renders as a list head's plus, named by this in its tooltip, rather than the Actions pill. For a menu of things
+    /// to create.
     /// </summary>
     [Parameter] public string? Label { get; set; }
 

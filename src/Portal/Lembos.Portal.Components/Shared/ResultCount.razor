@@ -6,11 +6,15 @@
     the last page. Hidden while the request is in flight, so a stale count is never shown beside fresh rows.
 *@
 
-@if (!Busy && Total > 0)
+@if (!Busy && Total > 0 && NumberOnly)
 {
-    <MudText Typo="Typo.body2" Class="@($"mud-text-secondary {Class}")">
-        @Total @(Total == 1 ? Noun : Plural)
-    </MudText>
+    @* The kind is already named beside it (ModuleBrowser), so the number alone, as a chip so it reads as a count
+       and not as a stray figure; the noun stays for a reader that cannot see the frame, and in the tooltip. *@
+    <CountPill Total="@Total" Label="@Phrase" />
+}
+else if (!Busy && Total > 0)
+{
+    <MudText Typo="Typo.body2" Class="@($"mud-text-secondary {Class}")">@Phrase</MudText>
 }
 
 @code {
@@ -31,4 +35,11 @@
     [Parameter] public string? PluralOverride { get; set; }
 
     private string Plural => PluralOverride ?? Noun + "s";
+
+    private string Phrase => $"{Total} {(Total == 1 ? Noun : Plural)}";
+
+    /// <summary>The name of the cascading value a frame that already names the kind sets, to draw the number alone.</summary>
+    public const string NumberOnlyCascade = "ResultCount.NumberOnly";
+
+    [CascadingParameter(Name = NumberOnlyCascade)] private bool NumberOnly { get; set; }
 }

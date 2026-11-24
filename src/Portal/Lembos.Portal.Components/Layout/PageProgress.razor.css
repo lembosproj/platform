@@ -1,0 +1,65 @@
+/* Over the app bar, the same height MudBlazor gives it on each screen size. It never takes a click. */
+.page-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--mud-appbar-height);
+    z-index: 1301;
+    pointer-events: none;
+    opacity: 0;
+}
+
+@media (max-width: 599.98px) {
+    .page-progress {
+        height: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 8);
+    }
+}
+
+/* A light, transparent tint of the primary colour: the bar's own controls stay readable through it. */
+.page-progress-fill {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+    transform: scaleX(0);
+    transform-origin: left center;
+}
+
+/* Shown only once the read has lasted a moment. A read that answers sooner shows nothing. */
+.page-progress-filling {
+    opacity: 1;
+    transition: opacity .15s ease-in .15s;
+}
+
+.page-progress-filling .page-progress-fill,
+.page-progress-done .page-progress-fill {
+    animation: page-progress-fill 8s cubic-bezier(.1, .7, .2, 1) forwards;
+}
+
+/* Held where it reached while it fades. */
+.page-progress-done {
+    opacity: 0;
+    transition: opacity .3s ease-out .1s;
+}
+
+.page-progress-done .page-progress-fill {
+    animation-play-state: paused;
+}
+
+@keyframes page-progress-fill {
+    from {
+        transform: scaleX(0);
+    }
+
+    to {
+        transform: scaleX(.9);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-progress-filling .page-progress-fill,
+    .page-progress-done .page-progress-fill {
+        animation: none;
+        transform: scaleX(1);
+    }
+}

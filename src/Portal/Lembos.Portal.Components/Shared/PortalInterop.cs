@@ -115,6 +115,21 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
         catch (ObjectDisposedException) { }
     }
 
+    /// <summary>
+    /// Moves focus to the page's title, unless something else already holds it. A page left before the call lands, or
+    /// a circuit already gone, makes it a no-op.
+    /// </summary>
+    public async Task FocusTitleAsync()
+    {
+        try
+        {
+            var module = await Module;
+            await module.InvokeVoidAsync("focusTitle");
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
+    }
+
     /// <summary>Brings the element <paramref name="selector"/> finds to the top of whichever box scrolls it.</summary>
     public async Task BringIntoViewAsync(string selector)
     {

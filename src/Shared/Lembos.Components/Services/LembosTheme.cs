@@ -98,8 +98,9 @@ public static class LembosTheme
             RippleOpacity = 0.10
         },
         // Narrower than MudBlazor's 240px: the longest entry is one word, and what the drawer does not take the pages'
-        // tables do.
-        LayoutProperties = new LayoutProperties { DrawerWidthLeft = "200px" },
+        // tables do. The app bar is shorter than its 64px for the same reason: it holds one row of small controls, and
+        // the height it does not take the pages do. Everything below the bar reads this value, not a number.
+        LayoutProperties = new LayoutProperties { DrawerWidthLeft = "200px", AppbarHeight = "52px" },
         ZIndex = new ZIndex
         {
             AppBar = 1000,

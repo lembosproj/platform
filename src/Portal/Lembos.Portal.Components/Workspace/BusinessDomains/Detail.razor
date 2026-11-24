@@ -27,15 +27,15 @@
         {
             <PageHeader Title="@domain.QualifiedName" Description="@domain.Metadata?.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@domain.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(domain)" />
                 </Actions>
             </PageHeader>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     @*
                         Where it sits in the hierarchy and who owns it, as places to go; then its own facts in
@@ -54,10 +54,7 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@domain.Name" />
-                                    <Property Name="Namespace" Value="@domain.Namespace" />
                                     <Property Name="Type" Value="@domain.Type.ToString()" />
-                                    <Property Name="Status"><StatusChip Value="@domain.Status" /></Property>
                                     <AuditProperties CreatedAt="@domain.Audit?.CreatedAt"
                                                      CreatedBy="@domain.Audit?.CreatedBy"
                                                      ModifiedAt="@domain.Audit?.LastModifiedAt"
@@ -82,13 +79,13 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Contents", ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.BusinessDomain" IconColor="Color.Info">
+                <MudTabPanel Text="Contents" Tag="@(ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.BusinessDomain" IconColor="Color.Info">
                     @*
                         Child domains and software systems in one table. A domain parents both, and
                         "what is under this" is one question — asking it of two separate cards made
                         the reader add up two counts to answer it.
                     *@
-                    <CatalogEntryTable Title="Contents" Entries="@_contentsRows" Types="@ContainedTypes"
+                    <CatalogEntryTable Title="Contents" ReadPermission="@PermissionNames.CatalogDomainsRead" Entries="@_contentsRows" Types="@ContainedTypes"
                                        Totals="@ContentsTotals"
                                        Selected="@ContentsType" SelectedChanged="@OnContentsTypeChanged"
                                        Page="@_contentsPage" PageChanged="@OnContentsPageChanged"
@@ -96,15 +93,15 @@
                                        EmptyTitle="Nothing under this domain yet"
                                        EmptyDescription="@ContentsEmptyDescription">
                         <Actions>
-                            <EntityActionMenu Items="@CreateActions" Label="New" />
+                            <EntityActionMenu Items="@CreateActions" Label="Add contents" />
                         </Actions>
                     </CatalogEntryTable>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, domain.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@domain.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

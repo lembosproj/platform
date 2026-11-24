@@ -30,6 +30,17 @@ public static partial class ComponentNode
         CancellationToken cancellationToken) =>
         await dependentsByTargetId.LoadAsync(component.Id, cancellationToken) ?? [];
 
+    /// <summary>
+    /// The dependencies this component's spec versions in service read outputs from, a row per version and entry. Removing
+    /// one of these is refused until no version in service reads it.
+    /// </summary>
+    [Operation<ListComponentDependencyReadsQuery>]
+    public static async Task<IReadOnlyList<DependencyReadDto>> GetDependencyReadsAsync(
+        [Parent] ComponentModel component,
+        IDependencyReadsByComponentIdDataLoader dependencyReads,
+        CancellationToken cancellationToken) =>
+        await dependencyReads.LoadAsync(component.Id, cancellationToken) ?? [];
+
     [FieldPermission(PermissionNames.OrganizationGroupsRead)]
     public static async Task<GroupModel?> GetOwnerAsync(
         [Parent] ComponentModel component,

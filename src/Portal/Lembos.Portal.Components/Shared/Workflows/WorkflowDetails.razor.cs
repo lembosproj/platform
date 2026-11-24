@@ -259,6 +259,8 @@ public partial class WorkflowDetails : LembosComponentBase
             ? named
             : WorkflowPresentation.OpeningStep(ExecutionOf(workflow, group)) ?? GroupOf(workflow, group)?.Steps.FirstOrDefault()?.Key;
 
+    private static bool HasSeveralGroups(IWorkflowDetailFields workflow) => workflow.Groups.Count > 1;
+
     private static IWorkflowGroupFields? GroupOf(IWorkflowDetailFields workflow, string key) =>
         workflow.Groups.Cast<IWorkflowGroupFields>().FirstOrDefault(group => group.Key == key);
 

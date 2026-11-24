@@ -31,9 +31,11 @@
         {
             <PageHeader Title="@policy.QualifiedName" Description="@policy.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@PolicyVocabulary.Label(policy.Category)</MudChip>
                     <StatusChip Value="@policy.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(policy)" />
                 </Actions>
             </PageHeader>
@@ -74,9 +76,7 @@
                             Hint="The entity types this policy is evaluated against. Empty governs every type." />
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
@@ -87,10 +87,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@policy.Name" />
-                                    <Property Name="Namespace" Value="@policy.Namespace" />
-                                    <Property Name="Category" Value="@PolicyVocabulary.Label(policy.Category)" />
-                                    <Property Name="Status"><StatusChip Value="@policy.Status" /></Property>
                                     <Property Name="Governs">
                                         <MudText Typo="Typo.body2">@PolicyVocabulary.Scope(policy.Scope.EntityTypes, policy.Scope.SpecificEntities)</MudText>
                                         @foreach (var named in policy.Scope.SpecificEntities ?? [])
@@ -104,6 +100,11 @@
                                                      ModifiedBy="@policy.Audit?.LastModifiedBy" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
                         <MudItem xs="12">
                             <DetailCard Title="What it checks" Icon="@LembosIcons.PolicyRule" IconColor="Color.Tertiary">
@@ -131,7 +132,7 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Versions", policy.Versions.Count)" ToolTip="@Counts.Whole(policy.Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
+                <MudTabPanel Text="Versions" Tag="@(policy.Versions.Count)" ToolTip="@Counts.Whole(policy.Versions.Count)" Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
                     @if (Selected is null)
                     {
                         <NoVersionYet Message="Nothing says what this policy checks, so it decides nothing until a version is published."
@@ -298,10 +299,10 @@
                     }
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, policy.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@policy.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

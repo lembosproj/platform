@@ -8,8 +8,8 @@
 
 # A page of a subject's workflows, newest first, and how many there are of each type for the filters. Types and
 # statuses are the server's names for them, as strings.
-query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $skip: Int, $take: Int) {
-  activity(subjectId: $subjectId, types: $types, statuses: $statuses, skip: $skip, take: $take) {
+query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $search: String, $skip: Int, $take: Int) {
+  activity(subjectId: $subjectId, types: $types, statuses: $statuses, search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       ...ActivityRowFields
@@ -17,6 +17,13 @@ query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $s
   }
   activityCounts(subjectId: $subjectId) {
     ...ActivityCountsFields
+  }
+}
+
+# How much work a subject has, for its Activity tab's chip before the tab is opened.
+query CountActivity($subjectId: UUID!) {
+  activityCounts(subjectId: $subjectId) {
+    total
   }
 }
 

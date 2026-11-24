@@ -18,12 +18,13 @@
 *@
 <MudPaper Outlined="true" Elevation="0" Class="detail-card pa-4 h-100 w-100 flex-grow-1">
     <div class="detail-card-head d-flex align-center justify-space-between mb-3" style="gap:.5rem">
-        <div class="d-flex align-center" style="gap:.625rem">
+        <div class="d-flex align-center" style="gap:.5rem">
             @if (Icon is not null)
             {
                 <ToneIcon Icon="@Icon" Color="@IconColor" Size="Size.Small" />
             }
-            <MudText Typo="Typo.subtitle2">@Title</MudText>
+            @* A section of the page, so a heading a screen reader can move between, under the page's h1. *@
+            <MudText Typo="Typo.subtitle2" HtmlTag="h2">@Title</MudText>
         </div>
         @if (Actions is not null)
         {

@@ -1,0 +1,59 @@
+@*
+    A set of permissions as a table: a row each, its area, what it is about and what it allows in columns, and who may
+    hold it. A role's own, or what a person or a service account holds through all their roles.
+
+    A table rather than chips under area headings: forty chips wrapped across the width read as one block, the eye
+    found no column to run down, and "may it archive components?" meant reading every chip. Sorted by area and then by
+    what it is about, so each area's rows stay together, and searched in the head as every list is (PanelHead).
+*@
+
+<ListPanel Title="@Title" Count="@(Busy || Error is not null ? null : Permissions.Count)" Actions="@Actions"
+           Search="@_search" SearchChanged="@SearchFor" NothingToNarrow="@(!Busy && Error is null && Permissions.Count == 0)">
+    <ChildContent>
+        <RequestState Busy="@Busy" Error="@Error" OnRetry="@OnRetry"
+                      IsEmpty="@(!Busy && Error is null && Rows.Count == 0)"
+                      EmptyTitle="@(_search is null ? EmptyTitle : "Nothing matches")"
+                      EmptyIcon="@LembosIcons.Permission"
+                      EmptyDescription="@(_search is null ? EmptyDescription : "No permission here matches this search.")">
+            <ChildContent>
+                @if (Before is not null)
+                {
+                    <div class="permissions-before">@Before</div>
+                }
+                <MudTable Items="@Rows" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+                    <HeaderContent>
+                        <MudTh>Area</MudTh>
+                        <MudTh>About</MudTh>
+                        <MudTh>Allows</MudTh>
+                        <MudTh>Held by</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="row">
+                        <MudTd DataLabel="Area">
+                            <span class="permissions-cell" title="@row.Value">
+                                <MudIcon Icon="@LembosIcons.Permission" Size="Size.Small" Color="Color.Secondary" />
+                                @row.Area
+                            </span>
+                        </MudTd>
+                        <MudTd DataLabel="About">@row.About</MudTd>
+                        <MudTd DataLabel="Allows">@row.Allows</MudTd>
+                        <MudTd DataLabel="Held by">
+                            @if (row.MachineOnly)
+                            {
+                                <MudTooltip Text="Only a service account may hold this. No person is given it, whatever their role.">
+                                    <span class="permissions-cell">
+                                        <MudIcon Icon="@LembosIcons.ServiceAccount" Size="Size.Small" Color="Color.Warning" />
+                                        Service accounts only
+                                    </span>
+                                </MudTooltip>
+                            }
+                            else
+                            {
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">Anyone given it</MudText>
+                            }
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </ChildContent>
+        </RequestState>
+    </ChildContent>
+</ListPanel>

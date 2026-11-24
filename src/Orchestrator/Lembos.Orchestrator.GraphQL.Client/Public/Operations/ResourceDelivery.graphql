@@ -100,8 +100,8 @@ fragment ResourcePlacement on WorkloadInstance {
 
 # One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
 # more slots than that is listed page by page rather than cut short.
-query ListResourcePlacements($resourceId: UUID!, $skip: Int, $take: Int) {
-  placements: workloadInstances(subjectId: $resourceId, type: "Resource", skip: $skip, take: $take) {
+query ListResourcePlacements($resourceId: UUID!, $search: String, $skip: Int, $take: Int) {
+  placements: workloadInstances(subjectId: $resourceId, type: "Resource", search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       ...ResourcePlacement

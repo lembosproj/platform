@@ -1,3 +1,5 @@
+using Lembos.Orchestrator.GraphQL.Client;
+
 namespace Lembos.Portal.Components.Shared;
 
 /// <summary>
@@ -81,4 +83,12 @@ public sealed class CatalogDependencyDraft
 
     /// <summary>Complete enough to send. A row with no target is one somebody has started and not finished.</summary>
     public bool IsComplete => Target is not null;
+
+    /// <summary>The row as the command takes it. Only a complete row can be sent.</summary>
+    public CatalogDependencyInput ToInput() => new()
+    {
+        Type = Type,
+        TargetType = Target!.TargetType,
+        TargetId = Target.Id
+    };
 }

@@ -14,19 +14,17 @@
     URL (WebhookLinks.OpenParam), so a link names a webhook.
 *@
 
-<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
-              IsEmpty="@(!Busy && Error is null && Webhooks.Count == 0)"
-              EmptyTitle="No webhooks"
-              EmptyIcon="@LembosIcons.Ui.Webhook"
-              EmptyDescription="@($"A webhook posts {GroupName}'s runs, workflows and checks to an endpoint of its own — a chat bot, an incident tool, a pipeline — signed, so it can tell they came from Lembos.")">
-    <EmptyActions>
-        @AddButton
-    </EmptyActions>
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@Load">
     <ChildContent>
         <VersionSwitcher Label="Webhooks" NameColumn="Webhook" BackLabel="Back to every webhook"
                          Options="@Options" Selected="@_selected" SelectedChanged="@Select"
                          Open="@(Open is not null)" OnClose="@Close">
-            <Actions>
+            <Empty>
+                @* Under the list's head, which keeps its note and its plus: an empty tab reads as every other. *@
+                <EmptyState Title="No webhooks" Icon="@LembosIcons.Ui.Webhook"
+                            Description="@($"A webhook posts {GroupName}'s runs, workflows and checks to an endpoint of its own — a chat bot, an incident tool, a pipeline — signed, so it can tell they came from Lembos.")" />
+            </Empty>
+            <Note>
                 @* The (i) alone: beside a webhook open, the list is too narrow for a clause as well. *@
                 <CardNote Title="Webhooks">
                     <MudText Typo="Typo.body2">
@@ -37,6 +35,8 @@
                         goes there until it accepts it. Every member sees them; those who can change the group set them.
                     </MudText>
                 </CardNote>
+            </Note>
+            <Actions>
                 @AddButton
             </Actions>
             <ChildContent>

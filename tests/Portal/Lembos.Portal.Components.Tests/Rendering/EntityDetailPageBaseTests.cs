@@ -128,6 +128,77 @@ public class EntityDetailPageBaseTests : PortalTestContext
         Assert.AreEqual(other, _probe.Requests[^1].Id);
     }
 
+    // Why: the router sets the route parameters again on every navigation, a query-string change too. A page that
+    // read its entity again on each one went back to its loading state for every tab, sheet and filter.
+    [TestMethod]
+    public void AChangedQuery_KeepsTheEntityOnScreen_WithoutReadingItAgain()
+    {
+        var cut = Open();
+        Shows(cut, "Maintainer");
+        var reads = _probe.Requests.Count;
+
+        cut.InvokeAsync(() => cut.Instance.SelectTab(1));
+        cut.Render(parameters => parameters.Add(page => page.Id, RoleId));
+
+        cut.WaitForAssertion(() => Assert.AreEqual("1", cut.Find("#tab").TextContent));
+        Assert.AreEqual(reads, _probe.Requests.Count);
+        Assert.IsEmpty(cut.FindAll("[role=status]"));
+        Assert.AreEqual("Maintainer", cut.Find("h1").TextContent);
+    }
+
+    // Why: the router keeps the page when only the id changes. Reading the query only on the same path left the
+    // first entity's tab open on the second, under an address that names no tab.
+    [TestMethod]
+    public void MovingToAnotherEntity_OpensTheTabItsAddressNames()
+    {
+        var other = Guid.Parse("0198a0e4-0000-7000-8000-000000000002");
+        var cut = Open("?tab=audit");
+        cut.WaitForAssertion(() => Assert.AreEqual("2", cut.Find("#tab").TextContent));
+
+        Navigation.NavigateTo($"organization/roles/{other}");
+        cut.Render(parameters => parameters.Add(page => page.Id, other));
+
+        cut.WaitForAssertion(() => Assert.AreEqual(other, _probe.Requests[^1].Id));
+        cut.WaitForAssertion(() => Assert.AreEqual("0", cut.Find("#tab").TextContent));
+    }
+
+    // Why: a link to another entity's dialog is followed from a page the router keeps, so its key has to be read
+    // there too, or the link opens the page and not the dialog.
+    [TestMethod]
+    public void MovingToAnotherEntity_OpensTheDialogItsAddressNames()
+    {
+        var other = Guid.Parse("0198a0e4-0000-7000-8000-000000000002");
+        var cut = Open();
+        Shows(cut, "Maintainer");
+
+        Navigation.NavigateTo($"organization/roles/{other}?dialog={ProbeDetailPage.RenameDialog}");
+        cut.Render(parameters => parameters.Add(page => page.Id, other));
+
+        cut.WaitForAssertion(() => Assert.HasCount(1, _probe.DialogsOpened));
+    }
+
+    // Why: the router focuses the page's h1 before a detail page has loaded its entity, when there is no title yet, so
+    // a screen reader announced nothing about the page that opened. A refresh nobody asked for must not move focus.
+    [TestMethod]
+    public void ArrivingAtAnEntity_FocusesItsTitle_ButARefreshDoesNot()
+    {
+        var module = JSInterop.SetupModule("./_content/Lembos.Portal.Components/js/portal.js");
+        var other = Guid.Parse("0198a0e4-0000-7000-8000-000000000002");
+
+        var cut = Open();
+        Shows(cut, "Maintainer");
+        cut.WaitForAssertion(() => Assert.HasCount(1, module.Invocations["focusTitle"]));
+
+        ActivityHub.Announce(new EntityActivity(RoleId, "role", "changed", 2, DateTimeOffset.UtcNow));
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.HasCount(1, module.Invocations["focusTitle"]);
+
+        Navigation.NavigateTo($"organization/roles/{other}");
+        cut.Render(parameters => parameters.Add(page => page.Id, other));
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, module.Invocations["focusTitle"]));
+    }
+
     [TestMethod]
     public void TheOpenTab_IsReadFromTheUrl_ByName()
     {

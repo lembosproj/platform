@@ -479,12 +479,20 @@ public abstract class LembosComponentBase : ComponentBase, IDisposable
     {
         var path = new Uri(args.Location).AbsolutePath;
 
-        // Only when the query changed on the same page. A path change means a different component is about
-        // to be rendered, and running these hooks against the outgoing one opens dialogs over data that is
-        // already being replaced.
+        // The async hook and the dialog only when the query changed on the same page. A path change usually
+        // means a different component is about to be rendered, and running them against the outgoing one opens
+        // dialogs over data that is already being replaced.
+        //
+        // The new address is still read. The router keeps the component when only the route's id changes, such
+        // as one component's page to another's, and without this the second showed the first one's tab, and a
+        // dialog named in the link did not open. The detail page opens that dialog once its entity is loaded.
         if (!string.Equals(path, _previousPath, StringComparison.Ordinal))
         {
             _previousPath = path;
+
+            var moved = QueryParamState.Initial(args.Location);
+            Apply(moved);
+            _previousParams = moved.Snapshot();
             return;
         }
 
@@ -507,8 +515,12 @@ public abstract class LembosComponentBase : ComponentBase, IDisposable
     /// </summary>
     private void OnAuthenticationStateChanged(Task<AuthenticationState> _) => _watcher?.Resync();
 
+    /// <summary>Runs first when the component is disposed, for what a derived class must let go of.</summary>
+    protected virtual void OnDisposing() { }
+
     public void Dispose()
     {
+        OnDisposing();
         DeclaredDialogs.Forget(this);
         Navigation.LocationChanged -= OnLocationChanged;
         Authentication.AuthenticationStateChanged -= OnAuthenticationStateChanged;

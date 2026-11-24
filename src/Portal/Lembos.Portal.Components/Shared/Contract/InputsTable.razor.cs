@@ -153,6 +153,16 @@ public partial class InputsTable : ComponentBase
     /// </summary>
     private bool Full => !Compact && Supplied is null;
 
+    private IReadOnlyList<string> Headings =>
+    [
+        "Name",
+        "Type",
+        .. Full ? ["Owner", "Provider", "Value", "Default"] : Array.Empty<string>(),
+        .. Supplied is not null ? [ValueLabel] : Array.Empty<string>(),
+        .. ResolvedColumn ? [ResolvedLabel] : Array.Empty<string>(),
+        .. ComparedColumn ? [ComparedLabel] : Array.Empty<string>()
+    ];
+
     private readonly ContractTreeState _tree = new();
 
     private static string EntryCount(int count) => count == 1 ? "1 entry" : $"{count} entries";

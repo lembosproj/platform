@@ -6,16 +6,6 @@
     min-height: 0;
 }
 
-/* The versions' and the releases' head, to the pixel, so moving between tabs does not move the title. */
-.list-panel-head {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    min-height: 3rem;
-    padding: .5rem .75rem .5rem 1rem;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
 .list-panel-toolbar {
     display: flex;
     flex-wrap: wrap;

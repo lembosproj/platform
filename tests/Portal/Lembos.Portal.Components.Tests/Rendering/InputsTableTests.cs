@@ -66,6 +66,28 @@ public class InputsTableTests : PortalTestContext
         Assert.IsEmpty(cut.FindAll("[aria-label='Show item 1 of hosts']"));
     }
 
+    // Why: stacked on a phone, the table has no head, and each value is named by the heading its style carries for
+    // its column. A style that drifted from the head named a value wrongly, and nothing failed.
+    [TestMethod]
+    public void StackedRows_NameEachValue_ByItsColumnsHeading()
+    {
+        var full = Render<InputsTable>(parameters => parameters.Add(table => table.Inputs, [Database()]));
+        var beside = Render<InputsTable>(parameters => parameters
+            .Add(table => table.Inputs, [Database()])
+            .Add(table => table.Supplied, "{}")
+            .Add(table => table.ValueLabel, "Given \"here\""));
+
+        CollectionAssert.AreEqual(
+            new[] { "Name", "Type", "Owner", "Provider", "Value", "Default" },
+            full.FindAll("thead th").Select(heading => heading.TextContent).ToArray());
+        Assert.AreEqual(
+            """--contract-col-1:"Name";--contract-col-2:"Type";--contract-col-3:"Owner";--contract-col-4:"Provider";--contract-col-5:"Value";--contract-col-6:"Default";""",
+            full.Find(".contract-stack").GetAttribute("style"));
+        Assert.AreEqual(
+            """--contract-col-1:"Name";--contract-col-2:"Type";--contract-col-3:"Given \"here\"";""",
+            beside.Find(".contract-stack").GetAttribute("style"));
+    }
+
     private static IInputDefinitionFields Database() => Stub.Of<IInputDefinitionFields>(new
     {
         Id = Guid.CreateVersion7(),

@@ -1,27 +1,34 @@
 using Lembos.Components.Icons;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace Lembos.Portal.Components.Shared;
 
 public partial class ListHeadButton : ComponentBase
 {
-    /// <summary>
-    /// The name of the cascading value that a list puts around the actions in its head. The value says whether the list
-    /// sits beside an open item.
-    /// </summary>
-    public const string BesideDetailsValue = "list-beside-details";
+    /// <summary>What the act does, such as "New component": the tooltip and the button's accessible name.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
     /// <summary>
-    /// What the action is called: the button's text, or the tooltip and accessible name of an icon button.
+    /// The words beside the icon on a wide screen: the verb alone ("New", "Add"), since the list it heads already says
+    /// what it adds to. Set it where the first word of <see cref="Label"/> is not enough ("Mark all read").
     /// </summary>
-    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Text { get; set; }
 
     [Parameter] public string Icon { get; set; } = LembosIcons.Ui.Add;
 
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>Whether the menu the act opens is open. Null where the act opens no menu.</summary>
+    [Parameter] public bool? Expanded { get; set; }
+
     [Parameter] public bool Disabled { get; set; }
 
-    [Parameter] public EventCallback OnClick { get; set; }
+    /// <summary>Why the act is not offered, shown in place of the label while it is disabled.</summary>
+    [Parameter] public string? DisabledReason { get; set; }
 
-    /// <summary>Whether the list is the narrow column beside an open item. The list provides the value.</summary>
-    [CascadingParameter(Name = BesideDetailsValue)] public bool BesideDetails { get; set; }
+    /// <summary>The permission the act's contract declares. A reader without it is not offered the act.</summary>
+    [Parameter] public string? Permission { get; set; }
+
+    private string Shown => Text ?? Label.Split(' ', 2)[0];
 }

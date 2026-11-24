@@ -28,12 +28,13 @@ public static partial class ArtifactQueries
         Guid? componentId = null,
         string? status = null,
         string? repository = null,
-        IReadOnlyList<Guid>? ownerIds = null)
+        IReadOnlyList<Guid>? ownerIds = null,
+        string? search = null)
     {
         var (page, pageSize) = OffsetPaging.ToPage(skip, take);
 
         var result = await mediator.SendAsync<ListArtifactsQuery, PagedResult<ArtifactModel>>(
-            new ListArtifactsQuery(componentId, status, repository, page, pageSize, OwnerIds: ownerIds),
+            new ListArtifactsQuery(componentId, status, repository, page, pageSize, OwnerIds: ownerIds, Search: search),
             cancellationToken);
 
         return result.ToSegment();

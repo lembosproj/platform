@@ -8,8 +8,10 @@
 *@
 
 <div class="d-inline-flex align-center" style="gap:.375rem">
-    <MudIcon Icon="@(IsService ? LembosIcons.ServiceAccount : LembosIcons.User)"
-             Color="@(IsService ? Color.Default : Color.Primary)" Size="Size.Small" />
+    @* On its tile, in its kind's colour, as the rail and every row draw a user or a service account: a reader who has
+       learned the two colours there finds the machines in a trail without reading a name. *@
+    <ToneIcon Icon="@(IsService ? EntityTypes.ServiceAccounts.Icon : EntityTypes.Users.Icon)"
+              Color="@(IsService ? EntityTypes.ServiceAccounts.Color : EntityTypes.Users.Color)" Size="Size.Small" />
     @*
         An entry with no actor is not a gap in the data. Seeding writes one, and so does anything the platform
         did on its own behalf — so the fallback says which it was rather than leaving a blank cell.

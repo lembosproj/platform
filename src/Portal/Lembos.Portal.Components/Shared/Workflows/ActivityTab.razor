@@ -14,35 +14,12 @@
 
 <div class="@($"activity page-fill {(OpenWorkflow is null ? "activity-table" : "activity-split")}")">
     <div class="activity-list">
-        <div class="activity-head">
-            <MudText Typo="Typo.subtitle2">@Title</MudText>
-            @if (_total is { } total)
-            {
-                <MudText Typo="Typo.caption" Class="mud-text-secondary" title="@Counts.Whole(total)">@Counts.Short(total)</MudText>
-            }
-            <MudSpacer />
-            <FilterMenu Label="Status" Value="@_status" ValueChanged="@NarrowToStatus" Options="@StatusOptions" />
-            <CascadingValue Name="@ListHeadButton.BesideDetailsValue" Value="@(OpenWorkflow is not null)">
-                @HeadActions
-            </CascadingValue>
-        </div>
-
-        @* Over the table, hidden from the column beside a workflow, which is for moving between workflows. *@
-        @if (_counts is { } counts)
-        {
-            <nav class="activity-kinds" aria-label="Kinds of work">
-                <a class="@KindClass(null)" href="@KindHref(null)" aria-current="@(_type is null ? "true" : null)">
-                    @DefaultLabel <span class="activity-kind-count">@counts.Total</span>
-                </a>
-                @foreach (var kind in Kinds)
-                {
-                    <a class="@KindClass(kind.Key)" href="@KindHref(kind.Key)" aria-current="@(_type == kind.Key ? "true" : null)"
-                       @key="kind.Key">
-                        @kind.Label <span class="activity-kind-count">@CountOf(counts, kind)</span>
-                    </a>
-                }
-            </nav>
-        }
+        <PanelHead Title="@Title" Count="@_total" TabCount="@_counts?.Total" Actions="@HeadActions"
+                   Filters="@ActivityFilters"
+                   ActiveFilterCount="@((_type is null ? 0 : 1) + (_status is null ? 0 : 1))" OnClearFilters="@ClearFilters"
+                   FilterPermission="@PermissionNames.AutomationWorkflowsRead"
+                   NothingToNarrow="@(_counts is { Total: 0 } && !Narrows)"
+                   Search="@_search" SearchChanged="@OnSearchChanged" />
 
         <RequestState Busy="@(_rows is null && _error is null)" Error="@_error" OnRetry="@ReloadAsync"
                       IsEmpty="@(_rows is { Count: 0 })"
@@ -58,7 +35,8 @@
 
                         <div class="@($"activity-row{(open ? " activity-row-open" : null)}")" role="listitem" @key="row.Id">
                             <div class="activity-row-main">
-                                <MudIcon Icon="@WorkflowPresentation.Icon(row.Type)" Size="Size.Small" Class="activity-row-icon" />
+                                <ToneIcon Icon="@WorkflowPresentation.Icon(row.Type)" Color="Color.Default" Size="Size.Small"
+                                          Class="activity-row-icon" />
                                 <span class="activity-row-description">
                                     <span class="activity-row-tagline">
                                         @* The whole row is this link: it is drawn over the row, under its one button. *@
@@ -110,3 +88,19 @@
         </div>
     }
 </div>
+
+@code {
+    /// <summary>
+    /// The kind of work and its status, as the head's filter sheet draws them. Each kind names how many it holds, as
+    /// the server counted them, so a reader sees where the work is before picking one.
+    /// </summary>
+    private RenderFragment ActivityFilters =>
+        @<text>
+            @if (Kinds.Count > 0)
+            {
+                <FilterMenu Label="Type" Value="@_type" ValueChanged="@NarrowToKind" Options="@KindOptions"
+                            AnyText="@(_counts is { } counts ? $"{DefaultLabel} ({counts.Total})" : DefaultLabel)" />
+            }
+            <FilterMenu Label="Status" Value="@_status" ValueChanged="@NarrowToStatus" Options="@StatusOptions" />
+        </text>;
+}

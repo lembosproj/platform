@@ -29,10 +29,7 @@
                ActiveFilterCount="@ActiveFilterCount" OnClearFilters="@ClearFilters">
     <Actions>
         <PermissionView Permission="@PermissionNames.CatalogComponentsWrite">
-            <MudButton StartIcon="@LembosIcons.Ui.Add" Variant="Variant.Filled" Color="Color.Primary"
-                       OnClick="@(() => OpenDialogByKey(CreateDialog))">
-                New component
-            </MudButton>
+            <ListHeadButton Label="New component" OnClick="@(() => OpenDialogByKey(CreateDialog))" />
         </PermissionView>
     </Actions>
 
@@ -59,7 +56,7 @@
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.Component">
             <EmptyActions>

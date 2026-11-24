@@ -44,13 +44,15 @@ public static partial class WorkloadInstanceQueries
         string? health = null,
         bool? driftedOnly = null,
         string? slotName = null,
-        IReadOnlyList<Guid>? ownerIds = null)
+        IReadOnlyList<Guid>? ownerIds = null,
+        string? search = null)
     {
         var (page, pageSize) = OffsetPaging.ToPage(skip, take);
 
         var result = await mediator.SendAsync<ListWorkloadInstancesQuery, PagedResult<WorkloadInstanceModel>>(
             new ListWorkloadInstancesQuery(
-                type, subjectId, environmentId, lifecycle, health, driftedOnly, page, pageSize, slotName, OwnerIds: ownerIds),
+                type, subjectId, environmentId, lifecycle, health, driftedOnly, page, pageSize, slotName, OwnerIds: ownerIds,
+                Search: search),
             cancellationToken);
 
         return result.ToSegment();

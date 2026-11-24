@@ -1,0 +1,57 @@
+@*
+    The head every list on a page shares — a tab's list, the versions, the work, the inbox: its title and count, an
+    explanation behind an (i), its filters behind a funnel, and its acts. One component, so they read alike and their
+    rules are kept once:
+
+    - A title its tab already says is not drawn again (TabTitles); it stays as the list's heading for a screen reader,
+      and its count moves to the tab's chip (DetailTabs).
+    - Filters are a FilterSheet: the funnel here, the fields in a sheet.
+    - An act is a ListHeadButton: an icon named by its tooltip, and its words beside it on a wide screen.
+    - A list that can be searched starts the line with its search, as a module's results card does, and its title is
+      not drawn: the search's placeholder names the list. One that cannot starts it with its explanation (i), if any.
+    - The count, the funnel and the acts end the line in that order, as on a module's results card, so a list reads
+      the same in a module and in a tab. The count is a CountPill there, except where its tab's chip already says it:
+      under a tab titled as the list, or for a searched list under a tab that counts.
+    - A list with no rows and nothing set to narrow it draws its search and funnel disabled (NothingToNarrow).
+    - With nothing at all to show, the head takes no room. The title stays for a screen reader.
+*@
+
+<header class="panel-head">
+    @if (Within is { Length: > 0 } within)
+    {
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@within ›</MudText>
+    }
+    @if (RepeatsItsTab || HasSearch)
+    {
+        <h2 class="panel-head-unseen">@Title</h2>
+    }
+    else
+    {
+        <MudText Typo="Typo.subtitle2" HtmlTag="h2">@Title</MudText>
+    }
+    @if (HasSearch)
+    {
+        @* The module's search, in the same place: it starts the line, and the count and the acts end it. *@
+        <div class="panel-head-search">
+            <MudTextField T="string" Value="@Search" ValueChanged="@SearchChanged" DebounceInterval="300"
+                          Placeholder="@SearchLabel" aria-label="@SearchLabel"
+                          Adornment="Adornment.Start" AdornmentIcon="@LembosIcons.Ui.Search"
+                          Variant="Variant.Text" Underline="false" Margin="Margin.Dense"
+                          Immediate="true" Clearable="true" Disabled="@NothingToNarrow" />
+        </div>
+    }
+    @Note
+    <div class="panel-head-gap"></div>
+    @if (ShownCount is { } shown)
+    {
+        <CountPill Total="@shown" Label="@($"{Title}: {shown}")" />
+    }
+    @if (Filters is not null && FilterPermission is { Length: > 0 } permission)
+    {
+        <FilterSheet Title="@($"Filter {Title.ToLowerInvariant()}")" ActiveCount="@ActiveFilterCount" Disabled="@NothingToNarrow"
+                     OnClear="@OnClearFilters" Permission="@permission" Key="@FilterKey">
+            @Filters
+        </FilterSheet>
+    }
+    @Actions
+</header>

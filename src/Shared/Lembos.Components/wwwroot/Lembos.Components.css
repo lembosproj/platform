@@ -114,7 +114,9 @@ ul {
 /* ============================================================================
    The mini navigation drawer.
 
-   Collapsed, it is a 56px rail of icons. MudBlazor gets it to 56px and hides
+   It is a 56px rail of icons, the only shape it has on a desktop. MudBlazor
+   reports it open for a moment while it starts, so these rules match it open
+   or closed: the icons are where they belong from the first paint. MudBlazor gets it to 56px and hides
    nav link text, and that is the whole of what it knows to do — everything
    else in the drawer keeps its full-width layout inside the narrow box and is
    simply cut off by the edge. The rules below are what makes the rail look
@@ -128,19 +130,19 @@ ul {
    ============================================================================ */
 
 /* The wordmark goes rather than being clipped to "Lem". */
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-brand-text {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-brand-text {
   display: none;
 }
 
 /* The build version's chip, centred and smaller on the rail: which build is
    running is worth seeing whichever way the drawer is. The whole of it is on
    the chip's title. */
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-drawer-version {
   justify-content: center;
   padding: 8px 4px 12px;
 }
 
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version .page-drawer-version-chip {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-drawer-version .page-drawer-version-chip {
   max-width: 48px;
   height: 18px;
   margin: 0;
@@ -148,25 +150,72 @@ ul {
   font-size: .625rem;
 }
 
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-version-chip .mud-chip-content {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-drawer-version-chip .mud-chip-content {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /*
-  Icons centred in the rail.
+  Icons centred in the rail, on the line the logo above them sits on.
 
   The 36px min-width above is a gutter that lines labels up with each other in
   the expanded drawer. In a 56px rail there are no labels to line up, and the
-  gutter pushes every icon 6px right of centre — visibly off the line the logo
-  above them sits on. 1em is the icon's own size, so the link's 16px padding
-  centres it exactly.
+  gutter pushed every icon right of centre. The link centres what it holds
+  rather than padding it, so the icon stays centred whatever size its tile is.
 */
-.mud-drawer.mud-drawer-mini.mud-drawer--closed
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
+  .mud-navmenu
+  .mud-nav-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/*
+  The tile is the whole entry, as a button is: the row behind it takes no
+  highlight and no bar, on hover or when selected. A highlighted row and a bar
+  beside a tile were three marks saying one thing.
+*/
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
+  .mud-navmenu
+  .mud-nav-link:is(:hover, .active, .active:hover) {
+  background-color: transparent;
+  border-right: 0;
+}
+
+/*
+  Each rail icon on a tile, as tabs and kinds are: a pale wash at rest, a
+  stronger one on hover, and the selected tab's primary wash on the module the
+  reader is in.
+  Centred on the logo above, and a little narrower than it, so the mark leads
+  the column.
+*/
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
   .mud-navmenu
   .mud-nav-link
   .mud-nav-link-icon {
   min-width: 1em;
+  box-sizing: content-box;
+  padding: .375rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
+  .mud-navmenu
+  .mud-nav-link:hover
+  .mud-nav-link-icon {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
+  .mud-navmenu
+  .mud-nav-link.active
+  .mud-nav-link-icon {
+  color: var(--mud-palette-primary);
+  background: color-mix(in srgb, var(--mud-palette-primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 22%, transparent);
 }
 
 /*
@@ -178,7 +227,7 @@ ul {
   The selector carries one more class than MudBlazor's so it wins on
   specificity rather than on load order.
 */
-.mud-drawer.mud-drawer-mini.mud-drawer--closed
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open)
   > .mud-drawer-content
   > .mud-navmenu
   .mud-nav-link
@@ -193,7 +242,7 @@ ul {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .mud-navmenu .mud-nav-link {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .mud-navmenu .mud-nav-link {
   position: relative;
 }
 
@@ -206,6 +255,8 @@ ul {
   as the brand shrinking away rather than as the drawer collapsing.
 */
 .mud-drawer .page-drawer-header {
+  height: var(--mud-appbar-height);
+  min-height: var(--mud-appbar-height);
   padding-inline: 16px;
   overflow: hidden;
 }
@@ -214,10 +265,10 @@ ul {
   height: 44px;
   flex-shrink: 0;
 }
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-header {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-drawer-header {
   padding-inline: 8px;
 }
-.mud-drawer.mud-drawer-mini.mud-drawer--closed .page-drawer-header .lembos-logo {
+.mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-drawer-header .lembos-logo {
   width: 40px;
   height: 40px;
 }
@@ -234,10 +285,51 @@ ul {
   margin and an ultra-wide a comfortable one. Shared rather than the Portal's own so Identity's account page
   sits in the same frame as every Portal page it links to.
 */
+:root {
+  --page-gutter: clamp(0.5rem, 1.75vw, 3rem);
+}
+
+/*
+  A card never grows past its column. As a flex item its least width was its content's, so a wide table pushed the
+  card past the cards beside it and the window's edge. Held to the column, the table scrolls inside the card, as every
+  list's does.
+*/
+.detail-card {
+  min-width: 0;
+}
+
+/* Below the app bar, whatever height the theme gives it. */
+.page-main {
+  padding-top: var(--mud-appbar-height);
+}
+
 .page-content {
   width: 100%;
-  padding-inline: clamp(0.5rem, 1.75vw, 3rem);
+  padding-inline: var(--page-gutter);
   padding-block: 1rem;
+}
+
+/*
+  The breadcrumb trail starts on the line the page starts on, so the bar and the page read as one column. The
+  bar's own padding and the toolbar's gutter used to put it 22px further in, and with the drawer toggle gone
+  that space was a gap with nothing in it.
+*/
+@media (min-width: 960px) {
+  .page-appbar {
+    padding-left: 0;
+  }
+
+  /* The right end on the page's line too: the account button is pulled 12px out to the edge (edge-end), as far as its
+     glyph sits inside it, so the glyph ends where the page's cards do. MudBlazor's fixed 24px put it further out the
+     wider the window, since the page's gutter grows with it. */
+  .page-appbar .mud-toolbar-gutters {
+    padding-left: var(--page-gutter);
+    padding-right: var(--page-gutter);
+  }
+
+  .page-appbar .mud-breadcrumbs {
+    padding-left: 0;
+  }
 }
 
 /*
@@ -392,6 +484,21 @@ ul {
 }
 
 /*
+  On a desktop the rail is the only shape this drawer has (AppChrome).
+
+  MudBlazor still opens a mini drawer once its script has measured the window,
+  for a moment before AppChrome folds it back. With the open width set to the
+  rail's, that moment changes nothing on screen: the drawer, the app bar and the
+  page are all laid out from this one variable, and the rail's own rules above
+  match it open or closed.
+*/
+@media (min-width: 960px) {
+  .page-app-layout {
+    --mud-drawer-width-left: var(--mud-drawer-width-mini-left);
+  }
+}
+
+/*
   Below the drawer's breakpoint, a rail is not one of the shapes this drawer
   has: a phone gets the overlay, hidden until asked for.
 
@@ -430,15 +537,24 @@ ul {
   }
 
   /*
-    Even padding, so the bar has two matching ends.
+    The bar's two ends on the page's own line.
 
-    The desktop bar is deliberately lopsided — 8px against 2px — because the controls at each end are not
-    the same shape. The phone's bar is two icon buttons and a wordmark between them, and there the
-    lopsidedness is just visible: one glyph closer to its edge than the other, with nothing to explain why.
+    The phone's bar is two icon buttons and a wordmark between them. Each button's glyph sits 12px inside the
+    button, so the toolbar stands that far outside the page's gutter, and the menu glyph lines up with the page's
+    first line of text below it, and the account glyph with its right edge, as mirror images.
   */
   .page-appbar {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-inline: 0;
+  }
+
+  .page-appbar .mud-toolbar-gutters {
+    padding-inline: 0;
+    margin-inline: calc(var(--page-gutter) - 12px);
+  }
+
+  /* The account button is pulled to the edge for the desktop bar; here the toolbar's margin already places it. */
+  .page-appbar .mud-icon-button-edge-end {
+    margin-inline-end: 0;
   }
 }
 .search-dialog-content {
@@ -847,7 +963,7 @@ input.page-width-slider::-moz-range-thumb:hover {
     .page-content:has(.page-fill),
     .page-content:has(> .mud-tabs) {
         /* The app bar, which the main content is already padded past. */
-        height: calc(100dvh - 4rem);
+        height: calc(100dvh - var(--mud-appbar-height));
     }
 }
 
@@ -903,6 +1019,12 @@ input.page-width-slider::-moz-range-thumb:hover {
     border-radius: 6px;
 }
 
+/* The glyph a tab draws on its tile, so a small tile looks the same in a tab, a section head, a list of kinds and a
+   row. */
+.tone-icon-small .mud-icon-root {
+    font-size: 1.125rem;
+}
+
 .tone-icon-medium {
     width: 2.25rem;
     height: 2.25rem;
@@ -918,19 +1040,181 @@ input.page-width-slider::-moz-range-thumb:hover {
     font-size: 1.5rem;
 }
 
+/* A tab's icon on the same tile, tinted by the tab's own colour: grey at rest, the primary colour when selected.
+   Drawn here rather than through ToneIcon because MudTabPanel draws its icon itself. A tab bare beside a section
+   head on a tile looked like a different kind of mark. */
+.mud-tab .mud-tab-icon-text {
+    box-sizing: content-box;
+    width: 1.125rem;
+    height: 1.125rem;
+    padding: .25rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, currentColor 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+/* A tab at rest gets a paler wash. A page picks each tab's IconColor, and in the light theme several of those colours
+   are black, whose full wash was darker than every other tile on the page. */
+.mud-tab:not(.mud-tab-active) .mud-tab-icon-text {
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+
 .page-header-identity {
     display: flex;
     align-items: flex-start;
-    gap: .875rem;
+    gap: .75rem;
     min-width: 0;
 }
 
+/* Level with the title's line, which is the icon's own height. */
 .page-header-identity .page-header-icon {
-    margin-top: .125rem;
+    margin-top: 0;
 }
 
 .page-header-text {
     min-width: 0;
+}
+
+/* The name, then what qualifies it, wrapping under the name when the line is full. */
+.page-header-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .375rem .625rem;
+}
+
+.page-header-title .mud-chip {
+    margin: 0;
+}
+
+/* A page's actions as a labelled pill, or on a phone as an icon (EntityActionMenu). */
+.entity-actions-compact {
+    display: none !important;
+}
+
+@media (max-width: 599.98px) {
+    /* The actions stay on the title's line at its end, and the title wraps beside them. */
+    .page-header-row {
+        flex-wrap: nowrap !important;
+    }
+
+    .page-header-row > .page-header-identity {
+        flex: 1 1 auto;
+    }
+
+    .entity-actions-full {
+        display: none !important;
+    }
+
+    .entity-actions-compact {
+        display: inline-flex !important;
+    }
+}
+
+/*
+    ── A detail page's tabs ──
+
+    Labels in sentence case, as every other label in the Portal is: seven upper-case words in a row read as one long
+    shout. The glyphs take the label's colour rather than one colour each, so the bar is read by its words and the
+    selected tab is the one coloured thing on it. `!important` and the extra class outweigh the colour class MudIcon
+    sets for a panel's IconColor.
+*/
+.page-content .mud-tabs .mud-tab {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* Compact: each tab as wide as its words and a little shorter than MudBlazor's, so a page's seven fit on a laptop's
+   line with room to spare, and the bar takes less of the height the content needs. The icon's tile already pads the
+   start, so the tab starts 8px before it, as a module's kind does. */
+.page-content .mud-tabs .detail-tabs-bar .mud-tab {
+    min-height: 2.5rem;
+    padding: .375rem .875rem .375rem .5rem;
+}
+
+.page-content .mud-tabs .mud-tab .mud-icon-root.mud-tab-icon-text {
+    color: inherit !important;
+}
+
+/* The selected tab without the line under it (DetailTabs hides the slider): its colour, a tint behind it and a
+   heavier label, so it is told by shape and weight as well as by colour. */
+.page-content .mud-tabs .mud-tab.mud-tab-active {
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+}
+
+.page-content .mud-tabs .detail-tabs-bar .mud-tab {
+    border-radius: 8px;
+}
+
+/* A hair apart, so a hovered tab's tint and the selected tab's do not run into one shape. A gap on the row rather
+   than a margin on the tab: each tab fills a tooltip's wrapper, and its own margin spilled out of it. */
+.page-content .mud-tabs .detail-tabs-bar .mud-tabs-tabbar-wrapper {
+    gap: 2px;
+}
+
+.page-content .mud-tabs .detail-tabs-bar .mud-tab.mud-tab-active {
+    background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+}
+
+/* A section's title in the selected tab's weight, so the tab and the sections under it read as one set of labels. */
+.detail-card-head h2 {
+    font-weight: 600;
+}
+
+/* What a tab counts, as a chip after its label (DetailTabs): the shape of a list's count chip. */
+.tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.375rem;
+    height: 1.25rem;
+    margin-inline-start: .375rem;
+    padding: 0 .375rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 8%, transparent);
+    color: var(--mud-palette-text-secondary);
+    font-size: .75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.mud-tabs-panel-header-after {
+    display: inline-flex;
+}
+
+/* The ", " between a label and its count, for a screen reader only. */
+.tab-count-gap {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The open section in a SectionPicker, marked as the selected tab is. In MudBlazor's popover layer, so here. */
+.section-picker-current {
+    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+}
+
+/* Below the drawer's breakpoint the sections are a dropdown (DetailTabs), and the bar is hidden. */
+.detail-tabs-select {
+    display: none;
+}
+
+@media (max-width: 959.98px) {
+    .detail-tabs-select {
+        display: block;
+        margin-bottom: .75rem;
+    }
+
+    .page-content .mud-tabs .detail-tabs-bar {
+        display: none;
+    }
 }
 
 /*
@@ -943,6 +1227,15 @@ input.page-width-slider::-moz-range-thumb:hover {
 */
 .list-body .mud-table {
     background: transparent;
+}
+
+/*
+  A chip that starts a cell starts on the column's line, as the plain words in the cells above and below it do and as
+  the column's heading does. MudBlazor's chip keeps a margin on both sides, which set a status chip in a column of
+  plain statuses one step to the right of them. A chip after words in a cell keeps its own spacing (ml-*).
+*/
+.mud-table-cell .mud-chip {
+  margin-inline-start: 0;
 }
 
 .list-body .mud-table-container {
@@ -965,6 +1258,168 @@ input.page-width-slider::-moz-range-thumb:hover {
     padding-block: .625rem;
 }
 
+/*
+  A stacked row (a phone): the cell's label on the left, its value on the right, and a caption under a value — a
+  row's description under its name — on a line of its own, aligned with the value above it. As a flex row the cell
+  put the caption beside the name, and the two ran together.
+*/
+@media (max-width: 959.98px) {
+  /* Text breaks anywhere it must. An address or an id with no break in it otherwise set the least width of the whole
+     table, which then stood wider than the card, and every row's values ran to the card's edge. */
+  .list-body .mud-sm-table .mud-table-body .mud-table-cell {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+    /* Over a page's own `white-space:nowrap`, which keeps a column one line wide on a desktop. Stacked, the label
+       and the value share one line, and a value that may not wrap set the table's least width just the same. */
+    white-space: normal !important;
+  }
+
+  /* A chip longer than the line — an audit event's type — wraps inside itself and grows, rather than holding the
+     table wider than the screen. A short chip is unchanged. */
+  .list-body .mud-sm-table .mud-table-body .mud-chip {
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    padding-block: .125rem;
+  }
+
+  .list-body .mud-sm-table .mud-table-body .mud-chip .mud-chip-content {
+    white-space: normal;
+  }
+
+  /* A value led by its icon — a row's name, an event — puts the icon on the far side, so the words line up with the
+     other values on the right and the icon closes the line like a card's mark. */
+  .list-body .mud-sm-table .mud-table-body .mud-table-cell > .d-flex:has(> .tone-icon:first-child) {
+    flex-direction: row-reverse;
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: right;
+  }
+
+  /* An audit entry's sentence is too long to share the label's line: it takes the line under it, every time, so a
+     short entry and a long one are laid out alike. Its event's chip goes under the sentence, at the line's end. */
+  .list-body .mud-sm-table .mud-table-body .mud-table-cell > .audit-entry-line {
+    flex-basis: 100%;
+  }
+
+  .list-body .mud-sm-table .mud-table-body .audit-entry-chip {
+    display: flex;
+    width: fit-content;
+    margin: .375rem 0 0 auto !important;
+  }
+
+  .list-body .mud-sm-table .mud-table-body .mud-table-cell > .mud-typography-caption {
+    flex-basis: 100%;
+    text-align: right;
+  }
+
+  /* A value longer than its line — an image's address, a rule's sentence — stays in the value's column and breaks
+     within itself, rather than dropping under the label as a block of its own. Links and text only: a chip keeps
+     its own width. */
+  .list-body .mud-sm-table .mud-table-body .mud-table-cell > :is(a, .mud-typography:not(.mud-typography-caption)) {
+    flex: 1 1 0;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+}
+
+/*
+  A contract table (a version's inputs or outputs) narrower than a tablet: a block per row. The name and its type share
+  the first line, with the row's actions at its end; each value after them takes a line of its own, after its column's
+  heading, and an empty one takes none. The headings come from custom properties the table sets by position
+  (ContractColumns). Measured by its own width, not the window's: the same table is narrow beside a list of versions.
+*/
+.contract-stack {
+    container-type: inline-size;
+}
+
+@container (max-width: 49.98rem) {
+  /* Over MudBlazor's own display for a table's parts, which kept the head, and each row as narrow as its text. */
+  .contract-stack thead,
+  .contract-stack colgroup {
+    display: none !important;
+  }
+
+  .contract-stack table,
+  .contract-stack tbody {
+    display: block !important;
+    width: 100%;
+  }
+
+  .contract-stack tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: start;
+    padding-block: .5rem;
+    border-bottom: 1px solid var(--mud-palette-table-lines);
+  }
+
+  .contract-stack tbody > tr > td {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0 .5rem !important;
+    border: 0 !important;
+  }
+
+  .contract-stack tbody > tr > td:nth-child(1) {
+    grid-area: 1 / 1;
+  }
+
+  .contract-stack tbody > tr > td:nth-child(2) {
+    grid-area: 1 / 2;
+  }
+
+  /* Under the name's text, past the space its toggle takes. */
+  .contract-stack tbody > tr > td:nth-child(n + 3) {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    margin-top: .25rem;
+    padding-left: 2rem !important;
+    overflow-wrap: anywhere;
+  }
+
+  .contract-stack tbody > tr > td:nth-child(n + 3) > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .contract-stack tbody > tr > td:nth-child(n + 3)::before {
+    flex: none;
+    width: 5.5rem;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+  }
+
+  .contract-stack tbody > tr > td:nth-child(3)::before { content: var(--contract-col-3); }
+  .contract-stack tbody > tr > td:nth-child(4)::before { content: var(--contract-col-4); }
+  .contract-stack tbody > tr > td:nth-child(5)::before { content: var(--contract-col-5); }
+  .contract-stack tbody > tr > td:nth-child(6)::before { content: var(--contract-col-6); }
+  .contract-stack tbody > tr > td:nth-child(7)::before { content: var(--contract-col-7); }
+
+  .contract-stack.contract-acts tbody > tr > td:last-child {
+    display: block;
+    grid-area: 1 / 3;
+    margin-top: 0;
+    padding-left: .5rem !important;
+  }
+
+  .contract-stack.contract-acts tbody > tr > td:last-child::before {
+    content: none;
+  }
+
+  .contract-stack tbody > tr > td:empty {
+    display: none;
+  }
+
+  /* A value cut to one line fitted a column's width; stacked, it has the line to itself and reads whole. */
+  .contract-stack .contract-code {
+    white-space: normal !important;
+  }
+}
+
 .list-body .mud-table-cell:first-child {
     padding-left: 1rem;
 }
@@ -975,6 +1430,18 @@ input.page-width-slider::-moz-range-thumb:hover {
 
 .list-body .mud-alert {
     margin: 1rem;
+}
+
+/* An identifier read by machines — an ARN, an id, an address — breaks anywhere. It has no space to break at, so whole
+   it set the least width of its column, and a table of them stood wider than its card and scrolled sideways. */
+.identifier-text {
+    overflow-wrap: anywhere;
+}
+
+/* A padded body (ListPanel's Padded) already insets its content: the alert lines up with the headings under it. */
+.list-body.list-panel-body-padded .mud-alert {
+    margin-inline: 0;
+    margin-top: 0;
 }
 
 .list-body .mud-pagination {

@@ -4,8 +4,22 @@
 
     The pill says what is set ("System: checkout/payments"); the field lives in the popover, so the filter row stays
     a row of pills whatever kind of control is behind each one. Clearing is in the popover rather than a cross on
-    the pill, for FilterMenu's reason: a pill that changes shape as it is used makes the row jump.
+    the pill, for FilterMenu's reason: a pill that changes shape as it is used makes the row jump. In the filters'
+    sheet the field is drawn in place (FilterForm).
 *@
+
+@if (Form is not null)
+{
+    @* In the filters' sheet the field is drawn in place: it carries its own label. *@
+    <div class="filter-form-field">
+        @ChildContent
+        @if (Active && OnClear.HasDelegate)
+        {
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@ClearAsync">Clear</MudButton>
+        }
+    </div>
+    return;
+}
 
 <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
          OpenChanged="@(open => _open = open)">

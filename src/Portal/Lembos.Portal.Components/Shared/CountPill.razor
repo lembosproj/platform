@@ -1,0 +1,12 @@
+@*
+    A count as a small tinted pill: the module's results card has it beside its funnel, and a tab's list has it in the
+    same place, so the two heads read alike. A pill, so the figure reads as a count and not as a stray number.
+*@
+<span class="count-pill" title="@Label" aria-label="@Label">@Counts.Short(Total)</span>
+
+@code {
+    [Parameter, EditorRequired] public int Total { get; set; }
+
+    /// <summary>What the number counts, in words, for a screen reader and the tooltip. The figure alone without it.</summary>
+    [Parameter] public string? Label { get; set; }
+}

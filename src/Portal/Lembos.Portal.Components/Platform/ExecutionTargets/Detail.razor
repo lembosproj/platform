@@ -39,7 +39,7 @@
         {
             <PageHeader Title="@target.QualifiedName" Description="@target.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@ExecutionTargetTypes.Label(target.Type)</MudChip>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
                         <BrandIcon Brand="@ProviderBrands.Of(target.Provider)" Fallback="@LembosIcons.ExecutionTarget"
@@ -52,6 +52,8 @@
                         </MudTooltip>
                     }
                     <StatusChip Value="@target.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     @if (!target.Origin.IsGenerated())
                     {
                         <EntityActionMenu Items="@ActionsFor(target)" />
@@ -105,9 +107,7 @@
                 }
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         <MudItem xs="12">
@@ -127,18 +127,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@target.Name" />
-                                    <Property Name="Namespace" Value="@target.Namespace" />
-                                    <Property Name="Type" Value="@ExecutionTargetTypes.Label(target.Type)" />
-                                    <Property Name="Provider">
-                                        <MudText Typo="Typo.body2">
-                                            <BrandIcon Brand="@ProviderBrands.Of(target.Provider)" Fallback="@LembosIcons.ExecutionTarget"
-                                                       Label="@ProviderBrands.NameOf(target.Provider)" />
-                                        </MudText>
-                                    </Property>
-                                    <Property Name="Status">
-                                        <StatusChip Value="@target.Status" />
-                                    </Property>
 
                                     <Property Name="Origin">
                                         @if (target.Origin.IsGenerated())
@@ -162,6 +150,11 @@
                                                      ModifiedBy="@target.Audit?.LastModifiedBy" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
 
                         <MudItem xs="12" md="6" Class="d-flex">
@@ -302,7 +295,7 @@
 
                 @if (!target.Origin.IsGenerated())
                 {
-                    <MudTabPanel Text="@Counts.Labelled("Generated here", _generatedTotal)" ToolTip="@Counts.Whole(_generatedTotal)" Icon="@LembosIcons.ExecutionTarget" IconColor="Color.Info">
+                    <MudTabPanel Text="Generated here" Tag="@(_generatedTotal)" ToolTip="@Counts.Whole(_generatedTotal)" Icon="@LembosIcons.ExecutionTarget" IconColor="Color.Info">
                         <GeneratedTargets ParentId="@target.Id" EnvironmentName="@EnvironmentName" />
                     </MudTabPanel>
                 }
@@ -311,22 +304,22 @@
                     Every check of the target, newest first: a row per check, saying what it found, opening its steps and
                     their logs beside the rows. Check now asks for another.
                 *@
-                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" DefaultLabel="Checks" Revision="@_revision"
                                  Empty="Never checked. A check asks the target whether its credential gets in.">
                         <HeadActions>
                             <PermissionView Permission="@PermissionNames.InfrastructureExecutionTargetsWrite">
-                                <ListHeadButton Label="Check now" Icon="@LembosIcons.Ui.Refresh" Disabled="@(IsDecommissioned(target) || Checking(target))"
+                                <ListHeadButton Label="Check now" Text="Check now" Icon="@LembosIcons.Ui.Refresh" Disabled="@(IsDecommissioned(target) || Checking(target))"
                                                 OnClick="@CheckNowAsync" />
                             </PermissionView>
                         </HeadActions>
                     </ActivityTab>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, target.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@target.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

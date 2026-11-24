@@ -101,7 +101,7 @@ public class VersionedPageTests : PortalTestContext
             .Add(switcher => switcher.Actions, "<button class=\"new\">New version</button>")
             .Add(switcher => switcher.ChildContent, "<p id=\"version\">the version</p>"));
 
-        Assert.HasCount(1, cut.FindAll(".versions-head button.new"));
+        Assert.HasCount(1, cut.FindAll(".panel-head button.new"));
         Assert.Contains("in force", cut.Markup);
         Assert.AreEqual("The September build.", cut.Find(".versions-row-notes").TextContent);
         Assert.AreEqual("blueprint 2.1.0 · 3 environments", cut.Find(".versions-row-summary").TextContent);

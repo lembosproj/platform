@@ -6,8 +6,31 @@
     a form standing between the reader and the rows.
 
     "Any" is a choice in the menu rather than a clear button on the pill: a pill that sometimes carries a cross
-    changes width as it is used, and the row jumps.
+    changes width as it is used, and the row jumps. In the filters' sheet it is a select (FilterForm).
 *@
+
+@if (Form is not null)
+{
+    @* In the filters' sheet: a select, whose empty value is "Any". MudSelect does not offer a null as a choice. *@
+    <MudSelect T="string" Label="@Label" Value="@(Value ?? string.Empty)" ValueChanged="@SelectAsync"
+               ToStringFunc="@TextOf" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+        <MudSelectItem T="string" Value="@string.Empty">@AnyText</MudSelectItem>
+        @foreach (var (value, text) in Options)
+        {
+            <MudSelectItem T="string" Value="@value">
+                @if (Branded)
+                {
+                    <BrandIcon Brand="@ProviderBrands.Of(value)" Fallback="@(FallbackOf?.Invoke(value) ?? Fallback)" Label="@text" />
+                }
+                else
+                {
+                    @text
+                }
+            </MudSelectItem>
+        }
+    </MudSelect>
+    return;
+}
 
 <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true"
          OpenChanged="@(open => _open = open)">

@@ -328,6 +328,14 @@ it up: an introspected principal is reused for `Identity:IntrospectionCacheLifet
 default, never past the token's own expiry — before Identity is asked again. A revocation therefore takes
 effect within that window. Zero switches the reuse off.
 
+**Identity is asked inside the deployment where there is a way to.** `Identity:Url` is the issuer, the public
+origin every token names, and the API checks each token against it. `Identity:InternalUrl`, where set, is where
+the API fetches Identity's discovery document from, such as its Kubernetes Service. Identity builds the
+document's endpoints from the address it was asked at, so introspection then goes there too. Through the public
+origin, every request would depend on the load balancer and the ingress controller: when either fails, the API
+serves nothing, although Identity is running. The calls also have a ten-second timeout. With `HttpClient`'s
+default of a hundred seconds, one hung discovery fetch held every request behind it for that long.
+
 ### Service defaults are split by dependency weight
 
 | Project                                | Holds                                                                                                                     | Taken by                               |
@@ -424,6 +432,8 @@ without a database running.
   become a load test of Identity.
 - A deployment that forgot a certificate or a Temporal credential does not come up half-protected: the
   service names the key and stops.
+- With `Identity:InternalUrl` set, an outage of the load balancer or the ingress controller does not stop the API
+  authenticating requests.
 
 ### Negative
 

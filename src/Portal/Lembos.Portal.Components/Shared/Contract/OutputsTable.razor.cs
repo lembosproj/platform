@@ -23,6 +23,14 @@ public partial class OutputsTable : ComponentBase
 
     [Parameter] public string ValuesLabel { get; set; } = "Value";
 
+    private IReadOnlyList<string> Headings =>
+    [
+        "Name",
+        "Type",
+        .. !Compact ? ["Publisher", "Read from"] : Array.Empty<string>(),
+        .. Values is not null ? [ValuesLabel] : Array.Empty<string>()
+    ];
+
     /// <summary>The text shown for an output that the column holds no value for. Empty shows nothing.</summary>
     [Parameter] public string ValuesAbsent { get; set; } = "not published yet";
 

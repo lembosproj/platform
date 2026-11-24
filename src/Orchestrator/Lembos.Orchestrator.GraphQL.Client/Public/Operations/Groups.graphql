@@ -79,8 +79,8 @@ query GetGroup($id: UUID!) {
 }
 
 # The groups nested directly under this one, a page at a time: "what is under this" is the question that grows.
-query ListChildGroups($parentGroupId: UUID!, $skip: Int, $take: Int) {
-  groups(parentGroupId: $parentGroupId, skip: $skip, take: $take) {
+query ListChildGroups($parentGroupId: UUID!, $search: String, $skip: Int, $take: Int) {
+  groups(parentGroupId: $parentGroupId, search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       id

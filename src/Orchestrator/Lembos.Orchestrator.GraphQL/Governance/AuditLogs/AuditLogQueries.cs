@@ -24,23 +24,40 @@ public static partial class AuditLogQueries
         int? take = null,
         Guid? entityId = null,
         string? entityType = null,
-        string? eventName = null,
+        IReadOnlyList<string>? eventNames = null,
         Guid? actorId = null,
         ActorType? actorType = null,
         DateTimeOffset? from = null,
         DateTimeOffset? to = null,
         string? subjectType = null,
-        Guid? subjectId = null)
+        Guid? subjectId = null,
+        string? search = null)
     {
         var (page, pageSize) = OffsetPaging.ToPage(skip, take);
 
         var result = await mediator.SendAsync<ListAuditLogQuery, PagedResult<AuditLogEntryModel>>(
             new ListAuditLogQuery(
-                entityId, entityType, eventName, actorId, actorType, from, to, subjectType, subjectId, page, pageSize),
+                entityId, entityType, eventNames, actorId, actorType, from, to, subjectType, subjectId, page, pageSize, search),
             cancellationToken);
 
         return result.ToSegment();
     }
+
+    [Operation<ListAuditEventCountsQuery>]
+    public static async Task<IReadOnlyList<AuditEventCountDto>> GetAuditEventCountsAsync(
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        Guid? entityId = null,
+        string? entityType = null,
+        Guid? actorId = null,
+        ActorType? actorType = null,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        string? subjectType = null,
+        Guid? subjectId = null) =>
+        await mediator.SendAsync<ListAuditEventCountsQuery, IReadOnlyList<AuditEventCountDto>>(
+            new ListAuditEventCountsQuery(entityId, entityType, actorId, actorType, from, to, subjectType, subjectId),
+            cancellationToken);
 
     [Operation<GetAuditRetentionQuery>]
     public static async Task<AuditRetentionModel> GetAuditRetentionAsync(

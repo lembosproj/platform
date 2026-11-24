@@ -224,18 +224,18 @@ public static class EntityTypes
     public static readonly EntityType Users = new(
         PortalModule.Organization, "People", "Users", "User", LembosIcons.User, LembosIcons.Solid.User, "users", "user",
         PermissionNames.OrganizationUsersRead,
-        "Everyone who can sign in, and the state of their account.", Color.Secondary);
+        "Everyone who can sign in, and the state of their account.", Color.Primary);
 
     public static readonly EntityType Roles = new(
         PortalModule.Organization, "Access", "Roles", "Role", LembosIcons.Role, LembosIcons.Solid.Role, "roles", "role",
         PermissionNames.OrganizationRolesRead,
-        "Named permission sets, editable at runtime.", Color.Secondary);
+        "Named permission sets, editable at runtime.", Color.Tertiary);
 
     public static readonly EntityType ServiceAccounts = new(
         PortalModule.Organization, "Machines", "Service accounts", "Service account", LembosIcons.ServiceAccount,
         LembosIcons.Solid.ServiceAccount, "service-accounts", "service-account",
         PermissionNames.OrganizationServiceAccountsRead,
-        "The machines that act on the platform: what each may do, and where.", Color.Secondary);
+        "The machines that act on the platform: what each may do, and where.", Color.Warning);
 
     // ── Platform: the estate everything runs on ──
     //
@@ -329,6 +329,11 @@ public static class EntityTypes
     /// <summary>Finds a kind by its route slug, for code that has only that string.</summary>
     public static EntityType? BySlug(string? slug) =>
         AllTypes.FirstOrDefault(kind => string.Equals(kind.Slug, slug, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The kind whose list page is at this path, such as <c>/workspace/apis</c>, or null.</summary>
+    public static EntityType? ByListPath(string path) =>
+        AllTypes.FirstOrDefault(kind =>
+            string.Equals(kind.Href, path.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The kinds a module browses, in rail order.

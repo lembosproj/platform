@@ -35,15 +35,15 @@
         {
             <PageHeader Title="@system.QualifiedName" Description="@system.Metadata?.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@system.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(system)" />
                 </Actions>
             </PageHeader>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     @* Who owns it and where it sits, as places to go; then its own facts in one grid; then the
                        map across the whole row. See the business domain page. *@
@@ -61,9 +61,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@system.Name" />
-                                    <Property Name="Namespace" Value="@system.Namespace" />
-                                    <Property Name="Status"><StatusChip Value="@system.Status" /></Property>
                                     <AuditProperties CreatedAt="@system.Audit?.CreatedAt"
                                                      CreatedBy="@system.Audit?.CreatedBy"
                                                      ModifiedAt="@system.Audit?.LastModifiedAt"
@@ -88,8 +85,8 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Contents", ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.SoftwareSystem" IconColor="Color.Error">
-                    <CatalogEntryTable Title="Contents" Entries="@_contentsRows" Types="@ContainedTypes"
+                <MudTabPanel Text="Contents" Tag="@(ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.SoftwareSystem" IconColor="Color.Error">
+                    <CatalogEntryTable Title="Contents" ReadPermission="@PermissionNames.CatalogSystemsRead" Entries="@_contentsRows" Types="@ContainedTypes"
                                        Totals="@ContentsTotals"
                                        Selected="@ContentsType" SelectedChanged="@OnContentsTypeChanged"
                                        Page="@_contentsPage" PageChanged="@OnContentsPageChanged"
@@ -99,15 +96,15 @@
                         <Actions>
                             @* One button per kind would be four controls for an action nobody takes often.
                                A menu keeps them together and each entry behind its own permission. *@
-                            <EntityActionMenu Items="@CreateActions" Label="New" />
+                            <EntityActionMenu Items="@CreateActions" Label="Add contents" />
                         </Actions>
                     </CatalogEntryTable>
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, system.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@system.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>

@@ -44,12 +44,13 @@ public static partial class WorkflowQueries
         IReadOnlyList<string>? types = null,
         IReadOnlyList<string>? statuses = null,
         int? skip = null,
-        int? take = null)
+        int? take = null,
+        string? search = null)
     {
         var (page, pageSize) = OffsetPaging.ToPage(skip, take);
 
         var result = await mediator.SendAsync<ListActivityQuery, PagedResult<WorkflowSummaryDto>>(
-            new ListActivityQuery(subjectId, types, statuses, page, pageSize), cancellationToken);
+            new ListActivityQuery(subjectId, types, statuses, page, pageSize, search), cancellationToken);
 
         return result.ToSegment();
     }

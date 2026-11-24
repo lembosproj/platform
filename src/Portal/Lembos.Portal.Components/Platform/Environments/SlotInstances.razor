@@ -8,22 +8,19 @@
 *@
 @inherits LembosComponentBase
 
-<ListPanel Title="Hosted instances" Count="@(_busy ? null : _total)">
-    <Actions>
-        @if (IsFiltered)
-        {
-            <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Primary"
-                       OnClick="@ClearFilters">Clear filters</MudButton>
-        }
-    </Actions>
-    <Toolbar>
+<ListPanel Title="Hosted instances" Count="@(_busy ? null : _total)" ActiveFilterCount="@ActiveFilterCount"
+           NothingToNarrow="@(!_busy && _total == 0 && ActiveFilterCount == 0 && _search is null)"
+           Search="@_search" SearchChanged="@OnSearchChanged"
+           OnClearFilters="@ClearFilters" FilterPermission="@PermissionNames.DeliveryEnvironmentsRead"
+           FilterKey="@($"filters-{Slot}")">
+    <Filters>
         <FilterMenu Label="Type" Value="@_type" ValueChanged="@OnTypeChanged" Options="@TypeOptions" />
         <FilterMenu Label="Lifecycle" Value="@_lifecycle" ValueChanged="@OnLifecycleChanged"
                     Options="@([.. InstanceLifecycles.All.Select(lifecycle => (lifecycle, lifecycle))])" />
         <FilterMenu Label="Health" Value="@_health" ValueChanged="@OnHealthChanged"
                     Options="@([.. HealthStatuses.All.Select(health => (health, health))])" />
         <FilterToggle Label="Drifted only" Value="@_driftedOnly" ValueChanged="@OnDriftedOnlyChanged" />
-    </Toolbar>
+    </Filters>
     <ChildContent>
         <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
                       IsEmpty="@(!_busy && _error is null && _items.Count == 0)"
@@ -159,13 +156,16 @@
     /// </summary>
     private string? _loadedQuery;
 
-    private string Query => $"{EnvironmentId}|{Revision}|{Slot}|{_type}|{_lifecycle}|{_health}|{_driftedOnly}|{_page}";
+    private string Query => $"{EnvironmentId}|{Revision}|{Slot}|{_type}|{_lifecycle}|{_health}|{_driftedOnly}|{_page}|{_search}";
 
     private static readonly IReadOnlyList<(string, string)> TypeOptions =
         [(InstanceTypes.Component, "Component"), (InstanceTypes.Resource, "Resource")];
 
+    private int ActiveFilterCount =>
+        new[] { _type is not null, _lifecycle is not null, _health is not null, _driftedOnly }.Count(set => set);
+
     private bool IsFiltered =>
-        _type is not null || _lifecycle is not null || _health is not null || _driftedOnly;
+        _type is not null || _lifecycle is not null || _health is not null || _driftedOnly || _search is not null;
 
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize));
 
@@ -208,7 +208,9 @@
     private void OnHealthChanged(string? value) => Filter(HealthParam, value);
     private void OnDriftedOnlyChanged(bool value) => Filter(DriftParam, value ? DriftedOnly : null);
 
-    private void ClearFilters() =>
+    private void ClearFilters()
+    {
+        _search = null;
         SetQueryParams(new Dictionary<string, string?>
         {
             [TypeParam] = null,
@@ -217,8 +219,26 @@
             [DriftParam] = null,
             [PageParam] = null
         });
+    }
 
     private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+
+    /// <summary>What is placed, searched by its name on the server, since the list is paged there.</summary>
+    private string? _search;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_page > 1)
+        {
+            SetQueryParam(PageParam, null);
+            return;
+        }
+
+        await LoadAsync();
+    }
 
     private async Task LoadAsync()
     {
@@ -227,7 +247,7 @@
         _loadedQuery = Query;
 
         var result = await Orchestrator.GetEnvironmentWorkloads.ExecuteAsync(
-            EnvironmentId, Slot, _type, _lifecycle, _health, _driftedOnly ? true : null,
+            EnvironmentId, Slot, _type, _lifecycle, _health, _driftedOnly ? true : null, _search,
             (_page - 1) * PageSize, PageSize);
 
         if (result.IsErrorResult())

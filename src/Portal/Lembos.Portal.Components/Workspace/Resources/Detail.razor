@@ -26,23 +26,20 @@
         {
             <PageHeader Title="@resource.QualifiedName" Description="@resource.Metadata?.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <StatusChip Value="@resource.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(resource)" />
                 </Actions>
             </PageHeader>
 
             @*
-                What this resource is doing, above the tabs — the component's band, in the same order: the blueprint,
-                the declaration in force, where it stands, and what happened last.
+                What this resource is doing, above the tabs — the component's band, in the same order: the
+                declaration in force, where it stands, and what happened last. Its blueprint is a relation, on the
+                Overview.
             *@
             <StatusBand>
-                <StatFigure Label="Blueprint"
-                            Value="@(resource.Blueprint?.QualifiedName ?? "not shown")"
-                            Detail="@resource.Blueprint?.ToolType.ToString()"
-                            Hint="The blueprint this resource is provisioned from."
-                            Href="@(resource.Blueprint is { } blueprint ? EntityTypes.Blueprints.HrefFor(blueprint.Id) : null)" />
-
                 <StatFigure Label="Spec" Value="@SpecFigure" Detail="@SpecNote"
                             Hint="The declaration applying reads: where this stands, and how it may be taken away."
                             Href="@TabHref(TabKeys.Versions)"
@@ -61,9 +58,7 @@
             </StatusBand>
 
             @* Tabbed like every other catalogue detail page. See the note on the component's. *@
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         @* What it belongs to and is built from, as places to go, then its own facts, then the
@@ -85,9 +80,6 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@resource.Name" />
-                                    <Property Name="Namespace" Value="@resource.Namespace" />
-                                    <Property Name="Status"><StatusChip Value="@resource.Status" /></Property>
                                     <AuditProperties CreatedAt="@resource.Audit?.CreatedAt"
                                                      CreatedBy="@resource.Audit?.CreatedBy"
                                                      ModifiedAt="@resource.Audit?.LastModifiedAt"
@@ -95,6 +87,11 @@
                                     <MetadataProperties Tags="@resource.Metadata?.Tags" Links="@LinksOf(resource)" />
                                 </PropertyList>
                             </DetailCard>
+                        </MudItem>
+
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
                         </MudItem>
 
                         <PermissionView Permission="@PermissionNames.OrganizationGroupsRead">
@@ -113,15 +110,16 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Dependencies", Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
+                <MudTabPanel Text="Dependencies" Tag="@(Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
                              Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
                     @*
                         What has to be provisioned before this can be. The reason this matters more
                         for a resource than for anything else: a resource something else provisions
                         from is one nobody can decommission on its own.
                     *@
-                    <CatalogEntryTable Title="Depends on" Entries="@Dependencies" Types="@DependableTypes"
-                                       Sizing="@DependencySizing.First"
+                    @* One direction only. Who uses it is on the Overview's relations graph, and a second list here
+                       halved the room of the one the reader acts on. *@
+                    <CatalogEntryTable Title="Dependencies" ReadPermission="@PermissionNames.CatalogResourcesRead" Entries="@Dependencies" Types="@DependableTypes"
                                        Selected="@DependenciesType"
                                        SelectedChanged="@OnDependenciesTypeChanged"
                                        Page="@_dependenciesPage"
@@ -129,31 +127,31 @@
                                        EmptyTitle="Nothing declared"
                                        EmptyDescription="This resource can be provisioned on its own.">
                         <Actions>
-                            <CardAction Label="Edit" Icon="@LembosIcons.Ui.Edit"
-                                        Permission="@PermissionNames.CatalogResourcesWrite"
-                                        OnClick="@(() => OpenDialogByKey(DependenciesDialog))" />
+                            <ListHeadButton Label="Add dependency" Permission="@PermissionNames.CatalogResourcesWrite"
+                                            OnClick="@(() => OpenDialogByKey(AddDependencyDialog))" />
                         </Actions>
+                        <RowActions Context="entry">
+                            @* Offered only where the server would allow it: a dependency a spec version in service
+                               reads is refused (CatalogDependencyGuard). *@
+                            @if (IsRemovable(entry))
+                            {
+                                <PermissionView Permission="@PermissionNames.CatalogResourcesWrite">
+                                    <MudTooltip Text="Remove dependency">
+                                        <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small"
+                                                       aria-label="@($"Remove the dependency on {entry.QualifiedName}")"
+                                                       OnClick="@(() => OpenDialogByKey(RemoveDependencyDialog, DependencyKey(entry)))" />
+                                    </MudTooltip>
+                                </PermissionView>
+                            }
+                        </RowActions>
                     </CatalogEntryTable>
-
-                    @*
-                        The other direction, read from the dependents' own declarations. Not editable here: an
-                        edge belongs to the thing that declares it, and the way to remove one is on that page.
-                    *@
-                    <CatalogEntryTable Title="Used by" Entries="@Dependents" Types="@DependentTypes"
-                                       Sizing="@DependencySizing.Second"
-                                       Selected="@DependentsType"
-                                       SelectedChanged="@(kind => DependentsType = kind)"
-                                       Page="@_dependentsPage"
-                                       PageChanged="@(page => _dependentsPage = page)"
-                                       EmptyTitle="Nothing depends on this"
-                                       EmptyDescription="No component or resource declares this resource as a dependency, so it can be decommissioned without taking anything else down." />
                 </MudTabPanel>
 
                 @*
                     What the spec says, version by version — the component's Versions tab, for a resource
                     (ADR005): where it stands, and how it may be taken away.
                 *@
-                <MudTabPanel Text="@Counts.Labelled("Versions", _delivery?.Versions.Count ?? 0)" ToolTip="@Counts.Whole(_delivery?.Versions.Count ?? 0)" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
+                <MudTabPanel Text="Versions" Tag="@(_delivery?.Versions.Count ?? 0)" ToolTip="@Counts.Whole(_delivery?.Versions.Count ?? 0)" Icon="@LembosIcons.InstanceSpec" IconColor="Color.Tertiary">
                     <SpecVersionsTab IsResource="true" Busy="@_deliveryBusy" Error="@_deliveryError"
                                      HasSpec="@(_delivery?.Spec is not null)"
                                      Selected="@SpecSelected" InForce="@_delivery?.InForce" Options="@SpecOptions"
@@ -168,7 +166,7 @@
                 </MudTabPanel>
 
                 @* Where it stands, a row per slot. *@
-                <MudTabPanel Text="@Counts.Labelled("Distribution", _delivery?.PlacedCount ?? 0)" ToolTip="@Counts.Whole(_delivery?.PlacedCount ?? 0)"
+                <MudTabPanel Text="Distribution" Tag="@(_delivery?.PlacedCount ?? 0)" ToolTip="@Counts.Whole(_delivery?.PlacedCount ?? 0)"
                              Icon="@LembosIcons.WorkloadInstance" IconColor="Color.Warning">
                     <ResourceDistributionTab Delivery="@_delivery" Busy="@_deliveryBusy" Error="@_deliveryError"
                                              ResourceId="@resource.Id" />
@@ -180,15 +178,15 @@
                     workflow's details beside the rows, or as a sheet over them on a smaller screen. No button:
                     publishing a version is what releases it.
                 *@
-                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_revision"
                                  Empty="@NothingProvisioned" OnChanged="@ReloadDeliveryAsync" />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, resource.Id, "resource")" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@resource.Id" SubjectType="resource" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
@@ -393,7 +391,8 @@
     private const string OwnerDialog = "owner";
     private const string ArchiveDialog = "archive";
     private const string RestoreDialog = "restore";
-    private const string DependenciesDialog = "dependencies";
+    private const string AddDependencyDialog = "add-dependency";
+    private const string RemoveDependencyDialog = "remove-dependency";
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
         new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
@@ -405,7 +404,9 @@
             [OwnerDialog] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(ChangeOwner)),
             [ArchiveDialog] = new(PermissionNames.CatalogResourcesArchive, () => WithEntity(Archive)),
             [RestoreDialog] = new(PermissionNames.CatalogResourcesArchive, () => WithEntity(Restore)),
-            [DependenciesDialog] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(EditDependencies)),
+            [AddDependencyDialog] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(AddDependency)),
+            [RemoveDependencyDialog] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(resource =>
+                ForSubject(Dependencies.Where(IsRemovable), DependencyKey, entry => RemoveDependency(resource, entry)))),
             [SpecActs.DeclareSpec] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(DeclareSpec)),
             [SpecActs.NewVersion] = new(PermissionNames.CatalogResourcesWrite, () => WithEntity(StartSpecDraft)),
             [SpecActs.RenameDraft] = new(PermissionNames.CatalogResourcesWrite, () => ForSpecVersion(RenameSpecDraft)),
@@ -637,33 +638,51 @@
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(resource.Id)
                     })));
 
-    /// <summary>
-    /// Opens the editor for the whole set of dependencies.
-    /// </summary>
+    /// <summary>Adds one dependency.</summary>
     /// <remarks>
-    /// The editor is restricted because the domain is. A resource may depend only on other resources, and only with
-    /// a DependsOn edge. The editor leaves out the relation and kind controls, rather than offering choices that are
+    /// The sheet is restricted because the domain is. A resource may depend only on other resources, and only with
+    /// a DependsOn edge, so the sheet leaves out the relation and kind controls rather than offer choices that are
     /// always refused.
     /// </remarks>
-    private Task EditDependencies(IGetResource_Resource resource) =>
-        ShowDialogAsync<EditDependenciesDialog>($"Dependencies of {resource.QualifiedName}", new DialogParameters
+    private Task AddDependency(IGetResource_Resource resource) =>
+        ShowDialogAsync<Shared.Dialogs.AddDependencyDialog>($"Add a dependency to {resource.QualifiedName}", new DialogParameters
         {
-            { nameof(EditDependenciesDialog.Id), resource.Id },
-            { nameof(EditDependenciesDialog.Type), Type },
-            { nameof(EditDependenciesDialog.Restricted), true },
-            { nameof(EditDependenciesDialog.Current), DependencyDrafts(resource) },
-            {
-                nameof(EditDependenciesDialog.Save),
-                new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(
-                    async dependencies => MutationOutcome.From(
-                        await Orchestrator.ReplaceResourceDependencies.ExecuteAsync(
-                            new ReplaceResourceDependenciesInput
-                            {
-                                Id = resource.Id,
-                                Dependencies = dependencies
-                            })))
-            }
+            { nameof(Shared.Dialogs.AddDependencyDialog.Id), resource.Id },
+            { nameof(Shared.Dialogs.AddDependencyDialog.Restricted), true },
+            { nameof(Shared.Dialogs.AddDependencyDialog.Current), DependencyDrafts(resource) },
+            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => ReplaceResourceDependenciesAsync(resource, dependencies)) }
         });
+
+    /// <summary>Removes one dependency, after the reader confirms.</summary>
+    private Task RemoveDependency(IGetResource_Resource resource, CatalogEntry entry) =>
+        ConfirmAsync(
+            title: $"Remove the dependency on {entry.QualifiedName}?",
+            message: $"{resource.QualifiedName} no longer lists {entry.QualifiedName} among its dependencies.",
+            consequence: "It leaves the relations graph. No spec version in service reads from it, so nothing deployed changes.",
+            confirmLabel: "Remove",
+            success: "Dependency removed.",
+            command: () => ReplaceResourceDependenciesAsync(resource,
+            [
+                .. DependencyDrafts(resource)
+                    .Where(draft => DraftKey(draft) != DependencyKey(entry))
+                    .Select(draft => draft.ToInput())
+            ]));
+
+    private async Task<MutationOutcome> ReplaceResourceDependenciesAsync(IGetResource_Resource resource, List<CatalogDependencyInput> dependencies) =>
+        MutationOutcome.From(await Orchestrator.ReplaceResourceDependencies.ExecuteAsync(
+            new ReplaceResourceDependenciesInput { Id = resource.Id, Dependencies = dependencies }));
+
+    /// <summary>
+    /// A dependency's key in the address: its relation and its target, since one component may both provide and
+    /// consume one API.
+    /// </summary>
+    private static string DependencyKey(CatalogEntry entry) => $"{entry.Description}-{entry.Id}";
+
+    private static string DraftKey(CatalogDependencyDraft draft) => $"{draft.Type}-{draft.Target?.Id}";
+
+    /// <summary>Not read by a spec version in service, as the server says (<c>dependencyReads</c>).</summary>
+    private bool IsRemovable(CatalogEntry entry) =>
+        !(Entity?.DependencyReads ?? []).Any(read => read.TargetId == entry.Id);
 
     /// <summary>The current dependencies in the shape the editor holds them.</summary>
     private static List<CatalogDependencyDraft> DependencyDrafts(IGetResource_Resource resource) =>
@@ -795,27 +814,6 @@
 
         return builder.Build();
     }
-
-    private (ListSizing First, ListSizing Second) DependencySizing =>
-        ListSizings.Stacked(Dependencies.Count, Dependents.Count);
-
-    /// <summary>What declares a dependency on this resource, as the dependents declared it.</summary>
-    private IReadOnlyList<CatalogEntry> Dependents =>
-    [
-        .. (Entity?.Dependents ?? []).Select(dependent => new CatalogEntry(
-            dependent.SourceId,
-            EntityTypes.BySlug(dependent.SourceType + "s") ?? EntityTypes.Components,
-            dependent.SourceQualifiedName,
-            dependent.Type,
-            null,
-            dependent.SourceStatus))
-    ];
-
-    private static readonly EntityType[] DependentTypes = [EntityTypes.Components, EntityTypes.Resources];
-
-    private string DependentsType { get; set; } = CatalogEntryTable.AllTypes;
-
-    private int _dependentsPage = 1;
 
     private static IReadOnlyList<(string?, string)> LinksOf(IGetResource_Resource resource) =>
         resource.Metadata?.Links?.Select(link => (link.Title, link.Url)).ToArray() ?? [];

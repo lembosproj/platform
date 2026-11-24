@@ -2,6 +2,7 @@ using Bunit;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared;
+using MudBlazor;
 
 namespace Lembos.Portal.Components.Tests.Rendering;
 
@@ -62,19 +63,24 @@ public class AuditTrailTests : PortalTestContext
     }
 
     // Why: the page renders what is kept rather than knowing the setting; worded in one place, the audit page and
-    // every Audit tab cannot disagree about it.
+    // every Audit tab cannot disagree about it. Said behind the head's (i), as every list's explanation is.
     [TestMethod]
     public void WhatIsKept_IsSaidInTheServersWords_AndOnlyWhereSomethingIsRemoved()
     {
+        var popovers = Render<MudPopoverProvider>();
         var kept = Render("Entries older than 365 days are removed", Entry("component-created", "Created as payments"));
-        kept.WaitForAssertion(() => Assert.Contains("Entries older than 365 days are removed.", kept.Markup));
 
+        kept.WaitForAssertion(() => kept.Find(NoteButton).Click());
+        popovers.WaitForAssertion(() => Assert.Contains("Entries older than 365 days are removed.", popovers.Markup));
+    }
+
+    [TestMethod]
+    public void WhereEverythingIsKept_ThereIsNothingToSay()
+    {
         var everything = Render(null, Entry("component-created", "Created as payments"));
-        everything.WaitForAssertion(() =>
-        {
-            Assert.Contains("Created as payments", everything.Markup);
-            Assert.DoesNotContain("are removed", everything.Markup);
-        });
+
+        everything.WaitForAssertion(() => Assert.Contains("Created as payments", everything.Markup));
+        Assert.IsEmpty(everything.FindAll(NoteButton));
     }
 
     // Why: an entry written before sentences were kept has none, and inventing one would be evidence nobody wrote.
@@ -82,18 +88,22 @@ public class AuditTrailTests : PortalTestContext
     [TestMethod]
     public void EntriesFromBeforeDescriptions_AreSaidToBeSoOnce()
     {
-        const string Note = "Entries recorded before descriptions were kept";
-
+        var popovers = Render<MudPopoverProvider>();
         var older = Render(null, Entry("component-created", null), Entry("component-renamed", null),
             Entry("component-archived", "Archived"));
-        older.WaitForAssertion(() => Assert.AreEqual(1, older.FindAll("p, span, div")
-            .Count(element => element.ChildElementCount == 0 && element.TextContent.Contains(Note))));
 
-        var current = Render(null, Entry("component-archived", "Archived"));
-        current.WaitForAssertion(() =>
-        {
-            Assert.Contains("Archived", current.Markup);
-            Assert.DoesNotContain(Note, current.Markup);
-        });
+        older.WaitForAssertion(() => older.Find(NoteButton).Click());
+        popovers.WaitForAssertion(() => Assert.Contains("Entries recorded before descriptions were kept", popovers.Markup));
     }
+
+    [TestMethod]
+    public void WhereEveryEntryHasItsSentence_ThereIsNothingToSay()
+    {
+        var current = Render(null, Entry("component-archived", "Archived"));
+
+        current.WaitForAssertion(() => Assert.Contains("Archived", current.Markup));
+        Assert.IsEmpty(current.FindAll(NoteButton));
+    }
+
+    private const string NoteButton = "button[aria-label='About Audit entries']";
 }

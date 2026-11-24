@@ -5,8 +5,10 @@
 *@
 @inherits LembosComponentBase
 
-<ListPanel Title="Generated here" Count="@(_busy || _error is not null ? null : _total)">
-    <Actions>
+<ListPanel Title="Generated here" Count="@(_busy || _error is not null ? null : _total)"
+           Search="@_search" SearchChanged="@OnSearchChanged" CountsItsTab="@(_search is null)"
+           NothingToNarrow="@(!_busy && _error is null && _total == 0 && _search is null)">
+    <Note>
         <CardNote Title="Generated here" Summary="built through this account">
             <MudText Typo="Typo.body2" Class="mud-text-secondary">
                 Each is a level of an environment blueprint made reachable: a cluster the
@@ -15,7 +17,7 @@
                 edited here.
             </MudText>
         </CardNote>
-    </Actions>
+    </Note>
     <ChildContent>
         <RequestState Busy="@_busy" Error="@_error" OnRetry="@LoadAsync"
                       IsEmpty="@(!_busy && _error is null && _items.Count == 0)"
@@ -77,6 +79,23 @@
     private IReadOnlyList<IListGeneratedTargets_ExecutionTargets_Items> _items = [];
     private int _total;
     private int _page = 1;
+
+    /// <summary>What the rows are searched for, on the server: the list is paged there.</summary>
+    private string? _search;
+
+    /// <summary>A new search starts at the first page, as a filter does.</summary>
+    private async Task OnSearchChanged(string? text)
+    {
+        _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        if (_page > 1)
+        {
+            SetQueryParam(PageParam, null);
+            return;
+        }
+
+        await LoadAsync();
+    }
     private bool _busy = true;
     private string? _error;
 
@@ -85,7 +104,7 @@
     /// </summary>
     private string? _loadedQuery;
 
-    private string Query => $"{ParentId}|{_page}";
+    private string Query => $"{ParentId}|{_page}|{_search}";
 
     private int TotalPages => InMemoryPage.CountFor(_total, PageSize);
 
@@ -117,7 +136,7 @@
         _loadedQuery = Query;
 
         var result = await Orchestrator.ListGeneratedTargets.ExecuteAsync(
-            ParentId, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+            ParentId, _search, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
 
         if (result.IsErrorResult())
         {

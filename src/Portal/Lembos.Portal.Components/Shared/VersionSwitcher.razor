@@ -21,14 +21,8 @@
 
 <div class="@($"versions page-fill {(Open ? "versions-split" : "versions-table")}")">
     <div class="versions-list">
-        <div class="versions-head">
-            <MudText Typo="Typo.subtitle2">@Label</MudText>
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">@Options.Count</MudText>
-            <MudSpacer />
-            <CascadingValue Name="@ListHeadButton.BesideDetailsValue" Value="@Open">
-                @Actions
-            </CascadingValue>
-        </div>
+        <PanelHead Title="@Label" Count="@Options.Count" Note="@Note" Actions="@Actions"
+                   Search="@_search" SearchChanged="@SearchFor" NothingToNarrow="@(Options.Count == 0)" />
 
         @if (Options.Count > 0)
         {
@@ -40,7 +34,16 @@
         }
 
         <div class="versions-rows" role="list" aria-label="@Label">
-            @foreach (var option in Options)
+            @if (Options.Count == 0)
+            {
+                @Empty
+            }
+            else if (Shown.Count == 0)
+            {
+                <EmptyState Icon="@LembosIcons.Ui.Search" Title="Nothing matches"
+                            Description="@($"No {NameColumn.ToLowerInvariant()} here matches this search.")" />
+            }
+            @foreach (var option in Shown)
             {
                 var open = Open && option.Value == Selected;
 

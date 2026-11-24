@@ -14,22 +14,16 @@
         <PermissionView Permission="@PermissionNames.OrganizationUsersInvite">
             @if (Policy.CanManage)
             {
-                <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Filled"
-                           Color="Color.Primary" OnClick="@(() => OpenDialogByKey(InviteDialog))">
-                    Invite user
-                </MudButton>
+                <ListHeadButton Icon="@LembosIcons.Ui.PersonAdd" Label="Invite user"
+                              OnClick="@(() => OpenDialogByKey(InviteDialog))" />
             }
             else
             {
                 @* Disabled rather than absent: the reader holds the permission, so hiding it would say the
                    platform has no such action when the truth is that this installation is directory-sourced
                    and membership of the directory is the invitation. *@
-                <MudTooltip Text="@Policy.DirectoryOwns("Platform membership")">
-                    <MudButton StartIcon="@LembosIcons.Ui.PersonAdd" Variant="Variant.Filled"
-                               Color="Color.Primary" Disabled="true">
-                        Invite user
-                    </MudButton>
-                </MudTooltip>
+                <ListHeadButton Icon="@LembosIcons.Ui.PersonAdd" Label="Invite user" Disabled="true"
+                              DisabledReason="@Policy.DirectoryOwns("Platform membership")" />
             }
         </PermissionView>
     </Actions>
@@ -44,7 +38,7 @@
     </Count>
 
     <ChildContent>
-        <RequestState Busy="@Busy" Error="@Error" OnRetry="@Load"
+        <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
                       IsEmpty="@IsEmpty" EmptyTitle="@EmptyTitle" EmptyDescription="@EmptyDescription"
                       EmptyIcon="@LembosIcons.Group">
             <EmptyActions>

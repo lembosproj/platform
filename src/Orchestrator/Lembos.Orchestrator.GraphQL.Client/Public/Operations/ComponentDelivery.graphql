@@ -253,8 +253,8 @@ fragment ComponentPlacement on WorkloadInstance {
 
 # One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
 # more slots than that is listed page by page rather than cut short.
-query ListComponentPlacements($componentId: UUID!, $skip: Int, $take: Int) {
-  placements: workloadInstances(subjectId: $componentId, skip: $skip, take: $take) {
+query ListComponentPlacements($componentId: UUID!, $search: String, $skip: Int, $take: Int) {
+  placements: workloadInstances(subjectId: $componentId, search: $search, skip: $skip, take: $take) {
     totalCount
     items {
       ...ComponentPlacement

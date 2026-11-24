@@ -33,9 +33,11 @@
         {
             <PageHeader Title="@blueprint.QualifiedName" Description="@blueprint.Description"
                         Icon="@Type.Icon" IconColor="@Type.Color">
-                <Actions>
+                <Chips>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@blueprint.Type</MudChip>
                     <StatusChip Value="@blueprint.Status" Outlined="true" />
+                </Chips>
+                <Actions>
                     <EntityActionMenu Items="@ActionsFor(blueprint)" />
                 </Actions>
             </PageHeader>
@@ -68,9 +70,7 @@
                             Hint="The tool that applies what this blueprint declares." />
             </StatusBand>
 
-            <MudTabs Elevation="0" Rounded="true" ActivePanelIndex="@TabIndex"
-                     ActivePanelIndexChanged="@OnTabChanged" TabPanelsClass="pt-2"
-                     TabHeaderClass="mud-theme-transparent">
+            <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
                 <MudTabPanel Text="Overview" Icon="@LembosIcons.Ui.Info" IconColor="Color.Primary">
                     <MudGrid>
                         @*
@@ -89,17 +89,11 @@
                                 </RelatedStrip>
 
                                 <PropertyList Tiles="true">
-                                    <Property Name="Name" Value="@blueprint.Name" />
-                                    <Property Name="Namespace" Value="@blueprint.Namespace" />
-                                    <Property Name="Type" Value="@blueprint.Type.ToString()" />
                                     <Property Name="Tool">
                                         <MudText Typo="Typo.body2">
                                             <BrandIcon Brand="@ProviderBrands.Of(blueprint.ToolType)" Fallback="@LembosIcons.Tool"
                                                        Label="@blueprint.ToolType.ToString()" />
                                         </MudText>
-                                    </Property>
-                                    <Property Name="Status">
-                                        <StatusChip Value="@blueprint.Status" />
                                     </Property>
                                     <AuditProperties CreatedAt="@blueprint.Audit?.CreatedAt"
                                                      CreatedBy="@blueprint.Audit?.CreatedBy"
@@ -180,6 +174,11 @@
                             </DetailCard>
                         </MudItem>
 
+                        @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
+                        <MudItem xs="12">
+                            <SectionOutlet SectionName="@StatusBand.OverviewSection" />
+                        </MudItem>
+
                         @*
                             No audit card, and no versions card.
 
@@ -197,7 +196,7 @@
                     </MudGrid>
                 </MudTabPanel>
 
-                <MudTabPanel Text="@Counts.Labelled("Versions", Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)"
+                <MudTabPanel Text="Versions" Tag="@(Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)"
                              Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
                     @*
                         One version, whole — and a draft is written here too, in the view that shows it. Each card
@@ -852,15 +851,15 @@
                     Every check of its versions' artifacts and every reading of their sources, newest first, each opening
                     its steps and their logs beside the rows. A version is checked from its own card on the Versions tab.
                 *@
-                <MudTabPanel Text="Activity" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_activityRevision"
                                  Empty="Nothing checked or read yet. A version's artifacts are checked when its source is saved, and on request." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, blueprint.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
                     <AuditTrail EntityId="@blueprint.Id" />
                 </MudTabPanel>
-            </MudTabs>
+            </DetailTabs>
         }
     </ChildContent>
 </RequestState>
