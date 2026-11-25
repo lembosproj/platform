@@ -215,27 +215,6 @@ public class SampleDataSeederTests
             environment.Versions.Single().InputValues.All(input => input.Name != "node_vm_size")));
     }
 
-    // Why: on one 2-vCPU node AKS's own pods leave no room, so every component the sandbox places waits on "Insufficient
-    // cpu" and its release times out. Production's stage already gives it more than one node.
-    [TestMethod]
-    public async Task TheAzureSandbox_AsksForTwoNodes_AndProductionKeepsItsStages()
-    {
-        // When
-        await SeedAsync(cloud: SampleDataConfig.Azure);
-
-        // Then
-        await using var context = _database.NewContext();
-        var environments = await context.Environments
-            .Include(environment => environment.Versions)
-            .ToListAsync(TestContext.CancellationToken);
-        string? NodeCount(EnvironmentStage stage) => environments
-            .Single(environment => environment.Stage == stage).Versions.Single().InputValues
-            .SingleOrDefault(input => input.Name == "node_count")?.Expression.ToString();
-
-        Assert.AreEqual(new LiteralExpression("2").ToString(), NodeCount(EnvironmentStage.Development));
-        Assert.IsNull(NodeCount(EnvironmentStage.Production));
-    }
-
     // Why: production's stage is more than a trial subscription may run in a region, so a published version would plan a
     // build that cannot be applied, and any release walking into it would fail at its queue after the sandbox stage.
     [TestMethod]

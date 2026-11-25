@@ -119,18 +119,22 @@ public static class Northwind
     // ── Azure ──
 
     /// <summary>
-    /// <c>azure/landing-zone</c> 1.0.4: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
+    /// <c>azure/landing-zone</c> 1.0.5: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
     /// reaches its cluster through the subscription's identity (ADR011).
     /// </summary>
     /// <remarks>
     /// The Azure modules' patch versions name their tags without a slash, which Azure refuses in a tag's name and the
     /// emulator accepted. 1.0.3 takes node_vm_size, for a region or subscription that does not offer the stage's size;
-    /// 1.0.4 takes node_count, since one 2-vCPU node cannot hold a component beside AKS's own pods.
+    /// 1.0.4 takes node_count, since one 2-vCPU node cannot hold a component beside AKS's own pods, and 1.0.5 gives dev
+    /// and test two nodes of their own.
     /// </remarks>
-    private const string AzureLandingZoneDigest = "sha256:e8d881d95d2c10c497c3a4277e6ad374dfa0fa630461a5dea449bf078c90c1a2";
+    private const string AzureLandingZoneDigest = "sha256:cd1fd2a844db797cc79f7c1beb8e24439f51e81ae40cd85b434a4ecab43ced31";
 
-    /// <summary><c>azure/namespace</c>, the Azure landing zone's slot level.</summary>
-    private const string AzureSubstrateDigest = "sha256:341b6bb292740907ee24a70bc3e3791bd1530f938266198236043d24c9c93129";
+    /// <summary>
+    /// <c>azure/namespace</c> 1.0.2, the Azure landing zone's slot level, which tags the slot's identity as the resources
+    /// are tagged.
+    /// </summary>
+    private const string AzureSubstrateDigest = "sha256:44d2f5c855c277aa3e1374542bf69b6c866026705561d4fbcfb3d4bb18a4f925";
 
     /// <summary>
     /// <c>azure/postgres</c> and <c>azure/redis</c>, on the same five inputs as the AWS modules. Each finds its
@@ -216,9 +220,9 @@ public static class Northwind
         // with Entra; the emulator's cluster has no Entra sign-in, so there the platform asks for the cluster's admin
         // credential instead (EmulatorMethod).
         new(AzureLandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.4", AzureLandingZoneDigest, Runtime,
+            "1.9.5", "1.0.5", AzureLandingZoneDigest, Runtime,
             "An environment on Azure: a network, AKS, a Key Vault and one outbound address, with a namespace per slot.",
-            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.1", AzureSubstrateDigest),
+            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.2", AzureSubstrateDigest),
             Generates:
             [
                 new SampleCatalog.Generation(
@@ -495,10 +499,7 @@ public static class Northwind
             ("kubernetes_version", $"\"{placement.KubernetesVersion}\""),
             ("ingress_domain", $"\"{Domain(name)}\""),
             ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}"""),
-            .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>(),
-            // The dev stage's one 2-vCPU node holds little beyond AKS's own pods: its app routing alone asks for a whole
-            // vCPU, so the sandbox's components would wait for room. Production's stage already gives it three.
-            .. name == "sandbox" ? [("node_count", "2")] : Array.Empty<(string, string)>()
+            .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>()
         ];
 
     /// <summary>
