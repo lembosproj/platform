@@ -83,7 +83,7 @@ public sealed class SampleDataSeeder(
         // names them — the one whose version walks a pipeline, so the designer and the Rollout tab have
         // something real to read.
         var environments = SeedEnvironments(context, groups, blueprints, executionTargets);
-        SeedComponents(context, groups, softwareSystems, blueprints, apis, resources, environments);
+        SeedComponents(context, groups, softwareSystems, blueprints, apis, resources, environments, OnAzure);
         SeedResourceSpec(context, groups, blueprints, resources, environments);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -316,6 +316,14 @@ public sealed class SampleDataSeeder(
 
     /// <summary>The sample's resources, built from the configured cloud's modules.</summary>
     private SampleCatalog.Resource[] Resources => Northwind.ResourcesOn(config.Cloud);
+
+    /// <summary>Whether the sample is built on Azure, where it stops at the sandbox.</summary>
+    /// <remarks>
+    /// Production's stage is three D4s_v5 nodes, more than a trial subscription may run in a region, so on Azure its
+    /// version stays a draft and nothing is placed or released there: a release walking into it would build the sandbox
+    /// and then fail at production's queue.
+    /// </remarks>
+    private bool OnAzure => config.Cloud == SampleDataConfig.Azure;
 
     /// <summary>The sample's environments, on the configured cloud's landing zone.</summary>
     private SampleCatalog.Environment[] Environments => Northwind.EnvironmentsOn(
@@ -860,7 +868,8 @@ public sealed class SampleDataSeeder(
         IReadOnlyDictionary<string, (Guid Id, BlueprintType Type, Guid CurrentVersionId)> blueprints,
         IReadOnlyDictionary<string, Guid> apis,
         IReadOnlyDictionary<string, Guid> resources,
-        IReadOnlyList<DeliveryEnvironment> environments)
+        IReadOnlyList<DeliveryEnvironment> environments,
+        bool onAzure)
     {
         var registry = new Dictionary<string, Guid>(StringComparer.Ordinal);
 
@@ -892,7 +901,7 @@ public sealed class SampleDataSeeder(
 
             var spec = SpecFor(
                 declared, component.Id, blueprint.CurrentVersionId, groups, environments,
-                DependencyValuesFor(declared, resources, registry));
+                DependencyValuesFor(declared, resources, registry), onAzure);
 
             if (spec is not null)
                 context.InstanceSpecs.Add(spec);
@@ -941,7 +950,8 @@ public sealed class SampleDataSeeder(
         Guid blueprintVersionId,
         IReadOnlyDictionary<string, Guid> groups,
         IReadOnlyList<DeliveryEnvironment> environments,
-        Func<IReadOnlyList<InputValue>> dependencyValues)
+        Func<IReadOnlyList<InputValue>> dependencyValues,
+        bool onAzure)
     {
         // Compared by value, not matched: LifecycleStage is a closed value object rather than an enum, so
         // there are no constants for a pattern to test against.
@@ -993,13 +1003,15 @@ public sealed class SampleDataSeeder(
                 superseded.Id, "Superseded by 1.1.0, which raises the replica floor.", Author);
         }
 
-        var walksPipeline = declared.Name == PipelineSpecComponent;
-        var inChain = SandboxChain.Contains(declared.Name);
+        var walksPipeline = declared.Name == PipelineSpecComponent && !onAzure;
+        var inChain = SandboxChain.Contains(declared.Name) || declared.Name == PipelineSpecComponent;
         var sandbox = environments.Where(environment => environment.Stage == EnvironmentStage.Development).ToList();
 
         // The one that walks every environment carries its settings too, so the sample shows configuration as what
         // it is — the spec's values, Common beneath production's (ADR014).
-        var effective = walksPipeline ? [.. Shape(), InputValue.Literal("config", CartSettings)] : Shape();
+        var effective = declared.Name == PipelineSpecComponent
+            ? [.. Shape(), InputValue.Literal("config", CartSettings)]
+            : Shape();
 
         spec.PublishNewVersion(
             versionTag: carriesHistory ? "1.1.0" : "1.0.0",
@@ -1109,7 +1121,7 @@ public sealed class SampleDataSeeder(
     {
         var sandbox = environments.Where(environment => environment.Stage == EnvironmentStage.Development).ToList();
 
-        foreach (var (name, everywhere, description, retention) in SpecDrivenResources)
+        foreach (var (name, everywhere, description, retention, sizeOnAzure) in SpecDrivenResources)
         {
             var declared = Resources.Single(resource => resource.Name == name);
             var blueprint = Resolve(blueprints, declared.Blueprint, "blueprint");
@@ -1126,7 +1138,10 @@ public sealed class SampleDataSeeder(
                     InstanceSpecVersion.BlueprintVersionRefType, blueprint.CurrentVersionId),
                 description: description,
                 createdByUserId: Author,
-                intent: IntentEverywhere(everywhere ? environments : sandbox),
+                inputValues: OnAzure && sizeOnAzure is not null
+                    ? [InputValue.Literal("size_class", $"\"{sizeOnAzure}\"")]
+                    : null,
+                intent: IntentEverywhere(everywhere && !OnAzure ? environments : sandbox),
                 retention: retention());
 
             context.InstanceSpecs.Add(spec);
@@ -1141,16 +1156,19 @@ public sealed class SampleDataSeeder(
     /// The session cache has no deletion protection and a short grace, because losing it does no harm. The ledger is
     /// not protected and takes no final snapshot either, so a sandbox can still be cleared: a final snapshot would have
     /// to be deleted by hand before the next teardown could take one with the same name. Each retention is built per
-    /// spec, because two specs cannot share an owned value.
+    /// spec, because two specs cannot share an owned value. On Azure the ledger asks for the medium class: the small
+    /// one means a Burstable server, which a trial subscription was refused where Azure listed it as offered.
     /// </remarks>
-    private static readonly (string Name, bool Everywhere, string Description, Func<RetentionPolicy> Retention)[] SpecDrivenResources =
+    private static readonly (string Name, bool Everywhere, string Description, Func<RetentionPolicy> Retention, string? SizeOnAzure)[] SpecDrivenResources =
     [
         ("checkout/checkout-session-cache", true,
             "Where checkout/checkout-session-cache stands: beside the cart, in every slot it runs in.",
-            () => new RetentionPolicy(deletionProtected: false, orphanGrace: TimeSpan.FromMinutes(2), snapshotBeforeDecommission: false)),
+            () => new RetentionPolicy(deletionProtected: false, orphanGrace: TimeSpan.FromMinutes(2), snapshotBeforeDecommission: false),
+            null),
         ("ordering/orders-db", false,
             "Where ordering/orders-db stands: in the sandbox, beside the order service and its publisher.",
-            () => new RetentionPolicy(deletionProtected: false, orphanGrace: TimeSpan.FromMinutes(10), snapshotBeforeDecommission: false))
+            () => new RetentionPolicy(deletionProtected: false, orphanGrace: TimeSpan.FromMinutes(10), snapshotBeforeDecommission: false),
+            "medium")
     ];
 
     /// <summary>The component whose spec carries a history rather than one published version.</summary>
@@ -1309,31 +1327,37 @@ public sealed class SampleDataSeeder(
                 InfrastructureEntityTypes.BlueprintVersion,
                 Resolve(blueprints, declared.Blueprint, "blueprint").CurrentVersionId);
 
+            EnvironmentTarget[] targets = [new EnvironmentTarget(target.ToRef(), target.Type, region: declared.Region)];
+            string[]? capabilities = declared.Stage.IsProduction ? [HardenedRuntimeCapability, BackupEnabledCapability] : null;
+            EnvironmentOutput[] outputs =
+                [.. (declared.Outputs ?? []).Select(output => new EnvironmentOutput(output.Name, output.Json))];
+            InputValue[] inputs = [.. (declared.Inputs ?? []).Select(input => InputValue.Literal(input.Name, input.Json))];
+
+            context.Environments.Add(environment);
+            seeded.Add(environment);
+
+            // A draft has nothing in force, so no slot is realised and nothing is planned (see OnAzure).
+            if (OnAzure && declared.Stage.IsProduction)
+            {
+                environment.DraftNewVersion(
+                    "1.0.0", blueprint, targets, capabilities, allowsCrossTargetSlots: false, slots, outputs, inputs,
+                    "What this environment is made of.", createdByUserId: Author);
+                continue;
+            }
+
             var version = environment.PublishNewVersion(
                 versionTag: "1.0.0",
                 blueprintVersionRef: blueprint,
-                targets: [new EnvironmentTarget(target.ToRef(), target.Type, region: declared.Region)],
-                requiredCapabilities: declared.Stage.IsProduction
-                    ? [HardenedRuntimeCapability, BackupEnabledCapability]
-                    : null,
+                targets: targets,
+                requiredCapabilities: capabilities,
                 allowsCrossTargetSlots: false,
                 slots: slots,
-                declaredOutputs:
-                [
-                    .. (declared.Outputs ?? [])
-                        .Select(output => new EnvironmentOutput(output.Name, output.Json))
-                ],
-                inputValues:
-                [
-                    .. (declared.Inputs ?? [])
-                        .Select(input => InputValue.Literal(input.Name, input.Json))
-                ],
+                declaredOutputs: outputs,
+                inputValues: inputs,
                 description: "What this environment is made of.",
                 publishedByUserId: Author);
 
-            context.Environments.Add(environment);
             RealiseSlots(context, environment, version);
-            seeded.Add(environment);
         }
 
         return seeded;

@@ -495,7 +495,10 @@ public static class Northwind
             ("kubernetes_version", $"\"{placement.KubernetesVersion}\""),
             ("ingress_domain", $"\"{Domain(name)}\""),
             ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}"""),
-            .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>()
+            .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>(),
+            // The dev stage's one 2-vCPU node holds little beyond AKS's own pods: its app routing alone asks for a whole
+            // vCPU, so the sandbox's components would wait for room. Production's stage already gives it three.
+            .. name == "sandbox" ? [("node_count", "2")] : Array.Empty<(string, string)>()
         ];
 
     /// <summary>

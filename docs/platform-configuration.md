@@ -172,8 +172,10 @@ On AKS that is the Worker's, the Terraform module's `worker_identity`, named by 
 environments as it, and the Orchestrator signs in as it to exchange it for their clusters' tokens. The identity needs
 Contributor and User Access Administrator on the subscription. A real subscription also needs `location`, a region with
 room for the clusters, and `kubernetesVersion`, one AKS offers there (`az aks get-versions`): the defaults suit only
-the emulator. Where the region does not offer the stage's VM size to the subscription, `nodeVmSize` names another, such
-as `Standard_D2s_v7` for a trial in germanywestcentral. Everything built there is billed.
+the emulator. Where the region does not offer the stage's VM size to the subscription, `nodeVmSize` names another. A
+trial subscription built the whole sandbox in `italynorth` on `Standard_D2as_v7` and Kubernetes 1.36: two nodes, 4
+vCPUs, which is a trial's quota per region. On Azure the sample stops at the sandbox: production is seeded as a draft
+that nothing is placed in, since its stage needs more than a trial has. Everything built there is billed.
 
 ### Trying the sample with real people
 

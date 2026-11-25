@@ -13,6 +13,7 @@ using Lembos.Orchestrator.Application.Infrastructure.Credentials;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
@@ -188,7 +189,7 @@ public class SampleDataSeederTests
         Assert.HasCount(2, environments);
         foreach (var environment in environments)
         {
-            var inputs = environment.EffectiveVersion!.InputValues;
+            var inputs = environment.Versions.Single().InputValues;
 
             Assert.AreEqual(new LiteralExpression("\"germanywestcentral\""), inputs.Single(input => input.Name == "location").Expression);
             Assert.AreEqual(new LiteralExpression("\"1.35\""), inputs.Single(input => input.Name == "kubernetes_version").Expression);
@@ -211,7 +212,78 @@ public class SampleDataSeederTests
             .ToListAsync(TestContext.CancellationToken);
 
         Assert.IsTrue(environments.All(environment =>
-            environment.EffectiveVersion!.InputValues.All(input => input.Name != "node_vm_size")));
+            environment.Versions.Single().InputValues.All(input => input.Name != "node_vm_size")));
+    }
+
+    // Why: on one 2-vCPU node AKS's own pods leave no room, so every component the sandbox places waits on "Insufficient
+    // cpu" and its release times out. Production's stage already gives it more than one node.
+    [TestMethod]
+    public async Task TheAzureSandbox_AsksForTwoNodes_AndProductionKeepsItsStages()
+    {
+        // When
+        await SeedAsync(cloud: SampleDataConfig.Azure);
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+        string? NodeCount(EnvironmentStage stage) => environments
+            .Single(environment => environment.Stage == stage).Versions.Single().InputValues
+            .SingleOrDefault(input => input.Name == "node_count")?.Expression.ToString();
+
+        Assert.AreEqual(new LiteralExpression("2").ToString(), NodeCount(EnvironmentStage.Development));
+        Assert.IsNull(NodeCount(EnvironmentStage.Production));
+    }
+
+    // Why: production's stage is more than a trial subscription may run in a region, so a published version would plan a
+    // build that cannot be applied, and any release walking into it would fail at its queue after the sandbox stage.
+    [TestMethod]
+    public async Task OnAzure_ProductionIsADraft_AndNothingStandsOrIsPlacedThere()
+    {
+        // When
+        await SeedAsync(cloud: SampleDataConfig.Azure);
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+        var production = environments.Single(environment => environment.Stage.IsProduction);
+        var specs = await context.InstanceSpecs
+            .Include(spec => spec.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+        var foundations = await context.FoundationInstances.ToListAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(VersionStatus.Draft, production.Versions.Single().Status);
+        Assert.IsNull(production.EffectiveVersion);
+        Assert.IsFalse(foundations.Any(foundation => foundation.EnvironmentRef.Id == production.Id));
+        Assert.IsFalse(specs.SelectMany(spec => spec.Versions).Any(version =>
+            version.Intent?.EntryFor(production.ToRef()) is not null));
+    }
+
+    // Why: the small class is a Burstable server, which a trial subscription was refused though Azure listed it, so the
+    // ledger's first release on Azure would fail. Elsewhere the class follows the environment's tier as before.
+    [TestMethod]
+    [DataRow(SampleDataConfig.Azure, "\"medium\"")]
+    [DataRow(SampleDataConfig.Aws, null)]
+    public async Task TheLedger_AsksForTheMediumClass_OnAzureAlone(string cloud, string? expected)
+    {
+        // When
+        await SeedAsync(cloud: cloud);
+
+        // Then
+        await using var context = _database.NewContext();
+        var specs = await context.InstanceSpecs
+            .Include(spec => spec.Versions).ThenInclude(version => version.InputValues)
+            .Where(spec => spec.Type == InstanceSpecType.Resource)
+            .ToListAsync(TestContext.CancellationToken);
+        var resources = await context.Resources.ToListAsync(TestContext.CancellationToken);
+        var ledger = resources.Single(resource => resource.Name.ToString() == "ordering/orders-db");
+        var spec = specs.Single(candidate => candidate.SubjectRef.Id == ledger.Id);
+
+        Assert.AreEqual(expected, spec.Versions.Single().InputValues
+            .SingleOrDefault(input => input.Name == "size_class")?.Expression.ToString());
     }
 
     // Why: the defaults suit only the emulator, so a real subscription without its own region and version would seed
