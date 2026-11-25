@@ -174,7 +174,7 @@ internal static class BlueprintContracts
 
     private static readonly Dictionary<string, InputDeclaration[]> Inputs = new(StringComparer.Ordinal)
     {
-        ["platform/helm-web-service"] =
+        ["platform/helm-service"] =
         [
             Identity(),
             Image(),
@@ -222,13 +222,13 @@ internal static class BlueprintContracts
         ],
 
         // Destroyed or replaced, the database takes a final snapshot only where its resource's retention asks for one.
-        ["platform/postgres-cluster"] =
+        ["platform/aws-postgres"] =
         [
             .. ResourceModule("16.4"),
             Reads("snapshot_before_destroy", "retention.snapshotBeforeDestroy", """{"type":"boolean"}""")
         ],
 
-        ["platform/redis-cache"] = ResourceModule("7.1"),
+        ["platform/aws-redis"] = ResourceModule("7.1"),
 
         // The foundation, built once and shared by every slot (ADR005): who it is comes from the context, and how
         // big a network and which Kubernetes are each environment's answer. Where it is built is too, as the region its
@@ -255,7 +255,7 @@ internal static class BlueprintContracts
     /// </summary>
     private static readonly Dictionary<string, InputDeclaration[]> SlotInputs = new(StringComparer.Ordinal)
     {
-        ["kubernetes-namespace"] =
+        ["aws/namespace"] =
         [
             Reads("cluster_name", "environment.outputs.cluster_name", required: true),
             Reads("cluster_endpoint", "environment.outputs.cluster_endpoint", required: true),
@@ -280,7 +280,7 @@ internal static class BlueprintContracts
     {
         // A chart publishes nothing of its own, so each output is read after the apply. The chart names its
         // objects '<component namespace>-<component name>-<slot>'.
-        ["platform/helm-web-service"] =
+        ["platform/helm-service"] =
         [
             new OutputDeclaration("serviceName", Text,
                 Source: new TemplateOutput("{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}")),
@@ -301,13 +301,13 @@ internal static class BlueprintContracts
                 Source: new TemplateOutput("{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}"))
         ],
 
-        ["platform/postgres-cluster"] =
+        ["platform/aws-postgres"] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("read_endpoint", NullableText, "The replica, when the size class provisions one.")
         ],
 
-        ["platform/redis-cache"] =
+        ["platform/aws-redis"] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("reader_endpoint", NullableText, "The replica, when the size class provisions one.")
@@ -345,7 +345,7 @@ internal static class BlueprintContracts
 
     private static readonly Dictionary<string, OutputDeclaration[]> SlotOutputs = new(StringComparer.Ordinal)
     {
-        ["kubernetes-namespace"] =
+        ["aws/namespace"] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("namespace", Text, "What a deployment into this slot is applied to."),

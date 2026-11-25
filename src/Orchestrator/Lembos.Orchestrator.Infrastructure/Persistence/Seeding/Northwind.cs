@@ -76,119 +76,61 @@ public static class Northwind
     /// </summary>
     /// <remarks>
     /// Each was read from <c>ghcr.io</c> after its push, and <c>ArtifactFetcherTests</c> checks every one. When a
-    /// version is pushed again, it reports DigestMismatch until its digest here is updated, which is correct.
+    /// version is pushed again, it reports DigestMismatch until its digest here is updated, which is correct. Every
+    /// package started again at 1.0.0 when the modules moved into a folder per cloud; the charts are at 1.0.1, which reads
+    /// a binding's URL from the slot's vault where the slot keeps one.
     /// </remarks>
-    private const string WebServiceDigest = "sha256:e15a11867df940d997dd0dfc56b10a0c2e8fa306add5295ae25ff6db310c854c";
+    private const string ServiceDigest = "sha256:82e600c164fd6100a6d56cba3ed66edebaf9a5137ba15813121fa3100b2383a6";
+
+    private const string WorkerDigest = "sha256:77044ae169baee7a3f177218555bfd346cf113876dfb80e70e391300a868adae";
 
     /// <summary>
-    /// <c>web-service</c> 2.6.0, the first version that took a component's dependencies. It is deprecated since 2.9.0
-    /// took the slot as <c>lembos.slot</c>.
+    /// <c>aws/postgres</c> and <c>aws/redis</c>. They take the slot as <c>slot</c> and name each resource per placement
+    /// (the environment, the slot and the resource), so the slots of one environment, which share an account and region,
+    /// do not collide. The database takes a final snapshot only when its retention asks for one.
     /// </summary>
-    private const string WebServiceDependenciesDigest = "sha256:b4bb5e6aba2cd65122b32b490eca20c5f190a57d7f3176fb256c80c5022d4eeb";
+    private const string PostgresDigest = "sha256:6a1cc7a613abd616c8ab266aebbedae7dd902f557758795ee1ae18eaf52b34f3";
+
+    private const string RedisDigest = "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a";
 
     /// <summary>
-    /// <c>web-service</c> 2.4.0, the version before the chart took a component's dependencies. It is deprecated and
-    /// still resolves for anything pinned to it.
+    /// <c>aws/namespace</c>, the slot level's module. Its <c>stage</c> values are <c>EnvironmentStage</c>'s own
+    /// <c>dev</c>/<c>test</c>/<c>staging</c>/<c>prod</c>, and it labels each namespace with its slot.
     /// </summary>
-    private const string WebServicePreviousDigest = "sha256:50e7fd1a7617202f029c544e2023cbba242497df0f03cba9c98d3aa2523e4e30";
-
-    /// <summary><c>web-service</c> 2.2.0, the oldest deprecated version.</summary>
-    private const string WebServiceOldestDigest = "sha256:9356ba44441127d0507ec2b164746afa250d5fe519fe56f5054fe709c2a13337";
-
-    /// <summary><c>web-service</c> 2.5.0-rc.1, the staged version a check finds before it is published.</summary>
-    private const string WebServiceCandidateDigest = "sha256:b8ae14ec02d80db389d40ab5702853d5887210b91a43c11a9fbe26745c7ebdb3";
-
-    private const string WorkerDigest = "sha256:0b981d0b06a5a957bf390a7a58b293a7636b98290d9353f533ce3db00399e217";
-
-    /// <summary><c>worker</c> 1.10.0, the first version that took a component's dependencies.</summary>
-    private const string WorkerDependenciesDigest = "sha256:d1104e8a8bbcc9dfe371b1350de68ba4bbd30762df6adc362205c6e126b600c1";
-
-    /// <summary><c>worker</c> 1.9.0, before the chart took a component's dependencies.</summary>
-    private const string WorkerPreviousDigest = "sha256:e63b0fcc4cada4c9b3e7b1b64acd23b65055278f683c43d6b5b70b70f17f156b";
+    private const string SubstrateDigest = "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b";
 
     /// <summary>
-    /// <c>postgres-cluster</c> 3.5.0 and <c>redis-cache</c> 2.1.0. They take the slot as <c>slot</c> and name each
-    /// resource per placement (the environment, the slot and the resource), so the slots of one environment, which
-    /// share an account and region, do not collide. The database takes a final snapshot only when its retention asks
-    /// for one. The cache connects to whichever endpoint its replication group reports. On Floci that is only the
-    /// configuration endpoint.
-    /// </summary>
-    private const string PostgresDigest = "sha256:4f3b2ced26f76cb2fcbd7e47278349b0af61cc391aa8bd5f1a3a0d2086b06312";
-
-    private const string RedisDigest = "sha256:abb9533df625394e634a8bb8f4e3109d32004385c023e439ff30007ff1d7b5b3";
-
-    /// <summary>
-    /// <c>kubernetes-namespace</c> 1.4.0, the slot level's module. Its <c>stage</c> values are
-    /// <c>EnvironmentStage</c>'s own <c>dev</c>/<c>test</c>/<c>staging</c>/<c>prod</c>, and it labels each namespace
-    /// with its slot.
-    /// </summary>
-    private const string SubstrateDigest = "sha256:ca6698767056831f0ffa10c799368a511841456a470f7e9c5b3e03a27ba9fbb7";
-
-    /// <summary>
-    /// <c>aws-landing-zone</c> 3.1.0, which builds once per environment. It reads no slot, names the cluster after the
+    /// <c>aws/landing-zone</c>, which builds once per environment. It reads no slot, names the cluster after the
     /// environment, and publishes the region it was built in for each slot's target (ADR005). It reads the region and
     /// its zones from the provider.
     /// </summary>
-    private const string LandingZoneDigest = "sha256:581fb0f3ca66faaa819f32dbb48adc814fd942a00300ceb69a84a7f7d1219a27";
+    private const string LandingZoneDigest = "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c";
 
     /// <summary>The blueprints every component, resource and environment in the sample is built from.</summary>
     /// <remarks>
-    /// The platform squad owns them, not the teams that use them: a product team names <c>helm-web-service</c> and
+    /// The platform squad owns them, not the teams that use them: a product team names <c>helm-service</c> and
     /// never sees the chart. Both tools and every blueprint type appear, because each is read differently. What each
     /// takes and returns is in <see cref="BlueprintContracts"/>.
     /// </remarks>
     public static readonly SampleCatalog.Blueprint[] Blueprints =
     [
-        // The one blueprint carrying a history rather than a single version, because the golden path is the
-        // one that would actually have one — and because a catalogue where every version is Published shows
-        // none of what the version table is for. Its rows are the four states a version can be in, and
-        // the two axes crossing: 2.2.0 is permitted and fetchable, 2.3.0 is neither, 2.5.0-rc.1 is not yet
-        // either.
-        new("platform/helm-web-service", BlueprintType.Component, BlueprintToolType.Helm,
-            "3.16.2", "2.9.0", WebServiceDigest, Runtime,
-            "The golden path for an HTTP service: deployment, service, ingress, autoscaler.",
-            Superseded:
-            [
-                new SampleCatalog.SupersededVersion("2.2.0", VersionStatus.Deprecated,
-                    "Superseded by 2.4.0. Nothing is wrong with it — anything still pinned to it keeps resolving.",
-                    Digest: WebServiceOldestDigest),
-                // Withdrawn *and* gone, which is one event rather than two: the tag was deleted because the
-                // chart was bad, so the governance decision and the fetch failure have the same cause.
-                new SampleCatalog.SupersededVersion("2.3.0", VersionStatus.Withdrawn,
-                    "Shipped a readiness probe pointed at the liveness path, so a slow start read as a crash loop. The tag was pulled.",
-                    Available: false),
-                new SampleCatalog.SupersededVersion("2.4.0", VersionStatus.Deprecated,
-                    "Superseded by 2.6.0, which takes a component's dependencies — its resources and the services it calls.",
-                    Digest: WebServicePreviousDigest),
-                new SampleCatalog.SupersededVersion("2.6.0", VersionStatus.Deprecated,
-                    "Superseded by 2.9.0, which takes the slot as lembos.slot and no spec version, so a spec version that changes nothing restarts no pod.",
-                    Digest: WebServiceDependenciesDigest)
-            ],
-            StagedVersion: "2.5.0-rc.1",
-            StagedDigest: WebServiceCandidateDigest),
+        new("platform/helm-service", BlueprintType.Component, BlueprintToolType.Helm,
+            "3.16.2", "1.0.1", ServiceDigest, Runtime,
+            "The golden path for an HTTP service: deployment, service, ingress, autoscaler."),
         new("platform/helm-worker", BlueprintType.Component, BlueprintToolType.Helm,
-            "3.16.2", "1.11.0", WorkerDigest, Runtime,
-            "A queue or stream consumer with no ingress and a scale-to-zero floor.",
-            Superseded:
-            [
-                new SampleCatalog.SupersededVersion("1.9.0", VersionStatus.Deprecated,
-                    "Superseded by 1.10.0, which takes a component's dependencies — its resources and the services it calls.",
-                    Digest: WorkerPreviousDigest),
-                new SampleCatalog.SupersededVersion("1.10.0", VersionStatus.Deprecated,
-                    "Superseded by 1.11.0, which takes the slot as lembos.slot and no spec version, so a spec version that changes nothing restarts no pod.",
-                    Digest: WorkerDependenciesDigest)
-            ]),
+            "3.16.2", "1.0.1", WorkerDigest, Runtime,
+            "A queue or stream consumer with no ingress and a scale-to-zero floor."),
 
-        new("platform/postgres-cluster", BlueprintType.Resource, BlueprintToolType.Terraform,
-            "1.9.5", "3.5.0", PostgresDigest, Runtime,
+        new("platform/aws-postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
+            "1.9.5", "1.0.0", PostgresDigest, Runtime,
             "A managed Postgres cluster with backups, PITR, and a read replica.",
             DriftIgnores: [new ResourceDriftIgnore("aws_db_instance", null, ["domain_dns_ips", "enabled_cloudwatch_logs_exports"])]),
         // Keeps its state in its account's bucket rather than with the platform, so the S3 path stays walked. Its
         // replication group is written with no user groups and read back with an empty list of them, so every drift
         // check found that change, which no one made: the version leaves it out, as a blueprint author would.
         // Applied with OpenTofu, so the sample walks the second module tool as well: the module is the same either way.
-        new("platform/redis-cache", BlueprintType.Resource, BlueprintToolType.OpenTofu,
-            "1.13.9", "2.1.0", RedisDigest, Runtime,
+        new("platform/aws-redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
+            "1.13.9", "1.0.0", RedisDigest, Runtime,
             "A managed Redis instance, sized from a t-shirt class.",
             StateInBucket: true,
             DriftIgnores: [new ResourceDriftIgnore("aws_elasticache_replication_group", null, ["user_group_ids"])]),
@@ -201,9 +143,9 @@ public static class Northwind
         // And it says how to reach what it built: one Kubernetes target per slot, reached through the account
         // the landing zone was provisioned into by exchanging that account's AWS session for a cluster token.
         new("platform/aws-landing-zone", BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "3.1.0", LandingZoneDigest, Runtime,
+            "1.9.5", "1.0.0", LandingZoneDigest, Runtime,
             "An environment on AWS: VPC, subnets, IAM, EKS, load balancer and DNS, with a namespace per slot.",
-            SlotLevel: new SampleCatalog.SlotModule(SlotSubstrate, "1.4.0", SubstrateDigest),
+            SlotLevel: new SampleCatalog.SlotModule(SlotSubstrate, "1.0.0", SubstrateDigest),
             Generates:
             [
                 new SampleCatalog.Generation(
@@ -340,9 +282,9 @@ public static class Northwind
     /// </summary>
     public static readonly SampleCatalog.Resource[] Resources =
     [
-        new("ordering/orders-db", "platform/postgres-cluster", "ordering/order-management", Ordering,
+        new("ordering/orders-db", "platform/aws-postgres", "ordering/order-management", Ordering,
             "The order ledger. Point-in-time recovery is mandatory here.", ["tier-1"], []),
-        new("checkout/checkout-session-cache", "platform/redis-cache", "checkout/checkout-experience", Checkout,
+        new("checkout/checkout-session-cache", "platform/aws-redis", "checkout/checkout-experience", Checkout,
             "In-flight baskets and funnel state. Loss is survivable; latency is not.", [], [])
     ];
 
@@ -355,7 +297,7 @@ public static class Northwind
     public static readonly SampleCatalog.Component[] Components =
     [
         // ── ordering/order-management ──
-        new("ordering/order-api", "platform/helm-web-service", LifecycleStage.Production,
+        new("ordering/order-api", "platform/helm-service", LifecycleStage.Production,
             "ordering/order-management", null, Ordering,
             "The order service. Everything that creates or changes an order goes through it.",
             ["tier-1", "java"],
@@ -371,7 +313,7 @@ public static class Northwind
             DependsOn: ["ordering/orders-db"]),
 
         // ── checkout/checkout-experience ──
-        new("checkout/checkout-bff", "platform/helm-web-service", LifecycleStage.Production,
+        new("checkout/checkout-bff", "platform/helm-service", LifecycleStage.Production,
             "checkout/checkout-experience", null, Checkout,
             "The funnel's backend-for-frontend. Places orders through the order service, and follows them on the stream.",
             ["bff", "typescript"],
@@ -380,7 +322,7 @@ public static class Northwind
             // The order service it calls as well as the API it consumes: the API is the contract, the component is
             // what is reached — its host, read where the backend runs.
             DependsOn: ["checkout/checkout-session-cache", "ordering/order-api"]),
-        new("checkout/cart-service", "platform/helm-web-service", LifecycleStage.Production,
+        new("checkout/cart-service", "platform/helm-service", LifecycleStage.Production,
             "checkout/checkout-experience", null, Checkout,
             "Holds baskets between visits.",
             ["typescript"], [], ["ordering/orders-api"], ["checkout/checkout-session-cache"]),
@@ -393,7 +335,7 @@ public static class Northwind
     ];
 
     /// <summary>The module each slot builds on top of its environment's landing zone.</summary>
-    public const string SlotSubstrate = "kubernetes-namespace";
+    public const string SlotSubstrate = "aws/namespace";
 
     /// <summary>The landing zone every environment in the sample sits on.</summary>
     public const string LandingZone = "platform/aws-landing-zone";

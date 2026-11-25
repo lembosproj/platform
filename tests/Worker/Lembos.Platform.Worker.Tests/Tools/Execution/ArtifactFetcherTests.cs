@@ -154,19 +154,12 @@ public class ArtifactFetcherTests
     // the worker may not reference the Orchestrator's seeding. A pin nothing checks is only checked by the first
     // deployment that refuses it, so every one is restated here against the package it names.
     [TestMethod]
-    [DataRow(Charts, "web-service", "2.9.0", "sha256:e15a11867df940d997dd0dfc56b10a0c2e8fa306add5295ae25ff6db310c854c", "Chart.yaml")]
-    [DataRow(Charts, "worker", "1.11.0", "sha256:0b981d0b06a5a957bf390a7a58b293a7636b98290d9353f533ce3db00399e217", "Chart.yaml")]
-    // The deprecated versions the sample says still resolve, and the staged one it checks before publishing.
-    [DataRow(Charts, "web-service", "2.6.0", "sha256:b4bb5e6aba2cd65122b32b490eca20c5f190a57d7f3176fb256c80c5022d4eeb", "Chart.yaml")]
-    [DataRow(Charts, "web-service", "2.4.0", "sha256:50e7fd1a7617202f029c544e2023cbba242497df0f03cba9c98d3aa2523e4e30", "Chart.yaml")]
-    [DataRow(Charts, "web-service", "2.2.0", "sha256:9356ba44441127d0507ec2b164746afa250d5fe519fe56f5054fe709c2a13337", "Chart.yaml")]
-    [DataRow(Charts, "web-service", "2.5.0-rc.1", "sha256:b8ae14ec02d80db389d40ab5702853d5887210b91a43c11a9fbe26745c7ebdb3", "Chart.yaml")]
-    [DataRow(Charts, "worker", "1.10.0", "sha256:d1104e8a8bbcc9dfe371b1350de68ba4bbd30762df6adc362205c6e126b600c1", "Chart.yaml")]
-    [DataRow(Charts, "worker", "1.9.0", "sha256:e63b0fcc4cada4c9b3e7b1b64acd23b65055278f683c43d6b5b70b70f17f156b", "Chart.yaml")]
-    [DataRow(Modules, "postgres-cluster", "3.5.0", "sha256:4f3b2ced26f76cb2fcbd7e47278349b0af61cc391aa8bd5f1a3a0d2086b06312", "main.tf")]
-    [DataRow(Modules, "redis-cache", "2.1.0", "sha256:abb9533df625394e634a8bb8f4e3109d32004385c023e439ff30007ff1d7b5b3", "main.tf")]
-    [DataRow(Modules, "aws-landing-zone", "3.1.0", "sha256:581fb0f3ca66faaa819f32dbb48adc814fd942a00300ceb69a84a7f7d1219a27", "main.tf")]
-    [DataRow(Modules, "kubernetes-namespace", "1.4.0", "sha256:ca6698767056831f0ffa10c799368a511841456a470f7e9c5b3e03a27ba9fbb7", "main.tf")]
+    [DataRow(Charts, "service", "1.0.1", "sha256:82e600c164fd6100a6d56cba3ed66edebaf9a5137ba15813121fa3100b2383a6", "Chart.yaml")]
+    [DataRow(Charts, "worker", "1.0.1", "sha256:77044ae169baee7a3f177218555bfd346cf113876dfb80e70e391300a868adae", "Chart.yaml")]
+    [DataRow(Modules, "aws/postgres", "1.0.0", "sha256:6a1cc7a613abd616c8ab266aebbedae7dd902f557758795ee1ae18eaf52b34f3", "main.tf")]
+    [DataRow(Modules, "aws/redis", "1.0.0", "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a", "main.tf")]
+    [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c", "main.tf")]
+    [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b", "main.tf")]
     public async Task TheSamplesPinnedVersions_ResolveToTheirDigests(
         string registry, string package, string version, string digest, string entryFile)
     {
@@ -185,23 +178,6 @@ public class ArtifactFetcherTests
         Assert.IsTrue(
             File.Exists(Path.Combine(fetched.ModuleDirectory, entryFile)),
             $"{package}:{version} unpacked without its {entryFile}.");
-    }
-
-    // Why: the sample carries one withdrawn version that was never pushed — web-service 2.3.0, pulled because it
-    // shipped a readiness probe pointed at the liveness path. A run pinned to it has to fail on the fetch, and
-    // saying so here is what keeps that row honest: if somebody pushes the version, the catalogue's claim that it
-    // is gone becomes false and nothing else would notice.
-    [TestMethod]
-    public async Task TheWithdrawnVersionThatWasPulled_CannotBeFetched()
-    {
-        // Given
-        var coordinate = new ArtifactCoordinate("Oci", Charts, "web-service", "2.3.0", null, null);
-
-        // When
-        var refusal = await FromTheRegistryRefusedAsync(coordinate);
-
-        // Then
-        Assert.AreEqual(ArtifactFetchFailure.ReferenceNotFound, refusal.Failure);
     }
 
     // ── Fetching ──

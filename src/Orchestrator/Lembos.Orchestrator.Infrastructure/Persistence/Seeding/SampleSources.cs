@@ -14,7 +14,7 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 /// have no repository of their own, and a link that invents one reads as a broken platform.
 /// <para>
 /// A blueprint version is a package version in the registry, pushed by the repository's workflow for a tag
-/// <c>{charts|modules}/{name}/v{version}</c>. The seed pins the manifest digest each push produced (<c>Northwind</c>),
+/// <c>charts/{chart}/v{version}</c> or <c>modules/{cloud}/{module}/v{version}</c>. The seed pins the manifest digest each push produced (<c>Northwind</c>),
 /// and <c>ArtifactFetcherTests</c> checks every pin against <c>ghcr.io</c>, so pushing a version again means updating
 /// both.
 /// </para>
@@ -45,11 +45,11 @@ internal static class SampleSources
         {
             ["aws-landing-zone"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new CredentiallessProviderRequirement("tls", "hashicorp/tls")],
-            ["kubernetes-namespace"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
+            ["aws/namespace"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new ModuleConfiguredProviderRequirement("kubernetes", "hashicorp/kubernetes")],
-            ["postgres-cluster"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
+            ["aws-postgres"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new CredentiallessProviderRequirement("random", "hashicorp/random")],
-            ["redis-cache"] = [new TargetedProviderRequirement("aws", "hashicorp/aws")]
+            ["aws-redis"] = [new TargetedProviderRequirement("aws", "hashicorp/aws")]
         };
 
     /// <summary>Where a file in the apps repository is served as its own bytes, not as a GitHub page.</summary>
@@ -69,7 +69,7 @@ internal static class SampleSources
     /// </remarks>
     private static readonly Dictionary<string, string> ArchetypeByBlueprint = new(StringComparer.Ordinal)
     {
-        ["platform/helm-web-service"] = "src/Northwind.WebService",
+        ["platform/helm-service"] = "src/Northwind.WebService",
         ["platform/helm-worker"] = "src/Northwind.Worker"
     };
 
@@ -89,23 +89,23 @@ internal static class SampleSources
     /// The commit the sample's images were built from. One workflow run, started by the tag <c>apps/v1.2.0</c>,
     /// published them all.
     /// </summary>
-    public const string AppsCommit = "9476c7d644dca30f72a0b76a5539485316cded13";
+    public const string AppsCommit = "e2e52082c463551ec86c8eee73c41d86384590a2";
 
     /// <summary>The version the images were published as, and the tag they carry.</summary>
-    public const string AppsVersion = "1.2.0";
+    public const string AppsVersion = "1.0.0";
 
     public const string AppsTag = $"apps/v{AppsVersion}";
 
     /// <summary>
     /// The URL of the workflow run that published them, so a reader can trace a build back to the pipeline.
     /// </summary>
-    public const string AppsPublishRun = $"{Repository}/actions/runs/44893623276";
+    public const string AppsPublishRun = $"{Repository}/actions/runs/45518108895";
 
     /// <summary>The web service archetype's build, which each web service component's repository holds.</summary>
-    private const string WebServiceDigest = "sha256:9cdeccf54bc60d3d137e30e78901908a1ccd072e5974735d6ce48b8fb97bb537";
+    private const string WebServiceDigest = "sha256:9fc9e6c4748d8d2c92202a7897c511f24445e9ad0f9adbd35bfcd33a3c7ce229";
 
     /// <summary>The worker archetype's build, which each worker component's repository holds.</summary>
-    private const string WorkerDigest = "sha256:69df890566ae8e54d922eb996a3a9054d914660977f3e5eb2b86d70ad414cec8";
+    private const string WorkerDigest = "sha256:2f7cf3f9c5eea0e669e81488d43ee5c9a04e7487046e8c9e969cbffb73657ff6";
 
     /// <summary>Where each component's build is, by the component.</summary>
     /// <remarks>
@@ -128,7 +128,7 @@ internal static class SampleSources
     /// </summary>
     public static string? ArchetypeDigest(string blueprintName) => blueprintName switch
     {
-        "platform/helm-web-service" => WebServiceDigest,
+        "platform/helm-service" => WebServiceDigest,
         "platform/helm-worker" => WorkerDigest,
         _ => null
     };
@@ -144,22 +144,29 @@ internal static class SampleSources
     /// <summary>The package a blueprint's artifact is, under its tool's registry path.</summary>
     /// <remarks>
     /// A chart is named for what it deploys, and its blueprint for how. The <c>helm-</c> prefix is noise in a registry
-    /// path that holds only charts. A module and its blueprint share a name.
+    /// path that holds only charts. A module sits in a folder for its cloud, which its blueprint names first:
+    /// <c>aws-landing-zone</c> is <c>aws/landing-zone</c>. A slot level's module is named by its path already.
     /// </remarks>
-    /// <param name="name">The last segment of the blueprint's qualified name.</param>
+    /// <param name="name">The last segment of the blueprint's qualified name, or a slot level's module path.</param>
     public static string PackageFor(BlueprintToolType tool, string name) =>
-        tool == BlueprintToolType.Helm && name.StartsWith(HelmPrefix, StringComparison.Ordinal)
-            ? name[HelmPrefix.Length..]
-            : name;
+        tool == BlueprintToolType.Helm
+            ? name.StartsWith(HelmPrefix, StringComparison.Ordinal) ? name[HelmPrefix.Length..] : name
+            : name.Contains('/') ? name
+            : Clouds.FirstOrDefault(cloud => name.StartsWith($"{cloud}-", StringComparison.Ordinal)) is { } folder
+                ? $"{folder}/{name[(folder.Length + 1)..]}"
+                : name;
 
     private const string HelmPrefix = "helm-";
+
+    /// <summary>The clouds the sample's modules are kept a folder each for.</summary>
+    private static readonly string[] Clouds = ["aws", "azure"];
 
     /// <summary>
     /// The Terraform module a resource is provisioned from, named after the last segment of the resource's blueprint.
     /// </summary>
     public static EntityLink? ForResource(string blueprintName) =>
         LastSegment(blueprintName) is { Length: > 0 } module
-            ? new EntityLink($"{Tree}/modules/{module}", "Module", "code", "source")
+            ? new EntityLink($"{Tree}/modules/{PackageFor(BlueprintToolType.Terraform, module)}", "Module", "code", "source")
             : null;
 
     /// <summary>Where an API's contracts are kept: the directory, not one version.</summary>

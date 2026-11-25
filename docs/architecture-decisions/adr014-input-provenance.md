@@ -145,7 +145,7 @@ A side writing a value is held to the places it provides. A value inside a bound
 object written whole is judged by the members it holds, so a spec may write `image` as `{"pullPolicy":
 "Always"}` and not as `{"tag": "v2"}`. A spec or environment form asks only for its own members.
 
-`platform/helm-web-service`, as rows — a component blueprint's, so its one tool's; the type detail elided. The provider
+`platform/helm-service`, as rows — a component blueprint's, so its one tool's; the type detail elided. The provider
 column names the side of an input bound whole, and for one bound member by member, whose its members are; each member
 names its own side, and its answer after `←`:
 

@@ -1062,7 +1062,7 @@ public sealed class SampleDataSeeder(
                 values.Add(InputValue.From($"resourceBindings.{handle}.secretRef", ValueReference.ToDependency(resource, "secret_ref")));
             }
             else if (components.TryGetValue(target, out var componentId)
-                     && Northwind.Components.Single(component => component.Name == target).Blueprint == "platform/helm-web-service")
+                     && Northwind.Components.Single(component => component.Name == target).Blueprint == "platform/helm-service")
             {
                 values.Add(InputValue.From(
                     $"upstreams.{handle}",

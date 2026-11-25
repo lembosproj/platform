@@ -13,13 +13,13 @@ internal static class InstanceSpecShapes
     /// </summary>
     /// <remarks>
     /// Keyed by the blueprint's own input names, so a chart that takes no replica count is given none. Ports come from
-    /// the blueprint, because only the web-service chart renders an ingress.
+    /// the blueprint, because only the service chart renders an ingress.
     /// </remarks>
     public static IReadOnlyList<(string Name, string Json)> For(
         string blueprint) =>
         blueprint switch
         {
-            "platform/helm-web-service" =>
+            "platform/helm-service" =>
                 [
                     ("replicas", "2"),
                     // Metrics is never public, and separate from the serving port on purpose: an

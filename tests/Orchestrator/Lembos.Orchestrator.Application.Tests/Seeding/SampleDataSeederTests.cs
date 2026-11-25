@@ -601,52 +601,6 @@ public class SampleDataSeederTests
         }
     }
 
-    // Why: LatestRunnable orders by PublishedAt, and a deprecated version is still resolvable — so a
-    // blueprint carrying a history has older versions competing for "current" on equal terms. Seeding them
-    // out of order, or stamping them in one batch, would hand "current" to a version the sample deprecated
-    // on purpose. Nothing about that looks wrong on the page: it renders as a perfectly ordinary catalogue
-    // entry pointing at the version nobody should choose.
-    [TestMethod]
-    public async Task ABlueprintWithAHistoryStillResolvesToItsNewestVersion()
-    {
-        await SeedAsync();
-
-        await using var context = _database.NewContext();
-
-        var declared = Northwind.Blueprints
-            .Where(blueprint => blueprint.Superseded is { Length: > 0 } || blueprint.StagedVersion is not null)
-            .ToList();
-
-        Assert.IsNotEmpty(
-            declared,
-            "No blueprint in the sample carries a version history, so the four states a version row can be "
-            + "in are unreachable from the Portal and the version table demonstrates nothing.");
-
-        foreach (var entry in declared)
-        {
-            var name = QualifiedName.Parse(entry.Name);
-
-            var blueprint = await context.Blueprints
-                .Include(candidate => candidate.Versions)
-                .SingleAsync(
-                    candidate => candidate.Name.Namespace == name.Namespace && candidate.Name.Name == name.Name,
-                    TestContext.CancellationToken);
-
-            Assert.AreEqual(
-                entry.VersionTag,
-                blueprint.LatestRunnable?.VersionTag,
-                $"'{entry.Name}' resolves to a version other than the one it declares as current.");
-
-            // The staged one is the reason the count is checked rather than only the winner: a draft that
-            // got published by the seeder would still leave the assertion above true while quietly removing
-            // the one state that has to stay unprobed.
-            Assert.HasCount(
-                1 + (entry.Superseded?.Length ?? 0) + (entry.StagedVersion is null ? 0 : 1),
-                blueprint.Versions,
-                $"'{entry.Name}' did not get every version its declaration names.");
-        }
-    }
-
     // Why: a version's digest is what the worker compares the registry against before it runs anything, and each
     // version is a push of its own. Two fetchable versions sharing one pin means one of them was copied rather than
     // read from the registry — and the copy is the version that reports DigestMismatch the first time it is checked.

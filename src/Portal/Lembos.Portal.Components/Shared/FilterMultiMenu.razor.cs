@@ -24,10 +24,13 @@ public partial class FilterMultiMenu : ComponentBase
     private IEnumerable<(string Value, string Text)> Choices =>
         Options.Concat(Values.Where(value => Options.All(option => option.Value != value)).Select(value => (value, value)));
 
-    private string Summary(IReadOnlyList<string> values) =>
-        values.Count == 0 ? AnyText
-        : values.Count == 1 ? TextOf(values[0])
-        : $"{values.Count} chosen";
+    private string Summary(IReadOnlyList<string?>? values) =>
+        values?.Count switch
+        {
+            0 => AnyText,
+            1 => TextOf(values[0] ?? string.Empty),
+            _ => $"{values?.Count} chosen"
+        };
 
     private string TextOf(string value) => Options.FirstOrDefault(option => option.Value == value).Text ?? value;
 
