@@ -149,14 +149,16 @@ The Northwind sample is an invented organisation that the Orchestrator seeds onc
 unless `platform:sampleData:enabled` says otherwise; the app host turns it on for a developer's run. Turning it off
 later removes nothing.
 
-| Setting                                    | Default                         |
-|--------------------------------------------|---------------------------------|
-| `platform:sampleData:enabled`              | `false`                         |
-| `platform:sampleData:cloud`                | `aws`                           |
-| `platform:sampleData:emailDomain`          | `northwind.example`             |
-| `platform:sampleData:azure:subscriptionId` | the emulator's                  |
-| `platform:sampleData:azure:clientId`       | the Orchestrator's own identity |
-| `platform:sampleData:azure:tenantId`       | the pod's workload identity's   |
+| Setting                                       | Default                         |
+|-----------------------------------------------|---------------------------------|
+| `platform:sampleData:enabled`                 | `false`                         |
+| `platform:sampleData:cloud`                   | `aws`                           |
+| `platform:sampleData:emailDomain`             | `northwind.example`             |
+| `platform:sampleData:azure:subscriptionId`    | the emulator's                  |
+| `platform:sampleData:azure:location`          | `westeurope`                    |
+| `platform:sampleData:azure:kubernetesVersion` | `1.31`                          |
+| `platform:sampleData:azure:clientId`          | the pod's own identity          |
+| `platform:sampleData:azure:tenantId`          | the pod's workload identity's   |
 
 `cloud` chooses where it is built: `aws` or `azure`, one at a time. Either way it is the same: a sandbox and a
 production environment with two slots, the same components, and a database and a cache from that cloud's modules.
@@ -164,9 +166,12 @@ Production and non-production are two targets, accounts on AWS and subscriptions
 cloud's emulator, and none where the sample is off or built in a real subscription.
 
 On Azure both targets name the local Azure emulator's subscription, which only the app host runs, unless
-`subscriptionId` names a real one. A real subscription is reached as the managed identity the Orchestrator runs with, so
-the sample keeps no secret: on AKS, the platform pods' workload identity. The identity needs Contributor and User Access
-Administrator on the subscription. Everything built there is billed.
+`subscriptionId` names a real one. A real subscription is reached as a managed identity, so the sample keeps no secret.
+On AKS that is the Worker's, the Terraform module's `worker_identity`, named by `clientId`: the Worker builds the
+environments as it, and the Orchestrator signs in as it to exchange it for their clusters' tokens. The identity needs
+Contributor and User Access Administrator on the subscription. A real subscription also needs `location`, a region with
+room for the clusters, and `kubernetesVersion`, one AKS offers there (`az aks get-versions`): the defaults suit only
+the emulator. Everything built there is billed.
 
 ### Trying the sample with real people
 

@@ -19,28 +19,3 @@
         gap: .5rem;
     }
 }
-
-/* Off the Overview, on the title's line: what needs attention, in the tone of the worst of it, leading back. */
-.status-attention {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
-    padding: .125rem .625rem;
-    border: 1px solid currentColor;
-    border-radius: 999px;
-    font-size: .8125rem;
-    text-decoration: none;
-}
-
-.status-attention:hover,
-.status-attention:focus-visible {
-    background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.status-attention-warning {
-    color: var(--mud-palette-warning);
-}
-
-.status-attention-error {
-    color: var(--mud-palette-error);
-}

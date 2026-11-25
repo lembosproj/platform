@@ -170,6 +170,49 @@ public class SampleDataSeederTests
         Assert.IsTrue(Northwind.ResourcesOn(cloud).All(resource => resource.Blueprint.StartsWith($"{cloud}/", StringComparison.Ordinal)));
     }
 
+    // Why: a real subscription builds where it has room and on a version AKS still offers. Left at the emulator's
+    // defaults, the landing zone would fail at its cluster, long after the sample was seeded.
+    [TestMethod]
+    public async Task TheAzureEnvironments_AreBuiltInTheConfiguredRegion_OnTheConfiguredVersion()
+    {
+        // When
+        await SeedAsync(cloud: SampleDataConfig.Azure, azureLocation: "germanywestcentral", azureKubernetesVersion: "1.35");
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+
+        Assert.HasCount(2, environments);
+        foreach (var environment in environments)
+        {
+            var inputs = environment.EffectiveVersion!.InputValues;
+
+            Assert.AreEqual(new LiteralExpression("\"germanywestcentral\""), inputs.Single(input => input.Name == "location").Expression);
+            Assert.AreEqual(new LiteralExpression("\"1.35\""), inputs.Single(input => input.Name == "kubernetes_version").Expression);
+        }
+    }
+
+    // Why: the defaults suit only the emulator, so a real subscription without its own region and version would seed
+    // environments that cannot be built. Refused at startup, where the setting can be named.
+    [TestMethod]
+    [DataRow(null, null, false)]
+    [DataRow("swedencentral", null, false)]
+    [DataRow("swedencentral", "1.35", true)]
+    public void ARealAzureSubscription_NeedsItsOwnRegionAndVersion(string? location, string? version, bool valid)
+    {
+        var config = new SampleDataConfig
+        {
+            Cloud = SampleDataConfig.Azure,
+            AzureSubscriptionId = "11111111-1111-1111-1111-111111111111",
+            AzureLocation = location,
+            AzureKubernetesVersion = version
+        };
+
+        Assert.AreEqual(valid, !config.Validate().Any(), string.Join(" ", config.Validate()));
+    }
+
     // Why: the emulator's AKS cluster has no Entra sign-in. Generated with the Entra exchange, every slot's target would
     // be refused a token at its first rollout; the admin credential is what the emulator gives.
     [TestMethod]
@@ -1183,7 +1226,8 @@ public class SampleDataSeederTests
     /// </param>
     private async Task SeedAsync(
         bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null,
-        string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws, string emailDomain = Northwind.MailDomain)
+        string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws, string emailDomain = Northwind.MailDomain,
+        string? azureLocation = null, string? azureKubernetesVersion = null)
     {
         await using var context = _database.NewContext();
 
@@ -1198,7 +1242,9 @@ public class SampleDataSeederTests
                 EmulatorRoleArn = emulatorRoleArn,
                 AzureSubscriptionId = azureSubscriptionId,
                 Cloud = cloud,
-                EmailDomain = emailDomain
+                EmailDomain = emailDomain,
+                AzureLocation = azureLocation,
+                AzureKubernetesVersion = azureKubernetesVersion
             },
             new StubCredentialProtector(),
             NullLogger<SampleDataSeeder>.Instance);

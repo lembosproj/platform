@@ -3,7 +3,7 @@ using MudBlazor;
 
 namespace Lembos.Portal.Components.Shared;
 
-public partial class StatFigure : ComponentBase, IDisposable
+public partial class StatFigure : ComponentBase
 {
     /// <summary>The question this figure answers, in one or two words.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
@@ -34,13 +34,6 @@ public partial class StatFigure : ComponentBase, IDisposable
     /// A reader needs to know only "is any of this a problem", and the page below tells them which kind.
     /// </remarks>
     [Parameter] public Color Tone { get; set; } = Color.Default;
-
-    /// <summary>Set for the band's unseen copy, which this figure tells its label and tone.</summary>
-    [CascadingParameter] private StatusBand? Band { get; set; }
-
-    protected override void OnParametersSet() => Band?.Report(this, Label, Tone);
-
-    public void Dispose() => Band?.Forget(this);
 
     private string ValueClass => Tone switch
     {

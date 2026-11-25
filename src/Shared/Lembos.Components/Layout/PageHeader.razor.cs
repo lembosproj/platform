@@ -5,12 +5,6 @@ namespace Lembos.Components.Layout;
 
 public partial class PageHeader : ComponentBase
 {
-    /// <summary>
-    /// A chip a page puts on the title's line from elsewhere in its markup, such as a detail page's band saying that
-    /// something needs attention.
-    /// </summary>
-    public const string AttentionSection = "page-header-attention";
-
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
     /// <summary>What this aggregate is for, in a sentence. Taken from the Module doc under docs/domain.</summary>

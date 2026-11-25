@@ -1,5 +1,4 @@
 using Bunit;
-using Bunit.Rendering;
 using Lembos.Components.Layout;
 using Lembos.Portal.Components.Shared;
 using Microsoft.AspNetCore.Components;
@@ -59,56 +58,6 @@ public class PageStructureTests : PortalTestContext
         Assert.AreEqual("At a glance", cut.Find("h2").TextContent);
         Assert.HasCount(1, cut.FindAll(".detail-card .status-band"));
     }
-
-    // Why: off the Overview the band is not drawn, so a figure that needs attention would be out of sight. One chip on
-    // the title's line names it and leads back; a band whose figures are all fine adds nothing there.
-    [TestMethod]
-    public void OffTheOverview_AFigureNeedingAttention_IsAChipOnTheTitlesLine()
-    {
-        Navigation.NavigateTo("workspace/components/0198a0e4-0000-7000-8000-000000000001?tab=versions");
-
-        var cut = Header(Figure("Placed", Color.Warning), Figure("Spec", Color.Default));
-
-        cut.WaitForAssertion(() =>
-            Assert.AreEqual("Needs attention: Placed", cut.Find(".page-header-title .status-attention").TextContent.Trim()));
-        Assert.EndsWith("/workspace/components/0198a0e4-0000-7000-8000-000000000001",
-            cut.Find(".status-attention").GetAttribute("href"));
-    }
-
-    [TestMethod]
-    public void WhenAllIsWell_ThereIsNoChip()
-    {
-        Navigation.NavigateTo("workspace/components/0198a0e4-0000-7000-8000-000000000001?tab=versions");
-
-        var cut = Header(Figure("Placed", Color.Default));
-
-        Assert.IsEmpty(cut.FindAll(".status-attention"));
-    }
-
-    // Why: on the Overview the band itself is on screen, figure by figure.
-    [TestMethod]
-    public void OnTheOverview_ThereIsNoChip()
-    {
-        Navigation.NavigateTo("workspace/components/0198a0e4-0000-7000-8000-000000000001");
-
-        var cut = Header(Figure("Placed", Color.Warning));
-
-        Assert.IsEmpty(cut.FindAll(".status-attention"));
-    }
-
-    private IRenderedComponent<ContainerFragment> Header(params RenderFragment[] figures) => Render(builder =>
-    {
-        builder.OpenComponent<PageHeader>(0);
-        builder.AddComponentParameter(1, nameof(PageHeader.Title), "checkout/cart-service");
-        builder.CloseComponent();
-        builder.OpenComponent<StatusBand>(2);
-        builder.AddComponentParameter(3, nameof(StatusBand.ChildContent), (RenderFragment)(band =>
-        {
-            foreach (var figure in figures)
-                band.AddContent(0, figure);
-        }));
-        builder.CloseComponent();
-    });
 
     private static RenderFragment Figure(string label, Color tone) => builder =>
     {

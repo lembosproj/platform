@@ -318,7 +318,11 @@ public sealed class SampleDataSeeder(
     private SampleCatalog.Resource[] Resources => Northwind.ResourcesOn(config.Cloud);
 
     /// <summary>The sample's environments, on the configured cloud's landing zone.</summary>
-    private SampleCatalog.Environment[] Environments => Northwind.EnvironmentsOn(config.Cloud);
+    private SampleCatalog.Environment[] Environments => Northwind.EnvironmentsOn(
+        config.Cloud,
+        new Northwind.AzurePlacement(
+            config.AzureLocation ?? Northwind.AzureRegion,
+            config.AzureKubernetesVersion ?? Northwind.AzureKubernetesVersion));
 
     /// <summary>
     /// The generation's method, or the one it names for an emulator where the sample's parent target is one.

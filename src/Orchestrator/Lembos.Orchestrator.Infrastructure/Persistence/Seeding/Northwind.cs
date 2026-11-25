@@ -479,17 +479,24 @@ public static class Northwind
     /// The region is an input here, not the target's: an Azure subscription has no region, and the azurerm provider takes
     /// none. Workload identity and Entra sign-in are read from the target, which is off for the emulator.
     /// </remarks>
-    private static (string Name, string Json)[] AzureLanding(string name, string cidr) =>
+    private static (string Name, string Json)[] AzureLanding(string name, string cidr, AzurePlacement placement) =>
         [
-            ("location", $"\"{AzureRegion}\""),
+            ("location", $"\"{placement.Location}\""),
             ("cidr_block", $"\"{cidr}\""),
-            ("kubernetes_version", "\"1.31\""),
+            ("kubernetes_version", $"\"{placement.KubernetesVersion}\""),
             ("ingress_domain", $"\"{Domain(name)}\""),
             ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}""")
         ];
 
-    /// <summary>Where the Azure environments are built.</summary>
+    /// <summary>Where the Azure environments are built, and the Kubernetes version their clusters run.</summary>
+    /// <remarks>
+    /// The defaults suit the emulator, which takes any region and version. A real subscription names its own: a region
+    /// that offers it room, and a version AKS still offers there, which changes every few months.
+    /// </remarks>
+    public sealed record AzurePlacement(string Location = AzureRegion, string KubernetesVersion = AzureKubernetesVersion);
+
     public const string AzureRegion = "westeurope";
+    public const string AzureKubernetesVersion = "1.31";
 
     /// <summary>
     /// Two environments, the same on every cloud: a sandbox, and production divided by market into slots.
@@ -498,10 +505,11 @@ public static class Northwind
     /// Every slot has a country, the sandbox's too, because both landing zones require one of every slot. Only the
     /// landing zone, what it is given, and the targets differ from one cloud to the other.
     /// </remarks>
-    public static SampleCatalog.Environment[] EnvironmentsOn(string cloud)
+    public static SampleCatalog.Environment[] EnvironmentsOn(string cloud, AzurePlacement? azure = null)
     {
+        var placement = azure ?? new AzurePlacement();
         var (landingZone, landing, outputs, region) = cloud == SampleDataConfig.Azure
-            ? (AzureLandingZone, (Func<string, string, int, (string, string)[]>)((name, cidr, _) => AzureLanding(name, cidr)),
+            ? (AzureLandingZone, (Func<string, string, int, (string, string)[]>)((name, cidr, _) => AzureLanding(name, cidr, placement)),
                 Outputs("webapprouting.kubernetes.azure.com"), (string?)null)
             : (LandingZone, Landing, Outputs(), HomeRegion);
 

@@ -262,13 +262,29 @@ public sealed class SampleAzureSection
     /// the local emulator, which only this host runs. Everything built in a real subscription is billed.
     /// </summary>
     /// <remarks>
-    /// Reached as the managed identity the Orchestrator runs with, so the sample keeps no secret. On AKS that is the
-    /// workload identity of the platform's pods. The identity needs Contributor and User Access Administrator on the
-    /// subscription, which the landing zone's role assignments need.
+    /// Reached as a managed identity, so the sample keeps no secret. The identity needs Contributor and User Access
+    /// Administrator on the subscription, which the landing zone's role assignments need. A real subscription also
+    /// needs <see cref="Location"/> and <see cref="KubernetesVersion"/>.
     /// </remarks>
     public string? SubscriptionId { get; set; }
 
-    /// <summary>The client id of the managed identity it is reached as. Unset uses the Orchestrator's own.</summary>
+    /// <summary>
+    /// The region the environments are built in, which must have room for their clusters. Unset uses westeurope, which
+    /// suits only the emulator.
+    /// </summary>
+    public string? Location { get; set; }
+
+    /// <summary>
+    /// The Kubernetes version of their clusters, one AKS offers in that region (<c>az aks get-versions</c>). Unset uses
+    /// 1.31, which only the emulator still accepts.
+    /// </summary>
+    public string? KubernetesVersion { get; set; }
+
+    /// <summary>
+    /// The client id of the managed identity it is reached as. Unset uses the pod's own. On AKS, the Worker's, which
+    /// the Terraform module's <c>worker_identity</c> output gives: the Worker builds as it, and the Orchestrator
+    /// signs in as it for the clusters' tokens.
+    /// </summary>
     public string? ClientId { get; set; }
 
     /// <summary>The identity's tenant. Unset reads it from the pod's workload identity.</summary>

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lembos.Core.Configuration;
 
 namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
@@ -47,6 +48,17 @@ public sealed class SampleDataConfig : IValidatableConfig
         if (Uri.CheckHostName(EmailDomain) != UriHostNameType.Dns || !EmailDomain.Contains('.'))
             yield return $"SampleData:EmailDomain is '{EmailDomain}', which is not a domain such as {Northwind.MailDomain}.";
 
+        if (Cloud == Azure && AzureSubscriptionId is { Length: > 0 } && (AzureLocation is null || AzureKubernetesVersion is null))
+            yield return "SampleData:AzureSubscriptionId names a real subscription, so SampleData:AzureLocation and "
+                + "SampleData:AzureKubernetesVersion must name a region it has room in and a version AKS offers there. "
+                + $"The defaults, {Northwind.AzureRegion} and {Northwind.AzureKubernetesVersion}, suit only the emulator.";
+
+        if (AzureLocation is { Length: > 0 } location && !location.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character)))
+            yield return $"SampleData:AzureLocation is '{location}'. It is a region's name, such as swedencentral.";
+
+        if (AzureKubernetesVersion is { Length: > 0 } version && !Regex.IsMatch(version, @"^\d+\.\d+(\.\d+)?$"))
+            yield return $"SampleData:AzureKubernetesVersion is '{version}'. It is a version such as 1.34 or 1.34.2.";
+
         foreach (var (key, value) in new[]
                  {
                      (nameof(AzureSubscriptionId), AzureSubscriptionId),
@@ -95,8 +107,24 @@ public sealed class SampleDataConfig : IValidatableConfig
     public string? AzureSubscriptionId { get; set; }
 
     /// <summary>
+    /// The region the Azure environments are built in. Null for <see cref="Northwind.AzureRegion"/>, which only the
+    /// emulator accepts from every subscription.
+    /// </summary>
+    public string? AzureLocation { get; set; }
+
+    /// <summary>
+    /// The Kubernetes version of the Azure environments' clusters. Null for
+    /// <see cref="Northwind.AzureKubernetesVersion"/>, which only the emulator still accepts.
+    /// </summary>
+    public string? AzureKubernetesVersion { get; set; }
+
+    /// <summary>
     /// The client id of the managed identity a real subscription is reached as. Null for the platform's own.
     /// </summary>
+    /// <remarks>
+    /// On AKS, the Worker's: it runs Terraform as that identity, so a cluster it builds grants that identity access, and
+    /// the Orchestrator signs in as the same one to exchange it for the cluster's token.
+    /// </remarks>
     public string? AzureClientId { get; set; }
 
     /// <summary>The tenant of that identity. Null to take it from the environment.</summary>

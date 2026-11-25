@@ -16,17 +16,9 @@
 *@
 
 @*
-    Where it is drawn. The band is a card on the Overview (OverviewSection, an outlet after the Overview's Details
-    card, or at its top where there is none), so the other tabs keep the height it took for their own content. Off the Overview, a figure that
-    needs attention is one chip on the title's line (PageHeader.AttentionSection), naming it and leading back to the
-    Overview: a problem is never out of sight, and a band of figures that are all fine is.
-
-    To know that on any tab, the figures are also rendered here, unseen, where each reports its tone (StatFigure).
+    Where it is drawn: a card on the Overview (OverviewSection, an outlet after the Overview's Details card, or at its
+    top where there is none), so the other tabs keep the height it took for their own content.
 *@
-
-<CascadingValue Value="this" IsFixed="true">
-    <div class="status-band-tones" hidden>@ChildContent</div>
-</CascadingValue>
 
 <SectionContent SectionName="@OverviewSection">
     @* A card like the Overview's others, so its title is a heading a screen reader can move to. *@
@@ -34,13 +26,3 @@
         <div class="status-band">@ChildContent</div>
     </DetailCard>
 </SectionContent>
-
-@if (!OnOverview && Attention.Count > 0)
-{
-    <SectionContent SectionName="@PageHeader.AttentionSection">
-        <a href="@OverviewHref" class="@($"status-attention status-attention-{(Worst == Color.Error ? "error" : "warning")}")">
-            <MudIcon Icon="@LembosIcons.Ui.Warning" Size="Size.Small" />
-            <span>Needs attention: @string.Join(", ", Attention)</span>
-        </a>
-    </SectionContent>
-}

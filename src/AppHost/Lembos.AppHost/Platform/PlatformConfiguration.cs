@@ -264,6 +264,10 @@ internal sealed class PlatformConfiguration
 
         if (sample.Azure.SubscriptionId is { Length: > 0 } subscription)
             manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureSubscriptionId", subscription));
+        if (sample.Azure.Location is { Length: > 0 } location)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureLocation", location));
+        if (sample.Azure.KubernetesVersion is { Length: > 0 } kubernetesVersion)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureKubernetesVersion", kubernetesVersion));
         if (sample.Azure.ClientId is { Length: > 0 } clientId)
             manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureClientId", clientId));
         if (sample.Azure.TenantId is { Length: > 0 } tenantId)

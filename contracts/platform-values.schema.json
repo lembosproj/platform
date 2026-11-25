@@ -488,6 +488,18 @@
                 "null"
               ]
             },
+            "location": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kubernetesVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "clientId": {
               "type": [
                 "string",
