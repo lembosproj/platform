@@ -589,6 +589,46 @@ public partial class SpecVersionsTab : LembosComponentBase
     }
 
     /// <summary>
+    /// Takes an environment the draft places in out of it, and out of its path, which is joined around the stage left
+    /// out. Saved at once, as every other change to a draft is. The draft's readiness offers it for an environment where
+    /// nothing is built yet (finding 57 of the AKS install test of 1.0.0).
+    /// </summary>
+    private async Task LeaveOutAsync(ISpecVersionFields version, Guid environmentId)
+    {
+        if (_loadedFor is null)
+            return;
+
+        if (SpecDeliveryView.Read(version, _environments, _stages) is not { Design: { } design })
+        {
+            _refusal = "This version's release path cannot be drawn here, so an environment cannot be left out of it from this page.";
+            return;
+        }
+
+        _busy = true;
+        _refusal = null;
+
+        try
+        {
+            design.Remove(environmentId);
+
+            var authoring = await Orchestrator.GetSpecAuthoring.ExecuteAsync(SubjectId, IsResource, ComponentCancellationToken);
+            var specId = (IsResource ? authoring.Data?.ResourceSpec?.Id : authoring.Data?.ComponentSpec?.Id) ?? Guid.Empty;
+
+            var outcome = MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftDelivery.ExecuteAsync(
+                SpecDeliveryView.Input(specId, version.Id, design)));
+
+            if (outcome.Succeeded)
+                await OnChanged.InvokeAsync();
+            else
+                _refusal = outcome.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
     /// Draws the path again from where the version is placed, over a graph that the stages cannot draw. This is the
     /// author's choice, and the page never does it for them. It is saved at once, as every other change to a draft is.
     /// </summary>

@@ -142,6 +142,12 @@ fragment SpecVersionFields on InstanceSpecVersion {
   readiness {
     ...ReadinessSectionFields
   }
+  # Where a draft places in slots nothing has built yet, so a release would wait there; the page offers to leave each out.
+  unbuilt {
+    environmentId
+    environmentName
+    slotNames
+  }
   # What this version leaves: a placement standing where it no longer names, and what its release does about each.
   # Read for a draft and for the version in force, so the page draws what publishing, or the next release, takes away.
   departures {

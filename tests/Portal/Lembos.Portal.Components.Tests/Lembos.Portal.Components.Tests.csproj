@@ -11,8 +11,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Phosphor's own SVGs, which PhosphorGlyphsTests holds Lembos.Components' copies to. -->
-    <None Include="Phosphor\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Phosphor's own SVGs, which PhosphorGlyphsTests holds Lembos.Components' copies to. Copied on every build: a copy
+         in the output that an editor reformatted is newer than its source, so it was kept, and the test failed. -->
+    <None Include="Phosphor\**\*" CopyToOutputDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>

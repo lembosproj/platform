@@ -43,9 +43,9 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 /// <b>Entering an environment</b> first asks promotion-time policy, and then waits for the people the policy asks for.
 /// Then it waits while the environment is frozen, while the subject's releases are suspended there, while a provision
 /// builds the slots it deploys to, while other work holds a placement it would deploy to or take away, while something
-/// whose outputs its version reads is not built there, or while the destination's queue puts another release first.
-/// These fail it instead: a component's build that was quarantined after the release was made, a dependency where
-/// nobody can tell which instance to read, and a slot it deploys to that is not built while nothing builds it. When
+/// whose outputs its version reads is not built there, while a slot it deploys to is not built and nothing builds it,
+/// or while the destination's queue puts another release first. These fail it instead: a component's build that was
+/// quarantined after the release was made, and a dependency where nobody can tell which instance to read. When
 /// nothing holds it, one save does all of the following. Each slot is placed: made, or brought up to the version with
 /// the spec's values resolved, and a component's placement is moved to the release's build. Each deploy group is bound
 /// to its placement. A slot that no longer takes rollouts is passed over. The placements the version no longer names
@@ -261,7 +261,7 @@ internal sealed class PassReleaseDestinationsCommandHandler(
 
             if (await UnbuiltAsync(deploys, environment, ct) is { } unbuilt)
             {
-                execution.FailStep(Keys.Destination, unbuilt, by, new AwaitDestinationReport(discipline));
+                execution.WaitStep(Keys.Destination, unbuilt, by, new AwaitDestinationReport(discipline));
                 return;
             }
 
@@ -357,12 +357,16 @@ internal sealed class PassReleaseDestinationsCommandHandler(
     }
 
     /// <summary>
-    /// Why the release cannot deploy to some of its slots in the environment: they are declared and not built, and no
-    /// provision is building them. (A provision that is building them is a hold, and the release waits.) Null where
-    /// every slot it deploys to stands, or is being emptied; a slot being emptied is passed over when the environment
-    /// is entered. This fails the destination rather than passing the slots over. A release that deployed nowhere there
-    /// would look deployed, and could not be retried.
+    /// Why the release cannot deploy to some of its slots in the environment yet: they are declared and not built, and
+    /// no provision is building them (one that is, is a hold of its own). Null where every slot it deploys to stands, or
+    /// is being emptied; a slot being emptied is passed over when the environment is entered.
     /// </summary>
+    /// <remarks>
+    /// The destination waits rather than passing the slots over, since a release that deployed nowhere there would look
+    /// deployed. It waits rather than failing, since what the stages before it deployed stands: failed there, the whole
+    /// release read as failed (finding 57 of the AKS install test of 1.0.0). The end of any work on the environment
+    /// looks at it again, so a provision that builds the slots lets it go on; a person may abandon it meanwhile.
+    /// </remarks>
     private async ValueTask<string?> UnbuiltAsync(
         IReadOnlyList<ReleaseStepGroup> deploys, DeliveryEnvironment environment, CancellationToken ct)
     {
@@ -380,10 +384,10 @@ internal sealed class PassReleaseDestinationsCommandHandler(
         return unbuilt.Count switch
         {
             0 => null,
-            1 => $"Slot {unbuilt[0]} of {environment.Name} is not built, so the release cannot deploy there. "
-                 + "Retry once the environment's provision has built it.",
-            _ => $"Slots {string.Join(" and ", unbuilt)} of {environment.Name} are not built, so the release cannot deploy "
-                 + "there. Retry once the environment's provision has built them."
+            1 => $"Slot {unbuilt[0]} of {environment.Name} is not built, and nothing is building it. The release goes on "
+                 + "there once the environment's provision has built it.",
+            _ => $"Slots {string.Join(" and ", unbuilt)} of {environment.Name} are not built, and nothing is building them. "
+                 + "The release goes on there once the environment's provision has built them."
         };
     }
 

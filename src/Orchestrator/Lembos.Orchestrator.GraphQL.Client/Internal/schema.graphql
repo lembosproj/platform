@@ -4310,6 +4310,10 @@ type InstanceSpecVersion {
     @authorize(policy: "permission:delivery:workload-instances:read")
     @cost(weight: "10")
   status: VersionStatus!
+  unbuilt: [UnbuiltPlacement!]!
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "delivery")
+    @cost(weight: "10")
   versionTag: String!
 }
 
@@ -6141,6 +6145,12 @@ type TranscriptSlice {
   through: TranscriptPosition
   totalBytes: Long!
   totalLines: Long!
+}
+
+type UnbuiltPlacement {
+  environmentId: UUID!
+  environmentName: String!
+  slotNames: [String!]!
 }
 
 type UnchangedResource {

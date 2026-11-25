@@ -86,6 +86,26 @@ else
                 @if (draft)
                 {
                     <ReadinessCard Items="@(version.Readiness ?? [])" />
+
+                    @* The readiness cautions about each; leaving it out is one click, and an author who means to build it
+                       first keeps it and publishes: the release waits there until the slots are built. *@
+                    @foreach (var unbuilt in version.Unbuilt ?? [])
+                    {
+                        <PermissionView Permission="@WritePermission">
+                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-2">
+                                <div class="d-flex align-center flex-wrap" style="gap:.5rem">
+                                    <span>
+                                        Nothing is built yet in @unbuilt.EnvironmentName: a release of this version waits there
+                                        until it is.
+                                    </span>
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Disabled="@_busy"
+                                               OnClick="@(() => LeaveOutAsync(version, unbuilt.EnvironmentId))">
+                                        Leave @unbuilt.EnvironmentName out of this version
+                                    </MudButton>
+                                </div>
+                            </MudAlert>
+                        </PermissionView>
+                    }
                 }
                 else if (!version.IsEffective)
                 {

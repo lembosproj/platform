@@ -170,9 +170,11 @@ The `destination` step waits, saying why, while any of these holds it:
 - **The environment is being built.** While a provision of the environment has not finished building the foundation or
   a slot the release deploys to there, the environment is not entered, whatever the discipline: deploying onto a
   substrate not there yet fails for a reason that settles itself minutes later. Where a slot it deploys to is still
-  not built and nothing is building it, the `destination` step fails, naming the slot, and a person retries once it is
-  built: passed over, the release would read as deployed there and could not be retried. A slot that takes no rollouts
-  when the environment is entered is passed over, saying why.
+  not built and nothing is building it, the `destination` step waits, naming the slot: passed over, the release would
+  read as deployed there; failed, the whole release would read as failed while what the stages before it deployed
+  stands. The end of any work on the environment looks at it again, so the provision that builds the slot lets it go
+  on, and a person may abandon it meanwhile. The draft of a spec version cautions about such a slot before it is
+  published, and offers to leave its environment out of the version. A slot that takes no rollouts when the environment is entered is passed over, saying why.
 - **Other work holds a placement** it would deploy to or take away.
 - **What it reads is not built there.** A deploy reads its dependencies' outputs once, when its environment is entered
   ([ADR014](./adr014-input-provenance.md#which-instance-a-dependency-is-read-from)). So, in each slot it deploys to, it

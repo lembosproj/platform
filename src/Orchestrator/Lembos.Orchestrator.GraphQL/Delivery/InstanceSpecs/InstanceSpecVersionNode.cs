@@ -28,6 +28,20 @@ public static partial class InstanceSpecVersionNode
                 new GetInstanceSpecVersionReadinessQuery(version.InstanceSpecId, version.Id), cancellationToken);
 
     /// <summary>
+    /// The environments a draft places in whose slots are not built yet, where a release would wait. The page offers to
+    /// leave each out of the version. Empty for a version that is not a draft.
+    /// </summary>
+    [Operation<GetInstanceSpecVersionUnbuiltQuery>]
+    public static async Task<IReadOnlyList<UnbuiltPlacementDto>> GetUnbuiltAsync(
+        [Parent] InstanceSpecVersionDto version,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        version.Status != VersionStatus.Draft
+            ? []
+            : await mediator.SendAsync<GetInstanceSpecVersionUnbuiltQuery, IReadOnlyList<UnbuiltPlacementDto>>(
+                new GetInstanceSpecVersionUnbuiltQuery(version.InstanceSpecId, version.Id), cancellationToken);
+
+    /// <summary>
     /// What this version leaves: the placements of its subject that are deployed where this version no longer names,
     /// and what its release does about each (ADR005). Read for a draft and for the version in force. Empty for any
     /// other version.

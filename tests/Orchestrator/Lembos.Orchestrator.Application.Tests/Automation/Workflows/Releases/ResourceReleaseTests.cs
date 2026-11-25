@@ -739,10 +739,10 @@ public class ResourceReleaseTests
     }
 
     // Why: entered with a slot still not built and nothing building it, the release cannot do what it says there.
-    // Passed over, it would end as deployed and could not be retried; failed, it says why, and Retry goes on once the
-    // slot is built.
+    // Passed over, it would end as deployed. Failed, the whole release read as failed although the stages before it stood
+    // (finding 57 of the AKS install test of 1.0.0). So it waits there, saying why, and nothing is placed meanwhile.
     [TestMethod]
-    public async Task EnteringWithASlotNotBuilt_AndNothingBuildingIt_FailsTheDestination_SayingWhy()
+    public async Task EnteringWithASlotNotBuilt_AndNothingBuildingIt_WaitsAtTheDestination_SayingWhy()
     {
         // Given
         var (scenario, _) = await SeedAsync();
@@ -755,10 +755,41 @@ public class ResourceReleaseTests
         // Then
         var destination = (await GroupAsync(id, DestinationStepGroup.EnteringKeyOf(IntentReleasePath.KeyOf(building))))
             .FindStep(Keys.Destination)!;
-        Assert.AreEqual(StepStatus.Failed, destination.Status);
-        StringAssert.Contains(destination.Error, $"Slot '{scenario.SlotName}' of {building.Name} is not built");
+        Assert.AreEqual(StepStatus.Waiting, destination.Status);
+        StringAssert.Contains(destination.Reason, $"Slot '{scenario.SlotName}' of {building.Name} is not built");
         Assert.IsFalse(await _database.NewContext().WorkloadInstances.AnyAsync(
             instance => instance.SubjectRef == scenario.Resource.ToRef()));
+    }
+
+    // Why: the end of the environment's provision looks at waiting releases again; once the slot stands, the release
+    // goes on there by itself, with no retry.
+    [TestMethod]
+    public async Task AReleaseWaitingForAnUnbuiltSlot_GoesOn_OnceTheSlotIsBuilt()
+    {
+        // Given
+        var (scenario, _) = await SeedAsync();
+        var building = await EnvironmentAsync(scenario, "staging", built: false);
+        var id = await ReleaseAsync(scenario, await PublishToAsync(scenario, "1.0.0", null, (building, [scenario.SlotName])));
+        await PassAsync(scenario);
+
+        // When
+        await using (var writing = _database.NewContext())
+        {
+            var slot = await writing.SlotInstances.SingleAsync(instance => instance.EnvironmentRef == building.ToRef());
+            slot.RecordObservedState(
+                new EnvironmentObservedState(
+                    slot.Desired.EnvironmentVersionRef, slot.Desired.Signature, slot.Desired.BlueprintVersionRef, null,
+                    HealthStatus.Healthy, "built"),
+                DateTimeOffset.UtcNow, scenario.ActorId);
+            await writing.SaveChangesAsync();
+        }
+
+        await PassAsync(scenario);
+
+        // Then
+        var destination = (await GroupAsync(id, DestinationStepGroup.EnteringKeyOf(IntentReleasePath.KeyOf(building))))
+            .FindStep(Keys.Destination)!;
+        Assert.AreEqual(StepStatus.Succeeded, destination.Status);
     }
 
     /// <summary>The resource standing in <paramref name="slotName"/> of <paramref name="environment"/>, placed by <paramref name="versionId"/>.</summary>

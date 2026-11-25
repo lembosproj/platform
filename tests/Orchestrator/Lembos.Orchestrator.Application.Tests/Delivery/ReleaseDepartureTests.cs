@@ -133,4 +133,37 @@ public class ReleaseDepartureTests
         Assert.Contains($"Slot '{SlotDefinition.DefaultSlotName}' of {prod.Name} is not built yet", placement.Note);
         Assert.DoesNotContain($"of {scenario.Environment.Name} is not built", placement.Note);
     }
+
+    // Why: the page offers to leave such an environment out of the draft, so it needs which one, not only the sentence.
+    [TestMethod]
+    public async Task ADraftsUnbuiltPlacements_NameEachEnvironmentAndItsSlots()
+    {
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var prod = new DeliveryEnvironment(
+            QualifiedName.Default("unbuilt-prod"), EnvironmentType.Shared, EnvironmentStage.Production,
+            scenario.OwnerId, null, scenario.ActorId);
+        var version = prod.PublishNewVersion(
+            "1.0.0", EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, Guid.CreateVersion7()), Hosting.On(scenario.ExecutionTarget.ToRef()), null, false, null, null, null, "seeded", scenario.ActorId);
+        _database.Context.Environments.Add(prod);
+        _database.Context.SlotInstances.Add(new SlotInstance(
+            prod.ToRef(), SlotDefinition.DefaultSlotName,
+            EnvironmentDesiredState.For(version, version.FindSlot(SlotDefinition.DefaultSlotName)!), scenario.OwnerId, scenario.ActorId));
+        var spec = new InstanceSpec(InstanceSpecType.Component, scenario.Component.ToRef(), scenario.OwnerId, scenario.ActorId);
+        var draft = spec.DraftNewVersion(
+            "1.1.0", scenario.BlueprintVersionRef(), null, scenario.ActorId,
+            intent: PlacementIntent.Of(
+                new PlacementIntentEntry(scenario.Environment.ToRef(), [scenario.SlotName]),
+                new PlacementIntentEntry(prod.ToRef(), [SlotDefinition.DefaultSlotName])));
+        _database.Context.InstanceSpecs.Add(spec);
+        await _database.Context.SaveChangesAsync();
+
+        await using var reading = _database.NewContext();
+        var unbuilt = await new GetInstanceSpecVersionUnbuiltQueryHandler(
+                new InstanceSpecRepository(reading), new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading))
+            .Handle(new GetInstanceSpecVersionUnbuiltQuery(spec.Id, draft.Id), CancellationToken.None);
+
+        var place = unbuilt.Single();
+        Assert.AreEqual(prod.Id, place.EnvironmentId);
+        Assert.AreSequenceEqual([SlotDefinition.DefaultSlotName], [.. place.SlotNames]);
+    }
 }

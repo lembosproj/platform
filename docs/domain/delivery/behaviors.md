@@ -469,9 +469,10 @@ altogether, the release draws it as a "Leaving" stage beside its path. The draft
 published, as a caution under Destinations & release path, in the words the release acts on.
 
 The draft also cautions about a slot it places in that its environment has not built yet. A release cannot deploy there,
-and stops at that stage until the environment's provision builds it, by the same rule the release refuses the stage
-with (`EnvironmentProvision.AwaitsItsBuild`). It is a caution, not a refusal: the environment may be built before the
-release reaches it.
+and waits at that stage until the environment's provision builds it, by the same rule the release's destination waits
+on (`EnvironmentProvision.AwaitsItsBuild`). It is a caution, not a refusal: the environment may be built before the
+release reaches it. The draft names each such environment (`unbuilt`), and the page offers to leave it out of the
+version, joining the path around it.
 
 ## Roll back
 

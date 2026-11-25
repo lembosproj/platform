@@ -41,7 +41,7 @@ internal static class SpecReadinessCheck
     }
 
     /// <summary>The slots of one environment the version places in that wait for their environment to build them.</summary>
-    internal sealed record UnbuiltPlace(string EnvironmentName, IReadOnlyList<string> SlotNames);
+    internal sealed record UnbuiltPlace(Guid EnvironmentId, string EnvironmentName, IReadOnlyList<string> SlotNames);
 
     /// <summary>
     /// The slots the version places in that nothing has built yet. Each reads where the version would place it, by
@@ -71,7 +71,7 @@ internal static class SpecReadinessCheck
             if (slots.Count > 0)
             {
                 var name = (await environments.GetAsync(entry.EnvironmentRef.Id, ct))?.Name.ToString() ?? "an environment";
-                unbuilt.Add(new UnbuiltPlace(name, slots));
+                unbuilt.Add(new UnbuiltPlace(entry.EnvironmentRef.Id, name, slots));
             }
         }
 
@@ -141,6 +141,44 @@ internal static class SpecReadinessCheck
                                      + (retention.SnapshotBeforeDecommission ? ", snapshot first." : ".")
                 });
         }
+    }
+}
+
+/// <summary>
+/// An environment a draft places in where some of its slots are not built yet, so that a release would wait there
+/// until the environment's provision builds them. The draft offers to leave it out of the version.
+/// </summary>
+public sealed record UnbuiltPlacementDto(Guid EnvironmentId, string EnvironmentName, IReadOnlyList<string> SlotNames);
+
+/// <summary>
+/// The environments a draft places in that are not built yet, as its readiness cautions about them, by the rule its
+/// release waits on. Empty for a version that is not a draft, and where every slot stands.
+/// </summary>
+[RequiresPermission(PermissionNames.CatalogComponentsRead)]
+public sealed record GetInstanceSpecVersionUnbuiltQuery(Guid Id, Guid VersionId)
+    : IQuery<GetInstanceSpecVersionUnbuiltQuery, IReadOnlyList<UnbuiltPlacementDto>>;
+
+internal sealed class GetInstanceSpecVersionUnbuiltQueryHandler(
+    IInstanceSpecReader specs,
+    IEnvironmentReader environments,
+    IEnvironmentInstanceReader environmentInstances)
+    : IRequestHandler<GetInstanceSpecVersionUnbuiltQuery, ValueTask<IReadOnlyList<UnbuiltPlacementDto>>>
+{
+    public async ValueTask<IReadOnlyList<UnbuiltPlacementDto>> Handle(
+        GetInstanceSpecVersionUnbuiltQuery request,
+        CancellationToken cancellationToken)
+    {
+        var spec = await specs.GetAsync(request.Id, cancellationToken)
+                   ?? throw new NotFoundException(InstanceSpecHandlers.EntityType, request.Id);
+
+        if (spec.FindVersion(request.VersionId) is not { Status: VersionStatus.Draft } version)
+            return [];
+
+        return
+        [
+            .. (await SpecReadinessCheck.UnbuiltAsync(version, environments, environmentInstances, cancellationToken))
+                .Select(place => new UnbuiltPlacementDto(place.EnvironmentId, place.EnvironmentName, place.SlotNames))
+        ];
     }
 }
 
