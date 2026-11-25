@@ -259,6 +259,9 @@ internal sealed class PlatformConfiguration
 
         manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:Cloud", sample.Cloud));
 
+        if (sample.EmailDomain is { Length: > 0 } domain)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:EmailDomain", domain));
+
         if (sample.Azure.SubscriptionId is { Length: > 0 } subscription)
             manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureSubscriptionId", subscription));
         if (sample.Azure.ClientId is { Length: > 0 } clientId)

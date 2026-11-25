@@ -1,3 +1,4 @@
+using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
@@ -13,13 +14,16 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 /// <remarks>
 /// Small, so a fresh installation plans two environments, not a fleet. Imperfect on purpose, because the Portal shows
 /// each of these states: one component is experimental and has no spec, one blueprint has deprecated, withdrawn and
-/// staged versions, and one API has a superseded contract. RFC 2606 reserves <c>northwind.example</c>, so a sample
-/// address can never receive real mail.
+/// staged versions, and one API has a superseded contract.
 /// </remarks>
 public static class Northwind
 {
     /// <summary>The namespace the company's own top-level entities live in.</summary>
     public const string Company = "northwind";
+
+    /// <summary>The domain of the sample's addresses, unless an installation names one that receives mail.</summary>
+    /// <remarks>RFC 2606 reserves it, so an invitation sent to it can never reach a real person.</remarks>
+    public const string MailDomain = "northwind.example";
 
     /// <summary>
     /// The root of the group tree, and the marker the seeder checks to decide whether it has already run.
@@ -59,15 +63,20 @@ public static class Northwind
     /// Five people, unevenly spread: two squads of two beside a squad of one. A roster where every team is the same
     /// size hides the imbalance that an organization view exists to show.
     /// </summary>
+    /// <remarks>
+    /// Four are Contributors. Aisha Bello, who runs the platform, is a Maintainer in the root group as well as her
+    /// squad, so she approves and promotes the others' work in every team. Without her, only the bootstrap
+    /// administrator could, and the people trying the sample would share its account.
+    /// </remarks>
     public static readonly SampleCatalog.User[] Users =
     [
-        new("Amara Okafor", "amara.okafor@northwind.example", Ordering),
-        new("Jonas Lindqvist", "jonas.lindqvist@northwind.example", Ordering),
+        new("Amara Okafor", "amara.okafor", Ordering),
+        new("Jonas Lindqvist", "jonas.lindqvist", Ordering),
 
-        new("Diego Fernandez", "diego.fernandez@northwind.example", Checkout),
-        new("Mei Chen", "mei.chen@northwind.example", Checkout),
+        new("Diego Fernandez", "diego.fernandez", Checkout),
+        new("Mei Chen", "mei.chen", Checkout),
 
-        new("Aisha Bello", "aisha.bello@northwind.example", Runtime)
+        new("Aisha Bello", "aisha.bello", Runtime, BuiltInRoles.MaintainerName, AlsoIn: RootGroup)
     ];
 
     /// <summary>

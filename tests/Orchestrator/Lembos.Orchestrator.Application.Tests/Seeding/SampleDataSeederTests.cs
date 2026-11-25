@@ -16,6 +16,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
+using Lembos.Orchestrator.Domain.Aggregates.Organization.Notifications;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Roles;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.ServiceAccount;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Users;
@@ -68,6 +69,35 @@ public class SampleDataSeederTests
 
     [TestCleanup]
     public void Cleanup() => _database.Dispose();
+
+    // Why: an installation tried by real people sends the invitations. Left on the reserved domain, nobody could accept
+    // one, and a group's notifications would be sent to a domain that refuses them.
+    [TestMethod]
+    public async Task TheSamplesAddresses_AreAtTheConfiguredDomain()
+    {
+        // Given
+        const string domain = "try.example.com";
+
+        // When
+        await SeedAsync(emailDomain: domain);
+
+        // Then
+        await using var context = _database.NewContext();
+        string[] expected = [.. Northwind.Users.Select(user => $"{user.Mailbox}@{domain}")];
+        var people = await context.Users.AsNoTracking()
+            .Where(user => expected.Contains(user.Email))
+            .CountAsync(TestContext.CancellationToken);
+        var groupAddresses = (await context.NotificationDestinations.AsNoTracking().ToListAsync(TestContext.CancellationToken))
+            .Select(destination => destination.Address)
+            .OfType<EmailAddress>()
+            .Select(address => address.Email)
+            .ToArray();
+
+        Assert.AreEqual(Northwind.Users.Length, people);
+        Assert.IsNotEmpty(groupAddresses);
+        Assert.IsTrue(groupAddresses.All(address => address.EndsWith($"@{domain}", StringComparison.Ordinal)),
+            string.Join(", ", groupAddresses));
+    }
 
     // Why: the whole sample, through the real constructors and the real mapping. A count assertion looks
     // weak on its own, but reaching it means every aggregate accepted its arguments and every row satisfied
@@ -512,7 +542,7 @@ public class SampleDataSeederTests
     // Why: an invitation without a role is accepted, signed in and refused everything. Nothing fails on the
     // way there — provisioning pushes whatever roles the person holds, and none is a valid set to push.
     [TestMethod]
-    public async Task EverySampleUserIsInvitedAsAContributor()
+    public async Task EverySampleUserIsInvitedWithTheirRole()
     {
         await SeedAsync();
 
@@ -522,11 +552,39 @@ public class SampleDataSeederTests
             .Include(user => user.Roles)
             .ToListAsync(TestContext.CancellationToken);
 
-        foreach (var user in users)
+        Assert.HasCount(Northwind.Users.Length, users);
+
+        foreach (var declared in Northwind.Users)
         {
+            var user = users.Single(user => user.Name == declared.Name);
+
             Assert.Contains(
-                role => role.Id == BuiltInRoles.ContributorId, user.Roles,
-                $"{user.Email} was invited without the Contributor role, so they sign in holding no permission.");
+                role => role.Name == declared.Role, user.Roles,
+                $"{user.Email} was invited without the {declared.Role} role, so they sign in without its permissions.");
+        }
+    }
+
+    // Why: a Maintainer approves and promotes in the groups they reach. In her squad alone, Aisha Bello would reach
+    // only the Runtime Squad's things, and the other squads' releases would wait for the bootstrap administrator.
+    [TestMethod]
+    public async Task TheSamplesMaintainer_IsInTheRootGroup_SoSheReachesEveryTeam()
+    {
+        // When
+        await SeedAsync();
+
+        // Then
+        await using var context = _database.NewContext();
+        var maintainer = Northwind.Users.Single(user => user.Role == BuiltInRoles.MaintainerName);
+        var groups = await context.Groups.AsNoTracking()
+            .Include(group => group.Members)
+            .ToListAsync(TestContext.CancellationToken);
+        var user = await SampleUsers(context).SingleAsync(user => user.Name == maintainer.Name, TestContext.CancellationToken);
+
+        Assert.AreEqual(Northwind.RootGroup, maintainer.AlsoIn);
+        foreach (var name in new[] { maintainer.Group, Northwind.RootGroup })
+        {
+            Assert.Contains(member => member.Id == user.Id, groups.Single(group => group.Name == name).Members,
+                $"{maintainer.Name} is not a member of {name}.");
         }
     }
 
@@ -1112,7 +1170,7 @@ public class SampleDataSeederTests
     /// </remarks>
     private static IQueryable<User> SampleUsers(OrchestratorDbContext context)
     {
-        var invented = Northwind.Users.Select(user => user.Email).ToArray();
+        var invented = Northwind.Users.Select(user => $"{user.Mailbox}@{Northwind.MailDomain}").ToArray();
 
         return context.Users.AsNoTracking().Where(user => invented.Contains(user.Email));
     }
@@ -1125,7 +1183,7 @@ public class SampleDataSeederTests
     /// </param>
     private async Task SeedAsync(
         bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null,
-        string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws)
+        string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws, string emailDomain = Northwind.MailDomain)
     {
         await using var context = _database.NewContext();
 
@@ -1139,7 +1197,8 @@ public class SampleDataSeederTests
                 WebhookTesterUrl = webhookTesterUrl,
                 EmulatorRoleArn = emulatorRoleArn,
                 AzureSubscriptionId = azureSubscriptionId,
-                Cloud = cloud
+                Cloud = cloud,
+                EmailDomain = emailDomain
             },
             new StubCredentialProtector(),
             NullLogger<SampleDataSeeder>.Instance);
@@ -1166,13 +1225,13 @@ public class SampleDataSeederTests
                 createdById: PlatformPrincipal.Id));
         }
 
-        if (!await context.Roles.AnyAsync(
-                role => role.Id == BuiltInRoles.ContributorId, TestContext.CancellationToken))
+        foreach (var builtIn in new[] { BuiltInRoles.Contributor, BuiltInRoles.Maintainer })
         {
-            var contributor = BuiltInRoles.Contributor;
+            if (await context.Roles.AnyAsync(role => role.Id == builtIn.Id, TestContext.CancellationToken))
+                continue;
 
             context.Roles.Add(Role.CreateSeeded(
-                contributor.Id, contributor.Name, contributor.Description, contributor.Permissions,
+                builtIn.Id, builtIn.Name, builtIn.Description, builtIn.Permissions,
                 createdById: PlatformPrincipal.Id));
         }
 

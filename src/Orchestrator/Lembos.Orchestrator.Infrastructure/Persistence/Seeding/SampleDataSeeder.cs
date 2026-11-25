@@ -131,7 +131,7 @@ public sealed class SampleDataSeeder(
         return registry;
     }
 
-    private static void SeedUsers(OrchestratorDbContext context, IReadOnlyDictionary<string, Guid> groups)
+    private void SeedUsers(OrchestratorDbContext context, IReadOnlyDictionary<string, Guid> groups)
     {
         // Tracked by id so membership can be attached without a query: the groups were added to the context
         // moments ago and are not in the database yet, so Find would have to search the change tracker
@@ -140,10 +140,10 @@ public sealed class SampleDataSeeder(
             .Select(entry => entry.Entity)
             .ToDictionary(group => group.Id);
 
-        // Written by the essential seeder, like the administrator below, and skipped the same way when it is
+        // Written by the essential seeder, like the administrator below, and skipped the same way when one is
         // not there. Without a role an invited person accepts, signs in and holds no permission at all — the
         // group membership gives them reach to things they are then refused every action on.
-        var contributor = context.Roles.Find(BuiltInRoles.ContributorId);
+        var roles = BuiltInRoles.All.ToDictionary(role => role.Name, role => role.Id, StringComparer.Ordinal);
 
         foreach (var declared in Northwind.Users)
         {
@@ -154,25 +154,28 @@ public sealed class SampleDataSeeder(
             // user's account already exists — which is true of everyone who arrives Active *except* these.
             // So the sample organization had members that Identity had never heard of.
             //
-            // Invited is also what they honestly are. Nobody has accepted anything, and the invitation is
-            // sent to an address under a reserved documentation domain, so it lands in the development mail
-            // catcher and goes nowhere else.
+            // Invited is also what they honestly are. Nobody has accepted anything. The invitation goes to
+            // the sample's domain: by default a reserved one, so it lands in the development mail catcher and
+            // nowhere else; on an installation tried by real people, a domain whose aliases they read.
             //
             // The id is passed rather than left to be generated: Entity does not mint one, so a user built
             // without it would raise UserCreatedDomainEvent carrying Guid.Empty — and that event is what
             // writes the provisioning trigger.
             var user = new User(
                 declared.Name,
-                declared.Email,
+                Address(declared.Mailbox),
                 createdById: Author,
                 id: Guid.CreateVersion7());
 
-            if (contributor is not null)
-                user.AssignRole(contributor, Author);
+            if (context.Roles.Find(Resolve(roles, declared.Role, "role")) is { } role)
+                user.AssignRole(role, Author);
 
             context.Users.Add(user);
 
             groupsById[Resolve(groups, declared.Group, "group")].AddMember(user, Author);
+
+            if (declared.AlsoIn is { } above)
+                groupsById[Resolve(groups, above, "group")].AddMember(user, Author);
         }
 
         AddAdministratorToTheOrganization(context, groups, groupsById);
@@ -188,7 +191,7 @@ public sealed class SampleDataSeeder(
     /// Identity: <c>WorkflowTriggerMap</c> skips seeded principals, because mirroring this membership would strip the
     /// Administrator role that Identity gives this account.
     /// </remarks>
-    private static void AddAdministratorToTheOrganization(
+    private void AddAdministratorToTheOrganization(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups,
         IReadOnlyDictionary<Guid, Group> groupsById)
@@ -222,7 +225,7 @@ public sealed class SampleDataSeeder(
     /// So the walkthrough's mail lands in MailPit without anybody entering a code. Each address is connected with its
     /// own code, issued and entered here, so nothing is written that the model would refuse.
     /// </remarks>
-    private static void SeedAdministratorNotifications(OrchestratorDbContext context, IEnumerable<SampleGroupAddress> groups)
+    private void SeedAdministratorNotifications(OrchestratorDbContext context, IEnumerable<SampleGroupAddress> groups)
     {
         NotificationTopic[] every = Enum.GetValues<NotificationTopic>();
         var now = DateTimeOffset.UtcNow;
@@ -231,7 +234,7 @@ public sealed class SampleDataSeeder(
 
         foreach (var group in groups)
         {
-            var address = $"{group.Name.ToLowerInvariant().Replace(' ', '-')}@northwind.example";
+            var address = Address(group.Name.ToLowerInvariant().Replace(' ', '-'));
             var destination = NotificationDestination.ForGroup(
                 group.Id, new EmailAddress(address), every, group.IncludeSubgroups, Author);
 
@@ -246,6 +249,8 @@ public sealed class SampleDataSeeder(
     }
 
     private sealed record SampleGroupAddress(Guid Id, string Name, bool IncludeSubgroups = true, bool Paused = false);
+
+    private string Address(string mailbox) => $"{mailbox}@{config.EmailDomain.ToLowerInvariant()}";
 
     /// <summary>
     /// A webhook on the organization's root group, at the local webhook catcher. It is sent every event about anything

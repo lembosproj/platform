@@ -137,11 +137,45 @@ document.addEventListener('click', async (event) => {
     return;
   }
 
-  try {
-    await navigator.clipboard.writeText(button.dataset.copy);
+  if (await copy(button.dataset.copy)) {
     button.classList.add('copied');
     setTimeout(() => button.classList.remove('copied'), 1500);
-  } catch (error) {
-    console.error('Copying to the clipboard was refused.', error);
+    return;
+  }
+
+  // Nothing reached the clipboard, so the text is selected instead: the person sees what to copy and copies it
+  // with the keyboard, rather than pressing a button that seems to do nothing.
+  const text = button.closest('.copyable-code')?.querySelector('.copyable-code-text');
+  if (text) {
+    window.getSelection().selectAllChildren(text);
   }
 });
+
+// The Clipboard API first. Where a browser lacks it or refuses it (some Safari versions, a page without HTTPS, a
+// denied permission), the older copy command still works while the click is being handled.
+async function copy(value) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch (error) {
+      console.warn('The clipboard refused the text; trying the copy command.', error);
+    }
+  }
+
+  const area = document.createElement('textarea');
+  area.value = value;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.append(area);
+  area.select();
+
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}

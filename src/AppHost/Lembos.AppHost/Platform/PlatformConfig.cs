@@ -241,6 +241,13 @@ public sealed class SampleDataSection
     [ClosedSet(AwsCloud, AzureCloud)]
     public string Cloud { get; set; } = AwsCloud;
 
+    /// <summary>
+    /// The domain its people and group addresses are at, so their invitations reach somebody. Unset keeps
+    /// <c>northwind.example</c>, which receives no mail. A domain that does needs an alias for each: the five people's
+    /// mailboxes and the three groups' (docs/platform-configuration.md lists them).
+    /// </summary>
+    public string? EmailDomain { get; set; }
+
     public SampleAzureSection Azure { get; set; } = new();
 
     internal const string AwsCloud = "aws";

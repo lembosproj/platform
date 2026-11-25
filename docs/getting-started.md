@@ -122,7 +122,9 @@ something to show and the integration tests have a catalog they did not have to 
 
 The app host runs only the emulator of the cloud the sample is built in. `aws` is the default; start with
 `platform__sampleData__cloud=azure` in the environment, or set `platform:sampleData:cloud` in user secrets, to build it on
-Azure ([Sample data](platform-configuration.md#sample-data)).
+Azure ([Sample data](platform-configuration.md#sample-data)). The five people's invitations go to a domain that
+receives no mail; [Trying the sample with real people](platform-configuration.md#trying-the-sample-with-real-people) says
+which mailboxes to create and how to send the mail, so people can sign in as them.
 
 Only the emulators' credentials are seeded, because their secrets are public. No placement rule, policy or release is
 seeded; make those in the Portal. Under the app host the root group also has a webhook to its own webhook-tester

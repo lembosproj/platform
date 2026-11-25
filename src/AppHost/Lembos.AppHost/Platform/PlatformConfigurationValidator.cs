@@ -166,6 +166,10 @@ internal static class PlatformConfigurationValidator
         if (!clouds.Contains(sample.Cloud, StringComparer.Ordinal))
             failures.Add($"platform:sampleData:cloud is '{sample.Cloud}'. It takes {string.Join(", ", clouds)}.");
 
+        if (sample.EmailDomain is { Length: > 0 } domain
+            && (Uri.CheckHostName(domain) != UriHostNameType.Dns || !domain.Contains('.')))
+            failures.Add($"platform:sampleData:emailDomain is '{domain}', which is not a domain such as try.example.com.");
+
         // Checked here, where the key can be named: the seeder would refuse a malformed id only at startup, inside a
         // transaction that then seeds nothing.
         foreach (var (key, value) in new[]

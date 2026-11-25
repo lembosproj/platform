@@ -153,6 +153,7 @@ later removes nothing.
 |--------------------------------------------|---------------------------------|
 | `platform:sampleData:enabled`              | `false`                         |
 | `platform:sampleData:cloud`                | `aws`                           |
+| `platform:sampleData:emailDomain`          | `northwind.example`             |
 | `platform:sampleData:azure:subscriptionId` | the emulator's                  |
 | `platform:sampleData:azure:clientId`       | the Orchestrator's own identity |
 | `platform:sampleData:azure:tenantId`       | the pod's workload identity's   |
@@ -166,6 +167,58 @@ On Azure both targets name the local Azure emulator's subscription, which only t
 `subscriptionId` names a real one. A real subscription is reached as the managed identity the Orchestrator runs with, so
 the sample keeps no secret: on AKS, the platform pods' workload identity. The identity needs Contributor and User Access
 Administrator on the subscription. Everything built there is billed.
+
+### Trying the sample with real people
+
+The sample's five people are invited, and three of its groups have an address that notifications are sent to. By default
+these addresses are at `northwind.example`, which is reserved and receives no mail, so nobody can accept an invitation.
+To let real people sign in as the sample's people, give the installation three things.
+
+**A domain that receives mail, with a mailbox for each sample address.** Set `emailDomain` to it. The part before the
+`@` is fixed, so create these mailboxes, or aliases of one mailbox that you read (most mail hosts offer aliases; a
+catch-all address also works):
+
+| Mailbox                 | Who it is                                                      |
+|-------------------------|----------------------------------------------------------------|
+| `amara.okafor`          | Amara Okafor, Ordering Squad                                   |
+| `jonas.lindqvist`       | Jonas Lindqvist, Ordering Squad                                |
+| `diego.fernandez`       | Diego Fernandez, Checkout Squad                                |
+| `mei.chen`              | Mei Chen, Checkout Squad                                       |
+| `aisha.bello`           | Aisha Bello, Runtime Squad and Northwind Engineering           |
+| `platform`              | the built-in Platform group's notifications                    |
+| `runtime-squad`         | Runtime Squad's notifications                                  |
+| `northwind-engineering` | the root group's notifications, paused until resumed           |
+
+Do not create these people anywhere else, for example in Entra: the sample invites them itself.
+
+**A relay that sends the mail** ([The mail relay](#the-mail-relay)). Brevo's free plan works well for a trial: it sends
+up to 300 messages a day. In Brevo, authenticate your domain (it gives the DNS records to add), so the invitations
+are not marked as spam. Then declare the relay with the SMTP login and an SMTP key from Brevo's **SMTP & API** page,
+and send from an address at the same domain:
+
+```shell
+aspire secret set platform:sampleData:emailDomain try.example.com
+aspire secret set platform:integrations:credentials:mail:type SmtpRelay
+aspire secret set platform:integrations:credentials:mail:url smtp://smtp-relay.brevo.com:587
+aspire secret set platform:integrations:credentials:mail:username <the SMTP login, ending in @smtp-brevo.com>
+aspire secret set platform:integrations:credentials:mail:uses:mail true
+aspire secret set platform:integrations:credentials:mail:uses:notifications true
+aspire secret set Parameters:credential-mail-secret "$(pbpaste)"
+```
+
+On a cluster the same settings are chart values: `platform.sampleData.emailDomain`, the credential under
+`platform.integrations.credentials.mail`, its key in `secrets.credentials.mail`, and the sender in `mail.fromAddress`.
+A mailbox host's own SMTP is often not allowed on its free plan: Zoho refused a new mailbox's login with
+`554 5.7.8 Access Restricted`, and the invitations stayed unsent.
+
+**`platform:userManagement:mode` set to `SelfManaged`**, which is the default. A directory-sourced installation refuses
+invitations.
+
+Each person then accepts their invitation, sets a password and signs in. Four are Contributors in their squads. Aisha
+Bello is a Maintainer and is also in Northwind Engineering, the root group, so she reaches every squad's things: she
+approves and promotes the others' work, and the people trying the sample need not share the bootstrap administrator's
+account. The bootstrap administrator is not one of the five; it keeps its own address, and it is the way in when mail
+or sign-in fails.
 
 ## Webhooks
 

@@ -473,6 +473,12 @@
             "azure"
           ]
         },
+        "emailDomain": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "azure": {
           "type": "object",
           "properties": {

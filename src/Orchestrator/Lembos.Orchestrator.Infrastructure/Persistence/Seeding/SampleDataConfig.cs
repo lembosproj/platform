@@ -27,12 +27,25 @@ public sealed class SampleDataConfig : IValidatableConfig
     public const string Aws = "aws";
     public const string Azure = "azure";
 
+    /// <summary>
+    /// The domain the sample's people and group addresses are at. Their mailboxes are fixed, so a domain that receives
+    /// mail needs one alias for each: the five people's and the three groups' that are connected.
+    /// </summary>
+    /// <remarks>
+    /// A setting, because an installation tried by real people sends the invitations, and only a domain somebody reads
+    /// lets those people accept them and sign in.
+    /// </remarks>
+    public string EmailDomain { get; set; } = Northwind.MailDomain;
+
     public IEnumerable<string> Validate()
     {
         string[] clouds = [Aws, Azure];
 
         if (!clouds.Contains(Cloud, StringComparer.Ordinal))
             yield return $"SampleData:Cloud is '{Cloud}'. The sample is built in one of: {string.Join(", ", clouds)}.";
+
+        if (Uri.CheckHostName(EmailDomain) != UriHostNameType.Dns || !EmailDomain.Contains('.'))
+            yield return $"SampleData:EmailDomain is '{EmailDomain}', which is not a domain such as {Northwind.MailDomain}.";
 
         foreach (var (key, value) in new[]
                  {
@@ -45,7 +58,6 @@ public sealed class SampleDataConfig : IValidatableConfig
                 yield return $"SampleData:{key} is '{value}', which is not a GUID. The sample's Azure subscription would not be seeded.";
         }
     }
-
 
     /// <summary>Where the local cloud emulator listens, written onto the connection of every seeded account.</summary>
     /// <remarks>

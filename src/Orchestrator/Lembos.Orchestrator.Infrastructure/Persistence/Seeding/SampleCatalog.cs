@@ -1,3 +1,4 @@
+using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
@@ -19,8 +20,11 @@ public static class SampleCatalog
     /// <summary>An organizational unit. <paramref name="Parent"/> names another group, or null at the root.</summary>
     public sealed record Group(string Name, string? Parent, string Description);
 
-    /// <summary>A person, placed in exactly one group — the team they belong to.</summary>
-    public sealed record User(string Name, string Email, string Group);
+    /// <summary>A person, in the team they belong to.</summary>
+    /// <param name="Role">The built-in role they are invited with, by name.</param>
+    /// <param name="AlsoIn">A group above their team they are also a member of, so they reach what all of it owns.</param>
+    public sealed record User(
+        string Name, string Mailbox, string Group, string Role = BuiltInRoles.ContributorName, string? AlsoIn = null);
 
     /// <summary>A blueprint and the one version the sample publishes for it.</summary>
     /// <param name="Digest">The manifest digest the version's tag resolves to, which the artifact source pins.</param>
