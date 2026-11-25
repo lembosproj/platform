@@ -147,7 +147,8 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
                 emulator, origin, target.VerificationStatus, target.VerifiedAt, target.VerificationMessage,
                 target.Description, capabilities, target.OwnerId, audit, target.CheckRequestedAt,
                 cluster.Connection.ServerUrl, cluster.Connection.CertificateAuthority, cluster.Connection.Namespace,
-                cluster.Connection.Eks is { } eks ? new EksClusterModel(eks.ClusterName, eks.Region) : null),
+                cluster.Connection.Eks is { } eks ? new EksClusterModel(eks.ClusterName, eks.Region) : null,
+                cluster.Connection.Aks is { } aks ? new AksClusterModel(aks.ClusterName, aks.ResourceGroup) : null),
             CloudflareAccountTarget cloudflare => new CloudflareAccountTargetModel(
                 id, name.Namespace, name.Name, name.ToString(), provider, type, status, target.IsAcceptingWork, method,
                 emulator, origin, target.VerificationStatus, target.VerifiedAt, target.VerificationMessage,

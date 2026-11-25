@@ -19,7 +19,7 @@ internal static class InstanceSpecShapes
         string blueprint) =>
         blueprint switch
         {
-            "platform/helm-service" =>
+            Northwind.Service =>
                 [
                     ("replicas", "2"),
                     // Metrics is never public, and separate from the serving port on purpose: an
@@ -34,7 +34,7 @@ internal static class InstanceSpecShapes
 
             // Takes its work from a queue, so it has somewhere to be reached *from* and nothing to
             // expose.
-            "platform/helm-worker" =>
+            Northwind.Worker =>
                 [
                     ("replicas", "2"),
                     ("ports", """[{"name":"metrics","port":9090,"protocol":"http","isPublic":false}]""")

@@ -122,10 +122,10 @@
                 }
                 else
                 {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@StartTurnOff"
+                               Disabled="@_changing">Turn off</MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@RegenerateAsync"
                                Disabled="@_changing">New recovery codes</MudButton>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@StartTurnOff"
-                               Disabled="@_changing">Turn off</MudButton>
                 }
             }
         }

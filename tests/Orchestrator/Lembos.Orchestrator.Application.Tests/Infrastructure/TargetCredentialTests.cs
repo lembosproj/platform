@@ -607,9 +607,15 @@ public class TargetCredentialTests
 
         var cluster = types.Single(type => type.Type == ExecutionTargetType.KubernetesCluster);
         Assert.IsFalse(cluster.TakesRegion);
-        var exchange = cluster.Methods.Single(method => method.ExchangesFrom is not null);
-        Assert.AreEqual(CredentialMethod.EksIamTokenExchange, exchange.Method);
-        Assert.AreEqual(ExecutionTargetType.AwsAccount, exchange.ExchangesFrom);
-        Assert.Contains(ConnectionFields.ClusterName, exchange.GeneratedFields);
+        var exchanges = cluster.Methods.Where(method => method.ExchangesFrom is not null).ToDictionary(method => method.Method);
+        Assert.AreEqual(ExecutionTargetType.AwsAccount, exchanges[CredentialMethod.EksIamTokenExchange].ExchangesFrom);
+        Assert.Contains(ConnectionFields.Region, exchanges[CredentialMethod.EksIamTokenExchange].GeneratedFields);
+        foreach (var aks in (CredentialMethod[])[CredentialMethod.AksEntraTokenExchange, CredentialMethod.AksAdminCredentialExchange])
+        {
+            Assert.AreEqual(ExecutionTargetType.AzureSubscription, exchanges[aks].ExchangesFrom);
+            Assert.Contains(ConnectionFields.ResourceGroup, exchanges[aks].GeneratedFields);
+            Assert.DoesNotContain(ConnectionFields.Region, exchanges[aks].GeneratedFields);
+        }
+        Assert.HasCount(3, exchanges);
     }
 }

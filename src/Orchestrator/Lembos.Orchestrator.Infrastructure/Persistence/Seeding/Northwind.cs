@@ -106,34 +106,67 @@ public static class Northwind
     /// </summary>
     private const string LandingZoneDigest = "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c";
 
+    // ── Azure ──
+
+    /// <summary>
+    /// <c>azure/landing-zone</c> 1.0.1: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
+    /// reaches its cluster through the subscription's identity (ADR011).
+    /// </summary>
+    private const string AzureLandingZoneDigest = "sha256:ebd73f43bdb324b710622418071c23d9c2c3620ad56148e49ec67e21c144a09c";
+
+    /// <summary><c>azure/namespace</c>, the Azure landing zone's slot level.</summary>
+    private const string AzureSubstrateDigest = "sha256:af691d6ff6e9f427a6ff2297b0aa7215d2e83ddc7a4c7c3d1181fc9bde6514d2";
+
+    /// <summary>
+    /// <c>azure/postgres</c> and <c>azure/redis</c>, on the same five inputs as the AWS modules. Each finds its
+    /// environment's resource group, vault and outbound address by name.
+    /// </summary>
+    private const string AzurePostgresDigest = "sha256:8ca470f85bf02d6f922ffca2924e00da94aa712e642859e256f0e5ae5e1e917c";
+
+    private const string AzureRedisDigest = "sha256:9916b8c6085f88755e060f9bfe16902ee653e749f67aacba675cd70ae7e84e44";
+
     /// <summary>The blueprints every component, resource and environment in the sample is built from.</summary>
     /// <remarks>
-    /// The platform squad owns them, not the teams that use them: a product team names <c>helm-service</c> and
-    /// never sees the chart. Both tools and every blueprint type appear, because each is read differently. What each
-    /// takes and returns is in <see cref="BlueprintContracts"/>.
+    /// The platform squad owns them, not the teams that use them: a product team names <c>kubernetes/service</c> and
+    /// never sees the chart. Each is in a namespace for where it runs, as its package is in a folder for it: a chart runs
+    /// on any cluster, a module in its own cloud. Both tools and every blueprint type appear, because each is read
+    /// differently. What each takes and returns is in <see cref="BlueprintContracts"/>.
     /// </remarks>
     public static readonly SampleCatalog.Blueprint[] Blueprints =
     [
-        new("platform/helm-service", BlueprintType.Component, BlueprintToolType.Helm,
+        new("kubernetes/service", BlueprintType.Component, BlueprintToolType.Helm,
             "3.16.2", "1.0.1", ServiceDigest, Runtime,
-            "The golden path for an HTTP service: deployment, service, ingress, autoscaler."),
-        new("platform/helm-worker", BlueprintType.Component, BlueprintToolType.Helm,
+            "The golden path for an HTTP service: deployment, service, ingress, autoscaler.",
+            RunsOn: [LandingZone, AzureLandingZone]),
+        new("kubernetes/worker", BlueprintType.Component, BlueprintToolType.Helm,
             "3.16.2", "1.0.1", WorkerDigest, Runtime,
-            "A queue or stream consumer with no ingress and a scale-to-zero floor."),
+            "A queue or stream consumer with no ingress and a scale-to-zero floor.",
+            RunsOn: [LandingZone, AzureLandingZone]),
 
-        new("platform/aws-postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
+        new(AwsPostgres, BlueprintType.Resource, BlueprintToolType.Terraform,
             "1.9.5", "1.0.0", PostgresDigest, Runtime,
             "A managed Postgres cluster with backups, PITR, and a read replica.",
-            DriftIgnores: [new ResourceDriftIgnore("aws_db_instance", null, ["domain_dns_ips", "enabled_cloudwatch_logs_exports"])]),
+            DriftIgnores: [new ResourceDriftIgnore("aws_db_instance", null, ["domain_dns_ips", "enabled_cloudwatch_logs_exports"])],
+            RunsOn: [LandingZone]),
         // Keeps its state in its account's bucket rather than with the platform, so the S3 path stays walked. Its
         // replication group is written with no user groups and read back with an empty list of them, so every drift
         // check found that change, which no one made: the version leaves it out, as a blueprint author would.
         // Applied with OpenTofu, so the sample walks the second module tool as well: the module is the same either way.
-        new("platform/aws-redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
+        new(AwsRedis, BlueprintType.Resource, BlueprintToolType.OpenTofu,
             "1.13.9", "1.0.0", RedisDigest, Runtime,
             "A managed Redis instance, sized from a t-shirt class.",
             StateInBucket: true,
-            DriftIgnores: [new ResourceDriftIgnore("aws_elasticache_replication_group", null, ["user_group_ids"])]),
+            DriftIgnores: [new ResourceDriftIgnore("aws_elasticache_replication_group", null, ["user_group_ids"])],
+            RunsOn: [LandingZone]),
+
+        new("azure/postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
+            "1.9.5", "1.0.0", AzurePostgresDigest, Runtime,
+            "A PostgreSQL flexible server that admits only its environment's outbound address.",
+            RunsOn: [AzureLandingZone]),
+        new("azure/redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
+            "1.13.9", "1.0.0", AzureRedisDigest, Runtime,
+            "An Azure Cache for Redis reached over TLS only.",
+            RunsOn: [AzureLandingZone]),
 
         // The environment blueprint every environment in the sample is built from (ADR005). Its own module
         // is the foundation — network, identity, ingress and the cluster, built once per environment and
@@ -142,7 +175,7 @@ public static class Northwind
         //
         // And it says how to reach what it built: one Kubernetes target per slot, reached through the account
         // the landing zone was provisioned into by exchanging that account's AWS session for a cluster token.
-        new("platform/aws-landing-zone", BlueprintType.Environment, BlueprintToolType.Terraform,
+        new(LandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
             "1.9.5", "1.0.0", LandingZoneDigest, Runtime,
             "An environment on AWS: VPC, subnets, IAM, EKS, load balancer and DNS, with a namespace per slot.",
             SlotLevel: new SampleCatalog.SlotModule(SlotSubstrate, "1.0.0", SubstrateDigest),
@@ -159,6 +192,29 @@ public static class Northwind
                         (ConnectionFields.Region, "environment.outputs.region"),
                         (ConnectionFields.Namespace, "outputs.namespace")
                     ])
+            ]),
+
+        // The same shape on Azure: the subscription's identity reaches each slot's namespace. A real cluster signs it in
+        // with Entra; the emulator's cluster has no Entra sign-in, so there the platform asks for the cluster's admin
+        // credential instead (EmulatorMethod).
+        new(AzureLandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
+            "1.9.5", "1.0.1", AzureLandingZoneDigest, Runtime,
+            "An environment on Azure: a network, AKS, a Key Vault and one outbound address, with a namespace per slot.",
+            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.0", AzureSubstrateDigest),
+            Generates:
+            [
+                new SampleCatalog.Generation(
+                    EnvironmentLevel.Slot,
+                    ExecutionTargetType.KubernetesCluster,
+                    CredentialMethod.AksEntraTokenExchange,
+                    [
+                        (ConnectionFields.ServerUrl, "environment.outputs.cluster_endpoint"),
+                        (ConnectionFields.CertificateAuthority, "environment.outputs.cluster_ca"),
+                        (ConnectionFields.ClusterName, "environment.outputs.cluster_name"),
+                        (ConnectionFields.ResourceGroup, "environment.outputs.resource_group"),
+                        (ConnectionFields.Namespace, "outputs.namespace")
+                    ],
+                    EmulatorMethod: CredentialMethod.AksAdminCredentialExchange)
             ])
     ];
 
@@ -185,28 +241,28 @@ public static class Northwind
     public const string AzureEmulatorApp = "11111111-1111-1111-1111-111111111111";
     public const string AzureEmulatorSecret = "floci-az-dev-secret";
 
-    /// <summary>The emulator's default subscription, which a non-production module could be built in.</summary>
-    public static readonly SampleCatalog.ExecutionTarget AzureSandbox =
-        new("platform/azure-sandbox", ExecutionTargetType.AzureSubscription, Runtime, [],
-            "A subscription in the local Azure emulator, for Azure modules tried without an Azure bill.",
-            AccountId: "00000000-0000-0000-0000-000000000001");
+    /// <summary>The emulator's default subscription, which both Azure targets name unless a real one is configured.</summary>
+    public const string AzureEmulatorSubscription = "00000000-0000-0000-0000-000000000001";
 
     /// <summary>
-    /// The local GCP emulator's service account, reached with a key. The emulator issues a token for any account and
-    /// checks no signature, so the key is made when the sample is seeded and is not secret.
+    /// The AWS accounts' Azure twins: production and non-production, as two targets. They name one subscription, the
+    /// emulator's or the one configured (<see cref="SampleDataConfig.AzureSubscriptionId"/>), because a sample asks
+    /// nobody for a second one. Only the production target declares capabilities, as on AWS.
     /// </summary>
-    public const string GcpEmulatorCredential = "platform/floci-gcp";
+    public static readonly SampleCatalog.ExecutionTarget[] AzureSubscriptions =
+    [
+        new("platform/azure-production", ExecutionTargetType.AzureSubscription, Runtime,
+            ["hardened-runtime", "backup-enabled", "pci-dss"],
+            "The production subscription. Carries card traffic, so it is the only one attested for PCI.",
+            AccountId: AzureEmulatorSubscription),
+        new("platform/azure-nonproduction", ExecutionTargetType.AzureSubscription, Runtime,
+            [],
+            "The non-production subscription. The sandbox lands here.",
+            AccountId: AzureEmulatorSubscription)
+    ];
 
-    public const string GcpEmulatorServiceAccount = "lembos@floci-local.iam.gserviceaccount.com";
-
-    /// <summary>Where the project keeps its levels' state, in a bucket the platform names and makes.</summary>
-    public const string GcpStateLocation = "EU";
-
-    /// <summary>The emulator's default project, which a non-production module could be built in.</summary>
-    public static readonly SampleCatalog.ExecutionTarget GcpSandbox =
-        new("platform/gcp-sandbox", ExecutionTargetType.GcpProject, Runtime, [],
-            "A project in the local GCP emulator, for Google modules tried without a Google bill.",
-            AccountId: "floci-local");
+    /// <summary>What a real subscription is reached as: the managed identity the platform runs with.</summary>
+    public const string AzureAmbientCredential = "platform/azure-workload-identity";
 
     /// <summary>
     /// Two connected AWS accounts, because production and non-production are different accounts. An environment's
@@ -216,7 +272,7 @@ public static class Northwind
     /// Both point at the local emulator, so a fresh installation can provision without an AWS bill. Only the production
     /// account declares capabilities, which a placement rule scoped to production matches on.
     /// </remarks>
-    public static readonly SampleCatalog.ExecutionTarget[] ExecutionTargets =
+    public static readonly SampleCatalog.ExecutionTarget[] AwsAccounts =
     [
         new("platform/aws-production", ExecutionTargetType.AwsAccount, Runtime,
             ["hardened-runtime", "backup-enabled", "pci-dss"],
@@ -277,16 +333,19 @@ public static class Northwind
     ];
 
     /// <summary>
-    /// Two provisioned dependencies, one per resource blueprint. Each has a spec that places it where the components
-    /// that read it run.
+    /// Two provisioned dependencies, built from the cloud's own modules. Each has a spec that places it where the
+    /// components that read it run.
     /// </summary>
-    public static readonly SampleCatalog.Resource[] Resources =
+    public static SampleCatalog.Resource[] ResourcesOn(string cloud) =>
     [
-        new("ordering/orders-db", "platform/aws-postgres", "ordering/order-management", Ordering,
+        new("ordering/orders-db", $"{cloud}/postgres", "ordering/order-management", Ordering,
             "The order ledger. Point-in-time recovery is mandatory here.", ["tier-1"], []),
-        new("checkout/checkout-session-cache", "platform/aws-redis", "checkout/checkout-experience", Checkout,
+        new("checkout/checkout-session-cache", $"{cloud}/redis", "checkout/checkout-experience", Checkout,
             "In-flight baskets and funnel state. Loss is survivable; latency is not.", [], [])
     ];
+
+    /// <summary>The clouds the sample may be built in: one at a time, with the same environments in each.</summary>
+    public static readonly string[] Clouds = [SampleDataConfig.Aws, SampleDataConfig.Azure];
 
     /// <summary>Five deployable units.</summary>
     /// <remarks>
@@ -297,14 +356,14 @@ public static class Northwind
     public static readonly SampleCatalog.Component[] Components =
     [
         // ── ordering/order-management ──
-        new("ordering/order-api", "platform/helm-service", LifecycleStage.Production,
+        new("ordering/order-api", Service, LifecycleStage.Production,
             "ordering/order-management", null, Ordering,
             "The order service. Everything that creates or changes an order goes through it.",
             ["tier-1", "java"],
             Provides: ["ordering/orders-api"],
             Consumes: [],
             DependsOn: ["ordering/orders-db"]),
-        new("ordering/order-event-publisher", "platform/helm-worker", LifecycleStage.Production,
+        new("ordering/order-event-publisher", Worker, LifecycleStage.Production,
             "ordering/order-management", null, Ordering,
             "Publishes the order lifecycle from the transactional outbox.",
             ["events", "java"],
@@ -313,7 +372,7 @@ public static class Northwind
             DependsOn: ["ordering/orders-db"]),
 
         // ── checkout/checkout-experience ──
-        new("checkout/checkout-bff", "platform/helm-service", LifecycleStage.Production,
+        new("checkout/checkout-bff", Service, LifecycleStage.Production,
             "checkout/checkout-experience", null, Checkout,
             "The funnel's backend-for-frontend. Places orders through the order service, and follows them on the stream.",
             ["bff", "typescript"],
@@ -322,13 +381,13 @@ public static class Northwind
             // The order service it calls as well as the API it consumes: the API is the contract, the component is
             // what is reached — its host, read where the backend runs.
             DependsOn: ["checkout/checkout-session-cache", "ordering/order-api"]),
-        new("checkout/cart-service", "platform/helm-service", LifecycleStage.Production,
+        new("checkout/cart-service", Service, LifecycleStage.Production,
             "checkout/checkout-experience", null, Checkout,
             "Holds baskets between visits.",
             ["typescript"], [], ["ordering/orders-api"], ["checkout/checkout-session-cache"]),
 
         // ── platform/observability ──
-        new("platform/order-flow-monitor", "platform/helm-worker", LifecycleStage.Experimental,
+        new("platform/order-flow-monitor", Worker, LifecycleStage.Experimental,
             "platform/observability", null, Runtime,
             "Watches the order stream for stalls. Experimental, and has written no spec yet.",
             ["internal"], [], ["ordering/order-events"], [])
@@ -337,8 +396,21 @@ public static class Northwind
     /// <summary>The module each slot builds on top of its environment's landing zone.</summary>
     public const string SlotSubstrate = "aws/namespace";
 
-    /// <summary>The landing zone every environment in the sample sits on.</summary>
-    public const string LandingZone = "platform/aws-landing-zone";
+    public const string AzureSlotSubstrate = "azure/namespace";
+
+    /// <summary>The landing zone the AWS environments sit on.</summary>
+    public const string LandingZone = "aws/landing-zone";
+
+    /// <summary>The landing zone the Azure environment sits on.</summary>
+    public const string AzureLandingZone = "azure/landing-zone";
+
+    /// <summary>The component blueprints, which run on either landing zone's cluster.</summary>
+    public const string Service = "kubernetes/service";
+
+    public const string Worker = "kubernetes/worker";
+
+    private const string AwsPostgres = "aws/postgres";
+    private const string AwsRedis = "aws/redis";
 
     /// <summary>The zone an environment publishes under, which its foundation echoes back as an output.</summary>
     private static string Domain(string name) => $"{name}.northwind.example.com";
@@ -382,34 +454,65 @@ public static class Northwind
     /// The landing zone's provision produces the other half. Every environment is size class <c>small</c>, because the
     /// sample's clusters are one emulated node each and a larger class would leave pods unscheduled.
     /// </remarks>
-    private static (string Name, string Json)[] Outputs() =>
+    /// <param name="ingressClass">
+    /// The class the landing zone's ingress controller answers to: the AWS Load Balancer Controller's, or AKS web app
+    /// routing's. Authored rather than produced: it is a convention the platform team chose, not something Terraform
+    /// discovers.
+    /// </param>
+    private static (string Name, string Json)[] Outputs(string ingressClass = "alb") =>
         [
             ("tier", "\"small\""),
-            // The class the landing zone's AWS Load Balancer Controller answers to. Authored rather than
-            // produced: it is a convention the platform team chose, not something Terraform discovers.
-            ("ingressClass", "\"alb\"")
+            ("ingressClass", $"\"{ingressClass}\"")
         ];
 
-    /// <summary>Two environments, each on the landing zone. Production is divided by market into slots.</summary>
+    /// <summary>What an Azure environment supplies to its landing zone.</summary>
     /// <remarks>
-    /// Every slot has a country, the sandbox's too, because the landing zone requires one of every slot.
+    /// The region is an input here, not the target's: an Azure subscription has no region, and the azurerm provider takes
+    /// none. Workload identity and Entra sign-in are read from the target, which is off for the emulator.
     /// </remarks>
-    public static readonly SampleCatalog.Environment[] Environments =
-    [
-        new($"{Company}/sandbox", EnvironmentType.Shared, EnvironmentStage.Development, Runtime,
-            "Where anything may be tried, and anything may be broken.",
-            [Slot("default", ["country=nl"], "6", 40)],
-            LandingZone, Landing("sandbox", "10.10.0.0/16", 2),
-            Outputs(), HomeRegion),
-        new($"{Company}/prod", EnvironmentType.Shared, EnvironmentStage.Production, Runtime,
-            "Live. Subdivided by market, so a rollout can take one slot at a time.",
-            [
-                Slot("eu-west", ["country=nl"], "16", 160),
-                Slot("eu-north", ["country=se"], "16", 160)
-            ],
-            LandingZone, Landing("prod", "10.40.0.0/16", 3),
-            Outputs(), HomeRegion)
-    ];
+    private static (string Name, string Json)[] AzureLanding(string name, string cidr) =>
+        [
+            ("location", $"\"{AzureRegion}\""),
+            ("cidr_block", $"\"{cidr}\""),
+            ("kubernetes_version", "\"1.31\""),
+            ("ingress_domain", $"\"{Domain(name)}\""),
+            ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}""")
+        ];
+
+    /// <summary>Where the Azure environments are built.</summary>
+    public const string AzureRegion = "westeurope";
+
+    /// <summary>
+    /// Two environments, the same on every cloud: a sandbox, and production divided by market into slots.
+    /// </summary>
+    /// <remarks>
+    /// Every slot has a country, the sandbox's too, because both landing zones require one of every slot. Only the
+    /// landing zone, what it is given, and the targets differ from one cloud to the other.
+    /// </remarks>
+    public static SampleCatalog.Environment[] EnvironmentsOn(string cloud)
+    {
+        var (landingZone, landing, outputs, region) = cloud == SampleDataConfig.Azure
+            ? (AzureLandingZone, (Func<string, string, int, (string, string)[]>)((name, cidr, _) => AzureLanding(name, cidr)),
+                Outputs("webapprouting.kubernetes.azure.com"), (string?)null)
+            : (LandingZone, Landing, Outputs(), HomeRegion);
+
+        return
+        [
+            new($"{Company}/sandbox", EnvironmentType.Shared, EnvironmentStage.Development, Runtime,
+                "Where anything may be tried, and anything may be broken.",
+                [Slot("default", ["country=nl"], "6", 40)],
+                landingZone, landing("sandbox", "10.10.0.0/16", 2),
+                outputs, region, Target: $"platform/{cloud}-nonproduction"),
+            new($"{Company}/prod", EnvironmentType.Shared, EnvironmentStage.Production, Runtime,
+                "Live. Subdivided by market, so a rollout can take one slot at a time.",
+                [
+                    Slot("eu-west", ["country=nl"], "16", 160),
+                    Slot("eu-north", ["country=se"], "16", 160)
+                ],
+                landingZone, landing("prod", "10.40.0.0/16", 3),
+                outputs, region, Target: $"platform/{cloud}-production")
+        ];
+    }
 
     /// <summary>
     /// Where both environments are built: the region their account's entry pins. Every provider block in the

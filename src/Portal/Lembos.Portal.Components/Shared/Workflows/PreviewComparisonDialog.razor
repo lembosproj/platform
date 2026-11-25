@@ -15,11 +15,11 @@
         </MudText>
 
         <div class="cmp-open">
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@LembosIcons.Work.Preview"
+            <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" StartIcon="@LembosIcons.Work.Preview"
                        Disabled="@(Comparison.PreviewId == ShownId)" OnClick="@(() => Open(Comparison.PreviewId))">
                 Open the preview
             </MudButton>
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" StartIcon="@LembosIcons.Work.Apply"
+            <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" StartIcon="@LembosIcons.Work.Apply"
                        Disabled="@(Comparison.UpdateId == ShownId)" OnClick="@(() => Open(Comparison.UpdateId))">
                 Open the apply
             </MudButton>

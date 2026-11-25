@@ -18,7 +18,7 @@
         @foreach (var provider in _externalProviders)
         {
             <button
-                class="mud-button-root mud-button mud-button-outlined mud-button-outlined-default mud-button-outlined-size-medium mud-width-full mb-4"
+                class="mud-button-root mud-button mud-button-text mud-button-text-default mud-button-text-size-medium button-tint mud-width-full mb-4"
                 name="provider" value="@provider.ProviderName" type="submit">
                 <span class="mud-button-label">
                     <BrandIcon Brand="@ExternalProviderBrand.Of(Configuration.Value, provider.ProviderName)" Fallback="@LembosIcons.Ui.OpenInNew"

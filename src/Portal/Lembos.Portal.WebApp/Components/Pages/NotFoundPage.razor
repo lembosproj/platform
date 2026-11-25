@@ -30,7 +30,7 @@
         </MudButton>
         @foreach (var module in PortalModule.All)
         {
-            <MudButton Href="@($"/{module.Root}")" Variant="Variant.Outlined" StartIcon="@module.Icon">
+            <MudButton Href="@($"/{module.Root}")" Variant="Variant.Text" Class="button-tint" StartIcon="@module.Icon">
                 @module.Label
             </MudButton>
         }

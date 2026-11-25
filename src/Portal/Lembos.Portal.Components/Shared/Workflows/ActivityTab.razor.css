@@ -224,13 +224,15 @@
         display: block;
     }
 
+    /* The icon's column is as wide as its tile, and the tile keeps the full table's gap from the title: a narrower
+       column let the tile run into the gap until it touched the words. */
     .activity-split .activity-row-main {
-        grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+        grid-template-columns: 1.625rem minmax(0, 1fr) auto;
         grid-template-areas:
             "icon description description"
             ". summary status";
         row-gap: .125rem;
-        column-gap: .5rem;
+        column-gap: 1rem;
         padding: .5rem .75rem;
     }
 

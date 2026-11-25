@@ -24,6 +24,8 @@ public sealed class PlatformConfig
 
     public DriftSection Drift { get; set; } = new();
 
+    public SampleDataSection SampleData { get; set; } = new();
+
     /// <summary>Only for the development gateway. Behind an ingress there is nothing for it to do.</summary>
     [AppHostOnly]
     public GatewaySection Gateway { get; set; } = new();
@@ -219,6 +221,51 @@ public sealed class DriftSection
     /// cloud account or cluster, and the reads change nothing.
     /// </remarks>
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(6);
+}
+
+/// <summary>
+/// The Northwind sample: an invented organisation, seeded into an installation to try the platform with.
+/// </summary>
+/// <remarks>
+/// The Orchestrator seeds it once, when it finds none of it. Turning it off afterwards removes nothing.
+/// </remarks>
+public sealed class SampleDataSection
+{
+    /// <summary>Whether to seed it. Off unless set, so an installation that says nothing gets an empty catalog.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>
+    /// The cloud it is built in, one at a time: the same environments, slots and workloads in either, on that cloud's
+    /// landing zone and modules.
+    /// </summary>
+    [ClosedSet(AwsCloud, AzureCloud)]
+    public string Cloud { get; set; } = AwsCloud;
+
+    public SampleAzureSection Azure { get; set; } = new();
+
+    internal const string AwsCloud = "aws";
+    internal const string AzureCloud = "azure";
+}
+
+/// <summary>Where the sample's Azure environments are built: the local emulator, or a real subscription.</summary>
+public sealed class SampleAzureSection
+{
+    /// <summary>
+    /// A real subscription to build them in, as its Overview page shows the id. Both environments share it. Unset uses
+    /// the local emulator, which only this host runs. Everything built in a real subscription is billed.
+    /// </summary>
+    /// <remarks>
+    /// Reached as the managed identity the Orchestrator runs with, so the sample keeps no secret. On AKS that is the
+    /// workload identity of the platform's pods. The identity needs Contributor and User Access Administrator on the
+    /// subscription, which the landing zone's role assignments need.
+    /// </remarks>
+    public string? SubscriptionId { get; set; }
+
+    /// <summary>The client id of the managed identity it is reached as. Unset uses the Orchestrator's own.</summary>
+    public string? ClientId { get; set; }
+
+    /// <summary>The identity's tenant. Unset reads it from the pod's workload identity.</summary>
+    public string? TenantId { get; set; }
 }
 
 public sealed class UserManagementSection

@@ -55,7 +55,7 @@
                             <td class="delegations-muted">@agent.ClientId</td>
                             <td class="delegations-muted">@Day(agent.Since)</td>
                             <td class="delegations-action">
-                                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+                                <MudButton Variant="Variant.Text" Class="button-tint" Size="Size.Small" Color="Color.Error"
                                            OnClick="@(() => WithdrawAsync(agent))" Disabled="@_changing">
                                     Withdraw
                                 </MudButton>

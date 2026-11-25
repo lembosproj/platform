@@ -47,7 +47,7 @@
                         @if (workflow.CanRetry && latest)
                         {
                             <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
-                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@_acting"
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" Disabled="@_acting"
                                            StartIcon="@LembosIcons.Ui.Replayed" OnClick="@RetryAsync">
                                     Retry
                                 </MudButton>
@@ -56,7 +56,7 @@
                         @if (workflow.CanAbandon && latest)
                         {
                             <PermissionView Permission="@PermissionNames.DeliveryReleasesWrite">
-                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Disabled="@_acting"
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" Disabled="@_acting"
                                            OnClick="@(() => OpenDialogByKey(AbandonDialog, workflow.Id.ToString()))">
                                     Abandon
                                 </MudButton>
@@ -67,7 +67,7 @@
                         @if (workflow.Attempts.Count > 1)
                         {
                             <div class="wf-attempt-menu">
-                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default"
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint"
                                            EndIcon="@LembosIcons.Ui.Dropdown" OnClick="@ToggleAttempts"
                                            UserAttributes="@(new Dictionary<string, object?> { ["aria-haspopup"] = "true", ["aria-expanded"] = _attemptsOpen ? "true" : "false" })">
                                     Attempt @workflow.Attempt of @workflow.Attempts.Count

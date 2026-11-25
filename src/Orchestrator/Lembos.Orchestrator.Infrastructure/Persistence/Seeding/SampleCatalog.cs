@@ -36,6 +36,10 @@ public static class SampleCatalog
     /// slot level.
     /// </param>
     /// <param name="DriftIgnores">What a module's drift check does not count, in each of its versions.</param>
+    /// <param name="RunsOn">
+    /// For a component or resource blueprint: the environment blueprints it runs on, by name. A chart runs on either
+    /// landing zone's cluster; a module only in its own cloud.
+    /// </param>
     public sealed record Blueprint(
         string Name,
         BlueprintType Type,
@@ -51,7 +55,8 @@ public static class SampleCatalog
         SlotModule? SlotLevel = null,
         Generation[]? Generates = null,
         bool StateInBucket = false,
-        ResourceDriftIgnore[]? DriftIgnores = null);
+        ResourceDriftIgnore[]? DriftIgnores = null,
+        string[]? RunsOn = null);
 
     /// <summary>
     /// An environment blueprint's slot level: a module package of its own, at its own tag and digest.
@@ -61,11 +66,16 @@ public static class SampleCatalog
     /// <summary>
     /// One target an environment blueprint generates: where, what, how, and the source of each field.
     /// </summary>
+    /// <param name="EmulatorMethod">
+    /// The method used instead where the sample's parent target is an emulator, which cannot do what
+    /// <paramref name="Method"/> needs: an emulated AKS cluster has no Entra sign-in.
+    /// </param>
     public sealed record Generation(
         EnvironmentLevel Level,
         ExecutionTargetType Type,
         CredentialMethod Method,
-        (string Field, string Reference)[] Connection);
+        (string Field, string Reference)[] Connection,
+        CredentialMethod? EmulatorMethod = null);
 
     /// <summary>A version that was published and is no longer the one to choose.</summary>
     /// <remarks>
@@ -189,8 +199,9 @@ public static class SampleCatalog
     /// </param>
     /// <param name="Region">
     /// The region its account's entry pins. Every provider block in the environment is given it, and its landing zone
-    /// reads it from its provider.
+    /// reads it from its provider. None for a target whose provider takes no region, as an Azure subscription's.
     /// </param>
+    /// <param name="Target">The registered target it is built in, by name.</param>
     public sealed record Environment(
         string Name,
         EnvironmentType Type,
@@ -201,5 +212,6 @@ public static class SampleCatalog
         string Blueprint,
         (string Name, string Json)[]? Inputs = null,
         (string Name, string Json)[]? Outputs = null,
-        string? Region = null);
+        string? Region = null,
+        string Target = "");
 }

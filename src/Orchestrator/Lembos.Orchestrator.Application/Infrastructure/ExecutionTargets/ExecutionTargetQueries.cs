@@ -215,13 +215,17 @@ public sealed record KubernetesClusterTargetModel(
     string? ServerUrl,
     string? CertificateAuthority,
     string? ClusterNamespace,
-    EksClusterModel? Eks)
+    EksClusterModel? Eks,
+    AksClusterModel? Aks)
     : ExecutionTargetModel(
         Id, Namespace, Name, QualifiedName, Provider, Type, Status, IsAcceptingWork, Method, EmulatorUrl, Origin,
         VerificationStatus, VerifiedAt, VerificationMessage, Description, Capabilities, OwnerId, Audit, CheckRequestedAt);
 
 /// <param name="Region">The cluster's region, which its token is signed against. An account has no region.</param>
 public sealed record EksClusterModel(string ClusterName, string Region);
+
+/// <param name="ResourceGroup">The resource group the cluster is in, in its parent's subscription.</param>
+public sealed record AksClusterModel(string ClusterName, string ResourceGroup);
 
 /// <summary>How a target came to be (ADR011), read with a fragment per origin.</summary>
 public abstract record TargetOriginModel

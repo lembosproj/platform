@@ -27,6 +27,11 @@
             <Property Name="Cluster" Value="@eks.ClusterName" />
             <Property Name="Region" Value="@eks.Region" />
         }
+        @if (cluster.Aks is IAksClusterFields aks)
+        {
+            <Property Name="Cluster" Value="@aks.ClusterName" />
+            <Property Name="Resource group" Value="@aks.ResourceGroup" />
+        }
         <Property Name="Namespace in cluster" Value="@cluster.ClusterNamespace" HideWhenEmpty="true" />
         break;
 

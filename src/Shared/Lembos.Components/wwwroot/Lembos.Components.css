@@ -359,8 +359,9 @@ ul {
 
   Keyed on the position the dialog provider defaults to, so a dialog that asks for another one still gets it.
   A dialog opened from inside a sheet is the exception, placed over that sheet (see .dialog-over-sheet below).
-  Actions sit at the foot under a rule, the confirming one first, as in the release panel; the markup keeps
-  Cancel first, which is the order a screen reader and the tab key still meet them in.
+  Actions sit at the foot under a rule: the confirming one alone at the right end, as a list head ends with its act, and
+  the others at the left end, far enough away not to be pressed for it. The markup has the same order, so a screen
+  reader and the tab key meet them as the eye does.
 */
 .mud-dialog-container.mud-dialog-centerright {
   padding-right: 0;
@@ -403,12 +404,52 @@ ul {
   border-radius: 0;
 }
 
+/* Wider apart than MudBlazor's 8px: a tinted button beside a filled one read as one button at that distance. */
 .mud-dialog-container.mud-dialog-centerright .mud-dialog-actions {
-  flex-direction: row-reverse;
   justify-content: flex-end;
+  gap: .75rem;
   padding: 1rem 1.25rem;
   border-top: 1px solid var(--mud-palette-lines-default);
   border-radius: 0;
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions > :last-child {
+  margin-inline-start: auto;
+}
+
+/*
+  The acts beside the confirming one — Cancel, Remove, Clear — in a light, see-through tint, as a list head's Filters
+  stands beside its filled New (FilterSheet.razor.css). Bare text read as a label; an outline as a second act of the
+  same weight.
+*/
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions .mud-button-text,
+.button-tint.mud-button-text,
+.button-tint .mud-button-text {
+  background: color-mix(in srgb, var(--mud-palette-text-primary) 8%, transparent);
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions .mud-button-text:hover,
+.button-tint.mud-button-text:hover,
+.button-tint .mud-button-text:hover {
+  background: color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent);
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions .mud-button-text-error,
+.button-tint.mud-button-text-error,
+.button-tint .mud-button-text-error {
+  background: color-mix(in srgb, var(--mud-palette-error) 10%, transparent);
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions .mud-button-text-error:hover,
+.button-tint.mud-button-text-error:hover,
+.button-tint .mud-button-text-error:hover {
+  background: color-mix(in srgb, var(--mud-palette-error) 16%, transparent);
+}
+
+.mud-dialog-container.mud-dialog-centerright .mud-dialog-actions .mud-button-text.mud-disabled,
+.button-tint.mud-button-text.mud-disabled,
+.button-tint .mud-button-text.mud-disabled {
+  background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent);
 }
 
 @keyframes lembos-sheet-in {

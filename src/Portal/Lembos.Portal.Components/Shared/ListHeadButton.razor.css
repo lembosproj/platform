@@ -21,15 +21,22 @@
    narrowed to a column beside an open workflow is short of room on any screen. Both heads are containers
    (PanelHead.razor.css, ModuleLayout.razor.css). */
 @container list-head (min-width: 64rem) {
+    /* The icon's own drawing stops short of its box, so the side it is on takes a pixel less: the icon and the word
+       then sit as far from each edge as each other. MudBlazor's -2px pulled the icon to 8px from the edge against the
+       word's 10px, and the words read as off-centre. */
     .list-head-button ::deep .mud-button-root {
-        padding: 4px 10px;
+        padding: 4px 10px 4px 9px;
     }
 
     .list-head-button ::deep .mud-button-icon-start {
-        margin-inline: -2px 6px;
+        margin-inline: 0 6px;
     }
 
+    /* A pixel lower: a small button's capitals sit a pixel above the middle, which the centred icon beside them shows
+       (measured 9.6px above them against 11.6px below). */
     .list-head-button-label {
         display: inline;
+        position: relative;
+        top: 1px;
     }
 }

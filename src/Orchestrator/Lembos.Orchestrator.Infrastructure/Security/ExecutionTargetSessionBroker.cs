@@ -16,6 +16,7 @@ namespace Lembos.Orchestrator.Infrastructure.Security;
 internal sealed class ExecutionTargetSessionBroker(
     CredentialSecrets secrets,
     GoogleTokens google,
+    AksAccess aks,
     TimeProvider clock) : IExecutionTargetSessionBroker
 {
     public async Task<ExecutionTargetSession> IssueAsync(
@@ -295,8 +296,8 @@ internal sealed class ExecutionTargetSessionBroker(
     /// A session on a generated target: its parent's, exchanged for access to what a provision built in the parent.
     /// </summary>
     /// <remarks>
-    /// The worker receives a <see cref="KubeTokenSession"/>, the same as a registered cluster's token gives, so no
-    /// executor knows that the cluster was built rather than registered (ADR011).
+    /// The worker receives a token or a client certificate, as a registered cluster's credential gives, so no executor
+    /// knows that the cluster was built rather than registered (ADR011).
     /// </remarks>
     private async Task<ExecutionTargetSession> IssueExchangeAsync(
         ExecutionTarget target,
@@ -307,6 +308,58 @@ internal sealed class ExecutionTargetSessionBroker(
     {
         var connection = target.Connection as KubernetesClusterConnection
             ?? throw new OrchestratorDomainException($"'{target.Name}' is {Article.Before(target.Type)}, which is not reached by exchange.");
+
+        return target.Method switch
+        {
+            CredentialMethod.EksIamTokenExchange => await IssueEksAsync(target, parent, connection, credential, requestedLifetime, ct),
+            CredentialMethod.AksEntraTokenExchange or CredentialMethod.AksAdminCredentialExchange =>
+                await IssueAksAsync(target, parent, connection, credential, requestedLifetime, ct),
+            _ => throw new OrchestratorDomainException($"'{target.Name}' is reached by {target.Method}, which exchanges nothing.")
+        };
+    }
+
+    /// <summary>
+    /// An AKS cluster's session: the parent subscription's identity signs in, and either Entra gives a token for the
+    /// cluster's API or Resource Manager gives the cluster's admin credential.
+    /// </summary>
+    private async Task<ExecutionTargetSession> IssueAksAsync(
+        ExecutionTarget target,
+        ExecutionTarget parent,
+        KubernetesClusterConnection connection,
+        Credential credential,
+        TimeSpan requestedLifetime,
+        CancellationToken ct)
+    {
+        var cluster = connection.Aks
+            ?? throw new OrchestratorDomainException(
+                $"'{target.Name}' names no AKS cluster, so there is nothing to sign in to.");
+        var subscription = parent.Connection as AzureSubscriptionConnection
+            ?? throw new OrchestratorDomainException($"'{parent.Name}' is {Article.Before(parent.Type)}, not an Azure subscription.");
+
+        var session = IssueAzure(parent, credential, requestedLifetime);
+
+        var issued = target.Method == CredentialMethod.AksEntraTokenExchange
+            ? await aks.EntraTokenAsync(session, ct)
+            : await aks.AdminCredentialAsync(session, subscription, cluster, ct);
+
+        var (authority, skips) = ServerTrust(connection, target.Name.ToString(), issued.CertificateAuthority);
+        var expiresAt = issued.ExpiresAt is { } tokenExpiry && tokenExpiry < session.ExpiresAt ? tokenExpiry : session.ExpiresAt;
+
+        return issued.Token is { } token
+            ? new KubeTokenSession(connection.ServerUrl!, authority, skips, connection.Namespace, token, expiresAt)
+            : new KubeClientCertificateSession(
+                connection.ServerUrl!, authority, skips, connection.Namespace, issued.Certificate!, issued.Key!, expiresAt);
+    }
+
+    /// <summary>An EKS cluster's session: a token minted with the parent account's keys.</summary>
+    private async Task<ExecutionTargetSession> IssueEksAsync(
+        ExecutionTarget target,
+        ExecutionTarget parent,
+        KubernetesClusterConnection connection,
+        Credential credential,
+        TimeSpan requestedLifetime,
+        CancellationToken ct)
+    {
         var eks = connection.Eks
             ?? throw new OrchestratorDomainException(
                 $"'{target.Name}' names no EKS cluster, so there is nothing to mint a token for.");

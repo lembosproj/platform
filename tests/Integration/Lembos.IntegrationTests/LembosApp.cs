@@ -218,6 +218,10 @@ public static class LembosApp
                 $"--platform:gateway:httpPort={FreeTcpPort().ToString(CultureInfo.InvariantCulture)}",
                 $"--platform:gateway:httpsPort={_gatewayHttpsPort.ToString(CultureInfo.InvariantCulture)}",
                 "--platform:userManagement:secondFactor:requiredForAdministrators=false",
+                // Both emulators, whatever the sample is seeded in: the transcript tests write to S3 and to Azure
+                // blobs directly.
+                "--Emulators:Also:0=aws",
+                "--Emulators:Also:1=azure",
                 // A workspace of its own, beside the developer's. Sharing theirs, this suite's Worker ran inits
                 // into the provider cache a developer's running platform was applying out of, and its runs into
                 // the same run directory; under .lembos still, so it is ignored and its caches survive a rerun.

@@ -26,6 +26,7 @@ internal static class PlatformConfigurationValidator
         ValidateTranscripts(platform, failures);
         ValidateAudit(platform, failures);
         ValidateDrift(platform, failures);
+        ValidateSampleData(platform, failures);
         ValidateSignIn(platform, failures);
         ValidateCredentials(platform, failures);
         ValidateSecrets(platform, configuration, failures);
@@ -154,6 +155,28 @@ internal static class PlatformConfigurationValidator
         {
             failures.Add(
                 $"platform:drift:interval is {platform.Drift.Interval}. It must be zero, to turn the sweep off, or more.");
+        }
+    }
+
+    private static void ValidateSampleData(PlatformConfig platform, List<string> failures)
+    {
+        var sample = platform.SampleData;
+        string[] clouds = [SampleDataSection.AwsCloud, SampleDataSection.AzureCloud];
+
+        if (!clouds.Contains(sample.Cloud, StringComparer.Ordinal))
+            failures.Add($"platform:sampleData:cloud is '{sample.Cloud}'. It takes {string.Join(", ", clouds)}.");
+
+        // Checked here, where the key can be named: the seeder would refuse a malformed id only at startup, inside a
+        // transaction that then seeds nothing.
+        foreach (var (key, value) in new[]
+                 {
+                     ("subscriptionId", sample.Azure.SubscriptionId),
+                     ("clientId", sample.Azure.ClientId),
+                     ("tenantId", sample.Azure.TenantId)
+                 })
+        {
+            if (value is { Length: > 0 } && !Guid.TryParse(value, out _))
+                failures.Add($"platform:sampleData:azure:{key} is '{value}', which is not a GUID.");
         }
     }
 

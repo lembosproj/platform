@@ -35,7 +35,8 @@ public sealed record ExecutionTargetTypeRules(
             [CredentialMethod.GcpServiceAccountKey, CredentialMethod.GcpImpersonation, CredentialMethod.GcpAmbient]),
         new(ExecutionTargetType.KubernetesCluster, "kubernetes", TakesRegion: false,
             [CredentialMethod.KubeConfig, CredentialMethod.KubeServiceAccountToken, CredentialMethod.KubeClientCertificate,
-             CredentialMethod.EksIamTokenExchange]),
+             CredentialMethod.EksIamTokenExchange, CredentialMethod.AksEntraTokenExchange,
+             CredentialMethod.AksAdminCredentialExchange]),
         new(ExecutionTargetType.CloudflareAccount, "cloudflare", TakesRegion: false, [CredentialMethod.CloudflareApiToken])
     ];
 
@@ -82,6 +83,10 @@ public sealed record CredentialMethodRules(
                 method, ExecutionTargetType.AwsAccount,
                 [ConnectionFields.ServerUrl, ConnectionFields.CertificateAuthority, ConnectionFields.ClusterName,
                  ConnectionFields.Region, ConnectionFields.Namespace]),
+            CredentialMethod.AksEntraTokenExchange or CredentialMethod.AksAdminCredentialExchange => new CredentialMethodRules(
+                method, ExecutionTargetType.AzureSubscription,
+                [ConnectionFields.ServerUrl, ConnectionFields.CertificateAuthority, ConnectionFields.ClusterName,
+                 ConnectionFields.ResourceGroup, ConnectionFields.Namespace]),
             _ => new CredentialMethodRules(method, ExchangesFrom: null, GeneratedFields: [])
         })
     ];
@@ -100,5 +105,6 @@ public static class ConnectionFields
     public const string CertificateAuthority = "certificateAuthority";
     public const string ClusterName = "clusterName";
     public const string Region = "region";
+    public const string ResourceGroup = "resourceGroup";
     public const string Namespace = "namespace";
 }

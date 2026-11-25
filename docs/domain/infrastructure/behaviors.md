@@ -233,8 +233,8 @@ An environment blueprint's `GeneratesTargets` is materialised when the level tha
 built: the foundation's or a slot's group reading what its level published (ADR012). Each field is read from the levels'
 recorded outputs and the environment's context, and the generation builds the target's connection from them, with
 its parent's emulator, which the exchange runs against. A field none of them produced leaves the target unmade
-rather than half-made. The only exchange is `EksIamTokenExchange`, so the target generated is always a Kubernetes
-cluster in an AWS account.
+rather than half-made. The exchanges are `EksIamTokenExchange` through an AWS account and `AksEntraTokenExchange` or
+`AksAdminCredentialExchange` through an Azure subscription, so the target generated is always a Kubernetes cluster.
 
 ```mermaid
 sequenceDiagram

@@ -196,6 +196,7 @@ public static class DependencyInjection
         services.AddScoped<ICredentialBroker>(provider => provider.GetRequiredService<CredentialBroker>());
         services.AddSingleton<IGoogleIdentity, ApplicationDefaultGoogleIdentity>();
         services.AddScoped<GoogleTokens>();
+        services.AddScoped<AksAccess>();
         services.AddScoped<ISlackWorkspaceReader, SlackWorkspaceReader>();
         services.AddScoped<ITeamsDirectoryReader, TeamsDirectoryReader>();
 

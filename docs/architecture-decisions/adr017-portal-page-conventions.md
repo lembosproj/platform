@@ -462,9 +462,9 @@ second place to change it would be a second way to read it.
 ### Dialogs are sheets
 
 Every dialog, in both applications, opens as a sheet from the right edge: full height, its actions pinned
-to the foot with the confirming one first. A centred modal covers what it is about; a sheet leaves the
-list, the row or the version being acted on in view beside it. It is the dialog provider's default in the
-shared layout rather than an option per call, so a dialog opened from anywhere is drawn the same way; a
+to the foot, the confirming one at the right end and the others, in a light tint, at the left end. A centred
+modal covers what it is about; a sheet leaves the list, the row or the version being acted on in view beside it.
+It is the dialog provider's default in the shared layout rather than an option per call, so a dialog opened from anywhere is drawn the same way; a
 dialog's own buttons belong in `DialogActions`, not in its content, or they scroll away from the foot. Once a sheet
 saves, the page reads its entity again quietly, as an announcement would, so the reader keeps their place on a long
 page; it goes back to its loading state only where the entity is gone or cannot be read.

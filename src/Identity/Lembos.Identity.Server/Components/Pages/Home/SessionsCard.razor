@@ -27,7 +27,7 @@
 
 <DetailCard Title="Sessions" Icon="@LembosIcons.Ui.WebApplication" IconColor="Color.Primary">
     <Actions>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+        <MudButton Variant="Variant.Text" Class="button-tint" Size="Size.Small" Color="Color.Error"
                    OnClick="@SignOutEverywhereElseAsync" Disabled="@(_browsers is null || _changing)">
             Sign out everywhere else
         </MudButton>
@@ -166,7 +166,7 @@
         @<span>
             @if (browser is { IsCurrent: false, SessionId: not null })
             {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Error"
+                <MudButton Variant="Variant.Text" Class="button-tint" Size="Size.Small" Color="Color.Error"
                            OnClick="@SignOutBrowserCallback(browser)" Disabled="@_changing">
                     Sign out
                 </MudButton>

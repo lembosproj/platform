@@ -61,7 +61,8 @@ public abstract record ExecutionTargetConnection
     /// universe's domain. Its default cloud when empty.
     /// </param>
     /// <param name="clusterName">
-    /// An EKS cluster's name, which an exchanged token is bound to. It is given with its region.
+    /// An EKS or AKS cluster's name, which an exchange is made for. An EKS cluster's is given with its region, an AKS
+    /// cluster's with its resource group.
     /// </param>
     public static ExecutionTargetConnection For(
         ExecutionTargetType type,
@@ -73,7 +74,8 @@ public abstract record ExecutionTargetConnection
         string? clusterName = null,
         string? region = null,
         string? @namespace = null,
-        string? cloud = null) => type switch
+        string? cloud = null,
+        string? resourceGroup = null) => type switch
         {
             ExecutionTargetType.AwsAccount => new AwsAccountConnection(
                 accountId, ParsePartition(cloud), emulatorUrl, usePathStyle),
@@ -81,7 +83,8 @@ public abstract record ExecutionTargetConnection
                 accountId, ParseAzureCloud(cloud), emulatorUrl),
             ExecutionTargetType.GcpProject => new GcpProjectConnection(accountId, cloud, emulatorUrl),
             ExecutionTargetType.KubernetesCluster => new KubernetesClusterConnection(
-                serverUrl, certificateAuthority, @namespace, emulatorUrl, EksCluster.From(clusterName, region)),
+                serverUrl, certificateAuthority, @namespace, emulatorUrl, EksCluster.From(clusterName, region),
+                AksCluster.From(clusterName, resourceGroup)),
             ExecutionTargetType.CloudflareAccount => new CloudflareAccountConnection(accountId),
             _ => throw new OrchestratorDomainException($"Invalid execution target type '{type}'.")
         };
@@ -263,7 +266,9 @@ public sealed record CloudflareAccountConnection : ExecutionTargetConnection
 
 // ── Clusters ──
 
-/// <summary>A Kubernetes cluster, and which EKS cluster it is when an environment blueprint built it on EKS.</summary>
+/// <summary>
+/// A Kubernetes cluster, and which EKS or AKS cluster it is when an environment blueprint built it on one.
+/// </summary>
 /// <remarks>
 /// The server may be left out when the credential names it, because a token belongs to one cluster. A cluster on the
 /// organisation's own hardware is one of these too, because no client library reads who owns the hardware.
@@ -275,11 +280,18 @@ public sealed record KubernetesClusterConnection : ExecutionTargetConnection
         string? certificateAuthority = null,
         string? @namespace = null,
         string? emulatorUrl = null,
-        EksCluster? eks = null)
-        : this(serverUrl, certificateAuthority, @namespace, emulatorUrl) =>
+        EksCluster? eks = null,
+        AksCluster? aks = null)
+        : this(serverUrl, certificateAuthority, @namespace, emulatorUrl)
+    {
         Eks = eks;
+        Aks = aks;
+    }
 
-    /// <summary>For the store. EF passes no nested value to a constructor, so <see cref="Eks"/> is set later.</summary>
+    /// <summary>
+    /// For the store. EF passes no nested value to a constructor, so <see cref="Eks"/> and <see cref="Aks"/> are set
+    /// later.
+    /// </summary>
     private KubernetesClusterConnection(
         string? serverUrl,
         string? certificateAuthority,
@@ -310,6 +322,9 @@ public sealed record KubernetesClusterConnection : ExecutionTargetConnection
     /// <summary>The EKS cluster an exchanged token is minted for. Null for a cluster with its own credential.</summary>
     public EksCluster? Eks { get; }
 
+    /// <summary>The AKS cluster an exchange is made for. Null for a cluster with its own credential.</summary>
+    public AksCluster? Aks { get; }
+
     public override ExecutionTargetType Type => ExecutionTargetType.KubernetesCluster;
 
     private protected override object Place => (ServerUrl, Namespace);
@@ -330,6 +345,11 @@ public sealed record KubernetesClusterConnection : ExecutionTargetConnection
             {
                 fields[ConnectionFields.ClusterName] = eks.ClusterName;
                 fields[ConnectionFields.Region] = eks.Region;
+            }
+            if (Aks is { } aks)
+            {
+                fields[ConnectionFields.ClusterName] = aks.ClusterName;
+                fields[ConnectionFields.ResourceGroup] = aks.ResourceGroup;
             }
 
             return fields;
@@ -365,4 +385,31 @@ public sealed record EksCluster
     /// <summary>Null when either field is missing. Whoever needed the missing field reports it.</summary>
     internal static EksCluster? From(string? clusterName, string? region) =>
         string.IsNullOrWhiteSpace(clusterName) || string.IsNullOrWhiteSpace(region) ? null : new EksCluster(clusterName, region);
+}
+
+/// <summary>
+/// An AKS cluster, by what Resource Manager knows it by: its name and the resource group it is in. The subscription is
+/// its parent target's.
+/// </summary>
+public sealed record AksCluster
+{
+    public AksCluster(string clusterName, string resourceGroup)
+    {
+        ClusterName = string.IsNullOrWhiteSpace(clusterName)
+            ? throw new OrchestratorDomainException("An AKS cluster needs its name.")
+            : clusterName.Trim();
+        ResourceGroup = string.IsNullOrWhiteSpace(resourceGroup)
+            ? throw new OrchestratorDomainException("An AKS cluster needs its resource group.")
+            : resourceGroup.Trim();
+    }
+
+    public string ClusterName { get; }
+
+    public string ResourceGroup { get; }
+
+    /// <summary>Null when either field is missing. Whoever needed the missing field reports it.</summary>
+    internal static AksCluster? From(string? clusterName, string? resourceGroup) =>
+        string.IsNullOrWhiteSpace(clusterName) || string.IsNullOrWhiteSpace(resourceGroup)
+            ? null
+            : new AksCluster(clusterName, resourceGroup);
 }

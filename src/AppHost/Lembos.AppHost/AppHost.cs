@@ -2,6 +2,7 @@ using Lembos.AppHost.Extensions;
 using Lembos.AppHost.Platform;
 using Lembos.AppHost.Secrets;
 using Lembos.Core.Authorization;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
 // `platform-schema export --output <path>` writes the platform contract's JSON schema and exits, the way the
@@ -141,8 +142,20 @@ void AsTemporalCaller(ResourceBuilder.AppSettingsBuilder settings) =>
         connection.Add("ClientPrivateKeyPem", temporalTls.ClientPrivateKey);
     });
 
+// ── Emulators ──
+// Only the cloud the sample is seeded in, so a developer's run starts one emulator and not every one: none where the
+// sample is off, or where it is built in a real Azure subscription. The integration suite names those it reaches
+// itself under Emulators:Also, whatever is seeded.
+HashSet<string> emulated = [.. builder.Configuration.GetSection("Emulators:Also").Get<string[]>() ?? []];
+
+if (platform.SampleData is { Enabled: true } sampled
+    && !(sampled.Cloud == SampleDataSection.AzureCloud && !string.IsNullOrWhiteSpace(sampled.Azure.SubscriptionId)))
+{
+    emulated.Add(sampled.Cloud);
+}
+
 // AWS Floci Emulator
-var aws = builder.AddFlociAws("floci-aws", 4566)
+var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlociAws("floci-aws", 4566)
     // Held at 1.x, under the 2.x tag the integration defaults to: Route 53 in 2.x lists a wildcard record as "*.zone."
     // where AWS lists "\052.zone.", so the AWS provider reads the landing zone's wildcard record back as missing and every
     // sample environment's build fails (floci-io/floci#9145). Lift once a 2.x release lists the escaped name.
@@ -160,7 +173,7 @@ var aws = builder.AddFlociAws("floci-aws", 4566)
     .WithTags("emulators");
 
 // Azure Floci Emulator
-var azure = builder.AddFlociAzure("floci-az", 4577)
+var azure = !emulated.Contains(SampleDataSection.AzureCloud) ? null : builder.AddFlociAzure("floci-az", 4577)
     .WithIconName("Cloud", IconVariant.Regular)
     .WithLifetime(ContainerLifetime.Persistent)
     .WithHttpsDeveloperCertificate()
@@ -168,25 +181,30 @@ var azure = builder.AddFlociAzure("floci-az", 4577)
     .WithDisplayOrder(10)
     .WithTags("emulators");
 
-// GCP Floci Emulator
-var gcp = builder.AddFlociGcp("floci-gcp", 4588)
-    .WithIconName("Cloud", IconVariant.Regular)
-    .WithLifetime(ContainerLifetime.Persistent)
-    .WithHttpsDeveloperCertificate()
-    .WithDockerSocket()
-    .WithDisplayOrder(11)
-    .WithTags("emulators");
+// The UI on whichever emulator runs, showing the other where both do.
+void FlociUi(IResourceBuilder<FlociUIContainerResource> flociUi)
+{
+    flociUi.WithIconName("WebAsset", IconVariant.Regular)
+        .WithLifetime(ContainerLifetime.Persistent)
+        .WithDisplayOrder(12)
+        .WithTags("emulators");
+    platform.Gateway.PublishEndpoint(PlatformComponents.FlociUi, flociUi, "http");
+}
 
-aws.WithFlociUI(flociUi =>
-        {
-            flociUi.WithIconName("WebAsset", IconVariant.Regular)
-                .WithLifetime(ContainerLifetime.Persistent)
-                .WithDisplayOrder(12)
-                .WithTags("emulators");
+if (aws is not null)
+{
+    aws.WithFlociUI(flociUi =>
+    {
+        FlociUi(flociUi);
+
+        if (azure is not null)
             flociUi.WithReference(azure);
-            flociUi.WithReference(gcp);
-            platform.Gateway.PublishEndpoint(PlatformComponents.FlociUi, flociUi, "http");
-        }, "floci-ui");
+    }, "floci-ui");
+}
+else
+{
+    azure?.WithFlociUI(FlociUi, "floci-ui");
+}
 
 // ── Identity ──
 //
@@ -269,10 +287,7 @@ var orchestrator = platform.AddService<Projects.Lembos_Orchestrator_Api>("orches
     .WaitFor(identity)
     .WithReference(temporal)
     .WaitFor(temporal)
-    .WithReference(aws)
-    .WaitFor(aws)
-    .WaitFor(azure)
-    .WaitFor(gcp)
+    .WithEmulators(aws, azure)
     // Its relay credential is checked as the Orchestrator starts, so the mail catcher is up before it.
     .WaitFor(smtp)
     .WithAppSettings(settings =>
@@ -355,10 +370,7 @@ _ = platform.AddService<Projects.Lembos_Platform_Worker>("worker")
     .WithUrlForEndpoint("http", cfg => cfg.DisplayText = "-")
     .WithReference(temporal)
     .WaitFor(temporal)
-    .WithReference(aws)
-    .WaitFor(aws)
-    .WaitFor(azure)
-    .WaitFor(gcp)
+    .WithEmulators(aws, azure)
     .WithReference(identity)
     .WaitFor(identity)
     .WithReference(orchestrator)
@@ -434,7 +446,8 @@ orchestrator.WithAppSettings(settings =>
     settings.AddSection("SampleData", sample =>
     {
         sample.Add("WebhookTesterUrl", ReferenceExpression.Create($"{webhookTesterOrigin}/{webhookTesterSession}"));
-        sample.Add("EmulatorRoleArn", SampleAwsRole.Arn);
+        if (aws is not null)
+            sample.Add("EmulatorRoleArn", SampleAwsRole.Arn);
     });
 });
 

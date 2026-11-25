@@ -85,53 +85,107 @@ public class SampleDataSeederTests
         // of them.
         Assert.AreEqual(Northwind.Users.Length, await SampleUsers(context).CountAsync(TestContext.CancellationToken));
         Assert.AreEqual(Northwind.Blueprints.Length, await context.Blueprints.CountAsync(TestContext.CancellationToken));
-        // The AWS accounts, and the Azure emulator's subscription and the GCP emulator's project beside them.
-        Assert.AreEqual(Northwind.ExecutionTargets.Length + 2, await context.ExecutionTargets.CountAsync(TestContext.CancellationToken));
+        Assert.AreEqual(Northwind.AwsAccounts.Length, await context.ExecutionTargets.CountAsync(TestContext.CancellationToken));
         Assert.AreEqual(Northwind.BusinessDomains.Length, await context.BusinessDomains.CountAsync(TestContext.CancellationToken));
         Assert.AreEqual(Northwind.SoftwareSystems.Length, await context.SoftwareSystems.CountAsync(TestContext.CancellationToken));
         Assert.AreEqual(Northwind.Apis.Length, await context.Apis.CountAsync(TestContext.CancellationToken));
-        Assert.AreEqual(Northwind.Resources.Length, await context.Resources.CountAsync(TestContext.CancellationToken));
+        Assert.AreEqual(Northwind.ResourcesOn(SampleDataConfig.Aws).Length, await context.Resources.CountAsync(TestContext.CancellationToken));
         Assert.AreEqual(Northwind.Components.Length, await context.Components.CountAsync(TestContext.CancellationToken));
-        Assert.AreEqual(Northwind.Environments.Length, await context.Environments.CountAsync(TestContext.CancellationToken));
+        Assert.AreEqual(Northwind.EnvironmentsOn(SampleDataConfig.Aws).Length, await context.Environments.CountAsync(TestContext.CancellationToken));
     }
 
     // Why: Azure modules are tried against the local emulator as AWS ones are, with nothing for a developer to set up; a
     // subscription seeded with no service principal, or a principal pointed anywhere else, would fail its first check.
     [TestMethod]
-    public async Task TheAzureEmulatorsSubscription_IsSignedInToByItsDevelopmentApp_AtTheEmulator()
+    public async Task OnAzure_BothSubscriptionTargets_AreSignedInToByTheEmulatorsDevelopmentApp_AtTheEmulator()
     {
-        await SeedAsync();
+        await SeedAsync(cloud: SampleDataConfig.Azure);
 
         await using var context = _database.NewContext();
-        var sandbox = Assert.IsInstanceOfType<AzureSubscriptionTarget>(await context.ExecutionTargets
-            .SingleAsync(target => target.Type == ExecutionTargetType.AzureSubscription, TestContext.CancellationToken));
+        var subscriptions = (await context.ExecutionTargets
+                .Where(target => target.Type == ExecutionTargetType.AzureSubscription)
+                .ToListAsync(TestContext.CancellationToken))
+            .Cast<AzureSubscriptionTarget>()
+            .ToList();
         var principal = Assert.IsInstanceOfType<AzureServicePrincipalCredential>(await context.Credentials
-            .SingleAsync(credential => credential.Id == sandbox.Registered!.CredentialId, TestContext.CancellationToken));
+            .SingleAsync(credential => credential.Id == subscriptions[0].Registered!.CredentialId, TestContext.CancellationToken));
 
-        Assert.AreEqual("00000000-0000-0000-0000-000000000001", sandbox.Connection.SubscriptionId);
-        Assert.IsNotNull(sandbox.Connection.EmulatorUrl);
-        Assert.AreEqual(sandbox.Connection.EmulatorUrl, principal.Identity.EmulatorUrl);
+        Assert.HasCount(Northwind.AzureSubscriptions.Length, subscriptions);
+        Assert.IsTrue(subscriptions.All(target => target.Connection.SubscriptionId == Northwind.AzureEmulatorSubscription
+                                                  && target.Connection.EmulatorUrl == principal.Identity.EmulatorUrl
+                                                  && target.Registered!.CredentialId == principal.Id));
+        Assert.IsNotNull(principal.Identity.EmulatorUrl);
         Assert.AreEqual(Northwind.AzureEmulatorApp, principal.Identity.ClientId);
+        Assert.IsFalse(await context.ExecutionTargets.AnyAsync(
+            target => target.Type == ExecutionTargetType.AwsAccount, TestContext.CancellationToken));
     }
 
-    // Why: Google modules are tried against the local emulator as AWS and Azure ones are; a project seeded with no key, a
-    // key that is not a key file, or one pointed anywhere else, would fail its first check.
+    // Why: the sample is one cloud's at a time so a local run builds two environments, not a pair per cloud; and the
+    // two clouds' samples are the same, so whatever is tried on one reads the same on the other.
     [TestMethod]
-    public async Task TheGcpEmulatorsProject_IsReachedWithAKeyForItsServiceAccount_AtTheEmulator()
+    [DataRow(SampleDataConfig.Aws)]
+    [DataRow(SampleDataConfig.Azure)]
+    public async Task EachCloud_IsSeededWithTheSameEnvironmentsAndResources_OnItsOwnModules(string cloud)
     {
-        await SeedAsync();
+        await SeedAsync(cloud: cloud);
 
         await using var context = _database.NewContext();
-        var sandbox = Assert.IsInstanceOfType<GcpProjectTarget>(await context.ExecutionTargets
-            .SingleAsync(target => target.Type == ExecutionTargetType.GcpProject, TestContext.CancellationToken));
-        var key = Assert.IsInstanceOfType<GcpServiceAccountKeyCredential>(await context.Credentials
-            .SingleAsync(credential => credential.Id == sandbox.Registered!.CredentialId, TestContext.CancellationToken));
+        var environments = await context.Environments.ToListAsync(TestContext.CancellationToken);
+        var resources = await context.Resources.ToListAsync(TestContext.CancellationToken);
 
-        Assert.AreEqual("floci-local", sandbox.Connection.ProjectId);
-        Assert.StartsWith("http://", sandbox.Connection.EmulatorUrl);
-        Assert.AreEqual(sandbox.Connection.EmulatorUrl, key.Identity.EmulatorUrl);
-        Assert.AreEqual(Northwind.GcpEmulatorServiceAccount, key.Identity.ServiceAccount);
-        Assert.AreEqual(new GcsStateBucket(Northwind.GcpStateLocation), sandbox.StateBucket);
+        CollectionAssert.AreEquivalent(
+            new[] { $"{Northwind.Company}/sandbox", $"{Northwind.Company}/prod" },
+            environments.Select(environment => environment.Name.ToString()).ToList());
+        Assert.HasCount(2, resources);
+        Assert.IsTrue(Northwind.ResourcesOn(cloud).All(resource => resource.Blueprint.StartsWith($"{cloud}/", StringComparison.Ordinal)));
+    }
+
+    // Why: the emulator's AKS cluster has no Entra sign-in. Generated with the Entra exchange, every slot's target would
+    // be refused a token at its first rollout; the admin credential is what the emulator gives.
+    [TestMethod]
+    public async Task TheAzureEnvironments_OnTheEmulator_ReachTheirSlotsWithTheClustersAdminCredential()
+    {
+        await SeedAsync(cloud: SampleDataConfig.Azure);
+
+        var generation = await AzureGenerationAsync();
+
+        Assert.AreEqual(CredentialMethod.AksAdminCredentialExchange, generation.Method);
+    }
+
+    // Why: a real subscription's cluster signs the platform in with Entra and has no local accounts to give an admin
+    // credential for. The sample keeps no secret for it: it is reached as the platform's own managed identity.
+    [TestMethod]
+    public async Task TheAzureEnvironments_OnARealSubscription_ReachTheirSlotsWithAnEntraToken_AsTheManagedIdentity()
+    {
+        const string subscription = "8f2c1c9a-0d4e-4d1b-9a55-4b3a2a7d6e10";
+
+        await SeedAsync(cloud: SampleDataConfig.Azure, azureSubscriptionId: subscription);
+
+        await using var context = _database.NewContext();
+        var targets = (await context.ExecutionTargets
+                .Where(candidate => candidate.Type == ExecutionTargetType.AzureSubscription)
+                .ToListAsync(TestContext.CancellationToken))
+            .Cast<AzureSubscriptionTarget>()
+            .ToList();
+        Assert.IsTrue(targets.All(target => target.Connection.SubscriptionId == subscription && target.Connection.EmulatorUrl is null));
+        Assert.IsInstanceOfType<AzureAmbientCredential>(await context.Credentials
+            .SingleAsync(credential => credential.Id == targets[0].Registered!.CredentialId, TestContext.CancellationToken));
+
+        var generation = await AzureGenerationAsync();
+        Assert.AreEqual(CredentialMethod.AksEntraTokenExchange, generation.Method);
+    }
+
+    private async Task<TargetGeneration> AzureGenerationAsync()
+    {
+        await using var context = _database.NewContext();
+        var azure = (await context.Environments
+                .Include(environment => environment.Versions)
+                .ToListAsync(TestContext.CancellationToken))
+            .Single(environment => environment.Name.ToString() == $"{Northwind.Company}/sandbox");
+        var version = await new BlueprintRepository(context).GetVersionByIdAsync<EnvironmentBlueprintVersion>(
+            azure.EffectiveVersion!.BlueprintVersionRef.Id, TestContext.CancellationToken);
+
+        return version!.GeneratesTargets.Single();
     }
 
     // Why: a landing zone is built in the region its provider block is given, which is the one its account's entry pins;
@@ -147,7 +201,9 @@ public class SampleDataSeederTests
             .ToListAsync(TestContext.CancellationToken);
 
         foreach (var environment in environments)
+        {
             Assert.AreEqual(Northwind.HomeRegion, environment.EffectiveVersion!.Targets.Single().Region, environment.Name.ToString());
+        }
     }
 
     // Why: Floci 2.x refuses a cluster token signed with its deployer key, whose secret is public, so accounts reached
@@ -173,7 +229,7 @@ public class SampleDataSeederTests
         Assert.AreEqual(role, assumed.Identity.RoleArn);
         Assert.IsNotNull(assumed.Identity.EmulatorUrl);
         Assert.IsNull(Assert.IsInstanceOfType<PortalOrigin>(assumed.Origin).Secret);
-        Assert.HasCount(Northwind.ExecutionTargets.Length, accounts);
+        Assert.HasCount(Northwind.AwsAccounts.Length, accounts);
         Assert.IsTrue(accounts.All(account => account.Registered!.CredentialId == assumed.Id));
     }
 
@@ -377,7 +433,7 @@ public class SampleDataSeederTests
         await using var context = _database.NewContext();
 
         Assert.AreEqual(
-            Northwind.Environments.Length,
+            Northwind.EnvironmentsOn(SampleDataConfig.Aws).Length,
             await context.Environments.CountAsync(TestContext.CancellationToken));
     }
 
@@ -401,7 +457,7 @@ public class SampleDataSeederTests
             .Where(trigger => trigger.WorkflowType == PlatformWorkflows.ProvisionEnvironmentVersion)
             .ToListAsync(TestContext.CancellationToken);
 
-        Assert.HasCount(Northwind.Environments.Length, triggers);
+        Assert.HasCount(Northwind.EnvironmentsOn(SampleDataConfig.Aws).Length, triggers);
 
         var environments = await context.Environments.AsNoTracking()
             .Select(environment => environment.Id)
@@ -695,7 +751,7 @@ public class SampleDataSeederTests
             .Where(candidate => candidate.Type == InstanceSpecType.Resource)
             .ToListAsync(TestContext.CancellationToken);
 
-        Assert.HasCount(Northwind.Resources.Length, specs, "A resource something depends on has no spec to provision it.");
+        Assert.HasCount(Northwind.ResourcesOn(SampleDataConfig.Aws).Length, specs, "A resource something depends on has no spec to provision it.");
 
         foreach (var spec in specs)
         {
@@ -1068,7 +1124,8 @@ public class SampleDataSeederTests
     /// grants attach to. Defaulted on so the ordinary case is the one every test gets.
     /// </param>
     private async Task SeedAsync(
-        bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null)
+        bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null,
+        string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws)
     {
         await using var context = _database.NewContext();
 
@@ -1076,7 +1133,14 @@ public class SampleDataSeederTests
             await SeedPlatformPrincipalsAsync(context);
 
         var seeder = new SampleDataSeeder(
-            new SampleDataConfig { Enabled = enabled, WebhookTesterUrl = webhookTesterUrl, EmulatorRoleArn = emulatorRoleArn },
+            new SampleDataConfig
+            {
+                Enabled = enabled,
+                WebhookTesterUrl = webhookTesterUrl,
+                EmulatorRoleArn = emulatorRoleArn,
+                AzureSubscriptionId = azureSubscriptionId,
+                Cloud = cloud
+            },
             new StubCredentialProtector(),
             NullLogger<SampleDataSeeder>.Instance);
 

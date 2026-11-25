@@ -29,7 +29,7 @@ internal static class BlueprintContracts
 
     /// <summary>The dimensions an environment blueprint requires of every slot, or none.</summary>
     public static IReadOnlyList<DimensionDefinition> DimensionsFor(string blueprintName) =>
-        blueprintName == "platform/aws-landing-zone"
+        blueprintName is Northwind.LandingZone or Northwind.AzureLandingZone
             ?
             [
                 // The market a slot serves — what a workload placed there reads to behave locally. Not where anything
@@ -162,6 +162,13 @@ internal static class BlueprintContracts
             Bindings: [InputBinding.Literal(string.Empty, $"\"{engineVersion}\"")])
     ];
 
+    /// <summary>
+    /// The five inputs every Azure resource module takes: the AWS modules' without the engine's version, which each
+    /// module pins itself.
+    /// </summary>
+    private static InputDeclaration[] AzureResourceModule() =>
+        [.. ResourceModule(engineVersion: "").Where(input => input.Name != "engine_version")];
+
     private static readonly OutputDeclaration[] ResourceOutputs =
     [
         new("resource_id", Text),
@@ -170,11 +177,18 @@ internal static class BlueprintContracts
         new("secret_ref", Text, "The path holding the credential. Never the credential.")
     ];
 
+    /// <summary>The resource contract where a module keeps no credential, and says so with a null secret_ref.</summary>
+    private static OutputDeclaration[] NoSecret(OutputDeclaration[] outputs) =>
+    [
+        .. outputs.Where(output => output.Name != "secret_ref"),
+        new("secret_ref", NullableText, "Null: nothing is kept.")
+    ];
+
     // ── Inputs ──
 
     private static readonly Dictionary<string, InputDeclaration[]> Inputs = new(StringComparer.Ordinal)
     {
-        ["platform/helm-service"] =
+        [Northwind.Service] =
         [
             Identity(),
             Image(),
@@ -204,7 +218,7 @@ internal static class BlueprintContracts
                 ])
         ],
 
-        ["platform/helm-worker"] =
+        [Northwind.Worker] =
         [
             Identity(),
             Image(),
@@ -222,19 +236,19 @@ internal static class BlueprintContracts
         ],
 
         // Destroyed or replaced, the database takes a final snapshot only where its resource's retention asks for one.
-        ["platform/aws-postgres"] =
+        ["aws/postgres"] =
         [
             .. ResourceModule("16.4"),
             Reads("snapshot_before_destroy", "retention.snapshotBeforeDestroy", """{"type":"boolean"}""")
         ],
 
-        ["platform/aws-redis"] = ResourceModule("7.1"),
+        ["aws/redis"] = ResourceModule("7.1"),
 
         // The foundation, built once and shared by every slot (ADR005): who it is comes from the context, and how
         // big a network and which Kubernetes are each environment's answer. Where it is built is too, as the region its
         // account's entry pins, which the module reads from its provider. Nothing here reads a slot — a slot is a
         // namespace on this cluster.
-        ["platform/aws-landing-zone"] =
+        [Northwind.LandingZone] =
         [
             Reads("name", "environment.qualifiedName", required: true),
             Reads("stage", "environment.stage", Stage, required: true),
@@ -246,6 +260,27 @@ internal static class BlueprintContracts
                 "The zone this environment publishes under. A component's ingress host is built from it."),
             Reads("irsa_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Environment("tags", Labels, "{}")
+        ],
+
+        ["azure/postgres"] = AzureResourceModule(),
+
+        ["azure/redis"] = AzureResourceModule(),
+
+        // The Azure twin. Its region is an input, because an Azure subscription has none and the provider takes none.
+        // Workload identity and Entra sign-in are what a real subscription does and the emulator does not, read from
+        // the target as the AWS landing zone reads IRSA.
+        [Northwind.AzureLandingZone] =
+        [
+            Reads("name", "environment.qualifiedName", required: true),
+            Reads("stage", "environment.stage", Stage, required: true),
+            Environment("location", Text, description: "The Azure region everything here is built in."),
+            Environment("cidr_block", Text, "\"10.50.0.0/16\"", "The virtual network's address space."),
+            Environment("kubernetes_version", Text, "\"1.31\""),
+            Environment("ingress_domain", Text, "\"\"",
+                "The zone this environment publishes under. A component's ingress host is built from it."),
+            Reads("workload_identity_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
+            Reads("entra_auth_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
+            Environment("tags", Labels, "{}")
         ]
     };
 
@@ -255,6 +290,25 @@ internal static class BlueprintContracts
     /// </summary>
     private static readonly Dictionary<string, InputDeclaration[]> SlotInputs = new(StringComparer.Ordinal)
     {
+        [Northwind.AzureSlotSubstrate] =
+        [
+            Reads("cluster_name", "environment.outputs.cluster_name", required: true),
+            Reads("resource_group", "environment.outputs.resource_group", required: true),
+            Reads("oidc_issuer", "environment.outputs.oidc_issuer"),
+            new InputDeclaration("name", Text, Required: true,
+                Description: "One namespace per slot, so two slots of one environment never collide on a cluster.",
+                Bindings: [InputBinding.FromTemplate(string.Empty, "{{ environment.name }}-{{ environment.slot.name }}")]),
+            Reads("slot", "environment.slot.name"),
+            Reads("stage", "environment.stage", Stage),
+            new InputDeclaration("labels", Labels,
+                Bindings: [InputBinding.FromDerivation(string.Empty, "slotDimensions")]),
+            Environment("quota",
+                """{"type":"object","properties":{"requests_cpu":{"type":"string"},"requests_memory":{"type":"string"},"limits_cpu":{"type":"string"},"limits_memory":{"type":"string"},"pods":{"type":"integer"}}}""",
+                "{}", "What this slot may consume of the shared cluster."),
+            Environment("allowed_namespaces", """{"type":"array","items":{"type":"string"}}""", "[]",
+                "Which other namespaces may reach this one. Empty means only itself.")
+        ],
+
         ["aws/namespace"] =
         [
             Reads("cluster_name", "environment.outputs.cluster_name", required: true),
@@ -280,7 +334,7 @@ internal static class BlueprintContracts
     {
         // A chart publishes nothing of its own, so each output is read after the apply. The chart names its
         // objects '<component namespace>-<component name>-<slot>'.
-        ["platform/helm-service"] =
+        [Northwind.Service] =
         [
             new OutputDeclaration("serviceName", Text,
                 Source: new TemplateOutput("{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}")),
@@ -295,26 +349,51 @@ internal static class BlueprintContracts
                     "v1", "Service", "{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}", ".spec.clusterIP"))
         ],
 
-        ["platform/helm-worker"] =
+        [Northwind.Worker] =
         [
             new OutputDeclaration("deploymentName", Text,
                 Source: new TemplateOutput("{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}"))
         ],
 
-        ["platform/aws-postgres"] =
+        ["aws/postgres"] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("read_endpoint", NullableText, "The replica, when the size class provisions one.")
         ],
 
-        ["platform/aws-redis"] =
+        ["aws/redis"] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("reader_endpoint", NullableText, "The replica, when the size class provisions one.")
         ],
 
         // The environment.outputs.* a slot level and every workload here read.
-        ["platform/aws-landing-zone"] =
+        ["azure/postgres"] = ResourceOutputs,
+
+        ["azure/redis"] = ResourceOutputs,
+
+        // What the Azure slots and resource modules read. It keeps no credential to its cluster, so its secret_ref is
+        // null: the platform reaches the cluster by exchange (ADR011).
+        [Northwind.AzureLandingZone] =
+        [
+            .. NoSecret(ResourceOutputs),
+            new OutputDeclaration("region", Text, "Where everything here is built."),
+            new OutputDeclaration("resource_group", Text, "What a slot and a resource find the environment's resources in."),
+            new OutputDeclaration("tenant_id", Text),
+            new OutputDeclaration("cluster_name", Text),
+            new OutputDeclaration("cluster_endpoint", Text),
+            new OutputDeclaration("cluster_ca", NullableText),
+            new OutputDeclaration("oidc_issuer", Text, "Empty without workload identity."),
+            new OutputDeclaration("key_vault_name", Text),
+            new OutputDeclaration("outbound_ip", Text, "The one address the cluster reaches out from."),
+            new OutputDeclaration("ingress_class", Text),
+            new OutputDeclaration("ingress_domain", Text, "What a component's ingress host is built from."),
+            new OutputDeclaration("tier", SizeClass, "The size class workloads here run at.", Source: new DeclaredOutput(sensitive: false)),
+            new OutputDeclaration("ingressClass", Text, "The class the ingress controller answers to.",
+                Source: new DeclaredOutput(sensitive: false))
+        ],
+
+        [Northwind.LandingZone] =
         [
             .. ResourceOutputs,
             new OutputDeclaration("vpc_id", Text),
@@ -345,6 +424,16 @@ internal static class BlueprintContracts
 
     private static readonly Dictionary<string, OutputDeclaration[]> SlotOutputs = new(StringComparer.Ordinal)
     {
+        // A slot keeps no secret, so its secret_ref is null. Its identity is empty without workload identity.
+        [Northwind.AzureSlotSubstrate] =
+        [
+            .. NoSecret(ResourceOutputs),
+            new OutputDeclaration("namespace", Text, "What a deployment into this slot is applied to."),
+            new OutputDeclaration("service_account", Text),
+            new OutputDeclaration("client_id", Text, "The slot's identity, which a chart's pods sign in as."),
+            new OutputDeclaration("tenant_id", Text)
+        ],
+
         ["aws/namespace"] =
         [
             .. ResourceOutputs,

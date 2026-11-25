@@ -143,6 +143,30 @@ and raises a webhook, once for each finding.
 Checks are not kept for ever, and this is not a setting: an instance keeps its latest three, each check that found new
 drift, and the check behind what its page shows. An hourly `drift-check-retention` sweep removes the rest.
 
+## Sample data
+
+The Northwind sample is an invented organisation that the Orchestrator seeds once, to try the platform with. It is off
+unless `platform:sampleData:enabled` says otherwise; the app host turns it on for a developer's run. Turning it off
+later removes nothing.
+
+| Setting                                    | Default                         |
+|--------------------------------------------|---------------------------------|
+| `platform:sampleData:enabled`              | `false`                         |
+| `platform:sampleData:cloud`                | `aws`                           |
+| `platform:sampleData:azure:subscriptionId` | the emulator's                  |
+| `platform:sampleData:azure:clientId`       | the Orchestrator's own identity |
+| `platform:sampleData:azure:tenantId`       | the pod's workload identity's   |
+
+`cloud` chooses where it is built: `aws` or `azure`, one at a time. Either way it is the same: a sandbox and a
+production environment with two slots, the same components, and a database and a cache from that cloud's modules.
+Production and non-production are two targets, accounts on AWS and subscriptions on Azure. The app host runs only that
+cloud's emulator, and none where the sample is off or built in a real subscription.
+
+On Azure both targets name the local Azure emulator's subscription, which only the app host runs, unless
+`subscriptionId` names a real one. A real subscription is reached as the managed identity the Orchestrator runs with, so
+the sample keeps no secret: on AKS, the platform pods' workload identity. The identity needs Contributor and User Access
+Administrator on the subscription. Everything built there is billed.
+
 ## Webhooks
 
 The Orchestrator writes every event a group's webhook is sent, so it is the service that says where events come from

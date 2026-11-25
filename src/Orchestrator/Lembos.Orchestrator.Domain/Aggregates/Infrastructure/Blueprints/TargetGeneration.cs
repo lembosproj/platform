@@ -132,7 +132,8 @@ public sealed class TargetGeneration : ValueObject
             usePathStyle: parent is AwsAccountConnection { UsePathStyle: true },
             clusterName: fields.GetValueOrDefault(ConnectionFields.ClusterName),
             region: fields.GetValueOrDefault(ConnectionFields.Region),
-            @namespace: fields.GetValueOrDefault(ConnectionFields.Namespace));
+            @namespace: fields.GetValueOrDefault(ConnectionFields.Namespace),
+            resourceGroup: fields.GetValueOrDefault(ConnectionFields.ResourceGroup));
 
         return (connection, []);
     }

@@ -99,7 +99,7 @@
                          && open.Key == WorkflowPresentation.OpeningStep(Execution))
                     {
                         <PermissionView Permission="@PermissionNames.AutomationWorkflowsCancel">
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" Disabled="@_acting"
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" Disabled="@_acting"
                                        OnClick="@(() => OpenDialogByKey(CancelDialog, cancellable.Id.ToString()))">
                                 Cancel
                             </MudButton>

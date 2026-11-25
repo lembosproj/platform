@@ -132,6 +132,61 @@ public class TargetGenerationTests
         Assert.AreEqual("https://floci.invalid:4566", cluster.EmulatorUrl);
     }
 
+    // Why: an AKS cluster is found by its resource group, not a region. A connection built without it would leave the
+    // broker nothing to ask Resource Manager or Entra about, and the rollout would fail far from the cause.
+    [TestMethod]
+    public void AnAksGeneration_BuildsTheClusterFromItsResourceGroup_WithTheSubscriptionsEmulator()
+    {
+        // Given
+        var generation = new TargetGeneration(
+            EnvironmentLevel.Slot, ExecutionTargetType.KubernetesCluster, CredentialMethod.AksAdminCredentialExchange,
+            new Dictionary<string, ValueReference>
+            {
+                [ConnectionFields.ServerUrl] = Read("environment.outputs.cluster_endpoint"),
+                [ConnectionFields.CertificateAuthority] = Read("environment.outputs.cluster_ca"),
+                [ConnectionFields.ClusterName] = Read("environment.outputs.cluster_name"),
+                [ConnectionFields.ResourceGroup] = Read("environment.outputs.resource_group"),
+                [ConnectionFields.Namespace] = Read("outputs.namespace")
+            });
+        var context = new TargetGenerationContext(
+            "sandbox", "northwind", "northwind/azure", "sandbox", "westeurope",
+            new Dictionary<string, string>(),
+            new Dictionary<string, string>
+            {
+                ["cluster_endpoint"] = "\"https://cluster.example\"",
+                ["cluster_ca"] = "\"Q0E=\"",
+                ["cluster_name"] = "\"northwind-azure\"",
+                ["resource_group"] = "\"northwind-azure\""
+            },
+            new Dictionary<string, string> { ["namespace"] = "\"orders-westeurope\"" });
+        var parent = new AzureSubscriptionConnection(
+            "00000000-0000-0000-0000-000000000001", AzureCloud.Public, "https://floci-az.invalid:4577");
+
+        // When
+        var (connection, unresolved) = generation.Connect(context, parent);
+
+        // Then
+        Assert.IsEmpty(unresolved);
+        var cluster = Assert.IsInstanceOfType<KubernetesClusterConnection>(connection);
+        Assert.AreEqual(new AksCluster("northwind-azure", "northwind-azure"), cluster.Aks);
+        Assert.IsNull(cluster.Eks);
+        Assert.AreEqual("https://floci-az.invalid:4577", cluster.EmulatorUrl);
+    }
+
+    // Why: an AKS cluster is reached through a subscription. Mapped for an EKS cluster's region, it would be made with
+    // nothing the exchange could find it by.
+    [TestMethod]
+    public void AnAksGeneration_MappingARegion_IsRefused()
+    {
+        var connection = EksConnection();
+
+        var error = Assert.ThrowsExactly<OrchestratorDomainException>(() => new TargetGeneration(
+            EnvironmentLevel.Slot, ExecutionTargetType.KubernetesCluster, CredentialMethod.AksEntraTokenExchange, connection));
+
+        Assert.Contains("Missing: resourceGroup", error.Message);
+        Assert.Contains("Not a field of it: region", error.Message);
+    }
+
     // Why: a level that has not produced a field yet leaves the target unmade, and says which — rather than
     // making half a target a rollout would fail against.
     [TestMethod]

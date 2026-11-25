@@ -436,11 +436,19 @@ fragment KubernetesClusterConnectionFields on KubernetesClusterTarget {
   eks {
     ...EksClusterFields
   }
+  aks {
+    ...AksClusterFields
+  }
 }
 
 fragment EksClusterFields on EksCluster {
   clusterName
   region
+}
+
+fragment AksClusterFields on AksCluster {
+  clusterName
+  resourceGroup
 }
 
 # Named apart from an AWS account's, which may be null where a Cloudflare account's never is.

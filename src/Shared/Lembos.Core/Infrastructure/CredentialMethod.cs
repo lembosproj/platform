@@ -54,5 +54,22 @@ public enum CredentialMethod
     EksIamTokenExchange = 12,
 
     /// <summary>A Cloudflare API token, owned by an account or by a user.</summary>
-    CloudflareApiToken = 13
+    CloudflareApiToken = 13,
+
+    /// <summary>
+    /// An AKS cluster that signs people in with Entra, reached through its parent Azure subscription: the broker signs
+    /// in as the subscription's identity and asks Entra for a token to the cluster's API. Nothing is stored.
+    /// </summary>
+    /// <remarks>Only a generated target uses it, as <see cref="EksIamTokenExchange"/> (ADR011).</remarks>
+    AksEntraTokenExchange = 14,
+
+    /// <summary>
+    /// An AKS cluster without Entra sign-in, reached through its parent Azure subscription: the broker asks Resource
+    /// Manager for the cluster's admin credential, which Azure issues fresh each time. Nothing is stored.
+    /// </summary>
+    /// <remarks>
+    /// For a cluster with local accounts, which an emulator's always is. A cluster that signs people in with Entra
+    /// takes <see cref="AksEntraTokenExchange"/> (ADR011).
+    /// </remarks>
+    AksAdminCredentialExchange = 15
 }

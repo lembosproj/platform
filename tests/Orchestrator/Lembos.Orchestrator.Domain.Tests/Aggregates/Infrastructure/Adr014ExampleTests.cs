@@ -35,7 +35,7 @@ public partial class Adr014ExampleTests
         var adr = File.ReadAllText(Path.Combine(
             RepositoryRoot(), "docs", "architecture-decisions", "adr014-input-provenance.md"));
 
-        var start = adr.IndexOf("`platform/helm-service`, as rows", StringComparison.Ordinal);
+        var start = adr.IndexOf("`kubernetes/service`, as rows", StringComparison.Ordinal);
         Assert.IsGreaterThanOrEqualTo(0, start, "ADR014 no longer carries the helm-service example.");
 
         var rows = adr[start..]
@@ -91,7 +91,7 @@ public partial class Adr014ExampleTests
     }
 
     private static ComponentBlueprint HelmWebService() =>
-        new(QualifiedName.Parse("platform/helm-service"), BlueprintToolType.Helm, Guid.CreateVersion7(),
+        new(QualifiedName.Parse("kubernetes/service"), BlueprintToolType.Helm, Guid.CreateVersion7(),
             description: null, createdById: null);
 
     // Why: the example is what an author copies. One the aggregate would refuse is the wrong shape taught in the

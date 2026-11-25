@@ -140,8 +140,9 @@ generates targets: a target is a place work is deployed into, which an environme
 | `Slot`                  | the slot level reports what it built | all of the above, `environment.slot.name`, and `environment.slot.dimensions.*` the version requires |
 
 `outputs.*` is the generating level's own outputs — the slot level's, on a slot-level generation. A target the
-foundation generates is shared by every slot, so it reads nothing of one. Every method is an exchange, and the only one
-is `EksIamTokenExchange`, so the only type generated is a Kubernetes cluster. A generated target stores no credential,
+foundation generates is shared by every slot, so it reads nothing of one. Every method is an exchange:
+`EksIamTokenExchange` through an AWS account, `AksEntraTokenExchange` or `AksAdminCredentialExchange` through an Azure
+subscription. So the only type generated is a Kubernetes cluster. A generated target stores no credential,
 and is reached through the registered target its level was built in, which becomes its parent. Every
 `environment.outputs.*` and `outputs.*` name a mapping reads must be declared by the output schema of the level that
 produces it, checked at publish.
@@ -297,8 +298,10 @@ checked as one and compared as one. Its fields are columns of the target's row. 
 from the namespace of the target's own name, and the API names it so.
 
 `Eks` is an `EksCluster` — the cluster's name and the region its token is signed against — on a cluster an
-environment blueprint generated. The region is the cluster's; an account has none
-([ADR011](../../architecture-decisions/adr011-execution-targets.md)). A cluster's `ServerUrl` may be left
+environment blueprint generated on EKS. The region is the cluster's; an account has none
+([ADR011](../../architecture-decisions/adr011-execution-targets.md)). `Aks` is an `AksCluster` — the cluster's name and
+its resource group, stored as `AksClusterName` and `AksResourceGroup` — on one generated on AKS; the subscription is
+its parent's. A cluster's `ServerUrl` may be left
 unsaid when its credential names the cluster it was issued by.
 
 Each state store is a `StateStore`, which says the one type of target that keeps it: an AWS account's S3

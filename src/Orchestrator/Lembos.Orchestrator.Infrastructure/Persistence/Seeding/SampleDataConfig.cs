@@ -1,3 +1,5 @@
+using Lembos.Core.Configuration;
+
 namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 
 /// <summary>Whether this instance should populate itself with the sample organization.</summary>
@@ -6,7 +8,7 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 /// can trust. A setting, not an environment check, because the integration tests want it on however the app host was
 /// started.
 /// </remarks>
-public sealed class SampleDataConfig
+public sealed class SampleDataConfig : IValidatableConfig
 {
     public const string SectionName = "SampleData";
 
@@ -15,6 +17,35 @@ public sealed class SampleDataConfig
     /// Applied once: the seeder does nothing when it finds its data. Turning this off does not remove what was written.
     /// </remarks>
     public bool Enabled { get; set; }
+
+    /// <summary>
+    /// The cloud the sample is built in: <c>aws</c> or <c>azure</c>. One at a time, so a local run builds two
+    /// environments and not one pair per cloud; each cloud is given the same environments, slots and workloads.
+    /// </summary>
+    public string Cloud { get; set; } = Aws;
+
+    public const string Aws = "aws";
+    public const string Azure = "azure";
+
+    public IEnumerable<string> Validate()
+    {
+        string[] clouds = [Aws, Azure];
+
+        if (!clouds.Contains(Cloud, StringComparer.Ordinal))
+            yield return $"SampleData:Cloud is '{Cloud}'. The sample is built in one of: {string.Join(", ", clouds)}.";
+
+        foreach (var (key, value) in new[]
+                 {
+                     (nameof(AzureSubscriptionId), AzureSubscriptionId),
+                     (nameof(AzureClientId), AzureClientId),
+                     (nameof(AzureTenantId), AzureTenantId)
+                 })
+        {
+            if (value is { Length: > 0 } && !Guid.TryParse(value, out _))
+                yield return $"SampleData:{key} is '{value}', which is not a GUID. The sample's Azure subscription would not be seeded.";
+        }
+    }
+
 
     /// <summary>Where the local cloud emulator listens, written onto the connection of every seeded account.</summary>
     /// <remarks>
@@ -37,15 +68,27 @@ public sealed class SampleDataConfig
     /// Where the local Azure emulator listens: Entra's sign-in and Resource Manager, for the seeded subscription.
     /// </summary>
     /// <remarks>
-    /// When null, no Azure subscription is seeded, because one with no emulator would only fail its check.
+    /// Not used where <see cref="AzureSubscriptionId"/> names a real subscription.
     /// </remarks>
     public string? AzureEmulatorEndpointUrl { get; set; } = "https://floci-az-lembos.dev.localhost:4577";
 
     /// <summary>
-    /// Where the local GCP emulator listens: the token exchange and Resource Manager, for the seeded project. Plain
-    /// HTTP, because the emulator serves no TLS. When null, no GCP project is seeded.
+    /// A real subscription to build the sample's Azure environments in, instead of the emulator's. Its id, as the
+    /// subscription's Overview page shows it.
     /// </summary>
-    public string? GcpEmulatorEndpointUrl { get; set; } = "http://floci-gcp-lembos.dev.localhost:4588";
+    /// <remarks>
+    /// Reached as the managed identity the platform runs with (<see cref="AzureClientId"/>), so the sample keeps no
+    /// secret. Everything the environment builds there is billed.
+    /// </remarks>
+    public string? AzureSubscriptionId { get; set; }
+
+    /// <summary>
+    /// The client id of the managed identity a real subscription is reached as. Null for the platform's own.
+    /// </summary>
+    public string? AzureClientId { get; set; }
+
+    /// <summary>The tenant of that identity. Null to take it from the environment.</summary>
+    public string? AzureTenantId { get; set; }
 
     /// <summary>
     /// A session on the local webhook catcher, which the root group's webhook points at. When null, no webhook is

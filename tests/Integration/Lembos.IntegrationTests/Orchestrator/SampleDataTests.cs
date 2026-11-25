@@ -41,8 +41,8 @@ public class SampleDataTests
         await AssertCountAsync("SoftwareSystems", Northwind.SoftwareSystems.Length);
         await AssertCountAsync("Components", Northwind.Components.Length);
         await AssertCountAsync("Apis", Northwind.Apis.Length);
-        await AssertCountAsync("Resources", Northwind.Resources.Length);
-        await AssertCountAsync("Environments", Northwind.Environments.Length);
+        await AssertCountAsync("Resources", Northwind.ResourcesOn(SampleDataConfig.Aws).Length);
+        await AssertCountAsync("Environments", Northwind.EnvironmentsOn(SampleDataConfig.Aws).Length);
     }
 
     // Why: the hierarchy is what the sample exists to show, and it is the part a raw insert would get wrong.

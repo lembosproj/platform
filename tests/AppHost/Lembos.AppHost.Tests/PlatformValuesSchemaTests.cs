@@ -47,7 +47,7 @@ public class PlatformValuesSchemaTests
         var sections = PlatformValuesSchema.Build()["properties"]!.AsObject().Select(section => section.Key).ToList();
 
         CollectionAssert.AreEquivalent(
-            new[] { "userManagement", "directory", "integrations", "workflowTriggers", "transcripts", "audit", "drift" },
+            new[] { "userManagement", "directory", "integrations", "workflowTriggers", "transcripts", "audit", "drift", "sampleData" },
             sections);
     }
 

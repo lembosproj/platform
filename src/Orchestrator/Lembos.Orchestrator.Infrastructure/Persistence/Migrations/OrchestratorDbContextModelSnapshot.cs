@@ -3694,6 +3694,21 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                                 .HasColumnType("character varying(2048)")
                                 .HasColumnName("ServerUrl");
 
+                            b1.ComplexProperty(typeof(Dictionary<string, object>), "Aks", "Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets.KubernetesClusterTarget.Connection#KubernetesClusterConnection.Aks#AksCluster", b2 =>
+                                {
+                                    b2.Property<string>("ClusterName")
+                                        .IsRequired()
+                                        .HasMaxLength(63)
+                                        .HasColumnType("character varying(63)")
+                                        .HasColumnName("AksClusterName");
+
+                                    b2.Property<string>("ResourceGroup")
+                                        .IsRequired()
+                                        .HasMaxLength(90)
+                                        .HasColumnType("character varying(90)")
+                                        .HasColumnName("AksResourceGroup");
+                                });
+
                             b1.ComplexProperty(typeof(Dictionary<string, object>), "Eks", "Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets.KubernetesClusterTarget.Connection#KubernetesClusterConnection.Eks#EksCluster", b2 =>
                                 {
                                     b2.Property<string>("ClusterName")

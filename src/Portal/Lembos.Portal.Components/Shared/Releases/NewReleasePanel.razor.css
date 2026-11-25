@@ -28,7 +28,8 @@
 
 .new-release-actions {
     display: flex;
-    gap: .5rem;
+    justify-content: space-between;
+    gap: .75rem;
     margin-top: auto;
     padding-top: 1rem;
     border-top: 1px solid var(--mud-palette-lines-default);

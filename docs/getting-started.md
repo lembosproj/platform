@@ -111,14 +111,18 @@ something to show and the integration tests have a catalog they did not have to 
 
 - two business areas holding three capabilities, three software systems, five components, three APIs and two
   resources, each component and resource with a spec and each component with an artifact;
-- five blueprints whose published versions pin packages in the Northwind registry;
-- two execution targets in the AWS emulator, signed in to as a role the app host makes there each time it starts;
-- a subscription in the Azure emulator (Floci-Az, `https://floci-az-lembos.dev.localhost:4577`), signed in to as its
-  development app;
-- a project in the GCP emulator (Floci-GCP, `http://floci-gcp-lembos.dev.localhost:4588`, which serves no TLS), reached
-  with a service account key made as the sample is seeded;
-- two environments — a sandbox, and a production with two regions — with their slots waiting to be built;
+- eight blueprints whose published versions pin packages in the Northwind registry: a landing zone, a database and a
+  cache for each cloud, and two charts for any cluster;
+- two execution targets, production and non-production, in the cloud `platform:sampleData:cloud` names: AWS accounts in
+  the AWS emulator, signed in to as a role the app host makes there each time it starts, or subscriptions in the Azure
+  emulator (Floci-Az, `https://floci-az-lembos.dev.localhost:4577`), signed in to as its development app;
+- two environments — a sandbox, and a production with two regions — on that cloud's landing zone, with their slots
+  waiting to be built;
 - six groups and five people who own it all.
+
+The app host runs only the emulator of the cloud the sample is built in. `aws` is the default; start with
+`platform__sampleData__cloud=azure` in the environment, or set `platform:sampleData:cloud` in user secrets, to build it on
+Azure ([Sample data](platform-configuration.md#sample-data)).
 
 Only the emulators' credentials are seeded, because their secrets are public. No placement rule, policy or release is
 seeded; make those in the Portal. Under the app host the root group also has a webhook to its own webhook-tester

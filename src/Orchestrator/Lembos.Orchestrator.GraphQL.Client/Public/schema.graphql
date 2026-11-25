@@ -1884,6 +1884,11 @@ type Actor {
   type: ActorType!
 }
 
+type AksCluster {
+  clusterName: String!
+  resourceGroup: String!
+}
+
 type Api {
   audit: Audit!
   dependents: [CatalogDependent!]!
@@ -3947,6 +3952,7 @@ type KubeConfigCredential implements Credential {
 }
 
 type KubernetesClusterTarget implements ExecutionTarget {
+  aks: AksCluster
   audit: Audit!
   capabilities: [String!]!
   certificateAuthority: String
@@ -8350,6 +8356,8 @@ enum CredentialMethod {
   KUBE_CLIENT_CERTIFICATE
   EKS_IAM_TOKEN_EXCHANGE
   CLOUDFLARE_API_TOKEN
+  AKS_ENTRA_TOKEN_EXCHANGE
+  AKS_ADMIN_CREDENTIAL_EXCHANGE
 }
 
 enum DeploymentEnding {

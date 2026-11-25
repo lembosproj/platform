@@ -3,6 +3,7 @@
 @*
     "New release" over a component's Activity, and the panel it opens beside the rows: a drawer, opened the way every
     dialog is — by its key in the address — so a link can land on it. The release it makes opens in the Activity.
+    No wider than the screen: on a phone a fixed width cut off the drawer's left side.
 *@
 
 <PermissionView Permission="@PermissionNames.DeliveryReleasesWrite">
@@ -10,7 +11,7 @@
 </PermissionView>
 
 <MudDrawer Open="@IsOpen" OpenChanged="@OnOpenChanged" Anchor="Anchor.End" Variant="DrawerVariant.Temporary"
-           Width="30rem" Elevation="3" Overlay="true">
+           Width="min(30rem, 100vw)" Elevation="3" Overlay="true">
     @if (IsOpen)
     {
         <NewReleasePanel ComponentId="@ComponentId" ComponentName="@ComponentName" OnCreated="@CreatedAsync" OnClose="@Close" />

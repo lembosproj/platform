@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text.Json;
 using Lembos.Core;
 using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
@@ -73,7 +71,7 @@ public sealed class SampleDataSeeder(
         SeedUsers(context, groups);
         SeedWebhook(context, groups);
 
-        var blueprints = SeedBlueprints(context, groups);
+        var blueprints = SeedBlueprints(context, groups, EmulatedParents);
         var executionTargets = SeedExecutionTargets(context, groups);
 
         var businessDomains = SeedBusinessDomains(context, groups);
@@ -101,8 +99,8 @@ public sealed class SampleDataSeeder(
             Northwind.SoftwareSystems.Length,
             Northwind.Components.Length,
             Northwind.Apis.Length,
-            Northwind.Resources.Length,
-            Northwind.Environments.Length);
+            Resources.Length,
+            Environments.Length);
     }
 
     // ── Organization ──
@@ -279,7 +277,9 @@ public sealed class SampleDataSeeder(
     /// An environment blueprint's slot level and the targets it generates. The slot level is a module package of its
     /// own at its own version, pinned to the digest that version was pushed as.
     /// </summary>
-    private static BlueprintComposition? CompositionFor(SampleCatalog.Blueprint declared)
+    private static BlueprintComposition? CompositionFor(
+        SampleCatalog.Blueprint declared,
+        IReadOnlySet<ExecutionTargetType> emulatedParents)
     {
         if (declared.SlotLevel is null && declared.Generates is null)
             return null;
@@ -299,7 +299,7 @@ public sealed class SampleDataSeeder(
                 .. (declared.Generates ?? []).Select(generation => new TargetGeneration(
                     generation.Level,
                     generation.Type,
-                    generation.Method,
+                    MethodFor(generation, emulatedParents),
                     generation.Connection.ToDictionary(
                         field => field.Field,
                         field => ValueVocabulary.TryResolveConnectionReference(field.Reference, out var reference, out var error)
@@ -308,6 +308,31 @@ public sealed class SampleDataSeeder(
                                 $"'{declared.Name}' maps {field.Field} to '{field.Reference}': {error}"))))
             ]);
     }
+
+    /// <summary>The sample's resources, built from the configured cloud's modules.</summary>
+    private SampleCatalog.Resource[] Resources => Northwind.ResourcesOn(config.Cloud);
+
+    /// <summary>The sample's environments, on the configured cloud's landing zone.</summary>
+    private SampleCatalog.Environment[] Environments => Northwind.EnvironmentsOn(config.Cloud);
+
+    /// <summary>
+    /// The generation's method, or the one it names for an emulator where the sample's parent target is one.
+    /// </summary>
+    private static CredentialMethod MethodFor(
+        SampleCatalog.Generation generation,
+        IReadOnlySet<ExecutionTargetType> emulatedParents) =>
+        generation.EmulatorMethod is { } emulated
+        && CredentialMethodRules.Of(generation.Method).ExchangesFrom is { } parent
+        && emulatedParents.Contains(parent)
+            ? emulated
+            : generation.Method;
+
+    /// <summary>The types of the sample's parent targets that are emulated, which the configuration decides.</summary>
+    private HashSet<ExecutionTargetType> EmulatedParents =>
+    [
+        .. config.EmulatorEndpointUrl is null ? [] : new[] { ExecutionTargetType.AwsAccount },
+        .. config.AzureSubscriptionId is null ? new[] { ExecutionTargetType.AzureSubscription } : []
+    ];
 
     /// <summary>
     /// Drafts a version, records its artifact as found at <paramref name="digest"/>, and publishes it. Every version
@@ -335,7 +360,7 @@ public sealed class SampleDataSeeder(
             version.Id, BlueprintVersionAvailability.Available, message: null, digest, DateTimeOffset.UtcNow);
         RecordProviders(
             blueprint, version, declared.Type == BlueprintType.Environment ? EnvironmentLevel.Foundation : null,
-            QualifiedName.Parse(declared.Name).Name);
+            declared.Name);
 
         if (declared.SlotLevel is { } slotLevel && version is EnvironmentBlueprintVersion { HasSlotLevel: true })
             RecordProviders(blueprint, version, EnvironmentLevel.Slot, slotLevel.Module);
@@ -400,7 +425,8 @@ public sealed class SampleDataSeeder(
 
     private static Dictionary<string, (Guid Id, BlueprintType Type, Guid CurrentVersionId)> SeedBlueprints(
         OrchestratorDbContext context,
-        IReadOnlyDictionary<string, Guid> groups)
+        IReadOnlyDictionary<string, Guid> groups,
+        IReadOnlySet<ExecutionTargetType> emulatedParents)
     {
         var registry = new Dictionary<string, (Guid Id, BlueprintType Type, Guid CurrentVersionId)>(StringComparer.Ordinal);
 
@@ -409,9 +435,8 @@ public sealed class SampleDataSeeder(
         {
             var name = QualifiedName.Parse(declared.Name);
 
-            IReadOnlyCollection<Guid> runsOn = declared.Type == BlueprintType.Environment
-                ? []
-                : [registry[Northwind.LandingZone].Id];
+            IReadOnlyCollection<Guid> runsOn =
+                [.. (declared.RunsOn ?? []).Select(environment => Resolve(registry, environment, "blueprint").Id)];
 
             var blueprint = Blueprint.For(
                 declared.Type,
@@ -437,7 +462,7 @@ public sealed class SampleDataSeeder(
                     blueprint,
                     declared,
                     superseded.VersionTag,
-                    ArtifactSourceFor(declared.Tool, name.Name, superseded.VersionTag),
+                    ArtifactSourceFor(declared.Tool, declared.Name, superseded.VersionTag),
                     ToolOf(declared),
                     // A version never pushed has no digest of its own; it is pinned to the current one, which the
                     // availability recorded below then contradicts, as a check against the registry would.
@@ -476,11 +501,11 @@ public sealed class SampleDataSeeder(
                 blueprint,
                 declared,
                 declared.VersionTag,
-                ArtifactSourceFor(declared.Tool, name.Name, declared.VersionTag),
+                ArtifactSourceFor(declared.Tool, declared.Name, declared.VersionTag),
                 ToolOf(declared),
                 digest,
                 $"{declared.Name} {declared.VersionTag}.",
-                CompositionFor(declared),
+                CompositionFor(declared, emulatedParents),
                 runsOn);
 
             // Last, so it sits at the top of a table read newest-first. No availability is recorded against
@@ -493,7 +518,7 @@ public sealed class SampleDataSeeder(
                     blueprint,
                     declared,
                     staged,
-                    ArtifactSourceFor(declared.Tool, name.Name, staged).WithDigest(declared.StagedDigest ?? digest),
+                    ArtifactSourceFor(declared.Tool, declared.Name, staged).WithDigest(declared.StagedDigest ?? digest),
                     ToolOf(declared),
                     $"{declared.Name} {staged}.",
                     composition: null,
@@ -526,7 +551,7 @@ public sealed class SampleDataSeeder(
     /// Derived, so no entry can name a registry path that does not match its tool. Each package is one chart or one
     /// module, so there is no path inside it.
     /// </remarks>
-    /// <param name="name">The blueprint's own name, which names its package.</param>
+    /// <param name="name">The blueprint's qualified name, or a slot level's module path, which names its package.</param>
     private static BlueprintArtifactSource ArtifactSourceFor(
         BlueprintToolType tool, string name, string versionTag) =>
         new OciSource(
@@ -535,6 +560,21 @@ public sealed class SampleDataSeeder(
             tag: versionTag);
 
     private List<ExecutionTarget> SeedExecutionTargets(
+        OrchestratorDbContext context,
+        IReadOnlyDictionary<string, Guid> groups)
+    {
+        var targets = new List<ExecutionTarget>();
+
+        targets.AddRange(config.Cloud == SampleDataConfig.Azure
+            ? SeedAzureSubscriptions(context, groups)
+            : SeedAwsAccounts(context, groups));
+
+        context.ExecutionTargets.AddRange(targets);
+        return targets;
+    }
+
+    /// <summary>The two AWS accounts, both reached through the emulator's credential.</summary>
+    private List<ExecutionTarget> SeedAwsAccounts(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups)
     {
@@ -561,7 +601,7 @@ public sealed class SampleDataSeeder(
 
         context.Credentials.Add(emulatorCredential);
 
-        foreach (var declared in Northwind.ExecutionTargets)
+        foreach (var declared in Northwind.AwsAccounts)
         {
             var ownerId = Resolve(groups, declared.OwnerGroup, "group");
 
@@ -586,99 +626,62 @@ public sealed class SampleDataSeeder(
                 createdById: Author));
         }
 
-        if (config.AzureEmulatorEndpointUrl is { } azureEmulator)
-            targets.Add(SeedAzureSandbox(context, groups, azureEmulator));
-
-        if (config.GcpEmulatorEndpointUrl is { } gcpEmulator)
-            targets.Add(SeedGcpSandbox(context, groups, gcpEmulator));
-
-        context.ExecutionTargets.AddRange(targets);
         return targets;
     }
 
-    /// <summary>The emulator's subscription, signed in to as its development app.</summary>
-    private ExecutionTarget SeedAzureSandbox(
-        OrchestratorDbContext context,
-        IReadOnlyDictionary<string, Guid> groups,
-        string emulatorUrl)
-    {
-        var declared = Northwind.AzureSandbox;
-        var ownerId = Resolve(groups, declared.OwnerGroup, "group");
-
-        var principal = Credential.Register(
-            QualifiedName.Parse(Northwind.AzureEmulatorCredential),
-            new AzureServicePrincipalIdentity(Northwind.AzureEmulatorTenant, Northwind.AzureEmulatorApp, emulatorUrl),
-            credentialProtector.Protect(new CredentialMaterial(Token: Northwind.AzureEmulatorSecret)),
-            ownerId,
-            "The local Azure emulator's development app. It accepts any secret; a real subscription names its own "
-            + "service principal or a managed identity.",
-            Author);
-
-        context.Credentials.Add(principal);
-
-        return ExecutionTarget.Register(
-            QualifiedName.Parse(declared.Name),
-            ExecutionTargetConnection.For(declared.Type, declared.AccountId, emulatorUrl),
-            principal,
-            [ownerId],
-            ownerId,
-            declared.Description,
-            declared.Capabilities,
-            stateStore: null,
-            createdById: Author);
-    }
-
-    /// <summary>The emulator's project, reached with a key for its service account.</summary>
-    private ExecutionTarget SeedGcpSandbox(
-        OrchestratorDbContext context,
-        IReadOnlyDictionary<string, Guid> groups,
-        string emulatorUrl)
-    {
-        var declared = Northwind.GcpSandbox;
-        var ownerId = Resolve(groups, declared.OwnerGroup, "group");
-        var keyFile = EmulatorKeyFile(declared.AccountId!);
-
-        var key = Credential.Register(
-            QualifiedName.Parse(Northwind.GcpEmulatorCredential),
-            GcpServiceAccountKeyIdentity.For(GcpServiceAccountKey.Read(keyFile), emulatorUrl),
-            credentialProtector.Protect(new CredentialMaterial(Token: keyFile)),
-            ownerId,
-            "A key for the local GCP emulator's service account. It takes any key; a real project names its own "
-            + "account's key, an account to impersonate, or the Worker's own Google identity.",
-            Author);
-
-        context.Credentials.Add(key);
-
-        return ExecutionTarget.Register(
-            QualifiedName.Parse(declared.Name),
-            ExecutionTargetConnection.For(declared.Type, declared.AccountId, emulatorUrl),
-            key,
-            [ownerId],
-            ownerId,
-            declared.Description,
-            declared.Capabilities,
-            // A location said, and no name: a level may keep its state here with nothing set up first, in the bucket the
-            // first run makes.
-            stateStore: new GcsStateBucket(Northwind.GcpStateLocation),
-            createdById: Author);
-    }
-
     /// <summary>
-    /// A key file in Google's format, with a private key made here. The emulator checks no signature, so a new key at
-    /// each seed works, and no key is kept in source.
+    /// The two Azure targets, both naming one subscription: the emulator's, signed in to as its development app, or a
+    /// real one, reached as the managed identity the platform runs with, so no secret is seeded.
     /// </summary>
-    private static string EmulatorKeyFile(string projectId)
+    /// <remarks>
+    /// On a real subscription the identity needs Contributor and User Access Administrator, which the landing zone's role
+    /// assignments need. Everything built there is billed.
+    /// </remarks>
+    private List<ExecutionTarget> SeedAzureSubscriptions(
+        OrchestratorDbContext context,
+        IReadOnlyDictionary<string, Guid> groups)
     {
-        using var rsa = RSA.Create(2048);
+        var credentialOwner = Resolve(groups, Northwind.EmulatorCredentialOwner, "group");
+        var emulatorUrl = config.AzureSubscriptionId is null ? config.AzureEmulatorEndpointUrl : null;
 
-        return JsonSerializer.Serialize(new Dictionary<string, string>
-        {
-            ["type"] = "service_account",
-            ["project_id"] = projectId,
-            ["private_key_id"] = "floci",
-            ["private_key"] = rsa.ExportPkcs8PrivateKeyPem(),
-            ["client_email"] = Northwind.GcpEmulatorServiceAccount
-        });
+        var credential = emulatorUrl is not null
+            ? Credential.Register(
+                QualifiedName.Parse(Northwind.AzureEmulatorCredential),
+                new AzureServicePrincipalIdentity(Northwind.AzureEmulatorTenant, Northwind.AzureEmulatorApp, emulatorUrl),
+                credentialProtector.Protect(new CredentialMaterial(Token: Northwind.AzureEmulatorSecret)),
+                credentialOwner,
+                "The local Azure emulator's development app. It accepts any secret; a real subscription names its own "
+                + "service principal or a managed identity.",
+                Author)
+            : Credential.Register(
+                QualifiedName.Parse(Northwind.AzureAmbientCredential),
+                new AzureAmbientIdentity(config.AzureClientId, config.AzureTenantId),
+                secret: null,
+                credentialOwner,
+                "The managed identity the platform runs with, federated with its pods' service accounts.",
+                Author);
+
+        context.Credentials.Add(credential);
+
+        return
+        [
+            .. Northwind.AzureSubscriptions.Select(declared =>
+            {
+                var ownerId = Resolve(groups, declared.OwnerGroup, "group");
+
+                return ExecutionTarget.Register(
+                    QualifiedName.Parse(declared.Name),
+                    ExecutionTargetConnection.For(
+                        declared.Type, config.AzureSubscriptionId ?? declared.AccountId, emulatorUrl),
+                    credential,
+                    [ownerId],
+                    ownerId,
+                    declared.Description,
+                    declared.Capabilities,
+                    stateStore: null,
+                    createdById: Author);
+            })
+        ];
     }
 
     // ── Catalog ──
@@ -803,7 +806,7 @@ public sealed class SampleDataSeeder(
         return registry;
     }
 
-    private static Dictionary<string, Guid> SeedResources(
+    private Dictionary<string, Guid> SeedResources(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups,
         IReadOnlyDictionary<string, Guid> softwareSystems,
@@ -811,7 +814,7 @@ public sealed class SampleDataSeeder(
     {
         var registry = new Dictionary<string, Guid>(StringComparer.Ordinal);
 
-        foreach (var declared in Northwind.Resources)
+        foreach (var declared in Resources)
         {
             var blueprint = Resolve(blueprints, declared.Blueprint, "blueprint");
 
@@ -830,7 +833,7 @@ public sealed class SampleDataSeeder(
                     declared.Description,
                     declared.Tags,
                     // The Terraform module that provisions it.
-                    [.. SampleSources.ForResource(declared.Blueprint) is { } module ? new[] { module } : []]),
+                    [SampleSources.ForResource(declared.Blueprint)]),
                 createdById: Author);
 
             context.Resources.Add(resource);
@@ -1062,7 +1065,7 @@ public sealed class SampleDataSeeder(
                 values.Add(InputValue.From($"resourceBindings.{handle}.secretRef", ValueReference.ToDependency(resource, "secret_ref")));
             }
             else if (components.TryGetValue(target, out var componentId)
-                     && Northwind.Components.Single(component => component.Name == target).Blueprint == "platform/helm-service")
+                     && Northwind.Components.Single(component => component.Name == target).Blueprint == Northwind.Service)
             {
                 values.Add(InputValue.From(
                     $"upstreams.{handle}",
@@ -1086,7 +1089,7 @@ public sealed class SampleDataSeeder(
     /// Drafts, not published: publishing starts a release (ADR015), and the first release should be a person's action,
     /// not one that races the environments' first builds at startup.
     /// </remarks>
-    private static void SeedResourceSpec(
+    private void SeedResourceSpec(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups,
         IReadOnlyDictionary<string, (Guid Id, BlueprintType Type, Guid CurrentVersionId)> blueprints,
@@ -1097,7 +1100,7 @@ public sealed class SampleDataSeeder(
 
         foreach (var (name, everywhere, description, retention) in SpecDrivenResources)
         {
-            var declared = Northwind.Resources.Single(resource => resource.Name == name);
+            var declared = Resources.Single(resource => resource.Name == name);
             var blueprint = Resolve(blueprints, declared.Blueprint, "blueprint");
 
             var spec = new InstanceSpec(
@@ -1196,14 +1199,6 @@ public sealed class SampleDataSeeder(
         return new ReleaseGraph(nodes, edges);
     }
 
-    /// <summary>The blueprint a sample resource is provisioned from, which says what type of thing it is.</summary>
-    private static readonly Dictionary<string, string> ResourceBlueprints =
-        Northwind.Resources.ToDictionary(
-            resource => resource.Name, resource => resource.Blueprint, StringComparer.Ordinal);
-
-    private static string? BlueprintOfResource(string name) =>
-        ResourceBlueprints.GetValueOrDefault(name);
-
     /// <summary>Turns a component's declared edges into <see cref="CatalogDependency"/> values.</summary>
     /// <remarks>
     /// <c>DependsOn</c> mixes components and resources. A component is found only if it was declared earlier, and the
@@ -1247,7 +1242,7 @@ public sealed class SampleDataSeeder(
 
     // ── Delivery ──
 
-    private static IReadOnlyList<DeliveryEnvironment> SeedEnvironments(
+    private IReadOnlyList<DeliveryEnvironment> SeedEnvironments(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups,
         IReadOnlyDictionary<string, (Guid Id, BlueprintType Type, Guid CurrentVersionId)> blueprints,
@@ -1255,8 +1250,10 @@ public sealed class SampleDataSeeder(
     {
         var seeded = new List<DeliveryEnvironment>();
 
-        foreach (var declared in Northwind.Environments)
+        foreach (var declared in Environments)
         {
+            var target = executionTargets.Single(candidate => candidate.Name.ToString() == declared.Target);
+
             var environment = new DeliveryEnvironment(
                 QualifiedName.Parse(declared.Name),
                 declared.Type,
@@ -1292,11 +1289,6 @@ public sealed class SampleDataSeeder(
             // Production additionally requires the capabilities its account advertises. That is a
             // publish-time assertion rather than a search: it refuses a version pointed at an account
             // that has not been attested, instead of quietly finding a different one.
-            var targetName = declared.Stage.IsProduction
-                ? ProductionTargetName
-                : NonProductionTargetName;
-
-            var target = executionTargets.First(candidate => candidate.Name.ToString() == targetName);
 
             // The environment blueprint, pinned to the version the seeder just published for it. Named by the
             // blueprint's qualified name in the catalog and resolved to a version id here, which is the
@@ -1372,9 +1364,6 @@ public sealed class SampleDataSeeder(
     /// <summary>Capabilities the seeded production environments require of whatever hosts them.</summary>
     private const string HardenedRuntimeCapability = "hardened-runtime";
     private const string BackupEnabledCapability = "backup-enabled";
-    private const string NonProductionTargetName = "platform/aws-nonproduction";
-
-    private const string ProductionTargetName = "platform/aws-production";
 
     // ── Name resolution ──
 

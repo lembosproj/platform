@@ -87,12 +87,13 @@
         <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Text" Class="mb-3">@problem</MudAlert>
     }
 
+    @* The foot of a dialog's sheet: Cancel in the light tint at the left end, the confirming act at the right (ADR017). *@
     <div class="new-release-actions">
+        <MudButton Variant="Variant.Text" Class="button-tint" OnClick="@(() => OnClose.InvokeAsync())">Cancel</MudButton>
         <MudButton Variant="Variant.Filled" Color="Color.Primary"
                    Disabled="@(_busy || _artifactId is null || _specVersionId is null)" OnClick="@CreateAsync">
             Create and deploy
         </MudButton>
-        <MudButton Variant="Variant.Text" OnClick="@(() => OnClose.InvokeAsync())">Cancel</MudButton>
     </div>
 </div>
 

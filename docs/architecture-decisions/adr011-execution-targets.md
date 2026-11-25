@@ -47,7 +47,8 @@ Its **origin** is a value it holds rather than a type of its own:
 - **Registered** — created by hand, as an organisational act, naming the credential it authenticates with. A target of
   any type may be registered, and an account, a subscription or a project always is.
 - **Generated** — materialised by the platform when a level that declares it reports what it built. Only a
-  `KubernetesCluster` is generated, because the only exchange a generated target can be reached by is EKS's (below).
+  `KubernetesCluster` is generated, because the only exchanges a generated target can be reached by are an EKS or AKS
+  cluster's (below).
 
 The origin decides what may change the target: a registered one is edited by hand, a generated one follows what its
 blueprint builds and refuses every hand edit.
@@ -55,7 +56,8 @@ blueprint builds and refuses every hand edit.
 ### A connection is its type's own
 
 Where a target is, is one record per type with only the fields that type has: an account's id, a subscription's, a
-project's; a cluster's API server, CA and namespace, and for one built on EKS the cluster's name and region. A target's
+project's; a cluster's API server, CA and namespace, for one built on EKS the cluster's name and region, and for one
+built on AKS the cluster's name and resource group. A target's
 type is its connection's and is fixed for its life — pointing an account at a cluster is registering another target.
 The connection stays a value, said, checked and compared whole, and its fields are columns of the target's row. The API
 serves a target as an interface with one type per type of target, its connection's fields on it, and its origin as an
@@ -182,9 +184,18 @@ builds the target's connection from what the references read, and the platform m
 generated origin, keyed so a rebuild updates the same target.
 
 A generated target has a **parent**: the registered target the level was provisioned into. The broker
-reaches it by exchange — for EKS, the parent's AWS session mints a cluster token (`EksIamTokenExchange`) —
-so no credential is stored for it, and it cannot be edited by hand. Destroy that undoes a level removes the
-targets that level generated.
+reaches it by exchange, so no credential is stored for it, and it cannot be edited by hand. Destroy that undoes a level
+removes the targets that level generated. There are three exchanges:
+
+- `EksIamTokenExchange`: the parent AWS account's session mints a cluster token.
+- `AksEntraTokenExchange`: the parent Azure subscription's identity asks Entra for a token to the cluster's API, for a
+  cluster that signs people in with Entra. The cluster's role bindings decide what the identity may do.
+- `AksAdminCredentialExchange`: the parent subscription's identity asks Resource Manager for the cluster's admin
+  credential, for a cluster with local accounts. An emulator's cluster is one: no emulator runs Entra sign-in.
+
+The Orchestrator signs in as the parent's identity for all three, and the Worker receives only a token or a client
+certificate for the cluster, as a registered cluster's credential gives. Nothing the exchange reads is kept: an AKS
+landing zone that stored a kubeconfig in a vault would hold a credential the platform never rotates.
 
 **Only an environment blueprint generates targets.** Every target type is an account, a subscription, a project or a
 cluster — a place work is deployed into, which is what an environment is. A component or resource that generated one would

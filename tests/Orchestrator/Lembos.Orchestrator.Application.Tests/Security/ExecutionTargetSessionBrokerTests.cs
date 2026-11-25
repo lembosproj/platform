@@ -40,6 +40,7 @@ public class ExecutionTargetSessionBrokerTests
     private static ExecutionTargetSessionBroker Broker(Google? google = null) =>
         new(new CredentialSecrets(Protection, new InstallationCredentialSecrets(new CredentialsConfig())),
             new GoogleTokens(new Clients(google ?? new Google()), new OwnGoogleIdentity(), TimeProvider.System),
+            new AksAccess(new Clients(new Google())),
             TimeProvider.System);
 
     /// <summary>Google's token endpoints, answering every request with a token, and recording where each was sent.</summary>
@@ -356,5 +357,75 @@ public class ExecutionTargetSessionBrokerTests
         var session = await Issue(target, kubeconfig);
 
         Assert.Contains("kind: Config", Assert.IsInstanceOfType<KubeconfigSession>(session).Kubeconfig);
+    }
+
+    // ── An AKS cluster's admin credential ──
+
+    private static string Base64(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+
+    // Why: the Worker writes the certificate into a kubeconfig as base64 of its PEM. Handed the kubeconfig's base64
+    // as it is, the Worker would encode it twice and the cluster would refuse a certificate it cannot read.
+    [TestMethod]
+    public void AnAdminKubeconfig_GivesItsClientCertificateAsPem_AndTheClustersCa()
+    {
+        var kubeconfig = $"""
+            apiVersion: v1
+            kind: Config
+            clusters:
+            - name: northwind-azure
+              cluster:
+                certificate-authority-data: Q0E=
+                server: https://northwind-azure.hcp.westeurope.azmk8s.io:443
+            users:
+            - name: clusterAdmin_northwind-azure_northwind-azure
+              user:
+                client-certificate-data: {Base64("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")}
+                client-key-data: {Base64("-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----\n")}
+                token: admin-token
+            """;
+
+        var credential = AksAccess.Read(kubeconfig, "northwind-azure");
+
+        Assert.StartsWith("-----BEGIN CERTIFICATE-----", credential.Certificate);
+        Assert.StartsWith("-----BEGIN RSA PRIVATE KEY-----", credential.Key);
+        Assert.IsNull(credential.Token);
+        Assert.AreEqual("Q0E=", credential.CertificateAuthority);
+    }
+
+    [TestMethod]
+    public void AnAdminKubeconfigWithATokenAlone_GivesTheToken()
+    {
+        const string kubeconfig = """
+            clusters:
+            - cluster:
+                server: https://127.0.0.1:6443
+            users:
+            - user:
+                token: admin-token
+            """;
+
+        var credential = AksAccess.Read(kubeconfig, "northwind-azure");
+
+        Assert.AreEqual("admin-token", credential.Token);
+        Assert.IsNull(credential.Certificate);
+        Assert.IsNull(credential.CertificateAuthority);
+    }
+
+    // Why: a cluster with Entra sign-in gives a kubeconfig that runs kubelogin. Read as no credential at all, it would
+    // reach the Worker as an empty session and fail there, far from the method that should be changed.
+    [TestMethod]
+    public void AnAdminKubeconfigWithoutACredential_IsRefused_NamingTheEntraExchange()
+    {
+        const string kubeconfig = """
+            users:
+            - user:
+                exec:
+                  command: kubelogin
+            """;
+
+        var error = Assert.ThrowsExactly<CredentialRefusedException>(() => AksAccess.Read(kubeconfig, "northwind-azure"));
+
+        Assert.AreEqual(VerificationStatus.Misconfigured, error.Status);
+        Assert.Contains("AksEntraTokenExchange", error.Message);
     }
 }

@@ -28,6 +28,9 @@ internal sealed class PlatformConfiguration
 
     internal OrchestratorSection Orchestrator => Config.Orchestrator;
 
+    /// <summary>What the sample is seeded with, which decides the emulators this host runs.</summary>
+    internal SampleDataSection SampleData => Config.SampleData;
+
     /// <summary>Whether a declared relay sends the platform's mail. If not, mail goes to MailPit.</summary>
     internal bool DeclaresMailRelay => Config.Integrations.Credentials.Values.Any(entry => entry is { Enabled: true, Uses.Mail: true });
 
@@ -247,6 +250,21 @@ internal sealed class PlatformConfiguration
         // sweep that asks, only where there is an interval at all (ADR005).
         foreach (var component in new[] { "orchestrator", "worker" })
             manifest.Add(PlatformSetting.Literal(component, "Drift:Interval", options.Drift.Interval.ToString()));
+
+        // ── Sample data ──
+        // The Orchestrator alone, which seeds it. Where the emulators listen is this host's to say (AppHost.cs).
+        var sample = options.SampleData;
+
+        manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:Enabled", sample.Enabled ? "true" : "false"));
+
+        manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:Cloud", sample.Cloud));
+
+        if (sample.Azure.SubscriptionId is { Length: > 0 } subscription)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureSubscriptionId", subscription));
+        if (sample.Azure.ClientId is { Length: > 0 } clientId)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureClientId", clientId));
+        if (sample.Azure.TenantId is { Length: > 0 } tenantId)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureTenantId", tenantId));
 
         // ── Directory policy ──
         // The Worker alone, because it is the only thing that reconciles. Policy rather than plumbing:

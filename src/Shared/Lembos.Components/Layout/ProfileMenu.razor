@@ -55,7 +55,7 @@
                            antiforgery token rather than a GET a crafted image tag could trigger. *@
                         <form action="@LogoutAction" method="post">
                             <AntiforgeryToken />
-                            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" Variant="Variant.Outlined"
+                            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" Variant="Variant.Text" Class="button-tint"
                                        Size="Size.Small" StartIcon="@LembosIcons.Ui.Logout">Sign out</MudButton>
                         </form>
                     </MudCardActions>

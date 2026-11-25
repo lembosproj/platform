@@ -19,5 +19,11 @@ internal sealed class KubernetesClusterTargetConfiguration : IEntityTypeConfigur
                 eks.Property(value => value.ClusterName).HasColumnName("EksClusterName").HasMaxLength(100);
                 eks.Property(value => value.Region).HasColumnName("EksRegion").HasMaxLength(64);
             });
+            // Azure's own limits: a cluster name is at most 63 characters, a resource group's 90.
+            connection.ComplexProperty(value => value.Aks, aks =>
+            {
+                aks.Property(value => value.ClusterName).HasColumnName("AksClusterName").HasMaxLength(63);
+                aks.Property(value => value.ResourceGroup).HasColumnName("AksResourceGroup").HasMaxLength(90);
+            });
         });
 }

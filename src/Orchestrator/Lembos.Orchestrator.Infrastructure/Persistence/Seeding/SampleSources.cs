@@ -37,19 +37,27 @@ internal static class SampleSources
     public const string ModulesRegistry = $"oci://{Registry}/modules";
 
     /// <summary>
-    /// What each module's <c>versions.tf</c> requires, as a check reads it (ADR011). The namespace module configures
-    /// its cluster itself, from the outputs of its landing zone, so it is given only its account.
+    /// What each module's <c>versions.tf</c> requires, as a check reads it (ADR011), by the module's path. The namespace
+    /// modules configure their cluster themselves, from the outputs of their landing zone, so each is given only its
+    /// account or subscription.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<ProviderRequirement>> ModuleProviders =
         new Dictionary<string, IReadOnlyList<ProviderRequirement>>(StringComparer.Ordinal)
         {
-            ["aws-landing-zone"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
+            ["aws/landing-zone"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new CredentiallessProviderRequirement("tls", "hashicorp/tls")],
             ["aws/namespace"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new ModuleConfiguredProviderRequirement("kubernetes", "hashicorp/kubernetes")],
-            ["aws-postgres"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
+            ["aws/postgres"] = [new TargetedProviderRequirement("aws", "hashicorp/aws"),
                 new CredentiallessProviderRequirement("random", "hashicorp/random")],
-            ["aws-redis"] = [new TargetedProviderRequirement("aws", "hashicorp/aws")]
+            ["aws/redis"] = [new TargetedProviderRequirement("aws", "hashicorp/aws")],
+            ["azure/landing-zone"] = [new TargetedProviderRequirement("azurerm", "hashicorp/azurerm")],
+            ["azure/namespace"] = [new TargetedProviderRequirement("azurerm", "hashicorp/azurerm"),
+                new ModuleConfiguredProviderRequirement("kubernetes", "hashicorp/kubernetes")],
+            ["azure/postgres"] = [new TargetedProviderRequirement("azurerm", "hashicorp/azurerm"),
+                new CredentiallessProviderRequirement("random", "hashicorp/random")],
+            ["azure/redis"] = [new TargetedProviderRequirement("azurerm", "hashicorp/azurerm"),
+                new CredentiallessProviderRequirement("random", "hashicorp/random")]
         };
 
     /// <summary>Where a file in the apps repository is served as its own bytes, not as a GitHub page.</summary>
@@ -69,8 +77,8 @@ internal static class SampleSources
     /// </remarks>
     private static readonly Dictionary<string, string> ArchetypeByBlueprint = new(StringComparer.Ordinal)
     {
-        ["platform/helm-service"] = "src/Northwind.WebService",
-        ["platform/helm-worker"] = "src/Northwind.Worker"
+        [Northwind.Service] = "src/Northwind.WebService",
+        [Northwind.Worker] = "src/Northwind.Worker"
     };
 
     /// <summary>One component's build: the repository it is published under, its tag, and its bytes.</summary>
@@ -128,8 +136,8 @@ internal static class SampleSources
     /// </summary>
     public static string? ArchetypeDigest(string blueprintName) => blueprintName switch
     {
-        "platform/helm-service" => WebServiceDigest,
-        "platform/helm-worker" => WorkerDigest,
+        Northwind.Service => WebServiceDigest,
+        Northwind.Worker => WorkerDigest,
         _ => null
     };
 
@@ -143,31 +151,17 @@ internal static class SampleSources
 
     /// <summary>The package a blueprint's artifact is, under its tool's registry path.</summary>
     /// <remarks>
-    /// A chart is named for what it deploys, and its blueprint for how. The <c>helm-</c> prefix is noise in a registry
-    /// path that holds only charts. A module sits in a folder for its cloud, which its blueprint names first:
-    /// <c>aws-landing-zone</c> is <c>aws/landing-zone</c>. A slot level's module is named by its path already.
+    /// A module's blueprint is named as its path, <c>aws/landing-zone</c>, so the two are one name. A chart sits at the
+    /// registry's top, by the blueprint's own name: the <c>kubernetes</c> namespace says where it runs, which a path that
+    /// holds only charts does not need.
     /// </remarks>
-    /// <param name="name">The last segment of the blueprint's qualified name, or a slot level's module path.</param>
+    /// <param name="name">The blueprint's qualified name, or a slot level's module path.</param>
     public static string PackageFor(BlueprintToolType tool, string name) =>
-        tool == BlueprintToolType.Helm
-            ? name.StartsWith(HelmPrefix, StringComparison.Ordinal) ? name[HelmPrefix.Length..] : name
-            : name.Contains('/') ? name
-            : Clouds.FirstOrDefault(cloud => name.StartsWith($"{cloud}-", StringComparison.Ordinal)) is { } folder
-                ? $"{folder}/{name[(folder.Length + 1)..]}"
-                : name;
+        tool == BlueprintToolType.Helm ? LastSegment(name) : name;
 
-    private const string HelmPrefix = "helm-";
-
-    /// <summary>The clouds the sample's modules are kept a folder each for.</summary>
-    private static readonly string[] Clouds = ["aws", "azure"];
-
-    /// <summary>
-    /// The Terraform module a resource is provisioned from, named after the last segment of the resource's blueprint.
-    /// </summary>
-    public static EntityLink? ForResource(string blueprintName) =>
-        LastSegment(blueprintName) is { Length: > 0 } module
-            ? new EntityLink($"{Tree}/modules/{PackageFor(BlueprintToolType.Terraform, module)}", "Module", "code", "source")
-            : null;
+    /// <summary>The Terraform module a resource is provisioned from, which its blueprint is named after.</summary>
+    public static EntityLink ForResource(string blueprintName) =>
+        new($"{Tree}/modules/{PackageFor(BlueprintToolType.Terraform, blueprintName)}", "Module", "code", "source");
 
     /// <summary>Where an API's contracts are kept: the directory, not one version.</summary>
     public static EntityLink ForApi(string apiName) =>
@@ -181,9 +175,5 @@ internal static class SampleSources
     public static string SpecUrl(string apiName, string versionTag, ApiType type) =>
         $"{RawApps}/specs/{apiName}/{versionTag}{SpecFormats.ExtensionFor(type)}";
 
-    private static string? LastSegment(string qualifiedName)
-    {
-        var slash = qualifiedName.LastIndexOf('/');
-        return slash < 0 ? qualifiedName : qualifiedName[(slash + 1)..];
-    }
+    private static string LastSegment(string qualifiedName) => qualifiedName[(qualifiedName.LastIndexOf('/') + 1)..];
 }
