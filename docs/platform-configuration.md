@@ -157,6 +157,7 @@ later removes nothing.
 | `platform:sampleData:azure:subscriptionId`    | the emulator's                  |
 | `platform:sampleData:azure:location`          | `westeurope`                    |
 | `platform:sampleData:azure:kubernetesVersion` | `1.31`                          |
+| `platform:sampleData:azure:nodeVmSize`        | the stage's                     |
 | `platform:sampleData:azure:clientId`          | the pod's own identity          |
 | `platform:sampleData:azure:tenantId`          | the pod's workload identity's   |
 
@@ -171,7 +172,8 @@ On AKS that is the Worker's, the Terraform module's `worker_identity`, named by 
 environments as it, and the Orchestrator signs in as it to exchange it for their clusters' tokens. The identity needs
 Contributor and User Access Administrator on the subscription. A real subscription also needs `location`, a region with
 room for the clusters, and `kubernetesVersion`, one AKS offers there (`az aks get-versions`): the defaults suit only
-the emulator. Everything built there is billed.
+the emulator. Where the region does not offer the stage's VM size to the subscription, `nodeVmSize` names another, such
+as `Standard_D2s_v7` for a trial in germanywestcentral. Everything built there is billed.
 
 ### Trying the sample with real people
 

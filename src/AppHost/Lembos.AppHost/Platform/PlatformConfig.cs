@@ -281,6 +281,12 @@ public sealed class SampleAzureSection
     public string? KubernetesVersion { get; set; }
 
     /// <summary>
+    /// Their nodes' VM size, where the region does not offer the stage's to this subscription. Unset keeps the stage's.
+    /// A trial in germanywestcentral, for one, offers no B-series.
+    /// </summary>
+    public string? NodeVmSize { get; set; }
+
+    /// <summary>
     /// The client id of the managed identity it is reached as. Unset uses the pod's own. On AKS, the Worker's, which
     /// the Terraform module's <c>worker_identity</c> output gives: the Worker builds as it, and the Orchestrator
     /// signs in as it for the clusters' tokens.

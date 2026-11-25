@@ -119,6 +119,11 @@ public sealed class SampleDataConfig : IValidatableConfig
     public string? AzureKubernetesVersion { get; set; }
 
     /// <summary>
+    /// The VM size of the Azure environments' nodes, where the stage's is not offered. Null keeps the stage's.
+    /// </summary>
+    public string? AzureNodeVmSize { get; set; }
+
+    /// <summary>
     /// The client id of the managed identity a real subscription is reached as. Null for the platform's own.
     /// </summary>
     /// <remarks>

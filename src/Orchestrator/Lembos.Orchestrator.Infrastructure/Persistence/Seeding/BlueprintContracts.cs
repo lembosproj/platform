@@ -280,7 +280,9 @@ internal static class BlueprintContracts
                 "The zone this environment publishes under. A component's ingress host is built from it."),
             Reads("workload_identity_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Reads("entra_auth_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
-            Environment("tags", Labels, "{}")
+            Environment("tags", Labels, "{}"),
+            Environment("node_vm_size", Text,
+                description: "The nodes' VM size, instead of the stage's, where the region or subscription does not offer it.")
         ]
     };
 

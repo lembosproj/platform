@@ -176,7 +176,8 @@ public class SampleDataSeederTests
     public async Task TheAzureEnvironments_AreBuiltInTheConfiguredRegion_OnTheConfiguredVersion()
     {
         // When
-        await SeedAsync(cloud: SampleDataConfig.Azure, azureLocation: "germanywestcentral", azureKubernetesVersion: "1.35");
+        await SeedAsync(cloud: SampleDataConfig.Azure, azureLocation: "germanywestcentral", azureKubernetesVersion: "1.35",
+            azureNodeVmSize: "Standard_D2s_v7");
 
         // Then
         await using var context = _database.NewContext();
@@ -191,7 +192,26 @@ public class SampleDataSeederTests
 
             Assert.AreEqual(new LiteralExpression("\"germanywestcentral\""), inputs.Single(input => input.Name == "location").Expression);
             Assert.AreEqual(new LiteralExpression("\"1.35\""), inputs.Single(input => input.Name == "kubernetes_version").Expression);
+            Assert.AreEqual(new LiteralExpression("\"Standard_D2s_v7\""), inputs.Single(input => input.Name == "node_vm_size").Expression);
         }
+    }
+
+    // Why: without a size of its own, an environment keeps the one its stage gives. Seeding a size anyway would pin every
+    // emulated and real environment to one that a region may not offer.
+    [TestMethod]
+    public async Task TheAzureEnvironments_KeepTheirStagesSize_WhenNoneIsConfigured()
+    {
+        // When
+        await SeedAsync(cloud: SampleDataConfig.Azure);
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+
+        Assert.IsTrue(environments.All(environment =>
+            environment.EffectiveVersion!.InputValues.All(input => input.Name != "node_vm_size")));
     }
 
     // Why: the defaults suit only the emulator, so a real subscription without its own region and version would seed
@@ -1227,7 +1247,7 @@ public class SampleDataSeederTests
     private async Task SeedAsync(
         bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null,
         string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws, string emailDomain = Northwind.MailDomain,
-        string? azureLocation = null, string? azureKubernetesVersion = null)
+        string? azureLocation = null, string? azureKubernetesVersion = null, string? azureNodeVmSize = null)
     {
         await using var context = _database.NewContext();
 
@@ -1244,7 +1264,8 @@ public class SampleDataSeederTests
                 Cloud = cloud,
                 EmailDomain = emailDomain,
                 AzureLocation = azureLocation,
-                AzureKubernetesVersion = azureKubernetesVersion
+                AzureKubernetesVersion = azureKubernetesVersion,
+                AzureNodeVmSize = azureNodeVmSize
             },
             new StubCredentialProtector(),
             NullLogger<SampleDataSeeder>.Instance);

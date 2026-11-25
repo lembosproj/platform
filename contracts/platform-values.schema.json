@@ -500,6 +500,12 @@
                 "null"
               ]
             },
+            "nodeVmSize": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "clientId": {
               "type": [
                 "string",

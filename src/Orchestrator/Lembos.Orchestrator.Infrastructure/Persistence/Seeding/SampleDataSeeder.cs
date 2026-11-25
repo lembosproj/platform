@@ -322,7 +322,8 @@ public sealed class SampleDataSeeder(
         config.Cloud,
         new Northwind.AzurePlacement(
             config.AzureLocation ?? Northwind.AzureRegion,
-            config.AzureKubernetesVersion ?? Northwind.AzureKubernetesVersion));
+            config.AzureKubernetesVersion ?? Northwind.AzureKubernetesVersion,
+            config.AzureNodeVmSize));
 
     /// <summary>
     /// The generation's method, or the one it names for an emulator where the sample's parent target is one.

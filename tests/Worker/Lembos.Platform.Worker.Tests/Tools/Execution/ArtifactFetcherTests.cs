@@ -160,10 +160,10 @@ public class ArtifactFetcherTests
     [DataRow(Modules, "aws/redis", "1.0.0", "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a", "main.tf")]
     [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c", "main.tf")]
     [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b", "main.tf")]
-    [DataRow(Modules, "azure/postgres", "1.0.0", "sha256:8ca470f85bf02d6f922ffca2924e00da94aa712e642859e256f0e5ae5e1e917c", "main.tf")]
-    [DataRow(Modules, "azure/redis", "1.0.0", "sha256:9916b8c6085f88755e060f9bfe16902ee653e749f67aacba675cd70ae7e84e44", "main.tf")]
-    [DataRow(Modules, "azure/landing-zone", "1.0.1", "sha256:ebd73f43bdb324b710622418071c23d9c2c3620ad56148e49ec67e21c144a09c", "main.tf")]
-    [DataRow(Modules, "azure/namespace", "1.0.0", "sha256:af691d6ff6e9f427a6ff2297b0aa7215d2e83ddc7a4c7c3d1181fc9bde6514d2", "main.tf")]
+    [DataRow(Modules, "azure/postgres", "1.0.1", "sha256:3ade0b0c857841302b6387df84b09cf7f2fae820293cdf04f91da2bc9f5d568e", "main.tf")]
+    [DataRow(Modules, "azure/redis", "1.0.1", "sha256:cd970f3b0caa4f708fbe3a71f797a054e6cc137a9a9fde0a93654223615418da", "main.tf")]
+    [DataRow(Modules, "azure/landing-zone", "1.0.2", "sha256:715ba69c42a2155e8f7964e5da6c51252b10c61ab266b94e16d626b9d4283973", "main.tf")]
+    [DataRow(Modules, "azure/namespace", "1.0.1", "sha256:341b6bb292740907ee24a70bc3e3791bd1530f938266198236043d24c9c93129", "main.tf")]
     public async Task TheSamplesPinnedVersions_ResolveToTheirDigests(
         string registry, string package, string version, string digest, string entryFile)
     {

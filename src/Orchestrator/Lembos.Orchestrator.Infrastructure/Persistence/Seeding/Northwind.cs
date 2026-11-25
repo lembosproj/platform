@@ -118,21 +118,25 @@ public static class Northwind
     // ── Azure ──
 
     /// <summary>
-    /// <c>azure/landing-zone</c> 1.0.1: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
+    /// <c>azure/landing-zone</c> 1.0.3: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
     /// reaches its cluster through the subscription's identity (ADR011).
     /// </summary>
-    private const string AzureLandingZoneDigest = "sha256:ebd73f43bdb324b710622418071c23d9c2c3620ad56148e49ec67e21c144a09c";
+    /// <remarks>
+    /// The Azure modules' patch versions name their tags without a slash, which Azure refuses in a tag's name and the
+    /// emulator accepted. 1.0.3 takes node_vm_size, for a region or subscription that does not offer the stage's size.
+    /// </remarks>
+    private const string AzureLandingZoneDigest = "sha256:eb1de21d3f238013f00c8ee37a21231d6d33accca57ae135f73180b37fbb3d76";
 
     /// <summary><c>azure/namespace</c>, the Azure landing zone's slot level.</summary>
-    private const string AzureSubstrateDigest = "sha256:af691d6ff6e9f427a6ff2297b0aa7215d2e83ddc7a4c7c3d1181fc9bde6514d2";
+    private const string AzureSubstrateDigest = "sha256:341b6bb292740907ee24a70bc3e3791bd1530f938266198236043d24c9c93129";
 
     /// <summary>
     /// <c>azure/postgres</c> and <c>azure/redis</c>, on the same five inputs as the AWS modules. Each finds its
     /// environment's resource group, vault and outbound address by name.
     /// </summary>
-    private const string AzurePostgresDigest = "sha256:8ca470f85bf02d6f922ffca2924e00da94aa712e642859e256f0e5ae5e1e917c";
+    private const string AzurePostgresDigest = "sha256:3ade0b0c857841302b6387df84b09cf7f2fae820293cdf04f91da2bc9f5d568e";
 
-    private const string AzureRedisDigest = "sha256:9916b8c6085f88755e060f9bfe16902ee653e749f67aacba675cd70ae7e84e44";
+    private const string AzureRedisDigest = "sha256:cd970f3b0caa4f708fbe3a71f797a054e6cc137a9a9fde0a93654223615418da";
 
     /// <summary>The blueprints every component, resource and environment in the sample is built from.</summary>
     /// <remarks>
@@ -169,11 +173,11 @@ public static class Northwind
             RunsOn: [LandingZone]),
 
         new("azure/postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.0", AzurePostgresDigest, Runtime,
+            "1.9.5", "1.0.1", AzurePostgresDigest, Runtime,
             "A PostgreSQL flexible server that admits only its environment's outbound address.",
             RunsOn: [AzureLandingZone]),
         new("azure/redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
-            "1.13.9", "1.0.0", AzureRedisDigest, Runtime,
+            "1.13.9", "1.0.1", AzureRedisDigest, Runtime,
             "An Azure Cache for Redis reached over TLS only.",
             RunsOn: [AzureLandingZone]),
 
@@ -207,9 +211,9 @@ public static class Northwind
         // with Entra; the emulator's cluster has no Entra sign-in, so there the platform asks for the cluster's admin
         // credential instead (EmulatorMethod).
         new(AzureLandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.1", AzureLandingZoneDigest, Runtime,
+            "1.9.5", "1.0.3", AzureLandingZoneDigest, Runtime,
             "An environment on Azure: a network, AKS, a Key Vault and one outbound address, with a namespace per slot.",
-            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.0", AzureSubstrateDigest),
+            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.1", AzureSubstrateDigest),
             Generates:
             [
                 new SampleCatalog.Generation(
@@ -485,15 +489,21 @@ public static class Northwind
             ("cidr_block", $"\"{cidr}\""),
             ("kubernetes_version", $"\"{placement.KubernetesVersion}\""),
             ("ingress_domain", $"\"{Domain(name)}\""),
-            ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}""")
+            ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}"""),
+            .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>()
         ];
 
-    /// <summary>Where the Azure environments are built, and the Kubernetes version their clusters run.</summary>
+    /// <summary>
+    /// Where the Azure environments are built, the Kubernetes version their clusters run, and, where the stage's size is
+    /// not offered, their nodes' VM size.
+    /// </summary>
     /// <remarks>
-    /// The defaults suit the emulator, which takes any region and version. A real subscription names its own: a region
-    /// that offers it room, and a version AKS still offers there, which changes every few months.
+    /// The defaults suit the emulator, which takes any region, version and size. A real subscription names its own: a
+    /// region that offers it room, and a version AKS still offers there, which changes every few months. A trial
+    /// subscription may also be refused the stage's size, as germanywestcentral refuses it the B-series.
     /// </remarks>
-    public sealed record AzurePlacement(string Location = AzureRegion, string KubernetesVersion = AzureKubernetesVersion);
+    public sealed record AzurePlacement(
+        string Location = AzureRegion, string KubernetesVersion = AzureKubernetesVersion, string? NodeVmSize = null);
 
     public const string AzureRegion = "westeurope";
     public const string AzureKubernetesVersion = "1.31";
