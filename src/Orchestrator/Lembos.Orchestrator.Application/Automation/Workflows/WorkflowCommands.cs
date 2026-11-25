@@ -339,8 +339,12 @@ internal sealed class CancelGroupExecutionCommandHandler(
 /// asks policy when its turn comes. It is refused once a later version is in force, which its own provision builds.
 /// </para>
 /// </remarks>
+/// <param name="Adopt">
+/// Resources the latest attempt found standing outside its tool's state, by address, to adopt: the next attempt imports
+/// each by the ID its failed row named, and its plan shows the import for approval (ADR012).
+/// </param>
 [RequiresPermission(PermissionNames.AutomationWorkflowsWrite)]
-public sealed record RetryWorkflowCommand(Guid Id) : ICommand<RetryWorkflowCommand>;
+public sealed record RetryWorkflowCommand(Guid Id, IReadOnlyList<string>? Adopt = null) : ICommand<RetryWorkflowCommand>;
 
 internal sealed class RetryWorkflowCommandHandler(
     IWorkflowRepository workflows,
@@ -396,7 +400,8 @@ internal sealed class RetryWorkflowCommandHandler(
             workflow,
             group => $"slot '{group.SlotName}'",
             actorId,
-            cancellationToken);
+            cancellationToken,
+            request.Adopt);
 
         return workflow.Id;
     }

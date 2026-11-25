@@ -116,4 +116,24 @@ public sealed class TerraformApplyLogTests
     {
         Assert.IsNull(new TerraformApplyLog().Changes(null, succeeded: true));
     }
+    // Why: a create the tool lost track of leaves the resource standing, and azurerm names its ID in the error. Kept on
+    // the row, it is what adopting the resource imports; any other error names nothing to adopt.
+    [TestMethod]
+    public void AnAlreadyExistsError_NamesTheIdOfWhatStands_OnItsRow()
+    {
+        // Given
+        var log = new TerraformApplyLog();
+        log.Read(Hook("apply_start", "aws_s3_bucket.logs", "create", "aws_s3_bucket.logs: Creating..."));
+        log.Read(
+            """{"@level":"error","@message":"Error: creating","type":"diagnostic","diagnostic":{"severity":"error","summary":"A resource with the ID \"/subscriptions/s/resourceGroups/g/providers/Microsoft.Network/virtualNetworks/v/subnets/snet-1\" already exists - to be managed via Terraform this resource needs to be imported into the State. Please see the resource documentation for \"azurerm_subnet\" for more information.","address":"aws_s3_bucket.logs"}}""");
+        log.Read(
+            """{"@level":"error","@message":"Error: creating DB Instance","type":"diagnostic","diagnostic":{"severity":"error","summary":"creating DB Instance","detail":"storage too small","address":"aws_db_instance.main"}}""");
+
+        // When
+        var changes = log.Changes(Planned, succeeded: false)!;
+
+        // Then
+        Assert.AreEqual("/subscriptions/s/resourceGroups/g/providers/Microsoft.Network/virtualNetworks/v/subnets/snet-1", changes[0].ExistingId);
+        Assert.IsNull(changes[1].ExistingId);
+    }
 }

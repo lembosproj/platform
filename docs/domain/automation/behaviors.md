@@ -148,34 +148,35 @@ sequenceDiagram
     Group-->>Group: ended — gives its instance back
 ```
 
-| Method / command                             | Invariant                                                                                                                                      |
-|----------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| `InstanceWorkflowStarter.MakeApplyAsync`     | The workflow's `GatePhase` policy is asked once for all instances; a block refuses everything and records nothing                              |
-| `EvaluateInstancePolicy` (an apply)          | A block fails the step with its verdicts; no changes pass it and skip the change; otherwise it asks for the approvals each policy asks for     |
-| `GroupExecution.AskApprovals`                | Passes when nobody is asked, inactive when no policy applies; else waits, saying for which policies and where too few in a scope could agree   |
-| `GroupExecution.Approve`                     | For one policy while waiting; only someone its scope admits; never the person who asked for the work, never twice for one policy               |
-| `GroupExecution.Reject`                      | For one policy, by someone who may agree for it; the step ends rejected whatever the others have; the steps after it are cancelled             |
-| `StartApply`                                 | Starts the apply or the upgrade only when the new plan's fingerprint is the approved one; fails it otherwise                                   |
-| `RecordOutputs`                              | Records the deployment on the instance, made by the group execution, and what is there as healthy                                              |
-| `GroupExecution.RequestCancel`               | Ends a group at rest at once; asks the worker to stop one where a step runs; refused once the group ended                                      |
-| `MarkGroupCancelled`                         | Cancels every open step with the cancel's reason; a group that already ended is left alone                                                     |
-| The instance lease                           | One holder per instance; a second holder is refused when it is saved                                                                           |
-| `RollBackToDeployment`                       | A component's earlier deployment that was replaced and ran a build; quarantine, slot, instance and policy checked; a release workflow          |
-| `RetryWorkflow`                              | Once the latest attempt ended without succeeding; groups that passed are carried; a policy block or a busy instance refuses it                 |
-| `ProvisionEnvironmentVersion`                | One provision per published version; the foundation, then each slot after it and the slots it depends on; draining slots are left out          |
-| `PassProvisionQueue`                         | In publish order; waits while an earlier provision runs or other work holds a level; on its turn, unchanged levels inactive                    |
-| `GroupExecution.MarkInactive`                | Only before the group is reached; every step inactive with the reason; the groups after it read it as passed                                   |
-| `RetryWorkflow` (a version's provision)      | Waits for its turn again; refused once a later version is in force                                                                             |
-| `StartApply`, `ResolveInstanceConfiguration` | Refuse a component's build that is quarantined or gone, failing the step                                                                       |
-| `TearDownWorkloadInstance`                   | Not already going; retention permits it; nothing standing reads it; a snapshot it can take; no work holds it                                   |
-| `GroupExecution.PassGrace`                   | Refused before the grace ends; once ended, nothing changes; passing it starts the plan half                                                    |
-| `DecommissionInstance`                       | Only a teardown group's last step; ends the deployment and the placement, and deletes the state the platform kept                              |
-| A teardown cancelled or rejected             | Before its destroy started, the placement is kept, and a retry is refused; a drained slot is schedulable again                                 |
-| `DrainSlot`                                  | A drain already waiting only moves its deadline; otherwise the slot is not the environment's last schedulable one and no work holds it         |
-| `PassEmpty`                                  | Waits, saying how many stand and the deadline, while placements stand in the slot; passes once none does; a drain ending its slot ends it here |
-| `UncordonSlot`                               | Refused while the slot's drain holds it, waiting or tearing it down: cancelling it before the destroy is the way back                          |
-| `TearDownEnvironment`                        | A reason; no slot or foundation busy with other work; drains every slot from the request                                                       |
-| `MarkDrainOverdue`                           | Only for the deadline in force, once it passed, while the slot still drains; marks each placement still standing                               |
+| Method / command                             | Invariant                                                                                                                                             |
+|----------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `InstanceWorkflowStarter.MakeApplyAsync`     | The workflow's `GatePhase` policy is asked once for all instances; a block refuses everything and records nothing                                     |
+| `EvaluateInstancePolicy` (an apply)          | A block fails the step with its verdicts; no changes pass it and skip the change; otherwise it asks for the approvals each policy asks for            |
+| `GroupExecution.AskApprovals`                | Passes when nobody is asked, inactive when no policy applies; else waits, saying for which policies and where too few in a scope could agree          |
+| `GroupExecution.Approve`                     | For one policy while waiting; only someone its scope admits; never the person who asked for the work, never twice for one policy                      |
+| `GroupExecution.Reject`                      | For one policy, by someone who may agree for it; the step ends rejected whatever the others have; the steps after it are cancelled                    |
+| `StartApply`                                 | Starts the apply or the upgrade when the new plan's fingerprint is the approved one, or, after an interruption, it does only less; fails it otherwise |
+| `RecordOutputs`                              | Records the deployment on the instance, made by the group execution, and what is there as healthy                                                     |
+| `GroupExecution.RequestCancel`               | Ends a group at rest at once; asks the worker to stop one where a step runs; refused once the group ended                                             |
+| `MarkGroupCancelled`                         | Cancels every open step with the cancel's reason; a group that already ended is left alone                                                            |
+| The instance lease                           | One holder per instance; a second holder is refused when it is saved                                                                                  |
+| `RollBackToDeployment`                       | A component's earlier deployment that was replaced and ran a build; quarantine, slot, instance and policy checked; a release workflow                 |
+| `RetryWorkflow`                              | Once the latest attempt ended without succeeding; groups that passed are carried; a policy block or a busy instance refuses it                        |
+| `RetryWorkflow` adopting                     | Each address one of the latest attempt's failed rows names with an ID, and that earlier work at the instance was making; its group imports it         |
+| `ProvisionEnvironmentVersion`                | One provision per published version; the foundation, then each slot after it and the slots it depends on; draining slots are left out                 |
+| `PassProvisionQueue`                         | In publish order; waits while an earlier provision runs or other work holds a level; on its turn, unchanged levels inactive                           |
+| `GroupExecution.MarkInactive`                | Only before the group is reached; every step inactive with the reason; the groups after it read it as passed                                          |
+| `RetryWorkflow` (a version's provision)      | Waits for its turn again; refused once a later version is in force                                                                                    |
+| `StartApply`, `ResolveInstanceConfiguration` | Refuse a component's build that is quarantined or gone, failing the step                                                                              |
+| `TearDownWorkloadInstance`                   | Not already going; retention permits it; nothing standing reads it; a snapshot it can take; no work holds it                                          |
+| `GroupExecution.PassGrace`                   | Refused before the grace ends; once ended, nothing changes; passing it starts the plan half                                                           |
+| `DecommissionInstance`                       | Only a teardown group's last step; ends the deployment and the placement, and deletes the state the platform kept                                     |
+| A teardown cancelled or rejected             | Before its destroy started, the placement is kept, and a retry is refused; a drained slot is schedulable again                                        |
+| `DrainSlot`                                  | A drain already waiting only moves its deadline; otherwise the slot is not the environment's last schedulable one and no work holds it                |
+| `PassEmpty`                                  | Waits, saying how many stand and the deadline, while placements stand in the slot; passes once none does; a drain ending its slot ends it here        |
+| `UncordonSlot`                               | Refused while the slot's drain holds it, waiting or tearing it down: cancelling it before the destroy is the way back                                 |
+| `TearDownEnvironment`                        | A reason; no slot or foundation busy with other work; drains every slot from the request                                                              |
+| `MarkDrainOverdue`                           | Only for the deadline in force, once it passed, while the slot still drains; marks each placement still standing                                      |
 
 `TearDownWorkloadInstance` asks for a reason, and its refusals are read by one check, `TeardownRequestCheck`, which the
 instance's `cannotBeTornDownBecause` reads too, so the instance page offers Tear down only where it would be accepted

@@ -43,6 +43,10 @@ namespace Lembos.Platform.Worker.Tools.Terraform.Workflows;
 /// The attributes in the module's resources that a drift check does not count, as its blueprint version says (ADR005).
 /// Null means none.
 /// </param>
+/// <param name="Imports">
+/// What a person adopted for this attempt: each is an <c>import</c> block of the root module, so the plan shows it and
+/// the apply brings it under the state (ADR012). Null means none.
+/// </param>
 /// <param name="ToolVersion">
 /// The build of the tool that applies it, as its blueprint version pins it, or else the fleet's default build.
 /// </param>
@@ -60,7 +64,8 @@ public abstract record ModuleWorkContext(
     bool Destroy = false,
     IReadOnlyList<ToolProvider>? Providers = null,
     InstanceMark? Mark = null,
-    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null) : ToolWorkContext(Work, IsPreview, Destroy)
+    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null,
+    IReadOnlyList<ModuleImport>? Imports = null) : ToolWorkContext(Work, IsPreview, Destroy)
 {
     /// <summary>Both module tools are run by one fleet, which fetches the binary the work names.</summary>
     public override string TaskQueue => PlatformWorkflows.ModuleExecutionQueue;
@@ -81,10 +86,11 @@ public sealed record TerraformWorkContext(
     bool Destroy = false,
     IReadOnlyList<ToolProvider>? Providers = null,
     InstanceMark? Mark = null,
-    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null)
+    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null,
+    IReadOnlyList<ModuleImport>? Imports = null)
     : ModuleWorkContext(
         Work, BlueprintName, ToolVersion, TargetId, Artifact, Connection, State, OutputNames, VariablesJson, IsPreview,
-        Destroy, Providers, Mark, DriftIgnores)
+        Destroy, Providers, Mark, DriftIgnores, Imports)
 {
     internal override BlueprintToolType ToolType => BlueprintToolType.Terraform;
 }
@@ -104,10 +110,11 @@ public sealed record OpenTofuWorkContext(
     bool Destroy = false,
     IReadOnlyList<ToolProvider>? Providers = null,
     InstanceMark? Mark = null,
-    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null)
+    IReadOnlyList<ResourceDriftIgnore>? DriftIgnores = null,
+    IReadOnlyList<ModuleImport>? Imports = null)
     : ModuleWorkContext(
         Work, BlueprintName, ToolVersion, TargetId, Artifact, Connection, State, OutputNames, VariablesJson, IsPreview,
-        Destroy, Providers, Mark, DriftIgnores)
+        Destroy, Providers, Mark, DriftIgnores, Imports)
 {
     internal override BlueprintToolType ToolType => BlueprintToolType.OpenTofu;
 }
@@ -272,3 +279,8 @@ public sealed record GcsStateBackend(
 {
     internal GcsStateBucket Bucket => new(ProjectId, BucketName, Location, UniverseDomain, EmulatorUrl);
 }
+
+/// <summary>A resource a module's work imports into its state where it already stands (ADR012).</summary>
+/// <param name="Address">Its address in the root module, as Terraform named it when it found the resource.</param>
+/// <param name="Id">The ID its provider imports it by.</param>
+public sealed record ModuleImport(string Address, string Id);

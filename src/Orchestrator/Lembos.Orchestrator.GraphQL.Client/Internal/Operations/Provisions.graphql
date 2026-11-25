@@ -35,6 +35,11 @@ query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
       interruptions
       # Whether a person asked the group to stop while a step ran: the worker stops and ends no more steps.
       isStopping
+      # What a person adopted for this attempt: the tool imports each into its state before it plans (ADR012).
+      imports {
+        address
+        id
+      }
       steps {
         ...InstanceStepFields
       }

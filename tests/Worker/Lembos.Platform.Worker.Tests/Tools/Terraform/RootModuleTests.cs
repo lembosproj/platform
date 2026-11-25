@@ -83,7 +83,8 @@ public class RootModuleTests
         ProviderSetup providers,
         IReadOnlyDictionary<string, JsonElement>? variables = null,
         IReadOnlyList<string>? outputs = null,
-        StateBackend? state = null)
+        StateBackend? state = null,
+        IReadOnlyList<ModuleImport>? imports = null)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"lembos-rootmodule-{Guid.CreateVersion7():N}");
 
@@ -93,6 +94,7 @@ public class RootModuleTests
                 directory, "../artifact/eks-cluster", providers, state ?? Backend(),
                 variables ?? new Dictionary<string, JsonElement>(),
                 outputs ?? [],
+                imports ?? [],
                 CancellationToken.None);
 
             return System.IO.Directory.GetFiles(directory)
@@ -867,4 +869,31 @@ public class RootModuleTests
         // Then
         Assert.Contains("source = \"../artifact/eks-cluster\"", main);
     }
+    // Why: an adopted resource is brought under the state by the plan a person approves, so the root module carries an
+    // import block for it, and nothing in the ID it was given can be read as Terraform's own template.
+    [TestMethod]
+    public void AnAdoptedResource_IsAnImportBlock_WithItsIdAsAPlainString()
+    {
+        var written = RootModule.Imports(
+            [new ModuleImport("module.this.azurerm_subnet.this[\"snet-1\"]", "/subscriptions/s/subnets/snet-1${evil}")]);
+
+        Assert.Contains("import {", written);
+        Assert.Contains("  to = module.this.azurerm_subnet.this[\"snet-1\"]", written);
+        Assert.Contains("  id = \"/subscriptions/s/subnets/snet-1$${evil}\"", written);
+    }
+
+    [TestMethod]
+    public async Task NoImports_WriteNoImportsFile()
+    {
+        var files = await RenderAsync(Single(Real()));
+
+        Assert.IsFalse(files.ContainsKey("imports.tf"));
+    }
+
+    // Why: the address is written as Terraform code, so only something shaped like a resource address is.
+    [TestMethod]
+    [DataRow("module.this.azurerm_subnet.a\n}\nresource \"x\" \"y\" {")]
+    [DataRow("not an address")]
+    public void AnAddressThatIsNotOne_IsRefused(string address) =>
+        Assert.ThrowsExactly<InvalidOperationException>(() => RootModule.Imports([new ModuleImport(address, "id")]));
 }

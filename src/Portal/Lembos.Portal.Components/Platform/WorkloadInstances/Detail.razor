@@ -374,7 +374,7 @@
                             {
                                 <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
                                     <ListHeadButton Label="Check for drift" Icon="@LembosIcons.Work.DriftCheck"
-                                                    Disabled="@_requestingCheck" OnClick="@CheckForDrift" />
+                                                    Disabled="@_requesting" OnClick="@CheckForDrift" />
                                 </PermissionView>
                             }
                         </Actions>
@@ -504,6 +504,14 @@
         {
             InstanceLifecycle.Terminating =>
             [
+                // Straight from the instance: a teardown that stopped short used to need Keep, then a new teardown.
+                .. instance.Standing is { State: StandingState.TeardownStopped, Work: { } stopped }
+                    ?
+                    [
+                        new EntityAction("Tear down again", LembosIcons.Ui.Delete, PermissionNames.AutomationWorkflowsWrite,
+                            () => TearDownAgain(stopped), Destructive: true)
+                    ]
+                    : Array.Empty<EntityAction>(),
                 new EntityAction("Keep", LembosIcons.Ui.Restore, PermissionNames.AutomationWorkflowsWrite, Opens(KeepDialog))
             ],
             InstanceLifecycle.Terminated => [],
@@ -521,7 +529,37 @@
             ]
         };
 
-    private bool _requestingCheck;
+    private bool _requesting;
+
+    /// <summary>
+    /// Runs the teardown that stopped again, as its next attempt: it plans what still stands and asks for approval
+    /// again. Opened where it is followed, or the server's refusal is shown.
+    /// </summary>
+    private async Task TearDownAgain(IGroupExecutionSummaryFields stopped)
+    {
+        if (Entity is not { } instance || _requesting)
+            return;
+
+        _requesting = true;
+
+        try
+        {
+            var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
+                new RetryWorkflowInput { Id = stopped.WorkflowId }));
+
+            if (outcome is { Succeeded: false } refused)
+            {
+                Snackbar.Add(refused.Message ?? "The teardown could not be started again.", Severity.Error);
+                return;
+            }
+
+            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), stopped.WorkflowId));
+        }
+        finally
+        {
+            _requesting = false;
+        }
+    }
 
     /// <summary>
     /// Asks for a drift check, and opens it where it is followed: its subject's Activity tab. A refusal — other work
@@ -529,10 +567,10 @@
     /// </summary>
     private async Task CheckForDrift()
     {
-        if (Entity is not { } instance || _requestingCheck)
+        if (Entity is not { } instance || _requesting)
             return;
 
-        _requestingCheck = true;
+        _requesting = true;
 
         try
         {
@@ -550,7 +588,7 @@
         }
         finally
         {
-            _requestingCheck = false;
+            _requesting = false;
         }
     }
 

@@ -64,6 +64,19 @@ public class InstanceStandingTests
         Assert.AreEqual(waiting.Id, standing.Work?.Id);
     }
 
+    // Why: a teardown that failed left the instance going away with one action, Keep, and finishing it took Keep and a
+    // new teardown with a new approval. Said as stopped, with its run, the instance offers to tear it down again.
+    [TestMethod]
+    public void ATeardownThatEndedShort_IsStopped_WithItsRun()
+    {
+        var failed = Work(WorkflowType.Teardown, ended: true);
+
+        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.Terminating), failed);
+
+        Assert.AreEqual(StandingState.TeardownStopped, standing.State);
+        Assert.AreEqual(failed.WorkflowId, standing.Work?.WorkflowId);
+    }
+
     // Why: work queued behind another holds nothing yet, so it must not be said to be building the placement.
     [TestMethod]
     public void WorkNotReachedYet_DoesNotHoldThePlacement()

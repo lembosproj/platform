@@ -229,7 +229,8 @@ operational problem, and counting it as either would send a reconciler to redepl
 reported on is a third state, not a clean bill of health.
 
 **The server says what stands at a placement, in one word** (`standing`), so every page and the CLI say it alike: being
-created, updated, torn down or checked while work holds it (ADR012's lease), with that run; torn down, or not built yet,
+created, updated, torn down or checked while work holds it (ADR012's lease), with that run; a teardown that stopped
+before it finished, with that run, which the instance offers to tear down again or keep; torn down, or not built yet,
 where nothing stands; and otherwise drifted, out of date, unobserved or current, in that order. A torn-down placement is
 never "no drift", and one being built is never read as what it was before its run.
 

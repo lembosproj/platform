@@ -54,6 +54,15 @@ internal sealed class GroupExecutionConfiguration : IEntityTypeConfiguration<Gro
             .OnDelete(DeleteBehavior.Cascade);
         builder.UseFieldAccess(nameof(GroupExecution.Steps));
 
+        // What the attempt imports into its tool's state, read whole with the execution. Executions made before imports
+        // existed import nothing, so the column fills them with an empty list.
+        builder.Property<List<ResourceImport>>("_imports")
+            .HasColumnName(nameof(GroupExecution.Imports))
+            .HasConversion(new ValueObjectConverters.ResourceImportListConverter(), new ValueObjectConverters.ResourceImportListComparer())
+            .HasDefaultValueSql("'[]'")
+            .IsRequired();
+        builder.Ignore(execution => execution.Imports);
+
         // One per group per attempt; its leading columns are what "every group execution of this attempt" narrows by.
         builder.HasIndex(execution => new { execution.WorkflowId, execution.Attempt, execution.GroupKey }).IsUnique();
 

@@ -41,6 +41,14 @@ public sealed record PlanFindings(
     int Omitted = 0) : StepReport;
 
 /// <summary>
+/// The plan or diff an apply half made again, as it asks the Orchestrator to start the change: its fingerprint, and what
+/// it would act on, so that what is left after an interrupted try can be applied under its approval (ADR012).
+/// </summary>
+/// <param name="Changes">As the plan step lists them; null where the plan could not be read resource by resource.</param>
+/// <param name="Omitted">How many more it would act on than <paramref name="Changes"/> names.</param>
+public sealed record PlannedAgain(string Fingerprint, IReadOnlyList<PlannedChange>? Changes, int Omitted);
+
+/// <summary>
 /// What comparing a chart's rendered manifest with what is installed found, for an instance step group's diff step.
 /// </summary>
 /// <param name="HasChanges">Whether the two manifests differ, as the diff a reader approves says.</param>
@@ -234,9 +242,13 @@ public sealed record AppliedFindings(IReadOnlyList<AppliedChange>? Changes, int 
 /// </param>
 /// <param name="Kubernetes">For a Kubernetes object, what names it.</param>
 /// <param name="Error">What went wrong with it, where the tool tied an error to it.</param>
+/// <param name="ExistingId">
+/// The ID of what already stands at its address outside the state, where the tool's error names one. A retry may adopt
+/// it (ADR012).
+/// </param>
 public sealed record AppliedChange(
     string Address, ChangeAction Action, ChangeOutcome Outcome, int? Seconds, KubernetesObject? Kubernetes = null,
-    string? Error = null);
+    string? Error = null, string? ExistingId = null);
 
 /// <summary>A Kubernetes object, as a chart renders it.</summary>
 /// <param name="ApiVersion">Its <c>apiVersion</c>, such as <c>apps/v1</c>; null where the manifest gives none.</param>

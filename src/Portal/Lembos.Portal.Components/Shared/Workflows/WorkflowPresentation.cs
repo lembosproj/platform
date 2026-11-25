@@ -237,7 +237,8 @@ public static class WorkflowPresentation
             return string.Join(", ", new[]
                 {
                     (ChangeAction.Create, "added"), (ChangeAction.Update, "changed"),
-                    (ChangeAction.Replace, "replaced"), (ChangeAction.Delete, "destroyed")
+                    (ChangeAction.Replace, "replaced"), (ChangeAction.Delete, "destroyed"),
+                    (ChangeAction.Import, "imported")
                 }
                 .Select(part => (Count: changes.Count(change => change.Action == part.Item1), Word: part.Item2))
                 .Where(part => part.Count > 0)
@@ -371,6 +372,7 @@ public static class WorkflowPresentation
         ChangeAction.Create => "create",
         ChangeAction.Update => "update",
         ChangeAction.Delete => "delete",
+        ChangeAction.Import => "import",
         _ => "replace"
     };
 
@@ -380,6 +382,7 @@ public static class WorkflowPresentation
         ChangeAction.Create => "+",
         ChangeAction.Update => "~",
         ChangeAction.Delete => "-",
+        ChangeAction.Import => "<=",
         _ => "-/+"
     };
 
@@ -387,7 +390,7 @@ public static class WorkflowPresentation
     public static string ActionTone(ChangeAction action) => action switch
     {
         ChangeAction.Create => "add",
-        ChangeAction.Update => "change",
+        ChangeAction.Update or ChangeAction.Import => "change",
         _ => "destroy"
     };
 

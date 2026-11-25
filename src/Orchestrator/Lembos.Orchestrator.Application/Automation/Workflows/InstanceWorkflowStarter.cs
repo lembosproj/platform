@@ -116,11 +116,15 @@ internal sealed class InstanceWorkflowStarter(
     /// <param name="where">
     /// Names a group's instance as a person would, for the refusal when other work holds it.
     /// </param>
+    /// <param name="adopt">
+    /// Addresses the latest attempt found standing outside its tool's state, which the group that found each imports.
+    /// </param>
     public async ValueTask<Attempt> RetryAsync(
         InstanceWorkflow workflow,
         Func<InstanceStepGroup, string> where,
         Guid byId,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyCollection<string>? adopt = null)
     {
         var latest = workflow.LatestAttempt
             ?? throw new OrchestratorDomainException($"Workflow '{workflow.Id}' has no attempt to retry.");
@@ -152,16 +156,81 @@ internal sealed class InstanceWorkflowStarter(
         if (workflow is not (DraftVersionPreviewWorkflow or DriftCheckWorkflow) && !workflow.IsQueued && !workflow.WalksPath)
             await RefuseWhereBlockedAsync(workflow, ct);
 
+        var imports = await AdoptionsAsync(workflow, ran, adopt ?? [], ct);
         var attempt = workflow.Retry(byId);
 
         var made = workflow.Groups
             .Select(group => Passed(group)
                 ? executions.Add(GroupExecution.CarriedOver(workflow, attempt, group, latest.Sequence, byId))
-                : executions.Add(new GroupExecution(workflow, attempt, group, byId)))
+                : executions.Add(Fresh(workflow, attempt, group, imports.GetValueOrDefault(group.Key), byId)))
             .ToList();
 
         WorkflowGraph.Advance(workflow, made, byId);
         return attempt;
+    }
+
+    private static GroupExecution Fresh(
+        InstanceWorkflow workflow, Attempt attempt, StepGroup group, IReadOnlyList<ResourceImport>? imports, Guid byId)
+    {
+        var execution = new GroupExecution(workflow, attempt, group, byId);
+
+        if (imports is { Count: > 0 })
+            execution.Import(imports);
+
+        return execution;
+    }
+
+    /// <summary>
+    /// What each group of the next attempt imports: every address asked for, by the ID the latest attempt's failed row
+    /// named for it. An address no failed row names is refused, since only what the tool itself found standing outside
+    /// its state is adopted, never an ID typed in. So is one that no earlier work at the instance was making
+    /// (<see cref="Adoption.WhyNot"/>), since adopting it would put something Lembos did not make under the instance.
+    /// </summary>
+    private async ValueTask<Dictionary<string, IReadOnlyList<ResourceImport>>> AdoptionsAsync(
+        InstanceWorkflow workflow,
+        IReadOnlyDictionary<string, GroupExecution> ran,
+        IReadOnlyCollection<string> adopt,
+        CancellationToken ct)
+    {
+        if (adopt.Count == 0)
+            return [];
+
+        var found = workflow.InstanceStepGroups
+            .Select(group => (group.Key, Report: ran.GetValueOrDefault(group.Key)?.FindStep(group.ChangingStep)?.Report as ApplyReport))
+            .SelectMany(pair => (pair.Report?.Changes ?? [])
+                .Where(change => change is { Outcome: ChangeOutcome.Failed, ExistingId: not null })
+                .Select(change => (pair.Key, Import: new ResourceImport(change.Address, change.ExistingId!))))
+            .ToList();
+
+        var imports = new Dictionary<string, List<ResourceImport>>(StringComparer.Ordinal);
+
+        foreach (var address in adopt.Distinct(StringComparer.Ordinal))
+        {
+            var (groupKey, import) = found.FirstOrDefault(candidate => candidate.Import.Address == address);
+
+            if (import is null)
+            {
+                throw new OrchestratorDomainException(
+                    $"'{address}' is not something the last attempt found standing outside its state, so there is nothing to adopt there.");
+            }
+
+            // Every earlier work at the same instance counts, of this workflow or another: a release whose create failed
+            // leaves the resource for the next release to find.
+            var failing = ran[groupKey];
+            var earlier = failing.InstanceId is { } instanceId
+                ? (await executions.ListEndedAtAsync(instanceId, ct)).Where(execution => execution.Id != failing.Id)
+                : [];
+
+            if (Adoption.WhyNot(address, failing, earlier) is { } notOurs)
+                throw new OrchestratorDomainException(notOurs);
+
+            if (!imports.TryGetValue(groupKey, out var list))
+                imports[groupKey] = list = [];
+
+            list.Add(import);
+        }
+
+        return imports.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<ResourceImport>)pair.Value, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -584,13 +653,17 @@ public sealed record RecordApplyCommand(
 /// <param name="Seconds">How long the tool took over it, where it said.</param>
 /// <param name="Kubernetes">For a Kubernetes object, what names it.</param>
 /// <param name="Error">What went wrong with it, where the tool tied an error to it.</param>
+/// <param name="ExistingId">
+/// The ID of what already stands at its address outside the state, where the tool's error named one.
+/// </param>
 public sealed record AppliedChangeInput(
     string Address,
     string Action,
     string Outcome,
     int? Seconds = null,
     KubernetesObjectInput? Kubernetes = null,
-    string? Error = null);
+    string? Error = null,
+    string? ExistingId = null);
 
 internal sealed class RecordApplyCommandHandler(
     IGroupExecutionRepository executions,
@@ -725,15 +798,22 @@ internal sealed class EvaluateInstancePolicyCommandHandler(
 /// The group held its instance from the plan to here, so no other work in Lembos worked on it. A plan that differs
 /// means something changed outside Lembos, or in what the instance reads, and that was not approved. The one exception
 /// is this step's own earlier try: interrupted after it made part of the approved changes, it leaves a plan that
-/// differs, and the step says so rather than blame something outside Lembos.
+/// differs. A plan that then does only less of what was approved is applied under the same approval
+/// (<see cref="PlannedChange.OnlyLessOf"/>), and any other says so rather than blame something outside Lembos.
 /// </remarks>
 /// <param name="PlannedChanges">
 /// The fingerprint of the plan the worker made again, worked out as the plan step's was.
 /// </param>
+/// <param name="Changes">What the plan made again would act on, as the plan step lists its changes.</param>
+/// <param name="Omitted">How many more it would act on than <paramref name="Changes"/> names.</param>
 /// <returns>Whether the worker may change the instance.</returns>
 [RequiresPermission(InternalPermissionNames.Execution.Workflows)]
-public sealed record StartApplyCommand(Guid GroupExecutionId, string StepKey, string PlannedChanges)
-    : ICommand<StartApplyCommand, bool>;
+public sealed record StartApplyCommand(
+    Guid GroupExecutionId,
+    string StepKey,
+    string PlannedChanges,
+    IReadOnlyList<PlannedChangeInput>? Changes = null,
+    int Omitted = 0) : ICommand<StartApplyCommand, bool>;
 
 internal sealed class StartApplyCommandHandler(
     IGroupExecutionRepository executions,
@@ -767,9 +847,20 @@ internal sealed class StartApplyCommandHandler(
             return false;
         }
 
-        var approved = execution.FindStep(group.PlanningStep)?.Report?.PlannedChanges;
+        var planned = execution.FindStep(group.PlanningStep)?.Report;
+        var approved = planned?.PlannedChanges;
+        var (approvedChanges, approvedOmitted) = planned switch
+        {
+            PlanReport plan => (plan.Changes, plan.Omitted),
+            DiffReport diff => (diff.Changes, diff.Omitted),
+            _ => (null, 0)
+        };
 
-        if (approved is null || !string.Equals(approved, request.PlannedChanges, StringComparison.Ordinal))
+        var interrupted = changing.StartedAt is not null;
+        var rest = interrupted && PlannedChange.OnlyLessOf(
+            approvedChanges, approvedOmitted, PlannedChangeMapping.ToChanges(request.Changes), request.Omitted);
+
+        if (approved is null || (!string.Equals(approved, request.PlannedChanges, StringComparison.Ordinal) && !rest))
         {
             // A step interrupted while it worked goes back to pending, but keeps when it first started.
             execution.FailStep(
@@ -780,8 +871,8 @@ internal sealed class StartApplyCommandHandler(
                       + "again."
                     : $"The plan changed since it was approved, so nothing more was applied in {step.Where}. An "
                       + "earlier try of this step was interrupted when its worker went away, and it had made part of "
-                      + "the approved changes. That is the likely reason the plan differs now. Ask for it again, to "
-                      + "plan what is left and approve that.",
+                      + "the approved changes, but the plan now holds a change the approved one did not, or more than "
+                      + "can be compared. Ask for it again, to plan what is left and approve that.",
                 principal.PrincipalId);
 
             return false;
@@ -1032,7 +1123,8 @@ internal static class PlannedChangeMapping
                     RequestMapping.ToEnum<ChangeOutcome>(change.Outcome, "changes.outcome"),
                     change.Seconds,
                     ToObject(change.Kubernetes),
-                    change.Error))
+                    change.Error,
+                    string.IsNullOrWhiteSpace(change.ExistingId) ? null : change.ExistingId))
             ];
 
     private static KubernetesObject? ToObject(KubernetesObjectInput? named) =>

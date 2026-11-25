@@ -202,7 +202,8 @@ internal sealed class InstanceStepRecorder(
                         Outcome = change.Outcome.ToString(),
                         Seconds = change.Seconds,
                         Kubernetes = ToInput(change.Kubernetes),
-                        Error = change.Error
+                        Error = change.Error,
+                        ExistingId = change.ExistingId
                     })
                     .ToList(),
                 Omitted = applied.Omitted,
@@ -248,7 +249,7 @@ internal sealed class InstanceStepRecorder(
         interrupted.EnsureNoErrors();
     }
 
-    private static List<PlannedChangeInput>? ToInput(IReadOnlyList<PlannedChange>? changes) =>
+    internal static List<PlannedChangeInput>? ToInput(IReadOnlyList<PlannedChange>? changes) =>
         changes?
             .Select(change => new PlannedChangeInput
             {

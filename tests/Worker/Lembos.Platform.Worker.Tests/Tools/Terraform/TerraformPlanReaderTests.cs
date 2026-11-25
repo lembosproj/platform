@@ -99,4 +99,21 @@ public sealed class TerraformPlanReaderTests
         Assert.AreEqual(5, changes.Omitted);
         Assert.AreEqual(PlannedChangeList.MaxListed + 5, changes.Add);
     }
+    // Why: Terraform plans an import as a no-op. Read as one, the import a person adopted would be left out of the
+    // plan's list and its fingerprint, and approval would not see what it agrees to.
+    [TestMethod]
+    public void AnImport_IsListed_AndCountsInTheFingerprint()
+    {
+        const string importing = """
+            {"resource_changes":[{"address":"module.this.azurerm_subnet.a","change":{"actions":["no-op"],"importing":{"id":"/subscriptions/s/subnets/a"}}}]}
+            """;
+        const string noOp = """
+            {"resource_changes":[{"address":"module.this.azurerm_subnet.a","change":{"actions":["no-op"]}}]}
+            """;
+
+        var imported = TerraformPlanReader.Of(true, importing);
+
+        Assert.AreEqual(ChangeAction.Import, imported.Changes!.Single().Action);
+        Assert.AreNotEqual(TerraformPlanReader.Of(true, noOp).Fingerprint, imported.Fingerprint);
+    }
 }

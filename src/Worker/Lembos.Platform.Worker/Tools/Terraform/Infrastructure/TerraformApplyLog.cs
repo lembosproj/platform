@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lembos.Core.Automation;
 using Lembos.Platform.Worker.Tools.Execution;
 
@@ -15,7 +16,7 @@ namespace Lembos.Platform.Worker.Tools.Terraform.Infrastructure;
 /// so the log reads as it did, without the colours. Lines from both streams arrive here on the reader threads, so a
 /// lock guards what this class keeps.
 /// </remarks>
-internal sealed class TerraformApplyLog
+internal sealed partial class TerraformApplyLog
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Progress> _resources = new(StringComparer.Ordinal);
@@ -96,7 +97,7 @@ internal sealed class TerraformApplyLog
 
                     return new AppliedChange(
                         change.Address, change.Action, succeeded ? ChangeOutcome.Done : OutcomeOf(progress), progress?.Seconds,
-                        Error: ErrorsOf(progress));
+                        Error: ErrorsOf(progress), ExistingId: succeeded ? null : ExistingIdOf(progress));
                 })
             ];
         }
@@ -114,6 +115,19 @@ internal sealed class TerraformApplyLog
 
         return said.Length <= PlannedChangeList.MaxError ? said : said[..(PlannedChangeList.MaxError - 1)] + "…";
     }
+
+    /// <summary>
+    /// The ID of what already stands at the resource's address, where its error is a provider saying so. azurerm names
+    /// it: <c>A resource with the ID "…" already exists - to be managed via Terraform this resource needs to be imported
+    /// into the State</c>. Other providers' errors name no ID, so nothing there can be adopted from the run.
+    /// </summary>
+    private static string? ExistingIdOf(Progress? progress) =>
+        progress?.Errors
+            .Select(error => AlreadyExists().Match(error))
+            .FirstOrDefault(match => match.Success)?.Groups["id"].Value;
+
+    [GeneratedRegex("A resource with the ID \"(?<id>[^\"\\r\\n]+)\" already exists - to be managed via Terraform this resource needs to be imported into the State")]
+    private static partial Regex AlreadyExists();
 
     private static ChangeOutcome OutcomeOf(Progress? progress) => progress switch
     {

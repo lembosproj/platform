@@ -25,4 +25,18 @@ internal static partial class ValueObjectConverters
         (left, right) => left != null && right != null && left.SequenceEqual(right),
         steps => steps.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
         steps => steps.ToList());
+    /// <summary>One resource a group execution imports, as its <c>Imports</c> column holds it.</summary>
+    private sealed record ResourceImportRecord(string Address, string Id);
+
+    internal sealed class ResourceImportListConverter() : ValueConverter<List<ResourceImport>, string>(
+        imports => JsonSerializer.Serialize(
+            imports.Select(import => new ResourceImportRecord(import.Address, import.Id)), Json),
+        json => (JsonSerializer.Deserialize<List<ResourceImportRecord>>(json, Json) ?? new List<ResourceImportRecord>())
+            .Select(record => new ResourceImport(record.Address, record.Id))
+            .ToList());
+
+    internal sealed class ResourceImportListComparer() : ValueComparer<List<ResourceImport>>(
+        (left, right) => left != null && right != null && left.SequenceEqual(right),
+        imports => imports.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
+        imports => imports.ToList());
 }

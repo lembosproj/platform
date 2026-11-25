@@ -17,7 +17,13 @@ public enum ChangeAction
     Delete = 3,
 
     /// <summary>Destroyed and made again, in either order: it counts as one added and one destroyed.</summary>
-    Replace = 4
+    Replace = 4,
+
+    /// <summary>
+    /// Brought under the tool's state where it already stands, as a person asked when the tool found it there outside
+    /// the state (ADR012). Terraform makes nothing and changes nothing to import it.
+    /// </summary>
+    Import = 5
 }
 
 /// <summary>How many changes a plan or a diff lists at most; the rest are counted, not named.</summary>

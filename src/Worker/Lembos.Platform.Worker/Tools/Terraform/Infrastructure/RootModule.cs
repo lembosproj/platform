@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lembos.Platform.Worker.Tools.Terraform.Workflows;
 
 namespace Lembos.Platform.Worker.Tools.Terraform.Infrastructure;
@@ -29,7 +30,7 @@ public sealed record TargetConnection(
 /// written here, from one field on the connection, and a module never learns which one it is talking to.
 /// </para>
 /// </remarks>
-internal static class RootModule
+internal static partial class RootModule
 {
     /// <summary>Writes the whole root module into <paramref name="directory"/>.</summary>
     /// <param name="modulePath">
@@ -48,9 +49,13 @@ internal static class RootModule
         StateBackend state,
         IReadOnlyDictionary<string, JsonElement> variables,
         IReadOnlyList<string> outputNames,
+        IReadOnlyList<ModuleImport> imports,
         CancellationToken ct = default)
     {
         System.IO.Directory.CreateDirectory(directory);
+
+        if (imports.Count > 0)
+            await File.WriteAllTextAsync(Path.Combine(directory, "imports.tf"), Imports(imports), ct);
 
         await File.WriteAllTextAsync(
             Path.Combine(directory, "provider.tf"), Providers(providers.Blocks), ct);
@@ -64,6 +69,59 @@ internal static class RootModule
         await File.WriteAllTextAsync(
             Path.Combine(directory, "terraform.tfvars.json"), Variables(variables), ct);
     }
+
+    /// <summary>
+    /// An <c>import</c> block for each resource a person adopted (ADR012). Terraform and OpenTofu from 1.5 plan an
+    /// import like any change, so the plan shows it, approval agrees to it and the apply brings the resource under the
+    /// state.
+    /// </summary>
+    /// <remarks>
+    /// The address is one Terraform itself named when it found the resource standing outside its state, so it is
+    /// written as an address, and checked to be one. The ID is written as a string, escaped so that nothing in it is
+    /// read as an interpolation.
+    /// </remarks>
+    internal static string Imports(IReadOnlyList<ModuleImport> imports)
+    {
+        var writer = new StringBuilder();
+
+        foreach (var import in imports)
+        {
+            if (!ResourceAddress().IsMatch(import.Address))
+                throw new InvalidOperationException($"'{import.Address}' is not a resource address to import into.");
+
+            writer.AppendLine("import {");
+            writer.AppendLine($"  to = {import.Address}");
+            writer.AppendLine($"  id = {HclString(import.Id)}");
+            writer.AppendLine("}");
+            writer.AppendLine();
+        }
+
+        return writer.ToString();
+    }
+
+    private static string HclString(string value)
+    {
+        var escaped = new StringBuilder(value.Length + 2).Append('"');
+
+        foreach (var character in value)
+        {
+            escaped.Append(character switch
+            {
+                '\\' => @"\\",
+                '"' => "\\\"",
+                '\n' => @"\n",
+                '\r' => @"\r",
+                _ => character.ToString()
+            });
+        }
+
+        // Terraform reads ${ and %{ in a string as a template; doubled, they are the characters themselves.
+        return escaped.Append('"').ToString().Replace("${", "$${").Replace("%{", "%%{");
+    }
+
+    /// <summary>A managed resource's address, inside any modules, with an index on each part where it has one.</summary>
+    [GeneratedRegex(@"^(module\.[A-Za-z_][A-Za-z0-9_-]*(\[[^\]\r\n]+\])?\.)*[A-Za-z_][A-Za-z0-9_-]*\.[A-Za-z_][A-Za-z0-9_-]*(\[[^\]\r\n]+\])?$")]
+    private static partial Regex ResourceAddress();
 
     /// <summary>The backend config values, passed on the command line rather than written into the file.</summary>
     /// <remarks>

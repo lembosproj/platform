@@ -511,6 +511,8 @@ fragment AppliedChangeFields on AppliedChange {
   outcome
   seconds
   error
+  # What already stands at the address outside the state, where the tool's error named it: a retry may adopt it.
+  existingId
   kubernetes {
     ...KubernetesObjectFields
   }

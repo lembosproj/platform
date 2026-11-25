@@ -177,6 +177,28 @@ public sealed record PlannedChange(string Address, ChangeAction Action, Kubernet
     /// <summary>Whether two lists name the same changes in the same order; two absent lists agree.</summary>
     public static bool SameList(IReadOnlyList<PlannedChange>? left, IReadOnlyList<PlannedChange>? right) =>
         left is null ? right is null : right is not null && left.SequenceEqual(right);
+
+    /// <summary>
+    /// Whether a plan made again does only less of what was approved: every change it holds is one the approved plan
+    /// named, with the same action, or the half of an approved replacement that is left. Both lists must be whole.
+    /// </summary>
+    /// <remarks>
+    /// What an interrupted apply leaves (finding 35 of the AKS install test of 1.0.0): it had made part of the approved
+    /// changes, so the plan made again lists the rest, and its fingerprint differs. A list cut short could hide a change
+    /// that was never approved, so either one being cut short is never "less".
+    /// </remarks>
+    public static bool OnlyLessOf(
+        IReadOnlyList<PlannedChange>? approved, int approvedOmitted, IReadOnlyList<PlannedChange>? now, int nowOmitted)
+    {
+        if (approved is null || now is null || approvedOmitted > 0 || nowOmitted > 0)
+            return false;
+
+        var allowed = approved.ToDictionary(change => change.Address, change => change.Action, StringComparer.Ordinal);
+
+        return now.All(change => allowed.TryGetValue(change.Address, out var action)
+                                 && (action == change.Action
+                                     || action == ChangeAction.Replace && change.Action is ChangeAction.Create or ChangeAction.Delete));
+    }
 }
 
 /// <summary>The chart's manifest is rendered. There is nothing else to report.</summary>
@@ -243,13 +265,18 @@ public sealed record ApplyReport(IReadOnlyList<AppliedChange>? Changes = null, i
 /// What went wrong with it, where the tool tied an error to it; at most
 /// <see cref="Core.Automation.PlannedChangeList.MaxError"/> characters.
 /// </param>
+/// <param name="ExistingId">
+/// The ID of what already stands at its address outside the tool's state, where the tool's error names one: what
+/// adopting it imports (ADR012). Null for any other outcome.
+/// </param>
 public sealed record AppliedChange(
     string Address,
     ChangeAction Action,
     ChangeOutcome Outcome,
     int? Seconds = null,
     KubernetesObject? Kubernetes = null,
-    string? Error = null)
+    string? Error = null,
+    string? ExistingId = null)
 {
     /// <summary>Whether two lists hold the same changes in the same order; two absent lists agree.</summary>
     public static bool SameList(IReadOnlyList<AppliedChange>? left, IReadOnlyList<AppliedChange>? right) =>

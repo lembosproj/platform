@@ -321,15 +321,16 @@
     /// Each resource an apply or a destroy acted on, drawn as the plan's changes are, with how its change ended and how
     /// long it took. A failure stands out, and what was not reached is drawn quieter.
     /// </summary>
-    private static RenderFragment Applied(IEnumerable<IAppliedChangeFields> changes, int omitted, string? frame) =>
+    private RenderFragment Applied(IEnumerable<IAppliedChangeFields> changes, int omitted, string? frame) =>
         ChangeTable(
             [.. changes.Select(ChangesTable.ChangeRow.Applied)],
-            omitted, frame);
+            omitted, frame, CanAct ? Adopt : null);
 
     /// <summary>A step's changes, drawn as every list of changes is (<see cref="ChangesTable"/>).</summary>
-    private static RenderFragment ChangeTable(IReadOnlyList<ChangesTable.ChangeRow> rows, int omitted, string? frame) => __builder =>
+    private static RenderFragment ChangeTable(
+        IReadOnlyList<ChangesTable.ChangeRow> rows, int omitted, string? frame, Func<string, Task>? adopt = null) => __builder =>
     {
-        <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" />
+        <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" Adopt="@adopt" />
     };
 
     /// <summary>Which rules the step asks: "Asks the plan-time and pre-deploy rules that apply here."</summary>

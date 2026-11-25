@@ -175,7 +175,8 @@
                                        StepHref="@(step => GroupHref(open, step))"
                                        IsLatestAttempt="@latest"
                                        EnvironmentId="@(workflow.SubjectType == EntityTypes.Environments.TypeName ? workflow.SubjectId : null)"
-                                       OnChanged="@ActedAsync" />
+                                       OnChanged="@ActedAsync"
+                                       Adopt="@(workflow.CanRetry && latest ? AdoptAsync : null)" />
                 }
                 else
                 {

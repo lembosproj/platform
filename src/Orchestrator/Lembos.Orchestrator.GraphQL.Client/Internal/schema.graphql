@@ -2260,6 +2260,7 @@ type AppliedChange {
   action: ChangeAction!
   address: String!
   error: String
+  existingId: String
   kubernetes: KubernetesObject
   outcome: ChangeOutcome!
   seconds: Int
@@ -3962,6 +3963,7 @@ type GroupExecution {
   endedAt: DateTime
   groupKey: String!
   id: UUID!
+  imports: [ResourceImport!]!
   interruptions: Int!
   isStopping: Boolean!
   outputs: [OutputValue!]!
@@ -5300,6 +5302,11 @@ type ResourceDriftIgnore {
   address: String
   attributes: [String!]!
   type: String!
+}
+
+type ResourceImport {
+  address: String!
+  id: String!
 }
 
 type ResourceInstance implements Instance & WorkloadInstance {
@@ -6775,6 +6782,7 @@ input AppliedChangeInput {
   action: String!
   address: String!
   error: String
+  existingId: String
   kubernetes: KubernetesObjectInput
   outcome: String!
   seconds: Int
@@ -8604,6 +8612,7 @@ input RetentionPolicyInput {
 }
 
 input RetryWorkflowInput {
+  adopt: [String!]
   id: UUID!
 }
 
@@ -8932,7 +8941,9 @@ input StandingResourceInput {
 }
 
 input StartApplyInput {
+  changes: [PlannedChangeInput!]
   groupExecutionId: UUID!
+  omitted: Int! = 0
   plannedChanges: String!
   stepKey: String!
 }
@@ -9438,6 +9449,7 @@ enum ChangeAction {
   UPDATE
   DELETE
   REPLACE
+  IMPORT
 }
 
 enum ChangeOutcome {
@@ -9726,6 +9738,7 @@ enum StandingState {
   DRIFTED
   OUT_OF_DATE
   CURRENT
+  TEARDOWN_STOPPED
 }
 
 enum StepGroupType {

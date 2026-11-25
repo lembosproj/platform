@@ -74,6 +74,7 @@ public partial class StandingReport : ComponentBase
         ChangeAction.Create => "created",
         ChangeAction.Update => "updated",
         ChangeAction.Delete => "deleted",
+        ChangeAction.Import => "imported",
         _ => "replaced"
     };
 

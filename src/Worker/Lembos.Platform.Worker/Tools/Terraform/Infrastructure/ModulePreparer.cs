@@ -37,7 +37,8 @@ internal abstract class ModulePreparer : IToolPreparer
         bool destroy,
         IReadOnlyList<ToolProvider> providers,
         InstanceMark? mark,
-        IReadOnlyList<ResourceDriftIgnore>? driftIgnores);
+        IReadOnlyList<ResourceDriftIgnore>? driftIgnores,
+        IReadOnlyList<ModuleImport>? imports);
 
     public ToolPreparationReport Prepare(ToolPreparationContext work)
     {
@@ -85,7 +86,8 @@ internal abstract class ModulePreparer : IToolPreparer
             request.Mark,
             work.Tool is IModuleToolDriftFields module
                 ? [.. module.DriftIgnores.Select(ignore => new ResourceDriftIgnore(ignore.Type, ignore.Address, ignore.Attributes))]
-                : null));
+                : null,
+            request.Imports));
     }
 
     /// <summary>
@@ -227,9 +229,9 @@ internal sealed class TerraformPreparer(ToolchainConfig toolchain) : ModulePrepa
         ToolWork work, string blueprintName, string toolVersion, Guid? targetId, ArtifactCoordinate artifact,
         TargetConnection? connection, StateBackend state, IReadOnlyList<string> outputNames, string variablesJson,
         bool isPreview, bool destroy, IReadOnlyList<ToolProvider> providers, InstanceMark? mark,
-        IReadOnlyList<ResourceDriftIgnore>? driftIgnores) =>
+        IReadOnlyList<ResourceDriftIgnore>? driftIgnores, IReadOnlyList<ModuleImport>? imports) =>
         new TerraformWorkContext(work, blueprintName, toolVersion, targetId, artifact, connection, state, outputNames,
-            variablesJson, isPreview, destroy, providers, mark, driftIgnores);
+            variablesJson, isPreview, destroy, providers, mark, driftIgnores, imports);
 }
 
 /// <summary>What OpenTofu works from.</summary>
@@ -243,7 +245,7 @@ internal sealed class OpenTofuPreparer(ToolchainConfig toolchain) : ModulePrepar
         ToolWork work, string blueprintName, string toolVersion, Guid? targetId, ArtifactCoordinate artifact,
         TargetConnection? connection, StateBackend state, IReadOnlyList<string> outputNames, string variablesJson,
         bool isPreview, bool destroy, IReadOnlyList<ToolProvider> providers, InstanceMark? mark,
-        IReadOnlyList<ResourceDriftIgnore>? driftIgnores) =>
+        IReadOnlyList<ResourceDriftIgnore>? driftIgnores, IReadOnlyList<ModuleImport>? imports) =>
         new OpenTofuWorkContext(work, blueprintName, toolVersion, targetId, artifact, connection, state, outputNames,
-            variablesJson, isPreview, destroy, providers, mark, driftIgnores);
+            variablesJson, isPreview, destroy, providers, mark, driftIgnores, imports);
 }

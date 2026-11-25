@@ -56,7 +56,7 @@ internal static class InstanceStepGroupAnswers
             ],
             [
                 new GetInstanceStepGroup_WorkflowAttempt_Executions_GroupExecution(
-                    groupExecutionId ?? request.GroupExecutionId, GroupKey, interruptions: 0, isStopping, steps)
+                    groupExecutionId ?? request.GroupExecutionId, GroupKey, interruptions: 0, isStopping, imports: [], steps)
             ]);
 
     /// <summary>
@@ -81,7 +81,7 @@ internal static class InstanceStepGroupAnswers
             ],
             [
                 new GetInstanceStepGroup_WorkflowAttempt_Executions_GroupExecution(
-                    request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false, steps)
+                    request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false, imports: [], steps)
             ]);
 
     /// <summary>
@@ -103,7 +103,7 @@ internal static class InstanceStepGroupAnswers
             ],
             [
                 new GetInstanceStepGroup_WorkflowAttempt_Executions_GroupExecution(
-                    request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false,
+                    request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false, imports: [],
                     StandingAs([StepKeys.Resolve, StepKeys.Init, StepKeys.Drift], standing))
             ]);
 

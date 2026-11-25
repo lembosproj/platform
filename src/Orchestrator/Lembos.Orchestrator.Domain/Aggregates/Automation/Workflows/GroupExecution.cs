@@ -342,6 +342,14 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
     /// <summary>The component or resource a release's destination waits to be built; null otherwise (ADR015).</summary>
     public EntityRef? AwaitsDependency { get; private set; }
 
+    private readonly List<ResourceImport> _imports = [];
+
+    /// <summary>
+    /// What its tool brings under the state before it plans, as a person asked when the attempt before found these
+    /// resources standing outside the state (ADR012). Its plan shows each as an import, so approval sees it.
+    /// </summary>
+    public IReadOnlyList<ResourceImport> Imports => _imports.AsReadOnly();
+
     public StepStatus Status =>
         _steps.Any(step => step.Status == StepStatus.Failed) ? StepStatus.Failed
         : _steps.Any(step => step.Status == StepStatus.Rejected) ? StepStatus.Rejected
@@ -392,6 +400,30 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
         // A group that depends on no other group is reached at once. The event tells the trigger to start its work.
         if (reach && group.DependsOn.Count == 0)
             MarkReached();
+    }
+
+    /// <summary>
+    /// Brings <paramref name="imports"/> under its tool's state when it plans. Only before any of its steps has begun,
+    /// since a plan already made would not hold them.
+    /// </summary>
+    public void Import(IReadOnlyList<ResourceImport> imports)
+    {
+        ArgumentNullException.ThrowIfNull(imports);
+
+        // A teardown imports too: what it lost track of is then destroyed with the rest.
+        if (GroupType is not (StepGroupType.Provision or StepGroupType.Release or StepGroupType.Teardown))
+            throw new OrchestratorDomainException("Only work that applies at an instance imports resources into its state.");
+
+        if (_steps.Any(step => step.Status != StepStatus.Pending))
+            throw new OrchestratorDomainException("Resources are imported before the work plans, and this work has begun.");
+
+        foreach (var import in imports)
+        {
+            if (_imports.Any(existing => existing.Address == import.Address))
+                throw new OrchestratorDomainException($"'{import.Address}' is imported once.");
+
+            _imports.Add(import);
+        }
     }
 
     /// <summary>

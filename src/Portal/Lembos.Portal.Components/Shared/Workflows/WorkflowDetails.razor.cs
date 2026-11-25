@@ -410,7 +410,15 @@ public partial class WorkflowDetails : LembosComponentBase
     /// Opens the next attempt. What succeeded is kept. Every group that did not succeed runs again from its first step,
     /// so a plan is made and approved again.
     /// </summary>
-    private async Task RetryAsync()
+    private Task RetryAsync() => RetryAsync(adopt: null);
+
+    /// <summary>
+    /// Opens the next attempt, which imports what the apply found standing at <paramref name="address"/>. The server
+    /// refuses a resource that no earlier work at the instance was making, and the refusal is shown in its words.
+    /// </summary>
+    private Task AdoptAsync(string address) => RetryAsync([address]);
+
+    private async Task RetryAsync(IReadOnlyList<string>? adopt)
     {
         if (_workflow is not { } workflow)
             return;
@@ -420,7 +428,7 @@ public partial class WorkflowDetails : LembosComponentBase
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = workflow.Id }, ComponentCancellationToken));
+                new RetryWorkflowInput { Id = workflow.Id, Adopt = adopt?.ToList() }, ComponentCancellationToken));
 
             if (!outcome.Succeeded)
             {
@@ -430,7 +438,11 @@ public partial class WorkflowDetails : LembosComponentBase
                 return;
             }
 
-            Snackbar.Add("Retrying. A new attempt has started.", Severity.Success);
+            Snackbar.Add(
+                adopt is { Count: > 0 }
+                    ? "Retrying. The new attempt imports what stands there, and its plan shows the import for approval."
+                    : "Retrying. A new attempt has started.",
+                Severity.Success);
 
             // The new attempt, with what it picks open.
             SetQueryParams(new Dictionary<string, string?>

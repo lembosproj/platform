@@ -38,6 +38,11 @@ internal sealed class GroupExecutionRepository(OrchestratorDbContext context) : 
             .Where(execution => execution.InstanceId == instanceId && execution.EndedAt == null)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<GroupExecution>> ListEndedAtAsync(Guid instanceId, CancellationToken ct = default) =>
+        await context.GroupExecutions.Include(execution => execution.Steps)
+            .Where(execution => execution.InstanceId == instanceId && execution.EndedAt != null)
+            .ToListAsync(ct);
+
     public async Task<IReadOnlyList<GroupExecution>> ListAwaitingDependencyAsync(EntityRef dependency, CancellationToken ct = default) =>
         await context.GroupExecutions.Include(execution => execution.Steps)
             .Where(execution => execution.AwaitsDependency == dependency && execution.EndedAt == null)

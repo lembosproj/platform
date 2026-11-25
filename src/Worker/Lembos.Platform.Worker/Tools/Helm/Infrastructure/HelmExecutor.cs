@@ -137,8 +137,7 @@ internal sealed class HelmExecutor(
     /// The step the release is upgraded in; null where it was skipped because nothing differed, or where it is done.
     /// </param>
     /// <param name="startApply">
-    /// Asks the Orchestrator to start the upgrade step for a difference with the given fingerprint; false when it
-    /// refused.
+    /// Asks the Orchestrator to start the upgrade step for the difference made again; false when it refused.
     /// </param>
     /// <returns>
     /// Whether the apply half went through; false when the Orchestrator refused the upgrade, and nothing was changed.
@@ -147,7 +146,7 @@ internal sealed class HelmExecutor(
         HelmWorkContext context,
         IStepRecorder? upgrade,
         IStepRecorder status,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct) =>
         PassAsync(
             context,
@@ -159,7 +158,7 @@ internal sealed class HelmExecutor(
         HelmWorkContext context,
         IStepRecorder? upgrade,
         IStepRecorder status,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct)
     {
         Workspace workspace;
@@ -186,7 +185,8 @@ internal sealed class HelmExecutor(
                         (opened.Value, (DiffFindings)difference.Report!, rendered.Value),
                         $"{opened.Transcript}\n{difference.Transcript}");
                 },
-                (planned, token) => startApply(planned.Changes.Fingerprint, token),
+                (planned, token) => startApply(
+                    new PlannedAgain(planned.Changes.Fingerprint, planned.Changes.Changes, planned.Changes.Omitted), token),
                 async (planned, relay, token) =>
                 {
                     var result = await UpgradeAsync(planned.Workspace, context, planned.Changes, planned.Rendered, relay, token);
@@ -260,8 +260,7 @@ internal sealed class HelmExecutor(
     /// The Orchestrator ends the instance.
     /// </summary>
     /// <param name="startApply">
-    /// Asks the Orchestrator to start the uninstall step for a difference with the given fingerprint; false when it
-    /// refused.
+    /// Asks the Orchestrator to start the uninstall step for the difference made again; false when it refused.
     /// </param>
     /// <returns>
     /// Whether the uninstall went through; false when the Orchestrator refused it, and nothing was removed.
@@ -269,7 +268,7 @@ internal sealed class HelmExecutor(
     public Task<bool> UninstallAsync(
         HelmWorkContext context,
         IStepRecorder uninstall,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct) =>
         PassAsync(
             context,
@@ -280,7 +279,7 @@ internal sealed class HelmExecutor(
     private async Task<bool> UninstallApprovedAsync(
         HelmWorkContext context,
         IStepRecorder uninstall,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct)
     {
         var uninstalled = await _steps.ApplyApprovedPlanAsync(
@@ -299,7 +298,8 @@ internal sealed class HelmExecutor(
                     (opened.Value, (DiffFindings)removal.Report!),
                     $"{opened.Transcript}\n{removal.Transcript}");
             },
-            (planned, token) => startApply(planned.Changes.Fingerprint, token),
+            (planned, token) => startApply(
+                    new PlannedAgain(planned.Changes.Fingerprint, planned.Changes.Changes, planned.Changes.Omitted), token),
             async (planned, relay, token) =>
             {
                 // Uninstalling a release that is not there fails, and what the teardown asked for is already true.

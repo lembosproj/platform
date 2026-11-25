@@ -607,6 +607,73 @@ public class ProvisionApplyTests
         Assert.DoesNotContain("outside Lembos", apply.Error!);
     }
 
+    private static readonly PlannedChangeInput[] Approved =
+    [
+        new("module.this.azurerm_subnet.a", "Delete"),
+        new("module.this.azurerm_subnet.b", "Delete"),
+        new("module.this.azurerm_subnet.c", "Replace")
+    ];
+
+    // Why: a destroy interrupted partway planned the rest of its own approved deletions on the next try, and was refused
+    // for a changed plan. Finishing it then took a Keep and a new teardown with a new approval (finding 35 of the AKS
+    // install test of 1.0.0).
+    [TestMethod]
+    public async Task AnApplyInterruptedPartway_GoesOn_WhenItsPlanIsOnlyWhatIsLeftOfTheApprovedOne()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true, Approved);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, Approved));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+
+        // When
+        var resumed = await StartApplyAsync(applied, "sha256:smaller",
+            [new("module.this.azurerm_subnet.b", "Delete"), new("module.this.azurerm_subnet.c", "Create")]);
+
+        // Then
+        Assert.IsTrue(resumed);
+        Assert.AreEqual(StepStatus.Running, (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Status);
+    }
+
+    // Why: "less" is only ever less of what a person agreed to. A change the approved plan never named is refused,
+    // interrupted or not, and so is a plan too long to be compared change by change.
+    [TestMethod]
+    [DataRow("module.this.azurerm_subnet.d", "Delete", 0, DisplayName = "a change nobody approved")]
+    [DataRow("module.this.azurerm_subnet.b", "Update", 0, DisplayName = "another action on an approved address")]
+    [DataRow("module.this.azurerm_subnet.b", "Delete", 3, DisplayName = "a list cut short")]
+    public async Task AnApplyInterruptedPartway_IsRefused_WhenItsPlanHoldsMoreThanWhatIsLeft(string address, string action, int omitted)
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true, Approved);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, Approved));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+
+        // When
+        var resumed = await StartApplyAsync(applied, "sha256:other", [new(address, action)], omitted);
+
+        // Then
+        Assert.IsFalse(resumed);
+        Assert.Contains("interrupted when its worker went away", (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Error!);
+    }
+
+    // Why: without an interruption nothing of the approved plan was applied, so a smaller plan means something outside
+    // Lembos did part of it, which nobody approved either.
+    [TestMethod]
+    public async Task AnApplyNeverStarted_IsRefused_EvenForLessThanWasApproved()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true, Approved);
+
+        // When
+        var started = await StartApplyAsync(applied, "sha256:smaller", [new("module.this.azurerm_subnet.b", "Delete")]);
+
+        // Then
+        Assert.IsFalse(started);
+        Assert.Contains("outside Lembos", (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Error!);
+    }
+
     [TestMethod]
     public async Task TheApplyAndItsOutputs_RecordWhatStandsOnTheInstance_AsMadeByTheGroup()
     {
@@ -830,6 +897,82 @@ public class ProvisionApplyTests
         Assert.AreEqual(StepStatus.Pending, group.FindStep(InstanceWorkflow.Keys.Plan)!.Status);
     }
 
+    private const string Subnet = "module.this.azurerm_subnet.a";
+    private const string SubnetId = "/subscriptions/s/resourceGroups/g/providers/Microsoft.Network/virtualNetworks/v/subnets/a";
+
+    /// <summary>The apply ends failed, its subnet found standing outside the state, and the attempt ends with it.</summary>
+    private async Task FoundStandingAsync(Applied applied)
+    {
+        await SendAsync(context => RecordApplyAsync(context, new RecordApplyCommand(
+            applied.Group, InstanceWorkflow.Keys.Apply,
+            [new AppliedChangeInput(Subnet, "Create", "Failed", Error: "already exists", ExistingId: SubnetId)],
+            Error: "terraform apply failed.")));
+
+        // What the worker does once its apply failed: every step it did not reach is ended, so the attempt ends.
+        await using (var reading = _database.NewContext())
+        {
+            var open = (await new GroupExecutionRepository(reading).GetAsync(applied.Group))!.Steps
+                .Where(step => !step.IsEnded)
+                .Select(step => step.StepKey)
+                .ToList();
+
+            foreach (var key in open)
+            {
+                await SendAsync(context => new MarkWorkflowStepInactiveCommandHandler(
+                        new WorkflowStepMoves(
+                            new GroupExecutionRepository(context), new WorkflowRepository(context), new TestPrincipal(null)))
+                    .Handle(new MarkWorkflowStepInactiveCommand(applied.Group, key, "The apply failed."), CancellationToken.None)
+                    .AsTask());
+            }
+        }
+
+        await AdvanceAsync(applied.WorkflowId);
+    }
+
+    // Why: a worker killed during the apply left the subnet made and the state without it, and every retry failed on
+    // "already exists". Adopting it, the next attempt imports it, so the plan shows the import for approval (finding 38
+    // of the AKS install test of 1.0.0).
+    [TestMethod]
+    public async Task ARetryThatAdopts_ImportsWhatAnInterruptedTryWasMaking()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        PlannedChangeInput[] making = [new(Subnet, "Create")];
+        await PlannedAsync(applied, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await FoundStandingAsync(applied);
+
+        // When
+        await SendAsync(context => Acts(context, Reviewer).RetryAsync(applied.WorkflowId, Provisions(context), [Subnet]));
+
+        // Then
+        await using var reading = _database.NewContext();
+        var group = (await new GroupExecutionRepository(reading).ListForAttemptAsync(applied.WorkflowId, 2)).Single();
+        Assert.AreEqual(new ResourceImport(Subnet, SubnetId), group.Imports.Single());
+    }
+
+    // Why: what stands under the same name may be someone else's. Adopted, it would be under this instance, and its
+    // teardown would destroy it, so only what earlier work at the instance was making is adopted.
+    [TestMethod]
+    public async Task ARetryThatAdopts_IsRefused_ForWhatNoEarlierWorkAtTheInstanceWasMaking()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        PlannedChangeInput[] making = [new(Subnet, "Create")];
+        await PlannedAsync(applied, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await FoundStandingAsync(applied);
+
+        // When
+        var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => SendAsync(context =>
+            Acts(context, Reviewer).RetryAsync(applied.WorkflowId, Provisions(context), [Subnet])));
+
+        // Then
+        Assert.Contains("Lembos did not make what stands", refused.Message);
+    }
+
     [TestMethod]
     public async Task ARetry_WhileTheAttemptRuns_IsRefused()
     {
@@ -1002,14 +1145,17 @@ public class ProvisionApplyTests
             .Handle(command, CancellationToken.None)
             .AsTask();
 
-    private async Task<bool> StartApplyAsync(Applied applied, string plannedChanges)
+    private async Task<bool> StartApplyAsync(
+        Applied applied, string plannedChanges, IReadOnlyList<PlannedChangeInput>? changes = null, int omitted = 0)
     {
         await using var context = _database.NewContext();
 
         var started = await new StartApplyCommandHandler(
                 new GroupExecutionRepository(context), new WorkflowRepository(context), new ArtifactRepository(context),
                 new TestPrincipal(null))
-            .Handle(new StartApplyCommand(applied.Group, InstanceWorkflow.Keys.Apply, plannedChanges), CancellationToken.None);
+            .Handle(
+                new StartApplyCommand(applied.Group, InstanceWorkflow.Keys.Apply, plannedChanges, changes, omitted),
+                CancellationToken.None);
 
         await context.SaveChangesAsync();
         return started;
@@ -1177,9 +1323,9 @@ public class ProvisionApplyTests
                 .Handle(new CancelGroupExecutionCommand(groupExecutionId, reason), CancellationToken.None)
                 .AsTask();
 
-        public Task RetryAsync(Guid workflowId, InstanceWorkflowStarter starter) =>
+        public Task RetryAsync(Guid workflowId, InstanceWorkflowStarter starter, IReadOnlyList<string>? adopt = null) =>
             new RetryWorkflowCommandHandler(Workflows, new EnvironmentRepository(context), Subjects, WorkloadInstances, guard, starter, Principal)
-                .Handle(new RetryWorkflowCommand(workflowId), CancellationToken.None)
+                .Handle(new RetryWorkflowCommand(workflowId, adopt), CancellationToken.None)
                 .AsTask();
     }
 }

@@ -27,7 +27,7 @@ internal static class TerraformPlanReader
 
         var (add, change, destroy) = (0, 0, 0);
 
-        foreach (var (_, actions) in changes)
+        foreach (var (_, actions, _) in changes)
         {
             if (actions.Contains("create"))
                 add++;
@@ -40,7 +40,7 @@ internal static class TerraformPlanReader
         }
 
         var (listed, omitted) = PlannedChange.Bounded(changes
-            .Select(resource => ActionOf(resource.Actions) is { } action ? new PlannedChange(resource.Address, action) : null)
+            .Select(resource => ActionOf(resource) is { } action ? new PlannedChange(resource.Address, action) : null)
             .OfType<PlannedChange>());
 
         return new PlanFindings(
@@ -51,6 +51,14 @@ internal static class TerraformPlanReader
     /// What Terraform's actions do to a resource. It is null for actions that change nothing — a read, a no-op, a
     /// forget — and for actions this reader does not know. A reader finds those in the transcript.
     /// </summary>
+    /// <remarks>
+    /// An import is listed as one whatever follows it: Terraform plans it as a no-op, or as an update where the module
+    /// differs from what stands, and either way what a person agrees to is bringing that resource under the state. The
+    /// update is in the transcript, and in the change count.
+    /// </remarks>
+    internal static ChangeAction? ActionOf(ResourceChange change) =>
+        change.Importing ? ChangeAction.Import : ActionOf(change.Actions);
+
     internal static ChangeAction? ActionOf(IReadOnlyList<string> actions) => actions switch
     {
         ["create"] => ChangeAction.Create,
@@ -91,7 +99,8 @@ internal static class TerraformPlanReader
 
                 changes.Add(new ResourceChange(
                     address ?? string.Empty,
-                    [.. actions.EnumerateArray().Select(action => action.GetString() ?? string.Empty)]));
+                    [.. actions.EnumerateArray().Select(action => action.GetString() ?? string.Empty)],
+                    Importing: planned.TryGetProperty("importing", out var importing) && importing.ValueKind == JsonValueKind.Object));
             }
 
             return changes;
@@ -107,4 +116,5 @@ internal static class TerraformPlanReader
 /// <param name="Actions">
 /// Terraform's actions in its order: <c>["delete","create"]</c> replaces by destroying first.
 /// </param>
-internal sealed record ResourceChange(string Address, IReadOnlyList<string> Actions);
+/// <param name="Importing">Whether the plan imports it into the state where it already stands (ADR012).</param>
+internal sealed record ResourceChange(string Address, IReadOnlyList<string> Actions, bool Importing = false);

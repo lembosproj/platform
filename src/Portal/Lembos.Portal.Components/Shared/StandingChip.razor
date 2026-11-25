@@ -1,12 +1,12 @@
 @*
-    A placement's standing as the server says it, one chip on every page that lists placements. While its work is under
-    way the chip links to the run, so a placement being built leads to what is building it.
+    A placement's standing as the server says it, one chip on every page that lists placements. Where the server names
+    the work — under way, waiting to start, or a teardown that stopped — the chip links to that run.
 *@
 
 @if (Standing is { } standing)
 {
     <MudTooltip Text="@InstanceStandingPresentation.Explanation(standing.State)">
-        @if (standing.Work is { } work && InstanceStandingPresentation.IsUnderWay(standing.State))
+        @if (standing.Work is { } work)
         {
             <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.State)"
                      Href="@InstanceStandingPresentation.WorkHref(work)">

@@ -135,7 +135,7 @@ internal sealed class ModuleExecutor(
     /// the step is done.
     /// </param>
     /// <param name="startApply">
-    /// Asks the Orchestrator to start the apply step for a plan with the given fingerprint; false when it refused.
+    /// Asks the Orchestrator to start the apply step for the plan made again; false when it refused.
     /// </param>
     /// <returns>
     /// Whether the half went through. It is false when the Orchestrator refused the apply, and nothing was changed.
@@ -144,7 +144,7 @@ internal sealed class ModuleExecutor(
         ModuleWorkContext context,
         IStepRecorder? apply,
         IStepRecorder outputs,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct) =>
         PassAsync(context, () => ApplyApprovedAsync(context, apply, outputs, startApply, ct), ct);
 
@@ -154,7 +154,7 @@ internal sealed class ModuleExecutor(
     /// instance.
     /// </summary>
     /// <param name="startApply">
-    /// Asks the Orchestrator to start the destroy step for a plan with the given fingerprint; false when it refused.
+    /// Asks the Orchestrator to start the destroy step for the plan made again; false when it refused.
     /// </param>
     /// <returns>
     /// Whether the destroy went through; false when the Orchestrator refused it, and nothing was destroyed.
@@ -162,7 +162,7 @@ internal sealed class ModuleExecutor(
     public Task<bool> DestroyAsync(
         ModuleWorkContext context,
         IStepRecorder destroy,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct) =>
         PassAsync(
             context, async () => await PlanAgainAndApplyAsync(context, destroy, startApply, ct) is not null, ct);
@@ -171,7 +171,7 @@ internal sealed class ModuleExecutor(
         ModuleWorkContext context,
         IStepRecorder? apply,
         IStepRecorder outputs,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct)
     {
         Workspace workspace;
@@ -231,7 +231,7 @@ internal sealed class ModuleExecutor(
     private async Task<Workspace?> PlanAgainAndApplyAsync(
         ModuleWorkContext context,
         IStepRecorder step,
-        Func<string, CancellationToken, Task<bool>> startApply,
+        Func<PlannedAgain, CancellationToken, Task<bool>> startApply,
         CancellationToken ct)
     {
         // The plan made a moment ago is the one applied, from the plan file this pass wrote: what the Orchestrator
@@ -247,7 +247,8 @@ internal sealed class ModuleExecutor(
                     (opened.Value, (PlanFindings)planned.Report!),
                     $"{opened.Transcript}\n{planned.Transcript}");
             },
-            (planned, token) => startApply(planned.Changes.Fingerprint!, token),
+            (planned, token) => startApply(
+                new PlannedAgain(planned.Changes.Fingerprint!, planned.Changes.Changes, planned.Changes.Omitted), token),
             async (planned, relay, token) =>
             {
                 var (result, log) = await planned.Workspace.Terraform.ApplyAsync(
@@ -511,6 +512,7 @@ internal sealed class ModuleExecutor(
             context.State,
             JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(context.VariablesJson) ?? [],
             context.OutputNames,
+            context.Imports ?? [],
             ct);
 
         var executable = context.ToolType == BlueprintToolType.OpenTofu

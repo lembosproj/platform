@@ -35,7 +35,12 @@ public enum StandingState
     OutOfDate = 9,
 
     /// <summary>It stands as it is asked to.</summary>
-    Current = 10
+    Current = 10,
+
+    /// <summary>
+    /// Its teardown ended before it finished, so part of it may still stand: it is torn down again, or kept.
+    /// </summary>
+    TeardownStopped = 11
 }
 
 /// <summary>What stands at an instance, and the work that holds it now.</summary>
@@ -74,6 +79,9 @@ public static class InstanceStandings
 
         return instance.Lifecycle switch
         {
+            // A teardown that ended and left the instance going away failed or was stopped: one that finished ends it.
+            InstanceLifecycle.Terminating when latest is { WorkflowType: WorkflowType.Teardown, EndedAt: not null } =>
+                new InstanceStandingDto(StandingState.TeardownStopped, latest),
             InstanceLifecycle.Terminating => new InstanceStandingDto(
                 StandingState.TearingDown, latest is { EndedAt: null } ? latest : null),
             InstanceLifecycle.Terminated => new InstanceStandingDto(StandingState.TornDown, null),

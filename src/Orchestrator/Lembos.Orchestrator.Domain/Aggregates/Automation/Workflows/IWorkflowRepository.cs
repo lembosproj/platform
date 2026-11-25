@@ -109,6 +109,12 @@ public interface IGroupExecutionReader
     /// </summary>
     Task<IReadOnlyList<GroupExecution>> ListOpenAtAsync(Guid instanceId, CancellationToken ct = default);
 
+    /// <summary>
+    /// The group executions at the instance <paramref name="instanceId"/> that have ended, of any workflow: what an
+    /// adoption reads to tell this instance's own leftovers from what something else made (<see cref="Adoption"/>).
+    /// </summary>
+    Task<IReadOnlyList<GroupExecution>> ListEndedAtAsync(Guid instanceId, CancellationToken ct = default);
+
     /// <summary>The open release destinations waiting for <paramref name="dependency"/> to be built (ADR015).</summary>
     Task<IReadOnlyList<GroupExecution>> ListAwaitingDependencyAsync(EntityRef dependency, CancellationToken ct = default);
 }

@@ -1,6 +1,7 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using Lembos.Platform.Worker.Tools.Helm.Workflows;
+using Lembos.Platform.Worker.Tools.Terraform.Workflows;
 
 namespace Lembos.Platform.Worker.Tools.Execution;
 
@@ -21,6 +22,7 @@ namespace Lembos.Platform.Worker.Tools.Execution;
 /// The version it was pinned to. Null for work that acts on the version in force.
 /// </param>
 /// <param name="Mark">What marks everything the work installs as its instance's.</param>
+/// <param name="Imports">What a person adopted, which a module imports into its state before it plans (ADR012).</param>
 internal sealed record ToolWorkRequest(
     ToolWork Work,
     BlueprintToolType Tool,
@@ -33,7 +35,8 @@ internal sealed record ToolWorkRequest(
     string SlotName,
     bool IsPreview,
     bool Destroy,
-    InstanceMark Mark);
+    InstanceMark Mark,
+    IReadOnlyList<ModuleImport>? Imports = null);
 
 /// <summary>What a tool's work is called with, as the Orchestrator resolved it (ADR014).</summary>
 /// <param name="Unresolved">

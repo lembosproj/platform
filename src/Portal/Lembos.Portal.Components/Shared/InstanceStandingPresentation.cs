@@ -23,6 +23,7 @@ public static class InstanceStandingPresentation
         StandingState.Unobserved => "unobserved",
         StandingState.Drifted => "drifted",
         StandingState.OutOfDate => "out of date",
+        StandingState.TeardownStopped => "teardown stopped",
         _ => "no drift"
     };
 
@@ -32,7 +33,7 @@ public static class InstanceStandingPresentation
     /// </remarks>
     public static Color Color(StandingState state) => state switch
     {
-        StandingState.Drifted or StandingState.TearingDown => MudBlazor.Color.Warning,
+        StandingState.Drifted or StandingState.TearingDown or StandingState.TeardownStopped => MudBlazor.Color.Warning,
         StandingState.Creating or StandingState.Updating or StandingState.Checking or StandingState.NotBuilt
             or StandingState.Unobserved or StandingState.OutOfDate => MudBlazor.Color.Info,
         StandingState.Current => MudBlazor.Color.Success,
@@ -50,12 +51,10 @@ public static class InstanceStandingPresentation
         StandingState.Unobserved => "Nothing has reported yet, so there is nothing to compare against.",
         StandingState.Drifted => "A drift check found what stands changed outside Lembos.",
         StandingState.OutOfDate => "What runs is not what it is asked to run: a release is under way or did not finish.",
+        StandingState.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Tear it down again, or keep it.",
         _ => "It stands as it is asked to."
     };
 
-    /// <summary>Whether its work is under way, so a page links the word to the run.</summary>
-    public static bool IsUnderWay(StandingState state) =>
-        state is StandingState.Creating or StandingState.Updating or StandingState.TearingDown or StandingState.Checking;
 
     /// <summary>The run on its subject's Activity tab, open on the group that holds the placement.</summary>
     public static string WorkHref(IGroupExecutionSummaryFields work) =>

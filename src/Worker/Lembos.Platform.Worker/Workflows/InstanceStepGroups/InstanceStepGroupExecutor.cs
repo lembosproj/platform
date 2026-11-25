@@ -61,9 +61,9 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
     /// </param>
     public async Task<InstanceStepToolOutcome> ApplyAsync<TContext>(
         InstanceStepGroupRoute route,
-        Func<TContext, IStepRecorder?, IStepRecorder, Func<string, CancellationToken, Task<bool>>, CancellationToken,
+        Func<TContext, IStepRecorder?, IStepRecorder, Func<PlannedAgain, CancellationToken, Task<bool>>, CancellationToken,
             Task<bool>> apply,
-        Func<TContext, IStepRecorder, Func<string, CancellationToken, Task<bool>>, CancellationToken,
+        Func<TContext, IStepRecorder, Func<PlannedAgain, CancellationToken, Task<bool>>, CancellationToken,
             Task<bool>> tearDown,
         CancellationToken ct)
         where TContext : ToolWorkContext
@@ -87,7 +87,7 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             prepared,
             changes ? Recorder(route, group, changing) : null,
             Recorder(route, group, reading),
-            (fingerprint, token) => StartApplyAsync(group, changing, fingerprint, token),
+            (planned, token) => StartApplyAsync(group, changing, planned, token),
             ct);
 
         return new InstanceStepToolOutcome(
@@ -105,7 +105,7 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
         InstanceStepGroupRoute route,
         InstanceStepGroupSnapshot group,
         ApplyHalfMove move,
-        Func<TContext, IStepRecorder, Func<string, CancellationToken, Task<bool>>, CancellationToken,
+        Func<TContext, IStepRecorder, Func<PlannedAgain, CancellationToken, Task<bool>>, CancellationToken,
             Task<bool>> tearDown,
         CancellationToken ct)
         where TContext : ToolWorkContext
@@ -121,7 +121,7 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
         var taken = await tearDown(
             prepared,
             Recorder(route, group, changing),
-            (fingerprint, token) => StartApplyAsync(group, changing, fingerprint, token),
+            (planned, token) => StartApplyAsync(group, changing, planned, token),
             ct);
 
         return new InstanceStepToolOutcome(
@@ -198,18 +198,25 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
         group.Step(stepKey) is { } step && !step.Status.IsEnded() ? Recorder(route, group, stepKey) : null;
 
     /// <summary>
-    /// Asks the Orchestrator to start the step that changes the instance for a plan with
-    /// <paramref name="fingerprint"/>.
+    /// Asks the Orchestrator to start the step that changes the instance for the plan made again, by its fingerprint and
+    /// the changes it lists, so that what an interrupted try left can be told from a plan nobody approved.
     /// </summary>
     /// <returns>
     /// Whether the instance may be changed. False when the plan is not the approved one, which fails the step and says
     /// so, or when the step ended in the meantime.
     /// </returns>
     private async Task<bool> StartApplyAsync(
-        InstanceStepGroupSnapshot group, string stepKey, string fingerprint, CancellationToken ct)
+        InstanceStepGroupSnapshot group, string stepKey, PlannedAgain planned, CancellationToken ct)
     {
         var started = await orchestrator.StartApply.ExecuteAsync(
-            new StartApplyInput { GroupExecutionId = group.GroupExecutionId, StepKey = stepKey, PlannedChanges = fingerprint },
+            new StartApplyInput
+            {
+                GroupExecutionId = group.GroupExecutionId,
+                StepKey = stepKey,
+                PlannedChanges = planned.Fingerprint,
+                Changes = InstanceStepRecorder.ToInput(planned.Changes),
+                Omitted = planned.Omitted
+            },
             ct);
 
         started.EnsureNoErrors();
@@ -265,7 +272,8 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             fields.SlotName,
             IsPreview: group.IsPreview || group.IsDriftCheck,
             Destroy: group.IsTeardown,
-            InstanceMark.Of(fields.InstanceId.Value, fields.Level));
+            InstanceMark.Of(fields.InstanceId.Value, fields.Level),
+            group.Imports ?? []);
     }
 }
 

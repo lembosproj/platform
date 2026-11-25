@@ -120,7 +120,7 @@
                             <WorkflowStepReport Step="@ran" Outputs="@Outputs" Fills="@(reportName is not null)"
                                                 CanAct="@IsLatestAttempt" Acting="@_acting"
                                                 Decide="@(decided => DecideAsync(open.Key, decided))"
-                                                RejectConsequence="@RejectConsequence" />
+                                                RejectConsequence="@RejectConsequence" Adopt="@Adopt" />
                         }
 
                         @if (ran is { Type: WorkflowStepType.AwaitEmpty, Status: StepStatus.Waiting or StepStatus.Running }

@@ -204,12 +204,23 @@ group's steps, each after the one before:
   resource address with its actions, or the manifest difference. The apply plans again, and the Orchestrator starts it
   only when the new plan has the same fingerprint. If it differs, the step fails and says that something changed
   outside Lembos since the approval. Nothing in Lembos could have changed the instance, because the group held it. An
-  apply interrupted mid-change is retried in its attempt only while its new plan still matches. Otherwise it fails,
-  and says that its own earlier try was interrupted partway, which is the likely reason the plan differs. A
-  person's retry plans what is left and asks for approval again.
-- **A plan names what it changes.** The plan step lists each resource it would create, update, delete or replace, and
-  the diff step each object a chart would add, change or remove, by the name a reader finds it by in the cloud or the
-  cluster. Reads and no-ops are left out, as Terraform's own summary leaves them. The list keeps no values, which can
+  apply interrupted mid-change goes on in its attempt while its new plan does only less of what was approved: each
+  change it holds is one the approved plan named, with the same action, or the half of an approved replacement that is
+  left, and neither list was cut short. The apply sends its plan's changes with the fingerprint for this. Any other
+  plan fails the step, which says that its own earlier try was interrupted partway. A person's retry plans what is
+  left and asks for approval again.
+- **A resource the state lost is adopted, not made again.** An apply that finds its resource standing outside the
+  state fails on it, and where the tool's error names the resource's ID (azurerm's "already exists - … needs to be
+  imported into the State"), the failed row keeps it. A person's retry may adopt it: the next attempt's group imports
+  it, as an `import` block in the root module the worker writes, so the plan lists it as an import, policy and
+  approval see it, and the apply brings it under the state. Only the instance's own leftover is adopted: something
+  earlier work at the same instance was making, in this workflow or another — an approved create that a worker
+  interrupted, or a create that failed or was left unfinished. Anything else is refused, since adopting it would put
+  under the instance, and so under its teardown, a resource something other than Lembos made.
+- **A plan names what it changes.** The plan step lists each resource it would create, update, delete, replace or
+  import, and the diff step each object a chart would add, change or remove, by the name a reader finds it by in the
+  cloud or the cluster. Reads and no-ops are left out, as Terraform's own summary leaves them, except an import, which
+  Terraform plans as a no-op and a person agreed to. The list keeps no values, which can
   be secret: they stay in the transcript. It stops at 200 and says how many more there are, so a plan of thousands of
   resources does not make every read of its workflow as large.
 - **An apply says what it did to each resource.** The step that changes the instance lists every resource or object
@@ -293,7 +304,8 @@ the request. Its steps, each after the one before:
   there would end the group as succeeded while the placement still stood.
 - **Cancelled or rejected before the destroy starts, the placement is kept**: nothing was taken away, so it stands
   again, and a retry is refused — taking it away is a new request. After the destroy started, it stays being torn down
-  and a retry goes on.
+  and a retry goes on. Its standing says the teardown stopped, with that run, and the placement offers **Tear down
+  again**, a retry, beside Keep.
 - **A placement torn down is placed again** by a rollout of a spec version that still names its slot: the same record,
   so its deployments read as one line. A cordoned or draining slot takes nothing new, so it is placed again only once
   the slot is schedulable.
@@ -477,8 +489,8 @@ The half takes interrupted work up again on the next worker, up to three tries i
 so the interrupted tool has stopped: the same tool work, planning again from whatever state the interrupted try kept.
 The step goes back to waiting meanwhile, with what it had printed and a note that it will be tried again, rather than
 cancelled, which nobody did. Its next try's output is counted under the group's interruptions
-([ADR013](./adr013-observability.md)). An apply interrupted mid-change goes on only while its new plan still matches
-the approved one (above). A lock still held after the wait is the killed case, and is reported for a person as below.
+([ADR013](./adr013-observability.md)). An apply interrupted mid-change goes on only while its new plan does no more
+than what is left of the approved one (above). A lock still held after the wait is the killed case, and is reported for a person as below.
 
 **A workflow going away is not work in progress.** A worker dying is noticed by its heartbeat; a workflow that is
 simply gone — terminated from the Temporal UI, lost with a namespace, closed without reporting — is noticed by

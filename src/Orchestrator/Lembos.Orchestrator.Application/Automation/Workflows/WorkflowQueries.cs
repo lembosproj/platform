@@ -345,7 +345,16 @@ public sealed record GroupExecutionDto(
     /// otherwise. It is named as the waiting step's words name it, so a page can link it there.
     /// </summary>
     public AwaitedDependencyDto? AwaitsDependency { get; init; }
+
+    /// <summary>
+    /// What its tool brings under the state before it plans: the resources a person adopted when the attempt before
+    /// found them standing outside it (ADR012). Empty for most work.
+    /// </summary>
+    public IReadOnlyList<ResourceImportDto> Imports { get; init; } = [];
 }
+
+/// <summary>A resource a group imports into its tool's state, by its address and the ID it is imported by.</summary>
+public sealed record ResourceImportDto(string Address, string Id);
 
 /// <summary>A component or resource a release waits for, as a page links it.</summary>
 /// <param name="Type">The entity type: <c>component</c> or <c>resource</c>.</param>
@@ -512,13 +521,18 @@ public sealed record ApplyReportDto(IReadOnlyList<AppliedChangeDto>? Changes = n
 /// <param name="Seconds">How long the tool took over it, where it said.</param>
 /// <param name="Kubernetes">For a Kubernetes object, what names it.</param>
 /// <param name="Error">What went wrong with it, where the tool tied an error to it.</param>
+/// <param name="ExistingId">
+/// The ID of what already stands at its address outside the tool's state, where the tool's error named one. A retry
+/// of the workflow can adopt it (<c>RetryWorkflowCommand.Adopt</c>).
+/// </param>
 public sealed record AppliedChangeDto(
     string Address,
     ChangeAction Action,
     ChangeOutcome Outcome,
     int? Seconds,
     KubernetesObjectDto? Kubernetes = null,
-    string? Error = null)
+    string? Error = null,
+    string? ExistingId = null)
 {
     public static IReadOnlyList<AppliedChangeDto>? From(IReadOnlyList<AppliedChange>? changes) =>
         changes is null
@@ -527,7 +541,7 @@ public sealed record AppliedChangeDto(
             [
                 .. changes.Select(change => new AppliedChangeDto(
                     change.Address, change.Action, change.Outcome, change.Seconds, KubernetesObjectDto.From(change.Kubernetes),
-                    change.Error))
+                    change.Error, change.ExistingId))
             ];
 }
 
@@ -1177,7 +1191,8 @@ internal static class WorkflowMapping
         {
             StartedAt = steps.Min(step => step.StartedAt),
             WaitingOn = steps.FirstOrDefault(step => step.Status == StepStatus.Waiting)?.Reason,
-            Changes = ChangeCountsDto.From(ChangeCounts.Of(steps))
+            Changes = ChangeCountsDto.From(ChangeCounts.Of(steps)),
+            Imports = [.. execution.Imports.Select(import => new ResourceImportDto(import.Address, import.Id))]
         };
     }
 
