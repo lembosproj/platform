@@ -233,6 +233,26 @@ public class SampleDataSeederTests
         Assert.AreEqual(valid, !config.Validate().Any(), string.Join(" ", config.Validate()));
     }
 
+    // Why: a resource module finds its environment's resource group, vault and outbound address by the names the
+    // landing zone derives from its own name. Given the bare name instead, every resource fails at plan on a real
+    // subscription, looking for a group that does not exist; the emulator never showed it.
+    [TestMethod]
+    public void EveryResourceModule_ReadsItsEnvironmentAsTheLandingZoneNamesItself()
+    {
+        string Reference(IEnumerable<InputDeclaration> inputs, string name) =>
+            inputs.Single(input => input.Name == name).Bindings!.Single().Expression!.ToString();
+
+        foreach (var cloud in Northwind.Clouds)
+        {
+            var landingZone = Northwind.Blueprints.Single(blueprint =>
+                blueprint.Type == BlueprintType.Environment && blueprint.Name.StartsWith($"{cloud}/", StringComparison.Ordinal));
+            var named = Reference(BlueprintContracts.InputsFor(landingZone.Name), "name");
+
+            foreach (var resource in Northwind.ResourcesOn(cloud))
+                Assert.AreEqual(named, Reference(BlueprintContracts.InputsFor(resource.Blueprint), "environment"), resource.Blueprint);
+        }
+    }
+
     // Why: the emulator's AKS cluster has no Entra sign-in. Generated with the Entra exchange, every slot's target would
     // be refused a token at its first rollout; the admin credential is what the emulator gives.
     [TestMethod]

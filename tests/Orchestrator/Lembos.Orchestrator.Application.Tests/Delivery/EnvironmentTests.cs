@@ -438,6 +438,29 @@ public class EnvironmentTests
         Assert.AreEqual("ingressDomain", effective.DeclaredOutputs.Single().Name);
     }
 
+    // Why: the Portal lists an environment's versions in the order the read store gives them. Read oldest first, the
+    // version anybody is working on sat at the bottom of a list that only grows.
+    [TestMethod]
+    public async Task EnvironmentReadStore_ListsAnEnvironmentsVersionsNewestFirst()
+    {
+        var (actor, owner) = TestData.SeedPrincipals(_database.Context);
+        var environment = NewEnvironment(owner.Id, actor.Id, type: EnvironmentType.Dedicated);
+        foreach (var tag in new[] { "1.0.0", "1.0.1" })
+        {
+            environment.PublishNewVersion(
+                tag, EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, Guid.CreateVersion7()), Hosting.On(ATarget), null, false,
+                [new SlotDefinition("de", [SlotDimension.Of("country", "DE")])],
+                [], null, "seeded", actor.Id);
+        }
+        _database.Context.Environments.Add(environment);
+        await _database.Context.SaveChangesAsync();
+
+        await using var reading = _database.NewContext();
+        var versions = (await new EnvironmentReadStore(reading).GetVersionsForEnvironmentsAsync([environment.Id]))[environment.Id].ToList();
+
+        CollectionAssert.AreEqual(new[] { "1.0.1", "1.0.0" }, versions.Select(version => version.VersionTag).ToArray());
+    }
+
     [TestMethod]
     public async Task EnvironmentReadStore_GetVersionTags_NamesEachVersionAskedFor()
     {

@@ -130,9 +130,12 @@ internal static class BlueprintContracts
     /// The resources a component depends on, keyed by a handle: where each is, and where its credential lives, never
     /// the credential itself. The spec answers each from what the resource publishes where the component runs (ADR014).
     /// </summary>
+    /// <remarks>
+    /// A resource module publishes its endpoint and its port apart, and the chart joins them, so both are bound.
+    /// </remarks>
     private static InputDeclaration ResourceBindings() =>
         new("resourceBindings",
-            """{"type":"object","additionalProperties":{"type":"object","properties":{"endpoint":{"type":"string"},"secretRef":{"type":"string"}}}}""",
+            """{"type":"object","additionalProperties":{"type":"object","properties":{"endpoint":{"type":"string"},"port":{"type":["integer","null"]},"url":{"type":"string"},"secretRef":{"type":"string"}},"additionalProperties":false}}""",
             Description: "What it depends on, by handle: each resource's endpoint and the path its credential lives at.",
             DeclaredDefault: "{}",
             Bindings: [InputBinding.Supplied(string.Empty, InputProvider.Spec)]);
@@ -153,7 +156,9 @@ internal static class BlueprintContracts
         new("size_class", SizeClass, DeclaredDefault: "\"small\"",
             Description: "What each class means is the module's decision. Defaults to the environment's tier.",
             Bindings: [InputBinding.Read(string.Empty, "environment.outputs.tier").WithProvider(InputProvider.Spec)]),
-        Reads("environment", "environment.name", required: true),
+        // The qualified name, as the landing zone's own name: a resource finds its environment's group, vault and
+        // outbound address by the names the landing zone derives from it.
+        Reads("environment", "environment.qualifiedName", required: true),
         Reads("slot", "environment.slot.name"),
         new("tags", Labels,
             Bindings: [InputBinding.Literal(string.Empty, """{"managed-by":"lembos"}""")]),
@@ -282,7 +287,9 @@ internal static class BlueprintContracts
             Reads("entra_auth_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Environment("tags", Labels, "{}"),
             Environment("node_vm_size", Text,
-                description: "The nodes' VM size, instead of the stage's, where the region or subscription does not offer it.")
+                description: "The nodes' VM size, instead of the stage's, where the region or subscription does not offer it."),
+            Environment("node_count", """{"type":"integer","minimum":1}""",
+                description: "How many nodes, instead of the stage's. One 2-vCPU node holds little beyond AKS's own pods.")
         ]
     };
 

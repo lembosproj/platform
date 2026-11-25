@@ -712,9 +712,8 @@
     }
 
 
-    /// <summary>Newest first, the order the rail lists them in.</summary>
-    protected override IReadOnlyList<IGetEnvironment_Environment_Versions> Versions =>
-        [.. (Entity?.Versions ?? []).Reverse()];
+    /// <summary>Newest first, the order the rail lists them in and the read store already gives them.</summary>
+    protected override IReadOnlyList<IGetEnvironment_Environment_Versions> Versions => Entity?.Versions ?? [];
 
     protected override string TagOf(IGetEnvironment_Environment_Versions version) => version.VersionTag;
 

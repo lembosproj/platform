@@ -154,14 +154,14 @@ public class ArtifactFetcherTests
     // the worker may not reference the Orchestrator's seeding. A pin nothing checks is only checked by the first
     // deployment that refuses it, so every one is restated here against the package it names.
     [TestMethod]
-    [DataRow(Charts, "service", "1.0.1", "sha256:82e600c164fd6100a6d56cba3ed66edebaf9a5137ba15813121fa3100b2383a6", "Chart.yaml")]
-    [DataRow(Charts, "worker", "1.0.1", "sha256:77044ae169baee7a3f177218555bfd346cf113876dfb80e70e391300a868adae", "Chart.yaml")]
+    [DataRow(Charts, "service", "1.0.3", "sha256:e1e23a5ae39c75a8054765f819093d5cf8fc6d8ae76d19cc0f6d50e1cdb496fe", "Chart.yaml")]
+    [DataRow(Charts, "worker", "1.0.3", "sha256:1fefc86edff4316d1c67f32b16bb146fd6cbf95cb5c83301d7c2839ed77418a1", "Chart.yaml")]
     [DataRow(Modules, "aws/postgres", "1.0.0", "sha256:6a1cc7a613abd616c8ab266aebbedae7dd902f557758795ee1ae18eaf52b34f3", "main.tf")]
     [DataRow(Modules, "aws/redis", "1.0.0", "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a", "main.tf")]
     [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c", "main.tf")]
     [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b", "main.tf")]
     [DataRow(Modules, "azure/postgres", "1.0.1", "sha256:3ade0b0c857841302b6387df84b09cf7f2fae820293cdf04f91da2bc9f5d568e", "main.tf")]
-    [DataRow(Modules, "azure/redis", "1.0.1", "sha256:cd970f3b0caa4f708fbe3a71f797a054e6cc137a9a9fde0a93654223615418da", "main.tf")]
+    [DataRow(Modules, "azure/redis", "1.1.1", "sha256:9bc0ba72cd1a731cb20d8fa62ce39d6854c4f6af716461cc26843059c671ad8c", "main.tf")]
     [DataRow(Modules, "azure/landing-zone", "1.0.2", "sha256:715ba69c42a2155e8f7964e5da6c51252b10c61ab266b94e16d626b9d4283973", "main.tf")]
     [DataRow(Modules, "azure/namespace", "1.0.1", "sha256:341b6bb292740907ee24a70bc3e3791bd1530f938266198236043d24c9c93129", "main.tf")]
     public async Task TheSamplesPinnedVersions_ResolveToTheirDigests(

@@ -1072,6 +1072,7 @@ public sealed class SampleDataSeeder(
             {
                 var resource = EntityRef.To(CatalogEntityTypes.Resource, resourceId);
                 values.Add(InputValue.From($"resourceBindings.{handle}.endpoint", ValueReference.ToDependency(resource, "endpoint")));
+                values.Add(InputValue.From($"resourceBindings.{handle}.port", ValueReference.ToDependency(resource, "port")));
                 values.Add(InputValue.From($"resourceBindings.{handle}.secretRef", ValueReference.ToDependency(resource, "secret_ref")));
             }
             else if (components.TryGetValue(target, out var componentId)
