@@ -49,6 +49,9 @@ query ListWorkloadInstances(
       hasDrifted
       isOutOfDate
       awaitingFirstObservation
+      standing {
+        ...InstanceStandingFields
+      }
       isHealthy
       observed {
         health
@@ -73,6 +76,9 @@ query GetWorkloadInstance($id: UUID!) {
     hasDrifted
     isOutOfDate
     awaitingFirstObservation
+    standing {
+      ...InstanceStandingFields
+    }
     isHealthy
     environmentId
     environment {
@@ -217,6 +223,15 @@ query GetWorkloadInstance($id: UUID!) {
 #
 # Each type of instance names its own subject, gated on that catalog's read: a row reads whichever its type has, and a
 # reader who cannot read that catalog gets nothing rather than the other kind.
+# What stands at a placement, or what is being done to it, and the run that holds it: worked out by the server
+# (creating, updating, tearing down, checking, torn down, not built, drifted, out of date, unobserved, current).
+fragment InstanceStandingFields on InstanceStanding {
+  state
+  work {
+    ...GroupExecutionSummaryFields
+  }
+}
+
 fragment ComponentInstanceSubjectFields on ComponentInstance {
   component {
     id

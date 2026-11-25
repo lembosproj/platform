@@ -104,7 +104,11 @@ public static class ValueVocabulary
         // then. What takes the snapshot is the blueprint's business — a final snapshot on delete, say — so a
         // module wires its own parameter to this, and a teardown its retention asks a snapshot of is refused for a
         // blueprint that does not read it (ADR012).
-        "retention.snapshotBeforeDestroy"
+        "retention.snapshotBeforeDestroy",
+
+        // The instance's marks as a map of tags (ADR005), for a module whose provider tags nothing by itself: azurerm
+        // takes no tags for every resource, so its module merges these into each resource's own.
+        "instance.marks"
     };
 
     /// <summary>The named projections the platform performs. Kept very small on purpose.</summary>
@@ -501,7 +505,11 @@ public static class ValueVocabulary
             always: false, (type, _) => type != BlueprintType.Environment),
 
         Name("retention.snapshotBeforeDestroy",
-            "True on a teardown whose retention asks for a snapshot first.", always: true, Resource)
+            "True on a teardown whose retention asks for a snapshot first.", always: true, Resource),
+
+        Name("instance.marks",
+            "The instance's marks, as tags: lembos-instance and lembos-instance-type. Merge them into the tags of what a module makes with azurerm.",
+            always: true, Anywhere)
     ];
 
     private static bool Component(BlueprintType type, EnvironmentLevel? level) => type == BlueprintType.Component;

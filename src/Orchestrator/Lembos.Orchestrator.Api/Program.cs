@@ -12,6 +12,7 @@ using Lembos.Orchestrator.Infrastructure.Transcripts;
 using Lembos.ServiceDefaults;
 using Lembos.ServiceDefaults.Api.Auth;
 using Lembos.ServiceDefaults.Api.Errors;
+using Lembos.ServiceDefaults.Data;
 using Lembos.WorkflowTriggers;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,8 @@ builder.Services.AddDefaultCors(config.Cors.AllowedOrigins);
 // serves every context; what would otherwise be shared state is keyed by context inside it.
 builder.AddNpgsqlDbContext<OrchestratorDbContext>(
     connectionName: "orchestrator-db",
+    configureSettings: settings =>
+        settings.ConnectionString = PostgresConnectionStrings.WithoutGssEncryption(settings.ConnectionString),
     configureDbContextOptions: options => options.UseNpgsql(
         npgsqlOptions => npgsqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
     )

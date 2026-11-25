@@ -34,7 +34,8 @@ page and the `readiness` field show before anyone presses Publish (ADR017), per 
   target. A tool with no build pinned is a caution. Each input and output is asked again. A Terraform tool's
   **providers** are ready when the platform configures each one from a target or it needs none, blocked when nothing
   it reaches configures one, pending while they were read from a source the tool no longer names, and a caution when
-  they have not been read or could not be.
+  they have not been read or could not be. A module that needs `azurerm` and reads no `instance.marks` is a caution
+  too: what it makes would carry no instance mark, since `azurerm` takes no tags for every resource (ADR005).
 - **What only the version's type holds** — each fallback and required dimension.
 - **What only other blueprints can say**, which the application adds under the same sections: reads outside the
   environment contract, and a generated target reading what its level does not declare.

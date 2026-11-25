@@ -194,6 +194,12 @@ applied with against the values a new deploy would work out now. Inputs that dif
 deployment it checked stands: a new deployment puts back what the tool built. The same finding again changes nothing.
 A level has no drift check, so it is never said to have drifted. What a drift check counts for each tool is ADR005's.
 
+A workload instance's **standing** combines these with what is being done to it, worked out in one place
+(`InstanceStandings.Of`) from its lifecycle, its flags and the newest work at it. Work that has been reached and has not
+ended holds the instance, and makes it Creating where nothing stood before, Updating where something does, TearingDown
+for a teardown, or Checking for a drift check. Without such work it is TornDown, NotBuilt, Drifted, OutOfDate,
+Unobserved or Current.
+
 The values are compared **as a whole, never a chosen few**. Singling any out would decide the platform
 converges on that one and nothing else a chart takes, so an instance whose size class or ingress host
 had been changed by hand would read as not drifted. Which of a blueprint's values matter is the

@@ -114,9 +114,9 @@ public partial class InputBuilder : ComponentBase
 
         if (whole)
         {
-            // One side for the object: the one its properties share, or the spec's where they differ.
+            // One side for the object: the one its properties share, or the newcomer's where they differ.
             var declared = Draft.Members.Where(member => member.Value.IsDeclared).ToList();
-            var provider = ContractPresentation.Uniform(declared.Select(member => member.Value.Provider)) ?? ContractPresentation.Spec;
+            var provider = ContractPresentation.Uniform(declared.Select(member => member.Value.Provider)) ?? Draft.Newcomer;
 
             _members = declared.ToDictionary(member => member.Key, member => member.Value, StringComparer.Ordinal);
             Draft.Members.Clear();

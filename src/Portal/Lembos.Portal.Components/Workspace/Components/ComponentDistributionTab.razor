@@ -149,13 +149,7 @@
                         }
                     </MudTd>
                     <MudTd DataLabel="Observed">
-                        @* Never collapse unobserved into "no drift". *@
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StateColor(instance)">
-                            @(instance.HasDrifted ? "drifted"
-                              : instance.IsOutOfDate ? "out of date"
-                              : instance.AwaitingFirstObservation ? "unobserved"
-                              : "no drift")
-                        </MudChip>
+                        <StandingChip Standing="@instance.Standing" />
                         @if (instance.Observed?.Health is { Length: > 0 } health)
                         {
                             <MudText Typo="Typo.caption" Class="mud-text-secondary">@health.ToLowerInvariant()</MudText>
@@ -357,10 +351,5 @@
     }
 
     private static Color StateColor(IComponentPlacement instance) =>
-        ComponentDeliveryContext.PlacementTone(instance) switch
-        {
-            "warning" => Color.Warning,
-            "info" => Color.Info,
-            _ => Color.Success
-        };
+        InstanceStandingPresentation.Color(instance.Standing.State);
 }

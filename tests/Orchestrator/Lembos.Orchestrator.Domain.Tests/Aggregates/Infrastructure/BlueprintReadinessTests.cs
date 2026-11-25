@@ -337,6 +337,28 @@ public class BlueprintReadinessTests
         Assert.ThrowsExactly<OrchestratorDomainException>(() => blueprint.PublishVersion(draft.Id, null));
     }
 
+    // Why: azurerm takes no tags for every resource, so a module that does not pass the instance's marks on leaves
+    // nothing in Azure saying which instance made a resource. A caution, so modules written before stay publishable.
+    [TestMethod]
+    public void AnAzurermModuleNotGivenTheMarks_IsACaution_AndOneGivenThem_IsReady()
+    {
+        // Given
+        var blueprint = CreateBlueprint(tool: BlueprintToolType.Terraform);
+        var draft = Draft(blueprint, new TerraformTool(version: "1.9.8"));
+        Found(blueprint, draft);
+        blueprint.RecordDraftProviders(draft.Id, level: null, Read(draft, ProviderRequirement.For("azurerm", "hashicorp/azurerm")), null);
+
+        // When
+        var unmarked = Section(blueprint, draft, BlueprintSections.Providers);
+        blueprint.AddDraftInput(draft.Id, null, Declare.Reads("tags", BlueprintVersion.InstanceMarks), null);
+        var marked = Section(blueprint, draft, BlueprintSections.Providers);
+
+        // Then
+        Assert.AreEqual(ReadinessState.Caution, unmarked.State);
+        Assert.Contains("instance.marks", unmarked.Note);
+        Assert.AreEqual(ReadinessState.Ready, marked.State);
+    }
+
     [TestMethod]
     public void ProvidersEveryTargetOrNothingConfigures_AreReady()
     {

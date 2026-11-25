@@ -26,6 +26,18 @@ public static class TerraformProviderSources
         };
 
     /// <summary>
+    /// Providers that make resources taking tags and have no tags for every resource, so the instance's marks reach
+    /// what they make only through the module's own inputs (ADR005).
+    /// </summary>
+    private static readonly IReadOnlySet<string> Untagged = new HashSet<string>(StringComparer.Ordinal) { "hashicorp/azurerm" };
+
+    /// <summary>
+    /// Whether what a provider makes carries the instance's marks only where its module passes them on: true for
+    /// <c>azurerm</c>, which takes no provider-wide tags.
+    /// </summary>
+    public static bool MarksOnlyThroughTheModule(string source) => Untagged.Contains(Normalize(source));
+
+    /// <summary>
     /// Providers that reach nothing outside the tool step, so they are configured from no target at all.
     /// </summary>
     private static readonly IReadOnlySet<string> Credentialless = new HashSet<string>(StringComparer.Ordinal)

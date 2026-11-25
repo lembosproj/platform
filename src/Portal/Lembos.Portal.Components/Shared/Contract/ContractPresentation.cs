@@ -23,6 +23,12 @@ public static class ContractPresentation
         string.Equals(blueprintType, Environment, StringComparison.Ordinal);
 
     /// <summary>
+    /// Who answers an input, or a member, that nobody has bound yet: the environment on an environment blueprint, whose
+    /// inputs are its environment's, and the spec on any other. The server's import starts them the same way (ADR018).
+    /// </summary>
+    public static string NewcomerFor(string blueprintType) => MayLeaveToEnvironment(blueprintType) ? Environment : Spec;
+
+    /// <summary>
     /// The one word for who provides a bound place: <c>Spec</c>, <c>Environment</c>, or <c>Blueprint</c> where the
     /// place is closed. A closed place is one that the blueprint answers and nobody may change.
     /// </summary>

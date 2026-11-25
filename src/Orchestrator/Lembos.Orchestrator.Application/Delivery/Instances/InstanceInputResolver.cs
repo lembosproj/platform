@@ -211,7 +211,12 @@ internal sealed class InstanceInputResolver(
         var gathered = ResolutionContexts.For(
             subject, environment, version, work.SlotName, instance, target, artifact, specVersionTag, environmentBlueprintVersion);
 
-        var context = gathered with { Release = release, SnapshotBeforeDestroy = snapshot };
+        // The id and type the Worker stamps through the providers that take tags for every resource (ADR005).
+        var mark = work.InstanceRef is { } instanceRef
+            ? new InstanceMarkIdentity(instanceRef.Id, work.InstanceType.ToString().ToLowerInvariant())
+            : null;
+
+        var context = gathered with { Release = release, SnapshotBeforeDestroy = snapshot, Mark = mark };
 
         if (work.InstanceType is InstanceType.Foundation || (work.InstanceType is InstanceType.Slot && level == EnvironmentLevel.Foundation))
             context = context.ForFoundation();

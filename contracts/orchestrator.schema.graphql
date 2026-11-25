@@ -2651,6 +2651,9 @@ type ComponentInstance implements Instance & WorkloadInstance {
   slotDrainingUntil: DateTime
   slotName: String!
   slotState: String
+  standing: InstanceStanding!
+    @authorize(policy: "permission:automation:workflows:read")
+    @cost(weight: "10")
   subjectId: UUID!
   subjectType: String!
   type: InstanceType!
@@ -3904,6 +3907,11 @@ type InstanceSpecVersion {
   versionTag: String!
 }
 
+type InstanceStanding {
+  state: StandingState!
+  work: GroupExecutionSummary
+}
+
 type KubeClientCertificateCredential implements Credential {
   audit: Audit!
   canBeChecked: Boolean!
@@ -4826,6 +4834,9 @@ type ResourceInstance implements Instance & WorkloadInstance {
   slotDrainingUntil: DateTime
   slotName: String!
   slotState: String
+  standing: InstanceStanding!
+    @authorize(policy: "permission:automation:workflows:read")
+    @cost(weight: "10")
   subjectId: UUID!
   subjectType: String!
   type: InstanceType!
@@ -6048,6 +6059,7 @@ interface WorkloadInstance implements Instance {
   slotDrainingUntil: DateTime
   slotName: String!
   slotState: String
+  standing: InstanceStanding!
   subjectId: UUID!
   subjectType: String!
   type: InstanceType!
@@ -8603,6 +8615,19 @@ enum SlotState {
 enum SoftwareSystemStatus {
   ACTIVE
   ARCHIVED
+}
+
+enum StandingState {
+  CREATING
+  UPDATING
+  TEARING_DOWN
+  CHECKING
+  TORN_DOWN
+  NOT_BUILT
+  UNOBSERVED
+  DRIFTED
+  OUT_OF_DATE
+  CURRENT
 }
 
 enum StepGroupType {

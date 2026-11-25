@@ -119,33 +119,34 @@ public static class Northwind
     // ── Azure ──
 
     /// <summary>
-    /// <c>azure/landing-zone</c> 1.0.5: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
+    /// <c>azure/landing-zone</c> 1.0.6: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
     /// reaches its cluster through the subscription's identity (ADR011).
     /// </summary>
     /// <remarks>
     /// The Azure modules' patch versions name their tags without a slash, which Azure refuses in a tag's name and the
     /// emulator accepted. 1.0.3 takes node_vm_size, for a region or subscription that does not offer the stage's size;
     /// 1.0.4 takes node_count, since one 2-vCPU node cannot hold a component beside AKS's own pods, and 1.0.5 gives dev
-    /// and test two nodes of their own.
+    /// and test two nodes of their own. 1.0.6, with namespace 1.0.3, postgres 1.0.2 and redis 1.1.2, takes the
+    /// instance's marks as instance_marks and tags everything with them, since azurerm has no tags for every resource.
     /// </remarks>
-    private const string AzureLandingZoneDigest = "sha256:cd1fd2a844db797cc79f7c1beb8e24439f51e81ae40cd85b434a4ecab43ced31";
+    private const string AzureLandingZoneDigest = "sha256:e6c4f5d953b051da7090094978987a9d3717c3e85de194167daff9f5231e9763";
 
     /// <summary>
-    /// <c>azure/namespace</c> 1.0.2, the Azure landing zone's slot level, which tags the slot's identity as the resources
+    /// <c>azure/namespace</c> 1.0.3, the Azure landing zone's slot level, which tags the slot's identity as the resources
     /// are tagged.
     /// </summary>
-    private const string AzureSubstrateDigest = "sha256:44d2f5c855c277aa3e1374542bf69b6c866026705561d4fbcfb3d4bb18a4f925";
+    private const string AzureSubstrateDigest = "sha256:4d4b256e9aa57fbb3a02ab97c827d29409a7ce490ef028c2a682cfd3fc0eb9df";
 
     /// <summary>
-    /// <c>azure/postgres</c> and <c>azure/redis</c>, on the same five inputs as the AWS modules. Each finds its
-    /// environment's resource group, vault and outbound address by name.
+    /// <c>azure/postgres</c> 1.0.2 and <c>azure/redis</c>, on the same five inputs as the AWS modules and the instance's
+    /// marks. Each finds its environment's resource group, vault and outbound address by name.
     /// </summary>
-    private const string AzurePostgresDigest = "sha256:3ade0b0c857841302b6387df84b09cf7f2fae820293cdf04f91da2bc9f5d568e";
+    private const string AzurePostgresDigest = "sha256:78d3e9d9782490846273848ddce9b2747ecb604a8ed0b63c24065a3a3be643c7";
 
     /// <summary>
-    /// <c>azure/redis</c> 1.1.1: an Azure Managed Redis, since Azure no longer creates an Azure Cache for Redis.
+    /// <c>azure/redis</c> 1.1.2: an Azure Managed Redis, since Azure no longer creates an Azure Cache for Redis.
     /// </summary>
-    private const string AzureRedisDigest = "sha256:9bc0ba72cd1a731cb20d8fa62ce39d6854c4f6af716461cc26843059c671ad8c";
+    private const string AzureRedisDigest = "sha256:c260127ef9f0c27415b10f2f6817d4be34eaa163b95d9ee5d3ead8246d8f07fe";
 
     /// <summary>The blueprints every component, resource and environment in the sample is built from.</summary>
     /// <remarks>
@@ -182,11 +183,11 @@ public static class Northwind
             RunsOn: [LandingZone]),
 
         new("azure/postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.1", AzurePostgresDigest, Runtime,
+            "1.9.5", "1.0.2", AzurePostgresDigest, Runtime,
             "A PostgreSQL flexible server that admits only its environment's outbound address.",
             RunsOn: [AzureLandingZone]),
         new("azure/redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
-            "1.13.9", "1.1.1", AzureRedisDigest, Runtime,
+            "1.13.9", "1.1.2", AzureRedisDigest, Runtime,
             "An Azure Managed Redis reached over TLS only.",
             RunsOn: [AzureLandingZone]),
 
@@ -220,9 +221,9 @@ public static class Northwind
         // with Entra; the emulator's cluster has no Entra sign-in, so there the platform asks for the cluster's admin
         // credential instead (EmulatorMethod).
         new(AzureLandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.5", AzureLandingZoneDigest, Runtime,
+            "1.9.5", "1.0.6", AzureLandingZoneDigest, Runtime,
             "An environment on Azure: a network, AKS, a Key Vault and one outbound address, with a namespace per slot.",
-            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.2", AzureSubstrateDigest),
+            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.3", AzureSubstrateDigest),
             Generates:
             [
                 new SampleCatalog.Generation(

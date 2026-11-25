@@ -82,6 +82,10 @@ fragment ResourcePlacement on WorkloadInstance {
   hasDrifted
   isOutOfDate
   awaitingFirstObservation
+  # What stands there, or what is being done to it, and the run doing it: the server's word, so every page says it alike.
+  standing {
+    ...InstanceStandingFields
+  }
   # Whether the slot it stands in is draining — then this placement has to leave, by its owner's hand — and the day
   # it was asked to be gone by. Said by the server, so the tab, the band and the home page read one fact.
   mustLeave

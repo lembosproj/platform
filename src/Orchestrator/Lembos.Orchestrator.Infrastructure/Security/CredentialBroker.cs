@@ -337,6 +337,10 @@ internal sealed class CredentialBroker(
         }
     }
 
+    // Under the 10 seconds the Worker's call gets for each attempt (the standard resilience handler), so the check
+    // says which step of the connection stopped instead of reading "canceled".
+    private static readonly TimeSpan RelayProbePatience = TimeSpan.FromSeconds(8);
+
     private static async Task<CredentialIdentityProbe> ProbeRelayAsync(
         Credential credential,
         SmtpRelayIdentity relay,
@@ -347,7 +351,12 @@ internal sealed class CredentialBroker(
 
         try
         {
-            offersLogin = await MailTransport.ProbeAsync(MailRelay.At(relay.Url, relay.Security, relay.Username, password), ct);
+            offersLogin = await MailTransport.ProbeAsync(
+                MailRelay.At(relay.Url, relay.Security, relay.Username, password), RelayProbePatience, ct);
+        }
+        catch (MailRelayTimeoutException slow)
+        {
+            throw Refused(VerificationStatus.Unreachable, $"The relay at {relay.Url} did not answer in time. {slow.Message}");
         }
         catch (MailKit.Security.AuthenticationException refused)
         {

@@ -11,7 +11,11 @@ internal static class SetupDataExtensions
         public void AddPersistence(Action<DbContextOptionsBuilder> dbContextOptions)
         {
             builder.AddNpgsqlDbContext<ApplicationDbContext>("identity-db",
-                configureSettings: settings => settings.DisableRetry = true,
+                configureSettings: settings =>
+                {
+                    settings.DisableRetry = true;
+                    settings.ConnectionString = PostgresConnectionStrings.WithoutGssEncryption(settings.ConnectionString);
+                },
                 configureDbContextOptions: options =>
                 {
                     options.UseNpgsql(builder => builder.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));

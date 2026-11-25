@@ -451,6 +451,9 @@ query GetEnvironmentWorkloads(
       hasDrifted
       isOutOfDate
       awaitingFirstObservation
+      standing {
+        ...InstanceStandingFields
+      }
       observedAt
       observed {
         health

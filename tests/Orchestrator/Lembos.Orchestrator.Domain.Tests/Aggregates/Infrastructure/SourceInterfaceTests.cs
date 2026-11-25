@@ -19,17 +19,22 @@ public class SourceInterfaceTests
     private const string Autoscaling =
         """{"type":"object","properties":{"enabled":{"type":"boolean"},"limits":{"type":"object","properties":{"max":{"type":"integer"}}}}}""";
 
-    private static (Blueprint Blueprint, BlueprintVersion Draft) Draft(BlueprintToolType tool = BlueprintToolType.Terraform)
+    private static (Blueprint Blueprint, BlueprintVersion Draft) Draft(
+        BlueprintToolType tool = BlueprintToolType.Terraform,
+        bool environment = false)
     {
-        var blueprint = new ResourceBlueprint(QualifiedName.In("platform", "eks"), tool, Guid.CreateVersion7(), null, null);
+        Blueprint blueprint = environment
+            ? new EnvironmentBlueprint(QualifiedName.In("platform", "eks"), tool, Guid.CreateVersion7(), null, null)
+            : new ResourceBlueprint(QualifiedName.In("platform", "eks"), tool, Guid.CreateVersion7(), null, null);
         var draft = blueprint.DraftNewVersion("1.0.0", copyFrom: null, description: null, createdByUserId: null);
-        Found(blueprint, draft, Source, "sha256:a");
+        Found(blueprint, draft, Source, "sha256:a", environment ? EnvironmentLevel.Foundation : null);
         return (blueprint, draft);
     }
 
-    private static void Found(Blueprint blueprint, BlueprintVersion draft, BlueprintArtifactSource source, string digest)
+    private static void Found(
+        Blueprint blueprint, BlueprintVersion draft, BlueprintArtifactSource source, string digest, EnvironmentLevel? level = null)
     {
-        blueprint.ProposeDraftSource(draft.Id, level: null, source, null);
+        blueprint.ProposeDraftSource(draft.Id, level, source, null);
         blueprint.RecordDraftSourceCheck(draft.Id, source, BlueprintVersionAvailability.Available, null, digest, DateTimeOffset.UtcNow);
     }
 
@@ -37,10 +42,11 @@ public class SourceInterfaceTests
         Blueprint blueprint,
         BlueprintVersion draft,
         IReadOnlyList<ObservedInput> inputs,
-        IReadOnlyList<ObservedOutput>? outputs = null)
+        IReadOnlyList<ObservedOutput>? outputs = null,
+        EnvironmentLevel? level = null)
     {
-        var observed = SourceInterface.Observe(blueprint.Id, draft.Id, level: null, null);
-        observed.Begin(draft.Tool.Source!, "sha256:a", publishesOutputs: true, null);
+        var observed = SourceInterface.Observe(blueprint.Id, draft.Id, level, null);
+        observed.Begin(draft.ToolAt(level)!.Source!, "sha256:a", publishesOutputs: true, null);
         observed.Append("sha256:a", inputs, outputs ?? [], null);
         observed.Finish("sha256:a", inputs.Count, outputs?.Count ?? 0, null);
         return observed;
@@ -204,6 +210,36 @@ public class SourceInterfaceTests
             ["enabled", "limits.max"], autoscaling.Bindings.Where(binding => binding.Provider == InputProvider.Spec).Select(binding => binding.Path).ToList(), SequenceOrder.InAnyOrder);
 
         Assert.IsNull(draft.FindInput(level: null, "legacy"));
+    }
+
+    // Why: an environment blueprint's inputs are answered by its environment. Imported as the spec's, each new one had
+    // to be moved by hand, and one left as it came asked every spec for a value it has no business giving.
+    [TestMethod]
+    public void OnAnEnvironmentBlueprint_WhatTheModuleAdds_IsTheEnvironments()
+    {
+        // Given
+        const EnvironmentLevel foundation = EnvironmentLevel.Foundation;
+        var (blueprint, draft) = Draft(environment: true);
+        blueprint.AddDraftInput(draft.Id, foundation, new InputDeclaration("autoscaling",
+            """{"type":"object","properties":{"enabled":{"type":"boolean"}}}""",
+            Bindings: [InputBinding.Supplied("enabled", InputProvider.Spec)]), null);
+
+        var observed = Read(blueprint, draft,
+        [
+            new ObservedInput("node_count", 0, """{"type":"number"}""", false, null, "1"),
+            new ObservedInput("autoscaling", 1, Autoscaling, false, null, null)
+        ], level: foundation);
+
+        // When
+        SourceInterfaceImport.Apply(blueprint, draft.Id, observed, inputs: true, outputs: false, null);
+
+        // Then
+        Assert.AreEqual(InputProvider.Environment, draft.FindInput(foundation, "node_count")!.Bindings.Single().Provider);
+
+        var autoscaling = draft.FindInput(foundation, "autoscaling")!.Bindings
+            .ToDictionary(binding => binding.Path, binding => binding.Provider);
+        Assert.AreEqual(InputProvider.Spec, autoscaling["enabled"], "What the author chose is kept.");
+        Assert.AreEqual(InputProvider.Environment, autoscaling["limits.max"]);
     }
 
     // Why: a module's outputs are what other blueprints read; one the module stopped publishing must be offered for

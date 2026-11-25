@@ -271,6 +271,9 @@ as it names it then.
   last reading ended. The `read` step reports how many inputs, outputs and providers the module declares, and the
   last batch's recording is held to them. The `record` step counts the batches stored while they arrive. The
   `import` step reports what the import did.
+- **An imported row keeps who provides it**, wherever the module's new type still has the place. A row, or a member,
+  that the version did not take yet starts as the editor starts one: answered by the environment on an environment
+  blueprint, whose inputs are its environment's (ADR014), and by the spec on any other.
 - **What a module needs is not imported.** Its providers arrive whole with the reading's first batch, and a finished
   reading of the source the tool names now writes them to the draft as they are — whoever asked for what — since
   they are never an author's to choose ([ADR011](./adr011-execution-targets.md)).

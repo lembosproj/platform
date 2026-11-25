@@ -160,7 +160,7 @@ internal sealed record CloudflareProviderBlock(string? Alias, string TokenFile) 
 /// <para>
 /// The instance's marks are <c>azapi</c>'s <c>default_tags</c>. <c>azapi</c> gives them only to a resource that sets no
 /// tags of its own, and merges nothing into one that does. <c>azurerm</c> and <c>azuread</c> take no provider-wide
-/// tags.
+/// tags, so an <c>azurerm</c> module reads the marks as <c>instance.marks</c> instead (ADR005).
 /// </para>
 /// </remarks>
 /// <param name="SecretFile">The service principal's secret; null for a managed identity.</param>

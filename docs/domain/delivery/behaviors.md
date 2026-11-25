@@ -468,6 +468,11 @@ order it goes is ADR005's (§"A placement is made when something is deployed"). 
 altogether, the release draws it as a "Leaving" stage beside its path. The draft says what it leaves before it is
 published, as a caution under Destinations & release path, in the words the release acts on.
 
+The draft also cautions about a slot it places in that its environment has not built yet. A release cannot deploy there,
+and stops at that stage until the environment's provision builds it, by the same rule the release refuses the stage
+with (`EnvironmentProvision.AwaitsItsBuild`). It is a caution, not a refusal: the environment may be built before the
+release reaches it.
+
 ## Roll back
 
 ```mermaid

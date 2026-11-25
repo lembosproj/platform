@@ -34,6 +34,7 @@
                         Icon="@Type.Icon" IconColor="@Type.Color">
                 <Chips>
                     <StatusChip Value="@instance.Lifecycle" Outlined="true" />
+                    <StandingChip Standing="@instance.Standing" />
                 </Chips>
                 <Actions>
                     <EntityActionMenu Items="@ActionsFor(instance)" />
@@ -50,7 +51,7 @@
                             Hint="Whether what stands was changed outside Lembos, as the latest drift check found it."
                             Href="@TabHref(TabKeys.WhatStands)"
                             Tone="@(Drifted(instance) ? Color.Warning : Color.Default)" />
-                <StatFigure Label="Applied" Value="@(OutOfDate(instance) ? "out of date" : "up to date")"
+                <StatFigure Label="Applied" Value="@AppliedFigure(instance)"
                             Hint="Whether what runs is the versions and the values it is asked to run with. A deploy would change one that is out of date."
                             Tone="@(OutOfDate(instance) ? Color.Info : Color.Default)" />
                 <StatFigure Label="Health" Value="@HealthFigure(instance)"
@@ -627,6 +628,15 @@
             ? $"{SubjectName(instance)} in {environment.QualifiedName}/{instance.SlotName}"
             : $"{SubjectName(instance)} in {instance.SlotName}";
 
+
+    /// <remarks>
+    /// Where nothing stands there is nothing to be up to date: a torn-down placement read "up to date" beside its
+    /// Terminated chip.
+    /// </remarks>
+    private static string AppliedFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
+        instance.Standing.State is StandingState.TornDown or StandingState.NotBuilt ? "nothing stands"
+        : OutOfDate(instance) ? "out of date"
+        : "up to date";
 
     private static string HealthFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
         instance.Observed?.Health is { Length: > 0 } health ? health.ToLowerInvariant() : "not reported";

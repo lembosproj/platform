@@ -370,8 +370,8 @@ internal sealed class PassReleaseDestinationsCommandHandler(
 
         foreach (var group in deploys)
         {
-            if (await environmentInstances.GetForSlotAsync(environment.Id, group.SlotName, ct) is { IsStanding: false } slot
-                && !EnvironmentProvision.IsLeftOut(slot))
+            if (await environmentInstances.GetForSlotAsync(environment.Id, group.SlotName, ct) is { } slot
+                && EnvironmentProvision.AwaitsItsBuild(slot))
             {
                 unbuilt.Add($"'{slot.SlotName}'");
             }

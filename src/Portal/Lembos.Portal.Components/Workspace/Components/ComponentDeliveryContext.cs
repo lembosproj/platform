@@ -132,18 +132,21 @@ public sealed class ComponentDeliveryContext(
     ];
 
     /// <summary>
-    /// The tone of a slot's edge: drifted, out of date or waiting for its first report, or quiet.
+    /// The tone of a slot's edge, from the placement's standing: a warning where it drifted or is being torn down,
+    /// information where work is under way, it is out of date or nothing has reported, and quiet otherwise.
     /// </summary>
     /// <remarks>
-    /// A slot with nothing to report gets no colour. Every status here follows the same reason: colouring the
-    /// ordinary case lights up a healthy component, and the one wrong box is no longer easy to see. Drift is a
-    /// warning, never an error: someone changed what is deployed outside Lembos, and nothing failed (ADR017). Out of
-    /// date is information, and so is waiting: what is deployed is what Lembos applied, and a deploy would change it.
+    /// A slot with nothing to report gets no colour: colouring the ordinary case lights up a healthy component, and the
+    /// one wrong box is no longer easy to see. Drift is a warning, never an error: someone changed what is deployed
+    /// outside Lembos, and nothing failed (ADR017).
     /// </remarks>
     public static string PlacementTone(IComponentPlacement instance) =>
-        instance.HasDrifted ? "warning"
-        : instance.IsOutOfDate || instance.AwaitingFirstObservation ? "info"
-        : "quiet";
+        InstanceStandingPresentation.Color(instance.Standing.State) switch
+        {
+            Color.Warning => "warning",
+            Color.Info => "info",
+            _ => "quiet"
+        };
 
     /// <summary>
     /// The artifact actually running, when it is not the one this placement asks for.

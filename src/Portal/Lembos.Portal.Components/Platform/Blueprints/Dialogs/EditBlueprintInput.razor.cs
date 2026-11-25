@@ -34,13 +34,13 @@ public partial class EditBlueprintInput : BlueprintRowSheet
         if (InputName is { } name)
         {
             if ((Version is null ? [] : LevelContract.InputsAt(Version, Level)).FirstOrDefault(input => input.Name == name) is { } input)
-                _draft = InputDraft.From(input);
+                _draft = InputDraft.From(input, BlueprintType);
             else
                 Refusal = "This draft no longer has that input.";
         }
         else
         {
-            _draft = new InputDraft();
+            _draft = InputDraft.New(BlueprintType);
         }
     }
 

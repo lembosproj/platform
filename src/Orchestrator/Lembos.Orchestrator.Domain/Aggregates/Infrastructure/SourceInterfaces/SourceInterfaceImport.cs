@@ -172,6 +172,9 @@ public static class SourceInterfaceImport
                 "What was read is of another source than the one this level now names. Import again to read that one.");
         }
 
+        // Who answers an input nobody has bound yet: an environment blueprint's environment, as the author would choose
+        // for it in the editor, and otherwise the spec (ADR014).
+        var newcomer = blueprint is EnvironmentBlueprint ? InputProvider.Environment : InputProvider.Spec;
         var inputChanges = inputs ? InputDifferences(version, observed) : [];
         var outputChanges = outputs ? OutputDifferences(version, observed, reportedTypes) : [];
         var removedInputs = new List<string>();
@@ -181,11 +184,11 @@ public static class SourceInterfaceImport
             switch (change)
             {
                 case { Change: InterfaceChange.Added, Observed: { } input }:
-                    blueprint.AddDraftInput(versionId, observed.Level, Declare(input, current: null), actorId);
+                    blueprint.AddDraftInput(versionId, observed.Level, Declare(input, current: null, newcomer), actorId);
                     break;
 
                 case { Change: InterfaceChange.Changed, Observed: { } input, Current: { } row }:
-                    blueprint.UpdateDraftInput(versionId, observed.Level, row.Name, Declare(input, row), actorId);
+                    blueprint.UpdateDraftInput(versionId, observed.Level, row.Name, Declare(input, row, newcomer), actorId);
                     break;
 
                 case { Change: InterfaceChange.Removed, Current: { } row }:
@@ -239,7 +242,7 @@ public static class SourceInterfaceImport
 
     // ── What a row comes to ──
 
-    private static InputDeclaration Declare(ObservedInput input, InputDefinition? current)
+    private static InputDeclaration Declare(ObservedInput input, InputDefinition? current, InputProvider newcomer)
     {
         var type = TypeOf(input.TypeSchema, current?.TypeSchema);
 
@@ -249,7 +252,7 @@ public static class SourceInterfaceImport
             input.Required,
             current?.Description ?? input.Description,
             input.DefaultJson,
-            current is null ? SuppliedBySpec(type) : Rebind(input.Name, type, current),
+            current is null ? SuppliedBy(newcomer, type) : Rebind(input.Name, type, current, newcomer),
             // The blueprint's own narrowing, wherever the module's type still has the place and still leaves it room.
             current is null ? null : InputLimits.KeptFor(input.Name, type, current.Limits));
     }
@@ -262,10 +265,11 @@ public static class SourceInterfaceImport
         string.IsNullOrWhiteSpace(observed) ? current : observed;
 
     /// <summary>
-    /// What the author bound, wherever the module's type still has the place, and the spec for each member the module
-    /// newly declares. A member the author left unbound stays unbound, so the author keeps the module's default.
+    /// What the author bound, wherever the module's type still has the place, and <paramref name="newcomer"/> for each
+    /// member the module newly declares. A member the author left unbound stays unbound, so the author keeps the
+    /// module's default.
     /// </summary>
-    private static IReadOnlyList<InputBinding> Rebind(string name, string? type, InputDefinition current)
+    private static IReadOnlyList<InputBinding> Rebind(string name, string? type, InputDefinition current, InputProvider newcomer)
     {
         var leaves = TypeSchemaLocator.LeafPaths(type, SourceInterface.MaxTypeDepth);
         var before = TypeSchemaLocator.LeafPaths(current.TypeSchema, SourceInterface.MaxTypeDepth);
@@ -283,11 +287,11 @@ public static class SourceInterfaceImport
             return kept;
 
         if (leaves.Count == 0)
-            return kept.Count == 0 && before.Count > 0 ? SuppliedBySpec(type) : kept;
+            return kept.Count == 0 && before.Count > 0 ? SuppliedBy(newcomer, type) : kept;
 
         var fresh = leaves.Except(before, StringComparer.Ordinal)
             .Where(leaf => !kept.Any(binding => Overlaps(binding.Path, leaf)))
-            .Select(leaf => InputBinding.Supplied(leaf, InputProvider.Spec));
+            .Select(leaf => InputBinding.Supplied(leaf, newcomer));
 
         return [.. kept, .. fresh];
     }
@@ -303,12 +307,13 @@ public static class SourceInterfaceImport
             new OwnOutput(output.Sensitive));
 
     /// <summary>
-    /// Supplied by the spec, member by member for an object that names its members, as the editor starts an input.
+    /// Supplied by <paramref name="provider"/>, member by member for an object that names its members, as the editor
+    /// starts an input.
     /// </summary>
-    private static IReadOnlyList<InputBinding> SuppliedBySpec(string? typeSchema) =>
+    private static IReadOnlyList<InputBinding> SuppliedBy(InputProvider provider, string? typeSchema) =>
         TypeSchemaLocator.LeafPaths(typeSchema, SourceInterface.MaxTypeDepth) is { Count: > 0 } leaves
-            ? [.. leaves.Select(path => InputBinding.Supplied(path, InputProvider.Spec))]
-            : [InputBinding.Supplied(string.Empty, InputProvider.Spec)];
+            ? [.. leaves.Select(path => InputBinding.Supplied(path, provider))]
+            : [InputBinding.Supplied(string.Empty, provider)];
 
     // ── What counts as a change ──
 

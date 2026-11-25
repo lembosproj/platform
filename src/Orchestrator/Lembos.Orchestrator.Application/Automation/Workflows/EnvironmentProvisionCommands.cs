@@ -163,6 +163,12 @@ internal static class EnvironmentProvision
         || slot.Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated;
 
     /// <summary>
+    /// Whether a slot is declared and waits for a provision to build it, so that a release cannot deploy there yet. A
+    /// release refuses its stage for it, and a spec version's readiness says so before it is published.
+    /// </summary>
+    internal static bool AwaitsItsBuild(SlotInstance slot) => !slot.IsStanding && !IsLeftOut(slot);
+
+    /// <summary>
     /// Asks <paramref name="slot"/> to be what <paramref name="version"/> declares for it, and keeps the values it was
     /// given. Those values are resolved elsewhere, and a publish is not a reason to drop them.
     /// </summary>

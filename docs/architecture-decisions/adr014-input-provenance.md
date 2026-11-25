@@ -425,6 +425,7 @@ is a fact the destination promises — a checked one — or the context carries.
 | `target.*`                          | The execution target — `name`, `provider`, `type`, `supportsWorkloadIdentity` |
 | `spec.version`                      | The tag of the spec version a placement was made by                           |
 | `retention.snapshotBeforeDestroy`   | True on a resource's destroy whose retention asks for a snapshot              |
+| `instance.marks`                    | The instance's marks as tags, for a module whose provider takes none (ADR005) |
 | `release.*`, `values.*`             | For a chart's output only (above)                                             |
 
 A slot is a property of its environment, and the environment's outputs sit beside it, so both are written

@@ -17,11 +17,11 @@ namespace Lembos.Platform.Worker.Tools.Execution;
 /// to answer by the id. A spec version or a build stamped on every object would restart every pod at every deploy.
 /// </para>
 /// <para>
-/// <b>The Worker stamps them, and never asks a chart or a module to.</b> So every chart and module carries them, and
-/// its author has to do nothing. A chart's objects get them as Helm renders them (<c>HelmPostRenderer</c>). A module's
-/// resources get them through the AWS provider's <c>default_tags</c>, the Google provider's <c>default_labels</c> and
-/// <c>azapi</c>'s <c>default_tags</c>. <c>azurerm</c> has no provider-wide tags, so its resources carry the marks only
-/// where the module tags them.
+/// <b>The Worker stamps them, and asks a module to only where no provider can.</b> A chart's objects get them as Helm
+/// renders them (<c>HelmPostRenderer</c>). A module's resources get them through the AWS provider's
+/// <c>default_tags</c>, the Google provider's <c>default_labels</c> and <c>azapi</c>'s <c>default_tags</c>.
+/// <c>azurerm</c> has no provider-wide tags, so the Orchestrator hands the same two tags to its module as
+/// <c>instance.marks</c>, and the module merges them into each resource's tags.
 /// </para>
 /// </remarks>
 /// <param name="InstanceId">

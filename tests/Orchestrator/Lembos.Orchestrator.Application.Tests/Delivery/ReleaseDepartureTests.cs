@@ -83,12 +83,54 @@ public class ReleaseDepartureTests
             new PlacementRuleRepository(reading));
         var readiness = (await new GetInstanceSpecVersionReadinessQueryHandler(
                 new InstanceSpecRepository(reading), validator, new WorkloadInstanceRepository(reading),
-                new EnvironmentRepository(reading), new ComponentRepository(reading))
+                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading))
             .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
 
         var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);
         Assert.AreEqual(ReadinessState.Caution, placement.State);
         Assert.Contains($"Leaves {scenario.Environment.Name} · {scenario.SlotName}", placement.Note);
         Assert.Contains("as the release starts", placement.Note);
+    }
+    // Why: a release whose path reached an environment with nothing built deployed the stages before it, then failed its
+    // stage there and read as failed as a whole. Known before publishing, so the draft says it.
+    [TestMethod]
+    public async Task ADraftThatPlacesInASlotNothingHasBuilt_SaysSoAsACaution()
+    {
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var prod = new DeliveryEnvironment(
+            QualifiedName.Default("unbuilt-prod"), EnvironmentType.Shared, EnvironmentStage.Production,
+            scenario.OwnerId, null, scenario.ActorId);
+        var version = prod.PublishNewVersion(
+            "1.0.0", EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, Guid.CreateVersion7()), Hosting.On(scenario.ExecutionTarget.ToRef()), null, false, null, null, null, "seeded", scenario.ActorId);
+        _database.Context.Environments.Add(prod);
+        var desired = EnvironmentDesiredState.For(version, version.FindSlot(SlotDefinition.DefaultSlotName)!);
+        _database.Context.SlotInstances.Add(
+            new SlotInstance(prod.ToRef(), SlotDefinition.DefaultSlotName, desired, scenario.OwnerId, scenario.ActorId));
+
+        var spec = new InstanceSpec(
+            InstanceSpecType.Component, scenario.Component.ToRef(), scenario.OwnerId, scenario.ActorId);
+        var draft = spec.DraftNewVersion(
+            "1.1.0", scenario.BlueprintVersionRef(), null, scenario.ActorId,
+            intent: PlacementIntent.Of(
+                new PlacementIntentEntry(scenario.Environment.ToRef(), [scenario.SlotName]),
+                new PlacementIntentEntry(prod.ToRef(), [SlotDefinition.DefaultSlotName])));
+        _database.Context.InstanceSpecs.Add(spec);
+        await _database.Context.SaveChangesAsync();
+
+        await using var reading = _database.NewContext();
+        var validator = new InstanceSpecInputValidator(
+            new ComponentRepository(reading), new ResourceRepository(reading), new SoftwareSystemRepository(reading),
+            new BlueprintRepository(reading), new InstanceSpecRepository(reading), new EnvironmentRepository(reading),
+            new EnvironmentInstanceRepository(reading),
+            new PlacementRuleRepository(reading));
+        var readiness = (await new GetInstanceSpecVersionReadinessQueryHandler(
+                new InstanceSpecRepository(reading), validator, new WorkloadInstanceRepository(reading),
+                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading))
+            .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
+
+        var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);
+        Assert.AreEqual(ReadinessState.Caution, placement.State);
+        Assert.Contains($"Slot '{SlotDefinition.DefaultSlotName}' of {prod.Name} is not built yet", placement.Note);
+        Assert.DoesNotContain($"of {scenario.Environment.Name} is not built", placement.Note);
     }
 }

@@ -36,9 +36,11 @@ public sealed class InputDraft
 
     public string? DeclaredDefault { get; set; }
 
-    /// <summary>
-    /// Where the whole input comes from. A new input comes from the spec until the author chooses otherwise.
-    /// </summary>
+    /// <summary>Who answers what the author adds, until the author chooses otherwise.</summary>
+    /// <seealso cref="ContractPresentation.NewcomerFor"/>
+    public string Newcomer { get; private init; } = ContractPresentation.Spec;
+
+    /// <summary>Where the whole input comes from.</summary>
     public BindingDraft Whole { get; set; } = new() { Shape = BindingDraft.None, Provider = ContractPresentation.Spec };
 
     /// <summary>Where a member comes from, by dotted path.</summary>
@@ -172,14 +174,14 @@ public sealed class InputDraft
         var to = row.ParentPath.Length == 0 ? trimmed : $"{row.ParentPath}.{trimmed}";
 
         // A property added a moment ago had no name, so its path is its parent's: there is nothing yet to carry, and
-        // a member named for the first time is the spec's until said otherwise.
+        // a member named for the first time is the newcomer's until said otherwise.
         if (from.Length == 0 || from.EndsWith('.') || from == row.ParentPath)
         {
             if (BoundPerMember
                 && property.Type is not { Type: SchemaTypeDraft.Object, Properties.Count: > 0 }
                 && MemberAt(to) is { IsDeclared: false } named)
             {
-                named.Provider = ContractPresentation.Spec;
+                named.Provider = Newcomer;
             }
 
             return;
@@ -290,10 +292,22 @@ public sealed class InputDraft
         ];
     }
 
-    public static InputDraft From(IInputDefinitionFields input)
+    /// <summary>An input being added to a blueprint of <paramref name="blueprintType"/>.</summary>
+    public static InputDraft New(string blueprintType)
+    {
+        var newcomer = ContractPresentation.NewcomerFor(blueprintType);
+        return new InputDraft
+        {
+            Newcomer = newcomer,
+            Whole = new BindingDraft { Shape = BindingDraft.None, Provider = newcomer }
+        };
+    }
+
+    public static InputDraft From(IInputDefinitionFields input, string? blueprintType = null)
     {
         var draft = new InputDraft
         {
+            Newcomer = blueprintType is null ? ContractPresentation.Spec : ContractPresentation.NewcomerFor(blueprintType),
             OpenedAs = input.Name,
             Name = input.Name,
             Required = input.Required,

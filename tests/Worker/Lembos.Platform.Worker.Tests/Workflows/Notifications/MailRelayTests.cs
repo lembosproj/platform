@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Lembos.Core.Infrastructure;
 using Lembos.Mail;
 using Lembos.Platform.Worker.Workflows.Notifications.Configuration;
@@ -50,4 +52,46 @@ public class MailRelayTests
     [TestMethod]
     public void AFromAddressThatIsNotOne_IsRefused_NamingTheKey() =>
         Assert.Contains("Mail:FromAddress", Assert.ContainsSingle(new MailConfig { FromAddress = "nobody" }.Validate()));
+
+    // Why: a handshake held by a blocked revocation fetch read only "Operation canceled" once the caller gave up, and
+    // nothing said that the relay had been reached and which step had stopped.
+    [TestMethod]
+    public async Task ARelayWhoseHandshakeNeverFinishes_IsGivenUp_SayingSo()
+    {
+        using var silent = Silent();
+
+        var slow = await Assert.ThrowsExactlyAsync<MailRelayTimeoutException>(() => MailTransport.ProbeAsync(
+            new MailRelay("127.0.0.1", silent.Port, SecureSocketOptions.SslOnConnect), TimeSpan.FromMilliseconds(300)));
+
+        Assert.AreEqual(MailRelayStage.Greeting, slow.Stage);
+        StringAssert.Contains(slow.Message, "TLS handshake");
+        StringAssert.Contains(slow.Message, "port 80");
+    }
+
+    [TestMethod]
+    public async Task APlainRelayThatNeverGreets_IsGivenUp_WithoutBlamingTls()
+    {
+        using var silent = Silent();
+
+        var slow = await Assert.ThrowsExactlyAsync<MailRelayTimeoutException>(() => MailTransport.ProbeAsync(
+            new MailRelay("127.0.0.1", silent.Port, SecureSocketOptions.None), TimeSpan.FromMilliseconds(300)));
+
+        Assert.AreEqual(MailRelayStage.Greeting, slow.Stage);
+        StringAssert.Contains(slow.Message, "did not greet");
+    }
+
+    // A relay that accepts the connection and never says anything.
+    private static SilentRelay Silent()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return new SilentRelay(listener);
+    }
+
+    private sealed class SilentRelay(TcpListener listener) : IDisposable
+    {
+        public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        public void Dispose() => listener.Stop();
+    }
 }

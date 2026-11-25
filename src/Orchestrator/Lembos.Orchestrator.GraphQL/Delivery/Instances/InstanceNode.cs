@@ -57,6 +57,14 @@ public static partial class WorkloadInstanceNode
     /// </summary>
     public static Task<string?> GetCannotBeTornDownBecauseAsync([Parent] WorkloadInstanceModel instance) =>
         throw InstanceFields.Undeclared(instance, "cannotBeTornDownBecause");
+
+    /// <summary>
+    /// What stands there, or what is being done to it, worked out by the server so that every page says it alike: being
+    /// created, updated, torn down or checked, with the work that holds it; torn down; not built yet; or drifted, out of
+    /// date, unobserved or current.
+    /// </summary>
+    public static Task<InstanceStandingDto> GetStandingAsync([Parent] WorkloadInstanceModel instance) =>
+        throw InstanceFields.Undeclared(instance, "standing");
 }
 
 /// <summary>A built level of an environment's blueprint.</summary>
@@ -73,6 +81,12 @@ internal static class InstanceFields
     public static async Task<EnvironmentModel?> EnvironmentAsync(
         InstanceModel instance, IEnvironmentByIdDataLoader environmentById, CancellationToken cancellationToken) =>
         await environmentById.LoadAsync(instance.EnvironmentId, cancellationToken);
+
+    public static async Task<InstanceStandingDto> StandingAsync(
+        WorkloadInstanceModel instance,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceStandings.Of(instance, await latestGroupExecutionByInstanceId.LoadAsync(instance.Id, cancellationToken));
 
     public static async Task<GroupExecutionSummaryDto?> LatestGroupExecutionAsync(
         InstanceModel instance,

@@ -30,14 +30,68 @@ internal static class SpecReadinessCheck
         InstanceSpec spec,
         InstanceSpecVersion version,
         IReadOnlyList<ReleaseDeparture> departures,
+        IReadOnlyList<UnbuiltPlace> unbuilt,
         CancellationToken cancellationToken)
     {
         var problems = await validator.ProblemsAsync(
             spec, version.BlueprintVersionRef, version.InputValues, cancellationToken,
             version.Intent, version.ReleaseGraph, version.Retention);
 
-        return new DraftReadiness([.. NotesOn(spec, version), .. Leaving(departures), .. problems]);
+        return new DraftReadiness([.. NotesOn(spec, version), .. Leaving(departures), .. Unbuilt(unbuilt), .. problems]);
     }
+
+    /// <summary>The slots of one environment the version places in that wait for their environment to build them.</summary>
+    internal sealed record UnbuiltPlace(string EnvironmentName, IReadOnlyList<string> SlotNames);
+
+    /// <summary>
+    /// The slots the version places in that nothing has built yet. Each reads where the version would place it, by
+    /// the same rule its release refuses that stage with (<see cref="Automation.Workflows.EnvironmentProvision.AwaitsItsBuild"/>).
+    /// </summary>
+    internal static async ValueTask<IReadOnlyList<UnbuiltPlace>> UnbuiltAsync(
+        InstanceSpecVersion version,
+        IEnvironmentReader environments,
+        IEnvironmentInstanceReader environmentInstances,
+        CancellationToken ct)
+    {
+        var unbuilt = new List<UnbuiltPlace>();
+
+        foreach (var entry in version.Intent?.Entries ?? [])
+        {
+            var slots = new List<string>();
+
+            foreach (var slot in entry.Slots)
+            {
+                if (await environmentInstances.GetForSlotAsync(entry.EnvironmentRef.Id, slot.SlotName, ct) is { } instance
+                    && Automation.Workflows.EnvironmentProvision.AwaitsItsBuild(instance))
+                {
+                    slots.Add(slot.SlotName);
+                }
+            }
+
+            if (slots.Count > 0)
+            {
+                var name = (await environments.GetAsync(entry.EnvironmentRef.Id, ct))?.Name.ToString() ?? "an environment";
+                unbuilt.Add(new UnbuiltPlace(name, slots));
+            }
+        }
+
+        return unbuilt;
+    }
+
+    /// <summary>
+    /// A caution, not a refusal: the environment may be built before the release reaches it. Without it, a release
+    /// deployed the stages before and then failed its stage there, and read as failed as a whole (found in the AKS
+    /// install test of 1.0.0).
+    /// </summary>
+    private static IEnumerable<ReadinessItem> Unbuilt(IReadOnlyList<UnbuiltPlace> unbuilt) =>
+        unbuilt.Select(place => new ReadinessItem(
+            InstanceSpecSections.DestinationsAndReleasePath,
+            ReadinessState.Caution,
+            (place.SlotNames.Count == 1
+                ? $"Slot '{place.SlotNames[0]}' of {place.EnvironmentName} is not built yet"
+                : $"Slots {string.Join(" and ", place.SlotNames.Select(slot => $"'{slot}'"))} of {place.EnvironmentName} are not built yet")
+            + ": a release stops at that stage until the environment's provision builds "
+            + (place.SlotNames.Count == 1 ? "it." : "them.")));
 
     /// <summary>
     /// What the version leaves, shown in the section about where the version places. It is a caution, not a refusal.
@@ -103,6 +157,7 @@ internal sealed class GetInstanceSpecVersionReadinessQueryHandler(
     IInstanceSpecInputValidator validator,
     IWorkloadInstanceReader workloadInstances,
     IEnvironmentReader environments,
+    IEnvironmentInstanceReader environmentInstances,
     IComponentReader components)
     : IRequestHandler<GetInstanceSpecVersionReadinessQuery, ValueTask<IReadOnlyList<ReadinessSectionDto>?>>
 {
@@ -124,6 +179,9 @@ internal sealed class GetInstanceSpecVersionReadinessQueryHandler(
             spec, version, await ReleasePathResolver.OfAsync(version, environments, cancellationToken),
             workloadInstances, specs, environments, components, cancellationToken);
 
-        return ReadinessSectionDto.From(await SpecReadinessCheck.AssessAsync(validator, spec, version, departures, cancellationToken));
+        var unbuilt = await SpecReadinessCheck.UnbuiltAsync(version, environments, environmentInstances, cancellationToken);
+
+        return ReadinessSectionDto.From(
+            await SpecReadinessCheck.AssessAsync(validator, spec, version, departures, unbuilt, cancellationToken));
     }
 }

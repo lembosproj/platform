@@ -79,6 +79,20 @@ public sealed record ResolutionContext
     /// <c>retention.snapshotBeforeDestroy</c>. False for all other work.
     /// </summary>
     public bool SnapshotBeforeDestroy { get; init; }
+
+    /// <summary>
+    /// The instance the work is for, read as <c>instance.marks</c>: the marks the Worker stamps where a provider takes
+    /// them for every resource (ADR005). Null where no instance's work is being resolved.
+    /// </summary>
+    public InstanceMarkIdentity? Mark { get; init; }
+}
+
+/// <summary>The instance an instance's marks name: its id, and its type as a mark writes it.</summary>
+/// <param name="Type"><c>component</c>, <c>resource</c>, <c>foundation</c> or <c>slot</c>.</param>
+public sealed record InstanceMarkIdentity(Guid InstanceId, string Type)
+{
+    public const string InstanceKey = "lembos-instance";
+    public const string TypeKey = "lembos-instance-type";
 }
 
 /// <summary>The Helm release a tool step installs: its name, and the namespace it lives in.</summary>

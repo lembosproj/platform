@@ -43,6 +43,7 @@
                         <MudTh>What</MudTh>
                         <MudTh>Artifact</MudTh>
                         <MudTh>Lifecycle</MudTh>
+                        <MudTh>State</MudTh>
                         <MudTh>Health</MudTh>
                         <MudTh>Last observed</MudTh>
                     </HeaderContent>
@@ -89,6 +90,7 @@
                             }
                         </MudTd>
                         <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
+                        <MudTd DataLabel="State"><StandingChip Standing="@instance.Standing" /></MudTd>
                         <MudTd DataLabel="Health">
                             @if (instance.AwaitingFirstObservation)
                             {

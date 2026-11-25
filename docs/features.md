@@ -244,6 +244,9 @@ the tool. Each is shown as a fact, never guessed at, and neither is shown as the
 - **Out of date as of the last apply**: an apply records the values it applied with and what it built. Whether an
   instance is out of date is known as of the last apply that touched it. An instance with no apply yet is shown as
   unobserved, never as up to date.
+- **What is being done, said as it happens**: a placement whose run is under way reads as being created, updated, torn
+  down or checked, linked to that run, on every page that lists it. A torn-down placement reads as torn down, never as
+  free of drift.
 - **Inputs compared with now**: where an input's value now differs from the one applied — a dependency's outputs or
   an environment's values changed since — the instance shows the value now beside it. Inputs that differ make the
   instance out of date, not drifted.

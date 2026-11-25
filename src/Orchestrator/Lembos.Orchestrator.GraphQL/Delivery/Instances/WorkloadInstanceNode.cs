@@ -70,6 +70,14 @@ public static partial class ComponentInstanceNode
         CancellationToken cancellationToken) =>
         await latestGroupExecutionByInstanceId.LoadAsync(instance.Id, cancellationToken);
 
+    /// <inheritdoc cref="WorkloadInstanceNode.GetStandingAsync"/>
+    [FieldPermission(PermissionNames.AutomationWorkflowsRead)]
+    public static Task<InstanceStandingDto> GetStandingAsync(
+        [Parent] ComponentInstanceModel instance,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceFields.StandingAsync(instance, latestGroupExecutionByInstanceId, cancellationToken);
+
     [FieldPermission(PermissionNames.CatalogComponentsRead)]
     public static async Task<ComponentModel?> GetComponentAsync(
         [Parent] ComponentInstanceModel instance,
@@ -131,6 +139,14 @@ public static partial class ResourceInstanceNode
         ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
         CancellationToken cancellationToken) =>
         await latestGroupExecutionByInstanceId.LoadAsync(instance.Id, cancellationToken);
+
+    /// <inheritdoc cref="WorkloadInstanceNode.GetStandingAsync"/>
+    [FieldPermission(PermissionNames.AutomationWorkflowsRead)]
+    public static Task<InstanceStandingDto> GetStandingAsync(
+        [Parent] ResourceInstanceModel instance,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceFields.StandingAsync(instance, latestGroupExecutionByInstanceId, cancellationToken);
 
     [FieldPermission(PermissionNames.CatalogResourcesRead)]
     public static async Task<ResourceModel?> GetResourceAsync(

@@ -51,10 +51,21 @@ public abstract class BlueprintVersion : VersionEntity
     public bool ReadsSnapshotBeforeDestroy =>
         Levels.SelectMany(InputsAt).Any(input => input.Value is { } value && ReadsSnapshot(value));
 
-    private static bool ReadsSnapshot(DeclaredValue value) => value switch
+    private static bool ReadsSnapshot(DeclaredValue value) => Reads(value, SnapshotBeforeDestroy);
+
+    /// <summary>The reference a module reads to tag what it makes with the instance's marks.</summary>
+    public const string InstanceMarks = "instance.marks";
+
+    /// <summary>
+    /// Whether a level hands its module the instance's marks, because one of its inputs reads <see cref="InstanceMarks"/>.
+    /// </summary>
+    public bool ReadsInstanceMarksAt(EnvironmentLevel? level) =>
+        InputsAt(level).Any(input => input.Value is { } value && Reads(value, InstanceMarks));
+
+    private static bool Reads(DeclaredValue value, string name) => value switch
     {
-        DeclaredValue.Leaf { Expression: ReferenceExpression reference } => reference.Reference.ToString() == SnapshotBeforeDestroy,
-        DeclaredValue.Composite composite => composite.Members.Values.Any(ReadsSnapshot),
+        DeclaredValue.Leaf { Expression: ReferenceExpression reference } => reference.Reference.ToString() == name,
+        DeclaredValue.Composite composite => composite.Members.Values.Any(member => Reads(member, name)),
         _ => false
     };
 

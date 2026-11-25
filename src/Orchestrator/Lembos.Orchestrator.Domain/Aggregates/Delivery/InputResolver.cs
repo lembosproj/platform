@@ -433,6 +433,15 @@ public static class InputResolver
 
             "retention.snapshotBeforeDestroy" => JsonValue.Create(context.SnapshotBeforeDestroy),
 
+            // As tags, by the names the Worker's other marks on Azure and Google use: a tag key there takes no ':'.
+            "instance.marks" => context.Mark is { } mark
+                ? new JsonObject
+                {
+                    [InstanceMarkIdentity.InstanceKey] = mark.InstanceId.ToString(),
+                    [InstanceMarkIdentity.TypeKey] = mark.Type
+                }
+                : null,
+
             // Read by an output mapping only: the release is decided when the work is prepared.
             "release.name" => Value(context.Release?.Name),
             "release.namespace" => Value(context.Release?.Namespace),

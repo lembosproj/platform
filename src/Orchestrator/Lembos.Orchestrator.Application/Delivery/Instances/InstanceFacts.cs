@@ -21,6 +21,9 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 /// <param name="ToolContext">
 /// The tool's state and providers, or its release. Null until the configuration is worked out.
 /// </param>
+/// <param name="InstanceRef">
+/// The instance the work is for, whose marks it carries; null for a placement's group not bound to one yet.
+/// </param>
 internal sealed record InstanceFacts(
     InstanceType InstanceType,
     EntityRef SubjectRef,
@@ -34,7 +37,8 @@ internal sealed record InstanceFacts(
     EntityRef? ArtifactRef,
     EntityRef? SpecVersionRef,
     InstanceOperation Operation,
-    bool IsRollback)
+    bool IsRollback,
+    EntityRef? InstanceRef = null)
 {
     public bool IsEnvironmentLevel => InstanceType is InstanceType.Foundation or InstanceType.Slot;
 
@@ -55,7 +59,7 @@ internal sealed record InstanceFacts(
             group.Level is InstanceType.Component or InstanceType.Resource ? workflow.Subject : group.RequireInstance(),
             group.EnvironmentRef, group.EnvironmentVersionRef, group.SlotName, group.BlueprintVersionRef, group.Tool,
             resolved?.ExecutionTargetRef, resolved?.ToolContext, artifactRef, group.SpecVersionRef,
-            group is TeardownStepGroup ? InstanceOperation.Destroy : InstanceOperation.Apply, isRollback);
+            group is TeardownStepGroup ? InstanceOperation.Destroy : InstanceOperation.Apply, isRollback, group.InstanceRef);
     }
 
     /// <summary>
@@ -67,5 +71,5 @@ internal sealed record InstanceFacts(
             instance.Type, instance.SubjectRef, instance.EnvironmentRef, instance.Desired.EnvironmentVersionRef,
             instance.SlotName, instance.Desired.BlueprintVersionRef, standing.ToolType, standing.ExecutionTargetRef,
             standing.ToolContext, instance.Desired.ArtifactRef, instance.Desired.InstanceSpecVersionRef, InstanceOperation.Apply,
-            IsRollback: false);
+            IsRollback: false, instance.ToRef());
 }

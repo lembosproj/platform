@@ -32,9 +32,18 @@ public class ComponentDeliveryContextTests
         string stage = "dev",
         Guid? environment = null,
         (Guid Id, string? Tag)? desired = null,
-        (Guid Id, string? Tag)? running = null) =>
+        (Guid Id, string? Tag)? running = null,
+        StandingState? state = null) =>
         Stub.Of<IGetComponentDelivery_Instances_Items>(new
         {
+            // As the server works it out, unless the test names one.
+            Standing = Stub.Of<IGetComponentDelivery_Instances_Items_Standing>(new
+            {
+                State = state ?? (drifted ? StandingState.Drifted
+                    : outOfDate ? StandingState.OutOfDate
+                    : unobserved ? StandingState.Unobserved
+                    : StandingState.Current)
+            }),
             Id = Guid.CreateVersion7(),
             EnvironmentId = environment ?? Guid.CreateVersion7(),
             Environment = Stub.Of<IGetComponentDelivery_Instances_Items_Environment>(new { QualifiedName = $"{stage}-env", Stage = stage }),
@@ -200,6 +209,16 @@ public class ComponentDeliveryContextTests
     {
         Assert.AreEqual("info", ComponentDeliveryContext.PlacementTone(Instance("a", outOfDate: true)));
         Assert.AreEqual("warning", ComponentDeliveryContext.PlacementTone(Instance("a", drifted: true, outOfDate: true)));
+    }
+
+    // Why: a torn-down placement drew in the ordinary colour beside one standing as asked, and one being built drew
+    // nothing to show that work was under way.
+    [TestMethod]
+    public void ASlotTornDown_IsQuiet_AndOneBeingBuilt_IsInformation()
+    {
+        Assert.AreEqual("quiet", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.TornDown)));
+        Assert.AreEqual("info", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.Creating)));
+        Assert.AreEqual("warning", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.TearingDown)));
     }
 
     // Why: the artifact running is worth saying only when it disagrees, and unobserved is not disagreement. A build with

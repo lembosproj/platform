@@ -5,17 +5,18 @@
 @*
     The drift view, and the closest thing this platform has to a work queue.
 
-    One row is one building block in one slot of one environment. Three facts about it are carried in three
+    One row is one building block in one slot of one environment. Two facts about it are carried in two
     separate columns, and keeping them separate is the entire point of the screen:
 
-      Drift    — desired and observed disagree. Computed only for Live instances.
-      Observed — whether anything has reported at all. A Pending instance is not drifted, it has simply not
-                 been acted on, and rendering that as "no drift" reads as a clean bill of health.
-      Health   — what is running is failing. Deliberately excluded from drift: an instance running exactly
-                 the right versions and falling over is an application problem, and answering it as drift
-                 sends a reconciler to redeploy code that is already correct.
+      State  — what stands there, or what is being done to it, as the server works it out: drifted, out of
+               date, unobserved or current where it stands; being created, updated, torn down or checked,
+               linked to the run; torn down, or not built yet. A placement that nothing stands at is never
+               "no drift", which reads as a clean bill of health.
+      Health — what is running is failing. Deliberately excluded from drift: an instance running exactly
+               the right versions and falling over is an application problem, and answering it as drift
+               sends a reconciler to redeploy code that is already correct.
 
-    Fold any two of those together and somebody is sent to fix the wrong thing.
+    Fold the two together and somebody is sent to fix the wrong thing.
 *@
 
 <PageTitle>Instances · Lembos</PageTitle>
@@ -63,7 +64,7 @@
                         <MudTh>Environment</MudTh>
                         <MudTh>Slot</MudTh>
                         <MudTh>Lifecycle</MudTh>
-                        <MudTh>Drift</MudTh>
+                        <MudTh>State</MudTh>
                         <MudTh>Health</MudTh>
                         <MudTh>Last observed</MudTh>
                     </HeaderContent>
@@ -104,37 +105,7 @@
                         </MudTd>
                         <MudTd DataLabel="Slot">@instance.SlotName</MudTd>
                         <MudTd DataLabel="Lifecycle"><StatusChip Value="@instance.Lifecycle" /></MudTd>
-                        <MudTd DataLabel="Drift">
-                            @if (instance.HasDrifted)
-                            {
-                                <MudTooltip Text="A drift check found what stands changed outside Lembos.">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Warning"
-                                             Variant="Variant.Text">drifted</MudChip>
-                                </MudTooltip>
-                            }
-                            else if (instance.IsOutOfDate)
-                            {
-                                @* Not drift: what stands is what Lembos applied, and a deploy would change it (ADR005). *@
-                                <MudTooltip Text="What runs is not what it is asked to run: a release is under way or did not finish.">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Info"
-                                             Variant="Variant.Text">out of date</MudChip>
-                                </MudTooltip>
-                            }
-                            else if (instance.AwaitingFirstObservation)
-                            {
-                                @* Not "no drift". Nothing has reported, so there is nothing to compare
-                                   against — and saying "no drift" here would assert convergence the
-                                   platform has no evidence for. *@
-                                <MudTooltip Text="Nothing has reported yet, so there is nothing to compare against.">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Info"
-                                             Variant="Variant.Text">unobserved</MudChip>
-                                </MudTooltip>
-                            }
-                            else
-                            {
-                                <MudText Typo="Typo.body2" Class="mud-text-secondary">no drift</MudText>
-                            }
-                        </MudTd>
+                        <MudTd DataLabel="State"><StandingChip Standing="@instance.Standing" /></MudTd>
                         <MudTd DataLabel="Health"><StatusChip Value="@instance.Observed?.Health" /></MudTd>
                         <MudTd DataLabel="Last observed"><Timestamp Value="@instance.ObservedAt" /></MudTd>
                     </RowTemplate>

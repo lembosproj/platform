@@ -228,18 +228,27 @@ cluster — which changes no version and no input. An instance running exactly t
 operational problem, and counting it as either would send a reconciler to redeploy correct code. An instance nothing has
 reported on is a third state, not a clean bill of health.
 
+**The server says what stands at a placement, in one word** (`standing`), so every page and the CLI say it alike: being
+created, updated, torn down or checked while work holds it (ADR012's lease), with that run; torn down, or not built yet,
+where nothing stands; and otherwise drifted, out of date, unobserved or current, in that order. A torn-down placement is
+never "no drift", and one being built is never read as what it was before its run.
+
 **What Lembos installs carries its own mark**, so anything watching a cluster or an account finds it without asking:
 the instance's id and its type (`component`, `resource`, `foundation` or `slot`). Every object a chart's release
 installs carries the labels `lembos.dev/instance` and `lembos.dev/instance-type`, and every AWS resource a module makes
 the tags `lembos:instance` and `lembos:instance-type`. Google's label keys and some Azure tags take no `:`, so every
 Google resource carries the labels `lembos-instance` and `lembos-instance-type`, and so does every Azure resource
-`azapi` makes, as tags, unless it sets tags of its own. `azurerm` has no tags for every resource, so a resource it makes
-carries the marks only where its module tags it. Neither mark changes while the instance stands, so the marks never
+`azapi` makes, as tags, unless it sets tags of its own. `azurerm` has no tags for every resource, so the marks reach
+what it makes only through its module: the platform hands them over as `instance.marks`, a map of those two tags, and
+the module merges it into each resource's tags. This is the one place a module is asked for something, because no
+provider setting can do it. A blueprint whose module needs `azurerm` and reads no `instance.marks` is published with a
+caution saying what it makes will carry no mark; it is not refused, since a module written before the marks were offered
+must stay publishable. Neither mark changes while the instance stands, so the marks never
 change an object at a deploy; everything else — the subject, the environment, the slot, what was applied — the
 Orchestrator answers by the id. The marks are only on each object's own labels: never in a selector, which cannot
 change, nor in a pod template, which would restart every workload the first time they appeared. A mark whose value
 changed at each deploy would restart every pod at every spec version, so none does. The Worker stamps them (ADR012), so
-no chart or module author is asked for anything.
+no chart or module author is asked for anything, except an `azurerm` module's author, as above.
 
 Only the tool can say what changed outside it, so a **drift check** asks it, and changes nothing. ADR012 runs the check
 as a workflow; what counts as drift is decided here:

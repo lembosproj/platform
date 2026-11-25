@@ -168,11 +168,15 @@ internal static class BlueprintContracts
     ];
 
     /// <summary>
-    /// The five inputs every Azure resource module takes: the AWS modules' without the engine's version, which each
-    /// module pins itself.
+    /// The inputs every Azure resource module takes: the AWS modules' without the engine's version, which each module
+    /// pins itself, and the instance's marks, which azurerm cannot add to every resource as the AWS provider does
+    /// (ADR005).
     /// </summary>
     private static InputDeclaration[] AzureResourceModule() =>
-        [.. ResourceModule(engineVersion: "").Where(input => input.Name != "engine_version")];
+        [.. ResourceModule(engineVersion: "").Where(input => input.Name != "engine_version"), InstanceMarks()];
+
+    /// <summary>The instance's marks, which an Azure module merges into every resource's tags (ADR005).</summary>
+    private static InputDeclaration InstanceMarks() => Reads("instance_marks", "instance.marks", Labels);
 
     private static readonly OutputDeclaration[] ResourceOutputs =
     [
@@ -286,6 +290,7 @@ internal static class BlueprintContracts
             Reads("workload_identity_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Reads("entra_auth_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Environment("tags", Labels, "{}"),
+            InstanceMarks(),
             Environment("node_vm_size", Text,
                 description: "The nodes' VM size, instead of the stage's, where the region or subscription does not offer it."),
             Environment("node_count", """{"type":"integer","minimum":1}""",
@@ -315,7 +320,8 @@ internal static class BlueprintContracts
                 """{"type":"object","properties":{"requests_cpu":{"type":"string"},"requests_memory":{"type":"string"},"limits_cpu":{"type":"string"},"limits_memory":{"type":"string"},"pods":{"type":"integer"}}}""",
                 "{}", "What this slot may consume of the shared cluster."),
             Environment("allowed_namespaces", """{"type":"array","items":{"type":"string"}}""", "[]",
-                "Which other namespaces may reach this one. Empty means only itself.")
+                "Which other namespaces may reach this one. Empty means only itself."),
+            InstanceMarks()
         ],
 
         ["aws/namespace"] =

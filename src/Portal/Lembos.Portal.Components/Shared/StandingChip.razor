@@ -1,0 +1,33 @@
+@*
+    A placement's standing as the server says it, one chip on every page that lists placements. While its work is under
+    way the chip links to the run, so a placement being built leads to what is building it.
+*@
+
+@if (Standing is { } standing)
+{
+    <MudTooltip Text="@InstanceStandingPresentation.Explanation(standing.State)">
+        @if (standing.Work is { } work && InstanceStandingPresentation.IsUnderWay(standing.State))
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.State)"
+                     Href="@InstanceStandingPresentation.WorkHref(work)">
+                @InstanceStandingPresentation.Label(standing.State)
+            </MudChip>
+        }
+        else
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.State)">
+                @InstanceStandingPresentation.Label(standing.State)
+            </MudChip>
+        }
+    </MudTooltip>
+}
+else
+{
+    @* An em dash, not an empty cell, as StatusChip shows an absent status. *@
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">&#8212;</MudText>
+}
+
+@code {
+    /// <summary>The placement's standing; null for a reader of an older Orchestrator.</summary>
+    [Parameter] public IInstanceStandingFields? Standing { get; set; }
+}

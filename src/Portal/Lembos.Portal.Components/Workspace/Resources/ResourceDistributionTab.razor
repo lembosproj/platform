@@ -106,13 +106,7 @@
                         <MudText Typo="Typo.body2">@Delivery!.From(instance)</MudText>
                     </MudTd>
                     <MudTd DataLabel="Observed">
-                        @* Never collapse unbuilt into "no drift". *@
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@StateColor(instance)">
-                            @(instance.HasDrifted ? "drifted"
-                              : instance.IsOutOfDate ? "out of date"
-                              : instance.AwaitingFirstObservation ? "not built yet"
-                              : "no drift")
-                        </MudChip>
+                        <StandingChip Standing="@instance.Standing" />
                         @if (instance.ObservedAt is { } observed)
                         {
                             <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">
@@ -255,12 +249,6 @@
         _fetchedTotal = result.Data?.Placements?.TotalCount;
     }
 
-    /// <remarks>
-    /// Drift is a warning, never an error, because nothing failed (ADR017). Out of date is information, as not built
-    /// yet is. A deploy would change it.
-    /// </remarks>
     private static Color StateColor(IResourcePlacement instance) =>
-        instance.HasDrifted ? Color.Warning
-        : instance.IsOutOfDate || instance.AwaitingFirstObservation ? Color.Info
-        : Color.Success;
+        InstanceStandingPresentation.Color(instance.Standing.State);
 }

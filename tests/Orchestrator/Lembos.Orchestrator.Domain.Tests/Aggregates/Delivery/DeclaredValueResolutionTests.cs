@@ -95,6 +95,21 @@ public class DeclaredValueResolutionTests
         Assert.IsTrue(Read("target.supportsWorkloadIdentity", context)!.GetValue<bool>());
     }
 
+    // Why: azurerm takes no tags for every resource, so its module tags what it makes from this map. Without it, nothing
+    // in Azure said which instance made a resource.
+    [TestMethod]
+    public void TheInstancesMarks_AreAMapOfTags_ByTheNamesAzureTakes()
+    {
+        var instance = Guid.CreateVersion7();
+        var context = Context(Checkout) with { Mark = new InstanceMarkIdentity(instance, "resource") };
+
+        var marks = Read("instance.marks", context)!.AsObject();
+
+        Assert.AreEqual(instance.ToString(), marks["lembos-instance"]!.GetValue<string>());
+        Assert.AreEqual("resource", marks["lembos-instance-type"]!.GetValue<string>());
+        Assert.AreEqual(2, marks.Count);
+    }
+
     // Why: the two roots a destination defines rather than the platform. Their keys are held to a contract when a
     // blueprint is written; resolving them is by key alone.
     [TestMethod]

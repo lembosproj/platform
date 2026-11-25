@@ -908,6 +908,19 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
                 $"'{unsupported}' is {unsupported.Source}, which nothing the platform reaches configures. It configures "
                 + $"{TerraformProviderSources.ConfiguredSources}, and providers that need no credential.");
         }
+
+        // A caution, since a module may tag nothing that matters, and a refusal would hold every module written before
+        // the marks were offered. Without it, nothing in Azure said which instance made a resource (finding 59 of the
+        // AKS install test of 1.0.0).
+        if (read.Requirements.FirstOrDefault(requirement => TerraformProviderSources.MarksOnlyThroughTheModule(requirement.Source))
+                is { } untagged
+            && !version.ReadsInstanceMarksAt(level))
+        {
+            yield return new ReadinessItem(section, ReadinessState.Caution,
+                $"What it makes with '{untagged}' will not carry the instance's marks: {untagged.Source} has no tags for "
+                + $"every resource. Read {BlueprintVersion.InstanceMarks} in the input its module merges into each "
+                + "resource's tags.");
+        }
     }
 
     /// <summary>Whether a version of this blueprint builds the cluster a level's state would be kept in.</summary>
