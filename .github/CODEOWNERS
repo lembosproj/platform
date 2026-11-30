@@ -5,4 +5,4 @@
 # The last matching pattern takes precedence.
 # https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
-*                                                 @lembosproj/craftsmen
+* @lembosproj/craftsmen

@@ -34,12 +34,13 @@
 
     <RecoveryCodeList Codes="@_recoveryCodes"/>
 
-    @* A full navigation: the return address is the sign-in's /connect/authorize, which answers with a redirect to the
-       client's own origin, and enhanced navigation fetches it instead and goes nowhere. *@
-    <MudStaticButton Class="mt-6" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
-                     Href="@SignInCompletion.LocalOrHome(ReturnUrl)" FullWidth="true" data-enhance-nav="false">
+    @* A link, so MudButton: MudStaticButton drops Href and renders a submit button, which outside a form does nothing.
+       A full navigation too: the return address is the sign-in's /connect/authorize, which answers with a redirect to
+       the client's own origin, and enhanced navigation fetches it instead and goes nowhere. *@
+    <MudButton Class="mt-6" Size="Size.Medium" Variant="Variant.Filled" Color="Color.Primary"
+               Href="@SignInCompletion.LocalOrHome(ReturnUrl)" FullWidth="true" data-enhance-nav="false">
         I have saved them — continue
-    </MudStaticButton>
+    </MudButton>
 }
 else if (_key is not null)
 {
