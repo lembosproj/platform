@@ -210,6 +210,10 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   version reads is not built there yet, or work made before the release is still changing it, so the deploy never
   reads outputs that are missing or about to change. Where nothing is building it, the reason says what to do and the
   release's owners are told; the dependency's work ending lets the release go on.
+- **A release waits at a slot nothing has built**: a release that reaches a slot its environment has not built yet
+  waits there, naming the slot, rather than reading as deployed or failing what the earlier stages deployed. The
+  provision that builds the slot lets it go on, and a person may give it up meanwhile. A spec version's draft cautions
+  about such a slot before it is published, and offers to leave that environment out of the version.
 - **Leaving is a release's work too**: a version that stops naming a place ends the placement there through
   its release — a destroy of the release's own, inside that environment after its deploys and before its exit gate
   where the version still runs there, so a move between slots never takes the old one away first — and the draft says
@@ -217,6 +221,13 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
 - **Taking a placement away by hand**: a person tears down a placement with a reason, as a teardown workflow.
   Decommission policy is asked before and again of the destroy plan, a resource's grace period is waited out, and the
   state the platform kept goes with what it described. A spec version that still names the slot places it there again.
+  A teardown that stopped before it finished says so on the placement, with its run, and offers **Tear down again**
+  beside Keep.
+- **An interrupted apply goes on, and a lost resource is adopted**: an apply cut off partway, by a restarted node
+  or a stopped worker, goes on in the same attempt while its new plan does only less of what was approved; any other
+  plan asks for approval again. A resource that an earlier try at the same instance made, but the state did not
+  record, fails its row with the resource's ID, and a retry may adopt it: the next attempt imports it, so policy and
+  approval see the import. Nothing else is adopted, so a teardown never takes away a resource Lembos did not make.
 - **Capacity-aware execution**: a worker admits tool work only while its container is under its CPU and memory
   targets and its workspace volume has room, up to a ceiling; what it holds back is queue backlog a fleet
   scales on, and the caches a worker keeps are bounded by how recently tool work used them.
