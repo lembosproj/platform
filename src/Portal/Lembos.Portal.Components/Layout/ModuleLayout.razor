@@ -1,6 +1,8 @@
 @inherits LayoutComponentBase
 @layout PortalLayout
+@implements IDisposable
 @inject NavigationManager Nav
+@inject LayoutService Theme
 
 @*
     A module, browsed: the frame every list page shares. Its header, its rail of kinds and its results card stay on
@@ -34,6 +36,12 @@
     </div>
 
     <div class="browser page-fill">
+        @* The boxes reach the window's bottom, and below the kinds the rail's box was empty. The module's piece of
+           one shore fills that corner and reaches a little under the results, behind the kinds and the rows: it says
+           where the reader is and asks for nothing. *@
+        <img class="@($"browser-scene browser-scene-{type.Module.Root}{(Theme.IsDarkMode ? null : " browser-scene-light")}")"
+             src="@Assets[type.Module.Scene]" alt="" />
+
         <aside class="browser-rail">
             <MudPaper Outlined="true" Elevation="0" Class="pa-2 browser-kinds">
                 @*
@@ -81,11 +89,6 @@
                     }
                 </MudNavMenu>
 
-                @* The box reaches the window's bottom to end on the results card's line, and below the kinds it was an
-                   empty box. The module's emblem, faint, says where the reader is and asks for nothing. *@
-                <div class="browser-mark" aria-hidden="true">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">@((MarkupString)type.Module.Emblem)</svg>
-                </div>
             </MudPaper>
 
             <div class="browser-compact">
@@ -118,7 +121,10 @@
 
                 @* Keyed by the kind, so another list's rows fade in where the last one's were. *@
                 <div class="browser-card-body list-body" @key="type">
-                    @Body
+                    @* An empty list's tile in its kind's colour, the tile the kind has in the rail. *@
+                    <CascadingValue Name="@RequestState.EmptyIconColorName" Value="@((Color?)type.Color)">
+                        @Body
+                    </CascadingValue>
                 </div>
             </div>
         </section>
@@ -131,6 +137,14 @@ else
 
 @code {
     private EntityType? Type => TypeAt(Nav.ToAbsoluteUri(Nav.Uri).AbsolutePath);
+
+    // The shore is a night painting, and on the light theme it is lightened (see ModuleLayout.razor.css), so the
+    // frame follows a change of theme.
+    protected override void OnInitialized() => Theme.MajorUpdateOccurred += OnThemeChanged;
+
+    private void OnThemeChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Theme.MajorUpdateOccurred -= OnThemeChanged;
 
     /// <summary>
     /// The kind a list's path names, or a module root's default kind. The root forwards there (ModuleRedirect), and

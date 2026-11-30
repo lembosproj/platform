@@ -271,7 +271,7 @@
                                        EmptyDescription="No component declares that it provides or consumes this API." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, api.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, api.Id)" Icon="@LembosIcons.Ui.Audit" IconColor="Color.Default">
                     <AuditTrail EntityId="@api.Id" />
                 </MudTabPanel>
             </DetailTabs>

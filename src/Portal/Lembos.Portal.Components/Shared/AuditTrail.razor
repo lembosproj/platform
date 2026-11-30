@@ -58,7 +58,7 @@ else
             <RequestState Busy="@_busy" Error="@_error" OnRetry="@Load"
                           IsEmpty="@(!_busy && _error is null && _page is { TotalCount: 0 })"
                           EmptyTitle="@(IsFiltered ? "Nothing matches" : "Nothing recorded yet")"
-                          EmptyIcon="@LembosIcons.Ui.History"
+                          EmptyIcon="@LembosIcons.Ui.Audit"
                           EmptyDescription="@(IsFiltered
                                                 ? "No entry matches these filters. Clear them to see the whole trail."
                                                 : "Nothing has happened to this since it was created.")">
@@ -71,44 +71,9 @@ else
                     }
                 </EmptyActions>
                 <ChildContent>
-                    <MudTable Items="@(_page?.Items ?? [])" Hover="true" Dense="true" Elevation="0"
-                              Breakpoint="Breakpoint.Sm">
-                        <HeaderContent>
-                            <MudTh>What happened</MudTh>
-                            <MudTh>Actor</MudTh>
-                            <MudTh>When</MudTh>
-                            <MudTh />
-                        </HeaderContent>
-                        <RowTemplate Context="entry">
-                            <MudTd DataLabel="What happened">
-                                <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description" />
-                            </MudTd>
-                            <MudTd DataLabel="Actor" Style="white-space:nowrap">
-                                <ActorChip Actor="@entry.Actor" />
-                            </MudTd>
-                            <MudTd DataLabel="When" Style="white-space:nowrap"><Timestamp Value="@entry.Timestamp" /></MudTd>
-                            <MudTd Style="text-align:right">
-                                @if (entry.Payload is { Length: > 0 })
-                                {
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                               OnClick="@(() => Toggle(entry.Id))">
-                                        @(_expanded.Contains(entry.Id) ? "Hide" : "Details")
-                                    </MudButton>
-                                }
-                            </MudTd>
-                        </RowTemplate>
-                        <ChildRowContent Context="entry">
-                            @if (_expanded.Contains(entry.Id))
-                            {
-                                <MudTr>
-                                    <td colspan="4" class="pa-3">
-                                        <AuditPayload Payload="@entry.Payload" PayloadType="@entry.PayloadType"
-                                                      CorrelationId="@entry.CorrelationId" />
-                                    </td>
-                                </MudTr>
-                            }
-                        </ChildRowContent>
-                    </MudTable>
+                    @* The log's own table. What each entry is about varies only when the trail takes in what was
+                       delivered for the subject; one entity's trail is about that entity on every row. *@
+                    <AuditEntriesTable Items="@(_page?.Items ?? [])" ShowAbout="@(SubjectType is { Length: > 0 })" />
 
                     <Pager Count="@TotalPages" Selected="@_pageNumber" SelectedChanged="@OnPageChanged" />
                 </ChildContent>
@@ -155,18 +120,9 @@ else
     /// </summary>
     private IGetAuditRetention_AuditRetention? _retention;
 
-    /// <summary>The entries whose raw facts are open. Several at once, so two can be compared.</summary>
-    private readonly HashSet<Guid> _expanded = [];
-
     private DateOnly Today => AuditPeriods.Today(Time);
 
     private DateOnly? Earliest => AuditPeriods.Earliest(_retention?.Since, Time);
-
-    private void Toggle(Guid id)
-    {
-        if (!_expanded.Remove(id))
-            _expanded.Add(id);
-    }
 
     private int TotalPages => _page is null ? 0 : (_page.TotalCount + PageSize - 1) / PageSize;
 

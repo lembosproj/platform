@@ -102,7 +102,7 @@ Conventional prefixes — `feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `style
 | `change-domain-model` | Changing an aggregate, value object, domain event or invariant         |
 | `ef-migrations`       | Adding a migration after a model change                                |
 | `add-portal-page`     | Building or changing a Portal page, dialog or GraphQL client operation |
-| `draw-icons`          | Drawing or replacing an icon for a concept or a Portal module          |
+| `draw-icons`          | Choosing or replacing a Phosphor icon for a concept or a module        |
 | `architecture-docs`   | Writing an ADR, a LEP, or updating domain docs                         |
 | `prepare-pr`          | Writing the commit message and PR description                          |
 | `aspire*`             | Starting, stopping and observing the running platform                  |

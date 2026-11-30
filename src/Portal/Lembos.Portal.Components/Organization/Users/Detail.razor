@@ -292,7 +292,7 @@
                                       EmptyDescription="No active role grants them anything. Assigning a role is what changes this." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, user.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, user.Id)" Icon="@LembosIcons.Ui.Audit" IconColor="Color.Default">
                     <AuditTrail EntityId="@user.Id" />
                 </MudTabPanel>
             </DetailTabs>

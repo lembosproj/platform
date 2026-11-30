@@ -1624,3 +1624,25 @@ button.filter-pill:not(:has(.filter-pill-label)) {
     max-width: 100%;
     min-width: 0;
 }
+
+/*
+    A status that is under way (LembosIcons.Progress.Running): its ring turns about its own centre. Stilled for a
+    reader who asks for less motion, where the open ring alone still reads as unfinished.
+*/
+.lembos-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: lembos-spin 1.2s linear infinite;
+}
+
+@keyframes lembos-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lembos-spin {
+        animation: none;
+    }
+}

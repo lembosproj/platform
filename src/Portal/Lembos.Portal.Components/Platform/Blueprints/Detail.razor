@@ -856,7 +856,7 @@
                                  Empty="Nothing checked or read yet. A version's artifacts are checked when its source is saved, and on request." />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, blueprint.Id)" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, blueprint.Id)" Icon="@LembosIcons.Ui.Audit" IconColor="Color.Default">
                     <AuditTrail EntityId="@blueprint.Id" />
                 </MudTabPanel>
             </DetailTabs>

@@ -36,6 +36,19 @@ public partial class RequestState : ComponentBase
 
     [Parameter] public string EmptyIcon { get; set; } = LembosIcons.Ui.Inbox;
 
+    /// <summary>
+    /// The colour of the empty state's tile. Unset, it is the colour the frame around it passes down (a module's list
+    /// passes its kind's, so an empty list shows the tile its kind has in the rail), and otherwise neutral.
+    /// </summary>
+    [Parameter] public MudBlazor.Color? EmptyIconColor { get; set; }
+
+    [CascadingParameter(Name = EmptyIconColorName)] private MudBlazor.Color? FrameIconColor { get; set; }
+
+    /// <summary>The name a frame passes its colour down under, for <see cref="EmptyIconColor"/>.</summary>
+    public const string EmptyIconColorName = "EmptyIconColor";
+
+    private MudBlazor.Color IconColor => EmptyIconColor ?? FrameIconColor ?? MudBlazor.Color.Default;
+
     /// <summary>An action offered from the empty state, such as creating the first one.</summary>
     [Parameter] public RenderFragment? EmptyActions { get; set; }
 

@@ -273,7 +273,7 @@
 
                 @* The trail of who changed what. "Audit" on every detail page, and "Activity" is the work that ran —
                    two tabs called the same thing is how a reader stops trusting either. *@
-                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, component.Id, "component")" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, component.Id, "component")" Icon="@LembosIcons.Ui.Audit" IconColor="Color.Default">
                     <AuditTrail EntityId="@component.Id" SubjectType="component" />
                 </MudTabPanel>
             </DetailTabs>

@@ -183,7 +183,7 @@
                                  Empty="@NothingProvisioned" OnChanged="@ReloadDeliveryAsync" />
                 </MudTabPanel>
 
-                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, resource.Id, "resource")" Icon="@LembosIcons.Ui.History" IconColor="Color.Default">
+                <MudTabPanel Text="Audit" Tag="@AuditTrail.Counter(Orchestrator, resource.Id, "resource")" Icon="@LembosIcons.Ui.Audit" IconColor="Color.Default">
                     <AuditTrail EntityId="@resource.Id" SubjectType="resource" />
                 </MudTabPanel>
             </DetailTabs>

@@ -4,11 +4,10 @@ namespace Lembos.Components.Icons;
 /// One glyph per domain concept, named after the concept rather than after the picture.
 /// </summary>
 /// <remarks>
-/// A screen asks for <see cref="Component"/>, not for a brick, so changing a concept's icon is one edit here. The
-/// concepts a reader comes to Lembos for are drawn for it (<see cref="LembosGlyphs"/>), so they read as this product
-/// and not as a stock set. The rest is from Phosphor, whose action and state icons people already know. Both draw their
-/// lines 1.5 units wide, because two weights side by side look like two products. The duotone weight lets a concept on
-/// its tinted tile sit beside a vendor's full-colour mark (<see cref="LembosBrands"/>) without looking fainter.
+/// A screen asks for <see cref="Component"/>, not for a puzzle piece, so changing a concept's icon is one edit here.
+/// Every glyph is Phosphor's (<see cref="PhosphorGlyphs"/>): one family, drawn by people who draw icons for a living.
+/// Glyphs drawn for Lembos beside them read as a second, rougher set. The duotone weight lets a concept on its tinted
+/// tile sit beside a vendor's full-colour mark (<see cref="LembosBrands"/>) without looking fainter.
 /// <para>
 /// Most of these concepts have no screen yet. They are declared so that a later screen uses the glyph chosen here.
 /// </para>
@@ -16,56 +15,47 @@ namespace Lembos.Components.Icons;
 public static class LembosIcons
 {
     // ── Portal modules ──
-    // Drawn from Greek shipbuilding, where the product's name comes from, because a module is a place in the Portal and
-    // not a thing in it. The concepts inside a module are drawn the way the industry draws them, so they need no
-    // explaining.
-    public static readonly string Workspace = LembosGlyphs.Workbench.Duotone;
-    public static readonly string Platform = LembosGlyphs.HullFrame.Duotone;
-    public static readonly string Organization = LembosGlyphs.Crew.Duotone;
-
-    /// <summary>A module's emblem, drawn faint under its list of kinds.</summary>
-    public static class Emblem
-    {
-        public static readonly string Workspace = LembosGlyphs.Workbench.Silhouette;
-        public static readonly string Platform = LembosGlyphs.HullFrame.Silhouette;
-        public static readonly string Organization = LembosGlyphs.Crew.Silhouette;
-    }
+    // In pictures the industry already uses, as the concepts inside them are: the developer's applications, the
+    // platform's layers, the organisation's buildings.
+    public static readonly string Workspace = PhosphorGlyphs.Duotone.AppWindow;
+    public static readonly string Platform = PhosphorGlyphs.Duotone.Stack;
+    public static readonly string Organization = PhosphorGlyphs.Duotone.Buildings;
 
     // ── Catalog ──
-    public static readonly string BusinessDomain = LembosGlyphs.BusinessDomain.Duotone;
-    public static readonly string SoftwareSystem = LembosGlyphs.SoftwareSystem.Duotone;
-    public static readonly string Component = LembosGlyphs.Brick.Duotone;
-    public static readonly string Api = LembosGlyphs.BallAndSocket.Duotone;
-    public static readonly string Resource = LembosGlyphs.ManagedStore.Duotone;
+    public static readonly string BusinessDomain = PhosphorGlyphs.Duotone.MapTrifold;
+    public static readonly string SoftwareSystem = PhosphorGlyphs.Duotone.TreeStructure;
+    public static readonly string Component = PhosphorGlyphs.Duotone.PuzzlePiece;
+    public static readonly string Api = PhosphorGlyphs.Duotone.PlugsConnected;
+    public static readonly string Resource = PhosphorGlyphs.Duotone.Database;
     public static readonly string ApiSpecVersion = PhosphorGlyphs.Duotone.Scroll;
-    public static readonly string CatalogDependency = LembosGlyphs.Linked.Duotone;
+    public static readonly string CatalogDependency = PhosphorGlyphs.Duotone.Link;
     public static readonly string BusinessDomainType = PhosphorGlyphs.Duotone.Tag;
 
     // ── Delivery ──
-    public static readonly string Environment = LembosGlyphs.PipelineStage.Duotone;
+    public static readonly string Environment = PhosphorGlyphs.Duotone.Cloud;
     public static readonly string EnvironmentStage = PhosphorGlyphs.Duotone.FlowArrow;
     public static readonly string EnvironmentType = PhosphorGlyphs.Duotone.Tag;
-    public static readonly string Slot = LembosGlyphs.Rack.Duotone;
+    public static readonly string Slot = PhosphorGlyphs.Duotone.HardDrives;
     public static readonly string SlotDimension = PhosphorGlyphs.Duotone.GridNine;
-    public static readonly string InstanceSpec = LembosGlyphs.OrderSheet.Duotone;
+    public static readonly string InstanceSpec = PhosphorGlyphs.Duotone.ClipboardText;
     public static readonly string InstanceTopology = PhosphorGlyphs.Duotone.TreeStructure;
     public static readonly string ResourceNeed = PhosphorGlyphs.Duotone.Wrench;
     public static readonly string SecretReference = PhosphorGlyphs.Duotone.Key;
-    public static readonly string WorkloadInstance = LembosGlyphs.Drift.Duotone;
-    public static readonly string DesiredState = LembosGlyphs.DashedTarget.Duotone;
+    public static readonly string WorkloadInstance = PhosphorGlyphs.Duotone.Cube;
+    public static readonly string DesiredState = PhosphorGlyphs.Duotone.Target;
     public static readonly string ObservedState = PhosphorGlyphs.Duotone.Eye;
-    public static readonly string Rollout = LembosGlyphs.Route.Duotone;
+    public static readonly string Rollout = PhosphorGlyphs.Duotone.Path;
     public static readonly string RolloutPlan = PhosphorGlyphs.Duotone.Path;
     public static readonly string RunStep = PhosphorGlyphs.Duotone.PlayCircle;
     public static readonly string ResolvedConfiguration = PhosphorGlyphs.Duotone.ListChecks;
     public static readonly string PolicyEvaluation = PhosphorGlyphs.Duotone.ShieldCheck;
-    public static readonly string Release = LembosGlyphs.VersionTag.Duotone;
+    public static readonly string Release = PhosphorGlyphs.Duotone.Tag;
     public static readonly string ReleasePromotion = PhosphorGlyphs.Duotone.TrendUp;
 
     // ── Governance ──
-    public static readonly string Policy = LembosGlyphs.Shield.Duotone;
+    public static readonly string Policy = PhosphorGlyphs.Duotone.Shield;
     public static readonly string PolicyVersion = PhosphorGlyphs.Duotone.ShieldPlus;
-    public static readonly string PolicyRule = LembosGlyphs.ShieldRule.Duotone;
+    public static readonly string PolicyRule = PhosphorGlyphs.Duotone.ShieldCheck;
     public static readonly string PolicyFact = PhosphorGlyphs.Duotone.Info;
     public static readonly string PolicyScope = PhosphorGlyphs.Duotone.Crosshair;
     public static readonly string PolicyEnforcement = PhosphorGlyphs.Duotone.LockKey;
@@ -73,37 +63,37 @@ public static class LembosIcons
     public static readonly string PolicyFacts = PhosphorGlyphs.Duotone.ListBullets;
     public static readonly string PolicyRuleOutcome = PhosphorGlyphs.Duotone.CheckCircle;
     public static readonly string PolicyDecision = PhosphorGlyphs.Duotone.GitDiff;
-    public static readonly string ExecutionTargetRule = LembosGlyphs.FilterFork.Duotone;
+    public static readonly string ExecutionTargetRule = PhosphorGlyphs.Duotone.Funnel;
     public static readonly string EnvironmentScopeSelector = PhosphorGlyphs.Duotone.Funnel;
-    public static readonly string ExecutionTargetRequirement = LembosGlyphs.HexCheck.Duotone;
+    public static readonly string ExecutionTargetRequirement = PhosphorGlyphs.Duotone.SealCheck;
     public static readonly string ExecutionTargetResolver = PhosphorGlyphs.Duotone.MagnifyingGlass;
-    public static readonly string AuditLog = LembosGlyphs.Ledger.Duotone;
+    public static readonly string AuditLog = PhosphorGlyphs.Duotone.Scroll;
 
     // ── Infrastructure ──
-    public static readonly string Blueprint = LembosGlyphs.TemplateSheet.Duotone;
+    public static readonly string Blueprint = PhosphorGlyphs.Duotone.FileCode;
     public static readonly string BlueprintVersion = PhosphorGlyphs.Duotone.Code;
     public static readonly string BlueprintType = PhosphorGlyphs.Duotone.Tag;
-    public static readonly string BlueprintArtifactSource = LembosGlyphs.ParcelSource.Duotone;
-    public static readonly string Tool = LembosGlyphs.Wrench.Duotone;
+    public static readonly string BlueprintArtifactSource = PhosphorGlyphs.Duotone.CloudArrowDown;
+    public static readonly string Tool = PhosphorGlyphs.Duotone.Wrench;
     public static readonly string ExecutionTargetTemplate = PhosphorGlyphs.Duotone.Files;
     public static readonly string BlueprintVersionAvailability = PhosphorGlyphs.Duotone.CloudCheck;
-    public static readonly string ExecutionTarget = LembosGlyphs.Cluster.Duotone;
-    public static readonly string Credential = LembosGlyphs.KeyAndSecret.Duotone;
-    public static readonly string SourceAccess = LembosGlyphs.SourceKey.Duotone;
-    public static readonly string Artifact = LembosGlyphs.Parcel.Duotone;
-    public static readonly string ArtifactProvenance = LembosGlyphs.ParcelHistory.Duotone;
+    public static readonly string ExecutionTarget = PhosphorGlyphs.Duotone.CirclesThree;
+    public static readonly string Credential = PhosphorGlyphs.Duotone.Key;
+    public static readonly string SourceAccess = PhosphorGlyphs.Duotone.LockKey;
+    public static readonly string Artifact = PhosphorGlyphs.Duotone.Package;
+    public static readonly string ArtifactProvenance = PhosphorGlyphs.Duotone.Fingerprint;
 
     // ── Organization ──
     public static readonly string Principal = PhosphorGlyphs.Duotone.UserCircle;
-    public static readonly string User = LembosGlyphs.Person.Duotone;
-    public static readonly string ServiceAccount = LembosGlyphs.Robot.Duotone;
-    public static readonly string Group = LembosGlyphs.OrgChart.Duotone;
-    public static readonly string Role = LembosGlyphs.KeyBadge.Duotone;
-    public static readonly string Permission = LembosGlyphs.Ticket.Duotone;
-    public static readonly string BuiltInRole = LembosGlyphs.KeyBadge.Duotone;
+    public static readonly string User = PhosphorGlyphs.Duotone.User;
+    public static readonly string ServiceAccount = PhosphorGlyphs.Duotone.Robot;
+    public static readonly string Group = PhosphorGlyphs.Duotone.UsersThree;
+    public static readonly string Role = PhosphorGlyphs.Duotone.IdentificationBadge;
+    public static readonly string Permission = PhosphorGlyphs.Duotone.Ticket;
+    public static readonly string BuiltInRole = PhosphorGlyphs.Duotone.IdentificationBadge;
     public static readonly string Owner = PhosphorGlyphs.Duotone.CrownSimple;
     public static readonly string OwnershipAuthority = PhosphorGlyphs.Duotone.UserCircleGear;
-    public static readonly string ScopeGrant = LembosGlyphs.ScopedBadge.Duotone;
+    public static readonly string ScopeGrant = PhosphorGlyphs.Duotone.IdentificationCard;
     public static readonly string Delegation = PhosphorGlyphs.Duotone.UserSwitch;
 
     /// <summary>
@@ -115,33 +105,33 @@ public static class LembosIcons
     /// </remarks>
     public static class Solid
     {
-        public static readonly string BusinessDomain = LembosGlyphs.BusinessDomain.Bold;
-        public static readonly string SoftwareSystem = LembosGlyphs.SoftwareSystem.Bold;
-        public static readonly string Component = LembosGlyphs.Brick.Bold;
-        public static readonly string Api = LembosGlyphs.BallAndSocket.Bold;
-        public static readonly string Resource = LembosGlyphs.ManagedStore.Bold;
-        public static readonly string Policy = LembosGlyphs.Shield.Bold;
-        public static readonly string Blueprint = LembosGlyphs.TemplateSheet.Bold;
-        public static readonly string ExecutionTarget = LembosGlyphs.Cluster.Bold;
-        public static readonly string Credential = LembosGlyphs.KeyAndSecret.Bold;
-        public static readonly string User = LembosGlyphs.Person.Bold;
-        public static readonly string Group = LembosGlyphs.OrgChart.Bold;
-        public static readonly string Role = LembosGlyphs.KeyBadge.Bold;
-        public static readonly string ServiceAccount = LembosGlyphs.Robot.Bold;
+        public static readonly string BusinessDomain = PhosphorGlyphs.Fill.MapTrifold;
+        public static readonly string SoftwareSystem = PhosphorGlyphs.Fill.TreeStructure;
+        public static readonly string Component = PhosphorGlyphs.Fill.PuzzlePiece;
+        public static readonly string Api = PhosphorGlyphs.Fill.PlugsConnected;
+        public static readonly string Resource = PhosphorGlyphs.Fill.Database;
+        public static readonly string Policy = PhosphorGlyphs.Fill.Shield;
+        public static readonly string Blueprint = PhosphorGlyphs.Fill.FileCode;
+        public static readonly string ExecutionTarget = PhosphorGlyphs.Fill.CirclesThree;
+        public static readonly string Credential = PhosphorGlyphs.Fill.Key;
+        public static readonly string User = PhosphorGlyphs.Fill.User;
+        public static readonly string Group = PhosphorGlyphs.Fill.UsersThree;
+        public static readonly string Role = PhosphorGlyphs.Fill.IdentificationBadge;
+        public static readonly string ServiceAccount = PhosphorGlyphs.Fill.Robot;
 
         // ── Delivery ──
         // The same glyphs as the outline set above them, in the heavier weight. Paired deliberately: a kind
         // whose two weights are different pictures reads as two kinds when the map and the table are open
         // side by side.
-        public static readonly string Environment = LembosGlyphs.PipelineStage.Bold;
-        public static readonly string Slot = LembosGlyphs.Rack.Bold;
-        public static readonly string InstanceSpec = LembosGlyphs.OrderSheet.Bold;
-        public static readonly string WorkloadInstance = LembosGlyphs.Drift.Bold;
-        public static readonly string Release = LembosGlyphs.VersionTag.Bold;
+        public static readonly string Environment = PhosphorGlyphs.Fill.Cloud;
+        public static readonly string Slot = PhosphorGlyphs.Fill.HardDrives;
+        public static readonly string InstanceSpec = PhosphorGlyphs.Fill.ClipboardText;
+        public static readonly string WorkloadInstance = PhosphorGlyphs.Fill.Cube;
+        public static readonly string Release = PhosphorGlyphs.Fill.Tag;
 
-        public static readonly string ExecutionTargetRule = LembosGlyphs.FilterFork.Bold;
-        public static readonly string AuditLog = LembosGlyphs.Ledger.Bold;
-        public static readonly string Artifact = LembosGlyphs.Parcel.Bold;
+        public static readonly string ExecutionTargetRule = PhosphorGlyphs.Fill.Funnel;
+        public static readonly string AuditLog = PhosphorGlyphs.Fill.Scroll;
+        public static readonly string Artifact = PhosphorGlyphs.Fill.Package;
     }
 
     /// <summary>
@@ -166,7 +156,7 @@ public static class LembosIcons
         /// </remarks>
         public static readonly string Navigation = PhosphorGlyphs.Regular.List;
 
-        public static readonly string Home = LembosGlyphs.Lighthouse.Line;
+        public static readonly string Home = PhosphorGlyphs.Regular.House;
 
         public static readonly string Info = PhosphorGlyphs.Regular.Info;
 
@@ -207,7 +197,7 @@ public static class LembosIcons
         public static readonly string Warning = PhosphorGlyphs.Regular.Warning;
 
         /// <summary>The inbox: the bell in the top bar and its page.</summary>
-        public static readonly string Notifications = LembosGlyphs.Bell.Line;
+        public static readonly string Notifications = PhosphorGlyphs.Regular.Bell;
 
         public static readonly string MarkRead = PhosphorGlyphs.Regular.EnvelopeOpen;
         public static readonly string MarkUnread = PhosphorGlyphs.Regular.EnvelopeSimple;
@@ -222,11 +212,22 @@ public static class LembosIcons
 
         public static readonly string Failed = PhosphorGlyphs.Regular.WarningCircle;
 
-        /// <summary>An entity's audit trail.</summary>
-        public static readonly string History = LembosGlyphs.PageBack.Line;
+        /// <summary>A thing's past: an earlier state it moves back to, or one it is leaving.</summary>
+        public static readonly string History = PhosphorGlyphs.Regular.ClockCounterClockwise;
 
-        /// <summary>A subject's work, one row per workflow. Its audit trail is <see cref="History"/>.</summary>
-        public static readonly string Activity = LembosGlyphs.Steps.Line;
+        /// <summary>
+        /// A subject's work, one row per workflow: what has been done to it, newest first, so the clock turning back.
+        /// Its audit trail is <see cref="Audit"/>.
+        /// </summary>
+        public static readonly string Activity = PhosphorGlyphs.Regular.ClockCounterClockwise;
+
+        /// <summary>
+        /// An entity's audit trail: the audit log's own scroll, so the tab and the log read as one record.
+        /// </summary>
+        public static readonly string Audit = PhosphorGlyphs.Regular.Scroll;
+
+        /// <summary>A thing's state in one card, as a monitor's trace shows it.</summary>
+        public static readonly string AtAGlance = PhosphorGlyphs.Regular.Pulse;
 
         /// <summary>A specification read as a document.</summary>
         public static readonly string Description = PhosphorGlyphs.Regular.FileText;
@@ -307,7 +308,7 @@ public static class LembosIcons
         public static readonly string Hold = PhosphorGlyphs.Regular.Pause;
 
         /// <summary>Draining a slot: what is there has to leave.</summary>
-        public static readonly string Drain = LembosGlyphs.RackOut.Line;
+        public static readonly string Drain = PhosphorGlyphs.Regular.SignOut;
 
         // ── Disclosure and the run log ──
 
@@ -345,27 +346,27 @@ public static class LembosIcons
     public static class Work
     {
         /// <summary>A version applied, or a slot built again.</summary>
-        public static readonly string Apply = LembosGlyphs.BoxRefresh.Duotone;
+        public static readonly string Apply = PhosphorGlyphs.Duotone.ArrowsClockwise;
 
         /// <summary>A draft compared with what is deployed, changing nothing.</summary>
-        public static readonly string Preview = LembosGlyphs.Eye.Duotone;
+        public static readonly string Preview = PhosphorGlyphs.Duotone.Eye;
 
-        public static readonly string Release = LembosGlyphs.VersionTag.Duotone;
+        public static readonly string Release = PhosphorGlyphs.Duotone.Tag;
 
-        /// <summary>A slot emptied of what is deployed in it. The slot's drain action shows the same rack.</summary>
-        public static readonly string Drain = LembosGlyphs.RackOut.Duotone;
+        /// <summary>A slot emptied of what is deployed in it. The slot's drain action shows the same mark.</summary>
+        public static readonly string Drain = PhosphorGlyphs.Duotone.SignOut;
 
-        public static readonly string Teardown = LembosGlyphs.Bin.Duotone;
+        public static readonly string Teardown = PhosphorGlyphs.Duotone.Trash;
 
-        public static readonly string Check = LembosGlyphs.CloudCheck.Duotone;
+        public static readonly string Check = PhosphorGlyphs.Duotone.CloudCheck;
 
-        public static readonly string Inspect = LembosGlyphs.SheetLens.Duotone;
+        public static readonly string Inspect = PhosphorGlyphs.Duotone.FileMagnifyingGlass;
 
         /// <summary>What is deployed, checked for changes made outside Lembos, changing nothing.</summary>
-        public static readonly string DriftCheck = LembosGlyphs.Binoculars.Duotone;
+        public static readonly string DriftCheck = PhosphorGlyphs.Duotone.Binoculars;
 
         /// <summary>A preview set beside the update of its version.</summary>
-        public static readonly string Compare = LembosGlyphs.PlusMinus.Duotone;
+        public static readonly string Compare = PhosphorGlyphs.Duotone.PlusMinus;
     }
 
     /// <summary>
@@ -396,16 +397,20 @@ public static class LembosIcons
         /// <summary>Passed over: nothing to do here.</summary>
         public static readonly string Skipped = PhosphorGlyphs.Regular.CircleDashed;
 
-        public static readonly string Running = PhosphorGlyphs.Regular.PlayCircle;
+        /// <summary>
+        /// Under way: an open ring that turns (<c>lembos-spin</c> in Lembos.Components.css), so it reads as work going
+        /// on and not as the play button <see cref="Ready"/> shows.
+        /// </summary>
+        public static readonly string Running = $"""<g class="lembos-spin">{PhosphorGlyphs.Regular.CircleNotch}</g>""";
 
         /// <summary>Free to start, waiting only for somebody to start it.</summary>
         public static readonly string Ready = PhosphorGlyphs.Regular.PlayCircle;
 
         /// <summary>Started, and waiting on something outside it.</summary>
-        public static readonly string Waiting = PhosphorGlyphs.Regular.HourglassHigh;
+        public static readonly string Waiting = PhosphorGlyphs.Regular.Clock;
 
         /// <summary>In line behind something else.</summary>
-        public static readonly string Queued = PhosphorGlyphs.Regular.Hourglass;
+        public static readonly string Queued = PhosphorGlyphs.Regular.DotsThreeCircle;
 
         /// <summary>Nothing has happened yet.</summary>
         public static readonly string Pending = PhosphorGlyphs.Regular.Circle;

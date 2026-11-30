@@ -40,21 +40,7 @@ query ListAuditLog(
   ) {
     totalCount
     items {
-      id
-      eventName
-      description
-      entityType
-      entityName
-      entityId
-      timestamp
-      # Correlated events came from one act — a deployment that touched six entities writes six entries with
-      # one correlation id, and without it they read as six unrelated things happening at the same moment.
-      correlationId
-      payload
-      payloadType
-      actor {
-        ...ActorFields
-      }
+      ...AuditEntryFields
     }
   }
 }
@@ -88,30 +74,45 @@ query ListAuditEntries(
   ) {
     totalCount
     items {
-      id
-      eventName
-      description
-      entityType
-      entityName
-      entityId
-      timestamp
-      correlationId
-      payload
-      payloadType
-      # The workflow a workflow's or a group execution's entry is about, with its subject, and the group in its attempt:
-      # what the entry links to. The server works it out, from the payload or the group execution.
-      workflow {
-        subjectType
-        subjectId
-        workflowId
-        attempt
-        groupKey
-      }
-      actor {
-        ...ActorFields
-      }
+      ...AuditEntryFields
     }
   }
+}
+
+# An entry as both tables draw it (AuditEntriesTable): an entity's Audit tab and the platform-wide log are one table,
+# so a row reads the same wherever it is found.
+#
+# `entityName` is what the entity was called when the entry was written, so a row names it after it is renamed or
+# gone. Correlated events came from one act — a deployment that touched six entities writes six entries with one
+# correlation id, and without it they read as six unrelated things happening at the same moment.
+fragment AuditEntryFields on AuditLogEntry {
+  id
+  eventName
+  description
+  entityType
+  entityName
+  entityId
+  timestamp
+  correlationId
+  payload
+  payloadType
+  workflow {
+    ...AuditedWorkflowFields
+  }
+  actor {
+    ...ActorFields
+  }
+}
+
+# The workflow a workflow's or a group execution's entry is about, with its subject, and the group in its attempt: what
+# the entry links to. The server works it out, from the payload or the group execution. Its own fragment, so the table
+# reads it through one interface whichever query fetched it.
+fragment AuditedWorkflowFields on AuditedWorkflow {
+  subjectType
+  subjectId
+  workflowId
+  attempt
+  groupKey
 }
 
 # What the trail keeps, for the audit page and every Audit tab to say, and where their date pickers stop: `since`,

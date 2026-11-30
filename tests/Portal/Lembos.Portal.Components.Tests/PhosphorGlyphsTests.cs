@@ -48,12 +48,15 @@ public partial class PhosphorGlyphsTests
     public void EveryGlyphIsDrawnBySomeConcept()
     {
         // Given
-        var drawn = new HashSet<string>(StaticStringsOf(typeof(LembosIcons)));
+        // A concept may wrap a glyph (Progress.Running turns its ring), so a glyph counts when a concept
+        // contains it.
+        var drawn = StaticStringsOf(typeof(LembosIcons)).ToList();
 
         // When
         var unused = new[] { typeof(PhosphorGlyphs.Regular), typeof(PhosphorGlyphs.Duotone), typeof(PhosphorGlyphs.Fill) }
             .SelectMany(weight => ConstantsOf(weight)
-                .Where(glyph => !drawn.Contains(glyph.Value))
+                .Where(glyph => !drawn.Any(concept =>
+                    concept.Contains(glyph.Value, StringComparison.Ordinal)))
                 .Select(glyph => $"{weight.Name}.{glyph.Name}"))
             .ToList();
 

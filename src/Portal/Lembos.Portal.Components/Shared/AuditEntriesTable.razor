@@ -1,0 +1,85 @@
+@using Lembos.Portal.Components.Platform.Environments
+
+@*
+    Audit entries as one table, wherever they are read: the platform-wide log and every entity's Audit tab. The two
+    were written apart, and a reader moving from a tab to the log found the same entry in other columns.
+
+    When first, because a trail is read by time. Each row reads as the event's own sentence, names what it is about
+    as it was called then, and opens its raw facts in place, several at once so two can be compared.
+*@
+
+<MudTable Items="@Items" Hover="true" Dense="true" Elevation="0" Breakpoint="Breakpoint.Sm">
+    <HeaderContent>
+        <MudTh Style="white-space:nowrap">When</MudTh>
+        <MudTh>What happened</MudTh>
+        @if (ShowAbout)
+        {
+            <MudTh>About</MudTh>
+        }
+        <MudTh>Actor</MudTh>
+        <MudTh />
+    </HeaderContent>
+    <RowTemplate Context="entry">
+        <MudTd DataLabel="When" Style="white-space:nowrap"><Timestamp Value="@entry.Timestamp" /></MudTd>
+        <MudTd DataLabel="What happened">
+            <AuditEntryLine EventName="@entry.EventName" Description="@entry.Description" />
+        </MudTd>
+        @if (ShowAbout)
+        {
+            <MudTd DataLabel="About">
+                @if (WorkflowHref(entry) is { } workflowHref)
+                {
+                    @* A workflow and its groups have no page of their own: they open on their subject's Activity. *@
+                    <MudLink Href="@workflowHref" Typo="Typo.body2">
+                        @(entry.EntityName ?? Normalised(entry.EntityType).Replace('-', ' '))
+                    </MudLink>
+                }
+                else if (TypeFor(entry.EntityType) is { Built: true } type)
+                {
+                    <MudLink Href="@type.HrefFor(entry.EntityId)" Typo="Typo.body2">
+                        @(entry.EntityName ?? type.Singular.ToLowerInvariant())
+                    </MudLink>
+                }
+                else if (SlotOf(entry) is var (environmentId, slot))
+                {
+                    @* A slot has no page of its own; it is a panel on its environment's. *@
+                    <MudLink Href="@EnvironmentLinks.Slot(environmentId, slot)" Typo="Typo.body2">slot @slot</MudLink>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">@(entry.EntityName ?? Normalised(entry.EntityType))</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary" Style="white-space:nowrap">
+                    @if (entry.EntityName is not null)
+                    {
+                        <span>@Normalised(entry.EntityType) · </span>
+                    }
+                    <code>@EntityRef.ShortId(entry.EntityId)</code>
+                </MudText>
+            </MudTd>
+        }
+        <MudTd DataLabel="Actor" Style="white-space:nowrap">
+            <ActorChip Actor="@entry.Actor" />
+        </MudTd>
+        <MudTd Style="text-align:right">
+            @if (entry.Payload is { Length: > 0 })
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                           OnClick="@(() => Toggle(entry.Id))">
+                    @(_expanded.Contains(entry.Id) ? "Hide" : "Details")
+                </MudButton>
+            }
+        </MudTd>
+    </RowTemplate>
+    <ChildRowContent Context="entry">
+        @if (_expanded.Contains(entry.Id))
+        {
+            <MudTr>
+                <td colspan="@(ShowAbout ? 5 : 4)" class="pa-3">
+                    <AuditPayload Payload="@entry.Payload" PayloadType="@entry.PayloadType"
+                                  CorrelationId="@entry.CorrelationId" />
+                </td>
+            </MudTr>
+        }
+    </ChildRowContent>
+</MudTable>

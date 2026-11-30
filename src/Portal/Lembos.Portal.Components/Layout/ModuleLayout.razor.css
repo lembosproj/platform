@@ -34,17 +34,19 @@
 
 /* A narrow gap: the rail and the card are two boxes of one height, and a wide channel between them split the page. */
 .browser {
+    --browser-rail: 13rem;
+    --browser-gap: 1rem;
     display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    gap: 1rem;
+    grid-template-columns: var(--browser-rail) minmax(0, 1fr);
+    gap: var(--browser-gap);
     align-items: start;
 }
 
 /* A little more room for the rail once the screen is wide enough that the results are not competing for it. */
 @media (min-width: 1600px) {
     .browser {
-        grid-template-columns: 14.5rem minmax(0, 1fr);
-        gap: 1.25rem;
+        --browser-rail: 14.5rem;
+        --browser-gap: 1.25rem;
     }
 }
 
@@ -154,6 +156,12 @@
 /* The rows themselves — held headings, the 1rem inset, a row that is one link — are every list's, in the shared
    stylesheet under `list-body`. */
 
+/* Only where the boxes are pinned to the window's height: elsewhere the rail's box is as tall as its kinds and
+   there is no corner to fill. */
+.browser-scene {
+    display: none;
+}
+
 /* Pinned, the grid's one row is the window's height. The rail's box reaches the bottom as the results card does, so
    the two columns end on one line, and the kinds scroll inside it if a window is too short for them all. */
 @media (min-width: 60rem) and (min-height: 45rem) {
@@ -181,34 +189,64 @@
         flex: none;
     }
 
-    .browser-mark {
-        flex: 1 1 0;
-        display: flex;
-        align-items: flex-end;
-        justify-content: center;
-        padding-top: 1rem;
+    /*
+        In the rail's lower corner, reaching a little under the results. Over both boxes' backgrounds and under
+        their contents, so the kinds and the rows draw over it. Four masks, multiplied: it fades out on a slant
+        towards the kinds and the rows, from its top and from its right, so no edge of it shows; and it is cut away
+        over the gap between the boxes and their borders, which stay the page's. The image starts 1px in, inside the
+        rail's border, so in its own coordinates the rail's right border is 2px before the rail's width.
+    */
+    .browser {
+        position: relative;
+        isolation: isolate;
     }
 
-    .browser-mark ::deep svg {
-        height: 100%;
-        max-height: 8rem;
-        width: auto;
-        max-width: 70%;
-        opacity: .1;
+    .browser-scene {
+        --gap-from: calc(var(--browser-rail) - 2px);
+        --gap-to: calc(var(--browser-rail) + var(--browser-gap));
+        display: block;
+        position: absolute;
+        left: 1px;
+        bottom: 1px;
+        z-index: 1;
+        width: calc(var(--browser-rail) + 7rem);
+        max-height: 60%;
+        object-fit: cover;
+        object-position: left bottom;
+        border-bottom-left-radius: 3px;
+        pointer-events: none;
+        opacity: .8;
+        mask-image:
+            linear-gradient(210deg, transparent 15%, rgb(0 0 0 / .15) 40%, rgb(0 0 0 / .5) 62%, #000 90%),
+            linear-gradient(to bottom, transparent, #000 45%),
+            linear-gradient(to left, transparent, #000 45%),
+            linear-gradient(to right, #000 var(--gap-from), transparent var(--gap-from), transparent var(--gap-to), #000 var(--gap-to));
+        mask-composite: intersect;
     }
-}
 
-/* Sized by the room under the kinds, and gone where that room would show it as a speck. Outside the pinned layout
-   the box is as tall as its kinds, so there is no room at all. */
-.browser-mark {
-    container-type: size;
-    min-height: 0;
-    color: var(--mud-palette-primary);
-}
+    /* The quay and the open sea are mostly bright water and sky, and at the shed's strength they outshone the kinds. */
+    .browser-scene-platform,
+    .browser-scene-organization {
+        opacity: .5;
+    }
 
-@container (max-height: 5rem) {
-    .browser-mark ::deep svg {
-        display: none;
+    /* A night painting, faint on white, read as grey haze. Lightened first, it reads as the same shore at dusk. */
+    .browser-scene-light {
+        filter: brightness(1.9) saturate(1.1);
+        opacity: .55;
+    }
+
+    .browser-rail ::deep .browser-kinds > .mud-navmenu,
+    .browser-card-head,
+    .browser-card-body {
+        position: relative;
+        z-index: 2;
+    }
+
+    /* The rows cover the picture where they reach it; it shows only in the space below the last row. The shared
+       list style leaves the table clear, so it is given the card's colour here, and a row's hover tints over it. */
+    .browser-card-body ::deep .mud-table-root {
+        background: var(--mud-palette-surface);
     }
 }
 
