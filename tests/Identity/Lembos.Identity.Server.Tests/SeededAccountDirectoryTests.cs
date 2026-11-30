@@ -1,7 +1,6 @@
 using Lembos.Core.Authorization;
 using Lembos.Identity.Server.Endpoints;
 using Lembos.Identity.Server.Infrastructure.Data;
-using Lembos.Identity.Server.Infrastructure.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;

@@ -2,7 +2,6 @@ using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
-using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;

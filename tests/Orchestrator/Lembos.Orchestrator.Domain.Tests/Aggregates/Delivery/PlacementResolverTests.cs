@@ -4,7 +4,6 @@ using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.PlacementRules;
-using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 
 namespace Lembos.Orchestrator.Domain.Tests.Aggregates.Delivery;

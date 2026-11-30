@@ -1,5 +1,4 @@
 using Lembos.Core.Authorization;
-using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Application.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Apis;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;

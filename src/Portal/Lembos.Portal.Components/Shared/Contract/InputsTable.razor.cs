@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Schema;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 
 namespace Lembos.Portal.Components.Shared.Contract;
 

@@ -4,7 +4,6 @@ using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
-using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;

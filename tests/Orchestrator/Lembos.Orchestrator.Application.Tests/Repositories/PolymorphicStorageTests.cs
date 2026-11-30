@@ -9,7 +9,6 @@ using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
-using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.SourceInterfaces;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Notifications;

@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using Lembos.Core.Infrastructure;
-using Lembos.Orchestrator.Domain.Exceptions;
 
 namespace Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 

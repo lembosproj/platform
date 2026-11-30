@@ -1,6 +1,5 @@
 using System.Reflection;
 using HotChocolate.Types.Descriptors;
-using Lembos.Core.Authorization;
 
 namespace Lembos.Orchestrator.GraphQL.Execution;
 

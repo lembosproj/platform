@@ -2,7 +2,6 @@ using Bunit;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Contract;
 using Lembos.Portal.Components.Shared.Schema;
-using Microsoft.AspNetCore.Components;
 
 namespace Lembos.Portal.Components.Tests.Rendering;
 

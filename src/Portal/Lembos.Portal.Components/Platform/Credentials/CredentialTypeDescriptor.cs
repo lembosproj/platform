@@ -1,4 +1,3 @@
-using Lembos.Components.Icons;
 using Lembos.Portal.Components.Platform.Credentials.Dialogs;
 
 namespace Lembos.Portal.Components.Platform.Credentials;

@@ -1,5 +1,4 @@
 using System.Reflection;
-using Lembos.Components.Icons;
 using Lembos.Components.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;

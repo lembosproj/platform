@@ -1,7 +1,6 @@
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
-using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 
 namespace Lembos.Orchestrator.Domain.Aggregates.Delivery.PlacementRules;

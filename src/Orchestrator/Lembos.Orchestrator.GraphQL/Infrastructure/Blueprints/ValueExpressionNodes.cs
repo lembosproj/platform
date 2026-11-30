@@ -1,4 +1,3 @@
-using HotChocolate.Types;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 
 namespace Lembos.Orchestrator.GraphQL.Infrastructure.Blueprints;

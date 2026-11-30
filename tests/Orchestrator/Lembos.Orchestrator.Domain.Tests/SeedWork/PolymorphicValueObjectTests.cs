@@ -1,8 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
-using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
-using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Domain.SeedWork;
 
 namespace Lembos.Orchestrator.Domain.Tests.SeedWork;
