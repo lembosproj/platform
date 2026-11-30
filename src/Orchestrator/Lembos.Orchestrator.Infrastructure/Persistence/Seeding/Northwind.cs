@@ -86,67 +86,67 @@ public static class Northwind
     /// <remarks>
     /// Each was read from <c>ghcr.io</c> after its push, and <c>ArtifactFetcherTests</c> checks every one. When a
     /// version is pushed again, it reports DigestMismatch until its digest here is updated, which is correct. Every
-    /// package started again at 1.0.0 when the modules moved into a folder per cloud. The charts are at 1.0.3: 1.0.1 reads
-    /// a binding's URL from the slot's vault where the slot keeps one, 1.0.2 joins a binding's endpoint to its port, and
-    /// 1.0.3 declares every value in its schema, which is what a blueprint version imports.
+    /// package starts at 1.0.0 with the sample repository's first public commit. The charts read a binding's URL from
+    /// the slot's vault where the slot keeps one, join a binding's endpoint to its port, and declare every value in their
+    /// schema, which is what a blueprint version imports.
     /// </remarks>
-    private const string ServiceDigest = "sha256:e1e23a5ae39c75a8054765f819093d5cf8fc6d8ae76d19cc0f6d50e1cdb496fe";
+    private const string ServiceDigest = "sha256:ffdd7c43750b88467d4b47559e1466214f6dba7c1bec210a2b14de03823631f6";
 
-    private const string WorkerDigest = "sha256:1fefc86edff4316d1c67f32b16bb146fd6cbf95cb5c83301d7c2839ed77418a1";
+    private const string WorkerDigest = "sha256:cb103fa812b1fb1d4717b06054bee736f45a084f14f3a12e362cca051fe8ed90";
 
     /// <summary>
     /// <c>aws/postgres</c> and <c>aws/redis</c>. They take the slot as <c>slot</c> and name each resource per placement
     /// (the environment, the slot and the resource), so the slots of one environment, which share an account and region,
     /// do not collide. The database takes a final snapshot only when its retention asks for one.
     /// </summary>
-    private const string PostgresDigest = "sha256:6a1cc7a613abd616c8ab266aebbedae7dd902f557758795ee1ae18eaf52b34f3";
+    private const string PostgresDigest = "sha256:0671a7682ce15a2eb2bb06b03746546ffa848907c20df426912825b78a9a129a";
 
-    private const string RedisDigest = "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a";
+    private const string RedisDigest = "sha256:98cc6fbc3495d8014c5519b07ca6539b8dc8632594e453f913729c71c1a2b5d8";
 
     /// <summary>
     /// <c>aws/namespace</c>, the slot level's module. Its <c>stage</c> values are <c>EnvironmentStage</c>'s own
     /// <c>dev</c>/<c>test</c>/<c>staging</c>/<c>prod</c>, and it labels each namespace with its slot.
     /// </summary>
-    private const string SubstrateDigest = "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b";
+    private const string SubstrateDigest = "sha256:86dadf20abc675579e98a63ea2467035e441f0281b43fc7500f2d822287d5877";
 
     /// <summary>
     /// <c>aws/landing-zone</c>, which builds once per environment. It reads no slot, names the cluster after the
     /// environment, and publishes the region it was built in for each slot's target (ADR005). It reads the region and
     /// its zones from the provider.
     /// </summary>
-    private const string LandingZoneDigest = "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c";
+    private const string LandingZoneDigest = "sha256:1d476242aed53e5c7208019d905548d507039fd3865030414cb4a2dd329b44e7";
 
     // ── Azure ──
 
     /// <summary>
-    /// <c>azure/landing-zone</c> 1.0.6: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
+    /// <c>azure/landing-zone</c>: the Azure twin of the AWS landing zone, which keeps no kubeconfig. The platform
     /// reaches its cluster through the subscription's identity (ADR011).
     /// </summary>
     /// <remarks>
-    /// The Azure modules' patch versions name their tags without a slash, which Azure refuses in a tag's name and the
-    /// emulator accepted. 1.0.3 takes node_vm_size, for a region or subscription that does not offer the stage's size;
-    /// 1.0.4 takes node_count, since one 2-vCPU node cannot hold a component beside AKS's own pods, and 1.0.5 gives dev
-    /// and test two nodes of their own. 1.0.6, with namespace 1.0.3, postgres 1.0.2 and redis 1.1.2, takes the
-    /// instance's marks as instance_marks and tags everything with them, since azurerm has no tags for every resource.
+    /// The Azure modules name their tags without a slash, which Azure refuses in a tag's name and the emulator accepted.
+    /// It takes node_vm_size, for a region or subscription that does not offer the stage's size, and node_count, since
+    /// one 2-vCPU node cannot hold a component beside AKS's own pods; dev and test get two nodes of their own. It and the
+    /// namespace, postgres and redis modules take the instance's marks as instance_marks and tag everything with them,
+    /// since azurerm has no tags for every resource.
     /// </remarks>
-    private const string AzureLandingZoneDigest = "sha256:e6c4f5d953b051da7090094978987a9d3717c3e85de194167daff9f5231e9763";
+    private const string AzureLandingZoneDigest = "sha256:a8c00c0a9dedfd9898f2d88b4a23801867bcb22ea68653e43b3aeb45f7e0a1c9";
 
     /// <summary>
-    /// <c>azure/namespace</c> 1.0.3, the Azure landing zone's slot level, which tags the slot's identity as the resources
+    /// <c>azure/namespace</c>, the Azure landing zone's slot level, which tags the slot's identity as the resources
     /// are tagged.
     /// </summary>
-    private const string AzureSubstrateDigest = "sha256:4d4b256e9aa57fbb3a02ab97c827d29409a7ce490ef028c2a682cfd3fc0eb9df";
+    private const string AzureSubstrateDigest = "sha256:b14406454ca6af4ad3a6faca200e6619f8bc35682fd78133ef6324e468f87d46";
 
     /// <summary>
-    /// <c>azure/postgres</c> 1.0.2 and <c>azure/redis</c>, on the same five inputs as the AWS modules and the instance's
+    /// <c>azure/postgres</c> and <c>azure/redis</c>, on the same five inputs as the AWS modules and the instance's
     /// marks. Each finds its environment's resource group, vault and outbound address by name.
     /// </summary>
-    private const string AzurePostgresDigest = "sha256:78d3e9d9782490846273848ddce9b2747ecb604a8ed0b63c24065a3a3be643c7";
+    private const string AzurePostgresDigest = "sha256:b7d06b2fae75ab4a8ea1f6cef97cd761416f6e4b22279cfbc8e72e8047fe662e";
 
     /// <summary>
-    /// <c>azure/redis</c> 1.1.2: an Azure Managed Redis, since Azure no longer creates an Azure Cache for Redis.
+    /// <c>azure/redis</c>: an Azure Managed Redis, since Azure no longer creates an Azure Cache for Redis.
     /// </summary>
-    private const string AzureRedisDigest = "sha256:c260127ef9f0c27415b10f2f6817d4be34eaa163b95d9ee5d3ead8246d8f07fe";
+    private const string AzureRedisDigest = "sha256:f4a6de456907faf9277e4b33d6a58e2359c14a59a7a15e7f9f825ed05801d5eb";
 
     /// <summary>The blueprints every component, resource and environment in the sample is built from.</summary>
     /// <remarks>
@@ -158,11 +158,11 @@ public static class Northwind
     public static readonly SampleCatalog.Blueprint[] Blueprints =
     [
         new("kubernetes/service", BlueprintType.Component, BlueprintToolType.Helm,
-            "3.16.2", "1.0.3", ServiceDigest, Runtime,
+            "3.16.2", "1.0.0", ServiceDigest, Runtime,
             "The golden path for an HTTP service: deployment, service, ingress, autoscaler.",
             RunsOn: [LandingZone, AzureLandingZone]),
         new("kubernetes/worker", BlueprintType.Component, BlueprintToolType.Helm,
-            "3.16.2", "1.0.3", WorkerDigest, Runtime,
+            "3.16.2", "1.0.0", WorkerDigest, Runtime,
             "A queue or stream consumer with no ingress and a scale-to-zero floor.",
             RunsOn: [LandingZone, AzureLandingZone]),
 
@@ -183,11 +183,11 @@ public static class Northwind
             RunsOn: [LandingZone]),
 
         new("azure/postgres", BlueprintType.Resource, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.2", AzurePostgresDigest, Runtime,
+            "1.9.5", "1.0.0", AzurePostgresDigest, Runtime,
             "A PostgreSQL flexible server that admits only its environment's outbound address.",
             RunsOn: [AzureLandingZone]),
         new("azure/redis", BlueprintType.Resource, BlueprintToolType.OpenTofu,
-            "1.13.9", "1.1.2", AzureRedisDigest, Runtime,
+            "1.13.9", "1.0.0", AzureRedisDigest, Runtime,
             "An Azure Managed Redis reached over TLS only.",
             RunsOn: [AzureLandingZone]),
 
@@ -221,9 +221,9 @@ public static class Northwind
         // with Entra; the emulator's cluster has no Entra sign-in, so there the platform asks for the cluster's admin
         // credential instead (EmulatorMethod).
         new(AzureLandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.6", AzureLandingZoneDigest, Runtime,
+            "1.9.5", "1.0.0", AzureLandingZoneDigest, Runtime,
             "An environment on Azure: a network, AKS, a Key Vault and one outbound address, with a namespace per slot.",
-            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.3", AzureSubstrateDigest),
+            SlotLevel: new SampleCatalog.SlotModule(AzureSlotSubstrate, "1.0.0", AzureSubstrateDigest),
             Generates:
             [
                 new SampleCatalog.Generation(

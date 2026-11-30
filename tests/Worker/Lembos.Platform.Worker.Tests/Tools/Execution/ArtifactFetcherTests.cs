@@ -154,16 +154,16 @@ public class ArtifactFetcherTests
     // the worker may not reference the Orchestrator's seeding. A pin nothing checks is only checked by the first
     // deployment that refuses it, so every one is restated here against the package it names.
     [TestMethod]
-    [DataRow(Charts, "service", "1.0.3", "sha256:e1e23a5ae39c75a8054765f819093d5cf8fc6d8ae76d19cc0f6d50e1cdb496fe", "Chart.yaml")]
-    [DataRow(Charts, "worker", "1.0.3", "sha256:1fefc86edff4316d1c67f32b16bb146fd6cbf95cb5c83301d7c2839ed77418a1", "Chart.yaml")]
-    [DataRow(Modules, "aws/postgres", "1.0.0", "sha256:6a1cc7a613abd616c8ab266aebbedae7dd902f557758795ee1ae18eaf52b34f3", "main.tf")]
-    [DataRow(Modules, "aws/redis", "1.0.0", "sha256:9c294de41344029830f3b75347a4e4d6a4192be3c90dbed0a39e8b73ea008d7a", "main.tf")]
-    [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:79b84a4737ba49475db768b81c818e3567431ec456c154aa422dd469a82a4b5c", "main.tf")]
-    [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:7767ad0ca663c3fdd666b7f93f7e9c0da5106daa86c1f6662d513b02fa28b61b", "main.tf")]
-    [DataRow(Modules, "azure/postgres", "1.0.2", "sha256:78d3e9d9782490846273848ddce9b2747ecb604a8ed0b63c24065a3a3be643c7", "main.tf")]
-    [DataRow(Modules, "azure/redis", "1.1.2", "sha256:c260127ef9f0c27415b10f2f6817d4be34eaa163b95d9ee5d3ead8246d8f07fe", "main.tf")]
-    [DataRow(Modules, "azure/landing-zone", "1.0.6", "sha256:e6c4f5d953b051da7090094978987a9d3717c3e85de194167daff9f5231e9763", "main.tf")]
-    [DataRow(Modules, "azure/namespace", "1.0.3", "sha256:4d4b256e9aa57fbb3a02ab97c827d29409a7ce490ef028c2a682cfd3fc0eb9df", "main.tf")]
+    [DataRow(Charts, "service", "1.0.0", "sha256:ffdd7c43750b88467d4b47559e1466214f6dba7c1bec210a2b14de03823631f6", "Chart.yaml")]
+    [DataRow(Charts, "worker", "1.0.0", "sha256:cb103fa812b1fb1d4717b06054bee736f45a084f14f3a12e362cca051fe8ed90", "Chart.yaml")]
+    [DataRow(Modules, "aws/postgres", "1.0.0", "sha256:0671a7682ce15a2eb2bb06b03746546ffa848907c20df426912825b78a9a129a", "main.tf")]
+    [DataRow(Modules, "aws/redis", "1.0.0", "sha256:98cc6fbc3495d8014c5519b07ca6539b8dc8632594e453f913729c71c1a2b5d8", "main.tf")]
+    [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:1d476242aed53e5c7208019d905548d507039fd3865030414cb4a2dd329b44e7", "main.tf")]
+    [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:86dadf20abc675579e98a63ea2467035e441f0281b43fc7500f2d822287d5877", "main.tf")]
+    [DataRow(Modules, "azure/postgres", "1.0.0", "sha256:b7d06b2fae75ab4a8ea1f6cef97cd761416f6e4b22279cfbc8e72e8047fe662e", "main.tf")]
+    [DataRow(Modules, "azure/redis", "1.0.0", "sha256:f4a6de456907faf9277e4b33d6a58e2359c14a59a7a15e7f9f825ed05801d5eb", "main.tf")]
+    [DataRow(Modules, "azure/landing-zone", "1.0.0", "sha256:a8c00c0a9dedfd9898f2d88b4a23801867bcb22ea68653e43b3aeb45f7e0a1c9", "main.tf")]
+    [DataRow(Modules, "azure/namespace", "1.0.0", "sha256:b14406454ca6af4ad3a6faca200e6619f8bc35682fd78133ef6324e468f87d46", "main.tf")]
     public async Task TheSamplesPinnedVersions_ResolveToTheirDigests(
         string registry, string package, string version, string digest, string entryFile)
     {
