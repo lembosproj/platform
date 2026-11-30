@@ -119,12 +119,14 @@ internal sealed class InstanceWorkflowStarter(
     /// <param name="adopt">
     /// Addresses the latest attempt found standing outside its tool's state, which the group that found each imports.
     /// </param>
+    /// <param name="replace">Addresses imported as <paramref name="adopt"/>'s are, and then replaced.</param>
     public async ValueTask<Attempt> RetryAsync(
         InstanceWorkflow workflow,
         Func<InstanceStepGroup, string> where,
         Guid byId,
         CancellationToken ct,
-        IReadOnlyCollection<string>? adopt = null)
+        IReadOnlyCollection<string>? adopt = null,
+        IReadOnlyCollection<string>? replace = null)
     {
         var latest = workflow.LatestAttempt
             ?? throw new OrchestratorDomainException($"Workflow '{workflow.Id}' has no attempt to retry.");
@@ -156,7 +158,7 @@ internal sealed class InstanceWorkflowStarter(
         if (workflow is not (DraftVersionPreviewWorkflow or DriftCheckWorkflow) && !workflow.IsQueued && !workflow.WalksPath)
             await RefuseWhereBlockedAsync(workflow, ct);
 
-        var imports = await AdoptionsAsync(workflow, ran, adopt ?? [], ct);
+        var imports = await AdoptionsAsync(workflow, ran, adopt ?? [], replace ?? [], ct);
         var attempt = workflow.Retry(byId);
 
         var made = workflow.Groups
@@ -182,52 +184,40 @@ internal sealed class InstanceWorkflowStarter(
 
     /// <summary>
     /// What each group of the next attempt imports: every address asked for, by the ID the latest attempt's failed row
-    /// named for it. An address no failed row names is refused, since only what the tool itself found standing outside
-    /// its state is adopted, never an ID typed in. So is one that no earlier work at the instance was making
-    /// (<see cref="Adoption.WhyNot"/>), since adopting it would put something Lembos did not make under the instance.
+    /// named for it, replaced where <paramref name="replace"/> asks. An address no failed row names is refused, since only
+    /// what the tool itself found standing outside its state is adopted, never an ID typed in. So is one Lembos did not
+    /// make (<see cref="Adoption"/>), since adopting it would put something else's resource under the instance.
     /// </summary>
     private async ValueTask<Dictionary<string, IReadOnlyList<ResourceImport>>> AdoptionsAsync(
         InstanceWorkflow workflow,
         IReadOnlyDictionary<string, GroupExecution> ran,
         IReadOnlyCollection<string> adopt,
+        IReadOnlyCollection<string> replace,
         CancellationToken ct)
     {
-        if (adopt.Count == 0)
+        if (adopt.Count == 0 && replace.Count == 0)
             return [];
 
-        var found = workflow.InstanceStepGroups
-            .Select(group => (group.Key, Report: ran.GetValueOrDefault(group.Key)?.FindStep(group.ChangingStep)?.Report as ApplyReport))
-            .SelectMany(pair => (pair.Report?.Changes ?? [])
-                .Where(change => change is { Outcome: ChangeOutcome.Failed, ExistingId: not null })
-                .Select(change => (pair.Key, Import: new ResourceImport(change.Address, change.ExistingId!))))
-            .ToList();
+        if (adopt.Intersect(replace, StringComparer.Ordinal).FirstOrDefault() is { } both)
+            throw new OrchestratorDomainException($"'{both}' is adopted or replaced, not both.");
 
+        var standing = await ResourcesOutsideState.OfAsync(workflow, ran, executions, ct);
         var imports = new Dictionary<string, List<ResourceImport>>(StringComparer.Ordinal);
 
-        foreach (var address in adopt.Distinct(StringComparer.Ordinal))
+        foreach (var (address, replaces) in adopt.Distinct(StringComparer.Ordinal).Select(address => (address, false))
+                     .Concat(replace.Distinct(StringComparer.Ordinal).Select(address => (address, true))))
         {
-            var (groupKey, import) = found.FirstOrDefault(candidate => candidate.Import.Address == address);
-
-            if (import is null)
-            {
-                throw new OrchestratorDomainException(
+            var found = standing.FirstOrDefault(resource => resource.Address == address)
+                ?? throw new OrchestratorDomainException(
                     $"'{address}' is not something the last attempt found standing outside its state, so there is nothing to adopt there.");
-            }
 
-            // Every earlier work at the same instance counts, of this workflow or another: a release whose create failed
-            // leaves the resource for the next release to find.
-            var failing = ran[groupKey];
-            var earlier = failing.InstanceId is { } instanceId
-                ? (await executions.ListEndedAtAsync(instanceId, ct)).Where(execution => execution.Id != failing.Id)
-                : [];
-
-            if (Adoption.WhyNot(address, failing, earlier) is { } notOurs)
+            if (found.WhyNot is { } notOurs)
                 throw new OrchestratorDomainException(notOurs);
 
-            if (!imports.TryGetValue(groupKey, out var list))
-                imports[groupKey] = list = [];
+            if (!imports.TryGetValue(found.GroupKey, out var list))
+                imports[found.GroupKey] = list = [];
 
-            list.Add(import);
+            list.Add(new ResourceImport(address, found.ExistingId, replaces));
         }
 
         return imports.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<ResourceImport>)pair.Value, StringComparer.Ordinal);

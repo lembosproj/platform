@@ -900,12 +900,15 @@ public class ProvisionApplyTests
     private const string Subnet = "module.this.azurerm_subnet.a";
     private const string SubnetId = "/subscriptions/s/resourceGroups/g/providers/Microsoft.Network/virtualNetworks/v/subnets/a";
 
-    /// <summary>The apply ends failed, its subnet found standing outside the state, and the attempt ends with it.</summary>
-    private async Task FoundStandingAsync(Applied applied)
+    /// <summary>
+    /// The apply ends failed making the subnet, which it found standing outside the state where
+    /// <paramref name="existingId"/> is given, and the attempt ends with it.
+    /// </summary>
+    private async Task FoundStandingAsync(Applied applied, string? existingId = SubnetId, int attempt = 1)
     {
         await SendAsync(context => RecordApplyAsync(context, new RecordApplyCommand(
             applied.Group, InstanceWorkflow.Keys.Apply,
-            [new AppliedChangeInput(Subnet, "Create", "Failed", Error: "already exists", ExistingId: SubnetId)],
+            [new AppliedChangeInput(Subnet, "Create", "Failed", Error: existingId is null ? "SkuNotAvailable" : "already exists", ExistingId: existingId)],
             Error: "terraform apply failed.")));
 
         // What the worker does once its apply failed: every step it did not reach is ended, so the attempt ends.
@@ -926,7 +929,7 @@ public class ProvisionApplyTests
             }
         }
 
-        await AdvanceAsync(applied.WorkflowId);
+        await AdvanceAsync(applied.WorkflowId, attempt);
     }
 
     // Why: a worker killed during the apply left the subnet made and the state without it, and every retry failed on
@@ -971,6 +974,124 @@ public class ProvisionApplyTests
 
         // Then
         Assert.Contains("Lembos did not make what stands", refused.Message);
+    }
+
+    /// <summary>The apply of <paramref name="applied"/> interrupted while it made the subnet, which it then found standing.</summary>
+    private async Task InterruptedMakingItAsync(Applied applied)
+    {
+        PlannedChangeInput[] making = [new(Subnet, "Create")];
+        await PlannedAsync(applied, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await FoundStandingAsync(applied);
+    }
+
+    /// <summary>The run as its page reads it, at its latest attempt.</summary>
+    private async Task<WorkflowDto> ReadAsync(Guid workflowId)
+    {
+        await using var reading = _database.NewContext();
+        var workflow = (await new WorkflowRepository(reading).GetAsync(workflowId))!;
+        return (await DeliveryScenario.Details(reading).ReadAsync(workflow, attempt: null, CancellationToken.None))!;
+    }
+
+    // Why: the run's page suggests what a retry accepts, by the same rule. A suggestion the retry then refused, or a
+    // resource the page said nothing about, would leave a person guessing which button is safe (finding 38).
+    [TestMethod]
+    public async Task AFailedRun_SuggestsAdopting_WhatAnInterruptedTryWasMaking()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await InterruptedMakingItAsync(applied);
+
+        // When
+        var read = await ReadAsync(applied.WorkflowId);
+
+        // Then
+        var step = read.NextSteps.Single();
+        Assert.AreEqual(Subnet, step.Address);
+        Assert.AreEqual(SubnetId, step.ExistingId);
+        Assert.AreEqual(AdoptionChoice.Adopt, step.Choice);
+        Assert.IsNull(step.Reason);
+    }
+
+    [TestMethod]
+    public async Task AFailedRun_SuggestsNeither_ForWhatNoEarlierWorkWasMaking_AndSaysWhy()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        PlannedChangeInput[] making = [new(Subnet, "Create")];
+        await PlannedAsync(applied, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await FoundStandingAsync(applied);
+
+        // When
+        var read = await ReadAsync(applied.WorkflowId);
+
+        // Then
+        var step = read.NextSteps.Single();
+        Assert.AreEqual(AdoptionChoice.Neither, step.Choice);
+        Assert.Contains("Lembos did not make what stands", step.Reason!);
+    }
+
+    // Why: a create the cloud failed can leave the resource standing, and the cloud may still remove it on its own
+    // (finding 38: a PostgreSQL server Azure had not yet removed). The page offers a plain retry first, or a replace.
+    [TestMethod]
+    public async Task AFailedRun_SuggestsRetryingOrReplacing_WhatAnEarlierFailedCreateLeft()
+    {
+        // Given: the first apply's create fails with nothing standing; the retry's apply finds it standing.
+        var applied = await AppliedAsync();
+        PlannedChangeInput[] making = [new(Subnet, "Create")];
+        await PlannedAsync(applied, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, making));
+        await FoundStandingAsync(applied, existingId: null);
+        await SendAsync(context => Acts(context, Reviewer).RetryAsync(applied.WorkflowId, Provisions(context)));
+
+        Guid second;
+        await using (var reading = _database.NewContext())
+            second = (await new GroupExecutionRepository(reading).ListForAttemptAsync(applied.WorkflowId, 2)).Single().Id;
+
+        var retried = applied with { Group = second };
+        await PlannedAsync(retried, hasChanges: true, making);
+        Assert.IsTrue(await StartApplyAsync(retried, Fingerprint, making));
+        await FoundStandingAsync(retried, attempt: 2);
+
+        // When
+        var read = await ReadAsync(applied.WorkflowId);
+
+        // Then
+        Assert.AreEqual(AdoptionChoice.RetryOrReplace, read.NextSteps.Single().Choice);
+    }
+
+    [TestMethod]
+    public async Task ARetryThatReplaces_ImportsTheResource_AndMarksItReplaced()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await InterruptedMakingItAsync(applied);
+
+        // When
+        await SendAsync(context => Acts(context, Reviewer).RetryAsync(applied.WorkflowId, Provisions(context), replace: [Subnet]));
+
+        // Then
+        await using var reading = _database.NewContext();
+        var group = (await new GroupExecutionRepository(reading).ListForAttemptAsync(applied.WorkflowId, 2)).Single();
+        Assert.AreEqual(new ResourceImport(Subnet, SubnetId, Replace: true), group.Imports.Single());
+    }
+
+    [TestMethod]
+    public async Task ARetry_ThatAdoptsAndReplacesOneAddress_IsRefused()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await InterruptedMakingItAsync(applied);
+
+        // When
+        var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => SendAsync(context =>
+            Acts(context, Reviewer).RetryAsync(applied.WorkflowId, Provisions(context), [Subnet], [Subnet])));
+
+        // Then
+        Assert.Contains("not both", refused.Message);
     }
 
     [TestMethod]
@@ -1161,14 +1282,14 @@ public class ProvisionApplyTests
         return started;
     }
 
-    private Task AdvanceAsync(Guid workflowId) =>
+    private Task AdvanceAsync(Guid workflowId, int attempt = 1) =>
         SendAsync(context => new AdvanceWorkflowCommandHandler(
                 new WorkflowRepository(context), new GroupExecutionRepository(context),
                 new CheckedSubjectResolver(
                     new ExecutionTargetRepository(context), new CredentialRepository(context), new BlueprintRepository(context)),
                 new SourceInterfaceRepository(context), new WorkloadInstanceRepository(context),
                 new EnvironmentInstanceRepository(context), new TestPrincipal(null))
-            .Handle(new AdvanceWorkflowCommand(workflowId, 1), CancellationToken.None)
+            .Handle(new AdvanceWorkflowCommand(workflowId, attempt), CancellationToken.None)
             .AsTask());
 
     private async Task<WorkloadInstance> PlaceResourceAsync(DeliveryScenario scenario)
@@ -1323,9 +1444,10 @@ public class ProvisionApplyTests
                 .Handle(new CancelGroupExecutionCommand(groupExecutionId, reason), CancellationToken.None)
                 .AsTask();
 
-        public Task RetryAsync(Guid workflowId, InstanceWorkflowStarter starter, IReadOnlyList<string>? adopt = null) =>
+        public Task RetryAsync(
+            Guid workflowId, InstanceWorkflowStarter starter, IReadOnlyList<string>? adopt = null, IReadOnlyList<string>? replace = null) =>
             new RetryWorkflowCommandHandler(Workflows, new EnvironmentRepository(context), Subjects, WorkloadInstances, guard, starter, Principal)
-                .Handle(new RetryWorkflowCommand(workflowId, adopt), CancellationToken.None)
+                .Handle(new RetryWorkflowCommand(workflowId, adopt, replace), CancellationToken.None)
                 .AsTask();
     }
 }

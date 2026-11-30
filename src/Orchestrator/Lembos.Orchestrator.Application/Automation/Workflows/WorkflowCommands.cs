@@ -343,8 +343,13 @@ internal sealed class CancelGroupExecutionCommandHandler(
 /// Resources the latest attempt found standing outside its tool's state, by address, to adopt: the next attempt imports
 /// each by the ID its failed row named, and its plan shows the import for approval (ADR012).
 /// </param>
+/// <param name="Replace">
+/// Resources to adopt as <paramref name="Adopt"/> does and then replace: the next attempt imports each and plans to
+/// destroy it and make it again, for one a failed create may have left broken. An address is in one list, not both.
+/// </param>
 [RequiresPermission(PermissionNames.AutomationWorkflowsWrite)]
-public sealed record RetryWorkflowCommand(Guid Id, IReadOnlyList<string>? Adopt = null) : ICommand<RetryWorkflowCommand>;
+public sealed record RetryWorkflowCommand(Guid Id, IReadOnlyList<string>? Adopt = null, IReadOnlyList<string>? Replace = null)
+    : ICommand<RetryWorkflowCommand>;
 
 internal sealed class RetryWorkflowCommandHandler(
     IWorkflowRepository workflows,
@@ -401,7 +406,8 @@ internal sealed class RetryWorkflowCommandHandler(
             group => $"slot '{group.SlotName}'",
             actorId,
             cancellationToken,
-            request.Adopt);
+            request.Adopt,
+            request.Replace);
 
         return workflow.Id;
     }

@@ -344,8 +344,10 @@ internal sealed class ModuleExecutor(
         bool needsFingerprint,
         CancellationToken ct)
     {
+        // The same replacements in both halves, so the apply's plan matches the approved one.
         var result = await workspace.Terraform.PlanAsync(
-            workspace.Directory, PlanFile, workspace.Environment, destroy: context.Destroy, onLine: onLine, ct: ct);
+            workspace.Directory, PlanFile, workspace.Environment, destroy: context.Destroy, onLine: onLine, ct: ct,
+            replace: [.. (context.Imports ?? []).Where(import => import.Replace).Select(import => import.Address)]);
 
         if (!result.Succeeded)
             Fail($"{workspace.Terraform.Name} plan failed.", result.Transcript);

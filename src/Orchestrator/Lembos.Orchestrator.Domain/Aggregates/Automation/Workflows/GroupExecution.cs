@@ -422,6 +422,10 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
             if (_imports.Any(existing => existing.Address == import.Address))
                 throw new OrchestratorDomainException($"'{import.Address}' is imported once.");
 
+            // A teardown's plan destroys, and a replacement makes the resource again.
+            if (import.Replace && GroupType == StepGroupType.Teardown)
+                throw new OrchestratorDomainException($"A teardown destroys what it imports, so it does not replace '{import.Address}'.");
+
             _imports.Add(import);
         }
     }

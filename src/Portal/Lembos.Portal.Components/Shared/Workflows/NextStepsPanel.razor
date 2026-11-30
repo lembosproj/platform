@@ -1,0 +1,50 @@
+@if (Steps.Count > 0)
+{
+    <section class="wf-next" aria-label="@Heading">
+        <div class="wf-next-heading">
+            <MudIcon Icon="@LembosIcons.Ui.ArrowForward" Size="Size.Small" />
+            <span>@Heading</span>
+        </div>
+
+        @foreach (var step in Steps)
+        {
+            <div class="wf-next-step" @key="@($"{step.GroupKey}/{step.Address}")">
+                <div class="wf-next-what">
+                    <code>@step.Address</code>
+                    @if (GroupLabel?.Invoke(step.GroupKey) is { Length: > 0 } where)
+                    {
+                        <span class="wf-next-where">in @where</span>
+                    }
+                </div>
+                <div class="wf-next-id" title="What stands there">@step.ExistingId</div>
+                <p class="wf-next-why">@Explanation(step)</p>
+
+                @if (step.Choice != AdoptionChoice.Neither)
+                {
+                    <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                        <div class="wf-next-actions">
+                            @if (step.Choice == AdoptionChoice.Adopt)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                           OnClick="@(() => OnAdopt.InvokeAsync(step.Address))">
+                                    Adopt
+                                </MudButton>
+                            }
+                            else
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                           StartIcon="@LembosIcons.Ui.Replayed" OnClick="@(() => OnRetry.InvokeAsync())">
+                                    Retry
+                                </MudButton>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Disabled="@Busy"
+                                           OnClick="@(() => OnReplace.InvokeAsync(step.Address))">
+                                    Replace
+                                </MudButton>
+                            }
+                        </div>
+                    </PermissionView>
+                }
+            </div>
+        }
+    </section>
+}

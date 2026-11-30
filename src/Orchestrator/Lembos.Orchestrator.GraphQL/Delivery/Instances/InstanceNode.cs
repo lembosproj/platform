@@ -65,6 +65,13 @@ public static partial class WorkloadInstanceNode
     /// </summary>
     public static Task<InstanceStandingDto> GetStandingAsync([Parent] WorkloadInstanceModel instance) =>
         throw InstanceFields.Undeclared(instance, "standing");
+
+    /// <summary>
+    /// What to do about the resources the latest work here found standing outside its tool's state: that work, to retry,
+    /// and the same next step for each resource its run's page shows (ADR012). Null when there is nothing to do.
+    /// </summary>
+    public static Task<InstanceNextStepsDto?> GetNextStepsAsync([Parent] WorkloadInstanceModel instance) =>
+        throw InstanceFields.Undeclared(instance, "nextSteps");
 }
 
 /// <summary>A built level of an environment's blueprint.</summary>
@@ -108,6 +115,11 @@ internal static class InstanceFields
         WorkloadInstanceModel instance, IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetWorkloadInstanceTeardownRefusalQuery, string?>(
             new GetWorkloadInstanceTeardownRefusalQuery(instance.Id), cancellationToken);
+
+    public static async Task<InstanceNextStepsDto?> NextStepsAsync(
+        WorkloadInstanceModel instance, IMediator mediator, CancellationToken cancellationToken) =>
+        await mediator.SendAsync<GetInstanceNextStepsQuery, InstanceNextStepsDto?>(
+            new GetInstanceNextStepsQuery(instance.Id), cancellationToken);
 
     public static InvalidOperationException Undeclared(InstanceModel instance, string field) =>
         new($"{instance.GetType().Name} declares no '{field}' of its own; an inherited field carries no permission.");

@@ -52,12 +52,12 @@ internal static class TerraformPlanReader
     /// forget — and for actions this reader does not know. A reader finds those in the transcript.
     /// </summary>
     /// <remarks>
-    /// An import is listed as one whatever follows it: Terraform plans it as a no-op, or as an update where the module
-    /// differs from what stands, and either way what a person agrees to is bringing that resource under the state. The
-    /// update is in the transcript, and in the change count.
+    /// An import is listed as an import only when it changes nothing else: Terraform plans it as a no-op. Where it also
+    /// updates the resource, because the module differs from what stands, or replaces it, as a person asked, the row
+    /// lists that action, so approval sees the destroy a replacement makes. The import itself is in the fingerprint.
     /// </remarks>
     internal static ChangeAction? ActionOf(ResourceChange change) =>
-        change.Importing ? ChangeAction.Import : ActionOf(change.Actions);
+        change.Importing ? ActionOf(change.Actions) ?? ChangeAction.Import : ActionOf(change.Actions);
 
     internal static ChangeAction? ActionOf(IReadOnlyList<string> actions) => actions switch
     {

@@ -118,6 +118,14 @@
                     }
                 </div>
 
+                @* What to do about what the failed apply found standing outside the state, before the reader looks for it in a
+                   step: the server decides each choice by the rule the retry refuses by (ADR012). *@
+                @if (latest && workflow.CanRetry && workflow.NextSteps.Count > 0)
+                {
+                    <NextStepsPanel Steps="@workflow.NextSteps" GroupLabel="@NextStepGroup" Busy="@_acting"
+                                    OnRetry="@RetryAsync" OnAdopt="@AdoptAsync" OnReplace="@ReplaceAsync" />
+                }
+
                 @* An apply beside the preview of its version, or a preview beside the apply that published it. *@
                 @if (_comparison is { } comparison)
                 {
@@ -175,8 +183,7 @@
                                        StepHref="@(step => GroupHref(open, step))"
                                        IsLatestAttempt="@latest"
                                        EnvironmentId="@(workflow.SubjectType == EntityTypes.Environments.TypeName ? workflow.SubjectId : null)"
-                                       OnChanged="@ActedAsync"
-                                       Adopt="@(workflow.CanRetry && latest ? AdoptAsync : null)" />
+                                       OnChanged="@ActedAsync" />
                 }
                 else
                 {

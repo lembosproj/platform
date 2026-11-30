@@ -117,7 +117,11 @@ internal sealed class TerraformCli(
         bool destroy = false,
         Action<string>? onLine = null,
         CancellationToken ct = default,
-        bool refreshOnly = false)
+        bool refreshOnly = false,
+        IReadOnlyList<string>? replace = null) =>
+        RunAsync(directory, PlanArguments(planFile, destroy, refreshOnly, replace ?? []), environment, onLine, ct);
+
+    internal static List<string> PlanArguments(string planFile, bool destroy, bool refreshOnly, IReadOnlyList<string> replace)
     {
         var arguments = new List<string>
         {
@@ -127,11 +131,16 @@ internal sealed class TerraformCli(
         if (destroy)
             arguments.Add("-destroy");
 
+        // Destroyed and made again, though nothing in the configuration changed: an adopted resource a failed create may
+        // have left broken (ADR012). Terraform imports and replaces it in the same plan.
+        foreach (var address in replace)
+            arguments.Add($"-replace={address}");
+
         // Only what changed outside Terraform since its last apply: nothing is proposed to put it back.
         if (refreshOnly)
             arguments.Add("-refresh-only");
 
-        return RunAsync(directory, arguments, environment, onLine, ct);
+        return arguments;
     }
 
     /// <summary>Renders a saved plan as JSON, which is what gets recorded against the step.</summary>

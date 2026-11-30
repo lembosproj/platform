@@ -45,16 +45,6 @@
                             @* The resource's own error, under its name: the step's error says the step failed, this says what failed here. *@
                             <div class="wf-changes-error">@error</div>
                         }
-                        @if (row.ExistingId is { Length: > 0 } && Adopt is { } adopt)
-                        {
-                            @* The server adopts only what earlier work at this instance was making, and says so when it refuses. *@
-                            <MudTooltip Text="Retry, bringing what already stands here under the state. The plan shows the import for approval.">
-                                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="mt-1"
-                                           OnClick="@(() => adopt(row.Address))">
-                                    Adopt the existing resource
-                                </MudButton>
-                            </MudTooltip>
-                        }
                     </td>
                     <td class="wf-changes-action">@WorkflowPresentation.ActionLabel(row.Action)</td>
                     @if (row.Outcome is { } outcome)

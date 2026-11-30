@@ -2798,6 +2798,7 @@ type CheckConnectionWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -2992,6 +2993,10 @@ type ComponentInstance implements Instance & WorkloadInstance {
     @cost(weight: "10")
   lifecycle: InstanceLifecycle!
   mustLeave: Boolean!
+  nextSteps: InstanceNextSteps
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @cost(weight: "10")
   observed: ObservedState!
   observedAt: DateTime
   owner: Group
@@ -3216,6 +3221,7 @@ type DraftVersionPreviewWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -3253,6 +3259,7 @@ type DrainWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   keepsSlot: Boolean!
+  nextSteps: [NextStep!]!
   slotName: String!
   startedBy: Actor
   status: AttemptStatus
@@ -3300,6 +3307,7 @@ type DriftCheckWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -4139,6 +4147,7 @@ type InspectChartWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   level: String
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -4165,6 +4174,7 @@ type InspectModuleWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   level: String
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -4243,6 +4253,11 @@ type InstanceInputs {
   outputNames: [String!]!
   unresolved: [String!]!
   valuesJson: String!
+}
+
+type InstanceNextSteps {
+  steps: [NextStep!]!
+  workflowId: UUID!
 }
 
 type InstanceOutput {
@@ -4537,6 +4552,14 @@ type ModuleConfiguredProviderRequirement implements ProviderRequirement {
   localName: String!
   source: String!
   type: ProviderRequirementType!
+}
+
+type NextStep {
+  address: String!
+  choice: AdoptionChoice!
+  existingId: String!
+  groupKey: String!
+  reason: String
 }
 
 type Notification {
@@ -5037,6 +5060,7 @@ type ProvisionWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -5204,6 +5228,7 @@ type ReleaseWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   name: String
+  nextSteps: [NextStep!]!
   reachedProductionAt: DateTime
   specVersionId: UUID
   startedBy: Actor
@@ -5311,6 +5336,7 @@ type ResourceDriftIgnore {
 type ResourceImport {
   address: String!
   id: String!
+  replace: Boolean!
 }
 
 type ResourceInstance implements Instance & WorkloadInstance {
@@ -5348,6 +5374,10 @@ type ResourceInstance implements Instance & WorkloadInstance {
     @cost(weight: "10")
   lifecycle: InstanceLifecycle!
   mustLeave: Boolean!
+  nextSteps: InstanceNextSteps
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @cost(weight: "10")
   observed: ObservedState!
   observedAt: DateTime
   owner: Group
@@ -6056,6 +6086,7 @@ type TeardownWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   reason: String!
   startedBy: Actor
   status: AttemptStatus
@@ -6643,6 +6674,7 @@ interface Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
+  nextSteps: [NextStep!]!
   startedBy: Actor
   status: AttemptStatus
   subjectId: UUID!
@@ -6696,6 +6728,7 @@ interface WorkloadInstance implements Instance {
   latestGroupExecution: GroupExecutionSummary
   lifecycle: InstanceLifecycle!
   mustLeave: Boolean!
+  nextSteps: InstanceNextSteps
   observed: ObservedState!
   observedAt: DateTime
   owner: Group
@@ -8624,6 +8657,7 @@ input RetentionPolicyInput {
 input RetryWorkflowInput {
   adopt: [String!]
   id: UUID!
+  replace: [String!]
 }
 
 input RevokeServiceAccountOrganizationReachInput {
@@ -9359,6 +9393,12 @@ input WorkloadSelectorInput {
 enum ActorType {
   USER
   SERVICE_ACCOUNT
+}
+
+enum AdoptionChoice {
+  ADOPT
+  RETRY_OR_REPLACE
+  NEITHER
 }
 
 enum ApiStatus {

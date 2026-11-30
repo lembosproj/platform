@@ -1,0 +1,68 @@
+/* The step notice's tinted box, in the warning tone: what to do after a failure, not the failure itself. */
+.wf-next {
+    --wf-next: var(--mud-palette-warning);
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: .625rem .75rem;
+    border: 1px solid color-mix(in srgb, var(--wf-next) 45%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--wf-next) 6%, transparent);
+    font-size: .8125rem;
+}
+
+.wf-next-heading {
+    display: flex;
+    align-items: center;
+    gap: .375rem;
+    color: var(--wf-next);
+    font-weight: 600;
+}
+
+/* Each resource below the one before, separated by a hairline rather than a box in a box. */
+.wf-next-step {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.wf-next-step + .wf-next-step {
+    padding-top: .5rem;
+    border-top: 1px solid color-mix(in srgb, var(--wf-next) 25%, transparent);
+}
+
+.wf-next-what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+    min-width: 0;
+}
+
+.wf-next-what code {
+    overflow-wrap: anywhere;
+}
+
+.wf-next-where,
+.wf-next-id {
+    color: var(--mud-palette-text-secondary);
+}
+
+/* An ID is one long word, often a cloud resource path: it wraps anywhere rather than widening the page. */
+.wf-next-id {
+    font-family: var(--mud-typography-default-family-mono, monospace);
+    font-size: .75rem;
+    overflow-wrap: anywhere;
+}
+
+.wf-next-why {
+    margin: 0;
+    color: var(--mud-palette-text-primary);
+}
+
+.wf-next-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding-top: .125rem;
+}

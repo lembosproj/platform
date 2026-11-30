@@ -35,6 +35,14 @@ public static partial class ComponentInstanceNode
         CancellationToken cancellationToken) =>
         InstanceFields.TeardownRefusalAsync(instance, mediator, cancellationToken);
 
+    /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepsAsync"/>
+    [Operation<GetInstanceNextStepsQuery>]
+    public static Task<InstanceNextStepsDto?> GetNextStepsAsync(
+        [Parent] ComponentInstanceModel instance,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        InstanceFields.NextStepsAsync(instance, mediator, cancellationToken);
+
     /// <inheritdoc cref="WorkloadInstanceNode.GetKeptStateAsync"/>
     [Operation<GetWorkloadStateFileQuery>]
     public static Task<StateFileModel?> GetKeptStateAsync(
@@ -104,6 +112,14 @@ public static partial class ResourceInstanceNode
         IMediator mediator,
         CancellationToken cancellationToken) =>
         InstanceFields.TeardownRefusalAsync(instance, mediator, cancellationToken);
+
+    /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepsAsync"/>
+    [Operation<GetInstanceNextStepsQuery>]
+    public static Task<InstanceNextStepsDto?> GetNextStepsAsync(
+        [Parent] ResourceInstanceModel instance,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        InstanceFields.NextStepsAsync(instance, mediator, cancellationToken);
 
     /// <inheritdoc cref="WorkloadInstanceNode.GetKeptStateAsync"/>
     [Operation<GetWorkloadStateFileQuery>]

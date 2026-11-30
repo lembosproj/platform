@@ -228,6 +228,9 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   plan asks for approval again. A resource that an earlier try at the same instance made, but the state did not
   record, fails its row with the resource's ID, and a retry may adopt it: the next attempt imports it, so policy and
   approval see the import. Nothing else is adopted, so a teardown never takes away a resource Lembos did not make.
+- **The next step, said where the failure is**: a failed run, and its instance's page, say for each resource left
+  standing whether to adopt it, to retry first or replace it, or neither and why, with a button for each choice the
+  retry accepts. A replacement destroys the resource and makes it again, and its plan shows that for approval.
 - **Capacity-aware execution**: a worker admits tool work only while its container is under its CPU and memory
   targets and its workspace volume has room, up to a ceiling; what it holds back is queue backlog a fleet
   scales on, and the caches a worker keeps are bounded by how recently tool work used them.

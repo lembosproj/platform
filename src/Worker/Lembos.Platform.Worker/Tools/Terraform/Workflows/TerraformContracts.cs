@@ -283,4 +283,7 @@ public sealed record GcsStateBackend(
 /// <summary>A resource a module's work imports into its state where it already stands (ADR012).</summary>
 /// <param name="Address">Its address in the root module, as Terraform named it when it found the resource.</param>
 /// <param name="Id">The ID its provider imports it by.</param>
-public sealed record ModuleImport(string Address, string Id);
+/// <param name="Replace">
+/// Whether the plan also replaces it (<c>-replace</c>). False by default, so a workflow started before it existed replays.
+/// </param>
+public sealed record ModuleImport(string Address, string Id, bool Replace = false);

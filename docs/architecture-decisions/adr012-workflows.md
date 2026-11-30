@@ -217,10 +217,19 @@ group's steps, each after the one before:
   earlier work at the same instance was making, in this workflow or another — an approved create that a worker
   interrupted, or a create that failed or was left unfinished. Anything else is refused, since adopting it would put
   under the instance, and so under its teardown, a resource something other than Lembos made.
+- **A failed run says the next step for each resource left standing.** One rule (`Adoption.Choose`) gives every such
+  resource one of three choices, and a retry refuses by the same rule, so a run's page never offers what the retry
+  would refuse. **Adopt** where an interrupted try of this work was making it: it is the instance's own and works.
+  **Retry or replace** where earlier work's create failed: the cloud may remove what it left on its own, so a plain
+  retry comes first; a replace imports it and plans it with `-replace`, destroying and making it again, which the plan
+  shows for approval. A teardown does not replace, since its plan only destroys. **Neither** where Lembos did not make
+  it, with the reason: remove it at the cloud, or import it by hand. The server works the choices out for the run's
+  page and the instance's page alike; the Portal only renders them.
 - **A plan names what it changes.** The plan step lists each resource it would create, update, delete, replace or
   import, and the diff step each object a chart would add, change or remove, by the name a reader finds it by in the
   cloud or the cluster. Reads and no-ops are left out, as Terraform's own summary leaves them, except an import, which
-  Terraform plans as a no-op and a person agreed to. The list keeps no values, which can
+  Terraform plans as a no-op and a person agreed to. An import that also updates or replaces the resource is listed
+  by that action, so approval sees the destroy a replacement makes. The list keeps no values, which can
   be secret: they stay in the transcript. It stops at 200 and says how many more there are, so a plan of thousands of
   resources does not make every read of its workflow as large.
 - **An apply says what it did to each resource.** The step that changes the instance lists every resource or object

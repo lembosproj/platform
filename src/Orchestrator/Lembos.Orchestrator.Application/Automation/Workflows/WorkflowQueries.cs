@@ -353,8 +353,19 @@ public sealed record GroupExecutionDto(
     public IReadOnlyList<ResourceImportDto> Imports { get; init; } = [];
 }
 
+/// <summary>
+/// What to do about a resource an apply found standing outside its tool's state: the choice a retry would accept for it
+/// (ADR012).
+/// </summary>
+/// <param name="GroupKey">The group whose apply found it.</param>
+/// <param name="Address">Its address in the root module, as the tool named it.</param>
+/// <param name="ExistingId">The ID the tool's error named for what stands there.</param>
+/// <param name="Reason">Why it is neither adopted nor replaced; null when it may be.</param>
+public sealed record NextStepDto(string GroupKey, string Address, string ExistingId, AdoptionChoice Choice, string? Reason);
+
 /// <summary>A resource a group imports into its tool's state, by its address and the ID it is imported by.</summary>
-public sealed record ResourceImportDto(string Address, string Id);
+/// <param name="Replace">Whether the plan also replaces it, destroying what stands and making it again.</param>
+public sealed record ResourceImportDto(string Address, string Id, bool Replace = false);
 
 /// <summary>A component or resource a release waits for, as a page links it.</summary>
 /// <param name="Type">The entity type: <c>component</c> or <c>resource</c>.</param>
@@ -851,6 +862,12 @@ public abstract record WorkflowDto(
     public bool CanRetry { get; init; }
 
     /// <summary>
+    /// What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
+    /// work can be retried (ADR012). Empty for any other attempt, and for work with nothing standing outside its state.
+    /// </summary>
+    public IReadOnlyList<NextStepDto> NextSteps { get; init; } = [];
+
+    /// <summary>
     /// Whether the work can be given up now: a release along a path that runs and has not reached production.
     /// </summary>
     public bool CanAbandon { get; init; }
@@ -1192,7 +1209,7 @@ internal static class WorkflowMapping
             StartedAt = steps.Min(step => step.StartedAt),
             WaitingOn = steps.FirstOrDefault(step => step.Status == StepStatus.Waiting)?.Reason,
             Changes = ChangeCountsDto.From(ChangeCounts.Of(steps)),
-            Imports = [.. execution.Imports.Select(import => new ResourceImportDto(import.Address, import.Id))]
+            Imports = [.. execution.Imports.Select(import => new ResourceImportDto(import.Address, import.Id, import.Replace))]
         };
     }
 

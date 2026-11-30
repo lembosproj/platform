@@ -312,7 +312,7 @@ internal sealed record InstanceStepGroupSnapshot(
             running, execution.IsStopping, group, execution.Id, execution.GroupKey, execution.Interruptions, execution.Steps,
             IsPreview: laidOut.Type == StepGroupType.Preview,
             IsDriftCheck: laidOut.Type == StepGroupType.DriftCheck,
-            Imports: [.. execution.Imports.Select(import => new ModuleImport(import.Address, import.Id))]);
+            Imports: [.. execution.Imports.Select(import => new ModuleImport(import.Address, import.Id, import.Replace))]);
     }
 }
 

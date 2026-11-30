@@ -41,6 +41,14 @@
                 </Actions>
             </PageHeader>
 
+            @* What to do about what its latest work found standing outside the state, beside its actions: the same next
+               steps its run's page shows, each retrying that work (ADR012). *@
+            @if (instance.NextSteps is { Steps.Count: > 0 } next)
+            {
+                <NextStepsPanel Steps="@next.Steps" Busy="@_requesting"
+                                OnRetry="@RetryNext" OnAdopt="@AdoptNext" OnReplace="@ReplaceNext" />
+            }
+
             @*
                 The verdict, on the band above the tabs like every other detail page's figures: three outcomes
                 rather than two, because "nothing has reported" is not convergence and must not be shown as it.
@@ -530,6 +538,42 @@
         };
 
     private bool _requesting;
+
+    private Task RetryNext() => RetryNextAsync(adopt: null, replace: null);
+
+    private Task AdoptNext(string address) => RetryNextAsync([address], replace: null);
+
+    private Task ReplaceNext(string address) => RetryNextAsync(adopt: null, [address]);
+
+    /// <summary>
+    /// Retries the work the next steps name, adopting or replacing as chosen, and opens it where it is followed, as its
+    /// run's page would. The server's refusal is shown in its words.
+    /// </summary>
+    private async Task RetryNextAsync(IReadOnlyList<string>? adopt, IReadOnlyList<string>? replace)
+    {
+        if (Entity is not { NextSteps: { } next } instance || _requesting)
+            return;
+
+        _requesting = true;
+
+        try
+        {
+            var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
+                new RetryWorkflowInput { Id = next.WorkflowId, Adopt = adopt?.ToList(), Replace = replace?.ToList() }));
+
+            if (outcome is { Succeeded: false } refused)
+            {
+                Snackbar.Add(refused.Message ?? "The work could not be retried.", Severity.Error);
+                return;
+            }
+
+            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), next.WorkflowId));
+        }
+        finally
+        {
+            _requesting = false;
+        }
+    }
 
     /// <summary>
     /// Runs the teardown that stopped again, as its next attempt: it plans what still stands and asks for approval

@@ -198,6 +198,10 @@ fragment WorkflowDetailFields on Workflow {
   # Worked out by the server for the person reading.
   canRetry
   canAbandon
+  # What to do about each resource the latest attempt found standing outside the tool's state (ADR012).
+  nextSteps {
+    ...NextStepFields
+  }
   answer {
     ...WorkflowAnswerFields
   }
@@ -511,8 +515,6 @@ fragment AppliedChangeFields on AppliedChange {
   outcome
   seconds
   error
-  # What already stands at the address outside the state, where the tool's error named it: a retry may adopt it.
-  existingId
   kubernetes {
     ...KubernetesObjectFields
   }
@@ -539,4 +541,14 @@ query GetDrainOccupants($environmentId: UUID!, $slotName: String!) {
       detail
     }
   }
+}
+
+# One resource an apply found standing outside its tool's state, and the choice a retry accepts for it: shared by the
+# run's page and the instance's page, which show it alike.
+fragment NextStepFields on NextStep {
+  groupKey
+  address
+  existingId
+  choice
+  reason
 }

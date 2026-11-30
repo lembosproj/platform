@@ -324,13 +324,13 @@
     private RenderFragment Applied(IEnumerable<IAppliedChangeFields> changes, int omitted, string? frame) =>
         ChangeTable(
             [.. changes.Select(ChangesTable.ChangeRow.Applied)],
-            omitted, frame, CanAct ? Adopt : null);
+            omitted, frame);
 
     /// <summary>A step's changes, drawn as every list of changes is (<see cref="ChangesTable"/>).</summary>
     private static RenderFragment ChangeTable(
-        IReadOnlyList<ChangesTable.ChangeRow> rows, int omitted, string? frame, Func<string, Task>? adopt = null) => __builder =>
+        IReadOnlyList<ChangesTable.ChangeRow> rows, int omitted, string? frame) => __builder =>
     {
-        <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" Adopt="@adopt" />
+        <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" />
     };
 
     /// <summary>Which rules the step asks: "Asks the plan-time and pre-deploy rules that apply here."</summary>

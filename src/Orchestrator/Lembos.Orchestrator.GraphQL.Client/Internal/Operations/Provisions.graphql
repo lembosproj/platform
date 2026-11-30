@@ -39,6 +39,7 @@ query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
       imports {
         address
         id
+        replace
       }
       steps {
         ...InstanceStepFields

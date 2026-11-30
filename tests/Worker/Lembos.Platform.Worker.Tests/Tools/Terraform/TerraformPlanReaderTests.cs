@@ -116,4 +116,29 @@ public sealed class TerraformPlanReaderTests
         Assert.AreEqual(ChangeAction.Import, imported.Changes!.Single().Action);
         Assert.AreNotEqual(TerraformPlanReader.Of(true, noOp).Fingerprint, imported.Fingerprint);
     }
+
+    // Why: an adopted resource a person asked to replace is destroyed and made again. Listed as an import, approval
+    // would agree to a destroy it was not shown.
+    [TestMethod]
+    public void AnImportThatIsAlsoReplaced_IsListedAsAReplacement()
+    {
+        const string replacing = """
+            {"resource_changes":[{"address":"module.this.azurerm_subnet.a","change":{"actions":["delete","create"],"importing":{"id":"/subscriptions/s/subnets/a"}}}]}
+            """;
+
+        var replaced = TerraformPlanReader.Of(true, replacing);
+
+        Assert.AreEqual(ChangeAction.Replace, replaced.Changes!.Single().Action);
+        Assert.AreEqual(1, replaced.Destroy);
+    }
+
+    [TestMethod]
+    public void AnImportThatAlsoUpdates_IsListedAsAnUpdate()
+    {
+        const string updating = """
+            {"resource_changes":[{"address":"module.this.azurerm_subnet.a","change":{"actions":["update"],"importing":{"id":"/subscriptions/s/subnets/a"}}}]}
+            """;
+
+        Assert.AreEqual(ChangeAction.Update, TerraformPlanReader.Of(true, updating).Changes!.Single().Action);
+    }
 }

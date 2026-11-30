@@ -40,12 +40,6 @@ public partial class WorkflowStepReport : ComponentBase
     /// <summary>What a no does here, shown beside the reason it asks for.</summary>
     [Parameter] public string RejectConsequence { get; set; } = "Nothing after this step happens.";
 
-    /// <summary>
-    /// Retries the work adopting the resource at an address its apply found standing outside the state; null where the
-    /// work cannot be retried from here. Offered only while <see cref="CanAct"/>.
-    /// </summary>
-    [Parameter] public Func<string, Task>? Adopt { get; set; }
-
     private const string Approves = nameof(PolicyDecision.Approve);
     private const string Rejects = nameof(PolicyDecision.Reject);
 

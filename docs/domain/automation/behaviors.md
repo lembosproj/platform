@@ -163,6 +163,8 @@ sequenceDiagram
 | `RollBackToDeployment`                       | A component's earlier deployment that was replaced and ran a build; quarantine, slot, instance and policy checked; a release workflow                 |
 | `RetryWorkflow`                              | Once the latest attempt ended without succeeding; groups that passed are carried; a policy block or a busy instance refuses it                        |
 | `RetryWorkflow` adopting                     | Each address one of the latest attempt's failed rows names with an ID, and that earlier work at the instance was making; its group imports it         |
+| `RetryWorkflow` replacing                    | As adopting, and the group's plan replaces it too; one address is adopted or replaced, not both; a teardown replaces nothing                          |
+| `Adoption.Choose`                            | Adopt where an interrupted try was making it; retry or replace where earlier work's create failed; neither, with why, otherwise                       |
 | `ProvisionEnvironmentVersion`                | One provision per published version; the foundation, then each slot after it and the slots it depends on; draining slots are left out                 |
 | `PassProvisionQueue`                         | In publish order; waits while an earlier provision runs or other work holds a level; on its turn, unchanged levels inactive                           |
 | `GroupExecution.MarkInactive`                | Only before the group is reached; every step inactive with the reason; the groups after it read it as passed                                          |

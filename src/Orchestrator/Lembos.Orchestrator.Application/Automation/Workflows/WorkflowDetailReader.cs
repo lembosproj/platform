@@ -75,6 +75,7 @@ public sealed class WorkflowDetailReader(
         var ran = await executions.ListForAttemptAsync(workflow.Id, shown, ct);
         var read = WorkflowMapping.ToDto(workflow, shown, ran);
         var acted = await WithActsAsync(workflow, ran, read.Executions, ct);
+        var canRetry = await CanRetryAsync(workflow, ct);
 
         return read with
         {
@@ -86,7 +87,10 @@ public sealed class WorkflowDetailReader(
             WaitingOn = WaitingOn(workflow, ran),
             Graph = await GraphAsync(workflow, ct),
             VersionTag = await VersionTagAsync(workflow, ct),
-            CanRetry = await CanRetryAsync(workflow, ct),
+            CanRetry = canRetry,
+            NextSteps = canRetry && shown == workflow.LatestAttempt?.Sequence && workflow is InstanceWorkflow atInstances
+                ? await NextStepsAsync(atInstances, ran, ct)
+                : [],
             CanAbandon = workflow is ReleaseWorkflow { WalksPath: true, ReachedProductionAt: null, AbandonedAt: null }
                          && workflow.LatestAttempt is { IsRunning: true },
             Answer = AnswerOf(workflow, shown, ran),
@@ -412,6 +416,19 @@ public sealed class WorkflowDetailReader(
         workflow is ReleaseWorkflow { WalksPath: true } && EnvironmentOf(group) is { } environmentId
             ? await holds.WhyAsync([workflow.Subject.Id], environmentId, ct)
             : null;
+
+    /// <summary>
+    /// What to do about each resource the attempt found standing outside its tool's state, by the rule a retry refuses
+    /// by, so the page never offers a choice the retry would refuse.
+    /// </summary>
+    private async ValueTask<IReadOnlyList<NextStepDto>> NextStepsAsync(
+        InstanceWorkflow workflow, IReadOnlyList<GroupExecution> ran, CancellationToken ct)
+    {
+        var byGroup = ran.ToDictionary(execution => execution.GroupKey, StringComparer.Ordinal);
+
+        return [.. (await ResourcesOutsideState.OfAsync(workflow, byGroup, executions, ct))
+            .Select(found => new NextStepDto(found.GroupKey, found.Address, found.ExistingId, found.Choice, found.WhyNot))];
+    }
 
     private async ValueTask<bool> CanRetryAsync(Workflow workflow, CancellationToken ct)
     {

@@ -52,11 +52,6 @@ public partial class WorkflowGroupView : LembosComponentBase
     /// <summary>Raised once an action was taken, so the details read the workflow again.</summary>
     [Parameter] public EventCallback OnChanged { get; set; }
 
-    /// <summary>
-    /// Retries the workflow adopting what an apply found standing outside its state; null where it cannot be retried.
-    /// </summary>
-    [Parameter] public Func<string, Task>? Adopt { get; set; }
-
     private bool _acting;
 
     // ── The steps as a picker, on a narrow screen ──

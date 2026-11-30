@@ -410,15 +410,22 @@ public partial class WorkflowDetails : LembosComponentBase
     /// Opens the next attempt. What succeeded is kept. Every group that did not succeed runs again from its first step,
     /// so a plan is made and approved again.
     /// </summary>
-    private Task RetryAsync() => RetryAsync(adopt: null);
+    private Task RetryAsync() => RetryAsync(adopt: null, replace: null);
 
     /// <summary>
-    /// Opens the next attempt, which imports what the apply found standing at <paramref name="address"/>. The server
-    /// refuses a resource that no earlier work at the instance was making, and the refusal is shown in its words.
+    /// Opens the next attempt, which imports what the apply found standing at <paramref name="address"/>. The Next step
+    /// offers it only where the server's rule allows it, and a refusal is shown in the server's words.
     /// </summary>
-    private Task AdoptAsync(string address) => RetryAsync([address]);
+    private Task AdoptAsync(string address) => RetryAsync([address], replace: null);
 
-    private async Task RetryAsync(IReadOnlyList<string>? adopt)
+    /// <summary>Opens the next attempt, which imports what stands at <paramref name="address"/> and replaces it.</summary>
+    private Task ReplaceAsync(string address) => RetryAsync(adopt: null, [address]);
+
+    /// <summary>Names the group that found a resource, where the work has several; one group needs no name.</summary>
+    private string? NextStepGroup(string groupKey) =>
+        _workflow is { } workflow && HasSeveralGroups(workflow) ? GroupTitle(workflow, groupKey) : null;
+
+    private async Task RetryAsync(IReadOnlyList<string>? adopt, IReadOnlyList<string>? replace)
     {
         if (_workflow is not { } workflow)
             return;
@@ -428,7 +435,8 @@ public partial class WorkflowDetails : LembosComponentBase
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = workflow.Id, Adopt = adopt?.ToList() }, ComponentCancellationToken));
+                new RetryWorkflowInput { Id = workflow.Id, Adopt = adopt?.ToList(), Replace = replace?.ToList() },
+                ComponentCancellationToken));
 
             if (!outcome.Succeeded)
             {
@@ -439,9 +447,11 @@ public partial class WorkflowDetails : LembosComponentBase
             }
 
             Snackbar.Add(
-                adopt is { Count: > 0 }
-                    ? "Retrying. The new attempt imports what stands there, and its plan shows the import for approval."
-                    : "Retrying. A new attempt has started.",
+                replace is { Count: > 0 }
+                    ? "Retrying. The new attempt imports what stands there and replaces it, and its plan shows that for approval."
+                    : adopt is { Count: > 0 }
+                        ? "Retrying. The new attempt imports what stands there, and its plan shows the import for approval."
+                        : "Retrying. A new attempt has started.",
                 Severity.Success);
 
             // The new attempt, with what it picks open.
