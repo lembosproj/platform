@@ -67,9 +67,10 @@ function vendor(pkg, from, to) {
   });
 }
 
-// Its licence notices are inline `@license` comments since 10.0 rather than a sibling LICENSE.txt, so the
-// one file is the whole of it.
+// Since 15.0 the notices of the code it bundles (lit, marked, yaml and others) are a sibling file, which the
+// bundle's header names. Their licences require the notices to go with the code, so the file is served beside it.
 vendor("rapidoc", "dist/rapidoc-min.js", "rapidoc-min.js");
+copyFileSync("node_modules/rapidoc/dist/rapidoc-min.js.LICENSE.txt", `${OUT}/rapidoc-min.js.LICENSE.txt`);
 
 // ── The version map ─────────────────────────────────────────────────────────────────────────────────
 

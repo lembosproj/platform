@@ -9,7 +9,8 @@ npm install && npm run build
 | Output | Version | From | Built how |
 | --- | --- | --- | --- |
 | `codemirror.min.js` | content hash | this directory's `src/` | bundled with esbuild |
-| `rapidoc-min.js` | 10.1.0 | `rapidoc` | copied |
+| `rapidoc-min.js` | 15.0.0 | `rapidoc` | copied |
+| `rapidoc-min.js.LICENSE.txt` | 15.0.0 | `rapidoc` | copied: the notices of the code RapiDoc bundles |
 
 **RapiDoc is copied, not built.** It already publishes an optimised, self-contained browser build; re-bundling
 somebody else's published build is a way to break it and gains nothing. What this directory adds for it is that its
@@ -34,7 +35,9 @@ whatever `src/` currently compiles to — so a digest is the only version that i
 exactly when the bundle does.
 
 **Upgrading a copied package is a behaviour change, not a packaging one.** Exercise what it renders — the
-API explorer for RapiDoc — before the bump lands.
+API explorer for RapiDoc, in light and dark — before the bump lands. RapiDoc 15 removed the colour and font
+attributes and takes them as CSS tokens instead (`--background`, `--foreground`, `--font-sans`), which
+`portal.js` sets from the Portal's palette.
 
 **A Dependabot pull request for this directory is never complete.** It moves `package.json` and the lock
 file and nothing else, so merged as it stands the Portal keeps serving the old bundles under a manifest

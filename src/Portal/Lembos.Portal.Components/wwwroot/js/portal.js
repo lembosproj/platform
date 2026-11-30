@@ -151,8 +151,7 @@ export async function renderOpenApi(containerId, options) {
   // they are plain black and white rather than a guess at this application's palette. A wrong guess is what
   // made the previous failure invisible: it looked like a deliberate theme.
   const surface = paletteColour("--mud-palette-surface", dark ? "#141414" : "#ffffff");
-  const background = paletteColour("--mud-palette-background", dark ? "#0a0a0a" : "#ffffff");
-  const text = paletteColour("--mud-palette-text-primary", dark ? "#ededed" : "#111111");
+  const text =paletteColour("--mud-palette-text-primary", dark ? "#ededed" : "#111111");
   const muted = paletteColour("--mud-palette-text-secondary", dark ? "#a1a1a1" : "#555555");
   const primary = paletteColour("--mud-palette-primary", dark ? "#8b7cff" : "#5b46e5");
 
@@ -178,29 +177,23 @@ export async function renderOpenApi(containerId, options) {
   el.setAttribute("allow-server-selection", "false");
   el.setAttribute("allow-authentication", "false");
 
-  /*
-   * theme first, then the overrides. RapiDoc uses the theme to decide which way to derive everything it is
-   * not given — borders, hovers, code blocks — so setting it after the colours would recompute them from its
-   * own defaults and undo half of this.
-   */
-  el.setAttribute("theme", dark ? "dark" : "light");
-  el.setAttribute("bg-color", surface);
-  el.setAttribute("text-color", text);
-  el.setAttribute("primary-color", primary);
-
-  // The header is off, but its colour still backs the info block at the top of the document.
-  el.setAttribute("header-color", surface);
-
-  // The side nav is off too. Set anyway, because the same variables colour the endpoint list in view mode.
-  el.setAttribute("nav-bg-color", background);
-  el.setAttribute("nav-text-color", muted);
-  el.setAttribute("nav-hover-bg-color", surface);
-  el.setAttribute("nav-hover-text-color", text);
-  el.setAttribute("nav-accent-color", primary);
-  el.setAttribute("regular-font", "'Public Sans', 'Roboto', 'Helvetica', Arial, sans-serif");
-  el.setAttribute("mono-font", "'Roboto Mono', Consolas, Monaco, monospace");
+  // A hex value as the theme is the brand colour: RapiDoc 15 takes its preset names or a hex here, and turns
+  // anything else, "dark" included, into its default amber preset.
+  el.setAttribute("color-scheme", dark ? "dark" : "light");
+  el.setAttribute("theme", primary);
 
   el.style.cssText = "display:flex; width:100%; min-width:0; overflow:auto;";
+
+  /*
+   * The palette goes in as RapiDoc's tokens, after cssText, which would clear them. RapiDoc mixes its cards,
+   * borders, hovers, code blocks and side nav from --background and --foreground, so these few carry the
+   * Portal's palette into all of them.
+   */
+  el.style.setProperty("--background", surface);
+  el.style.setProperty("--foreground", text);
+  el.style.setProperty("--muted-foreground", muted);
+  el.style.setProperty("--font-sans", "'Public Sans', 'Roboto', 'Helvetica', Arial, sans-serif");
+  el.style.setProperty("--font-mono", "'Roboto Mono', Consolas, Monaco, monospace");
 
   /*
    * The document is fetched here rather than by handing RapiDoc a spec-url.
