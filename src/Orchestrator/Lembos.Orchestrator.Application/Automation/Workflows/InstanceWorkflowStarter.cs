@@ -805,10 +805,15 @@ public sealed record StartApplyCommand(
     IReadOnlyList<PlannedChangeInput>? Changes = null,
     int Omitted = 0) : ICommand<StartApplyCommand, bool>;
 
+/// <remarks>
+/// A step it fails keeps what it printed: an interrupted try's output, which says how far that try got, is sealed
+/// with it, as any failed step's is.
+/// </remarks>
 internal sealed class StartApplyCommandHandler(
     IGroupExecutionRepository executions,
     IWorkflowReader workflows,
     IArtifactReader artifacts,
+    StepTranscriptRecorder transcripts,
     ICurrentPrincipal principal) : IRequestHandler<StartApplyCommand, ValueTask<bool>>
 {
     public async ValueTask<bool> Handle(StartApplyCommand request, CancellationToken cancellationToken)
@@ -833,6 +838,7 @@ internal sealed class StartApplyCommandHandler(
 
         if (await InstanceBuildCheck.RefusalAsync(group, artifacts, cancellationToken) is { } withdrawn)
         {
+            await transcripts.SealAsync(execution, changing, null, principal.PrincipalId, cancellationToken);
             execution.FailStep(request.StepKey, $"{withdrawn} Nothing was applied in {step.Where}.", principal.PrincipalId);
             return false;
         }
@@ -846,13 +852,17 @@ internal sealed class StartApplyCommandHandler(
             _ => (null, 0)
         };
 
-        var interrupted = changing.StartedAt is not null;
-        var rest = interrupted && PlannedChange.OnlyLessOf(
-            approvedChanges, approvedOmitted, PlannedChangeMapping.ToChanges(request.Changes), request.Omitted);
+        // A step interrupted while it worked goes back to pending, but keeps when it first started.
+        var beyond = changing.StartedAt is null
+            ? null
+            : PlannedChange.BeyondApproved(
+                approvedChanges, approvedOmitted, PlannedChangeMapping.ToChanges(request.Changes), request.Omitted);
 
-        if (approved is null || (!string.Equals(approved, request.PlannedChanges, StringComparison.Ordinal) && !rest))
+        if (approved is null
+            || (!string.Equals(approved, request.PlannedChanges, StringComparison.Ordinal)
+                && (changing.StartedAt is null || beyond is not null)))
         {
-            // A step interrupted while it worked goes back to pending, but keeps when it first started.
+            await transcripts.SealAsync(execution, changing, null, principal.PrincipalId, cancellationToken);
             execution.FailStep(
                 request.StepKey,
                 changing.StartedAt is null
@@ -861,8 +871,8 @@ internal sealed class StartApplyCommandHandler(
                       + "again."
                     : $"The plan changed since it was approved, so nothing more was applied in {step.Where}. An "
                       + "earlier try of this step was interrupted when its worker went away, and it had made part of "
-                      + "the approved changes, but the plan now holds a change the approved one did not, or more than "
-                      + "can be compared. Ask for it again, to plan what is left and approve that.",
+                      + $"the approved changes, but the plan now holds {beyond ?? "changes it cannot compare"}. Ask for it again, to plan what is left "
+                      + "and approve that.",
                 principal.PrincipalId);
 
             return false;

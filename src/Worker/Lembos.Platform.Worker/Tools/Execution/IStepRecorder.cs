@@ -51,8 +51,8 @@ internal interface IStepRecorder
     Task CancelAsync(string note, string output, bool killed, CancellationToken ct);
 
     /// <summary>
-    /// Puts back a step whose worker went away while it ran, so that the step is tried again. What it printed stays in
-    /// the store, ahead of the next attempt's output.
+    /// Puts back a step whose worker went away while it ran, so that the step is tried again at
+    /// <paramref name="retryAt"/>. What it printed stays in the store, ahead of the next attempt's output.
     /// </summary>
-    Task InterruptAsync(string note, CancellationToken ct);
+    Task InterruptAsync(DateTimeOffset retryAt, CancellationToken ct);
 }

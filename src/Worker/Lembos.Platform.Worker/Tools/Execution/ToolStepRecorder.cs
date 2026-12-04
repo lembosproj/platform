@@ -286,17 +286,17 @@ internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator,
             CancellationToken.None);
     }
 
-    /// <summary>Records that a step's worker went away while it ran, and that it will be tried again.</summary>
+    /// <summary>Records that a step's worker went away while it ran, and when it will be tried again.</summary>
     /// <remarks>
     /// No part of the transcript goes with it. What the step printed is already in the store, and stays there ahead of
-    /// the next attempt's output.
+    /// the next attempt's output. It is recorded once the tool has stopped, and the activity then reports the
+    /// interruption itself, so the next try waits <see cref="ToolInterruption.RetryAfterReported"/>. The time is
+    /// counted from now, and the workflow's wait from when the activity has ended, so the try comes a moment after it.
     /// </remarks>
     public Task RecordStepInterruptedAsync(IStepRecorder step) =>
         WriteAsync(
             "record the interruption of a step", step.LogId,
-            () => step.InterruptAsync(
-                "Interrupted: the worker running it shut down. It is tried again on the next worker in a few minutes.",
-                CancellationToken.None),
+            () => step.InterruptAsync(DateTimeOffset.UtcNow + ToolInterruption.RetryAfterReported, CancellationToken.None),
             CancellationToken.None);
 
     /// <summary>Closes a phase the work's cancellation stopped, with what it had printed by then.</summary>

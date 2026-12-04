@@ -29,6 +29,12 @@ public sealed class StepExecution : Entity
     /// </summary>
     public string? Reason { get; private set; }
 
+    /// <summary>
+    /// When an interrupted step is due to be tried again, as the worker that waits it out said; null while it is not
+    /// waiting to be tried again, or where the next try starts straight away.
+    /// </summary>
+    public DateTimeOffset? RetryAt { get; private set; }
+
     private readonly List<string> _dependsOn = [];
 
     public IReadOnlyList<string> DependsOn => _dependsOn.AsReadOnly();
@@ -124,6 +130,7 @@ public sealed class StepExecution : Entity
         Status = StepStatus.Running;
         StartedAt = DateTimeOffset.UtcNow;
         Reason = null;
+        RetryAt = null;
         return true;
     }
 
@@ -143,6 +150,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("held");
 
         Status = StepStatus.Waiting;
+        RetryAt = null;
         StartedAt ??= DateTimeOffset.UtcNow;
         Reason = waitingOn;
         Report = report ?? Report;
@@ -160,6 +168,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("rejected");
 
         Status = StepStatus.Rejected;
+        RetryAt = null;
         CompletedAt = DateTimeOffset.UtcNow;
         Reason = reason;
         Report = report;
@@ -179,6 +188,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("moved on");
 
         Status = StepStatus.Running;
+        RetryAt = null;
         StartedAt ??= DateTimeOffset.UtcNow;
         Reason = null;
         Report = report;
@@ -197,6 +207,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("completed");
 
         Status = StepStatus.Succeeded;
+        RetryAt = null;
         StartedAt ??= DateTimeOffset.UtcNow;
         CompletedAt = DateTimeOffset.UtcNow;
         Reason = null;
@@ -217,6 +228,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("failed");
 
         Status = StepStatus.Failed;
+        RetryAt = null;
         StartedAt ??= DateTimeOffset.UtcNow;
         CompletedAt = DateTimeOffset.UtcNow;
         Error = error;
@@ -244,6 +256,7 @@ public sealed class StepExecution : Entity
         EnsureNotEnded("passed over");
 
         Status = status;
+        RetryAt = null;
         CompletedAt = DateTimeOffset.UtcNow;
         Reason = reason;
         Report = report ?? Report;
@@ -254,27 +267,28 @@ public sealed class StepExecution : Entity
     internal void Carry(string reason)
     {
         Status = StepStatus.Skipped;
+        RetryAt = null;
         CompletedAt = DateTimeOffset.UtcNow;
         Reason = reason;
     }
 
     /// <summary>What an interrupted step says while it waits to be tried again.</summary>
     public const string InterruptedReason =
-        "The worker running it went away. It is tried again from the start in a few minutes, once the tool has let go "
-        + "of what it held.";
+        "The worker running it went away. It is tried again from the start on the next worker.";
 
     /// <summary>Back to pending because the worker running it went away; it is retried inside the attempt.</summary>
     /// <remarks>
     /// It keeps when it first started and says why, so a reader sees that it was at work and what happens next, not a
     /// step that never ran.
     /// </remarks>
-    internal bool Interrupt()
+    internal bool Interrupt(DateTimeOffset? retryAt)
     {
         if (Status != StepStatus.Running)
             return false;
 
         Status = StepStatus.Pending;
         Reason = InterruptedReason;
+        RetryAt = retryAt;
         return true;
     }
 
@@ -840,11 +854,11 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
             Move(step.StepKey, byId, open => open.Pass(StepStatus.Inactive, reason));
     }
 
-    public void InterruptStep(string stepKey, Guid? byId)
+    public void InterruptStep(string stepKey, DateTimeOffset? retryAt, Guid? byId)
     {
         var step = RequireStep(stepKey);
 
-        if (!step.Interrupt())
+        if (!step.Interrupt(retryAt))
             return;
 
         Interruptions++;

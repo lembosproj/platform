@@ -28,13 +28,34 @@ internal static class ToolInterruption
     public const int MaxAttempts = 3;
 
     /// <summary>
-    /// How long the next attempt waits. It is longer than the tool's grace period and the pod's termination grace, so
-    /// by then the interrupted tool has stopped and released its state lock. If the tool was killed instead, the lock
-    /// shows it.
+    /// How long the next attempt waits when the activity reported the interruption itself. It reports only once its
+    /// tool has stopped, so the wait is only for the next worker. A tool that was killed may have left its state lock
+    /// held, and a longer wait would not release it: the lock shows it.
+    /// </summary>
+    public static readonly TimeSpan RetryAfterReported = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long the next attempt waits when only a missed heartbeat or the SDK's closed shutdown window says so. The
+    /// tool may still be stopping then, so the wait is longer than the tool's grace period and the pod's termination
+    /// grace: by its end the tool has stopped and released its state lock, or was killed.
     /// </summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(6);
 
     private const string SdkShutdownMessage = "Worker is shutting down";
+
+    /// <summary>How long the next attempt waits after <paramref name="error"/>, which <see cref="Is"/> says is one.</summary>
+    public static TimeSpan RetryDelay(Exception error) => IsReported(error) ? RetryAfterReported : RetryAfter;
+
+    private static bool IsReported(Exception error)
+    {
+        for (var cause = error; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is ApplicationFailureException { ErrorType: ErrorType })
+                return true;
+        }
+
+        return false;
+    }
 
     public static bool Is(Exception error)
     {

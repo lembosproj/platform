@@ -352,6 +352,9 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                     b.Property<string>("Report")
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("RetryAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone");
 

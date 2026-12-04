@@ -56,8 +56,9 @@ stateDiagram-v2
 
 Every move is idempotent by state: a report that would put a step where it already is changes nothing and raises
 nothing, because the activities reporting run at least once. A step that has ended cannot be started again; an
-interrupted one is pending again and counted on its group execution. A step's work waits for its group to be reached
-and for the steps it names to have passed; a group is reached, or its steps cancelled, by the attempt's advance.
+interrupted one is pending again and counted on its group execution, and keeps when its next try is due until it
+starts again. A step's work waits for its group to be reached and for the steps it names to have passed; a group is
+reached, or its steps cancelled, by the attempt's advance.
 
 A step left running by a workflow that went away is ended by the liveness sweep: it fails, saying its workflow ended
 without reporting, and the steps after it are inactive — or, where a person asked the group to stop, they are all

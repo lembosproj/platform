@@ -297,13 +297,33 @@ public class WorkflowTests
         execution.StartStep("probe", byId: null);
 
         // When
-        execution.InterruptStep("probe", byId: null);
+        execution.InterruptStep("probe", retryAt: null, byId: null);
 
         // Then
         Assert.AreEqual(StepStatus.Pending, execution.Steps.Single().Status);
         Assert.AreEqual(1, execution.Interruptions);
         Assert.AreEqual(StepExecution.InterruptedReason, execution.FindStep("probe")!.Reason, "It says why it waits, and what happens next.");
         Assert.IsFalse(execution.IsEnded);
+    }
+
+    // Why: a step that waits to be tried again shows when the next try is due, and a reader counts down to it. A time
+    // kept after the next try started would count down to a try that already came.
+    [TestMethod]
+    public void AnInterruptedStep_KeepsWhenItIsTriedAgain_UntilItStartsAgain()
+    {
+        // Given
+        var (_, execution) = Started();
+        execution.StartStep("probe", byId: null);
+        var due = DateTimeOffset.UtcNow.AddMinutes(6);
+
+        // When
+        execution.InterruptStep("probe", due, byId: null);
+        var waiting = execution.FindStep("probe")!.RetryAt;
+        execution.StartStep("probe", byId: null);
+
+        // Then
+        Assert.AreEqual(due, waiting);
+        Assert.IsNull(execution.FindStep("probe")!.RetryAt);
     }
 
     // Why: a reading arrives in batches; a page shows how far it got while the step runs, and a batch sent again must

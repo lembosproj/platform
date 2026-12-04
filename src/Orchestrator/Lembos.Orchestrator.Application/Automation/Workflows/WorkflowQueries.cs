@@ -302,6 +302,12 @@ public sealed record StepExecutionDto(
 
     /// <summary>Whether the person reading may say no here now for some policy.</summary>
     public bool CanReject { get; init; }
+
+    /// <summary>
+    /// When a step whose worker went away is tried again, while it waits for that; null otherwise, and where the next
+    /// try starts straight away.
+    /// </summary>
+    public DateTimeOffset? RetryAt { get; init; }
 }
 
 /// <summary>What one group did in one attempt.</summary>
@@ -1200,7 +1206,10 @@ internal static class WorkflowMapping
                         ? new StepTranscriptDto(
                             seal.Bytes, seal.Lines, seal.Digest, step.TranscriptRemovedAt, step.TranscriptRemovalPolicy,
                             step.TranscriptHead, step.TranscriptTail, step.TranscriptOmittedLines)
-                        : null))
+                        : null)
+                    {
+                        RetryAt = step.RetryAt
+                    })
             ],
             execution.CancellationReason,
             IsStopping: execution.CancelRequestedAt is not null && !execution.IsEnded,

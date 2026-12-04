@@ -391,7 +391,7 @@ public class WorkflowRepositoryTests
         var attempt = workflow.LatestAttempt!;
         var identity = new GroupExecution(workflow, attempt, workflow.FindGroup(GroupKeys.Identity)!, _actorId);
         identity.StartStep(StepKeys.Probe, null);
-        identity.InterruptStep(StepKeys.Probe, null);
+        identity.InterruptStep(StepKeys.Probe, retryAt: null, byId: null);
         identity.StartStep(StepKeys.Probe, null);
         identity.FailStep(StepKeys.Probe, "The issuer answered 500.", null);
         var oci = new GroupExecution(

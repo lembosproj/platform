@@ -148,11 +148,18 @@ public partial class WorkflowGroupView : LembosComponentBase
     /// is the same for every step. What a step found is shown in its own head when it is open.
     /// </summary>
     private static string? SummaryOf(IWorkflowStepFields? ran) =>
-        ran is null ? null : WasInterrupted(ran) ? "retrying" : Duration(ran);
+        ran is null ? null
+        : WasInterrupted(ran) ? RetryTime(ran, "retry in") ?? "retrying"
+        : Duration(ran);
 
-    /// <summary>The step's time in its head: "took 3s", "running for 2m 5s", "waiting for 8m 0s".</summary>
+    /// <summary>
+    /// The step's time in its head: "took 3s", "running for 2m 5s", "waiting for 8m 0s", "tried again in 4m 10s",
+    /// "due 8s ago".
+    /// </summary>
     private static string? TimeOf(IWorkflowStepFields? ran) =>
-        Duration(ran) is { Length: > 0 } took
+        ran is not null && WasInterrupted(ran)
+            ? RetryTime(ran, "tried again in")
+        : Duration(ran) is { Length: > 0 } took
             ? ran!.Status switch
             {
                 StepStatus.Running => $"running for {took}",
@@ -160,6 +167,19 @@ public partial class WorkflowGroupView : LembosComponentBase
                 _ => $"took {took}"
             }
             : null;
+
+    /// <summary>
+    /// When a step that waits to be tried again is tried, counted down to the time the server says it is due, then up
+    /// from it. Only the time is said: what the next worker is doing by then, the server does not know.
+    /// </summary>
+    private static string? RetryTime(IWorkflowStepFields ran, string ahead)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        return WorkflowPresentation.RetryIn(ran, now) is { } left ? $"{ahead} {left}"
+            : WorkflowPresentation.RetryDueAgo(ran, now) is { } past ? $"due {past} ago"
+            : null;
+    }
 
     /// <summary>
     /// A word for the step's status where the status's own word says less: for a step not reached, or one being tried
@@ -186,6 +206,8 @@ public partial class WorkflowGroupView : LembosComponentBase
     {
         null => ($"Not reached in this attempt{(WaitsFor is { Length: > 0 } before ? $": it follows {before}" : null)}.", "quiet"),
         { Error.Length: > 0 } => (ran.Error, "error"),
+        { RetryAt: { } due } when WasInterrupted(ran) =>
+            ($"{ran.Reason} The next try is due at about {WorkflowPresentation.When(due)}.", "wait"),
         { Reason.Length: > 0 } => (ran.Reason, ran.Status switch
         {
             StepStatus.Waiting or StepStatus.Pending => "wait",
@@ -223,7 +245,7 @@ public partial class WorkflowGroupView : LembosComponentBase
     /// A step whose worker went away from it. The step is pending again but has started, and what it printed is kept
     /// for the next try to follow. Its reason says why.
     /// </summary>
-    private static bool WasInterrupted(IWorkflowStepFields ran) => ran is { Status: StepStatus.Pending, StartedAt: not null };
+    private static bool WasInterrupted(IWorkflowStepFields ran) => WorkflowPresentation.WaitsToRetry(ran);
 
     /// <summary>
     /// A finished step whose whole log is one line. The line is shown as a note over its report, not framed as a log.

@@ -184,8 +184,9 @@ internal sealed class MarkWorkflowStepInactiveCommandHandler(WorkflowStepMoves m
 }
 
 /// <summary>A step whose worker went away. The step is retried inside the attempt.</summary>
+/// <param name="RetryAt">When the worker that waits it out tries it again; null where the next try starts now.</param>
 [RequiresPermission(InternalPermissionNames.Execution.Workflows)]
-public sealed record InterruptWorkflowStepCommand(Guid GroupExecutionId, string StepKey)
+public sealed record InterruptWorkflowStepCommand(Guid GroupExecutionId, string StepKey, DateTimeOffset? RetryAt = null)
     : ICommand<InterruptWorkflowStepCommand>;
 
 internal sealed class InterruptWorkflowStepCommandHandler(WorkflowStepMoves moves)
@@ -193,7 +194,7 @@ internal sealed class InterruptWorkflowStepCommandHandler(WorkflowStepMoves move
 {
     public ValueTask<Guid> Handle(InterruptWorkflowStepCommand request, CancellationToken cancellationToken) =>
         moves.MoveAsync(new WorkflowStepRef(request.GroupExecutionId, request.StepKey),
-            (execution, key, by) => execution.InterruptStep(key, by), cancellationToken);
+            (execution, key, by) => execution.InterruptStep(key, request.RetryAt, by), cancellationToken);
 }
 
 /// <summary>

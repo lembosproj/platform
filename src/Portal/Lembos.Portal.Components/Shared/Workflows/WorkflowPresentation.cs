@@ -394,6 +394,26 @@ public static class WorkflowPresentation
         _ => "destroy"
     };
 
+    /// <summary>
+    /// A step whose worker went away from it. The step is pending again but has started, and waits to be tried again.
+    /// </summary>
+    public static bool WaitsToRetry(IWorkflowStepFields step) => step is { Status: StepStatus.Pending, StartedAt: not null };
+
+    /// <summary>
+    /// How long until a step that waits to be tried again is tried, counted down: <c>4m 10s</c>. Null where the time
+    /// is not known or has passed, as it has once the next worker is starting it.
+    /// </summary>
+    public static string? RetryIn(IWorkflowStepFields step, DateTimeOffset now) =>
+        step.RetryAt is { } due && due > now ? Took(due - now) : null;
+
+    /// <summary>
+    /// How long ago the next try of a step that waits to be tried again was due, counted up: <c>8s</c>. The next worker
+    /// plans again before the step runs, so the step can stay waiting a little past the time. Null before then, and
+    /// where the time is not known.
+    /// </summary>
+    public static string? RetryDueAgo(IWorkflowStepFields step, DateTimeOffset now) =>
+        step.RetryAt is { } due && due <= now ? Took(now - due) : null;
+
     /// <summary>A date and time as the details print it, in the reader's time zone.</summary>
     public static string When(DateTimeOffset at) =>
         at.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture);

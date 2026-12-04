@@ -348,6 +348,7 @@ fragment WorkflowStepFields on StepExecution {
   completedAt
   error
   reason
+  retryAt
   # Worked out by the server for the person reading.
   canApprove
   canReject

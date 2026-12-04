@@ -19,6 +19,21 @@ public class ToolInterruptionTests
                 new ApplicationFailureException("Worker is shutting down and this activity did not complete in time"))));
     }
 
+    // Why: an activity reports the interruption only once its tool has stopped, so waiting out the tool's grace again
+    // held a restarted worker's run for six minutes with nothing left to stop. A missed heartbeat or a closed shutdown
+    // window says nothing of the tool, which may still hold its state lock, so those wait the grace out.
+    [TestMethod]
+    public void TheNextTry_WaitsForTheTool_OnlyWhereTheActivityCouldNotSayItHadStopped()
+    {
+        Assert.AreEqual(ToolInterruption.RetryAfterReported, ToolInterruption.RetryDelay(
+            new InvalidOperationException("activity failed",
+                new ApplicationFailureException(ToolInterruption.Reason, errorType: ToolInterruption.ErrorType))));
+        Assert.AreEqual(ToolInterruption.RetryAfter, ToolInterruption.RetryDelay(
+            new InvalidOperationException("activity failed",
+                new ApplicationFailureException("Worker is shutting down and this activity did not complete in time"))));
+        Assert.IsLessThan(ToolInterruption.RetryAfter, ToolInterruption.RetryAfterReported);
+    }
+
     // Why: a failed plan or apply fails for a reason that will recur, and running it again spends the evidence —
     // only an interruption is taken up again.
     [TestMethod]

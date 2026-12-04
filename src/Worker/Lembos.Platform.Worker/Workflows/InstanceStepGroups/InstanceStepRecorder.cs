@@ -237,14 +237,16 @@ internal sealed class InstanceStepRecorder(
         cancelled.EnsureNoErrors();
     }
 
-    /// <remarks>
-    /// The note is not sent: the group counts its interruptions rather than describing them, and the count is what the
-    /// next try's output is numbered under.
-    /// </remarks>
-    public async Task InterruptAsync(string note, CancellationToken ct)
+    public async Task InterruptAsync(DateTimeOffset retryAt, CancellationToken ct)
     {
         var interrupted = await orchestrator.InterruptWorkflowStep.ExecuteAsync(
-            new InterruptWorkflowStepInput { GroupExecutionId = step.GroupExecutionId, StepKey = step.StepKey }, ct);
+            new InterruptWorkflowStepInput
+            {
+                GroupExecutionId = step.GroupExecutionId,
+                StepKey = step.StepKey,
+                RetryAt = retryAt
+            },
+            ct);
 
         interrupted.EnsureNoErrors();
     }

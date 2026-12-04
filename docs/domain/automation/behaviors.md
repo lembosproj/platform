@@ -34,6 +34,7 @@ sequenceDiagram
 | `GroupExecution.WaitStep`                   | A reached step only; says what it waits on, and the same twice changes nothing                                                                                         |
 | `GroupExecution.WaitForDependency`          | A release's destination only; records what it waits for until the step moves otherwise; tells the release's owners when it starts to wait for something nothing builds |
 | `GroupExecution.StartStep` / `CompleteStep` | Its group reached, and every step it names passed                                                                                                                      |
+| `GroupExecution.InterruptStep`              | A running step only; pending again, counted, and keeps when its next try is due until it starts again or ends                                                          |
 | `WorkflowGraph.Advance`                     | Reaches a group once every group before it passed; cancels it, with why, once one cannot                                                                               |
 | `Record…` with a step                       | The step is of a check of that subject; it settles the subject's asks made up to the check, and completes the step                                                     |
 | `IssueExecutionTargetSession`               | For a step of a check of the target whose attempt still runs                                                                                                           |

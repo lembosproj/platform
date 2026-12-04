@@ -5373,6 +5373,7 @@ type StepExecution {
   id: UUID!
   reason: String
   report: StepReport
+  retryAt: DateTime
   startedAt: DateTime
   status: StepStatus!
   stepKey: String!

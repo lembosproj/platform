@@ -494,12 +494,15 @@ the Orchestrator saying no says it the second time too.
 `SIGINT`, and the grace period to write state and release the lock, which the host's shutdown timeout and the
 pod's termination grace both allow — and the activity reports the step **interrupted**, not failed. So does the
 SDK when the shutdown window closes first, and a missed heartbeat, which is all a worker killed outright leaves.
-The half takes interrupted work up again on the next worker, up to three tries in all, after waiting out that grace
-so the interrupted tool has stopped: the same tool work, planning again from whatever state the interrupted try kept.
-The step goes back to waiting meanwhile, with what it had printed and a note that it will be tried again, rather than
-cancelled, which nobody did. Its next try's output is counted under the group's interruptions
+The half takes interrupted work up again on the next worker, up to three tries in all: the same tool work, planning
+again from whatever state the interrupted try kept. An activity reports the interruption only once its tool has
+stopped, so then the next try waits only for the next worker, half a minute. A missed heartbeat or a closed shutdown
+window says nothing of the tool, so then the next try waits out that grace, six minutes, by which the tool has stopped.
+The step goes back to waiting meanwhile, with what it had printed, a note that it will be tried again, and when the
+next try is due, rather than cancelled, which nobody did. The worker that reports the interruption sends that time, since
+the wait is the worker's; the run counts down to it. Its next try's output is counted under the group's interruptions
 ([ADR013](./adr013-observability.md)). An apply interrupted mid-change goes on only while its new plan does no more
-than what is left of the approved one (above). A lock still held after the wait is the killed case, and is reported for a person as below.
+than what is left of the approved one (above). A lock still held at the next try is the killed case, and is reported for a person as below.
 
 **A workflow going away is not work in progress.** A worker dying is noticed by its heartbeat; a workflow that is
 simply gone — terminated from the Temporal UI, lost with a namespace, closed without reporting — is noticed by

@@ -5942,6 +5942,7 @@ type StepExecution {
   id: UUID!
   reason: String
   report: StepReport
+  retryAt: DateTime
   startedAt: DateTime
   status: StepStatus!
   stepKey: String!
@@ -7666,6 +7667,7 @@ input InputValueInput {
 
 input InterruptWorkflowStepInput {
   groupExecutionId: UUID!
+  retryAt: DateTime
   stepKey: String!
 }
 

@@ -607,6 +607,52 @@ public class ProvisionApplyTests
         Assert.DoesNotContain("outside Lembos", apply.Error!);
     }
 
+    // Why: a retry refused after an interruption said only that the plan "holds a change the approved one did not", and
+    // ended with no log, though the interrupted try had printed how far it got. The person asked to plan again could
+    // not see why, nor what had been made.
+    [TestMethod]
+    public async Task AnInterruptedApplyRefused_NamesTheChange_AndKeepsWhatItsTryPrinted()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true, Approved);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint, Approved));
+        var applyId = (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Id;
+        await _store.AppendAsync(new TranscriptChunk(applied.Group, applyId, 1, 1, "Interrupt received.\n"));
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply));
+
+        // When
+        var changed = await StartApplyAsync(applied, "sha256:other",
+            [new("module.this.azurerm_subnet.a", "Replace")]);
+
+        // Then
+        Assert.IsFalse(changed);
+        var apply = await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply);
+        Assert.Contains("replace module.this.azurerm_subnet.a, where the approved plan had delete", apply.Error!);
+        Assert.IsNotNull(apply.Transcript, "What the interrupted try printed is kept with the failure.");
+    }
+
+    // Why: the worker that waits out an interruption knows when it tries again, and nothing else does. Kept only in the
+    // worker, the run read "retrying" for six minutes with nothing moving (finding 66 of the AKS install test of 1.0.0).
+    [TestMethod]
+    public async Task AnInterruptedApply_ReadsWhenItIsTriedAgain()
+    {
+        // Given
+        var applied = await AppliedAsync();
+        await PlannedAsync(applied, hasChanges: true);
+        Assert.IsTrue(await StartApplyAsync(applied, Fingerprint));
+        var due = new DateTimeOffset(2026, 12, 4, 21, 49, 9, TimeSpan.Zero);
+
+        // When
+        await SendAsync(context => Steps(context).InterruptAsync(applied.Group, InstanceWorkflow.Keys.Apply, due));
+
+        // Then
+        var read = await ReadAsync(applied, Guid.CreateVersion7(), Permission.AutomationWorkflowsRead);
+        var apply = read.Executions.SelectMany(execution => execution.Steps).Single(step => step.StepKey == InstanceWorkflow.Keys.Apply);
+        Assert.AreEqual(StepStatus.Pending, apply.Status);
+        Assert.AreEqual(due, apply.RetryAt);
+    }
+
     private static readonly PlannedChangeInput[] Approved =
     [
         new("module.this.azurerm_subnet.a", "Delete"),
@@ -1273,7 +1319,7 @@ public class ProvisionApplyTests
 
         var started = await new StartApplyCommandHandler(
                 new GroupExecutionRepository(context), new WorkflowRepository(context), new ArtifactRepository(context),
-                new TestPrincipal(null))
+                new StepTranscriptRecorder(_store), new TestPrincipal(null))
             .Handle(
                 new StartApplyCommand(applied.Group, InstanceWorkflow.Keys.Apply, plannedChanges, changes, omitted),
                 CancellationToken.None);
@@ -1398,11 +1444,11 @@ public class ProvisionApplyTests
                     new TestPrincipal(null))
                 .Handle(new CompleteWorkflowStepCommand(groupExecutionId, stepKey), CancellationToken.None).AsTask();
 
-        public Task InterruptAsync(Guid groupExecutionId, string stepKey) =>
+        public Task InterruptAsync(Guid groupExecutionId, string stepKey, DateTimeOffset? retryAt = null) =>
             new InterruptWorkflowStepCommandHandler(
                     new WorkflowStepMoves(
                         new GroupExecutionRepository(context), new WorkflowRepository(context), new TestPrincipal(null)))
-                .Handle(new InterruptWorkflowStepCommand(groupExecutionId, stepKey), CancellationToken.None).AsTask();
+                .Handle(new InterruptWorkflowStepCommand(groupExecutionId, stepKey, retryAt), CancellationToken.None).AsTask();
     }
 
     /// <summary>What a person does to a group, sent through its handler as <paramref name="actorId"/>.</summary>

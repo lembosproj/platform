@@ -188,17 +188,37 @@ public sealed record PlannedChange(string Address, ChangeAction Action, Kubernet
     /// that was never approved, so either one being cut short is never "less".
     /// </remarks>
     public static bool OnlyLessOf(
+        IReadOnlyList<PlannedChange>? approved, int approvedOmitted, IReadOnlyList<PlannedChange>? now, int nowOmitted) =>
+        BeyondApproved(approved, approvedOmitted, now, nowOmitted) is null;
+
+    /// <summary>
+    /// What makes a plan made again more than less of what was approved, said for the person who has to ask for it
+    /// again: the first change the approved plan did not hold, or that a list was cut short. Null where it is only less.
+    /// </summary>
+    public static string? BeyondApproved(
         IReadOnlyList<PlannedChange>? approved, int approvedOmitted, IReadOnlyList<PlannedChange>? now, int nowOmitted)
     {
         if (approved is null || now is null || approvedOmitted > 0 || nowOmitted > 0)
-            return false;
+            return "more changes than can be compared one by one";
 
         var allowed = approved.ToDictionary(change => change.Address, change => change.Action, StringComparer.Ordinal);
 
-        return now.All(change => allowed.TryGetValue(change.Address, out var action)
-                                 && (action == change.Action
-                                     || action == ChangeAction.Replace && change.Action is ChangeAction.Create or ChangeAction.Delete));
+        foreach (var change in now)
+        {
+            if (!allowed.TryGetValue(change.Address, out var action))
+                return $"{Named(change)}, which the approved plan did not name";
+
+            if (action != change.Action
+                && !(action == ChangeAction.Replace && change.Action is ChangeAction.Create or ChangeAction.Delete))
+            {
+                return $"{Named(change)}, where the approved plan had {action.ToString().ToLowerInvariant()}";
+            }
+        }
+
+        return null;
     }
+
+    private static string Named(PlannedChange change) => $"{change.Action.ToString().ToLowerInvariant()} {change.Address}";
 }
 
 /// <summary>The chart's manifest is rendered. There is nothing else to report.</summary>

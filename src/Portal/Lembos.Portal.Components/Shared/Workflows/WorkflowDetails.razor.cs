@@ -185,7 +185,8 @@ public partial class WorkflowDetails : LembosComponentBase
     private static bool AtWork(IWorkflowDetailFields workflow) =>
         workflow.Executions.Cast<IWorkflowExecutionFields>()
             .Any(execution => execution.Steps.Cast<IWorkflowStepFields>()
-                .Any(step => step.Status is StepStatus.Running or StepStatus.Waiting));
+                .Any(step => step.Status is StepStatus.Running or StepStatus.Waiting
+                    || WorkflowPresentation.WaitsToRetry(step)));
 
     private void StartTicking()
     {

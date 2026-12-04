@@ -205,7 +205,7 @@ internal static class InstanceStepGroupFleet
                     + "again (attempt {Attempt}).",
                     route.Request.GroupExecutionId, attempt + 1);
 
-                await Workflow.DelayAsync(ToolInterruption.RetryAfter);
+                await Workflow.DelayAsync(ToolInterruption.RetryDelay(error));
             }
         }
     }

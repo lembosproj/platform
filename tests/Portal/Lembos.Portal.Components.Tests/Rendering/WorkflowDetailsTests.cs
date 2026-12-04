@@ -19,9 +19,11 @@ public sealed class WorkflowDetailsTests : PortalTestContext
 
     /// <summary>
     /// A slot's update whose policy step waits for an approval, its plan naming what it changes; or,
-    /// <paramref name="applyFailed"/>, its apply stopped part of the way.
+    /// <paramref name="applyFailed"/>, its apply stopped part of the way; or, <paramref name="applyRetryAt"/>, its apply's
+    /// worker went away and the next try is due then.
     /// </summary>
-    private void AnUpdateWaitingForApproval(bool canApprove = true, bool applyFailed = false)
+    private void AnUpdateWaitingForApproval(
+        bool canApprove = true, bool applyFailed = false, DateTimeOffset? applyRetryAt = null)
     {
         var workflow = Stub.For<IGetWorkflowDetailsResult>(nameof(IGetWorkflowDetailsResult.Workflow), new
         {
@@ -142,7 +144,18 @@ public sealed class WorkflowDetailsTests : PortalTestContext
                                         new { Address = "aws_sqs_queue.jobs", Action = ChangeAction.Create, Outcome = ChangeOutcome.NotReached, Seconds = (int?)null })
                                 })
                             }
-                            : (object)new { Id = Guid.CreateVersion7(), StepKey = "apply", Type = WorkflowStepType.Apply, Status = StepStatus.Pending })
+                            : applyRetryAt is { } due
+                                ? new
+                                {
+                                    Id = Guid.CreateVersion7(),
+                                    StepKey = "apply",
+                                    Type = WorkflowStepType.Apply,
+                                    Status = StepStatus.Pending,
+                                    StartedAt = (DateTimeOffset?)DateTimeOffset.UtcNow.AddMinutes(-1),
+                                    Reason = "The worker running it went away. It is tried again from the start on the next worker.",
+                                    RetryAt = (DateTimeOffset?)due
+                                }
+                                : (object)new { Id = Guid.CreateVersion7(), StepKey = "apply", Type = WorkflowStepType.Apply, Status = StepStatus.Pending })
                 })
         });
 
@@ -303,6 +316,42 @@ public sealed class WorkflowDetailsTests : PortalTestContext
         Assert.IsFalse(
             cut.FindAll("a.wf-step .wf-step-summary").Any(summary => summary.TextContent.Contains('+') || summary.TextContent.Contains('~')),
             "The steps say their time, never what they found.");
+    }
+
+    // Why: while a step waits for the next worker, nothing else on the page moves. A step that said only "retrying"
+    // read as stuck for the minutes the wait takes; it counts down to the try the server says is due, and says when.
+    [TestMethod]
+    public void AStepWaitingToBeTriedAgain_CountsDownToTheNextTry_AndSaysWhen()
+    {
+        var due = DateTimeOffset.UtcNow.AddMinutes(4);
+        AnUpdateWaitingForApproval(applyRetryAt: due);
+
+        var cut = Details(group: "slot-eu", step: "apply");
+
+        cut.WaitForAssertion(() => Assert.Contains("tried again in 3m", cut.Find(".wf-step-head").TextContent));
+        Assert.Contains($"due at about {WorkflowPresentation.When(due)}", cut.Find(".wf-step-notice").TextContent);
+        Assert.IsTrue(
+            cut.FindAll("a.wf-step .wf-step-summary").Any(summary => summary.TextContent.StartsWith("retry in 3m", StringComparison.Ordinal)));
+
+        var before = cut.Find(".wf-step-head").TextContent;
+        cut.WaitForAssertion(
+            () => Assert.AreNotEqual(before, cut.Find(".wf-step-head").TextContent, "The countdown moves while the step waits."),
+            TimeSpan.FromSeconds(3));
+    }
+
+    // Why: the next worker plans again before the step runs, so a step stays waiting a little past the time it was due.
+    // A bare "retrying" then stood still again; the time since it was due keeps moving, and says only what the server
+    // said, not what the next worker is doing.
+    [TestMethod]
+    public void AStepPastTheTimeOfItsNextTry_CountsUpFromIt()
+    {
+        AnUpdateWaitingForApproval(applyRetryAt: DateTimeOffset.UtcNow.AddSeconds(-8));
+
+        var cut = Details(group: "slot-eu", step: "apply");
+
+        cut.WaitForAssertion(() => Assert.MatchesRegex(@"due \d+s ago", cut.Find(".wf-step-head").TextContent));
+        Assert.IsTrue(
+            cut.FindAll("a.wf-step .wf-step-summary").Any(summary => summary.TextContent.Trim().StartsWith("due ", StringComparison.Ordinal)));
     }
 
     // Why: the server says who may approve. A button shown to somebody it refuses is a button that fails.
