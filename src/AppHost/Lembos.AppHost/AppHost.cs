@@ -156,10 +156,9 @@ if (platform.SampleData is { Enabled: true } sampled
 
 // AWS Floci Emulator
 var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlociAws("floci-aws", 4566)
-    // Held at 1.x, under the 2.x tag the integration defaults to: Route 53 in 2.x lists a wildcard record as "*.zone."
-    // where AWS lists "\052.zone.", so the AWS provider reads the landing zone's wildcard record back as missing and every
-    // sample environment's build fails (floci-io/floci#9145). Lift once a 2.x release lists the escaped name.
-    .WithImageTag("1.6.0")
+    // Pinned, so a run builds the sample against the emulator it was checked with. On 2.6.0 the AWS provider reads the
+    // landing zone's wildcard record back, which earlier 2.x releases broke (floci-io/floci#9145).
+    .WithImageTag("2.6.0")
     .WithIconName("Cloud", IconVariant.Regular)
     .WithLifetime(ContainerLifetime.Persistent)
     .WithHttpsDeveloperCertificate()
