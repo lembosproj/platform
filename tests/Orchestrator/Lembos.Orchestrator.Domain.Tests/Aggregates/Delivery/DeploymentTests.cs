@@ -32,6 +32,33 @@ public class DeploymentTests
             BlueprintToolType.Terraform, new TerraformContext(TerraformState.Platform, "env/eu/resource", []), null, null, null,
             null, """{"endpoint":"db.internal"}""", ["password"]);
 
+    // Why: a page links where a placement answers, so only a real web address counts. A bare host has no scheme or port
+    // of its own, and a sensitive output must not reach a page as a link because its text looks like one. The url comes
+    // first wherever it was published, since it is the address a reader looks for.
+    [TestMethod]
+    public void ADeploymentsAddresses_AreItsHttpOutputs_AndNeverASensitiveOne()
+    {
+        // Given
+        var deployment = Deployed(DateTimeOffset.UtcNow) with
+        {
+            Outputs = """
+                {"console":"https://console.example.com/x","url":"http://order-api.sandbox.northwind.dev.localhost:4480",
+                 "ingressHost":"order-api.sandbox.northwind.dev.localhost","dsn":"https://user:secret@db.example.com","port":8080,
+                 "ftp":"ftp://files.example.com"}
+                """,
+            SensitiveOutputNames = ["dsn"]
+        };
+
+        // When
+        var addresses = deployment.Addresses();
+
+        // Then
+        Assert.AreSequenceEqual(
+            [("url", "http://order-api.sandbox.northwind.dev.localhost:4480"), ("console", "https://console.example.com/x")],
+            [.. addresses]);
+        Assert.IsEmpty((Deployed(DateTimeOffset.UtcNow) with { Outputs = null }).Addresses());
+    }
+
     // Why: what stands is the newest deployment, and the one it took the place of says so — a reader asking "what
     // stood here before" otherwise finds two that both claim to stand.
     [TestMethod]

@@ -68,7 +68,7 @@ internal sealed partial class ArtifactFetcher(ILogger<ArtifactFetcher> logger, O
     private static readonly Lazy<bool> Isolation = new(() =>
     {
         var empty = Path.Combine(Path.GetTempPath(), "lembos-gitconfig-none");
-        System.IO.Directory.CreateDirectory(empty);
+        Directory.CreateDirectory(empty);
 
         foreach (var level in new[] { ConfigurationLevel.Global, ConfigurationLevel.Xdg, ConfigurationLevel.System, ConfigurationLevel.ProgramData })
             GlobalSettings.SetConfigSearchPaths(level, empty);
@@ -166,7 +166,7 @@ internal sealed partial class ArtifactFetcher(ILogger<ArtifactFetcher> logger, O
         if (!checkout && coordinate.Path is null && remote.Commit is { } resolved)
             return new FetchedArtifact(directory, resolved);
 
-        System.IO.Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(directory);
 
         using var repository = new Repository(Repository.Init(directory, isBare: !checkout));
         repository.Network.Remotes.Add("origin", url);

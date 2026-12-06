@@ -98,7 +98,7 @@ public class ExecutionTargetSessionBrokerTests
                 "https://cluster.invalid:6443", certificateAuthority, emulatorUrl: endpointOverride),
             credential);
 
-    private static Task<Lembos.Orchestrator.Application.Infrastructure.ExecutionTargets.ExecutionTargetSession> Issue(
+    private static Task<ExecutionTargetSession> Issue(
         ExecutionTarget target, Credential credential) =>
         Broker().IssueAsync(target, parent: null, credential, TimeSpan.FromMinutes(15));
 

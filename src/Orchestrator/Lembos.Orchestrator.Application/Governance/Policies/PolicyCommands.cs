@@ -6,6 +6,7 @@ using Lembos.Orchestrator.Application.Authorization;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Mapping;
+using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 using Lembos.Orchestrator.Domain.Exceptions;
 
@@ -37,6 +38,17 @@ internal static class PolicyHandlers
         var policy = await LoadAsync(repository, ownership, id, ct);
 
         return policy.FindVersion(versionId) is null ? throw new NotFoundException("Policy Version", versionId) : policy;
+    }
+
+    /// <summary>
+    /// Stops the work waiting for <paramref name="policy"/>'s approvals from waiting for them, once the policy no longer
+    /// gates work. Work that then owes nobody goes on (see <see cref="GroupExecution.ReleaseApprovalsOf"/>).
+    /// </summary>
+    internal static async ValueTask ReleaseWaitingApprovalsAsync(
+        IGroupExecutionRepository executions, Policy policy, string because, Guid? byId, CancellationToken ct)
+    {
+        foreach (var execution in await executions.ListWaitingForApprovalAsync(ct))
+            execution.ReleaseApprovalsOf(policy.Id, because, byId);
     }
 
     internal static async ValueTask EnsureNameIsFreeAsync(
@@ -543,6 +555,7 @@ public sealed record SuspendPolicyCommand(Guid Id, string Reason)
 
 internal sealed class SuspendPolicyCommandHandler(
     IPolicyRepository repository,
+    IGroupExecutionRepository executions,
     ICurrentPrincipal principal,
     IOwnershipGuard ownership) : IRequestHandler<SuspendPolicyCommand, ValueTask<Guid>>
 {
@@ -551,6 +564,10 @@ internal sealed class SuspendPolicyCommandHandler(
         var policy = await PolicyHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
         policy.Suspend(request.Reason, principal.PrincipalId);
         repository.Update(policy);
+
+        await PolicyHandlers.ReleaseWaitingApprovalsAsync(
+            executions, policy, $"was suspended: {request.Reason.Trim()}", principal.PrincipalId,
+            cancellationToken);
         return policy.Id;
     }
 }
@@ -578,6 +595,7 @@ public sealed record ArchivePolicyCommand(Guid Id, string Reason)
 
 internal sealed class ArchivePolicyCommandHandler(
     IPolicyRepository repository,
+    IGroupExecutionRepository executions,
     ICurrentPrincipal principal,
     IOwnershipGuard ownership) : IRequestHandler<ArchivePolicyCommand, ValueTask<Guid>>
 {
@@ -586,6 +604,10 @@ internal sealed class ArchivePolicyCommandHandler(
         var policy = await PolicyHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
         policy.Archive(request.Reason, principal.PrincipalId);
         repository.Update(policy);
+
+        await PolicyHandlers.ReleaseWaitingApprovalsAsync(
+            executions, policy, $"was archived: {request.Reason.Trim()}", principal.PrincipalId,
+            cancellationToken);
         return policy.Id;
     }
 }

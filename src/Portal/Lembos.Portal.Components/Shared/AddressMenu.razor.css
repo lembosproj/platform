@@ -1,0 +1,19 @@
+/* As wide as the tile and no wider: a long address is cut with an ellipsis, and read whole on hover. The chip's markup
+   is MudBlazor's, which this file's scoped CSS reaches only through the wrapper. */
+.address-chip {
+    display: inline-flex;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.address-chip ::deep .mud-menu,
+.address-chip ::deep .mud-chip {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.address-chip ::deep .mud-chip-content {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

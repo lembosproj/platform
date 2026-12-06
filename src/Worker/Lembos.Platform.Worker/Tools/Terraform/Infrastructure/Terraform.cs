@@ -459,7 +459,7 @@ internal static class PluginCacheLock
 
         try
         {
-            if (!System.IO.Directory.Exists(cacheDirectory))
+            if (!Directory.Exists(cacheDirectory))
                 return;
 
             foreach (var provider in suspect)
@@ -471,8 +471,8 @@ internal static class PluginCacheLock
                         + "them; emptying it so the next step fetches them again.",
                         cacheDirectory);
 
-                    foreach (var entry in System.IO.Directory.EnumerateDirectories(cacheDirectory))
-                        System.IO.Directory.Delete(entry, recursive: true);
+                    foreach (var entry in Directory.EnumerateDirectories(cacheDirectory))
+                        Directory.Delete(entry, recursive: true);
 
                     continue;
                 }
@@ -481,7 +481,7 @@ internal static class PluginCacheLock
                 // address cannot climb out of the cache directory.
                 var path = provider.Split('/').Aggregate(cacheDirectory, Path.Combine);
 
-                if (!System.IO.Directory.Exists(path))
+                if (!Directory.Exists(path))
                     continue;
 
                 logger.LogWarning(
@@ -489,7 +489,7 @@ internal static class PluginCacheLock
                     + "again.",
                     provider);
 
-                System.IO.Directory.Delete(path, recursive: true);
+                Directory.Delete(path, recursive: true);
             }
 
             lock (Suspect)
@@ -533,7 +533,7 @@ internal static class PluginCacheLock
     public static async Task<int> EvictUnusedAsync(
         string cacheDirectory, TimeSpan olderThan, ILogger logger, CancellationToken ct, DateTime? now = null)
     {
-        if (!System.IO.Directory.Exists(cacheDirectory))
+        if (!Directory.Exists(cacheDirectory))
             return 0;
 
         await Entry.WaitAsync(ct);
@@ -556,22 +556,22 @@ internal static class PluginCacheLock
 
             // host/namespace/type/version/platform: the version is the unit, because that is what a lock
             // file pins and what init links as a whole.
-            foreach (var host in System.IO.Directory.EnumerateDirectories(cacheDirectory))
+            foreach (var host in Directory.EnumerateDirectories(cacheDirectory))
             {
-                foreach (var @namespace in System.IO.Directory.EnumerateDirectories(host))
+                foreach (var @namespace in Directory.EnumerateDirectories(host))
                 {
-                    foreach (var type in System.IO.Directory.EnumerateDirectories(@namespace))
+                    foreach (var type in Directory.EnumerateDirectories(@namespace))
                     {
-                        foreach (var version in System.IO.Directory.EnumerateDirectories(type))
+                        foreach (var version in Directory.EnumerateDirectories(type))
                         {
-                            if (System.IO.Directory.GetLastWriteTimeUtc(version) >= cutoff)
+                            if (Directory.GetLastWriteTimeUtc(version) >= cutoff)
                                 continue;
 
                             logger.LogInformation(
                                 "Evicting {Provider}, unused since {LastUse:u}.",
                                 Path.GetRelativePath(cacheDirectory, version),
-                                System.IO.Directory.GetLastWriteTimeUtc(version));
-                            System.IO.Directory.Delete(version, recursive: true);
+                                Directory.GetLastWriteTimeUtc(version));
+                            Directory.Delete(version, recursive: true);
                             removed++;
                         }
 
@@ -606,7 +606,7 @@ internal static class PluginCacheLock
     {
         var providers = Path.Combine(workspaceDirectory, ".terraform", "providers");
 
-        if (!System.IO.Directory.Exists(providers))
+        if (!Directory.Exists(providers))
             return 0;
 
         var cacheRoot = Path.GetFullPath(cacheDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
@@ -622,7 +622,7 @@ internal static class PluginCacheLock
             try
             {
                 // The platform directory is the link; its parent is the version, which is what eviction reads.
-                System.IO.Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(target)!, now ?? DateTime.UtcNow);
+                Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(target)!, now ?? DateTime.UtcNow);
                 touched++;
             }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
@@ -653,8 +653,8 @@ internal static class PluginCacheLock
 
     private static void RemoveIfEmpty(string directory)
     {
-        if (System.IO.Directory.Exists(directory) && !System.IO.Directory.EnumerateFileSystemEntries(directory).Any())
-            System.IO.Directory.Delete(directory);
+        if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+            Directory.Delete(directory);
     }
 
     /// <summary>Waits for exclusive use of <paramref name="cacheDirectory"/>. Dispose to release it.</summary>
@@ -665,7 +665,7 @@ internal static class PluginCacheLock
     public static async Task<IDisposable> AcquireAsync(
         string cacheDirectory, ILogger logger, CancellationToken ct)
     {
-        System.IO.Directory.CreateDirectory(cacheDirectory);
+        Directory.CreateDirectory(cacheDirectory);
 
         var lockPath = cacheDirectory.TrimEnd(Path.DirectorySeparatorChar) + ".lock";
 

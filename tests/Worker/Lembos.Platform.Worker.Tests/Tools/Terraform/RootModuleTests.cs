@@ -75,8 +75,8 @@ public class RootModuleTests
     [TestCleanup]
     public void Cleanup()
     {
-        foreach (var directory in _cleanup.Where(System.IO.Directory.Exists))
-            System.IO.Directory.Delete(directory, recursive: true);
+        foreach (var directory in _cleanup.Where(Directory.Exists))
+            Directory.Delete(directory, recursive: true);
     }
 
     private static async Task<Dictionary<string, string>> RenderAsync(
@@ -97,7 +97,7 @@ public class RootModuleTests
                 imports ?? [],
                 CancellationToken.None);
 
-            return System.IO.Directory.GetFiles(directory)
+            return Directory.GetFiles(directory)
                 .ToDictionary(
                     file => Path.GetFileName(file),
                     File.ReadAllText,
@@ -105,8 +105,8 @@ public class RootModuleTests
         }
         finally
         {
-            if (System.IO.Directory.Exists(directory))
-                System.IO.Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
     }
 

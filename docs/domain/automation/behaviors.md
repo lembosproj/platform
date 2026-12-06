@@ -156,6 +156,7 @@ sequenceDiagram
 | `GroupExecution.AskApprovals`                | Passes when nobody is asked, inactive when no policy applies; else waits, saying for which policies and where too few in a scope could agree          |
 | `GroupExecution.Approve`                     | For one policy while waiting; only someone its scope admits; never the person who asked for the work, never twice for one policy                      |
 | `GroupExecution.Reject`                      | For one policy, by someone who may agree for it; the step ends rejected whatever the others have; the steps after it are cancelled                    |
+| `GroupExecution.ReleaseApprovalsOf`          | Only steps still waiting for that policy; it stops asking there, and who agreed stays; a step owing nobody then passes as with its last approval      |
 | `StartApply`                                 | Starts the apply or the upgrade when the new plan's fingerprint is the approved one, or, after an interruption, it does only less; fails it otherwise |
 | `RecordOutputs`                              | Records the deployment on the instance, made by the group execution, and what is there as healthy                                                     |
 | `GroupExecution.RequestCancel`               | Ends a group at rest at once; asks the worker to stop one where a step runs; refused once the group ended                                             |
@@ -194,6 +195,14 @@ each agreement is recorded (`GroupExecution.Decide`). The handler reads where th
 The workflow's details say, on each policy's row, why the person reading may not agree for it
 (`ApprovalOwedDto.CannotApproveBecause`, from `GroupExecution.ApprovalRefusalFor`): the reasons an agreement sent now
 would be refused with.
+
+Suspending or archiving a policy releases what it asked for at every step still waiting for it
+(`GroupExecution.ReleaseApprovalsOf`, called by `SuspendPolicy` and `ArchivePolicy`). A suspended policy is not
+evaluated for new work, so work already waiting for its approvals would otherwise wait for people nothing asks any
+more. The step keeps the policy among those that asked, marked released with why. A step that then owes nobody passes,
+and `StepApprovedDomainEvent` carries the reason in `ReleasedBecause`: the apply starts, a release's destination is
+looked at again, and the request in the approvers' inboxes settles as "No longer asked". Resuming the policy does not
+ask again for work it already let through.
 
 ### Settle what nothing runs, and let transcripts go
 
@@ -256,7 +265,7 @@ sequenceDiagram
 | `GroupExecutionReachedDomainEvent`               | GroupExecution | Every group before it passed, or it depends on none and was just made. Starts an instance step group's plan half, or, for a teardown with a grace, the trigger that passes the grace at its end, or, for a drain, a look at its slot, or, for an environment provision's gate, a look at its queue, or, for a release's destination, a look at the resource's releases | No          |
 | `ApprovalAskedDomainEvent`                       | GroupExecution | A policy step started to wait for people — tells the people who could give it                                                                                                                                                                                                                                                                                          | Yes         |
 | `StepApprovalRecordedDomainEvent`                | GroupExecution | One person agreed for one policy, which it names                                                                                                                                                                                                                                                                                                                       | Yes         |
-| `StepApprovedDomainEvent`                        | GroupExecution | Every policy has everyone it asked for                                                                                                                                                                                                                                                                                                                                 | Yes         |
+| `StepApprovedDomainEvent`                        | GroupExecution | Every policy has everyone it asked for, or the last one still asking was suspended or archived (`ReleasedBecause`)                                                                                                                                                                                                                                                     | Yes         |
 | `StepRejectedDomainEvent`                        | GroupExecution | A person said no for one policy, which it names                                                                                                                                                                                                                                                                                                                        | Yes         |
 | `GroupExecutionCancellationRequestedDomainEvent` | GroupExecution | A person asked it to stop — starts the stop on the worker where a step runs                                                                                                                                                                                                                                                                                            | Yes         |
 | `GroupExecutionFailedDomainEvent`                | GroupExecution | An instance step group or a release's destination ended because a step failed — tells whoever asked and the nearest approvers                                                                                                                                                                                                                                          | Yes         |

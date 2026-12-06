@@ -105,7 +105,7 @@ public class DomainAssignedKeyTests
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
         var environment = new Domain.Aggregates.Delivery.Environments.Environment(
-            Domain.SeedWork.QualifiedName.Default("prod"),
+            QualifiedName.Default("prod"),
             EnvironmentType.Shared,
             Domain.Aggregates.Delivery.Environments.EnvironmentStage.Production,
             owner.Id, null, actor.Id);
@@ -114,7 +114,7 @@ public class DomainAssignedKeyTests
 
         environment.PublishNewVersion(
             "1.0.0", EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, Guid.CreateVersion7()),
-            Hosting.On(Domain.SeedWork.EntityRef.To(InfrastructureEntityTypes.ExecutionTarget, Guid.CreateVersion7())), null, false,
+            Hosting.On(EntityRef.To(InfrastructureEntityTypes.ExecutionTarget, Guid.CreateVersion7())), null, false,
             [
                 new Domain.Aggregates.Delivery.Environments.SlotDefinition(
                     "de",

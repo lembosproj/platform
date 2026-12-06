@@ -86,7 +86,7 @@ internal static class BlueprintHandlers
 
     internal static async ValueTask EnsureNameIsFreeAsync(
         IBlueprintReader repository,
-        Domain.SeedWork.QualifiedName name,
+        QualifiedName name,
         Guid? exceptId,
         CancellationToken ct)
     {

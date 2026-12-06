@@ -238,7 +238,7 @@ internal static class Probes
         WorkDirectories.Sweep(parent, Abandoned, logger: null);
 
         var directory = Path.Combine(parent, Guid.NewGuid().ToString("N"));
-        System.IO.Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(directory);
         return directory;
     }
 
@@ -246,8 +246,8 @@ internal static class Probes
     {
         try
         {
-            if (System.IO.Directory.Exists(directory))
-                System.IO.Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
         catch (IOException)
         {

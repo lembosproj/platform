@@ -139,7 +139,7 @@ public class ToolchainOutputTests
 
         var directory = Workspace("helm", version);
         var chart = Path.Combine(directory, "chart");
-        System.IO.Directory.CreateDirectory(Path.Combine(chart, "templates"));
+        Directory.CreateDirectory(Path.Combine(chart, "templates"));
         File.WriteAllText(Path.Combine(chart, "Chart.yaml"), "apiVersion: v2\nname: probe\nversion: 0.1.0\n");
         File.WriteAllText(Path.Combine(chart, "templates", "settings.yaml"), """
             apiVersion: v1
@@ -242,7 +242,7 @@ public class ToolchainOutputTests
     private static string Workspace(string tool, string version)
     {
         var directory = Path.Combine(Path.GetTempPath(), "lembos-toolchain-output", $"{tool}-{version}-{Guid.NewGuid():N}");
-        System.IO.Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(directory);
         return directory;
     }
 }

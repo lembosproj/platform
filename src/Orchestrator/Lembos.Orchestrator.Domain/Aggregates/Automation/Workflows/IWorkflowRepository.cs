@@ -117,6 +117,12 @@ public interface IGroupExecutionReader
 
     /// <summary>The open release destinations waiting for <paramref name="dependency"/> to be built (ADR015).</summary>
     Task<IReadOnlyList<GroupExecution>> ListAwaitingDependencyAsync(EntityRef dependency, CancellationToken ct = default);
+
+    /// <summary>
+    /// The open group executions with a policy step that waits for people to agree, for any policy. Which policies each
+    /// waits for is the group's to say (<see cref="GroupExecution.ReleaseApprovalsOf"/>).
+    /// </summary>
+    Task<IReadOnlyList<GroupExecution>> ListWaitingForApprovalAsync(CancellationToken ct = default);
 }
 
 public interface IGroupExecutionRepository : IRepository<GroupExecution>, IGroupExecutionReader

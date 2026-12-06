@@ -31,10 +31,10 @@ internal static class WorkDirectories
 
         // Rebuilt from scratch: a directory left by a previous attempt could hold a stale plan or a half-written
         // values file, and the failure that produces is unreadable.
-        if (System.IO.Directory.Exists(root))
-            System.IO.Directory.Delete(root, recursive: true);
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
 
-        System.IO.Directory.CreateDirectory(root);
+        Directory.CreateDirectory(root);
         return root;
     }
 
@@ -48,14 +48,14 @@ internal static class WorkDirectories
     /// </summary>
     internal static void Sweep(string parent, TimeSpan olderThan, ILogger? logger, DateTime? now = null)
     {
-        if (!System.IO.Directory.Exists(parent))
+        if (!Directory.Exists(parent))
             return;
 
         var cutoff = (now ?? DateTime.UtcNow) - olderThan;
 
-        foreach (var directory in System.IO.Directory.EnumerateDirectories(parent))
+        foreach (var directory in Directory.EnumerateDirectories(parent))
         {
-            if (System.IO.Directory.GetLastWriteTimeUtc(directory) < cutoff)
+            if (Directory.GetLastWriteTimeUtc(directory) < cutoff)
                 Delete(directory, logger);
         }
     }
@@ -68,8 +68,8 @@ internal static class WorkDirectories
     {
         try
         {
-            if (System.IO.Directory.Exists(directory))
-                System.IO.Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

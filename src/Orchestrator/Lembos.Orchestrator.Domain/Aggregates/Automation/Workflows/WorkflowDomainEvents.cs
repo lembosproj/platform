@@ -200,6 +200,9 @@ public record StepApprovalRecordedDomainEvent(
 }
 
 /// <param name="GroupType">Whether it was agreed at an instance's plan or at a release's destination.</param>
+/// <param name="ReleasedBecause">
+/// Set where the last policy still asking stopped gating work rather than anybody agreeing: why it stopped.
+/// </param>
 public record StepApprovedDomainEvent(
     Guid GroupExecutionId,
     Guid WorkflowId,
@@ -210,13 +213,16 @@ public record StepApprovedDomainEvent(
     string SubjectType,
     Guid SubjectId,
     int Approvals,
-    string? GroupType = null) : IDomainEvent
+    string? GroupType = null,
+    string? ReleasedBecause = null) : IDomainEvent
 {
     public Guid EntityId => GroupExecutionId;
     public string EntityType => AutomationEntityTypes.GroupExecution;
     public string EventName => "step-approved";
 
-    public string Describe() => $"{GroupKey} approved";
+    public string Describe() => ReleasedBecause is null
+        ? $"{GroupKey} approved"
+        : $"{GroupKey} no longer waits for approval: {ReleasedBecause}";
 }
 
 /// <param name="PolicyId">The policy they said no for.</param>

@@ -139,7 +139,7 @@ internal abstract class ModulePreparer : IToolPreparer
 
         return new AzureRmStateBackend(
             store.SubscriptionId,
-            Lembos.Core.Infrastructure.AzureClouds.Token(Enum.Parse<Lembos.Core.Infrastructure.AzureCloud>(cloud.ToString())),
+            Core.Infrastructure.AzureClouds.Token(Enum.Parse<Lembos.Core.Infrastructure.AzureCloud>(cloud.ToString())),
             store.ResourceGroup,
             store.StorageAccount,
             store.Container,

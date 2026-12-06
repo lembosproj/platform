@@ -32,6 +32,11 @@ else
                 </TooltipContent>
             </MudTooltip>
         }
+        else if (WebAddresses.Of(Text) is { } address)
+        {
+            @* An address opens where it points, in a tab of its own. *@
+            <a href="@address" target="_blank" rel="noopener noreferrer" class="schema-value-link"><span class="@CodeClass">@Shown</span></a>
+        }
         else
         {
             <span class="@CodeClass">@Shown</span>

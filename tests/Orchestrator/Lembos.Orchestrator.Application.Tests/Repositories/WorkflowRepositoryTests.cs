@@ -138,7 +138,7 @@ public class WorkflowRepositoryTests
     public async Task CheckConnection_ForATarget_IsReadBackAsItWasLaidOut()
     {
         var target = TestData.ExecutionTarget(_ownerId, _actorId);
-        var written = CheckConnectionWorkflow.For(target, _actorId);
+        var written = For(target, _actorId);
         new WorkflowRepository(_database.Context).Add(written);
         await _database.Context.SaveChangesAsync();
 
@@ -165,7 +165,7 @@ public class WorkflowRepositoryTests
     public async Task CheckConnection_ForACredential_KeepsItsGroupsInOrder_WithTheirStepsAndDependencies()
     {
         var credential = GitAndOciToken();
-        var written = CheckConnectionWorkflow.For(credential, _actorId);
+        var written = For(credential, _actorId);
         var oci = written.FindGroup(GroupKeys.SourceAccess(BlueprintArtifactSourceType.Oci))!;
         new WorkflowRepository(_database.Context).Add(written);
         // No type lays a dependency out yet, so the column is given one as the tracker would write the field.
@@ -197,7 +197,7 @@ public class WorkflowRepositoryTests
     [TestMethod]
     public async Task Retry_AddsTheSecondAttempt_BesideTheFirstsEnding()
     {
-        var workflow = CheckConnectionWorkflow.For(TestData.ExecutionTarget(_ownerId, _actorId), _actorId);
+        var workflow = For(TestData.ExecutionTarget(_ownerId, _actorId), _actorId);
         new WorkflowRepository(_database.Context).Add(workflow);
         await _database.Context.SaveChangesAsync();
 
@@ -228,11 +228,11 @@ public class WorkflowRepositoryTests
     {
         var target = TestData.ExecutionTarget(_ownerId, _actorId);
         var repository = new WorkflowRepository(_database.Context);
-        var older = repository.Add(CheckConnectionWorkflow.For(target, _actorId));
+        var older = repository.Add(For(target, _actorId));
         older.EndAttempt(1, AttemptStatus.Succeeded, null, _actorId);
         await _database.Context.SaveChangesAsync();
-        var newer = repository.Add(CheckConnectionWorkflow.For(target, _actorId));
-        repository.Add(CheckConnectionWorkflow.For(TestData.ExecutionTarget(_ownerId, _actorId, name: "aws-staging"), _actorId));
+        var newer = repository.Add(For(target, _actorId));
+        repository.Add(For(TestData.ExecutionTarget(_ownerId, _actorId, name: "aws-staging"), _actorId));
         await _database.Context.SaveChangesAsync();
 
         await using (var reading = _database.NewContext())
@@ -268,9 +268,9 @@ public class WorkflowRepositoryTests
     {
         Workflow[] workflows =
         [
-            CheckConnectionWorkflow.For(TestData.ExecutionTarget(_ownerId, _actorId), _actorId),
-            CheckConnectionWorkflow.For(DirectoryApp(), _actorId),
-            CheckConnectionWorkflow.For(PublishedVersion(), _actorId)!,
+            For(TestData.ExecutionTarget(_ownerId, _actorId), _actorId),
+            For(DirectoryApp(), _actorId),
+            For(PublishedVersion(), _actorId)!,
             InspectWorkflow.For(
                 SourceInterface.Observe(Guid.CreateVersion7(), Guid.CreateVersion7(), level: null, _actorId),
                 BlueprintTool.For(new ToolChoice(BlueprintToolType.Terraform), TestData.Source()), _actorId),
@@ -387,7 +387,7 @@ public class WorkflowRepositoryTests
     [TestMethod]
     public async Task GroupExecution_KeepsAFailure_AnInactiveStepsReason_AndItsInterruptions()
     {
-        var workflow = CheckConnectionWorkflow.For(GitAndOciToken(), _actorId);
+        var workflow = For(GitAndOciToken(), _actorId);
         var attempt = workflow.LatestAttempt!;
         var identity = new GroupExecution(workflow, attempt, workflow.FindGroup(GroupKeys.Identity)!, _actorId);
         identity.StartStep(StepKeys.Probe, null);
@@ -441,7 +441,7 @@ public class WorkflowRepositoryTests
     [TestMethod]
     public async Task GroupExecutionsOfOneAttempt_SaveFromTwoContexts_WithoutMovingEachOtherOrTheWorkflow()
     {
-        var workflow = CheckConnectionWorkflow.For(GitAndOciToken(), _actorId);
+        var workflow = For(GitAndOciToken(), _actorId);
         var attempt = workflow.LatestAttempt!;
         var git = new GroupExecution(
             workflow, attempt, workflow.FindGroup(GroupKeys.SourceAccess(BlueprintArtifactSourceType.Git))!, _actorId);

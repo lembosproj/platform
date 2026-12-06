@@ -1,0 +1,14 @@
+/* Wider tiles than the facts' own, so an address reads whole on its chip. Never wider than the card, so a phone keeps
+   one tile a row. */
+.address-tiles ::deep .properties.properties-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+/* A placement's addresses inside its tile: one chip per line, at the tile's start like the facts around it. */
+.placement-addresses {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .25rem;
+    min-width: 0;
+}

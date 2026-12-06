@@ -52,7 +52,7 @@ internal static partial class RootModule
         IReadOnlyList<ModuleImport> imports,
         CancellationToken ct = default)
     {
-        System.IO.Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(directory);
 
         if (imports.Count > 0)
             await File.WriteAllTextAsync(Path.Combine(directory, "imports.tf"), Imports(imports), ct);

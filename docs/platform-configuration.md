@@ -149,22 +149,43 @@ The Northwind sample is an invented organisation that the Orchestrator seeds onc
 unless `platform:sampleData:enabled` says otherwise; the app host turns it on for a developer's run. Turning it off
 later removes nothing.
 
-| Setting                                       | Default                         |
-|-----------------------------------------------|---------------------------------|
-| `platform:sampleData:enabled`                 | `false`                         |
-| `platform:sampleData:cloud`                   | `aws`                           |
-| `platform:sampleData:emailDomain`             | `northwind.example`             |
-| `platform:sampleData:azure:subscriptionId`    | the emulator's                  |
-| `platform:sampleData:azure:location`          | `westeurope`                    |
-| `platform:sampleData:azure:kubernetesVersion` | `1.31`                          |
-| `platform:sampleData:azure:nodeVmSize`        | the stage's                     |
-| `platform:sampleData:azure:clientId`          | the pod's own identity          |
-| `platform:sampleData:azure:tenantId`          | the pod's workload identity's   |
+| Setting                                       | Default                       |
+|-----------------------------------------------|-------------------------------|
+| `platform:sampleData:enabled`                 | `false`                       |
+| `platform:sampleData:cloud`                   | `aws`                         |
+| `platform:sampleData:emailDomain`             | `northwind.example`           |
+| `platform:sampleData:ingressDomain`           | `example.com`                 |
+| `platform:sampleData:ingressPort`             | `80`                          |
+| `platform:sampleData:aws:accountId`           | the emulator's                |
+| `platform:sampleData:aws:roleArn`             | the pods' own identities      |
+| `platform:sampleData:azure:subscriptionId`    | the emulator's                |
+| `platform:sampleData:azure:location`          | `westeurope`                  |
+| `platform:sampleData:azure:kubernetesVersion` | `1.31`                        |
+| `platform:sampleData:azure:nodeVmSize`        | the stage's                   |
+| `platform:sampleData:azure:clientId`          | the pod's own identity        |
+| `platform:sampleData:azure:tenantId`          | the pod's workload identity's |
 
 `cloud` chooses where it is built: `aws` or `azure`, one at a time. Either way it is the same: a sandbox and a
 production environment with two slots, the same components, and a database and a cache from that cloud's modules.
 Production and non-production are two targets, accounts on AWS and subscriptions on Azure. The app host runs only that
 cloud's emulator, and none where the sample is off or built in a real subscription.
+
+Each environment publishes its services under its own name and `ingressDomain`, each slot's under a name of its own:
+northwind/sandbox's `order-api` in the slot `default` is at `order-api-default.sandbox.northwind.<ingressDomain>`. The
+default, `example.com`, reaches nothing, so a service the sample deploys answers only to a domain whose names reach the
+environment's load balancers. With the AWS emulator, the app host sets `dev.localhost`, which a browser sends to this
+machine, and `ingressPort` 4481, where it publishes the emulator's load balancers; the deploy repository's lab uses 4480. Each service's `url` output is its address, with that
+port: `http://order-api-default.sandbox.northwind.dev.localhost:4480`. On AWS each environment is built in EKS Auto
+Mode, which gives each Ingress its own load balancer.
+
+On AWS both targets name the local AWS emulator, which only the app host runs, unless `accountId` names a real
+account. A real account is reached at AWS's own endpoints, in eu-west-1, and the sample keeps no secret for it. With
+`roleArn` it is reached as that role, which the Orchestrator assumes for each session: the Worker builds the
+environments as it, and the Orchestrator signs their clusters' tokens as it. Without one it is reached as each pod's own
+identity, IRSA on EKS: the Worker builds as its own, so the Orchestrator's own also needs access to the clusters the
+Worker builds. The role needs what the landing zone makes, and its trust policy must let the Orchestrator's identity
+assume it. Each target's Terraform state is kept in a bucket named after the account, `lembos-tfstate-<account>-<target>`.
+Everything built there is billed.
 
 On Azure both targets name the local Azure emulator's subscription, which only the app host runs, unless
 `subscriptionId` names a real one. A real subscription is reached as a managed identity, so the sample keeps no secret.

@@ -17,12 +17,12 @@ internal static class TerraformInterface
     /// <remarks>Read as the tool reads them, or the inspection would show inputs that the tool never sees.</remarks>
     internal static IReadOnlyList<string> FilesOf(string moduleDirectory, BlueprintToolType tool)
     {
-        var tf = System.IO.Directory.EnumerateFiles(moduleDirectory, "*.tf", SearchOption.TopDirectoryOnly);
+        var tf = Directory.EnumerateFiles(moduleDirectory, "*.tf", SearchOption.TopDirectoryOnly);
 
         if (tool != BlueprintToolType.OpenTofu)
             return [.. tf.Order(StringComparer.Ordinal)];
 
-        var tofu = System.IO.Directory.EnumerateFiles(moduleDirectory, "*.tofu", SearchOption.TopDirectoryOnly).ToList();
+        var tofu = Directory.EnumerateFiles(moduleDirectory, "*.tofu", SearchOption.TopDirectoryOnly).ToList();
         var replaced = tofu.Select(file => Path.ChangeExtension(file, ".tf")).ToHashSet(StringComparer.Ordinal);
 
         return [.. tf.Where(file => !replaced.Contains(file)).Concat(tofu).Order(StringComparer.Ordinal)];

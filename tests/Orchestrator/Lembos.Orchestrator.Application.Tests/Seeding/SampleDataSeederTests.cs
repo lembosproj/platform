@@ -192,6 +192,56 @@ public class SampleDataSeederTests
         }
     }
 
+    // Why: a service the sample deploys answers only at a host whose name reaches its environment's load balancer. Under
+    // example.com nothing does, and no controller runs in the sample's clusters to fill the controller way's balancer.
+    [TestMethod]
+    public async Task TheAwsEnvironments_PublishUnderTheConfiguredDomain_InAutoMode()
+    {
+        // When
+        await SeedAsync(ingressDomain: "dev.localhost");
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(
+            [("northwind/prod", "\"prod.northwind.dev.localhost\""), ("northwind/sandbox", "\"sandbox.northwind.dev.localhost\"")],
+            [.. environments
+                .OrderBy(environment => environment.Name.ToString(), StringComparer.Ordinal)
+                .Select(environment => (environment.Name.ToString(),
+                    ((LiteralExpression)environment.Versions.Single().InputValues.Single(input => input.Name == "ingress_domain").Expression).Json))]);
+        Assert.IsTrue(environments.All(environment => environment.Versions.Single().InputValues
+            .Single(input => input.Name == "load_balancing").Expression == new LiteralExpression("\"auto_mode\"")));
+    }
+
+    // Why: a service's url output carries the port its environment is reached on. Without it, the lab's addresses
+    // pointed at port 80, where nothing on this machine answers.
+    [TestMethod]
+    public async Task TheEnvironments_SayThePortTheyAreReachedOn_WhereItIsNot80()
+    {
+        // When
+        await SeedAsync(ingressPort: 4480);
+
+        // Then
+        await using var context = _database.NewContext();
+        var environments = await context.Environments
+            .Include(environment => environment.Versions)
+            .ToListAsync(TestContext.CancellationToken);
+
+        Assert.IsTrue(environments.All(environment => environment.Versions.Single().DeclaredOutputs
+            .Single(output => output.Name == "ingressPortSuffix").Json == "\":4480\""));
+    }
+
+    [TestMethod]
+    public void AnIngressDomain_IsADomain()
+    {
+        Assert.Contains(
+            "SampleData:IngressDomain is 'localhost'",
+            new SampleDataConfig { IngressDomain = "localhost" }.Validate().Single());
+    }
+
     // Why: without a size of its own, an environment keeps the one its stage gives. Seeding a size anyway would pin every
     // emulated and real environment to one that a region may not offer.
     [TestMethod]
@@ -390,6 +440,78 @@ public class SampleDataSeederTests
         Assert.IsNull(Assert.IsInstanceOfType<PortalOrigin>(assumed.Origin).Secret);
         Assert.HasCount(Northwind.AwsAccounts.Length, accounts);
         Assert.IsTrue(accounts.All(account => account.Registered!.CredentialId == assumed.Id));
+    }
+
+    // Why: an account the emulator's address is written on is reached only there, so a real account given that address
+    // was never reached at all, and its environments were built nowhere. A real account names none, and is reached at
+    // AWS's own endpoints as the role it is given; a state bucket's name is unique across AWS, so it carries the account.
+    [TestMethod]
+    public async Task OnARealAwsAccount_BothAccountsNameIt_AtAwsOwnEndpoints_AsTheConfiguredRole()
+    {
+        // Given
+        const string account = "123456789012";
+        const string role = "arn:aws:iam::123456789012:role/lembos-sample";
+
+        // When
+        await SeedAsync(awsAccountId: account, awsRoleArn: role);
+
+        // Then
+        await using var context = _database.NewContext();
+        var assumed = Assert.IsInstanceOfType<AwsRoleCredential>(await context.Credentials
+            .SingleAsync(credential => credential.Name.Name == "aws-role", TestContext.CancellationToken));
+        var accounts = (await context.ExecutionTargets
+                .Where(target => target.Type == ExecutionTargetType.AwsAccount)
+                .ToListAsync(TestContext.CancellationToken))
+            .Cast<AwsAccountTarget>()
+            .ToList();
+
+        Assert.AreEqual(role, assumed.Identity.RoleArn);
+        Assert.IsNull(assumed.Identity.EmulatorUrl);
+        Assert.IsFalse(await context.Credentials.AnyAsync(
+            credential => credential.Name.Name == "floci", TestContext.CancellationToken));
+        Assert.HasCount(Northwind.AwsAccounts.Length, accounts);
+        foreach (var target in accounts)
+        {
+            var connection = (AwsAccountConnection)target.Connection;
+            Assert.AreEqual(account, connection.AccountId, target.Name.ToString());
+            Assert.IsNull(connection.EmulatorUrl, target.Name.ToString());
+            Assert.IsFalse(connection.UsePathStyle, target.Name.ToString());
+            Assert.AreEqual(assumed.Id, target.Registered!.CredentialId, target.Name.ToString());
+            Assert.AreEqual($"lembos-tfstate-{account}-{target.Name.Name}", target.StateBucket!.BucketName, target.Name.ToString());
+        }
+    }
+
+    // Why: with no role given, a real account is reached as each pod's own identity, which holds nothing; seeding the
+    // emulator's key there would hand a real account a public secret.
+    [TestMethod]
+    public async Task OnARealAwsAccount_WithNoRole_ItIsReachedAsThePodsOwnIdentity()
+    {
+        // When
+        await SeedAsync(awsAccountId: "123456789012");
+
+        // Then
+        await using var context = _database.NewContext();
+        var ambient = Assert.IsInstanceOfType<AwsAmbientCredential>(await context.Credentials
+            .SingleAsync(credential => credential.Name.Name == "aws-workload-identity", TestContext.CancellationToken));
+        var accounts = await context.ExecutionTargets
+            .Where(target => target.Type == ExecutionTargetType.AwsAccount)
+            .ToListAsync(TestContext.CancellationToken);
+
+        Assert.IsNull(ambient.Identity.EmulatorUrl);
+        Assert.IsTrue(accounts.All(target => target.Registered!.CredentialId == ambient.Id));
+    }
+
+    // Why: the seeder would refuse a malformed id or ARN only inside its transaction, which then seeds nothing.
+    [TestMethod]
+    [DataRow("123456789012", null, true)]
+    [DataRow("123456789012", "arn:aws:iam::123456789012:role/lembos-sample", true)]
+    [DataRow("12345", null, false)]
+    [DataRow("123456789012", "lembos-sample", false)]
+    public void ARealAwsAccount_IsTwelveDigits_AndItsRoleAnArn(string account, string? role, bool valid)
+    {
+        var config = new SampleDataConfig { AwsAccountId = account, AwsRoleArn = role };
+
+        Assert.AreEqual(valid, !config.Validate().Any(), string.Join(" ", config.Validate()));
     }
 
     // Why: what MailPit is for the sample's mail. A fresh sample with nothing pointed at the local catcher has a webhook
@@ -1313,7 +1435,9 @@ public class SampleDataSeederTests
     private async Task SeedAsync(
         bool enabled = true, bool withPlatformPrincipals = true, string? webhookTesterUrl = null, string? emulatorRoleArn = null,
         string? azureSubscriptionId = null, string cloud = SampleDataConfig.Aws, string emailDomain = Northwind.MailDomain,
-        string? azureLocation = null, string? azureKubernetesVersion = null, string? azureNodeVmSize = null)
+        string? azureLocation = null, string? azureKubernetesVersion = null, string? azureNodeVmSize = null,
+        string? awsAccountId = null, string? awsRoleArn = null, string ingressDomain = Northwind.IngressDomain,
+        int? ingressPort = null)
     {
         await using var context = _database.NewContext();
 
@@ -1331,7 +1455,11 @@ public class SampleDataSeederTests
                 EmailDomain = emailDomain,
                 AzureLocation = azureLocation,
                 AzureKubernetesVersion = azureKubernetesVersion,
-                AzureNodeVmSize = azureNodeVmSize
+                AzureNodeVmSize = azureNodeVmSize,
+                AwsAccountId = awsAccountId,
+                AwsRoleArn = awsRoleArn,
+                IngressDomain = ingressDomain,
+                IngressPort = ingressPort
             },
             new StubCredentialProtector(),
             NullLogger<SampleDataSeeder>.Instance);

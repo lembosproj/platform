@@ -1,5 +1,9 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+
 @*
-    One output's value: masked if the module said so, cut if it is long, whole on request.
+    One output's value: masked if the module said so, a list or a map by its items or entries, cut if it is long,
+    whole on request.
 
     Its own component because two tables now render one of these. A plain list of what a slot produced, and
     a comparison of what it was asked to produce against what it did — and a second copy of the masking and
@@ -28,6 +32,15 @@ else if (Sensitive && !_revealed)
         </MudButton>
     </div>
 }
+else if (Collection(json) is { } collection)
+{
+    <OutputCollection Node="@collection" />
+}
+else if (WebAddresses.Of(Readable(json)) is { } address)
+{
+    @* Never cut: half of an address is no address. A link to open, and a button to copy it whole. *@
+    <CopyableValue Value="@address" Href="@address" Label="the address" />
+}
 else
 {
     <div class="output-value">@Shown(json)</div>
@@ -54,14 +67,6 @@ else
 }
 
 @code {
-    /// <summary>The value as the platform stores it, or null where there is none to show.</summary>
-    [Parameter] public string? Json { get; set; }
-
-    [Parameter] public bool Sensitive { get; set; }
-
-    /// <summary>What to show in place of a value that is not there.</summary>
-    [Parameter] public string Absent { get; set; } = "—";
-
     private bool _revealed;
     private bool _expanded;
 
@@ -91,6 +96,19 @@ else
         return IsClamped(json) ? $"{value[..Clamp]}…" : value;
     }
 
+    /// <summary>The value when it is a list or a map, which reads as its items or entries rather than as text.</summary>
+    private static JsonNode? Collection(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(json) is (JsonArray or JsonObject) and var node ? node : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The value as a person reads it, rather than as the wire format writes it.
     /// </summary>
@@ -102,13 +120,13 @@ else
     {
         try
         {
-            using var document = System.Text.Json.JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json);
 
-            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.String
+            return document.RootElement.ValueKind == JsonValueKind.String
                 ? document.RootElement.GetString() ?? json
                 : json;
         }
-        catch (System.Text.Json.JsonException)
+        catch (JsonException)
         {
             // Stored content this page cannot read is shown as it stands rather than hidden: it is a fact
             // about what the platform is holding, and the reader is the one who can act on it.

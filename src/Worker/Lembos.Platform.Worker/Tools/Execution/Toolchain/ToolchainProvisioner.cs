@@ -57,18 +57,18 @@ internal sealed class ToolchainProvisioner(
             {
                 var versions = Path.Combine(workspace.ToolchainDirectory, tool);
 
-                if (!System.IO.Directory.Exists(versions))
+                if (!Directory.Exists(versions))
                     continue;
 
-                foreach (var version in System.IO.Directory.EnumerateDirectories(versions))
+                foreach (var version in Directory.EnumerateDirectories(versions))
                 {
-                    if (System.IO.Directory.GetLastWriteTimeUtc(version) >= cutoff)
+                    if (Directory.GetLastWriteTimeUtc(version) >= cutoff)
                         continue;
 
                     logger.LogInformation(
                         "Evicting {Tool} {Version}, unused since {LastUse:u}.",
-                        tool, Path.GetFileName(version), System.IO.Directory.GetLastWriteTimeUtc(version));
-                    System.IO.Directory.Delete(version, recursive: true);
+                        tool, Path.GetFileName(version), Directory.GetLastWriteTimeUtc(version));
+                    Directory.Delete(version, recursive: true);
                     removed++;
                 }
             }
@@ -86,7 +86,7 @@ internal sealed class ToolchainProvisioner(
     {
         try
         {
-            System.IO.Directory.SetLastWriteTimeUtc(root, DateTime.UtcNow);
+            Directory.SetLastWriteTimeUtc(root, DateTime.UtcNow);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
@@ -147,7 +147,7 @@ internal sealed class ToolchainProvisioner(
             if (File.Exists(executable))
                 return executable;
 
-            System.IO.Directory.CreateDirectory(root);
+            Directory.CreateDirectory(root);
 
             logger.LogInformation("Fetching {Tool} {Version} from {Url}", tool, version, urlOf(fileName));
 
@@ -215,7 +215,7 @@ internal sealed class ToolchainProvisioner(
             if (Executable(root, name) is { } raced)
                 return raced;
 
-            System.IO.Directory.CreateDirectory(root);
+            Directory.CreateDirectory(root);
 
             var url = $"https://get.helm.sh/{HelmArchiveName(version, Platform(), Architecture())}";
             logger.LogInformation("Fetching helm {Version} from {Url}", version, url);
@@ -254,8 +254,8 @@ internal sealed class ToolchainProvisioner(
     /// one unpacked release and nothing else, so the search is over a handful of entries.
     /// </remarks>
     private static string? Executable(string root, string name) =>
-        System.IO.Directory.Exists(root)
-            ? System.IO.Directory.EnumerateFiles(root, name, SearchOption.AllDirectories).FirstOrDefault()
+        Directory.Exists(root)
+            ? Directory.EnumerateFiles(root, name, SearchOption.AllDirectories).FirstOrDefault()
             : null;
 
     /// <summary>

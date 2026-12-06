@@ -32,6 +32,10 @@ public class NotificationMapTests
             Array.Empty<NotificationCue>()],
         [new StepApprovedDomainEvent(GroupId, Elsewhere, "Provision", 1, "slot-eu", "approval", "resource", Elsewhere, 1),
             new[] { NotificationCue.Settle(Group("approval"), "Approved") }],
+        // Nobody agreed: the last policy that asked was suspended, and the request is answered by that.
+        [new StepApprovedDomainEvent(GroupId, Elsewhere, "Provision", 1, "slot-eu", "approval", "resource", Elsewhere, 0,
+                ReleasedBecause: "default/four-eyes was suspended: under review"),
+            new[] { NotificationCue.Settle(Group("approval"), "No longer asked: default/four-eyes was suspended: under review") }],
         [new StepRejectedDomainEvent(GroupId, Elsewhere, "Provision", 1, "slot-eu", "approval", "resource", Elsewhere, Person, "too risky"),
             new[] { NotificationCue.Settle(Group("approval"), "Rejected: too risky") }],
         [new GroupExecutionCancellationRequestedDomainEvent(GroupId, Elsewhere, "Provision", 1, "slot-eu", "wrong version", AtRest: true),
@@ -113,7 +117,9 @@ public class NotificationMapTests
             ["Rejected: too risky"] = "Error",
             ["Failed"] = "Error",
             ["Cancelled"] = "Normal",
-            ["Superseded"] = "Normal"
+            ["Superseded"] = "Normal",
+            // The work goes on, but nobody approved it: neither a tick nor an error.
+            ["No longer asked: default/four-eyes was suspended: under review"] = "Normal"
         };
 
         var endings = Cases.SelectMany(@case => (NotificationCue[])@case[1]).Select(cue => cue.Settlement).OfType<string>();

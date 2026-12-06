@@ -36,6 +36,12 @@ public sealed record ApprovalOwed(Guid PolicyId, string PolicyName, ApproverScop
     public bool IsMet => Outstanding == 0;
 }
 
+/// <summary>A policy that stopped gating work while a step waited for the people it asked for.</summary>
+/// <param name="Because">
+/// Why, read after the policy's name: "was suspended: under review" or "was archived: replaced", with the reason given.
+/// </param>
+public sealed record ReleasedPolicy(Guid PolicyId, string PolicyName, string Because);
+
 /// <summary>One person agreeing to the work for one policy at a policy step.</summary>
 public sealed record StepApproval(Guid PolicyId, Guid ApprovedById, DateTimeOffset ApprovedAt, string? Comment);
 
@@ -49,17 +55,22 @@ public sealed record StepApproval(Guid PolicyId, Guid ApprovedById, DateTimeOffs
 /// </remarks>
 /// <param name="RejectedById">Who said no; null while nobody has.</param>
 /// <param name="RejectedFor">The policy they said no for.</param>
+/// <param name="Released">
+/// The policies that asked and have since been suspended or archived. They ask for nobody any more, and are kept so the
+/// step still says that they asked.
+/// </param>
 public sealed record PolicyApprovals(
     IReadOnlyList<ApprovalRequirement> Requirements,
     IReadOnlyList<StepApproval> Approvals,
     Guid? RejectedById = null,
     string? RejectedBecause = null,
-    Guid? RejectedFor = null)
+    Guid? RejectedFor = null,
+    IReadOnlyList<ReleasedPolicy>? Released = null)
 {
-    /// <summary>Per policy, how many it asks for and how many people have agreed to it.</summary>
+    /// <summary>Per policy that still asks, how many people it asks for and how many have agreed to it.</summary>
     public IReadOnlyList<ApprovalOwed> Owed =>
     [
-        .. Requirements.Select(requirement => new ApprovalOwed(
+        .. Requirements.Where(requirement => !IsReleased(requirement.PolicyId)).Select(requirement => new ApprovalOwed(
             requirement.PolicyId,
             requirement.PolicyName,
             requirement.Scope,
@@ -113,6 +124,8 @@ public sealed record PolicyApprovals(
 
         if (Requirements.FirstOrDefault(requirement => requirement.PolicyId == policyId) is not { } requirement)
             return "That policy does not ask anybody to agree to this work.";
+        if (Released?.FirstOrDefault(released => released.PolicyId == policyId) is { } released)
+            return $"{released.PolicyName} no longer asks anybody to agree to this work: it {released.Because}";
 
         return requirement.Scope.Admits(standing)
             ? null
@@ -154,6 +167,19 @@ public sealed record PolicyApprovals(
               + $"{entry.Owed.Outstanding}."));
     }
 
+    /// <summary>Whether <paramref name="policyId"/> asked here and still does.</summary>
+    public bool StillAsks(Guid policyId) =>
+        Requirements.Any(requirement => requirement.PolicyId == policyId) && !IsReleased(policyId);
+
+    private bool IsReleased(Guid policyId) => Released?.Any(released => released.PolicyId == policyId) ?? false;
+
+    internal PolicyApprovals Releasing(Guid policyId, string because)
+    {
+        var requirement = Requirements.Single(requirement => requirement.PolicyId == policyId);
+
+        return this with { Released = [.. Released ?? [], new ReleasedPolicy(policyId, requirement.PolicyName, because)] };
+    }
+
     internal PolicyApprovals With(Guid policyId, Guid userId, string? comment, DateTimeOffset at) =>
         this with
         {
@@ -174,7 +200,8 @@ public sealed record PolicyApprovals(
 
     public bool Equals(PolicyApprovals? other) =>
         other is not null && Requirements.SequenceEqual(other.Requirements) && Approvals.SequenceEqual(other.Approvals)
-        && RejectedById == other.RejectedById && RejectedBecause == other.RejectedBecause && RejectedFor == other.RejectedFor;
+        && RejectedById == other.RejectedById && RejectedBecause == other.RejectedBecause && RejectedFor == other.RejectedFor
+        && (Released ?? []).SequenceEqual(other.Released ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Requirements.Count, Approvals.Count, RejectedById);
 }

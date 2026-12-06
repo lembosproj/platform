@@ -240,7 +240,8 @@ still resolve to a name and a type.
 ## Domain event catalog
 
 Every Governance event is audit-only. `WorkflowTriggerMap.For` decides which events start work (see ADR007), and it
-maps none of these: suspending a policy stops its evaluation through `EffectiveVersion`, with nothing else to tell.
+maps none of these: suspending a policy stops its evaluation through `EffectiveVersion`. The work already waiting for
+its approvals is released in the same command (`SuspendPolicy`, `ArchivePolicy`), not through an event.
 
 | Event                                   | Trigger                                                                     |
 |-----------------------------------------|-----------------------------------------------------------------------------|

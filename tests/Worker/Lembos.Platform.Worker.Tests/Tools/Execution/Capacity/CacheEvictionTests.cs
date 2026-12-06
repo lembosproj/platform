@@ -19,18 +19,18 @@ public class CacheEvictionTests
     public void Setup()
     {
         _root = Path.Combine(Path.GetTempPath(), "lembos-eviction-tests", Guid.NewGuid().ToString("N"));
-        System.IO.Directory.CreateDirectory(_root);
+        Directory.CreateDirectory(_root);
     }
 
     [TestCleanup]
-    public void Cleanup() => System.IO.Directory.Delete(_root, recursive: true);
+    public void Cleanup() => Directory.Delete(_root, recursive: true);
 
     private static string Provider(string cache, string version, DateTime lastUse)
     {
         var platform = Path.Combine(cache, "registry.terraform.io", "hashicorp", "null", version, "darwin_arm64");
-        System.IO.Directory.CreateDirectory(platform);
+        Directory.CreateDirectory(platform);
         File.WriteAllText(Path.Combine(platform, "terraform-provider-null"), "binary");
-        System.IO.Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(platform)!, lastUse);
+        Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(platform)!, lastUse);
         return platform;
     }
 
@@ -47,8 +47,8 @@ public class CacheEvictionTests
             cache, TimeSpan.FromDays(30), NullLogger.Instance, CancellationToken.None, Now);
 
         Assert.AreEqual(1, removed);
-        Assert.IsFalse(System.IO.Directory.Exists(Path.Combine(cache, "registry.terraform.io", "hashicorp", "null", "3.2.1")));
-        Assert.IsTrue(System.IO.Directory.Exists(kept));
+        Assert.IsFalse(Directory.Exists(Path.Combine(cache, "registry.terraform.io", "hashicorp", "null", "3.2.1")));
+        Assert.IsTrue(Directory.Exists(kept));
     }
 
     [TestMethod]
@@ -59,8 +59,8 @@ public class CacheEvictionTests
 
         await PluginCacheLock.EvictUnusedAsync(cache, TimeSpan.FromDays(30), NullLogger.Instance, CancellationToken.None, Now);
 
-        Assert.IsFalse(System.IO.Directory.Exists(Path.Combine(cache, "registry.terraform.io")));
-        Assert.IsTrue(System.IO.Directory.Exists(cache));
+        Assert.IsFalse(Directory.Exists(Path.Combine(cache, "registry.terraform.io")));
+        Assert.IsTrue(Directory.Exists(cache));
     }
 
     // Why: use is the only signal the sweeper has, and init is the only moment that knows which versions a
@@ -77,13 +77,13 @@ public class CacheEvictionTests
 
         var workspace = Path.Combine(_root, "run", "root");
         var linkParent = Path.Combine(workspace, ".terraform", "providers", "registry.terraform.io", "hashicorp", "null", "3.2.1");
-        System.IO.Directory.CreateDirectory(linkParent);
-        System.IO.Directory.CreateSymbolicLink(Path.Combine(linkParent, "darwin_arm64"), platform);
+        Directory.CreateDirectory(linkParent);
+        Directory.CreateSymbolicLink(Path.Combine(linkParent, "darwin_arm64"), platform);
 
         var touched = PluginCacheLock.TouchLinkedProviders(workspace, cache, NullLogger.Instance, Now);
 
         Assert.AreEqual(1, touched);
-        Assert.AreEqual(Now, System.IO.Directory.GetLastWriteTimeUtc(version));
+        Assert.AreEqual(Now, Directory.GetLastWriteTimeUtc(version));
     }
 
     // Why: a pinned tool is kept while blueprints pin it and dropped once none has for a month; a run that
@@ -94,11 +94,11 @@ public class CacheEvictionTests
         var toolchain = Path.Combine(_root, "toolchain");
         var stale = Path.Combine(toolchain, "terraform", "1.5.7");
         var fresh = Path.Combine(toolchain, "helm", "3.16.2");
-        System.IO.Directory.CreateDirectory(stale);
-        System.IO.Directory.CreateDirectory(fresh);
+        Directory.CreateDirectory(stale);
+        Directory.CreateDirectory(fresh);
         File.WriteAllText(Path.Combine(stale, "terraform"), "binary");
-        System.IO.Directory.SetLastWriteTimeUtc(stale, Now.AddDays(-45));
-        System.IO.Directory.SetLastWriteTimeUtc(fresh, Now.AddDays(-1));
+        Directory.SetLastWriteTimeUtc(stale, Now.AddDays(-45));
+        Directory.SetLastWriteTimeUtc(fresh, Now.AddDays(-1));
 
         var provisioner = new ToolchainProvisioner(
             new HttpClient(),
@@ -108,8 +108,8 @@ public class CacheEvictionTests
         var removed = await provisioner.EvictUnusedAsync(TimeSpan.FromDays(30), CancellationToken.None, Now);
 
         Assert.AreEqual(1, removed);
-        Assert.IsFalse(System.IO.Directory.Exists(stale));
-        Assert.IsTrue(System.IO.Directory.Exists(fresh));
+        Assert.IsFalse(Directory.Exists(stale));
+        Assert.IsTrue(Directory.Exists(fresh));
     }
 
     // Why: taking a cached binary is the use that keeps it; without the mark, a tool pinned by every
@@ -119,9 +119,9 @@ public class CacheEvictionTests
     {
         var toolchain = Path.Combine(_root, "toolchain");
         var version = Path.Combine(toolchain, "terraform", "1.9.5");
-        System.IO.Directory.CreateDirectory(version);
+        Directory.CreateDirectory(version);
         await File.WriteAllTextAsync(Path.Combine(version, OperatingSystem.IsWindows() ? "terraform.exe" : "terraform"), "binary", TestContext.CancellationToken);
-        System.IO.Directory.SetLastWriteTimeUtc(version, Now.AddDays(-45));
+        Directory.SetLastWriteTimeUtc(version, Now.AddDays(-45));
 
         var provisioner = new ToolchainProvisioner(
             new HttpClient(),
@@ -130,7 +130,7 @@ public class CacheEvictionTests
 
         await provisioner.TerraformAsync("1.9.5", CancellationToken.None);
 
-        Assert.IsGreaterThan(Now.AddDays(-1), System.IO.Directory.GetLastWriteTimeUtc(version));
+        Assert.IsGreaterThan(Now.AddDays(-1), Directory.GetLastWriteTimeUtc(version));
     }
 
     public TestContext TestContext { get; set; }

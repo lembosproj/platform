@@ -2956,6 +2956,7 @@ type ComponentBlueprintVersion implements BlueprintVersion &
 }
 
 type ComponentInstance implements Instance & WorkloadInstance {
+  addresses: [InstanceAddress!]!
   audit: Audit!
   awaitingFirstObservation: Boolean!
   cannotBeTornDownBecause: String
@@ -4198,6 +4199,11 @@ type InstallationOrigin implements CredentialOrigin {
   isEditable: Boolean!
 }
 
+type InstanceAddress {
+  name: String!
+  url: String!
+}
+
 type InstanceDeployed {
   attempt: Int!
   deployedAt: DateTime!
@@ -4882,6 +4888,10 @@ type Policy {
   versions: [PolicyVersion!]!
     @authorize(policy: "permission:governance:policies:read")
     @cost(weight: "10")
+  waitingWork: [PolicyWaitingWork!]!
+    @authorize(policy: "permission:governance:policies:archive")
+    @tag(name: "governance")
+    @cost(weight: "10")
 }
 
 type PolicyApprovalRequirement {
@@ -4895,6 +4905,7 @@ type PolicyApprovals {
   rejectedBecause: String
   rejectedById: UUID
   rejectedFor: UUID
+  released: [ReleasedPolicy!]!
 }
 
 type PolicyEvaluation {
@@ -4947,6 +4958,12 @@ type PolicyVersion {
   rules: [PolicyRule!]!
   status: VersionStatus!
   versionTag: String!
+}
+
+type PolicyWaitingWork {
+  goesOn: Boolean!
+  stillWaitsFor: [String!]!
+  work: GroupExecutionSummary!
 }
 
 type PortalOrigin implements CredentialOrigin {
@@ -5171,6 +5188,12 @@ type Release {
   waitingReason: String
 }
 
+type ReleasedPolicy {
+  because: String!
+  policyId: UUID!
+  policyName: String!
+}
+
 type ReleaseEdge {
   fromKey: String
   toKey: String!
@@ -5340,6 +5363,7 @@ type ResourceImport {
 }
 
 type ResourceInstance implements Instance & WorkloadInstance {
+  addresses: [InstanceAddress!]!
   audit: Audit!
   awaitingFirstObservation: Boolean!
   cannotBeTornDownBecause: String
@@ -6709,6 +6733,7 @@ interface WorkloadBlueprintVersion implements BlueprintVersion {
 }
 
 interface WorkloadInstance implements Instance {
+  addresses: [InstanceAddress!]!
   audit: Audit!
   awaitingFirstObservation: Boolean!
   cannotBeTornDownBecause: String

@@ -110,7 +110,7 @@ public partial class DetailTabs : ComponentBase, IDisposable
             return;
 
         builder.OpenComponent<CountChip>(0);
-        builder.AddComponentParameter(1, nameof(Shared.CountChip.Count), count);
+        builder.AddComponentParameter(1, nameof(CountChip.Count), count);
         builder.CloseComponent();
     };
 }

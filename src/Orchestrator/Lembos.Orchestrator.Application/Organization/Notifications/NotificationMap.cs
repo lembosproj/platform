@@ -55,6 +55,7 @@ public static class NotificationMap
     private const string YouApproved = "You approved";
     private const string Rejected = "Rejected";
     private const string Cancelled = "Cancelled";
+    private const string NoLongerAsked = "No longer asked";
     private const string Failed = "Failed";
     private const string Superseded = "Superseded";
     private const string Recovered = "Recovered";
@@ -92,6 +93,9 @@ public static class NotificationMap
         StepApprovalRecordedDomainEvent { StillAsked: true } => [],
         StepApprovalRecordedDomainEvent recorded =>
             [NotificationCue.Settle(GroupApproval(recorded.EntityId), YouApproved, onlyFor: recorded.ApprovedById)],
+        // Nobody agreed: the last policy asking stopped gating work, and the request was answered by that.
+        StepApprovedDomainEvent { ReleasedBecause: { } because } released =>
+            [NotificationCue.Settle(GroupApproval(released.EntityId), Because(NoLongerAsked, Excerpt(because)))],
         StepApprovedDomainEvent approved => [NotificationCue.Settle(GroupApproval(approved.EntityId), Approved)],
         StepRejectedDomainEvent rejected =>
             [NotificationCue.Settle(GroupApproval(rejected.EntityId), Because(Rejected, Excerpt(rejected.Reason)))],

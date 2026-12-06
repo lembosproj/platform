@@ -262,6 +262,18 @@ internal sealed class PlatformConfiguration
         if (sample.EmailDomain is { Length: > 0 } domain)
             manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:EmailDomain", domain));
 
+        if (sample.IngressDomain is { Length: > 0 } ingressDomain)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:IngressDomain", ingressDomain));
+
+        if (sample.IngressPort is { } ingressPort)
+            manifest.Add(PlatformSetting.Literal(
+                "orchestrator", "SampleData:IngressPort", ingressPort.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        if (sample.Aws.AccountId is { Length: > 0 } account)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AwsAccountId", account));
+        if (sample.Aws.RoleArn is { Length: > 0 } roleArn)
+            manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AwsRoleArn", roleArn));
+
         if (sample.Azure.SubscriptionId is { Length: > 0 } subscription)
             manifest.Add(PlatformSetting.Literal("orchestrator", "SampleData:AzureSubscriptionId", subscription));
         if (sample.Azure.Location is { Length: > 0 } location)

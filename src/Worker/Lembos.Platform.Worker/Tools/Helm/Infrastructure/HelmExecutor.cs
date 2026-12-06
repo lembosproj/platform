@@ -603,7 +603,7 @@ internal sealed class HelmExecutor(
         if (context.Destroy || !needsChart)
         {
             // Uninstalling and checking for drift need no chart: each works from what the release recorded it installed.
-            System.IO.Directory.CreateDirectory(checkout);
+            Directory.CreateDirectory(checkout);
             chartDirectory = checkout;
             resolved = context.Destroy ? "(not fetched: nothing is installed)" : "(not fetched: what the release installed is compared)";
         }
@@ -662,7 +662,7 @@ internal sealed class HelmExecutor(
 
         var plugins = Path.Combine(root, "helm-plugins");
         var plugin = Path.Combine(plugins, HelmPostRenderer.PluginName);
-        System.IO.Directory.CreateDirectory(plugin);
+        Directory.CreateDirectory(plugin);
         await File.WriteAllTextAsync(Path.Combine(plugin, "plugin.yaml"), HelmPostRenderer.PluginFile(command, mark), ct);
 
         return (flags, new Dictionary<string, string>(environment, StringComparer.Ordinal) { ["HELM_PLUGINS"] = plugins });

@@ -372,5 +372,5 @@ internal sealed class TearDownEnvironmentCommandHandler(
     /// <summary>
     /// The slot a foundation's teardown names when no slot is left: the one an undivided environment has.
     /// </summary>
-    private const string SlotDefinitionName = Domain.Aggregates.Delivery.Environments.SlotDefinition.DefaultSlotName;
+    private const string SlotDefinitionName = SlotDefinition.DefaultSlotName;
 }

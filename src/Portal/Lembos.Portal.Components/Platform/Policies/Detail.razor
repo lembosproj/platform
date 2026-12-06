@@ -756,15 +756,21 @@
             command: async reason => MutationOutcome.From(await Orchestrator.WithdrawPolicyVersion.ExecuteAsync(
                 new WithdrawPolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason })));
 
-    private Task Suspend(IGetPolicy_Policy policy) =>
-        ReasonAsync(
+    private async Task Suspend(IGetPolicy_Policy policy)
+    {
+        var waiting = await WaitingWorkAsync(policy.Id);
+
+        await ReasonAsync(
             title: $"Suspend {policy.QualifiedName}?",
             message: "The policy stops being evaluated until it is resumed.",
-            consequence: "Everything it would have refused goes ahead. Meant for a noisy guardrail during an incident, not for retiring one.",
+            consequence: "Everything it would have refused goes ahead. Meant for a noisy guardrail during an incident, not for retiring one."
+                + Released(waiting),
             confirmLabel: "Suspend",
             success: "Policy suspended.",
             command: async reason => MutationOutcome.From(await Orchestrator.SuspendPolicy.ExecuteAsync(
-                new SuspendPolicyInput { Id = policy.Id, Reason = reason })));
+                new SuspendPolicyInput { Id = policy.Id, Reason = reason })),
+            details: WaitingWorkList(waiting));
+    }
 
     private Task Resume(IGetPolicy_Policy policy) =>
         ConfirmAsync(
@@ -776,15 +782,71 @@
             command: async () => MutationOutcome.From(await Orchestrator.ResumePolicy.ExecuteAsync(
                 new ResumePolicyInput { Id = policy.Id })));
 
-    private Task Archive(IGetPolicy_Policy policy) =>
-        ReasonAsync(
+    private async Task Archive(IGetPolicy_Policy policy)
+    {
+        var waiting = await WaitingWorkAsync(policy.Id);
+
+        await ReasonAsync(
             title: $"Archive {policy.QualifiedName}?",
             message: "The policy is retired: kept for the record and never evaluated.",
-            consequence: "Everything it would have refused goes ahead.",
+            consequence: "Everything it would have refused goes ahead." + Released(waiting),
             confirmLabel: "Archive",
             success: "Policy archived.",
             command: async reason => MutationOutcome.From(await Orchestrator.ArchivePolicy.ExecuteAsync(
-                new ArchivePolicyInput { Id = policy.Id, Reason = reason })));
+                new ArchivePolicyInput { Id = policy.Id, Reason = reason })),
+            details: WaitingWorkList(waiting));
+    }
+
+    // ── What suspending or archiving releases ──
+
+    /// <summary>
+    /// The work waiting now for this policy's approvals, as the server finds it. Nothing where the read fails: the sheet
+    /// still opens, and says only what it always said.
+    /// </summary>
+    private async Task<IReadOnlyList<IGetPolicyWaitingWork_Policy_WaitingWork>> WaitingWorkAsync(Guid policyId)
+    {
+        var result = await Orchestrator.GetPolicyWaitingWork.ExecuteAsync(policyId);
+        return result.Data?.Policy?.WaitingWork ?? [];
+    }
+
+    /// <summary>The sentence the list below it explains: how many it releases, and how many of those go on.</summary>
+    private static string Released(IReadOnlyList<IGetPolicyWaitingWork_Policy_WaitingWork> waiting)
+    {
+        if (waiting.Count == 0)
+            return string.Empty;
+
+        var goesOn = waiting.Count(row => row.GoesOn);
+        var count = waiting.Count == 1 ? "1 piece of work waits" : $"{waiting.Count} pieces of work wait";
+        var then = goesOn == waiting.Count
+            ? waiting.Count == 1 ? "It goes on at once." : "They all go on at once."
+            : goesOn == 0 ? "Each still waits for another policy." : $"{goesOn} go on at once; the rest still wait for another policy.";
+
+        return $" {count} for its approval now, and stops waiting for it. {then}";
+    }
+
+    private static RenderFragment? WaitingWorkList(IReadOnlyList<IGetPolicyWaitingWork_Policy_WaitingWork> waiting) =>
+        waiting.Count == 0 ? null : @<ul class="waiting-work" aria-label="The work waiting for this policy's approval">
+            @foreach (var row in waiting)
+            {
+                <li>
+                    @if (WorkflowLinks.Of(row.Work) is { } href)
+                    {
+                        <MudLink Href="@href" Typo="Typo.body2">@WaitingWorkName(row.Work)</MudLink>
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Inline="true">@WaitingWorkName(row.Work)</MudText>
+                    }
+                    <MudText Typo="Typo.body2" Inline="true" Class="mud-text-secondary">
+                        @(row.GoesOn ? "goes on" : $"still waits for {string.Join(" and ", row.StillWaitsFor)}")
+                    </MudText>
+                </li>
+            }
+        </ul>;
+
+    /// <summary>"northwind/prod · apply · foundation", "checkout/cart-service · release · eu-west".</summary>
+    private static string WaitingWorkName(IGroupExecutionSummaryFields work) =>
+        $"{work.SubjectName ?? work.SubjectType} · {WorkflowPresentation.TypeTag(work.WorkflowType)} · {work.SlotName ?? work.GroupKey}";
 
     private Task Restore(IGetPolicy_Policy policy) =>
         RestoreAsync(policy.QualifiedName,

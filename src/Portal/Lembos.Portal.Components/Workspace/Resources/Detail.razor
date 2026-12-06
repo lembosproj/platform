@@ -645,7 +645,7 @@
     /// always refused.
     /// </remarks>
     private Task AddDependency(IGetResource_Resource resource) =>
-        ShowDialogAsync<Shared.Dialogs.AddDependencyDialog>($"Add a dependency to {resource.QualifiedName}", new DialogParameters
+        ShowDialogAsync<AddDependencyDialog>($"Add a dependency to {resource.QualifiedName}", new DialogParameters
         {
             { nameof(Shared.Dialogs.AddDependencyDialog.Id), resource.Id },
             { nameof(Shared.Dialogs.AddDependencyDialog.Restricted), true },

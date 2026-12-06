@@ -358,6 +358,50 @@ public sealed class WorkflowStepReportTests : PortalTestContext
             })
         });
 
+    // Why: a policy suspended while the step waited passed the step with nobody agreeing. Without its row the step read
+    // "asks 1" and "It agrees to the plan", as if somebody had.
+    [TestMethod]
+    public void APolicySuspendedWhileTheStepWaited_KeepsItsRow_SayingWhyNobodyAgreed()
+    {
+        // Given
+        var guard = Guid.CreateVersion7();
+        var step = Stub.Of<IWorkflowStepFields>(new
+        {
+            Id = Guid.CreateVersion7(),
+            StepKey = "policy",
+            Type = WorkflowStepType.EvaluatePolicy,
+            Status = StepStatus.Succeeded,
+            Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
+            {
+                Type = WorkflowStepType.EvaluatePolicy,
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime],
+                Blocks = false,
+                Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
+                    new { PolicyId = guard, PolicyName = "Production guard", Outcome = PolicyOutcome.Pass, RequiresApproval = true, RequiredApprovals = 1 }),
+                Asks = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Asks),
+                    new { PolicyId = guard, PolicyName = "Production guard", Required = 1, Scope = ApproverScope.OwningGroupAndAbove }),
+                Approvals = Stub.For<IPolicyReportFields>(nameof(IPolicyReportFields.Approvals), new
+                {
+                    IsMet = true,
+                    Released = Stub.ListFor<IPolicyApprovalsFields>(nameof(IPolicyApprovalsFields.Released),
+                        new { PolicyId = guard, PolicyName = "Production guard", Because = "was suspended: Under review." })
+                })
+            })
+        });
+
+        // When
+        Render<MudPopoverProvider>();
+        var cut = Render<WorkflowStepReport>(parameters => parameters.Add(report => report.Step, step));
+
+        // Then
+        var row = cut.Find(".wf-approval-row");
+        Assert.AreEqual("released", row.QuerySelector(".wf-outcome")!.TextContent);
+        Assert.Contains("Production guard", row.TextContent);
+        Assert.Contains("was suspended: Under review.", row.TextContent);
+        Assert.IsEmpty(cut.FindAll(".wf-approval-acts"));
+        Assert.AreEqual("released", WorkflowPresentation.StepSummary(step));
+    }
+
     // Why: each policy that asks for people is agreed to on its own, so each has its row with its count, whom it asks and
     // the reader's choice for it, or the server's reason they have none: a row with no act and no reason left the person
     // who asked for the work wondering why. A rule that checks the work is listed apart, so "passes" never sits beside an

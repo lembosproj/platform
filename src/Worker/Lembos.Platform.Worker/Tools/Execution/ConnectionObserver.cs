@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using StrawberryShake;
@@ -165,7 +166,7 @@ internal sealed record ConnectionFailure(VerificationStatus Status, string Evide
 /// that the provider or the client library itself writes. A failure that matches none is left alone, not guessed at,
 /// because a status set wrongly is worse than one not set.
 /// </remarks>
-internal static class ConnectionFailures
+internal static partial class ConnectionFailures
 {
     // ── Execution targets: what terraform's providers and helm's Kubernetes client say ──
     //
@@ -181,15 +182,13 @@ internal static class ConnectionFailures
 
     // Answered, accepted who the platform is, and is not what the connection says: a permission it lacks, a
     // certificate it does not present.
-    private static readonly string[] TargetMisconfigured =
-    [
-        "AccessDenied", "is forbidden", "x509:", "certificate signed by unknown authority"
-    ];
+    private static readonly string[] TargetMisconfigured = ["AccessDenied", "is forbidden"];
 
-    private static readonly string[] TargetUnreachable =
-    [
-        "no such host", "connection refused", "i/o timeout", "no route to host", "Kubernetes cluster unreachable"
-    ];
+    private static readonly string[] TargetCertificate = ["x509:", "certificate signed by unknown authority"];
+
+    private static readonly string[] TargetUnreachable = ["Kubernetes cluster unreachable"];
+
+    private static readonly string[] TargetNotAnswering = ["no such host", "connection refused", "i/o timeout", "no route to host"];
 
     // ── Source access: what libgit2 and the SSH transport say ──
 
@@ -201,10 +200,17 @@ internal static class ConnectionFailures
 
     private static readonly string[] CredentialMisconfigured = ["host key mismatch", "private key could not be read"];
 
+    /// <remarks>
+    /// A certificate or a host that does not answer is the target's only on a line that is a request to the target's
+    /// own API. A module also reaches other hosts: an OIDC issuer for its thumbprint, an HTTP data source, a registry.
+    /// Their failures are the step's, and say nothing about the account or the cluster the step ran on.
+    /// </remarks>
     public static ConnectionFailure? OfTarget(string text) =>
         Find(text, TargetRefused, VerificationStatus.Unauthorized)
         ?? Find(text, TargetMisconfigured, VerificationStatus.Misconfigured)
-        ?? Find(text, TargetUnreachable, VerificationStatus.Unreachable);
+        ?? Find(text, TargetCertificate, VerificationStatus.Misconfigured, IsTargetRequest)
+        ?? Find(text, TargetUnreachable, VerificationStatus.Unreachable)
+        ?? Find(text, TargetNotAnswering, VerificationStatus.Unreachable, IsTargetRequest);
 
     /// <summary>
     /// Only a refusal is the credential's. A host that did not answer, or a repository not found, says nothing
@@ -214,11 +220,24 @@ internal static class ConnectionFailures
         Find(text, CredentialRefused, VerificationStatus.Unauthorized)
         ?? Find(text, CredentialMisconfigured, VerificationStatus.Misconfigured);
 
-    private static ConnectionFailure? Find(string text, string[] phrases, VerificationStatus status)
+    private static bool IsTargetRequest(string line) =>
+        line.Contains("operation error ", StringComparison.Ordinal) || TargetApiAddress().IsMatch(line);
+
+    // The AWS SDK writes "operation error <Service>: <Operation>" for every call it makes, so its line needs no
+    // address. Kubernetes' client and Azure's write the request's address, and the path's first part says which API it
+    // is: Kubernetes' own, Resource Manager's subscriptions, or Entra's token endpoint under a tenant.
+    [GeneratedRegex("""
+        "https?://[^/"\s]+/(?:api|apis|version|openapi|subscriptions|[^/"\s]+/oauth2)[/?"]
+        """, RegexOptions.IgnoreCase)]
+    private static partial Regex TargetApiAddress();
+
+    private static ConnectionFailure? Find(
+        string text, string[] phrases, VerificationStatus status, Func<string, bool>? onLine = null)
     {
         foreach (var line in text.Split('\n'))
         {
-            if (phrases.Any(phrase => line.Contains(phrase, StringComparison.OrdinalIgnoreCase)))
+            if (phrases.Any(phrase => line.Contains(phrase, StringComparison.OrdinalIgnoreCase))
+                && (onLine is null || onLine(line)))
             {
                 var evidence = line.Trim();
                 return new ConnectionFailure(status, evidence.Length > 400 ? evidence[..400] + "…" : evidence);

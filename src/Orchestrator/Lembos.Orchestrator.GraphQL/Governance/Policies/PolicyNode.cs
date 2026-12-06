@@ -1,3 +1,4 @@
+using DispatchR;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Governance.Policies;
 using Lembos.Orchestrator.Application.Organization.Groups;
@@ -9,6 +10,17 @@ namespace Lembos.Orchestrator.GraphQL.Governance.Policies;
 [ObjectType<PolicyModel>]
 public static partial class PolicyNode
 {
+    /// <remarks>
+    /// Per policy, not batched: a page reads it only as somebody is about to suspend or archive the one it shows.
+    /// </remarks>
+    [Operation<GetPolicyWaitingWorkQuery>]
+    public static async Task<IReadOnlyList<PolicyWaitingWorkDto>> GetWaitingWorkAsync(
+        [Parent] PolicyModel policy,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        await mediator.SendAsync<GetPolicyWaitingWorkQuery, IReadOnlyList<PolicyWaitingWorkDto>>(
+            new GetPolicyWaitingWorkQuery(policy.Id), cancellationToken);
+
     [FieldPermission(PermissionNames.OrganizationGroupsRead)]
     public static async Task<GroupModel?> GetOwnerAsync(
         [Parent] PolicyModel policy,

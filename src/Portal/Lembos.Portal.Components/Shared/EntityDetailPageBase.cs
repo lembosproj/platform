@@ -264,11 +264,12 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
     /// </summary>
     protected Task ReasonAsync(
         string title, string message, string? consequence, string confirmLabel, string success,
-        Func<string, Task<MutationOutcome>> command, Color confirmColor = Color.Warning) =>
+        Func<string, Task<MutationOutcome>> command, Color confirmColor = Color.Warning, RenderFragment? details = null) =>
         ShowDialogAsync<Common.ReasonDialog>(title, new DialogParameters<Common.ReasonDialog>
         {
             { dialog => dialog.Message, message },
             { dialog => dialog.Consequence, consequence },
+            { dialog => dialog.Details, details },
             { dialog => dialog.ConfirmLabel, confirmLabel },
             { dialog => dialog.ConfirmColor, confirmColor },
             { dialog => dialog.SuccessMessage, success },

@@ -17,7 +17,10 @@ are different acts. A suspended policy is expected back; an archived one is not.
 suppressing a noisy guardrail during an incident should be visibly distinct from a platform team
 retiring one.
 
-`EffectiveVersion` returns null unless the policy is Active, so suspension genuinely stops evaluation.
+`EffectiveVersion` returns null unless the policy is Active, so suspension genuinely stops evaluation. Work already
+waiting for the approvals it asked for stops waiting for them: suspending or archiving releases them, and a step that
+then owes nobody passes (see [Automation — Behaviors](../automation/behaviors.md)). The policy's `waitingWork` lists
+that work beforehand, for whoever may suspend or archive it, each with the other policies it would still wait for.
 
 Archiving deprecates every published version, so no version of a retired policy still looks like a
 live guardrail. Restoring does not republish them: restoring says the policy may be used again, not

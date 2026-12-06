@@ -756,17 +756,26 @@ public sealed record ApprovalOwedDto(
 /// <summary>One person who agreed, for one policy, at a policy step.</summary>
 public sealed record StepApprovalDto(Guid PolicyId, Guid ApprovedById, DateTimeOffset ApprovedAt, string? Comment);
 
+/// <summary>
+/// A policy that asked at a policy step and stopped gating work while the step waited: suspended or archived.
+/// </summary>
+/// <param name="Because">Read after the policy's name: "was suspended: under review".</param>
+public sealed record ReleasedPolicyDto(Guid PolicyId, string PolicyName, string Because);
+
 /// <summary>What a policy step asked people for and collected, policy by policy, and who said no.</summary>
+/// <param name="Owed">The policies that still ask, each with who agreed.</param>
 /// <param name="IsMet">
 /// Whether every policy has everyone it asked for. The server works this out, so clients do not.
 /// </param>
 /// <param name="RejectedFor">The policy the person who said no refused for.</param>
+/// <param name="Released">The policies that asked and no longer do, so nobody is asked to agree for them.</param>
 public sealed record PolicyApprovalsDto(
     IReadOnlyList<ApprovalOwedDto> Owed,
     bool IsMet,
     Guid? RejectedById,
     string? RejectedBecause,
-    Guid? RejectedFor)
+    Guid? RejectedFor,
+    IReadOnlyList<ReleasedPolicyDto> Released)
 {
     public static PolicyApprovalsDto? From(PolicyApprovals? approvals) => approvals is null
         ? null
@@ -780,7 +789,9 @@ public sealed record PolicyApprovalsDto(
                             .Select(given => new StepApprovalDto(given.PolicyId, given.ApprovedById, given.ApprovedAt, given.Comment))
                     ]))
             ],
-            approvals.IsMet, approvals.RejectedById, approvals.RejectedBecause, approvals.RejectedFor);
+            approvals.IsMet, approvals.RejectedById, approvals.RejectedBecause, approvals.RejectedFor,
+            [.. (approvals.Released ?? []).Select(released =>
+                new ReleasedPolicyDto(released.PolicyId, released.PolicyName, released.Because))]);
 }
 
 /// <summary>

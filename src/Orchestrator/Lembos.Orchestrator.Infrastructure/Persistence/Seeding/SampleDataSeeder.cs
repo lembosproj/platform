@@ -331,7 +331,9 @@ public sealed class SampleDataSeeder(
         new Northwind.AzurePlacement(
             config.AzureLocation ?? Northwind.AzureRegion,
             config.AzureKubernetesVersion ?? Northwind.AzureKubernetesVersion,
-            config.AzureNodeVmSize));
+            config.AzureNodeVmSize),
+        config.IngressDomain,
+        config.IngressPort);
 
     /// <summary>
     /// The generation's method, or the one it names for an emulator where the sample's parent target is one.
@@ -348,7 +350,7 @@ public sealed class SampleDataSeeder(
     /// <summary>The types of the sample's parent targets that are emulated, which the configuration decides.</summary>
     private HashSet<ExecutionTargetType> EmulatedParents =>
     [
-        .. config.EmulatorEndpointUrl is null ? [] : new[] { ExecutionTargetType.AwsAccount },
+        .. AwsEmulatorUrl is null ? [] : new[] { ExecutionTargetType.AwsAccount },
         .. config.AzureSubscriptionId is null ? new[] { ExecutionTargetType.AzureSubscription } : []
     ];
 
@@ -591,19 +593,59 @@ public sealed class SampleDataSeeder(
         return targets;
     }
 
-    /// <summary>The two AWS accounts, both reached through the emulator's credential.</summary>
+    /// <summary>The emulator's address for the sample's AWS accounts, or null where they are a real account.</summary>
+    private string? AwsEmulatorUrl => config.AwsAccountId is null ? config.EmulatorEndpointUrl : null;
+
+    /// <summary>
+    /// The two AWS accounts: the emulator's, or one real account that both name, reached as a role or as each pod's own
+    /// identity, so no secret is seeded for it.
+    /// </summary>
     private List<ExecutionTarget> SeedAwsAccounts(
         OrchestratorDbContext context,
         IReadOnlyDictionary<string, Guid> groups)
     {
         var targets = new List<ExecutionTarget>();
         var credentialOwner = Resolve(groups, Northwind.EmulatorCredentialOwner, "group");
+        var emulatorUrl = AwsEmulatorUrl;
+
+        var credential = emulatorUrl is null ? RealAccountCredential() : EmulatorCredential();
+        context.Credentials.Add(credential);
+
+        foreach (var declared in Northwind.AwsAccounts)
+        {
+            var ownerId = Resolve(groups, declared.OwnerGroup, "group");
+            var name = declared.Name.Split('/')[^1];
+
+            targets.Add(ExecutionTarget.Register(
+                QualifiedName.Parse(declared.Name),
+                // The emulator's, so a fresh installation can provision something without anybody owning an AWS bill.
+                // The endpoint is what marks it emulated.
+                ExecutionTargetConnection.For(
+                    declared.Type,
+                    accountId: config.AwsAccountId ?? declared.AccountId,
+                    emulatorUrl: emulatorUrl,
+                    usePathStyle: emulatorUrl is not null),
+                // The chain is the owner alone: the seeded credential is owned beside the accounts, and nothing is
+                // saved yet for an ancestor lookup to read.
+                credential,
+                [ownerId],
+                ownerId: ownerId,
+                declared.Description,
+                declared.Capabilities,
+                // A bucket's name is unique across AWS, so a real account's carries the account's id.
+                stateStore: new StateBucket(
+                    config.AwsAccountId is { } account ? $"lembos-tfstate-{account}-{name}" : $"lembos-tfstate-{name}",
+                    Northwind.HomeRegion),
+                createdById: Author));
+        }
+
+        return targets;
 
         // Checked at the emulator, as the accounts that name it are reached there.
-        var emulatorCredential = config.EmulatorRoleArn is { } role
+        Credential EmulatorCredential() => config.EmulatorRoleArn is { } role
             ? Credential.Register(
                 QualifiedName.Parse(Northwind.EmulatorCredential),
-                new AwsRoleIdentity(role, emulatorUrl: config.EmulatorEndpointUrl),
+                new AwsRoleIdentity(role, emulatorUrl: emulatorUrl),
                 secret: null,
                 credentialOwner,
                 "A role in the local AWS emulator, assumed from the Orchestrator's own key there. A real account names "
@@ -611,40 +653,28 @@ public sealed class SampleDataSeeder(
                 Author)
             : Credential.Register(
                 QualifiedName.Parse(Northwind.EmulatorCredential),
-                new AwsAccessKeyIdentity("floci", emulatorUrl: config.EmulatorEndpointUrl),
+                new AwsAccessKeyIdentity("floci", emulatorUrl: emulatorUrl),
                 credentialProtector.Protect(new CredentialMaterial(Token: "floci")),
                 credentialOwner,
                 "The local AWS emulator's access key. It accepts any key; a real account names its own credential.",
                 Author);
 
-        context.Credentials.Add(emulatorCredential);
-
-        foreach (var declared in Northwind.AwsAccounts)
-        {
-            var ownerId = Resolve(groups, declared.OwnerGroup, "group");
-
-            targets.Add(ExecutionTarget.Register(
-                QualifiedName.Parse(declared.Name),
-                // Pointed at the local emulator, so a fresh installation can provision something
-                // without anybody owning an AWS bill. The endpoint is what marks it emulated, and it
-                // is the single field a real account would clear.
-                ExecutionTargetConnection.For(
-                    declared.Type,
-                    accountId: declared.AccountId,
-                    emulatorUrl: config.EmulatorEndpointUrl,
-                    usePathStyle: true),
-                // The chain is the owner alone: the seeded key is owned beside the accounts, and nothing is saved
-                // yet for an ancestor lookup to read.
-                emulatorCredential,
-                [ownerId],
-                ownerId: ownerId,
-                declared.Description,
-                declared.Capabilities,
-                stateStore: new StateBucket($"lembos-tfstate-{declared.Name.Split('/')[^1]}", "eu-west-1"),
-                createdById: Author));
-        }
-
-        return targets;
+        Credential RealAccountCredential() => config.AwsRoleArn is { } role
+            ? Credential.Register(
+                QualifiedName.Parse(Northwind.AwsRoleCredential),
+                new AwsRoleIdentity(role),
+                secret: null,
+                credentialOwner,
+                "A role in the account, which the Orchestrator assumes for each session. Its trust policy lets the "
+                + "platform in.",
+                Author)
+            : Credential.Register(
+                QualifiedName.Parse(Northwind.AwsAmbientCredential),
+                new AwsAmbientIdentity(),
+                secret: null,
+                credentialOwner,
+                "The identity the platform's pods run with, such as an IRSA role.",
+                Author);
     }
 
     /// <summary>

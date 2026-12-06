@@ -187,6 +187,12 @@ public static class LembosIcons
         /// </summary>
         public static readonly string WebApplication = PhosphorGlyphs.Regular.Globe;
 
+        /// <summary>
+        /// Where a deployed workload answers: an address a person opens in a browser. The globe, as for a web application,
+        /// and not the link, which a component's relations already use.
+        /// </summary>
+        public static readonly string Address = PhosphorGlyphs.Regular.Globe;
+
         public static readonly string Copy = PhosphorGlyphs.Regular.Copy;
 
         /// <summary>Saving something as a file — a private key, a document.</summary>

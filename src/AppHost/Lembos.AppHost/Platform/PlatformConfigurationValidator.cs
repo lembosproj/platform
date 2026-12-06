@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Lembos.Core;
 using Microsoft.Extensions.Configuration;
 
@@ -170,6 +171,13 @@ internal static class PlatformConfigurationValidator
             && (Uri.CheckHostName(domain) != UriHostNameType.Dns || !domain.Contains('.')))
             failures.Add($"platform:sampleData:emailDomain is '{domain}', which is not a domain such as try.example.com.");
 
+        if (sample.IngressDomain is { Length: > 0 } ingressDomain
+            && (Uri.CheckHostName(ingressDomain) != UriHostNameType.Dns || !ingressDomain.Contains('.')))
+            failures.Add($"platform:sampleData:ingressDomain is '{ingressDomain}', which is not a domain such as dev.localhost.");
+
+        if (sample.IngressPort is < 1 or > 65535)
+            failures.Add($"platform:sampleData:ingressPort is {sample.IngressPort}. It is a port, from 1 to 65535.");
+
         if (sample.Cloud == SampleDataSection.AzureCloud && sample.Azure.SubscriptionId is { Length: > 0 }
             && (sample.Azure.Location is not { Length: > 0 } || sample.Azure.KubernetesVersion is not { Length: > 0 }))
         {
@@ -191,6 +199,14 @@ internal static class PlatformConfigurationValidator
             if (value is { Length: > 0 } && !Guid.TryParse(value, out _))
                 failures.Add($"platform:sampleData:azure:{key} is '{value}', which is not a GUID.");
         }
+
+        if (sample.Aws.AccountId is { Length: > 0 } account
+            && !Regex.IsMatch(account, @"^\d{12}$"))
+            failures.Add($"platform:sampleData:aws:accountId is '{account}'. It is an account's twelve digits.");
+
+        if (sample.Aws.RoleArn is { Length: > 0 } role
+            && !Regex.IsMatch(role, @"^arn:[a-z-]+:iam::\d{12}:role/.+$"))
+            failures.Add($"platform:sampleData:aws:roleArn is '{role}'. It is a role's ARN, such as arn:aws:iam::123456789012:role/lembos-sample.");
     }
 
     private static void ValidateAudit(PlatformConfig platform, List<string> failures)
