@@ -13,13 +13,13 @@
     <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
     <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
     <MicrosoftExtensionsLatesVersion>11.0.1</MicrosoftExtensionsLatesVersion>
-    <AspireVersion>17.0.0</AspireVersion>
+    <AspireVersion>17.0.1</AspireVersion>
     <CommunityToolkitAspireVersion>17.0.0</CommunityToolkitAspireVersion>
-    <OpenIddictVersion>7.9.0</OpenIddictVersion>
+    <OpenIddictVersion>7.10.1</OpenIddictVersion>
     <EfCoreVersion>10.0.15</EfCoreVersion>
     <DispatchRVersion>2.3.1</DispatchRVersion>
     <TemporalVersion>1.22.0</TemporalVersion>
-    <HotChocolateVersion>16.7.7</HotChocolateVersion>
+    <HotChocolateVersion>16.8.0</HotChocolateVersion>
     <OpenTelemetryVersion>1.21.0</OpenTelemetryVersion>
   </PropertyGroup>
   <ItemGroup Label="GraphQL">
@@ -34,7 +34,7 @@
     <PackageVersion Include="StrawberryShake.Server" Version="$(HotChocolateVersion)" />
   </ItemGroup>
   <ItemGroup Label="System Packages">
-    <PackageVersion Include="JsonSchema.Net" Version="9.7.0" />
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.1" />
   </ItemGroup>
   <ItemGroup Label="Aspire Packages">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
@@ -119,7 +119,7 @@
     <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.8.1" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.9.2" />
   </ItemGroup>
   <ItemGroup Label="Mediator Packages">
     <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />
@@ -131,20 +131,20 @@
   </ItemGroup>
   <ItemGroup Label="Platform Packages">
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
-    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.1.1" />
+    <PackageVersion Include="AWSSDK.SecurityToken" Version="4.1.2" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
-    <PackageVersion Include="Google.Apis.Auth" Version="1.78.0" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.3" />
-    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.3" />
+    <PackageVersion Include="Google.Apis.Auth" Version="1.79.0" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4" />
+    <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.0.4" />
     <!--
     Roles made in the AWS emulator, as an account's owner would make them: the app host's, which the sample's accounts
     are reached as, and the integration suite's, which its transcript store assumes.
     -->
-    <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.1.3" />
+    <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.1.4" />
     <PackageVersion Include="KubernetesClient" Version="21.0.41" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
     <!--
     OpenPGP, for one thing: checking that a Terraform release's checksum file carries HashiCorp's signature
     before the binary it names runs against somebody's cloud account. .NET has no OpenPGP of its own, and a
