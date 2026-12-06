@@ -13,7 +13,7 @@
     <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
     <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
     <MicrosoftExtensionsLatesVersion>11.0.1</MicrosoftExtensionsLatesVersion>
-    <AspireVersion>17.0.0</AspireVersion>
+    <AspireVersion>17.0.1</AspireVersion>
     <CommunityToolkitAspireVersion>17.0.0</CommunityToolkitAspireVersion>
     <OpenIddictVersion>7.9.0</OpenIddictVersion>
     <EfCoreVersion>10.0.15</EfCoreVersion>
