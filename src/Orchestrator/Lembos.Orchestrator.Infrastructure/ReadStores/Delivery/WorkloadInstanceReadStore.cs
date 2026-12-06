@@ -280,6 +280,8 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
 
         var deployment = ReadStoreMapping.ToDeployment(instance.Deployment);
         var deployments = ReadStoreMapping.ToDeployments(instance);
+        IReadOnlyList<InstanceAddressDto> addresses =
+            [.. (instance.Deployment?.Addresses() ?? []).Select(address => new InstanceAddressDto(address.Name, address.Url))];
 
         return instance switch
         {
@@ -306,7 +308,8 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
                 slot?.DrainingUntil,
                 mustLeave,
                 overdue,
-                instance.IsOutOfDate),
+                instance.IsOutOfDate)
+            { Addresses = addresses },
             _ => new ResourceInstanceModel(
                 instance.Id,
                 instance.SubjectRef.Type,
@@ -331,6 +334,7 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
                 mustLeave,
                 overdue,
                 instance.IsOutOfDate)
+            { Addresses = addresses }
         };
     }
 }

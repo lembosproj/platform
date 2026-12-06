@@ -58,7 +58,7 @@
         return added.Length == 0 ? Task.CompletedTask : ValuesChanged.InvokeAsync(string.Join(", ", Parsed.Concat(added).Distinct(StringComparer.Ordinal)));
     }
 
-    private Task AddOnEnter(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs key) =>
+    private Task AddOnEnter(KeyboardEventArgs key) =>
         key.Key == "Enter" ? Add() : Task.CompletedTask;
 
     private EventCallback<MudChip<string>> RemoveCallback(string value) =>

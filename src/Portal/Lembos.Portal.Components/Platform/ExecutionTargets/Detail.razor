@@ -435,7 +435,7 @@
     private async Task CheckNowAsync()
     {
         if (await RequestCheck() is { Succeeded: false, Message: { Length: > 0 } message })
-            Snackbar.Add(message, MudBlazor.Severity.Error);
+            Snackbar.Add(message, Severity.Error);
 
         _revision++;
     }

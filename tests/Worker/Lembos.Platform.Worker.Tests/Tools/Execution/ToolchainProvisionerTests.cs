@@ -151,7 +151,7 @@ public class ToolchainProvisionerTests
             Path.GetTempPath(), "lembos-toolchain-tests", "helm", "0.0.0-nope");
 
         Assert.IsEmpty(
-            System.IO.Directory.EnumerateFiles(root, "helm*", SearchOption.AllDirectories),
+            Directory.EnumerateFiles(root, "helm*", SearchOption.AllDirectories),
             "A failed fetch left something behind that the next caller would read as cached.");
     }
 

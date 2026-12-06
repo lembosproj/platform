@@ -94,10 +94,10 @@ internal static class SampleSources
     public sealed record ComponentImage(string Repository, string Tag, string Digest);
 
     /// <summary>
-    /// The commit the sample's images were built from. One workflow run, started by the tag <c>apps/v1.2.0</c>,
+    /// The commit the sample's images were built from. One workflow run, started by the tag <c>apps/v1.0.0</c>,
     /// published them all.
     /// </summary>
-    public const string AppsCommit = "e2e52082c463551ec86c8eee73c41d86384590a2";
+    public const string AppsCommit = "97d9e98f46bfd6b9bfaf059856dc6273293259fc";
 
     /// <summary>The version the images were published as, and the tag they carry.</summary>
     public const string AppsVersion = "1.0.0";
@@ -107,13 +107,13 @@ internal static class SampleSources
     /// <summary>
     /// The URL of the workflow run that published them, so a reader can trace a build back to the pipeline.
     /// </summary>
-    public const string AppsPublishRun = $"{Repository}/actions/runs/45518108895";
+    public const string AppsPublishRun = $"{Repository}/actions/runs/46510080743";
 
     /// <summary>The web service archetype's build, which each web service component's repository holds.</summary>
-    private const string WebServiceDigest = "sha256:9fc9e6c4748d8d2c92202a7897c511f24445e9ad0f9adbd35bfcd33a3c7ce229";
+    private const string WebServiceDigest = "sha256:d3ea9f077f81517230888d59170543cffb3d27db75012be66f4d84059c007fe7";
 
     /// <summary>The worker archetype's build, which each worker component's repository holds.</summary>
-    private const string WorkerDigest = "sha256:2f7cf3f9c5eea0e669e81488d43ee5c9a04e7487046e8c9e969cbffb73657ff6";
+    private const string WorkerDigest = "sha256:8b07b87986e8b92e5c2e13dba1a59c5ba15d25a45b61666c054b56c8ab19fca3";
 
     /// <summary>Where each component's build is, by the component.</summary>
     /// <remarks>

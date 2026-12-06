@@ -456,8 +456,8 @@ public sealed record UnchangedResource(
 }
 
 /// <summary>
-/// A change a drift check found and did not count, because a rule of the blueprint version leaves it out: something
-/// other than the tool is meant to change it (ADR005).
+/// A change a drift check found and did not count: a rule of the blueprint version leaves it out, as something other
+/// than the tool is meant to change it, or its provider alone sets it (ADR005).
 /// </summary>
 /// <param name="Path">
 /// What changed, as the rule names it: an attribute as <c>ignore_changes</c> writes it, <c>desired_capacity</c>; a
@@ -466,7 +466,12 @@ public sealed record UnchangedResource(
 /// <param name="Rule">
 /// What the rule is for, as a sentence names it: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.
 /// </param>
-public sealed record LeftOutChange(string Path, string Rule);
+/// <param name="ReadOnly">
+/// Whether it is left out because it is read only: its provider sets it and no configuration can, such as
+/// <c>latest_restorable_time</c>, so no apply would change it back. False where a rule of the blueprint version leaves
+/// it out.
+/// </param>
+public sealed record LeftOutChange(string Path, string Rule, bool ReadOnly = false);
 
 /// <summary>One resource a drift check found changed outside Lembos, as the tool reported it.</summary>
 /// <param name="Attributes">

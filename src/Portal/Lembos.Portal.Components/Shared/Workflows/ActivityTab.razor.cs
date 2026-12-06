@@ -308,7 +308,7 @@ public partial class ActivityTab : LembosComponentBase
         SetQueryParams(new Dictionary<string, string?> { [WorkflowLinks.StatusParam] = status, [WorkflowLinks.PageParam] = null });
 
     private void ToPage(int page) =>
-        SetQueryParam(WorkflowLinks.PageParam, page <= 1 ? null : page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SetQueryParam(WorkflowLinks.PageParam, page <= 1 ? null : page.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
     /// A row's second line. It says who started the work and how, and when. Then it says what the work says of itself:

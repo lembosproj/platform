@@ -203,6 +203,8 @@ public static class WorkflowPresentation
         IPolicyReportFields { Approvals: IPolicyApprovalsFields { Owed.Count: > 0 } approvals } =>
             $"{approvals.Owed.Sum(owed => Math.Min(owed.Collected, owed.Required)).ToString(CultureInfo.InvariantCulture)} of "
             + approvals.Owed.Sum(owed => owed.Required).ToString(CultureInfo.InvariantCulture),
+        // Every policy that asked was suspended or archived while it waited, so nobody agreed.
+        IPolicyReportFields { Approvals: IPolicyApprovalsFields { Owed.Count: 0, Released.Count: > 0 } } => "released",
         // What the server says each policy asks, so a policy judging the work twice is counted once.
         IPolicyReportFields policy when policy.Asks.Sum(asked => asked.Required) is > 0 and var asks =>
             $"asks {asks.ToString(CultureInfo.InvariantCulture)}",

@@ -13,10 +13,10 @@ public class TerraformInterfaceTests
     private string _directory = null!;
 
     [TestInitialize]
-    public void Setup() => _directory = System.IO.Directory.CreateTempSubdirectory("lembos-tf-").FullName;
+    public void Setup() => _directory = Directory.CreateTempSubdirectory("lembos-tf-").FullName;
 
     [TestCleanup]
-    public void Cleanup() => System.IO.Directory.Delete(_directory, recursive: true);
+    public void Cleanup() => Directory.Delete(_directory, recursive: true);
 
     private SourceInterfaceReading Read(params (string File, string Text)[] files) =>
         ReadAs(BlueprintToolType.Terraform, files);

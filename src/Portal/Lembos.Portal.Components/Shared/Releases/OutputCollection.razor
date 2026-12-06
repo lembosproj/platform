@@ -1,0 +1,72 @@
+@using System.Text.Json.Nodes
+
+@*
+    An output that is a list or a map, read the way a spec's values are: how many items or entries it has, then each one
+    on a line of its own under its number or its key. One line of JSON hid a subnet list's third id at the cell's edge
+    and made a map of role ARNs hard to scan.
+
+    It renders itself for a list or a map inside one, so a nested value opens and closes like the outer one.
+*@
+
+<div class="output-collection">
+    <div class="d-flex align-center" style="gap:.25rem">
+        @if (Children.Count > 0)
+        {
+            <MudIconButton Icon="@(_open ? LembosIcons.Ui.Expanded : LembosIcons.Ui.Collapsed)"
+                           Size="Size.Small" Class="pa-0" Style="flex:none"
+                           aria-label="@($"{(_open ? "Hide" : "Show")} the {Noun}")"
+                           aria-expanded="@(_open ? "true" : "false")"
+                           OnClick="@(() => _open = !_open)" />
+        }
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">@Count</MudText>
+    </div>
+
+    @if (_open && Children.Count > 0)
+    {
+        <div class="output-entries">
+            @foreach (var (label, child) in Children)
+            {
+                <code class="output-entry-label mud-text-secondary">@label</code>
+                <div class="output-entry-value">
+                    @if (child is JsonArray or JsonObject)
+                    {
+                        <OutputCollection Node="@child" />
+                    }
+                    else
+                    {
+                        @* Long enough for an ARN or a hostname whole; a longer value is cut, and whole on hover. *@
+                        <SchemaValue Json="@(child?.ToJsonString() ?? "null")" Max="96" />
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The list or the map.</summary>
+    [Parameter, EditorRequired] public JsonNode Node { get; set; } = null!;
+
+    // Open at first: the reader came to the outputs to read them.
+    private bool _open = true;
+
+    private bool IsList => Node is JsonArray;
+
+    private string Noun => IsList ? "items" : "entries";
+
+    private IReadOnlyList<(string Label, JsonNode? Value)> Children => Node switch
+    {
+        JsonArray items => [.. items.Select((item, index) => ($"#{index + 1}", item))],
+        JsonObject entries => [.. entries.Select(entry => (entry.Key, entry.Value))],
+        _ => []
+    };
+
+    private string Count => (Children.Count, IsList) switch
+    {
+        (0, true) => "No items",
+        (0, false) => "No entries",
+        (1, true) => "1 item",
+        (1, false) => "1 entry",
+        (var count, _) => $"{count} {Noun}"
+    };
+}

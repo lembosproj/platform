@@ -166,7 +166,7 @@ public class PluginCacheScopeTests
     {
         var cache = Path.Combine(Path.GetTempPath(), $"lembos-cache-{Guid.NewGuid():N}");
         var provider = Path.Combine(cache, "registry.terraform.io", "hashicorp", "aws");
-        System.IO.Directory.CreateDirectory(provider);
+        Directory.CreateDirectory(provider);
 
         var logger = NullLogger.Instance;
 
@@ -184,13 +184,13 @@ public class PluginCacheScopeTests
             using var joining = await PluginCacheLock.UseAsync(cache, logger, TestContext.CancellationToken);
 
             Assert.IsTrue(
-                System.IO.Directory.Exists(provider),
+                Directory.Exists(provider),
                 "The provider was deleted while a run was still reading it, which is the failure this "
                 + "exists to prevent.");
         }
         finally
         {
-            System.IO.Directory.Delete(cache, recursive: true);
+            Directory.Delete(cache, recursive: true);
             File.Delete(cache.TrimEnd(Path.DirectorySeparatorChar) + ".lock");
         }
     }

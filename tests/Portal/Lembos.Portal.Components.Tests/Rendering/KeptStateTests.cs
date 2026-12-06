@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Bunit;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared;
@@ -55,7 +56,9 @@ public sealed class KeptStateTests : PortalTestContext
         var link = held.FindAll("a").Single(anchor => anchor.TextContent.Contains("release"));
         Assert.AreEqual("release in eu-west", link.TextContent.Trim());
         Assert.Contains($"workflow={HolderWorkflow}", link.GetAttribute("href") ?? string.Empty);
-        Assert.Contains("to apply", held.Markup);
+        // The words around the link keep their spaces: "release in eu-westto apply" read as one word.
+        var line = held.FindAll(".kept-state-line").Single(candidate => candidate.TextContent.Contains("Locked by", StringComparison.Ordinal));
+        Assert.Contains("release in eu-west to apply", Regex.Replace(line.TextContent, @"\s+", " "));
         Assert.Contains("work that is gone", gone.Markup);
         Assert.DoesNotContain("run", held.Find(".kept-state").TextContent);
     }

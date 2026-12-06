@@ -167,7 +167,7 @@ internal static class TestData
         ExecutionTargetType type = ExecutionTargetType.AwsAccount,
         IEnumerable<string>? capabilities = null,
         Credential? credential = null) =>
-        Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets.ExecutionTarget.Register(
+        Domain.Aggregates.Infrastructure.ExecutionTargets.ExecutionTarget.Register(
             QualifiedName.Default(name),
             // Pointed at an emulator, which is what a seeded target is: a real one is connected by a
             // person and its material never lives in a fixture.

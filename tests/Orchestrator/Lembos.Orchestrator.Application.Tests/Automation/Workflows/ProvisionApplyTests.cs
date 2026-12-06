@@ -5,6 +5,7 @@ using Lembos.Core.Governance;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 using Lembos.Orchestrator.Application.Delivery.Instances;
+using Lembos.Orchestrator.Application.Governance.Policies;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Automation;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
@@ -16,9 +17,11 @@ using Lembos.Orchestrator.Domain.Aggregates.Organization.Groups;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Catalog;
 using Lembos.Orchestrator.Infrastructure.Repositories.Delivery;
+using Lembos.Orchestrator.Infrastructure.Repositories.Governance;
 using Lembos.Orchestrator.Infrastructure.Repositories.Infrastructure;
 using Lembos.Orchestrator.Infrastructure.Transcripts;
 using Microsoft.EntityFrameworkCore;
@@ -300,6 +303,54 @@ public class ProvisionApplyTests
         Assert.AreEqual((applied.Policy, Reviewer), (given.PolicyId, given.ApprovedById));
         Assert.AreEqual(SecondPairOfEyes, report.Verdicts.Single().PolicyName);
         Assert.AreEqual(applied.Scenario.Resource.OwnerId, guard.Consulted.Single());
+    }
+
+    // Why: a suspended policy is not evaluated for new work, and the plan already waiting for its approval waited for
+    // ever, though nothing asked anybody to agree any more.
+    [TestMethod]
+    public async Task SuspendingThePolicyAPlanWaitsFor_PassesThePlansPolicyStep()
+    {
+        // Given
+        var applied = await AppliedAsync(approvalPolicy: true);
+        await PlannedAsync(applied, hasChanges: true);
+
+        // When
+        await SendAsync(context => new SuspendPolicyCommandHandler(
+                new PolicyRepository(context), new GroupExecutionRepository(context),
+                new TestPrincipal(applied.Scenario.ActorId), new TestOwnershipGuard())
+            .Handle(new SuspendPolicyCommand(applied.Policy, " Under review. "), CancellationToken.None).AsTask());
+
+        // Then
+        var policy = await StepAsync(applied.Group, InstanceWorkflow.Keys.Policy);
+        Assert.AreEqual(StepStatus.Succeeded, policy.Status);
+        var approvals = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report).Approvals!;
+        Assert.AreEqual("was suspended: Under review.", approvals.Released!.Single().Because);
+        Assert.IsEmpty(approvals.Approvals);
+    }
+
+    // Why: suspending a policy lets the work waiting for it go on, so the person about to do it is shown that work first.
+    [TestMethod]
+    public async Task APolicysWaitingWork_IsThePlanWaitingForIt_WhichWouldGoOn()
+    {
+        // Given
+        var applied = await AppliedAsync(approvalPolicy: true);
+        await PlannedAsync(applied, hasChanges: true);
+
+        // When
+        await using var reading = _database.NewContext();
+        var waiting = await new GetPolicyWaitingWorkQueryHandler(
+                new GroupExecutionRepository(reading), new GroupExecutionReadStore(reading))
+            .Handle(new GetPolicyWaitingWorkQuery(applied.Policy), CancellationToken.None);
+        var unrelated = await new GetPolicyWaitingWorkQueryHandler(
+                new GroupExecutionRepository(reading), new GroupExecutionReadStore(reading))
+            .Handle(new GetPolicyWaitingWorkQuery(Guid.CreateVersion7()), CancellationToken.None);
+
+        // Then
+        var row = waiting.Single();
+        Assert.AreEqual(applied.Group, row.Work.Id);
+        Assert.IsTrue(row.GoesOn);
+        Assert.IsEmpty(row.StillWaitsFor);
+        Assert.IsEmpty(unrelated);
     }
 
     // Why: the worker's activity that asks the policy step may be delivered again while the step waits. Asked afresh, the

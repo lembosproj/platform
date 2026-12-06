@@ -54,6 +54,6 @@ public class ContainerResourcesTests
             Assert.IsGreaterThan(0, sample.FreeDiskBytes.Value);
         }
 
-        System.IO.Directory.Delete(directory, recursive: true);
+        Directory.Delete(directory, recursive: true);
     }
 }

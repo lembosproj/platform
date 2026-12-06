@@ -180,6 +180,20 @@ mutation ChangePolicyOwner($input: ChangePolicyOwnerInput!) {
   }
 }
 
+# The work waiting for this policy's approvals, read as somebody is about to suspend or archive it: what that releases.
+query GetPolicyWaitingWork($id: UUID!) {
+  policy(id: $id) {
+    id
+    waitingWork {
+      goesOn
+      stillWaitsFor
+      work {
+        ...GroupExecutionSummaryFields
+      }
+    }
+  }
+}
+
 mutation SuspendPolicy($input: SuspendPolicyInput!) {
   suspendPolicy(input: $input) {
     id

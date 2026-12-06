@@ -38,6 +38,22 @@ public sealed class SampleDataConfig : IValidatableConfig
     /// </remarks>
     public string EmailDomain { get; set; } = Northwind.MailDomain;
 
+    /// <summary>
+    /// The domain the sample's environments publish their services under: northwind/sandbox's are at
+    /// <c>{component}-{slot}.sandbox.northwind.{IngressDomain}</c>.
+    /// </summary>
+    /// <remarks>
+    /// A setting, because only a domain that reaches the environments' load balancers lets somebody call a service the
+    /// sample deployed. The lab's is <c>dev.localhost</c>, which a browser sends to this machine.
+    /// </remarks>
+    public string IngressDomain { get; set; } = Northwind.IngressDomain;
+
+    /// <summary>
+    /// The port the environments' load balancers are reached on from outside, where it is not HTTP's own 80. The lab's
+    /// is 4480, where the app host publishes the emulator's port 80. A component's address carries it.
+    /// </summary>
+    public int? IngressPort { get; set; }
+
     public IEnumerable<string> Validate()
     {
         string[] clouds = [Aws, Azure];
@@ -47,6 +63,12 @@ public sealed class SampleDataConfig : IValidatableConfig
 
         if (Uri.CheckHostName(EmailDomain) != UriHostNameType.Dns || !EmailDomain.Contains('.'))
             yield return $"SampleData:EmailDomain is '{EmailDomain}', which is not a domain such as {Northwind.MailDomain}.";
+
+        if (Uri.CheckHostName(IngressDomain) != UriHostNameType.Dns || !IngressDomain.Contains('.'))
+            yield return $"SampleData:IngressDomain is '{IngressDomain}', which is not a domain such as {Northwind.IngressDomain}.";
+
+        if (IngressPort is < 1 or > 65535)
+            yield return $"SampleData:IngressPort is {IngressPort}. It is a port, from 1 to 65535.";
 
         if (Cloud == Azure && AzureSubscriptionId is { Length: > 0 } && (AzureLocation is null || AzureKubernetesVersion is null))
             yield return "SampleData:AzureSubscriptionId names a real subscription, so SampleData:AzureLocation and "
@@ -69,15 +91,37 @@ public sealed class SampleDataConfig : IValidatableConfig
             if (value is { Length: > 0 } && !Guid.TryParse(value, out _))
                 yield return $"SampleData:{key} is '{value}', which is not a GUID. The sample's Azure subscription would not be seeded.";
         }
+
+        if (AwsAccountId is { Length: > 0 } account && !Regex.IsMatch(account, @"^\d{12}$"))
+            yield return $"SampleData:AwsAccountId is '{account}'. It is an account's twelve digits, such as 123456789012.";
+
+        if (AwsRoleArn is { Length: > 0 } role && !Regex.IsMatch(role, @"^arn:[a-z-]+:iam::\d{12}:role/.+$"))
+            yield return $"SampleData:AwsRoleArn is '{role}'. It is a role's ARN, such as arn:aws:iam::123456789012:role/lembos-sample.";
     }
 
-    /// <summary>Where the local cloud emulator listens, written onto the connection of every seeded account.</summary>
-    /// <remarks>
-    /// Configured, because the worker reaches the emulator by container DNS, and only the app host knows that name. A
-    /// present value also marks these accounts as emulated, so clearing it points a sample installation at something
-    /// real.
-    /// </remarks>
+    /// <summary>
+    /// Where the local AWS emulator listens, written onto the connection of every seeded account. Not used where
+    /// <see cref="AwsAccountId"/> names a real account.
+    /// </summary>
+    /// <remarks>Configured, because the worker reaches the emulator by container DNS, and only the app host knows that name.</remarks>
     public string? EmulatorEndpointUrl { get; set; } = "https://floci-aws-lembos.dev.localhost:4566";
+
+    /// <summary>
+    /// A real AWS account to build the sample in, instead of the emulator's. Both of the sample's accounts name it, and
+    /// neither names the emulator, so it is reached at AWS's own endpoints. Everything built there is billed.
+    /// </summary>
+    public string? AwsAccountId { get; set; }
+
+    /// <summary>
+    /// The role a real account is reached as, which the Orchestrator assumes for each session. Null for each pod's own
+    /// identity.
+    /// </summary>
+    /// <remarks>
+    /// A role is one identity for both services: the Worker builds a cluster as it, so the cluster grants it access, and
+    /// the Orchestrator signs the cluster's token as it. Each pod's own identity is two, the Worker's and the
+    /// Orchestrator's, so the Orchestrator's also needs access to the clusters the Worker builds.
+    /// </remarks>
+    public string? AwsRoleArn { get; set; }
 
     /// <summary>
     /// The role the seeded AWS accounts are reached as, which the app host makes in the emulator once it is ready.

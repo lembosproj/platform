@@ -157,13 +157,19 @@ public sealed record UnchangedResource(
     IReadOnlyList<LeftOutChange>? LeftOut = null);
 
 /// <summary>
-/// A change that a drift check found and did not count, because a rule of the blueprint version leaves it out.
+/// A change that a drift check found and did not count: a rule of the blueprint version leaves it out, or it is read
+/// only.
 /// </summary>
 /// <param name="Path">What changed, as the rule names it: <c>desired_capacity</c>, <c>/spec/replicas</c>.</param>
 /// <param name="Rule">
-/// What the rule applies to, as a report names it: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.
+/// What it applies to, as a report names it: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.
 /// </param>
-public sealed record LeftOutChange(string Path, string Rule);
+/// <param name="ReadOnly">
+/// Whether it is left out because it is read only: the provider sets it and no configuration can, such as
+/// <c>latest_restorable_time</c>, so no apply would change it back. False where a rule of the blueprint version leaves it
+/// out.
+/// </param>
+public sealed record LeftOutChange(string Path, string Rule, bool ReadOnly = false);
 
 /// <summary>One resource a drift check found changed outside the tool, as the tool reported it.</summary>
 /// <param name="Attributes">

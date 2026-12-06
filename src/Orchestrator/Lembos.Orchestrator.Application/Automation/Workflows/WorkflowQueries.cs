@@ -620,15 +620,19 @@ public sealed record UnchangedResourceDto(
 }
 
 /// <summary>
-/// A change a drift check found and did not count, because a rule of the blueprint version leaves it out: something
-/// other than the tool is meant to change it.
+/// A change a drift check found and did not count: a rule of the blueprint version leaves it out, as something other
+/// than the tool is meant to change it, or its provider alone sets it.
 /// </summary>
 /// <param name="Path">What changed, as the rule names it: <c>desired_capacity</c>, <c>/spec/replicas</c>.</param>
-/// <param name="Rule">What the rule is for: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
-public sealed record LeftOutChangeDto(string Path, string Rule)
+/// <param name="Rule">What it applies to: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
+/// <param name="ReadOnly">
+/// Whether it is left out because its provider alone sets it, so no apply would change it back; false where a rule of
+/// the blueprint version leaves it out.
+/// </param>
+public sealed record LeftOutChangeDto(string Path, string Rule, bool ReadOnly)
 {
     public static IReadOnlyList<LeftOutChangeDto> From(IReadOnlyList<LeftOutChange>? leftOut) =>
-        [.. (leftOut ?? []).Select(change => new LeftOutChangeDto(change.Path, change.Rule))];
+        [.. (leftOut ?? []).Select(change => new LeftOutChangeDto(change.Path, change.Rule, change.ReadOnly))];
 }
 
 /// <summary>One resource a drift check found changed outside Lembos, as the tool reported it.</summary>
@@ -756,17 +760,26 @@ public sealed record ApprovalOwedDto(
 /// <summary>One person who agreed, for one policy, at a policy step.</summary>
 public sealed record StepApprovalDto(Guid PolicyId, Guid ApprovedById, DateTimeOffset ApprovedAt, string? Comment);
 
+/// <summary>
+/// A policy that asked at a policy step and stopped gating work while the step waited: suspended or archived.
+/// </summary>
+/// <param name="Because">Read after the policy's name: "was suspended: under review".</param>
+public sealed record ReleasedPolicyDto(Guid PolicyId, string PolicyName, string Because);
+
 /// <summary>What a policy step asked people for and collected, policy by policy, and who said no.</summary>
+/// <param name="Owed">The policies that still ask, each with who agreed.</param>
 /// <param name="IsMet">
 /// Whether every policy has everyone it asked for. The server works this out, so clients do not.
 /// </param>
 /// <param name="RejectedFor">The policy the person who said no refused for.</param>
+/// <param name="Released">The policies that asked and no longer do, so nobody is asked to agree for them.</param>
 public sealed record PolicyApprovalsDto(
     IReadOnlyList<ApprovalOwedDto> Owed,
     bool IsMet,
     Guid? RejectedById,
     string? RejectedBecause,
-    Guid? RejectedFor)
+    Guid? RejectedFor,
+    IReadOnlyList<ReleasedPolicyDto> Released)
 {
     public static PolicyApprovalsDto? From(PolicyApprovals? approvals) => approvals is null
         ? null
@@ -780,7 +793,9 @@ public sealed record PolicyApprovalsDto(
                             .Select(given => new StepApprovalDto(given.PolicyId, given.ApprovedById, given.ApprovedAt, given.Comment))
                     ]))
             ],
-            approvals.IsMet, approvals.RejectedById, approvals.RejectedBecause, approvals.RejectedFor);
+            approvals.IsMet, approvals.RejectedById, approvals.RejectedBecause, approvals.RejectedFor,
+            [.. (approvals.Released ?? []).Select(released =>
+                new ReleasedPolicyDto(released.PolicyId, released.PolicyName, released.Because))]);
 }
 
 /// <summary>

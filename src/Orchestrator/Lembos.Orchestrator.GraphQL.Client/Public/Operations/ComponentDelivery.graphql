@@ -171,6 +171,11 @@ query GetReleasableSpecVersions($componentId: UUID!) {
 
 # One placement as the Distribution tab draws it — shared by the delivery read, whose first page the band and the
 # other tabs use, and the tab's own paged read, so a row reads the same whichever fetched it.
+fragment InstanceAddressFields on InstanceAddress {
+  name
+  url
+}
+
 fragment ComponentPlacement on WorkloadInstance {
   id
   environmentId
@@ -192,6 +197,10 @@ fragment ComponentPlacement on WorkloadInstance {
   hasDrifted
   isOutOfDate
   awaitingFirstObservation
+  # Where it answers, as the server picks it from what the standing deployment published: the Overview links it.
+  addresses {
+    ...InstanceAddressFields
+  }
   # What stands there, or what is being done to it, and the run doing it: the server's word, so every page says it alike.
   standing {
     ...InstanceStandingFields

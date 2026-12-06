@@ -10,10 +10,10 @@ public class HelmInterfaceTests
     private string _directory = null!;
 
     [TestInitialize]
-    public void Setup() => _directory = System.IO.Directory.CreateTempSubdirectory("lembos-chart-").FullName;
+    public void Setup() => _directory = Directory.CreateTempSubdirectory("lembos-chart-").FullName;
 
     [TestCleanup]
-    public void Cleanup() => System.IO.Directory.Delete(_directory, recursive: true);
+    public void Cleanup() => Directory.Delete(_directory, recursive: true);
 
     private SourceInterfaceReading Read(string values, string? schema = null)
     {

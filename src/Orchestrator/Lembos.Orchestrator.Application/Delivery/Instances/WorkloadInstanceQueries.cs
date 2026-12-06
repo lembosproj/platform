@@ -133,7 +133,18 @@ public abstract record WorkloadInstanceModel(
     bool IsOutOfDate = false)
     : InstanceModel(
         Id, Type, EnvironmentId, Lifecycle, IsOutOfDate, DesiredSetAt, ObservedAt, LastHealthyAt, OwnerId, Audit, Deployment,
-        Deployments);
+        Deployments)
+{
+    /// <summary>
+    /// Where it answers: the outputs of the deployment that stands that are web addresses. Empty where nothing stands or
+    /// none is. The server picks them, so a page draws links without reading outputs.
+    /// </summary>
+    public IReadOnlyList<InstanceAddressDto> Addresses { get; init; } = [];
+}
+
+/// <summary>An address a placement answers at, from an output of the deployment that stands.</summary>
+/// <param name="Name">The output that published it, such as <c>url</c>.</param>
+public sealed record InstanceAddressDto(string Name, string Url);
 
 /// <summary>A component in one slot of one environment.</summary>
 public sealed record ComponentInstanceModel(

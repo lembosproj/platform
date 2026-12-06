@@ -44,12 +44,12 @@ public class InputBuilderTests : PortalTestContext
             Name = "size",
             Type = SchemaTypeDraft.From("""{"type":"object","properties":{"cpu":{"type":"string"}}}""")
         };
-        var declared = Stub.Of<Lembos.Orchestrator.GraphQL.Client.IToolInputComparisonFields>(new
+        var declared = Stub.Of<Orchestrator.GraphQL.Client.IToolInputComparisonFields>(new
         {
             Name = "size",
             Comparison = "Same",
             Aspects = (IReadOnlyList<string>)[],
-            Declared = Stub.For<Lembos.Orchestrator.GraphQL.Client.IToolInputComparisonFields>("Declared", new
+            Declared = Stub.For<Orchestrator.GraphQL.Client.IToolInputComparisonFields>("Declared", new
             {
                 TypeSchema = """{"type":"object","properties":{"cpu":{"type":"string"}}}""",
                 Required = false,
@@ -172,7 +172,7 @@ public class InputBuilderTests : PortalTestContext
         // Given
         Render<MudPopoverProvider>();
         var draft = new InputDraft { Name = "tier", Type = SchemaTypeDraft.From("""{"type":"string"}""") };
-        draft.Whole.Provider = Lembos.Portal.Components.Shared.Contract.ContractPresentation.Blueprint;
+        draft.Whole.Provider = Shared.Contract.ContractPresentation.Blueprint;
         draft.Whole.Shape = shape;
         var changes = 0;
 
@@ -199,7 +199,7 @@ public class InputBuilderTests : PortalTestContext
     {
         Render<MudPopoverProvider>();
         var draft = new InputDraft { Name = "tier", Type = SchemaTypeDraft.From("""{"type":"string"}""") };
-        draft.Whole.Provider = Lembos.Portal.Components.Shared.Contract.ContractPresentation.Spec;
+        draft.Whole.Provider = Shared.Contract.ContractPresentation.Spec;
         draft.Whole.Shape = BindingDraft.Reference;
 
         var cut = Render<InputBuilder>(parameters => parameters

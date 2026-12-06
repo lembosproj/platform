@@ -274,8 +274,12 @@ resource by its address or every one, and attributes as `lifecycle { ignore_chan
 own. An address written without a key covers each instance of it, as `-target` does. What a rule leaves out is **shown
 and not counted**: it is compared on neither side, kept on both, and named with its rule, so a reader sees what moved
 and why it is not drift. A resource whose only changes are left out reads as unchanged, and is not in the finding's
-fingerprint, so nobody is told of it. Nothing is left out without a rule: an attribute that only moved between null and
-an empty list is drift, as Terraform reports it, until a version says it is not.
+fingerprint, so nobody is told of it. Beside the rules, a module's **read-only attributes** are left out the same way,
+said as read only rather than with a rule: those its provider's schema marks computed and neither optional nor required,
+such as a database's `latest_restorable_time`, which moves on its own. No configuration can set one, so no apply would
+change it back, and it is not drift whatever module holds it. The Worker reads them from `providers schema -json`, once
+per set of providers it has locked. Nothing else is left out without a rule: an attribute that only moved between null
+and an empty list is drift, as Terraform reports it, until a version says it is not.
 
 The instance keeps the latest check's finding (`DriftFinding`: the deployment it checked, the check, when, how many
 resources, and a fingerprint of what it found). It reads drifted while that finding still describes what stands: a new

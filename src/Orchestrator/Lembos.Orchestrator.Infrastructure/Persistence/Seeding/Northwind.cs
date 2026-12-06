@@ -113,7 +113,7 @@ public static class Northwind
     /// environment, and publishes the region it was built in for each slot's target (ADR005). It reads the region and
     /// its zones from the provider.
     /// </summary>
-    private const string LandingZoneDigest = "sha256:1d476242aed53e5c7208019d905548d507039fd3865030414cb4a2dd329b44e7";
+    private const string LandingZoneDigest = "sha256:ba1eff44347c3b76d66679b6666b3e12a6ef3b59439f32a3954967199059e721";
 
     // ── Azure ──
 
@@ -198,7 +198,7 @@ public static class Northwind
         // And it says how to reach what it built: one Kubernetes target per slot, reached through the account
         // the landing zone was provisioned into by exchanging that account's AWS session for a cluster token.
         new(LandingZone, BlueprintType.Environment, BlueprintToolType.Terraform,
-            "1.9.5", "1.0.0", LandingZoneDigest, Runtime,
+            "1.9.5", "1.1.1", LandingZoneDigest, Runtime,
             "An environment on AWS: VPC, subnets, IAM, EKS, load balancer and DNS, with a namespace per slot.",
             SlotLevel: new SampleCatalog.SlotModule(SlotSubstrate, "1.0.0", SubstrateDigest),
             Generates:
@@ -253,6 +253,12 @@ public static class Northwind
 
     public const string EmulatorCredentialOwner = Runtime;
 
+    /// <summary>What a real account is reached as, when a role is configured (<see cref="SampleDataConfig.AwsRoleArn"/>).</summary>
+    public const string AwsRoleCredential = "platform/aws-role";
+
+    /// <summary>What a real account is reached as otherwise: the identity the platform's pods run with.</summary>
+    public const string AwsAmbientCredential = "platform/aws-workload-identity";
+
     /// <summary>
     /// The local Azure emulator's development app, signed in as a service principal. Its tenant, app and secret are the
     /// emulator's own, which it accepts from anybody, so the secret is not secret.
@@ -291,8 +297,9 @@ public static class Northwind
     /// region and slots live inside an account. They are not targets of their own.
     /// </summary>
     /// <remarks>
-    /// Both point at the local emulator, so a fresh installation can provision without an AWS bill. Only the production
-    /// account declares capabilities, which a placement rule scoped to production matches on.
+    /// Both point at the local emulator, so a fresh installation can provision without an AWS bill, or both name the real
+    /// account configured (<see cref="SampleDataConfig.AwsAccountId"/>), because a sample asks nobody for a second one.
+    /// Only the production account declares capabilities, which a placement rule scoped to production matches on.
     /// </remarks>
     public static readonly SampleCatalog.ExecutionTarget[] AwsAccounts =
     [
@@ -434,20 +441,28 @@ public static class Northwind
     private const string AwsPostgres = "aws/postgres";
     private const string AwsRedis = "aws/redis";
 
+    /// <summary>The domain the environments publish under unless the installation names one.</summary>
+    public const string IngressDomain = "example.com";
+
     /// <summary>The zone an environment publishes under, which its foundation echoes back as an output.</summary>
-    private static string Domain(string name) => $"{name}.northwind.example.com";
+    private static string Domain(string name, string ingressDomain) => $"{name}.northwind.{ingressDomain}";
 
     /// <summary>What an environment supplies to its foundation, the landing zone.</summary>
     /// <remarks>
     /// Declared on the version, never per slot. Slots that resolve to one placement share a landing zone, so a slot
     /// value would let two of them disagree about one VPC. A slot gives its foundation only its dimensions.
     /// </remarks>
-    private static (string Name, string Json)[] Landing(string name, string cidr, int availabilityZones) =>
+    /// <remarks>
+    /// EKS Auto Mode gives each component's Ingress its load balancer, so the sample installs no controller in the
+    /// cluster, in an emulator or a real account.
+    /// </remarks>
+    private static (string Name, string Json)[] Landing(string name, string cidr, int availabilityZones, string ingressDomain) =>
         [
             ("cidr_block", $"\"{cidr}\""),
             ("availability_zones", availabilityZones.ToString()),
             ("kubernetes_version", "\"1.31\""),
-            ("ingress_domain", $"\"{Domain(name)}\""),
+            ("ingress_domain", $"\"{Domain(name, ingressDomain)}\""),
+            ("load_balancing", "\"auto_mode\""),
             ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}""")
         ];
 
@@ -481,10 +496,12 @@ public static class Northwind
     /// routing's. Authored rather than produced: it is a convention the platform team chose, not something Terraform
     /// discovers.
     /// </param>
-    private static (string Name, string Json)[] Outputs(string ingressClass = "alb") =>
+    /// <param name="ingressPort">The port its load balancers are reached on from outside; null for HTTP's own.</param>
+    private static (string Name, string Json)[] Outputs(int? ingressPort, string ingressClass = "alb") =>
         [
             ("tier", "\"small\""),
-            ("ingressClass", $"\"{ingressClass}\"")
+            ("ingressClass", $"\"{ingressClass}\""),
+            ("ingressPortSuffix", ingressPort is { } port and not 80 ? $"\":{port}\"" : "\"\"")
         ];
 
     /// <summary>What an Azure environment supplies to its landing zone.</summary>
@@ -492,12 +509,13 @@ public static class Northwind
     /// The region is an input here, not the target's: an Azure subscription has no region, and the azurerm provider takes
     /// none. Workload identity and Entra sign-in are read from the target, which is off for the emulator.
     /// </remarks>
-    private static (string Name, string Json)[] AzureLanding(string name, string cidr, AzurePlacement placement) =>
+    private static (string Name, string Json)[] AzureLanding(
+        string name, string cidr, AzurePlacement placement, string ingressDomain) =>
         [
             ("location", $"\"{placement.Location}\""),
             ("cidr_block", $"\"{cidr}\""),
             ("kubernetes_version", $"\"{placement.KubernetesVersion}\""),
-            ("ingress_domain", $"\"{Domain(name)}\""),
+            ("ingress_domain", $"\"{Domain(name, ingressDomain)}\""),
             ("tags", $$"""{"environment":"{{name}}","managed-by":"lembos"}"""),
             .. placement.NodeVmSize is { } size ? [("node_vm_size", $"\"{size}\"")] : Array.Empty<(string, string)>()
         ];
@@ -524,13 +542,19 @@ public static class Northwind
     /// Every slot has a country, the sandbox's too, because both landing zones require one of every slot. Only the
     /// landing zone, what it is given, and the targets differ from one cloud to the other.
     /// </remarks>
-    public static SampleCatalog.Environment[] EnvironmentsOn(string cloud, AzurePlacement? azure = null)
+    /// <param name="ingressDomain">The domain the environments publish under (<see cref="SampleDataConfig.IngressDomain"/>).</param>
+    /// <param name="ingressPort">The port they are reached on from outside (<see cref="SampleDataConfig.IngressPort"/>).</param>
+    public static SampleCatalog.Environment[] EnvironmentsOn(
+        string cloud, AzurePlacement? azure = null, string ingressDomain = IngressDomain, int? ingressPort = null)
     {
         var placement = azure ?? new AzurePlacement();
         var (landingZone, landing, outputs, region) = cloud == SampleDataConfig.Azure
-            ? (AzureLandingZone, (Func<string, string, int, (string, string)[]>)((name, cidr, _) => AzureLanding(name, cidr, placement)),
-                Outputs("webapprouting.kubernetes.azure.com"), (string?)null)
-            : (LandingZone, Landing, Outputs(), HomeRegion);
+            ? (AzureLandingZone,
+                (Func<string, string, int, (string, string)[]>)((name, cidr, _) => AzureLanding(name, cidr, placement, ingressDomain)),
+                Outputs(ingressPort, "webapprouting.kubernetes.azure.com"), (string?)null)
+            : (LandingZone,
+                (Func<string, string, int, (string, string)[]>)((name, cidr, zones) => Landing(name, cidr, zones, ingressDomain)),
+                Outputs(ingressPort), HomeRegion);
 
         return
         [

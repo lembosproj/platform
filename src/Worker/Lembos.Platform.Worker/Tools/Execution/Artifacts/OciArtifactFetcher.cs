@@ -93,12 +93,12 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
         logger.LogInformation(
             "Pulling {MediaType} layer {Digest} of {Repository}", layer.MediaType, layer.Digest, registry.Display);
 
-        System.IO.Directory.CreateDirectory(directory);
+        Directory.CreateDirectory(directory);
         var root = await session.UnpackAsync(layer, directory, ct);
 
         var module = string.IsNullOrWhiteSpace(coordinate.Path) ? root : Path.Combine(root, coordinate.Path.Trim('/'));
 
-        if (!System.IO.Directory.Exists(module))
+        if (!Directory.Exists(module))
         {
             throw new ArtifactFetchException(
                 ArtifactFetchFailure.PathNotFound,
@@ -198,7 +198,6 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
         Action? presented)
     {
         private AuthenticationHeaderValue? _authorization;
-        private bool _authorised;
 
         private string Url(string path) => $"{registry.Scheme}://{registry.Host}/v2/{registry.Repository}/{path}";
 
@@ -269,7 +268,7 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
                 throw new InvalidOperationException($"{registry.Display} served content that is not {layer.Digest}.");
 
             var target = Path.Combine(directory, "content");
-            System.IO.Directory.CreateDirectory(target);
+            Directory.CreateDirectory(target);
 
             using (var stream = new MemoryStream(bytes))
             {
@@ -291,8 +290,8 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
             }
 
             // A chart is packaged as one directory named after it; the module is that directory.
-            var entries = System.IO.Directory.GetFileSystemEntries(target);
-            return entries.Length == 1 && System.IO.Directory.Exists(entries[0]) ? entries[0] : target;
+            var entries = Directory.GetFileSystemEntries(target);
+            return entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : target;
         }
 
         private static readonly string[] Manifests = [OciManifest, DockerManifest, OciIndex];
@@ -301,6 +300,12 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
         /// A request, authorised the way the registry asks: nothing where it asks for nothing, a token from its realm
         /// where it challenges with one, the credential itself where it asks for basic.
         /// </summary>
+        /// <remarks>
+        /// Every refusal is answered once, with authorisation asked for again and a new request, even after the session
+        /// was authorised. A blob is served through a redirect, which takes the authorisation off the request it
+        /// follows. A retry of that request after a slow attempt then reached the registry without the token, and the
+        /// registry refused it though the token stood. A refusal of the new request is the registry's answer.
+        /// </remarks>
         private async Task<HttpResponseMessage> SendAsync(
             HttpMethod method,
             string url,
@@ -309,14 +314,13 @@ internal sealed class OciArtifactFetcher(IHttpClientFactory clients, ILogger<Oci
         {
             var response = await client.SendAsync(Request(method, url, accept), ct);
 
-            if (response.StatusCode != HttpStatusCode.Unauthorized || _authorised)
+            if (response.StatusCode != HttpStatusCode.Unauthorized)
                 return response;
 
             var challenge = response.Headers.WwwAuthenticate.FirstOrDefault();
             response.Dispose();
 
             _authorization = await AuthoriseAsync(challenge, ct);
-            _authorised = true;
 
             return await client.SendAsync(Request(method, url, accept), ct);
         }

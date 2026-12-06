@@ -50,7 +50,7 @@ public class ReleaseWorkflowTests
 
         // Then
         Assert.AreEqual(WorkflowType.Release, rollback.Type);
-        Assert.IsNull(rollback.FindGroup(InstanceWorkflow.Keys.Gate));
+        Assert.IsNull(rollback.FindGroup(Keys.Gate));
         var group = (ReleaseStepGroup)rollback.InstanceStepGroups.Single();
         Assert.IsTrue(group.IsRollback);
         Assert.AreEqual("Roll back in slot eu", group.Label);
@@ -58,8 +58,8 @@ public class ReleaseWorkflowTests
         Assert.IsEmpty(group.DependsOn);
         Assert.AreSequenceEqual(
             [
-                InstanceWorkflow.Keys.Resolve, InstanceWorkflow.Keys.Init, InstanceWorkflow.Keys.Render, InstanceWorkflow.Keys.Diff,
-                InstanceWorkflow.Keys.Policy, InstanceWorkflow.Keys.Upgrade, InstanceWorkflow.Keys.Status
+                Keys.Resolve, Keys.Init, Keys.Render, Keys.Diff,
+                Keys.Policy, Keys.Upgrade, Keys.Status
             ],
             [.. group.Steps.Select(step => step.Key)]);
     }

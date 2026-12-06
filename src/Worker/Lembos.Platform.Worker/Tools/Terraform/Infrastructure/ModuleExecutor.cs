@@ -116,9 +116,14 @@ internal sealed class ModuleExecutor(
             Fail($"{workspace.Terraform.Name} plan -refresh-only failed.", result.Transcript);
 
         var shown = await workspace.Terraform.ShowPlanAsync(workspace.Directory, PlanFile, workspace.Environment, ct);
+        var readOnly = await TerraformReadOnlyAttributes.ForAsync(workspace.Directory, async () =>
+        {
+            var schema = await workspace.Terraform.ProvidersSchemaAsync(workspace.Directory, workspace.Environment, ct);
+            return schema.Succeeded ? schema.Output : null;
+        });
 
         // What was found is the report: a check that cannot say what it found has not checked.
-        var found = TerraformDriftReader.Of(shown.Succeeded ? shown.Output : null, ignores);
+        var found = TerraformDriftReader.Of(shown.Succeeded ? shown.Output : null, ignores, readOnly);
 
         if (found is null)
             Fail($"{workspace.Terraform.Name} show could not read the refresh-only plan back, so what changed cannot be said.", shown.Transcript);

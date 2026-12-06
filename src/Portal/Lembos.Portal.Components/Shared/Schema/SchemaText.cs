@@ -212,6 +212,22 @@ public static class SchemaText
         return given.Any(type => asked.Contains(type) || type == "integer" && asked.Contains("number"));
     }
 
+    /// <summary>The items of a JSON array value, each as JSON. A list's items are read this way, one row for each.</summary>
+    public static IReadOnlyList<string> Items(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return [];
+
+        try
+        {
+            return JsonNode.Parse(json) is JsonArray items ? [.. items.Select(item => item?.ToJsonString() ?? "null")] : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>
     /// The entries of a JSON object value, each key with its value as JSON. A map's entries are read this way, one row
     /// for each.

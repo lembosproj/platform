@@ -214,13 +214,15 @@ internal static class BlueprintContracts
                 """{"type":"object","properties":{"enabled":{"type":"boolean"},"minReplicas":{"type":"integer","minimum":1},"maxReplicas":{"type":"integer","minimum":1},"targetCPUUtilizationPercentage":{"type":"integer","minimum":1,"maximum":100}}}""",
                 declaredDefault: """{"enabled":false,"minReplicas":1,"maxReplicas":10,"targetCPUUtilizationPercentage":80}"""),
             // Whether there is an ingress at all is the spec's; the class and the host default to the environment's.
+            // The host names the slot: two slots of one environment share its domain, and one host in both sent
+            // eu-west's address to whichever slot's load balancer answered first.
             new InputDeclaration("ingress",
                 """{"type":"object","properties":{"enabled":{"type":"boolean"},"className":{"type":"string"},"host":{"type":"string"},"annotations":{"type":"object","additionalProperties":{"type":"string"}}}}""",
                 Bindings:
                 [
                     InputBinding.Supplied("enabled", InputProvider.Spec),
                     InputBinding.Read("className", "environment.outputs.ingressClass").WithProvider(InputProvider.Spec),
-                    InputBinding.FromTemplate("host", "{{ component.name }}.{{ environment.outputs.ingress_domain }}")
+                    InputBinding.FromTemplate("host", "{{ component.name }}-{{ environment.slot.name }}.{{ environment.outputs.ingress_domain }}")
                         .WithProvider(InputProvider.Spec),
                     InputBinding.Supplied("annotations", InputProvider.Spec)
                 ])
@@ -266,6 +268,8 @@ internal static class BlueprintContracts
             Environment("kubernetes_version", Text, "\"1.31\""),
             Environment("ingress_domain", Text, "\"\"",
                 "The zone this environment publishes under. A component's ingress host is built from it."),
+            Environment("load_balancing", """{"enum":["controller","auto_mode"]}""", "\"controller\"",
+                "What gives a component's Ingress its load balancer: a controller in the cluster, or EKS Auto Mode."),
             Reads("irsa_enabled", "target.supportsWorkloadIdentity", """{"type":"boolean"}"""),
             Environment("tags", Labels, "{}")
         ],
@@ -344,6 +348,14 @@ internal static class BlueprintContracts
 
     // ── Outputs ──
 
+    /// <summary>
+    /// How a component's address is reached from outside where its load balancer listens on another port than HTTP's
+    /// own: ":4480", or empty. Answered by each environment, as the port is the installation's, not Terraform's.
+    /// </summary>
+    private static readonly OutputDeclaration IngressPortSuffix = new(
+        "ingressPortSuffix", Text, "Appended to a component's host in its address: ':4480', or empty on port 80.",
+        Source: new DeclaredOutput(sensitive: false));
+
     private static readonly Dictionary<string, OutputDeclaration[]> Outputs = new(StringComparer.Ordinal)
     {
         // A chart publishes nothing of its own, so each output is read after the apply. The chart names its
@@ -356,6 +368,10 @@ internal static class BlueprintContracts
                 Source: new TemplateOutput("{{ component.namespace }}-{{ component.name }}-{{ environment.slot.name }}.{{ release.namespace }}.svc.cluster.local")),
             new OutputDeclaration("ingressHost", Text, "Absent when no port is public.",
                 Source: new ReferenceOutput(Output("values.ingress.host"))),
+            // Where a person or a caller outside the cluster reaches it. Plain HTTP: the sample's load balancers carry no
+            // certificate.
+            new OutputDeclaration("url", Text, "The address it answers at from outside. Absent when no port is public.",
+                Source: new TemplateOutput("http://{{ values.ingress.host }}{{ environment.outputs.ingressPortSuffix }}")),
 
             // Read from the cluster once the chart is installed: an address Kubernetes chose, which no template can say.
             new OutputDeclaration("clusterIp", Text, "The service's address inside the cluster, as Kubernetes gave it.",
@@ -404,7 +420,8 @@ internal static class BlueprintContracts
             new OutputDeclaration("ingress_domain", Text, "What a component's ingress host is built from."),
             new OutputDeclaration("tier", SizeClass, "The size class workloads here run at.", Source: new DeclaredOutput(sensitive: false)),
             new OutputDeclaration("ingressClass", Text, "The class the ingress controller answers to.",
-                Source: new DeclaredOutput(sensitive: false))
+                Source: new DeclaredOutput(sensitive: false)),
+            IngressPortSuffix
         ],
 
         [Northwind.LandingZone] =
@@ -421,18 +438,20 @@ internal static class BlueprintContracts
             new OutputDeclaration("oidc_issuer", Text),
             new OutputDeclaration("oidc_provider_arn", Text),
             new OutputDeclaration("irsa_role_arns", Labels),
-            new OutputDeclaration("alb_dns_name", Text),
-            new OutputDeclaration("alb_zone_id", Text),
+            new OutputDeclaration("alb_dns_name", NullableText, "Null in Auto Mode, where each Ingress has its own load balancer."),
+            new OutputDeclaration("alb_zone_id", NullableText),
             new OutputDeclaration("alb_security_group_id", Text),
             new OutputDeclaration("hosted_zone_id", Text),
             new OutputDeclaration("ingress_domain", Text, "What a component's ingress host is built from."),
+            new OutputDeclaration("ingress_class", Text),
             new OutputDeclaration("kubeconfig_secret_ref", Text),
 
             // Answered by each environment rather than built: a convention the platform team chose per
             // environment, which every workload designed against this landing zone may read.
             new OutputDeclaration("tier", SizeClass, "The size class workloads here run at.", Source: new DeclaredOutput(sensitive: false)),
             new OutputDeclaration("ingressClass", Text, "The class the load balancer controller answers to.",
-                Source: new DeclaredOutput(sensitive: false))
+                Source: new DeclaredOutput(sensitive: false)),
+            IngressPortSuffix
         ]
     };
 

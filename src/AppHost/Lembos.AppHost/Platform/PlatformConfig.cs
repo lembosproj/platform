@@ -248,10 +248,45 @@ public sealed class SampleDataSection
     /// </summary>
     public string? EmailDomain { get; set; }
 
+    /// <summary>
+    /// The domain its environments publish their services under: northwind/sandbox's are at
+    /// <c>{component}-{slot}.sandbox.northwind.{ingressDomain}</c>. Unset keeps <c>example.com</c>, which reaches nothing.
+    /// </summary>
+    public string? IngressDomain { get; set; }
+
+    /// <summary>
+    /// The port its environments' load balancers are reached on from outside, where it is not HTTP's own 80. A
+    /// component's address carries it. Unset is 80.
+    /// </summary>
+    public int? IngressPort { get; set; }
+
+    public SampleAwsSection Aws { get; set; } = new();
+
     public SampleAzureSection Azure { get; set; } = new();
 
     internal const string AwsCloud = "aws";
     internal const string AzureCloud = "azure";
+}
+
+/// <summary>Where the sample's AWS environments are built: the local emulator, or a real account.</summary>
+public sealed class SampleAwsSection
+{
+    /// <summary>
+    /// A real account to build them in, its twelve digits. Both environments share it, in eu-west-1. Unset uses the
+    /// local emulator, which only this host runs. Everything built in a real account is billed.
+    /// </summary>
+    /// <remarks>
+    /// Reached at AWS's own endpoints, as <see cref="RoleArn"/> or as each pod's own identity, so the sample keeps no
+    /// secret. The identity needs what the landing zone makes: AdministratorAccess is the short answer.
+    /// </remarks>
+    public string? AccountId { get; set; }
+
+    /// <summary>
+    /// The role it is reached as, which the Orchestrator assumes for each session. Unset uses each pod's own identity:
+    /// the Worker builds as its own, and the Orchestrator signs a cluster's token as its own, which then also needs
+    /// access to the clusters the Worker builds. A role is one identity for both.
+    /// </summary>
+    public string? RoleArn { get; set; }
 }
 
 /// <summary>Where the sample's Azure environments are built: the local emulator, or a real subscription.</summary>

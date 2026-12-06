@@ -1,3 +1,4 @@
+using System.Globalization;
 using Lembos.AppHost.Extensions;
 using Lembos.AppHost.Platform;
 using Lembos.AppHost.Secrets;
@@ -154,12 +155,14 @@ if (platform.SampleData is { Enabled: true } sampled
     emulated.Add(sampled.Cloud);
 }
 
+// The host port the sample's services answer on, Floci's port 80.
+const int SampleServicesPort = 4481;
+
 // AWS Floci Emulator
 var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlociAws("floci-aws", 4566)
-    // Held at 1.x, under the 2.x tag the integration defaults to: Route 53 in 2.x lists a wildcard record as "*.zone."
-    // where AWS lists "\052.zone.", so the AWS provider reads the landing zone's wildcard record back as missing and every
-    // sample environment's build fails (floci-io/floci#9145). Lift once a 2.x release lists the escaped name.
-    .WithImageTag("1.6.0")
+    // Pinned, so a run builds the sample against the emulator it was checked with. On 2.6.0 the AWS provider reads the
+    // landing zone's wildcard record back, which earlier 2.x releases broke (floci-io/floci#9145).
+    .WithImageTag("2.6.0")
     .WithIconName("Cloud", IconVariant.Regular)
     .WithLifetime(ContainerLifetime.Persistent)
     .WithHttpsDeveloperCertificate()
@@ -168,6 +171,10 @@ var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlo
     // The name the services reach it by, which the seeded accounts name too. Floci 2.x reads the first label of a name it
     // does not know as an S3 bucket — floci-aws-lembos — so without this every S3 call there was refused: no such bucket.
     .WithEnvironment("FLOCI_DNS_EXTRA_SUFFIXES", "floci-aws-lembos.dev.localhost")
+    // Where the sample's services answer: an Ingress's load balancer listens on Floci's port 80 and picks the cluster by
+    // host, such as http://order-api-default.sandbox.northwind.dev.localhost:4481. Not 4480, which the deploy
+    // repository's lab publishes, so the two can run at once.
+    .WithEndpoint(port: SampleServicesPort, targetPort: 80, name: "services-http", scheme: "http", isProxied: false)
     .WithSampleRole()
     .WithDisplayOrder(9)
     .WithTags("emulators");
@@ -447,7 +454,16 @@ orchestrator.WithAppSettings(settings =>
     {
         sample.Add("WebhookTesterUrl", ReferenceExpression.Create($"{webhookTesterOrigin}/{webhookTesterSession}"));
         if (aws is not null)
+        {
             sample.Add("EmulatorRoleArn", SampleAwsRole.Arn);
+
+            // Its services under dev.localhost, which a browser sends to this machine, on the port above. Platform
+            // config that names either keeps its own.
+            if (platform.SampleData.IngressDomain is not { Length: > 0 })
+                sample.Add("IngressDomain", "dev.localhost");
+            if (platform.SampleData.IngressPort is null)
+                sample.Add("IngressPort", SampleServicesPort.ToString(CultureInfo.InvariantCulture));
+        }
     });
 });
 

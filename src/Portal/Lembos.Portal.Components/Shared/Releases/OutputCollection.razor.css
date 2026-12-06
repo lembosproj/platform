@@ -1,0 +1,19 @@
+/* A label column as wide as its longest number or key, and the values beside it, as a spec's rows read. */
+.output-entries {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: .75rem;
+    row-gap: .125rem;
+    align-items: start;
+    padding-left: 1.5rem;
+}
+
+.output-entry-label {
+    font-size: .75rem;
+    line-height: 1.5rem;
+}
+
+.output-entry-value {
+    min-width: 0;
+    line-height: 1.5rem;
+}

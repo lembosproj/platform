@@ -135,7 +135,7 @@ internal sealed class ConnectionCheckActivities(
         var cloud = Enum.Parse<Lembos.Core.Infrastructure.AzureCloud>(azure.Cloud.ToString());
         var client = clients.CreateClient(SourceAccessProbe.HttpClientName);
         var subscription = await AzureSubscriptionProbe.CheckAsync(
-            client, credential, who, emulatorUrl ?? Lembos.Core.Infrastructure.AzureClouds.ResourceManagerUrl(cloud),
+            client, credential, who, emulatorUrl ?? Core.Infrastructure.AzureClouds.ResourceManagerUrl(cloud),
             azure.SubscriptionId, ct);
 
         if (subscription.Status != VerificationStatus.Reachable || azure.StateStorage is not { } storage)

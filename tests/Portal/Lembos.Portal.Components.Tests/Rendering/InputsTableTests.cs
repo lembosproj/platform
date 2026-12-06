@@ -503,6 +503,36 @@ public class InputsTableTests : PortalTestContext
         Assert.AreSequenceEqual(["string", "integer"], types);
     }
 
+    // Why: a map's value opened into its entries, but a list's read as one line of JSON, and a subnet list's last id fell
+    // past the cell's edge.
+    [TestMethod]
+    public void AListOutputsValue_ReadsAsItsItems_EachByItsPlace()
+    {
+        // Given
+        var subnets = Stub.Of<IOutputDefinitionFields>(new
+        {
+            Name = "private_subnet_ids",
+            TypeSchema = (string?)null,
+            Source = Stub.ForShape<IOutputDefinitionFields, IOwnOutputFields>("Source", new { Sensitive = false })
+        });
+
+        // When
+        var table = Render<OutputsTable>(parameters => parameters
+            .Add(outputs => outputs.Outputs, [subnets])
+            .Add(outputs => outputs.Values, new Dictionary<string, string?>
+            {
+                ["private_subnet_ids"] = """["subnet-5282625c","subnet-56ddaa19"]"""
+            }));
+
+        // Then
+        var rows = table.FindAll("tbody tr");
+        Assert.HasCount(3, rows);
+        Assert.AreEqual("2 items", rows[0].Children[^1].TextContent.Trim());
+        Assert.AreSequenceEqual(
+            [("#1", "subnet-5282625c"), ("#2", "subnet-56ddaa19")],
+            [.. rows.Skip(1).Select(row => (row.QuerySelector("code")!.TextContent, row.QuerySelector(".schema-value-code")!.TextContent))]);
+    }
+
     // ── What a tool was applied with, and what differs now ──
 
     private static IInputDefinitionFields Plain(string name, string type, string? defaultJson = null) =>

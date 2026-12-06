@@ -874,6 +874,104 @@ public class ProvisionWorkflowTests
         Assert.IsFalse(group.HasPassed);
     }
 
+    // ── A policy that stops gating work while work waits for it ──
+
+    // Why: a suspended policy is not evaluated for new work, but work already waiting for its approvals waited for ever
+    // for people that nothing asked for any more.
+    [TestMethod]
+    public void APolicyThatStopsGating_ReleasesTheStepWaitingOnlyForIt_WhichPassesAsWithItsLastApproval()
+    {
+        // Given
+        var (_, group) = Applying();
+        group.AskApprovals(InstanceWorkflow.Keys.Policy, OneApprover, null);
+        var operatorId = Guid.CreateVersion7();
+
+        // When
+        var released = group.ReleaseApprovalsOf(FourEyes.Id, "was suspended: under review", operatorId);
+
+        // Then
+        Assert.IsTrue(released);
+        var policy = group.FindStep(InstanceWorkflow.Keys.Policy)!;
+        Assert.AreEqual(StepStatus.Succeeded, policy.Status);
+        var approvals = ((EvaluatePolicyReport)policy.Report!).Approvals!;
+        Assert.AreSequenceEqual(
+            [new ReleasedPolicy(FourEyes.Id, FourEyes.Name, "was suspended: under review")],
+            approvals.Released!);
+        Assert.IsEmpty(approvals.Owed);
+        Assert.HasCount(1, approvals.Requirements);
+
+        var approved = group.DomainEvents!.OfType<StepApprovedDomainEvent>().Single();
+        Assert.AreEqual("lembos/four-eyes was suspended: under review", approved.ReleasedBecause);
+        Assert.AreEqual(0, approved.Approvals);
+        Assert.AreEqual(nameof(StepStatus.Succeeded), group.DomainEvents!.OfType<StepExecutionChangedDomainEvent>().Last().Status);
+    }
+
+    // Why: another policy that still asks keeps the step waiting, and the agreements given for the released policy stay
+    // recorded rather than being discarded.
+    [TestMethod]
+    public void APolicyThatStopsGating_LeavesTheStepWaitingForTheOthers_AndKeepsWhoAgreed()
+    {
+        // Given
+        var (_, group) = Applying();
+        group.AskApprovals(InstanceWorkflow.Keys.Policy, Judged(AsksFor(2), AsksFor(1, OwnersAgree)), null);
+        var colleague = Guid.CreateVersion7();
+        group.Approve(InstanceWorkflow.Keys.Policy, FourEyes.Id, colleague, null, OwnerStanding.OwningGroup, Requester);
+
+        // When
+        group.ReleaseApprovalsOf(FourEyes.Id, "was archived: replaced", null);
+
+        // Then
+        var policy = group.FindStep(InstanceWorkflow.Keys.Policy)!;
+        Assert.AreEqual(StepStatus.Waiting, policy.Status);
+        Assert.AreEqual("Waiting for 1 approver for lembos/owners-agree.", policy.Reason);
+        var approvals = ((EvaluatePolicyReport)policy.Report!).Approvals!;
+        Assert.AreEqual(colleague, approvals.Approvals.Single().ApprovedById);
+        Assert.AreSequenceEqual([OwnersAgree.Id], [.. approvals.Owed.Select(owed => owed.PolicyId)]);
+        Assert.IsEmpty(group.DomainEvents!.OfType<StepApprovedDomainEvent>());
+        Assert.AreEqual(
+            "lembos/four-eyes no longer asks anybody to agree to this work: it was archived: replaced",
+            Refusal(() => group.Approve(
+                InstanceWorkflow.Keys.Policy, FourEyes.Id, Guid.CreateVersion7(), null, OwnerStanding.OwningGroup, Requester)));
+    }
+
+    // Why: whoever suspends a policy is told what that releases. Work that another policy still holds must not be said
+    // to go on.
+    [TestMethod]
+    public void WhatAWaitingStepStillOwes_BesideOnePolicy_NamesTheOthers()
+    {
+        // Given
+        var (_, alone) = Applying();
+        alone.AskApprovals(InstanceWorkflow.Keys.Policy, OneApprover, null);
+        var (_, shared) = Applying();
+        shared.AskApprovals(InstanceWorkflow.Keys.Policy, Judged(AsksFor(1), AsksFor(1, OwnersAgree)), null);
+
+        // When / Then
+        Assert.IsEmpty(alone.StillOwedBeside(FourEyes.Id)!);
+        Assert.AreSequenceEqual([OwnersAgree.Name], [.. shared.StillOwedBeside(FourEyes.Id)!]);
+        Assert.IsNull(alone.StillOwedBeside(OwnersAgree.Id));
+    }
+
+    [TestMethod]
+    public void APolicyThatNeverAskedHere_OrAStepNoLongerWaiting_IsLeftAlone()
+    {
+        // Given
+        var (_, waiting) = Applying();
+        waiting.AskApprovals(InstanceWorkflow.Keys.Policy, OneApprover, null);
+        var (_, approved) = Applying();
+        approved.AskApprovals(InstanceWorkflow.Keys.Policy, OneApprover, null);
+        approved.Approve(InstanceWorkflow.Keys.Policy, FourEyes.Id, Guid.CreateVersion7(), null, OwnerStanding.OwningGroup, Requester);
+
+        // When
+        var other = waiting.ReleaseApprovalsOf(OwnersAgree.Id, "was suspended: no reason", null);
+        var ended = approved.ReleaseApprovalsOf(FourEyes.Id, "was suspended: no reason", null);
+
+        // Then
+        Assert.IsFalse(other);
+        Assert.IsFalse(ended);
+        Assert.AreEqual(StepStatus.Waiting, waiting.FindStep(InstanceWorkflow.Keys.Policy)!.Status);
+        Assert.IsNull(((EvaluatePolicyReport)approved.FindStep(InstanceWorkflow.Keys.Policy)!.Report!).Approvals!.Released);
+    }
+
     // ── Cancel ──
 
     [TestMethod]

@@ -149,16 +149,16 @@ object written whole is judged by the members it holds, so a spec may write `ima
 column names the side of an input bound whole, and for one bound member by member, whose its members are; each member
 names its own side, and its answer after `←`:
 
-| Input         | Provider | Where each place comes from                                                                                                                                              |
-|---------------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `lembos`      | Platform | `component` ← `component.qualifiedName`; `environment` ← `environment.name`; `stamp` ← `environment.slot.name`                                                           |
-| `image`       | Combined | `repository` ← `artifact.repository`; `tag` ← `artifact.tag`; `digest` ← `artifact.digest`; `pullPolicy` Spec                                                            |
-| `config`      | `Spec`   | —                                                                                                                                                                        |
-| `replicas`    | `Spec`   | —                                                                                                                                                                        |
-| `ports`       | `Spec`   | —                                                                                                                                                                        |
-| `autoscaling` | User     | `enabled` Spec; `minReplicas` Spec; `maxReplicas` Spec; `targetCPUUtilizationPercentage` Spec                                                                            |
-| `sizeClass`   | `Spec`   | ← `environment.outputs.tier`                                                                                                                                             |
-| `ingress`     | User     | `enabled` Spec; `className` Spec ← `environment.outputs.ingressClass`; `host` Spec ← `{{ component.name }}.{{ environment.outputs.ingress_domain }}`; `annotations` Spec |
+| Input         | Provider | Where each place comes from                                                                                                                                                                          |
+|---------------|----------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `lembos`      | Platform | `component` ← `component.qualifiedName`; `environment` ← `environment.name`; `stamp` ← `environment.slot.name`                                                                                       |
+| `image`       | Combined | `repository` ← `artifact.repository`; `tag` ← `artifact.tag`; `digest` ← `artifact.digest`; `pullPolicy` Spec                                                                                        |
+| `config`      | `Spec`   | —                                                                                                                                                                                                    |
+| `replicas`    | `Spec`   | —                                                                                                                                                                                                    |
+| `ports`       | `Spec`   | —                                                                                                                                                                                                    |
+| `autoscaling` | User     | `enabled` Spec; `minReplicas` Spec; `maxReplicas` Spec; `targetCPUUtilizationPercentage` Spec                                                                                                        |
+| `sizeClass`   | `Spec`   | ← `environment.outputs.tier`                                                                                                                                                                         |
+| `ingress`     | User     | `enabled` Spec; `className` Spec ← `environment.outputs.ingressClass`; `host` Spec ← `{{ component.name }}-{{ environment.slot.name }}.{{ environment.outputs.ingress_domain }}`; `annotations` Spec |
 
 No input is left to the environment: everything this chart needs from where it runs is read from the
 context or from `environment.outputs.*` — which it may read because its version names the landing zone it

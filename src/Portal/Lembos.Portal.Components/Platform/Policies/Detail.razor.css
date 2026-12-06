@@ -71,3 +71,19 @@
     font-weight: 500;
     line-height: 1;
 }
+
+/* The work a suspension or an archive releases, one line each, under the warning that counts it. */
+.waiting-work {
+    margin: .25rem 0 .5rem;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+}
+
+.waiting-work li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    align-items: baseline;
+}

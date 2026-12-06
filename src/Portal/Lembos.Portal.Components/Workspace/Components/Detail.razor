@@ -121,6 +121,40 @@
                             </DetailCard>
                         </MudItem>
 
+                        @* Where it answers, before how its delivery stands: the first thing somebody opens a service
+                           to find. A tile per placement, as the facts below are, with each address it published by its
+                           output's name, the url first. Only placements that published one, so a worker's page shows no
+                           empty card. *@
+                        @if (Addressed.Count > 0)
+                        {
+                            <MudItem xs="12">
+                                <DetailCard Title="Addresses" Icon="@LembosIcons.Ui.Address">
+                                    <div class="address-tiles">
+                                    <PropertyList Tiles="true">
+                                        @foreach (var placement in Addressed.Take(MaxAddressTiles))
+                                        {
+                                            <Property @key="placement.Id" Name="@($"{placement.Environment?.QualifiedName} · {placement.SlotName}")">
+                                                <div class="placement-addresses">
+                                                    @* By the output's name, which a long address would bury. *@
+                                                    @foreach (var address in placement.Addresses)
+                                                    {
+                                                        <AddressMenu @key="address.Name" Url="@address.Url" Name="@address.Name" />
+                                                    }
+                                                </div>
+                                            </Property>
+                                        }
+                                    </PropertyList>
+                                    </div>
+                                    @if (Addressed.Count > MaxAddressTiles)
+                                    {
+                                        <MudLink Href="@TabHref(TabKeys.Distribution)" Typo="Typo.body2" Class="mt-2 d-inline-block">
+                                            @(Addressed.Count - MaxAddressTiles) more in Distribution
+                                        </MudLink>
+                                    }
+                                </DetailCard>
+                            </MudItem>
+                        }
+
                         @* What changes — delivery, versions, verdicts — after what it is, before who hears of it. *@
                         <MudItem xs="12">
                             <SectionOutlet SectionName="@StatusBand.OverviewSection" />
@@ -345,6 +379,12 @@
 
 
     private IReadOnlyList<IComponentPlacement> Instances { get; set; } = [];
+
+    /// <summary>The placements that published an address, in the placements' order.</summary>
+    private IReadOnlyList<IComponentPlacement> Addressed => [.. Instances.Where(placement => placement.Addresses.Count > 0)];
+
+    /// <summary>How many placements' tiles the Overview shows; the rest are in Distribution.</summary>
+    private const int MaxAddressTiles = 6;
 
     private int? _placedTotal;
 
@@ -762,7 +802,7 @@
     /// the reader may not read is kept as it is, so adding one does not delete another the reader was never shown.
     /// </remarks>
     private Task AddDependency(IGetComponent_Component component) =>
-        ShowDialogAsync<Shared.Dialogs.AddDependencyDialog>($"Add a dependency to {component.QualifiedName}", new DialogParameters
+        ShowDialogAsync<AddDependencyDialog>($"Add a dependency to {component.QualifiedName}", new DialogParameters
         {
             { nameof(Shared.Dialogs.AddDependencyDialog.Id), component.Id },
             { nameof(Shared.Dialogs.AddDependencyDialog.Current), DependencyDrafts(component) },

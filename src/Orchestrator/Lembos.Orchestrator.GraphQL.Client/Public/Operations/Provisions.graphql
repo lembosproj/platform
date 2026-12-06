@@ -119,6 +119,12 @@ fragment PolicyApprovalsFields on PolicyApprovals {
   rejectedById
   rejectedBecause
   rejectedFor
+  # Policies that asked and were suspended or archived while the step waited: nobody is asked for them now.
+  released {
+    policyId
+    policyName
+    because
+  }
 }
 
 # The names of what a module published, and which are sensitive. The values are never read here.

@@ -262,7 +262,7 @@ internal sealed class InstanceStepRecorder(
             .ToList();
 
     private static List<LeftOutChangeInput>? ToInput(IReadOnlyList<LeftOutChange>? leftOut) =>
-        leftOut?.Select(change => new LeftOutChangeInput { Path = change.Path, Rule = change.Rule }).ToList();
+        leftOut?.Select(change => new LeftOutChangeInput { Path = change.Path, Rule = change.Rule, ReadOnly = change.ReadOnly }).ToList();
 
     private static KubernetesObjectInput? ToInput(KubernetesObject? named) =>
         named is null

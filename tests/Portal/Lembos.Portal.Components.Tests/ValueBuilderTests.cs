@@ -99,7 +99,7 @@ public class ValueBuilderTests
         Assert.AreEqual("nodeSelector[\"lembos.dev/role\"]", written.Single().Name);
         var stored = Values.Literal(written.Single().Name, "\"cache\"");
         Assert.AreEqual("lembos.dev/role", MapEntry.Read([stored], "nodeSelector").Single().Key);
-        Assert.AreEqual("""{"nodeSelector":{"lembos.dev/role":"cache"}}""", Lembos.Portal.Components.Shared.Contract.SuppliedValues.Json([stored]));
+        Assert.AreEqual("""{"nodeSelector":{"lembos.dev/role":"cache"}}""", Shared.Contract.SuppliedValues.Json([stored]));
     }
 
     // Why: a key with a dot stored before keys were quoted still reads back as the key it was, so a sheet opened on it

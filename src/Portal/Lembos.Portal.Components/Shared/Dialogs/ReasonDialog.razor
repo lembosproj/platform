@@ -19,6 +19,8 @@
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@consequence</MudAlert>
         }
 
+        @Details
+
         <MudTextField @bind-Value="_reason" Label="@Label" Variant="Variant.Text" Margin="Margin.Dense"
                       Lines="3" Required="true" Immediate="true" AutoFocus="true"
                       Error="@(errors.Has(ReasonField) || errors.Has(GeneralField))"
@@ -36,6 +38,9 @@
 
     /// <summary>What it will cause beyond the action itself, when that is not obvious from the action.</summary>
     [Parameter] public string? Consequence { get; set; }
+
+    /// <summary>What the consequence reaches, listed, where a sentence cannot name it all.</summary>
+    [Parameter] public RenderFragment? Details { get; set; }
 
     [Parameter] public string Label { get; set; } = "Reason";
 

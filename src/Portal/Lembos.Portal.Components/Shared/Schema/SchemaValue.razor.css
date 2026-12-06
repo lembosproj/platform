@@ -41,3 +41,15 @@
     white-space: pre-wrap;
     text-align: left;
 }
+
+/* An address reads as a link: underlined in the link colour, the code's own look kept. */
+.schema-value-link {
+    color: var(--mud-palette-primary);
+    min-width: 0;
+}
+
+.schema-value-link .schema-value-code {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}

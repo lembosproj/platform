@@ -783,6 +783,71 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
             rejectedById);
     }
 
+    /// <summary>
+    /// Where a policy step of this group waits for <paramref name="policyId"/>'s approvals: the other policies it would
+    /// still wait for, by name, were that one to stop gating work. Empty where it would then go on; null where no step of
+    /// this group waits for that policy.
+    /// </summary>
+    public IReadOnlyList<string>? StillOwedBeside(Guid policyId) =>
+        _steps
+            .Select(step => step is
+            {
+                Type: WorkflowStepType.EvaluatePolicy,
+                Status: StepStatus.Waiting,
+                Report: EvaluatePolicyReport { Approvals: { } approvals }
+            } && approvals.StillAsks(policyId) ? approvals : null)
+            .FirstOrDefault(approvals => approvals is not null) is { } waiting
+            ? [.. waiting.Owed.Where(owed => owed.PolicyId != policyId && !owed.IsMet).Select(owed => owed.PolicyName)]
+            : null;
+
+    /// <summary>
+    /// Stops the approvals that <paramref name="policyId"/> asked for being owed, at each policy step of this group that
+    /// still waits for them, because the policy no longer gates work. A step that then owes nobody passes, as it would
+    /// with its last approval, and the work goes on. Returns whether any step changed.
+    /// </summary>
+    /// <remarks>
+    /// A suspended or archived policy is not evaluated for new work. Work that was already waiting for it would
+    /// otherwise wait for people that nothing asks for any more (ADR006). The agreements already given stay recorded.
+    /// </remarks>
+    /// <param name="because">
+    /// Why, read after the policy's name (<see cref="ReleasedPolicy.Because"/>): "was suspended: under review".
+    /// </param>
+    public bool ReleaseApprovalsOf(Guid policyId, string because, Guid? byId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(because);
+
+        var waiting = _steps
+            .Where(step => step is
+            {
+                Type: WorkflowStepType.EvaluatePolicy,
+                Status: StepStatus.Waiting,
+                Report: EvaluatePolicyReport { Approvals: { } approvals }
+            } && approvals.StillAsks(policyId))
+            .Select(step => step.StepKey)
+            .ToList();
+
+        foreach (var stepKey in waiting)
+        {
+            var (_, report, approvals) = RequireWaitingApprovals(stepKey);
+            var released = approvals.Releasing(policyId, because);
+            var policyName = released.Released![^1].PolicyName;
+            var recorded = report with { Approvals = released };
+
+            if (!released.IsMet)
+            {
+                Work(stepKey, byId, open => open.Wait(released.WaitingOn, recorded));
+                continue;
+            }
+
+            Work(stepKey, byId, open => open.Complete(recorded));
+            RaiseDomainEvent(new StepApprovedDomainEvent(
+                Id, WorkflowId, WorkflowType.ToString(), Attempt, GroupKey, stepKey, Subject.Type, Subject.Id,
+                released.Approvals.Count, GroupType.ToString(), ReleasedBecause: $"{policyName} {because}"));
+        }
+
+        return waiting.Count > 0;
+    }
+
     private (StepExecution Step, EvaluatePolicyReport Report, PolicyApprovals Approvals) RequireWaitingApprovals(string stepKey)
     {
         var step = RequirePolicyStep(stepKey);

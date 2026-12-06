@@ -12,13 +12,13 @@ public class WorkDirectoriesTests
     private string _parent = null!;
 
     [TestInitialize]
-    public void Setup() => _parent = System.IO.Directory.CreateTempSubdirectory("lembos-run-directories-").FullName;
+    public void Setup() => _parent = Directory.CreateTempSubdirectory("lembos-run-directories-").FullName;
 
     [TestCleanup]
     public void Cleanup()
     {
-        if (System.IO.Directory.Exists(_parent))
-            System.IO.Directory.Delete(_parent, recursive: true);
+        if (Directory.Exists(_parent))
+            Directory.Delete(_parent, recursive: true);
     }
 
     // Why: a run's directory holds its variables, its plan and, for Helm, a credentialed kubeconfig; one left after
@@ -35,7 +35,7 @@ public class WorkDirectoriesTests
         WorkDirectories.Remove(_parent, runId, NullLogger.Instance);
 
         // Then
-        Assert.IsFalse(System.IO.Directory.Exists(root));
+        Assert.IsFalse(Directory.Exists(root));
     }
 
     // Why: terraform links providers out of the shared plugin cache into each workspace; a removal that followed
@@ -44,19 +44,19 @@ public class WorkDirectoriesTests
     public void RemovingAWorkspace_RemovesItsLinks_NotWhatTheyPointAt()
     {
         // Given
-        var cache = System.IO.Directory.CreateDirectory(Path.Combine(_parent, "plugin-cache")).FullName;
+        var cache = Directory.CreateDirectory(Path.Combine(_parent, "plugin-cache")).FullName;
         File.WriteAllText(Path.Combine(cache, "provider"), "binary");
 
         var runId = Guid.NewGuid();
         var root = WorkDirectories.Open(Path.Combine(_parent, "runs"), runId, NullLogger.Instance);
-        System.IO.Directory.CreateSymbolicLink(Path.Combine(root, "providers"), cache);
+        Directory.CreateSymbolicLink(Path.Combine(root, "providers"), cache);
         File.CreateSymbolicLink(Path.Combine(root, "provider-file"), Path.Combine(cache, "provider"));
 
         // When
         WorkDirectories.Remove(Path.Combine(_parent, "runs"), runId, NullLogger.Instance);
 
         // Then
-        Assert.IsFalse(System.IO.Directory.Exists(root));
+        Assert.IsFalse(Directory.Exists(root));
         Assert.IsTrue(File.Exists(Path.Combine(cache, "provider")));
     }
 
@@ -66,17 +66,17 @@ public class WorkDirectoriesTests
     public void TheSweep_TakesOnlyWhatIsOlderThanAnyPassCouldBe()
     {
         // Given
-        var abandoned = System.IO.Directory.CreateDirectory(Path.Combine(_parent, "abandoned")).FullName;
-        var running = System.IO.Directory.CreateDirectory(Path.Combine(_parent, "running")).FullName;
-        System.IO.Directory.SetLastWriteTimeUtc(
+        var abandoned = Directory.CreateDirectory(Path.Combine(_parent, "abandoned")).FullName;
+        var running = Directory.CreateDirectory(Path.Combine(_parent, "running")).FullName;
+        Directory.SetLastWriteTimeUtc(
             abandoned, DateTime.UtcNow - WorkDirectories.Abandoned - TimeSpan.FromMinutes(1));
 
         // When
         WorkDirectories.Sweep(_parent, WorkDirectories.Abandoned, NullLogger.Instance);
 
         // Then
-        Assert.IsFalse(System.IO.Directory.Exists(abandoned));
-        Assert.IsTrue(System.IO.Directory.Exists(running));
+        Assert.IsFalse(Directory.Exists(abandoned));
+        Assert.IsTrue(Directory.Exists(running));
     }
 
     // Why: a retried attempt on the same worker must not build on a stale plan or a half-written values file.
@@ -93,6 +93,6 @@ public class WorkDirectoriesTests
 
         // Then
         Assert.AreEqual(root, reopened);
-        Assert.IsEmpty(System.IO.Directory.EnumerateFileSystemEntries(reopened));
+        Assert.IsEmpty(Directory.EnumerateFileSystemEntries(reopened));
     }
 }

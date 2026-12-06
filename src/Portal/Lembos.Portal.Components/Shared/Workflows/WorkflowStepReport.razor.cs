@@ -112,7 +112,10 @@ public partial class WorkflowStepReport : ComponentBase
     /// A policy's row among a policy step's approvals: what it asks, how many agreed and who, and what the reader may
     /// do.
     /// </summary>
-    /// <param name="Count">"1 of 2" once the step asked. "asks 2" where it never asked, as in a preview.</param>
+    /// <param name="Count">
+    /// "1 of 2" once the step asked. "asks 2" where it never asked, as in a preview. "released" for a policy suspended
+    /// or archived while the step waited.
+    /// </param>
     /// <param name="Tone">How the count is drawn: waiting, met, or refused.</param>
     private sealed record ApprovalRowView(
         Guid PolicyId,
@@ -149,7 +152,18 @@ public partial class WorkflowStepReport : ComponentBase
                     row.CanApprove,
                     row.CanReject,
                     row.CannotApproveBecause,
-                    [.. row.Approvals.Select(given => new GivenView(given.ApprovedBy, given.ApprovedAt, given.Comment))]))
+                    [.. row.Approvals.Select(given => new GivenView(given.ApprovedBy, given.ApprovedAt, given.Comment))])),
+                // Still named, so the step does not read as agreed to by somebody: it says why nobody was needed.
+                .. approvals.Released.Select(released => new ApprovalRowView(
+                    released.PolicyId,
+                    released.PolicyName,
+                    "released",
+                    "quiet",
+                    released.Because,
+                    CanApprove: false,
+                    CanReject: false,
+                    CannotApproveBecause: null,
+                    []))
             ];
         }
 

@@ -532,7 +532,7 @@ public class EnvironmentProvisionTests
         return (ProvisionWorkflow)(await new WorkflowRepository(reading).GetAsync(id))!;
     }
 
-    private async Task<Domain.Aggregates.Delivery.Instances.SlotInstance> SlotAsync(Seeded scenario)
+    private async Task<SlotInstance> SlotAsync(Seeded scenario)
     {
         await using var reading = _database.NewContext();
 

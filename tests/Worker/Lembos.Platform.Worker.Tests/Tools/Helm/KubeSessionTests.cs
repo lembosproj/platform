@@ -22,14 +22,14 @@ public class KubeSessionTests
     public void Setup()
     {
         _directory = Path.Combine(Path.GetTempPath(), $"lembos-kube-{Guid.CreateVersion7():N}");
-        System.IO.Directory.CreateDirectory(_directory);
+        Directory.CreateDirectory(_directory);
     }
 
     [TestCleanup]
     public void Cleanup()
     {
-        if (System.IO.Directory.Exists(_directory))
-            System.IO.Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     private static readonly DateTimeOffset Later = DateTimeOffset.UtcNow.AddHours(1);

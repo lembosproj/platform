@@ -266,11 +266,16 @@ the tool. Each is shown as a fact, never guessed at, and neither is shown as the
   an environment's values changed since — the instance shows the value now beside it. Inputs that differ make the
   instance out of date, not drifted.
 - **What an instance published**: each output its version declares, with the value the deploying run recorded. Only a
-  run records an output's value, and a sensitive value is never sent to the Portal.
+  run records an output's value, and a sensitive value is never sent to the Portal. A list or a map reads as its items or
+  entries, and a web address as a link.
+- **Where a component answers**: its Overview lists the address each placement published, such as a service's `url`,
+  as a link with the environment and slot. The server picks them: any output whose value is an http or https address,
+  never a sensitive one.
 - **What stands, checked by its tool**: a drift check asks the tool what changed outside Lembos — a refresh-only plan
   for a module, a server-side dry run of each installed object for a chart. A blueprint version can leave out what
   something else is meant to change, such as an autoscaler's replicas; such a change is shown with its rule and not
-  counted as drift. A sensitive value is never shown
+  counted as drift. So is a module's read-only attribute, which only its provider sets, such as a database's latest
+  restorable time. A sensitive value is never shown
   ([ADR005](./architecture-decisions/adr005-delivery-model.md)).
 - **Checked on a schedule**: a sweep checks every live placement again once its latest check is too old. Drift found
   tells the placement's owners and raises the `instance.drifted` webhook, once for each finding
@@ -365,7 +370,9 @@ past rather than only about the present.
 - **Approvals from the people whose work it is**: a policy asks for a number of distinct people from the group that
   owns the work, or from it and the groups above it, and never names anybody. Only people there holding the approve
   permission agree, for a plan and a release alike, and never the person who asked. Each policy is agreed to on its
-  own, on its own row of the policy step, and a rejection for any one of them stops the work.
+  own, on its own row of the policy step, and a rejection for any one of them stops the work. Suspending or archiving
+  a policy releases the approvals it asked for: work that then waits for nobody goes on. The sheet that suspends or
+  archives it lists that work first, and says which of it goes on.
 - **An audit trail by construction**: every domain event is persisted as an audit entry
   unconditionally, whether or not anything reacts to it — but for a workflow's progress through its steps, which the
   workflow records itself, so a trail reads as what was asked, decided and how it ended.

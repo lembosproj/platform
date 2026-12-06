@@ -47,7 +47,7 @@ public partial class DriftReport : ComponentBase
             var said = changed == 0 ? "Nothing was changed outside Lembos." : $"{changed} changed outside Lembos.";
 
             if (notCounted > 0)
-                said += $" {notCounted} changed only where a rule leaves it out, so {(notCounted == 1 ? "it is" : "they are")} not counted.";
+                said += $" {notCounted} changed only where a rule leaves it out or the provider alone sets it, so {(notCounted == 1 ? "it is" : "they are")} not counted.";
 
             // A check made before the unchanged were listed names only what changed, so how many it read is not known.
             return checkedInAll == changed
@@ -145,10 +145,20 @@ public partial class DriftReport : ComponentBase
     /// </summary>
     internal static IReadOnlyList<(string Rule, IReadOnlyList<string> Paths)> NotCounted(Row row) =>
     [
-        .. (row.Drifted?.LeftOut.Cast<ILeftOutChangeFields>() ?? row.Unchanged?.LeftOut.Cast<ILeftOutChangeFields>() ?? [])
+        .. LeftOutOf(row).Where(change => !change.ReadOnly)
             .GroupBy(change => change.Rule, StringComparer.Ordinal)
             .Select(rule => (rule.Key, (IReadOnlyList<string>)[.. rule.Select(change => change.Path)]))
     ];
+
+    /// <summary>
+    /// What changed that the provider alone sets, so no apply would change it back: "latest_restorable_time is read
+    /// only". Not counted, and said apart from a blueprint's rules, which the reader can change.
+    /// </summary>
+    internal static IReadOnlyList<string> ReadOnlyChanged(Row row) =>
+        [.. LeftOutOf(row).Where(change => change.ReadOnly).Select(change => change.Path)];
+
+    private static IEnumerable<ILeftOutChangeFields> LeftOutOf(Row row) =>
+        row.Drifted?.LeftOut.Cast<ILeftOutChangeFields>() ?? row.Unchanged?.LeftOut.Cast<ILeftOutChangeFields>() ?? [];
 
     /// <summary>
     /// What the field belongs to, as a rule's reason names it: "the chart" or "the module". The reason says that

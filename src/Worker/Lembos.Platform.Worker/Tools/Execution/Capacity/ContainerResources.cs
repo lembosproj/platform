@@ -160,7 +160,7 @@ internal sealed class ContainerResources(string workspaceDirectory, TimeProvider
     {
         try
         {
-            System.IO.Directory.CreateDirectory(workspaceDirectory);
+            Directory.CreateDirectory(workspaceDirectory);
             return new DriveInfo(workspaceDirectory).AvailableFreeSpace;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)

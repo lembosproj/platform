@@ -55,7 +55,8 @@ else
                         {
                             <text>work that is gone</text>
                         }
-                        @(held.Operation is { } operation ? $"to {Operation(operation)}" : null)
+                        @* The space is in the text: Razor drops the whitespace after the block above. *@
+                        @(held.Operation is { } operation ? $" to {Operation(operation)}" : null)
                         <Timestamp Value="@held.LockedAt" />
                     </span>
                     <PermissionView Permission="@PermissionNames.DeliveryStatesUnlock">

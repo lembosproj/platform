@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -49,6 +51,42 @@ public sealed record Deployment(
     IReadOnlyDictionary<string, string>? OutputTypes = null)
 {
     public bool Stands => Ending is null;
+
+    /// <summary>
+    /// The outputs it published that are web addresses: a string that is an absolute http or https address, such as a
+    /// service's <c>url</c>, by its output's name. A sensitive output is never one, whatever it holds. The one named
+    /// <c>url</c> comes first, as the address; the others follow by name.
+    /// </summary>
+    /// <remarks>
+    /// Read from the value rather than from a name, so any blueprint's address is one without a convention to learn. A
+    /// bare host is not one: how it is reached from outside is the environment's to say.
+    /// </remarks>
+    public IReadOnlyList<(string Name, string Url)> Addresses()
+    {
+        if (string.IsNullOrWhiteSpace(Outputs))
+            return [];
+
+        try
+        {
+            return JsonNode.Parse(Outputs) is JsonObject outputs
+                ? [
+                    .. outputs
+                        .Where(output => !(SensitiveOutputNames?.Contains(output.Key) ?? false))
+                        .Select(output => (output.Key, Value: output.Value is JsonValue value
+                            && value.TryGetValue<string>(out var text) ? text : null))
+                        .Where(output => Uri.TryCreate(output.Value, UriKind.Absolute, out var address)
+                            && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps))
+                        .Select(output => (output.Key, output.Value!))
+                        .OrderBy(output => output.Key != "url")
+                        .ThenBy(output => output.Key, StringComparer.Ordinal)
+                ]
+                : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     /// <summary>
     /// Whether a rollback may return to it: it ran a build, and a later deployment replaced it. One that was rolled

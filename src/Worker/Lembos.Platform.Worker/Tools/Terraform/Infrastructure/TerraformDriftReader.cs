@@ -30,8 +30,15 @@ internal static class TerraformDriftReader
     /// The attributes that the module's blueprint version says are not counted. When it is null, no attribute is left
     /// out.
     /// </param>
+    /// <param name="readOnly">
+    /// Each resource type's read-only attributes (<see cref="TerraformReadOnlyAttributes"/>): shown where they changed,
+    /// and not counted. Null where they are not known, which counts every change.
+    /// </param>
     /// <returns>What was found, or null for a document that this reader cannot read.</returns>
-    public static DriftFindings? Of(string? planJson, IReadOnlyList<ResourceDriftIgnore>? ignores = null)
+    public static DriftFindings? Of(
+        string? planJson,
+        IReadOnlyList<ResourceDriftIgnore>? ignores = null,
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? readOnly = null)
     {
         if (string.IsNullOrWhiteSpace(planJson))
             return null;
@@ -59,8 +66,9 @@ internal static class TerraformDriftReader
 
                     var type = resource.TryGetProperty("type", out var typed) ? typed.GetString() ?? string.Empty : string.Empty;
                     var covering = (ignores ?? []).Where(rule => rule.Covers(type, address)).ToList();
+                    var setByProvider = readOnly?.GetValueOrDefault(type) ?? [];
 
-                    switch (ResourceOf(address, change, covering))
+                    switch (ResourceOf(address, $"every {type}", change, covering, setByProvider))
                     {
                         case ({ } found, _):
                             drifted.Add(found);
@@ -95,7 +103,11 @@ internal static class TerraformDriftReader
     /// differs, such as for a read or a no-op.
     /// </summary>
     private static (DriftedResource? Drifted, UnchangedResource? Unchanged) ResourceOf(
-        string address, JsonElement change, IReadOnlyList<ResourceDriftIgnore> covering)
+        string address,
+        string everyOfType,
+        JsonElement change,
+        IReadOnlyList<ResourceDriftIgnore> covering,
+        IReadOnlyList<string> setByProvider)
     {
         var actions = change.TryGetProperty("actions", out var listed) && listed.ValueKind == JsonValueKind.Array
             ? listed.EnumerateArray().Select(action => action.GetString()).ToList()
@@ -119,9 +131,17 @@ internal static class TerraformDriftReader
         if (!actions.Contains("update"))
             return (null, null);
 
-        var ignored = covering
-            .SelectMany(rule => rule.Attributes.Select(path => (Path: path, Rule: rule.Said, Steps: TerraformAttributePath.Steps(path))))
+        // A rule's attributes first, so an attribute both a rule and the provider's schema leave out is named with the rule.
+        var ruled = covering
+            .SelectMany(rule => rule.Attributes.Select(path =>
+                (Path: path, Rule: rule.Said, Steps: TerraformAttributePath.Steps(path), ReadOnly: false)))
             .Where(path => path.Steps.Count > 0)
+            .ToList();
+        var ignored = ruled
+            .Concat(setByProvider
+                .Where(name => !ruled.Any(path => path.Path == name))
+                .Select(name => (Path: name, Rule: everyOfType, Steps: TerraformAttributePath.Steps(name), ReadOnly: true))
+                .Where(path => path.Steps.Count > 0))
             .ToList();
         var (comparedBefore, comparedAfter) = (TerraformAttributePath.Without(before, ignored.Select(path => path.Steps)),
             TerraformAttributePath.Without(after, ignored.Select(path => path.Steps)));
@@ -136,7 +156,7 @@ internal static class TerraformDriftReader
         List<LeftOutChange> leftOut =
         [
             .. ignored.Where(path => !TerraformAttributePath.SameAt(before, after, path.Steps))
-                .Select(path => new LeftOutChange(path.Path, path.Rule))
+                .Select(path => new LeftOutChange(path.Path, path.Rule, path.ReadOnly))
                 .DistinctBy(path => path.Path)
                 .OrderBy(path => path.Path, StringComparer.Ordinal)
         ];

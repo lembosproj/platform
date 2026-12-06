@@ -171,10 +171,44 @@ public sealed class WorkflowStepReportTests : PortalTestContext
         var heads = cut.FindAll(".resource-panel-head").Select(head => head.TextContent.Trim()).ToList();
         Assert.Contains("aws_autoscaling_group.web", heads[0]);
         Assert.EndsWith("not counted", heads[0]);
-        Assert.Contains("Nothing was changed outside Lembos. 1 changed only where a rule leaves it out, so it is not counted.", cut.Markup);
+        Assert.Contains(
+            "Nothing was changed outside Lembos. 1 changed only where a rule leaves it out or the provider alone sets it, so it is not counted.",
+            cut.Markup);
         var sides = cut.FindAll(".code-diff-body").Select(side => side.TextContent).ToList();
         Assert.AreSequenceEqual(["desired_capacity = 2", "desired_capacity = 5"], sides);
         Assert.Contains("out of every aws_autoscaling_group, since something other than the module is meant to change it", cut.Markup);
+    }
+
+    // Why: a read-only attribute is not the blueprint's to leave out, so the report does not say a rule left it out: it
+    // says the provider sets it and no apply changes it back, which is why it is not drift.
+    [TestMethod]
+    public void AReadOnlyChange_IsShownAsNotCounted_SayingTheProviderSetsIt()
+    {
+        // Given
+        var step = DriftStep(
+            [],
+            [
+                new
+                {
+                    Address = "aws_db_instance.this",
+                    Values = """{"latest_restorable_time":"2026-12-06T21:00:08Z"}""",
+                    Before = """{"latest_restorable_time":"2026-12-06T20:54:31Z"}""",
+                    Sensitive = (IReadOnlyList<string>)[],
+                    LeftOut = Stub.ListFor<IUnchangedResourceFields>(nameof(IUnchangedResourceFields.LeftOut),
+                        new { Path = "latest_restorable_time", Rule = "every aws_db_instance", ReadOnly = true })
+                }
+            ]);
+
+        // When
+        Render<MudPopoverProvider>();
+        var cut = Render<WorkflowStepReport>(parameters => parameters.Add(report => report.Step, step));
+
+        // Then
+        var said = System.Text.RegularExpressions.Regex.Replace(cut.Find(".drift-attribute-names").TextContent, @"\s+", " ").Trim();
+        Assert.AreEqual(
+            "Not counted as drift: latest_restorable_time is read only. The provider sets it, and no apply changes it back.",
+            said);
+        Assert.DoesNotContain("leaves", said);
     }
 
     // Why: a clean check still lists what it read, the first resource open as its values; the rest open one at a time
@@ -357,6 +391,50 @@ public sealed class WorkflowStepReportTests : PortalTestContext
                 })
             })
         });
+
+    // Why: a policy suspended while the step waited passed the step with nobody agreeing. Without its row the step read
+    // "asks 1" and "It agrees to the plan", as if somebody had.
+    [TestMethod]
+    public void APolicySuspendedWhileTheStepWaited_KeepsItsRow_SayingWhyNobodyAgreed()
+    {
+        // Given
+        var guard = Guid.CreateVersion7();
+        var step = Stub.Of<IWorkflowStepFields>(new
+        {
+            Id = Guid.CreateVersion7(),
+            StepKey = "policy",
+            Type = WorkflowStepType.EvaluatePolicy,
+            Status = StepStatus.Succeeded,
+            Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
+            {
+                Type = WorkflowStepType.EvaluatePolicy,
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime],
+                Blocks = false,
+                Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
+                    new { PolicyId = guard, PolicyName = "Production guard", Outcome = PolicyOutcome.Pass, RequiresApproval = true, RequiredApprovals = 1 }),
+                Asks = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Asks),
+                    new { PolicyId = guard, PolicyName = "Production guard", Required = 1, Scope = ApproverScope.OwningGroupAndAbove }),
+                Approvals = Stub.For<IPolicyReportFields>(nameof(IPolicyReportFields.Approvals), new
+                {
+                    IsMet = true,
+                    Released = Stub.ListFor<IPolicyApprovalsFields>(nameof(IPolicyApprovalsFields.Released),
+                        new { PolicyId = guard, PolicyName = "Production guard", Because = "was suspended: Under review." })
+                })
+            })
+        });
+
+        // When
+        Render<MudPopoverProvider>();
+        var cut = Render<WorkflowStepReport>(parameters => parameters.Add(report => report.Step, step));
+
+        // Then
+        var row = cut.Find(".wf-approval-row");
+        Assert.AreEqual("released", row.QuerySelector(".wf-outcome")!.TextContent);
+        Assert.Contains("Production guard", row.TextContent);
+        Assert.Contains("was suspended: Under review.", row.TextContent);
+        Assert.IsEmpty(cut.FindAll(".wf-approval-acts"));
+        Assert.AreEqual("released", WorkflowPresentation.StepSummary(step));
+    }
 
     // Why: each policy that asks for people is agreed to on its own, so each has its row with its count, whom it asks and
     // the reader's choice for it, or the server's reason they have none: a row with no act and no reason left the person

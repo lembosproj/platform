@@ -301,6 +301,68 @@ public sealed class TerraformDriftReaderTests
         Assert.AreEqual(new LeftOutChange("desired_capacity", "every aws_autoscaling_group"), unchanged.LeftOut!.Single());
     }
 
+    // Why: a database's latest_restorable_time moves forward on its own every few minutes, and every check reported the
+    // database drifted though no apply could change it back. The provider's schema says it is read only, in every module.
+    [TestMethod]
+    public void AReadOnlyAttribute_IsShownAndNotCounted_SaidAsReadOnly()
+    {
+        // Given
+        var plan = Plan("""
+            { "address": "aws_db_instance.this", "type": "aws_db_instance", "change": { "actions": ["update"],
+              "before": { "identifier": "orders", "latest_restorable_time": "2026-12-06T20:54:31Z" },
+              "after":  { "identifier": "orders", "latest_restorable_time": "2026-12-06T21:00:08Z" } } }
+            """);
+        Dictionary<string, IReadOnlyList<string>> readOnly = new() { ["aws_db_instance"] = ["latest_restorable_time"] };
+
+        // When
+        var found = TerraformDriftReader.Of(plan, readOnly: readOnly)!;
+
+        // Then
+        Assert.IsEmpty(found.Drifted);
+        Assert.AreEqual(
+            new LeftOutChange("latest_restorable_time", "every aws_db_instance", ReadOnly: true),
+            found.Unchanged!.Single().LeftOut!.Single());
+    }
+
+    // Why: a read-only attribute that moved beside a real change must not hide it: the resource is still drifted, at the
+    // attribute somebody changed.
+    [TestMethod]
+    public void AReadOnlyAttribute_BesideAChangedOne_LeavesTheResourceDriftedAtTheOther()
+    {
+        // Given
+        var plan = Plan("""
+            { "address": "aws_db_instance.this", "type": "aws_db_instance", "change": { "actions": ["update"],
+              "before": { "instance_class": "db.t4g.micro", "latest_restorable_time": "2026-12-06T20:54:31Z" },
+              "after":  { "instance_class": "db.t4g.small", "latest_restorable_time": "2026-12-06T21:00:08Z" } } }
+            """);
+        Dictionary<string, IReadOnlyList<string>> readOnly = new() { ["aws_db_instance"] = ["latest_restorable_time"] };
+
+        // When
+        var resource = TerraformDriftReader.Of(plan, readOnly: readOnly)!.Drifted.Single();
+
+        // Then
+        Assert.AreSequenceEqual(["instance_class"], resource.Attributes.ToList());
+        Assert.IsTrue(resource.LeftOut!.Single().ReadOnly);
+    }
+
+    // Why: an attribute both a rule and the schema leave out is the blueprint's decision, so the report names the rule.
+    [TestMethod]
+    public void AnAttributeARuleAlsoLeavesOut_IsNamedWithTheRule()
+    {
+        // Given
+        var plan = Plan("""
+            { "address": "aws_autoscaling_group.web", "type": "aws_autoscaling_group", "change": { "actions": ["update"],
+              "before": { "desired_capacity": 2 }, "after": { "desired_capacity": 5 } } }
+            """);
+        Dictionary<string, IReadOnlyList<string>> readOnly = new() { ["aws_autoscaling_group"] = ["desired_capacity"] };
+
+        // When
+        var left = TerraformDriftReader.Of(plan, [Capacity], readOnly)!.Unchanged!.Single().LeftOut!.Single();
+
+        // Then
+        Assert.AreEqual(new LeftOutChange("desired_capacity", "every aws_autoscaling_group"), left);
+    }
+
     // Why: a rule leaves out what it names and nothing else: one key of a map left out keeps every other key counted, and
     // the key it names is said apart, so what changed is still drift and the rest is explained.
     [TestMethod]

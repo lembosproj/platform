@@ -59,8 +59,8 @@ public class ArtifactFetcherTests
     {
         var root = Path.GetDirectoryName(_directory)!;
 
-        if (System.IO.Directory.Exists(root))
-            System.IO.Directory.Delete(root, recursive: true);
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
     }
 
     // ── Git ──
@@ -132,7 +132,7 @@ public class ArtifactFetcherTests
         string Commit(string content)
         {
             var module = Path.Combine(_origin, "eks");
-            System.IO.Directory.CreateDirectory(module);
+            Directory.CreateDirectory(module);
             File.WriteAllText(Path.Combine(module, "main.tf"), content);
             Commands.Stage(repository, "*");
 
@@ -158,7 +158,7 @@ public class ArtifactFetcherTests
     [DataRow(Charts, "worker", "1.0.0", "sha256:cb103fa812b1fb1d4717b06054bee736f45a084f14f3a12e362cca051fe8ed90", "Chart.yaml")]
     [DataRow(Modules, "aws/postgres", "1.0.0", "sha256:0671a7682ce15a2eb2bb06b03746546ffa848907c20df426912825b78a9a129a", "main.tf")]
     [DataRow(Modules, "aws/redis", "1.0.0", "sha256:98cc6fbc3495d8014c5519b07ca6539b8dc8632594e453f913729c71c1a2b5d8", "main.tf")]
-    [DataRow(Modules, "aws/landing-zone", "1.0.0", "sha256:1d476242aed53e5c7208019d905548d507039fd3865030414cb4a2dd329b44e7", "main.tf")]
+    [DataRow(Modules, "aws/landing-zone", "1.1.1", "sha256:ba1eff44347c3b76d66679b6666b3e12a6ef3b59439f32a3954967199059e721", "main.tf")]
     [DataRow(Modules, "aws/namespace", "1.0.0", "sha256:86dadf20abc675579e98a63ea2467035e441f0281b43fc7500f2d822287d5877", "main.tf")]
     [DataRow(Modules, "azure/postgres", "1.0.0", "sha256:b7d06b2fae75ab4a8ea1f6cef97cd761416f6e4b22279cfbc8e72e8047fe662e", "main.tf")]
     [DataRow(Modules, "azure/redis", "1.0.0", "sha256:f4a6de456907faf9277e4b33d6a58e2359c14a59a7a15e7f9f825ed05801d5eb", "main.tf")]

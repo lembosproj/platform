@@ -1,3 +1,5 @@
+using Lembos.Core.Automation;
+using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -46,5 +48,11 @@ internal sealed class GroupExecutionRepository(OrchestratorDbContext context) : 
     public async Task<IReadOnlyList<GroupExecution>> ListAwaitingDependencyAsync(EntityRef dependency, CancellationToken ct = default) =>
         await context.GroupExecutions.Include(execution => execution.Steps)
             .Where(execution => execution.AwaitsDependency == dependency && execution.EndedAt == null)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<GroupExecution>> ListWaitingForApprovalAsync(CancellationToken ct = default) =>
+        await context.GroupExecutions.Include(execution => execution.Steps)
+            .Where(execution => execution.EndedAt == null && execution.Steps.Any(step =>
+                step.Type == WorkflowStepType.EvaluatePolicy && step.Status == StepStatus.Waiting))
             .ToListAsync(ct);
 }

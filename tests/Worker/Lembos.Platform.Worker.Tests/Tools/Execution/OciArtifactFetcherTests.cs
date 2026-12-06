@@ -34,8 +34,8 @@ public class OciArtifactFetcherTests
     [TestCleanup]
     public void Cleanup()
     {
-        if (System.IO.Directory.Exists(_directory))
-            System.IO.Directory.Delete(_directory, recursive: true);
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
     }
 
     // Why: a chart is the one layer Helm pushes, packaged as a directory named after the chart — the module is that
@@ -176,6 +176,23 @@ public class OciArtifactFetcherTests
                                                        && !request.Contains("/token", StringComparison.Ordinal), guarded.Requests);
     }
 
+    // Why: a module's download failed with "requires authentication (401)" though the session had its token. A retry
+    // after a slow attempt reached the registry without it: the redirect a blob is served through had taken it off.
+    [TestMethod]
+    public async Task ARefusalAfterTheSessionWasAuthorised_IsAskedAgainOnce()
+    {
+        // Given
+        var registry = new FakeRegistry { RequireToken = true, RefuseFirstBlob = true };
+        registry.Publish("charts/web-service", "2.4.0", OciArtifactFetcher.HelmChartLayer, TarGzip(("web-service/Chart.yaml", "")));
+
+        // When
+        var fetched = await Fetcher(registry).FetchAsync(Chart("2.4.0"), _directory, ct: TestContext.CancellationToken);
+
+        // Then
+        Assert.IsTrue(File.Exists(Path.Combine(fetched.ModuleDirectory, "Chart.yaml")));
+        Assert.HasCount(2, registry.Requests.Where(request => request.Contains("/blobs/", StringComparison.Ordinal)));
+    }
+
     // Why: content is what was published only if its bytes are the digest the manifest names; anything else is
     // refused rather than run.
     [TestMethod]
@@ -256,6 +273,9 @@ public class OciArtifactFetcherTests
 
         public bool TamperBlobs { get; set; }
 
+        /// <summary>Refuses the first download of a blob, token or not, as a request that lost its token was.</summary>
+        public bool RefuseFirstBlob { get; set; }
+
         public string? TokenAuthorization { get; private set; }
 
         public List<string> Requests { get; } = [];
@@ -328,6 +348,15 @@ public class OciArtifactFetcherTests
             }
 
             var blob = path[(path.LastIndexOf("/blobs/", StringComparison.Ordinal) + "/blobs/".Length)..];
+
+            if (RefuseFirstBlob)
+            {
+                RefuseFirstBlob = false;
+                var refused = new HttpResponseMessage(HttpStatusCode.Unauthorized);
+                refused.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue(
+                    "Bearer", $"realm=\"https://auth.test/token\",service=\"{Registry}\""));
+                return Task.FromResult(refused);
+            }
 
             return _blobs.TryGetValue(blob, out var bytes)
                 ? Answer(HttpStatusCode.OK, TamperBlobs ? [.. bytes, 0] : bytes)

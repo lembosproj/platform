@@ -1,0 +1,26 @@
+@*
+    An address as a chip: the link icon and where it points, without the scheme, cut where the tile is narrow and whole
+    on hover. An output other than url is named before it. A click asks what to do with it: open it in a new tab, or copy
+    it whole.
+
+    The address on the chip, not only the output's name: "url" alone did not say where it goes. A menu rather than a
+    link and a button beside it: a tile holds several of these, and two targets each made a row of controls.
+*@
+
+<span class="address-chip">
+    <MudMenu Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+        <ActivatorContent Context="menu">
+            @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0"
+                     Icon="@LembosIcons.Ui.Link" title="@Url" aria-haspopup="menu"
+                     aria-label="@($"{Name}: {Url}. Open or copy it")"
+                     OnClick="@(args => menu.ToggleAsync(args))">
+                @Shown
+            </MudChip>
+        </ActivatorContent>
+        <ChildContent>
+            <MudMenuItem Href="@Url" Target="_blank" Icon="@LembosIcons.Ui.OpenInNew">Open in a new tab</MudMenuItem>
+            <MudMenuItem OnClick="@CopyAsync" Icon="@LembosIcons.Ui.Copy">Copy the address</MudMenuItem>
+        </ChildContent>
+    </MudMenu>
+</span>

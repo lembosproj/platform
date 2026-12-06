@@ -230,11 +230,12 @@ public sealed record UnchangedResourceInput(
     IReadOnlyList<LeftOutChangeInput>? LeftOut = null);
 
 /// <summary>
-/// A change a drift check found and did not count, because a rule of the blueprint version leaves it out.
+/// A change a drift check found and did not count: a rule of the blueprint version leaves it out, or it is read only.
 /// </summary>
 /// <param name="Path">What changed, as the rule names it: <c>desired_capacity</c>, <c>/spec/replicas</c>.</param>
-/// <param name="Rule">What the rule is for: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
-public sealed record LeftOutChangeInput(string Path, string Rule);
+/// <param name="Rule">What it applies to: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
+/// <param name="ReadOnly">Whether the provider alone sets it, so no apply would change it back.</param>
+public sealed record LeftOutChangeInput(string Path, string Rule, bool ReadOnly = false);
 
 /// <summary>One resource a drift check found changed outside Lembos, as the tool reported it.</summary>
 /// <param name="Change">A <c>DriftChange</c>: <c>Changed</c>, <c>Gone</c> or <c>Extra</c>.</param>
@@ -328,5 +329,5 @@ internal sealed class RecordDriftCommandHandler(
     private static IReadOnlyList<LeftOutChange>? LeftOutOf(IReadOnlyList<LeftOutChangeInput>? leftOut) =>
         leftOut is null or { Count: 0 }
             ? null
-            : [.. leftOut.Select(change => new LeftOutChange(change.Path, change.Rule)).Distinct().OrderBy(change => change.Path, StringComparer.Ordinal)];
+            : [.. leftOut.Select(change => new LeftOutChange(change.Path, change.Rule, change.ReadOnly)).Distinct().OrderBy(change => change.Path, StringComparer.Ordinal)];
 }
