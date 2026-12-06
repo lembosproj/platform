@@ -48,7 +48,19 @@
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Its values are not kept here. The log has them.</MudText>
         }
 
-        @* Why a change the diff shows is not drift: the rule of the blueprint version that leaves it out. *@
+        @* Why a change the diff shows is not drift: its provider alone sets it, or a rule of the blueprint version leaves it
+           out. *@
+        if (ReadOnlyChanged(row) is { Count: > 0 } readOnly)
+        {
+            <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 drift-attribute-names">
+                Not counted as drift:
+                @for (var at = 0; at < readOnly.Count; at++)
+                {
+                    @(at == 0 ? null : at == readOnly.Count - 1 ? " and " : ", ")<code>@readOnly[at]</code>
+                }
+                @(readOnly.Count == 1 ? " is" : " are") read only. The provider sets @(readOnly.Count == 1 ? "it" : "them"), and no apply changes @(readOnly.Count == 1 ? "it" : "them") back.
+            </MudText>
+        }
         foreach (var (rule, paths) in NotCounted(row))
         {
             <MudText Typo="Typo.body2" Class="mud-text-secondary mt-2 drift-attribute-names">

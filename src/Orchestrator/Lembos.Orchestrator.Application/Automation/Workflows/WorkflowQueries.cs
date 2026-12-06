@@ -620,15 +620,19 @@ public sealed record UnchangedResourceDto(
 }
 
 /// <summary>
-/// A change a drift check found and did not count, because a rule of the blueprint version leaves it out: something
-/// other than the tool is meant to change it.
+/// A change a drift check found and did not count: a rule of the blueprint version leaves it out, as something other
+/// than the tool is meant to change it, or its provider alone sets it.
 /// </summary>
 /// <param name="Path">What changed, as the rule names it: <c>desired_capacity</c>, <c>/spec/replicas</c>.</param>
-/// <param name="Rule">What the rule is for: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
-public sealed record LeftOutChangeDto(string Path, string Rule)
+/// <param name="Rule">What it applies to: <c>every aws_autoscaling_group</c>, <c>Deployment 'web'</c>.</param>
+/// <param name="ReadOnly">
+/// Whether it is left out because its provider alone sets it, so no apply would change it back; false where a rule of
+/// the blueprint version leaves it out.
+/// </param>
+public sealed record LeftOutChangeDto(string Path, string Rule, bool ReadOnly)
 {
     public static IReadOnlyList<LeftOutChangeDto> From(IReadOnlyList<LeftOutChange>? leftOut) =>
-        [.. (leftOut ?? []).Select(change => new LeftOutChangeDto(change.Path, change.Rule))];
+        [.. (leftOut ?? []).Select(change => new LeftOutChangeDto(change.Path, change.Rule, change.ReadOnly))];
 }
 
 /// <summary>One resource a drift check found changed outside Lembos, as the tool reported it.</summary>

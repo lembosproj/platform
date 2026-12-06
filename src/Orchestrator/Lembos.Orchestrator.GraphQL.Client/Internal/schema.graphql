@@ -4506,6 +4506,7 @@ type LayeredValue {
 
 type LeftOutChange {
   path: String!
+  readOnly: Boolean!
   rule: String!
 }
 
@@ -7795,6 +7796,7 @@ input KubeTokenInput {
 
 input LeftOutChangeInput {
   path: String!
+  readOnly: Boolean! = false
   rule: String!
 }
 

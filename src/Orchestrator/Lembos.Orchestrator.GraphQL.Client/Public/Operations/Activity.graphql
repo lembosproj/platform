@@ -427,6 +427,8 @@ fragment UnchangedResourceFields on UnchangedResource {
 fragment LeftOutChangeFields on LeftOutChange {
   path
   rule
+  # Left out because its provider alone sets it, not by a rule of the blueprint version: the report says which.
+  readOnly
 }
 
 # One resource changed, gone or extra outside Lembos, as its tool's check reported it: its address, the attributes or

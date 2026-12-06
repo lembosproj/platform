@@ -525,7 +525,7 @@ public class DriftCheckTests
         Assert.IsFalse(drift.HasDrifted);
         Assert.AreEqual(0, drift.LatestCheck.Count);
         Assert.AreEqual("""{"desired_capacity":2}""", unchanged.Before);
-        Assert.AreEqual(new LeftOutChangeDto("desired_capacity", "every aws_autoscaling_group"), unchanged.LeftOut.Single());
+        Assert.AreEqual(new LeftOutChangeDto("desired_capacity", "every aws_autoscaling_group", ReadOnly: false), unchanged.LeftOut.Single());
     }
 
     // Why: a check asks about what stands, so it reads the state and the module with what they were built with. Worked

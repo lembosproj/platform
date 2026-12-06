@@ -4061,6 +4061,7 @@ type LayeredValue {
 
 type LeftOutChange {
   path: String!
+  readOnly: Boolean!
   rule: String!
 }
 

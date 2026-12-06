@@ -177,6 +177,17 @@ internal sealed class TerraformCli(
         return (result with { Output = TerraformApplyLog.Readable(result.Output) }, log);
     }
 
+    /// <summary>
+    /// The schema of every provider the workspace was opened with, as JSON: what each resource type's attributes are, and
+    /// which of them the provider alone sets.
+    /// </summary>
+    /// <remarks>Unstreamed: one document, and a long one, read by the worker.</remarks>
+    public Task<TerraformResult> ProvidersSchemaAsync(
+        string directory,
+        IReadOnlyDictionary<string, string> environment,
+        CancellationToken ct = default) =>
+        RunAsync(directory, ["providers", "schema", "-json"], environment, null, ct);
+
     /// <summary>Renders the state as JSON: each resource it holds, with its attributes.</summary>
     /// <remarks>Unstreamed, as a plan's rendering is: one document, read by the worker.</remarks>
     public Task<TerraformResult> ShowStateAsync(

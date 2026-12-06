@@ -274,7 +274,8 @@ the tool. Each is shown as a fact, never guessed at, and neither is shown as the
 - **What stands, checked by its tool**: a drift check asks the tool what changed outside Lembos — a refresh-only plan
   for a module, a server-side dry run of each installed object for a chart. A blueprint version can leave out what
   something else is meant to change, such as an autoscaler's replicas; such a change is shown with its rule and not
-  counted as drift. A sensitive value is never shown
+  counted as drift. So is a module's read-only attribute, which only its provider sets, such as a database's latest
+  restorable time. A sensitive value is never shown
   ([ADR005](./architecture-decisions/adr005-delivery-model.md)).
 - **Checked on a schedule**: a sweep checks every live placement again once its latest check is too old. Drift found
   tells the placement's owners and raises the `instance.drifted` webhook, once for each finding
