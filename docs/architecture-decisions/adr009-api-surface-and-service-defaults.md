@@ -414,6 +414,12 @@ it. `TemporalConfig` carries what the frontend checks — a client certificate u
 key — with the CA the frontend's certificate chains to, and outside Development a service with neither refuses to
 start, naming both keys.
 
+A host that runs workers waits for Temporal before it starts them. A fresh install, or a Temporal restart, brings the
+Worker up first, and every queue's worker failing on a refused connection used to stop the host and restart its pod
+until Temporal answered. The host's starting phase now asks Temporal until it answers, for up to three minutes, naming
+the address and the reason each time; past that it gives up and the pod restarts. A service that only starts workflows
+does not wait: its triggers are tried again until Temporal takes them ([ADR007](./adr007-execution-and-synchronization.md)).
+
 ### Migrations are applied at startup
 
 The service applies pending migrations before reporting ready, and refuses to start if they fail.

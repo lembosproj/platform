@@ -25,4 +25,11 @@
         <ProjectReference Include="..\Lembos.ServiceDefaults\Lembos.ServiceDefaults.csproj" />
     </ItemGroup>
 
+    <!-- So the Worker's tests can drive the wait for Temporal with a check that fails as they choose. -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+            <_Parameter1>Lembos.Platform.Worker.Tests</_Parameter1>
+        </AssemblyAttribute>
+    </ItemGroup>
+
 </Project>

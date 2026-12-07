@@ -1,7 +1,10 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Temporalio.Client;
 using Temporalio.Extensions.DiagnosticSource;
 using Temporalio.Extensions.Hosting;
 using Temporalio.Extensions.OpenTelemetry;
@@ -157,8 +160,36 @@ public static class TemporalExtensions
                         builder.Services.RemoveAt(index);
                 }
             }
+            else
+            {
+                builder.WaitForTemporal();
+            }
 
             return worker;
+        }
+
+        /// <summary>
+        /// Holds the host's start until Temporal answers (<see cref="TemporalReachability"/>). Once per host, however many
+        /// queues it serves.
+        /// </summary>
+        private void WaitForTemporal()
+        {
+            var target = builder.Configuration.GetConnectionString(ConnectionName) ?? "(no connection string)";
+
+            builder.Services.TryAddSingleton(provider => new TemporalReachability(
+                async token =>
+                {
+                    var client = provider.GetRequiredService<ITemporalClient>();
+                    if (!await client.Connection.CheckHealthAsync(options: new RpcOptions { CancellationToken = token }))
+                        throw new InvalidOperationException("Temporal answered, but says it is not serving.");
+                },
+                target,
+                provider.GetRequiredService<ILogger<TemporalReachability>>(),
+                TemporalReachability.Patience,
+                Task.Delay));
+
+            builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, TemporalReachability>(
+                provider => provider.GetRequiredService<TemporalReachability>()));
         }
 
         /// <summary>
