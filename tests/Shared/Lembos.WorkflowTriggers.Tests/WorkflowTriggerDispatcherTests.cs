@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace Lembos.WorkflowTriggers.Tests;
 
 [TestClass]
@@ -143,6 +145,17 @@ public class WorkflowTriggerDispatcherTests
         Assert.AreSequenceEqual([succeeding.Id], store.Completed);
         Assert.AreEqual(failing.Id, store.Deferred.Single().Id);
     }
+
+    // Why: every install starts its services before Temporal answers, so the seed's first triggers fail once and
+    // start on the next try. Logged as errors, each install began with a page of them, and a real failure looked
+    // the same as that noise. An argument no retry can read is never that noise.
+    [TestMethod]
+    [DataRow(1, true, LogLevel.Warning, DisplayName = "The first failure, while Temporal starts")]
+    [DataRow(3, true, LogLevel.Warning, DisplayName = "The third, about half a minute in")]
+    [DataRow(4, true, LogLevel.Error, DisplayName = "The fourth: past a restart")]
+    [DataRow(1, false, LogLevel.Error, DisplayName = "An argument this process cannot read")]
+    public void AFailedStart_IsAWarningWhileARetryShouldMendIt_AndAnErrorAfter(int attempts, bool readable, LogLevel expected) =>
+        Assert.AreEqual(expected, WorkflowTriggerDispatcher.FailureLevel(attempts, readable));
 
     public required TestContext TestContext { get; set; }
 }

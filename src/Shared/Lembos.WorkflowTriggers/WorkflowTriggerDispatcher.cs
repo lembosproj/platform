@@ -125,10 +125,11 @@ internal sealed class WorkflowTriggerDispatcher(
         CancellationToken cancellationToken)
     {
         using var activity = StartSpan(trigger);
+        object? argument = null;
 
         try
         {
-            var argument = Materialize(trigger);
+            argument = Materialize(trigger);
 
             // Work this service does itself — see ILocalTriggerHandler. Its own scope, so it commits through a
             // unit of work of its own rather than the one holding the claim.
@@ -176,13 +177,28 @@ internal sealed class WorkflowTriggerDispatcher(
             telemetry.Failed(trigger);
             activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
 
-            logger.LogError(
+            logger.Log(
+                FailureLevel(trigger.Attempts, readable: argument is not null),
                 exception,
                 "Failed to start {WorkflowType} as {WorkflowId} (attempt {Attempts}); retrying in "
                 + "{RetryAfter}. The trigger is kept — owed work is never dropped.",
                 trigger.WorkflowType, trigger.WorkflowId, trigger.Attempts, retryAfter);
         }
     }
+
+    /// <summary>How loud a failed start is logged.</summary>
+    /// <remarks>
+    /// A warning for a trigger's first few failures. Temporal still starting, as it is on every install, or
+    /// restarting, fails them, and the next try nearly always starts the workflow: logged as errors, every install
+    /// began with a page of them. An error once the failures go on past about half a minute of tries, and at once for
+    /// an argument this process cannot read, which no retry mends. A trigger owed for long also fires the chart's
+    /// alert.
+    /// </remarks>
+    internal static LogLevel FailureLevel(int attempts, bool readable) =>
+        readable && attempts <= QuietAttempts ? LogLevel.Warning : LogLevel.Error;
+
+    /// <summary>The tries a trigger fails quietly: 5, 10 and 20 seconds apart with the default backoff.</summary>
+    private const int QuietAttempts = 3;
 
     /// <returns>Whether a handler in this process took the trigger.</returns>
     private async Task<bool> HandleLocallyAsync(
