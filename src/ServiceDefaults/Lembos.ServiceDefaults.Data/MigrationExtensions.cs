@@ -106,11 +106,9 @@ internal sealed class MigrationHostedService<TContext>(
         var context = provider.GetRequiredService<TContext>();
         var logger = provider.GetRequiredService<ILogger<MigrationHostedService<TContext>>>();
 
-        using var activity = MigrationExtensions.Source.StartActivity($"migrate {typeof(TContext).Name}");
-
         var target = DatabaseReachability.Describe(context.Database.GetConnectionString());
 
-        try
+        await TracedAsync($"migrate {typeof(TContext).Name}", "Migrating", async () =>
         {
             await DatabaseReachability.WaitAsync(
                 async token =>
@@ -135,17 +133,31 @@ internal sealed class MigrationHostedService<TContext>(
 
                 await context.Database.MigrateAsync(cancellationToken);
             }
+        });
 
-            await seed(context, provider, cancellationToken);
-        }
-        catch (Exception exception)
+        // A span of its own, begun once the migration's has ended. Everything the seed writes carries the trace it
+        // was written under, the workflows it owes among them, and each workflow passes it on to the work it causes.
+        // Under the migration's span, a sample's first builds and every sync after them would read as one trace with
+        // a migration at its root.
+        await TracedAsync($"seed {typeof(TContext).Name}", "Seeding", () => seed(context, provider, cancellationToken));
+
+        async Task TracedAsync(string name, string doing, Func<Task> work)
         {
-            // Rethrown deliberately: a service running against a schema it was not built for corrupts data
-            // rather than merely failing, so refusing to start is the safer outcome.
-            activity?.SetStatus(ActivityStatusCode.Error);
-            logger.LogCritical(
-                exception, "Migrating {Context} at {Target} failed; the service will not start.", typeof(TContext).Name, target);
-            throw;
+            using var activity = MigrationExtensions.Source.StartActivity(name);
+
+            try
+            {
+                await work();
+            }
+            catch (Exception exception)
+            {
+                // Rethrown deliberately: a service running against a schema it was not built for corrupts data
+                // rather than merely failing, so refusing to start is the safer outcome.
+                activity?.SetStatus(ActivityStatusCode.Error);
+                logger.LogCritical(
+                    exception, "{Doing} {Context} at {Target} failed; the service will not start.", doing, typeof(TContext).Name, target);
+                throw;
+            }
         }
     }
 
