@@ -4,6 +4,7 @@ using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Mapping;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
@@ -275,7 +276,7 @@ internal sealed class ReplaceComponentDependenciesCommandHandler(
 
         // Before the aggregate is touched, as an archive's guard is: a refusal must find nothing changed.
         await CatalogDependencyGuard.EnsureNoReadDependencyRemovedAsync(
-            specs, EntityRef.To(ComponentHandlers.EntityType, component.Id), component.Dependencies, dependencies, cancellationToken);
+            specs, EntityRef.To(CatalogEntityTypes.Component, component.Id), component.Dependencies, dependencies, cancellationToken);
 
         component.ReplaceDependencies(dependencies, actorId);
         repository.Update(component);
@@ -302,7 +303,7 @@ internal sealed class ArchiveComponentCommandHandler(
         // mutated relies on nothing having saved yet — true here, and a fragile thing to rely on.
         await CatalogArchiveGuard.EnsureNoLiveSpecReferencesAsync(
             specs,
-            EntityRef.To(ComponentHandlers.EntityType, component.Id),
+            EntityRef.To(CatalogEntityTypes.Component, component.Id),
             $"'{component.Name}'",
             cancellationToken);
 
