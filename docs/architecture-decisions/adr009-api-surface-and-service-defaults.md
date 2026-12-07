@@ -401,6 +401,11 @@ On either port, a probe is not a request anybody made: neither the traces nor th
 every few seconds would otherwise be most of a quiet service's requests, and would dilute every service's error rate and
 latency.
 
+Nor is a stream a request. A WebSocket, the Portal's circuit among them, and a response of server-sent events, a GraphQL
+subscription among them, stay open as long as their reader does, and counted as requests they put a service's latency
+at the top bucket. They are counted on the `Lembos.Http` meter instead: `lembos.http.streams.active` for those open
+now, and `lembos.http.stream.duration` for how long each stayed open, by type and route.
+
 ### A Temporal caller presents a credential
 
 The frontend is where workflows are started, signalled and terminated, and every cross-service write is one

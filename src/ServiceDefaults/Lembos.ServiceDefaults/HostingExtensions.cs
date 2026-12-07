@@ -51,6 +51,8 @@ public static class HostingExtensions
             if (health.Port is { } managementPort)
                 builder.Services.AddTransient<IStartupFilter>(_ => new ManagementPortStartupFilter(managementPort));
 
+            builder.Services.AddTransient<IStartupFilter, StreamMetricsStartupFilter>();
+
             builder.AddListenerSecurity();
 
             builder.Services.AddServiceDiscovery();
@@ -100,6 +102,7 @@ public static class HostingExtensions
 
             builder.Services.AddOpenTelemetry()
                 .WithMetrics(metrics => metrics
+                    .AddMeter(StreamMetricsStartupFilter.MeterName)
                     .AddAspNetCoreInstrumentation()
                     .AddRuntimeInstrumentation()
                     .AddHttpClientInstrumentation())
