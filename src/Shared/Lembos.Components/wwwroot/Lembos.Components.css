@@ -960,6 +960,18 @@ input.page-width-slider::-moz-range-thumb:hover {
 }
 
 /*
+    A section standing in the tab itself rather than in a grid item, as the Overview's "At a glance" on a page whose
+    sections are not all in one grid, keeps its own height. The open tab is a column as tall as the window, and a
+    card's h-100 and flex-grow-1, there to end cards of one row level, would give it all the height a short tab leaves:
+    a new environment's glance stood the height of the window over an empty card. Only a `.tab-fill` section takes
+    that height (below).
+*/
+.page-content > .mud-tabs .mud-tabs-panels > .mud-tab-panel-active > .detail-card:not(:has(.tab-fill)) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+}
+
+/*
     ── A section that takes the height the tab leaves ──
 
     An Overview is a stack of sections, and the last one may be something that reads better larger — the relations
