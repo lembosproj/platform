@@ -343,7 +343,7 @@ default of a hundred seconds, one hung discovery fetch held every request behind
 | `Lembos.ServiceDefaults`               | OpenTelemetry, health checks, service discovery, HTTP resilience, forwarded headers, CORS, security headers, listener TLS | every service                          |
 | `Lembos.ServiceDefaults.Api`           | ProblemDetails mapping, resource-server authentication, permission policies                                               | services with an API                   |
 | `Lembos.ServiceDefaults.Data`          | migrate-at-startup and seeding                                                                                            | services owning a relational store     |
-| `Lembos.ServiceDefaults.Temporal`      | Temporal client and worker wiring, with tracing and the credential the frontend checks                                    | services starting or running workflows |
+| `Lembos.ServiceDefaults.Temporal`      | Temporal client and worker wiring, with tracing, the SDK's metrics and the credential the frontend checks                 | services starting or running workflows |
 | `Lembos.WorkflowTriggers`              | the trigger table, its writer and dispatcher ([ADR007](./adr007-execution-and-synchronization.md))                        | services that start workflows          |
 | `Lembos.WorkflowTriggers.Abstractions` | the trigger row, the writer and the in-process handler contract, with no dependencies                                     | layers that owe workflows              |
 
@@ -396,6 +396,10 @@ HTTP, checked against the port the connection arrived on — a property of the s
 that port nothing else answers, so it can never become a plain-HTTP way into GraphQL or the token endpoint, and on
 every other port the endpoints do not exist. The kubelet probes the pod directly, and the NetworkPolicies admit nobody
 else to it. Unset, the endpoints answer on every listener, which is what a host under the app host wants.
+
+On either port, a probe is not a request anybody made: neither the traces nor the HTTP request metrics count it. A probe
+every few seconds would otherwise be most of a quiet service's requests, and would dilute every service's error rate and
+latency.
 
 ### A Temporal caller presents a credential
 

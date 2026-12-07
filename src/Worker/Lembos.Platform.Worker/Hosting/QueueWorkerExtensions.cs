@@ -1,6 +1,7 @@
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Platform.Worker.Configuration;
 using Lembos.Platform.Worker.Hosting.Authentication;
+using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.ServiceDefaults.Temporal;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Temporalio.Extensions.Hosting;
@@ -39,6 +40,7 @@ internal static class QueueWorkerExtensions
 
             builder.Services.TryAddSingleton(TimeProvider.System);
             builder.Services.AddSingleton<ScheduledWorkTelemetry>();
+            builder.Services.AddSingleton<ToolStepTelemetry>();
             builder.Services.AddOpenTelemetry()
                 .WithMetrics(metrics => metrics.AddMeter(ScheduledWorkTelemetry.MeterName));
 

@@ -1,8 +1,11 @@
+using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Temporalio.Extensions.DiagnosticSource;
 using Temporalio.Extensions.Hosting;
 using Temporalio.Extensions.OpenTelemetry;
+using Temporalio.Runtime;
 using Temporalio.Worker.Interceptors;
 
 namespace Lembos.ServiceDefaults.Temporal;
@@ -39,6 +42,36 @@ public static class TemporalExtensions
         TracingInterceptor.ActivitiesSource.Name
     ];
 
+    /// <summary>The meter the SDK's own metrics are recorded on: task slots, polls, activity and workflow outcomes.</summary>
+    public const string MeterName = "Temporalio";
+
+    /// <summary>
+    /// One runtime for the process, which every client and worker in it shares, with the SDK's metrics on
+    /// <see cref="MeterName"/>.
+    /// </summary>
+    /// <remarks>
+    /// Without it the SDK records its metrics nowhere, and how busy a worker is, or how long work waits before it
+    /// starts, cannot be seen. A runtime is costly and meant to be shared, so there is only one. Durations are in
+    /// seconds, as every other duration the services report is.
+    /// </remarks>
+    private static readonly Lazy<TemporalRuntime> Runtime = new(() => new TemporalRuntime(new TemporalRuntimeOptions
+    {
+        Telemetry = new TelemetryOptions
+        {
+            Metrics = new MetricsOptions
+            {
+                // The SDK would label every series service_name="temporal-core-sdk", which hides the service's own name,
+                // the one each dashboard selects on.
+                AttachServiceName = false,
+                CustomMetricMeter = new CustomMetricMeter(new Meter(MeterName)),
+                CustomMetricMeterOptions = new CustomMetricMeterOptions
+                {
+                    HistogramDurationFormat = CustomMetricMeterOptions.DurationFormat.FloatSeconds
+                }
+            }
+        }
+    }));
+
     extension(IHostApplicationBuilder builder)
     {
         /// <summary>
@@ -65,6 +98,7 @@ public static class TemporalExtensions
                 clientOptions.Namespace = options.Namespace;
                 clientOptions.Interceptors = [new TracingInterceptor()];
                 clientOptions.DataConverter = TemporalPayloads.DataConverter;
+                clientOptions.Runtime = Runtime.Value;
                 connection.ApplyTo(clientOptions);
             });
 
@@ -128,12 +162,14 @@ public static class TemporalExtensions
         }
 
         /// <summary>
-        /// Adds the SDK's activity sources to the tracer, so workflow and activity spans reach the same
-        /// collector as everything else. Idempotent, so it is safe to call both the client and the worker helpers.
+        /// Adds the SDK's activity sources to the tracer and its meter to the metrics, so workflow and activity spans
+        /// and the SDK's metrics reach the same collector as everything else. Idempotent, so it is safe to call both
+        /// the client and the worker helpers.
         /// </summary>
         private void SubscribeTemporalTracing() =>
             builder.Services.AddOpenTelemetry()
-                .WithTracing(tracing => tracing.AddSource(ActivitySources));
+                .WithTracing(tracing => tracing.AddSource(ActivitySources))
+                .WithMetrics(metrics => metrics.AddMeter(MeterName));
     }
 
     /// <summary>

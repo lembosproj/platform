@@ -100,6 +100,7 @@
   </ItemGroup>
   <ItemGroup Label="Temporal Packages">
     <PackageVersion Include="Temporalio" Version="$(TemporalVersion)" />
+    <PackageVersion Include="Temporalio.Extensions.DiagnosticSource" Version="$(TemporalVersion)" />
     <PackageVersion Include="Temporalio.Extensions.Hosting" Version="$(TemporalVersion)" />
     <!-- Emits workflow and activity spans onto the same traces the API already produces. -->
     <PackageVersion Include="Temporalio.Extensions.OpenTelemetry" Version="$(TemporalVersion)" />

@@ -16,6 +16,7 @@
         <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+        <PackageReference Include="Temporalio.Extensions.DiagnosticSource" />
         <PackageReference Include="Temporalio.Extensions.Hosting" />
         <PackageReference Include="Temporalio.Extensions.OpenTelemetry" />
     </ItemGroup>

@@ -37,10 +37,11 @@ internal sealed class HelmExecutor(
     ToolchainProvisioner toolchain,
     WorkspaceConfig workspaceConfig,
     ILogger<HelmCli> helmLogger,
-    ILogger<ToolStepRecorder> stepLogger)
+    ILogger<ToolStepRecorder> stepLogger,
+    ToolStepTelemetry stepTelemetry)
 {
     /// <summary>The bookkeeping — starting steps, keeping transcripts, heartbeating — shared by every tool.</summary>
-    private readonly ToolStepRecorder _steps = new(orchestrator, stepLogger);
+    private readonly ToolStepRecorder _steps = new(orchestrator, stepLogger, "helm", stepTelemetry);
 
     /// <summary>
     /// An instance step group's plan half: reaches the cluster, renders the chart and compares it with what the release

@@ -25,6 +25,8 @@ internal sealed class InstanceStepRecorder(
 
     public Guid StepId => stepExecutionId;
 
+    public string Key => step.StepKey;
+
     /// <remarks>
     /// One more than the group's interruptions, and never Temporal's attempt. Temporal's attempt starts again at one on
     /// every redelivery. A step tried again after its worker went away would then number its first chunks as the first

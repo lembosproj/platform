@@ -43,14 +43,15 @@ internal sealed class ModuleExecutor(
     OrchestratorStateAddress stateAddress,
     WorkspaceConfig workspaceConfig,
     ILogger<TerraformCli> terraformLogger,
-    ILogger<ToolStepRecorder> stepLogger)
+    ILogger<ToolStepRecorder> stepLogger,
+    ToolStepTelemetry stepTelemetry)
 {
     /// <summary>The bookkeeping — starting steps, keeping transcripts, heartbeating — shared by every tool.</summary>
     /// <remarks>
     /// One instance serves the whole pass, because it numbers each step's chunks, and an approved apply plans again in
     /// the same step that it then applies in.
     /// </remarks>
-    private readonly ToolStepRecorder _steps = new(orchestrator, stepLogger);
+    private readonly ToolStepRecorder _steps = new(orchestrator, stepLogger, "module", stepTelemetry);
 
     /// <summary>
     /// An instance step group's plan half. It opens the workspace and plans in it, each on the group's own step, and

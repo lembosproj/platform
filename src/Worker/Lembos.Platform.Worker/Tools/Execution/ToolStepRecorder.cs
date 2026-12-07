@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
 using StrawberryShake;
@@ -25,7 +26,13 @@ namespace Lembos.Platform.Worker.Tools.Execution;
 /// costs a reader the transcript. Taking the work down over it costs the infrastructure.
 /// </para>
 /// </remarks>
-internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator, ILogger logger)
+/// <param name="fleet">The fleet whose steps these are, for <paramref name="telemetry"/>: <c>module</c> or <c>helm</c>.</param>
+/// <param name="telemetry">Where each step's duration and outcome go. None in a test that does not ask.</param>
+internal sealed class ToolStepRecorder(
+    IOrchestratorInternalClient orchestrator,
+    ILogger logger,
+    string fleet = "",
+    ToolStepTelemetry? telemetry = null)
 {
     /// <summary>
     /// Runs one phase between its step's start and its step's end, whichever way it goes.
@@ -56,6 +63,9 @@ internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator,
         if (start)
             await StartStepAsync(step, ct);
 
+        // From the step's first phase, so an apply that planned again first counts the whole of its step.
+        _began.TryAdd(step.StepId, Stopwatch.GetTimestamp());
+
         await using var relay = Relay(step);
 
         ToolStepOutcome<T> result;
@@ -74,6 +84,7 @@ internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator,
             // next try's output follows it.
             await FlushAsync(relay, step);
             await RecordStepInterruptedAsync(step);
+            Ended(step, "interrupted");
             throw;
         }
         catch (OperationCanceledException stopped) when (ct.IsCancellationRequested)
@@ -82,6 +93,7 @@ internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator,
             // the tool had printed — which a plain cancellation used to throw away with the process.
             await FlushAsync(relay, step);
             await RecordStepCancelledAsync(step, stopped);
+            Ended(step, "cancelled");
             throw;
         }
         catch (Exception failure)
@@ -90,15 +102,28 @@ internal sealed class ToolStepRecorder(IOrchestratorInternalClient orchestrator,
             // step that could not be written down must not turn a failure into a second one.
             await FlushAsync(relay, step);
             await RecordStepFailureAsync(step, failure);
+            Ended(step, "failed");
             throw;
         }
 
         await FlushAsync(relay, step);
 
         if (close)
+        {
             await CompleteStepAsync(step, result.Transcript, result.Report, ct);
+            Ended(step, "succeeded");
+        }
 
         return result;
+    }
+
+    /// <summary>When each step this pass works began, until it ends.</summary>
+    private readonly Dictionary<Guid, long> _began = [];
+
+    private void Ended(IStepRecorder step, string outcome)
+    {
+        if (_began.Remove(step.StepId, out var began))
+            telemetry?.Ended(fleet, step.Key, outcome, Stopwatch.GetElapsedTime(began));
     }
 
     /// <summary>

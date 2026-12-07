@@ -1,8 +1,10 @@
+using System.Diagnostics.Metrics;
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Workflows;
 using Lembos.Platform.Worker.Workflows.InstanceStepGroups;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Temporalio.Testing;
 using static Lembos.Platform.Worker.Tests.Workflows.InstanceStepGroups.InstanceStepGroupAnswers;
@@ -129,6 +131,69 @@ public sealed class InstanceStepTranscriptTests
         Assert.HasCount(
             sequences.Distinct().Count(), sequences, $"A chunk number was used twice: {string.Join(", ", sequences)}");
         Assert.AreEqual(1, sequences[0]);
+    }
+
+    // ── What each step costs ──
+
+    /// <summary>The telemetry, and the steps it recorded as <c>fleet/step/outcome</c>, in order, until disposed.</summary>
+    private static (ToolStepTelemetry Telemetry, Func<List<string>> Recorded, MeterListener Listener) Listening()
+    {
+        var meters = new ServiceCollection().AddMetrics().BuildServiceProvider().GetRequiredService<IMeterFactory>();
+        var telemetry = new ToolStepTelemetry(meters);
+        var recorded = new List<string>();
+        var listener = new MeterListener();
+
+        listener.InstrumentPublished = (instrument, subscribed) =>
+        {
+            if (instrument.Meter.Scope == meters && instrument.Name == "lembos.tool.step.duration")
+                subscribed.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+        {
+            var named = tags.ToArray().ToDictionary(tag => tag.Key, tag => tag.Value?.ToString());
+            recorded.Add($"{named["fleet"]}/{named["step"]}/{named["outcome"]}");
+        });
+        listener.Start();
+
+        return (telemetry, () => recorded, listener);
+    }
+
+    // Why: an approved apply plans again in its step before it applies. Counted per phase, every apply would show
+    // twice, and its time would be split between two entries that each look short.
+    [TestMethod]
+    public async Task AStepWorkedInTwoPhases_IsCountedOnce_WhenItEnds()
+    {
+        var (telemetry, recorded, listener) = Listening();
+        using var _ = listener;
+        var orchestrator = Holding();
+        var steps = new ToolStepRecorder(orchestrator.Client, NullLogger.Instance, "module", telemetry);
+        var apply = Recorder(orchestrator, StepKeys.Apply);
+
+        await steps.PhaseAsync(
+            apply, (relay, _) => Prints(relay, null, "Planning..."), CancellationToken.None, close: false);
+        Assert.IsEmpty(recorded(), "A step that has not ended is not counted yet.");
+
+        await steps.PhaseAsync(
+            apply, (relay, _) => Prints(relay, null, "Applying..."), CancellationToken.None, start: false);
+
+        Assert.AreSequenceEqual(["module/apply/succeeded"], recorded());
+    }
+
+    // Why: a dashboard of only the steps that succeeded would show a fleet that never fails.
+    [TestMethod]
+    public async Task AStepThatFails_IsCountedAsFailed()
+    {
+        var (telemetry, recorded, listener) = Listening();
+        using var _ = listener;
+        var orchestrator = Holding(BlueprintToolType.Helm);
+        var steps = new ToolStepRecorder(orchestrator.Client, NullLogger.Instance, "helm", telemetry);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => steps.PhaseAsync<string>(
+            Recorder(orchestrator, StepKeys.Diff),
+            (_, _) => throw new InvalidOperationException("helm diff failed"),
+            CancellationToken.None));
+
+        Assert.AreSequenceEqual(["helm/diff/failed"], recorded());
     }
 
     // ── What each step reports ──

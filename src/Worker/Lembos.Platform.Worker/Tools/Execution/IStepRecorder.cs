@@ -23,6 +23,9 @@ internal interface IStepRecorder
     /// <summary>What the output is kept against: the step's execution in this attempt.</summary>
     Guid StepId { get; }
 
+    /// <summary>The step's key in its group, such as <c>init</c>, <c>plan</c> or <c>apply</c>.</summary>
+    string Key { get; }
+
     /// <summary>
     /// Which attempt at the step its output is counted under. When a worker goes away, the next attempt numbers its
     /// chunks apart from the ones that an earlier attempt left in the store.
