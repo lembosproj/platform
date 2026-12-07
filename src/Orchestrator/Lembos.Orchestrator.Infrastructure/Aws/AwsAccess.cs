@@ -76,17 +76,20 @@ internal sealed record AwsAccess(
     }
 
     /// <summary>Points a client at the endpoint, or at the region's AWS endpoint where there is none.</summary>
+    /// <remarks>
+    /// It signs for the region either way: an endpoint from the environment, <c>AWS_ENDPOINT_URL</c>, would otherwise
+    /// make the SDK sign for the environment's default region rather than this one.
+    /// </remarks>
     public void Point(ClientConfig config)
     {
+        var region = string.IsNullOrWhiteSpace(Region) ? DefaultRegion : Region;
+
         if (!string.IsNullOrWhiteSpace(EndpointUrl))
-        {
             config.ServiceURL = EndpointUrl;
-            config.AuthenticationRegion = string.IsNullOrWhiteSpace(Region) ? DefaultRegion : Region;
-        }
         else
-        {
-            config.RegionEndpoint = RegionEndpoint.GetBySystemName(string.IsNullOrWhiteSpace(Region) ? DefaultRegion : Region);
-        }
+            config.RegionEndpoint = RegionEndpoint.GetBySystemName(region);
+
+        config.AuthenticationRegion = region;
     }
 
     /// <summary>

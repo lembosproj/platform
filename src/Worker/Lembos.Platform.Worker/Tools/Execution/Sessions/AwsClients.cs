@@ -38,20 +38,25 @@ internal static class AwsClients
     /// Points a client at the emulator when there is one, and at the region otherwise.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The same rule that the provider block follows. An emulator is what marks an emulated account. A client left
     /// alone would call the real service with credentials that, for a real account, would work. A partition other
     /// than the commercial one is not an emulator: its region is enough for the SDK to find its endpoints.
+    /// </para>
+    /// <para>
+    /// It always signs for the region, too. An endpoint from the environment, <c>AWS_ENDPOINT_URL</c>, overrides the
+    /// region's own, and the SDK then signs for the environment's default region rather than the client's. Against
+    /// an emulator that keeps a store per region, a state lock table is then made in one region and asked for in
+    /// another. For an endpoint the region names, signing for the region is what the SDK does anyway.
+    /// </para>
     /// </remarks>
     public static void Point(ClientConfig config, string? emulatorUrl, string region)
     {
         if (emulatorUrl is { } endpoint)
-        {
             config.ServiceURL = endpoint;
-            config.AuthenticationRegion = region;
-        }
         else
-        {
             config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(region);
-        }
+
+        config.AuthenticationRegion = region;
     }
 }

@@ -47,7 +47,8 @@ public class AwsAccessTests
     }
 
     // Why: an emulated account, or MinIO, has to be asked at its own endpoint — signing for a region all the same.
-    // Pointed at AWS instead, the platform would authenticate in one place and write somewhere else.
+    // Pointed at AWS instead, the platform would authenticate in one place and write somewhere else. A region signs
+    // for itself too: an endpoint from the environment, AWS_ENDPOINT_URL, would otherwise sign for its default region.
     [TestMethod]
     public void AnEndpointIsAskedThere_AndARegionOtherwise()
     {
@@ -60,6 +61,7 @@ public class AwsAccessTests
         Assert.AreEqual("https://floci.invalid:4566", emulated.ServiceURL.TrimEnd('/'));
         Assert.AreEqual(AwsAccess.DefaultRegion, emulated.AuthenticationRegion);
         Assert.AreEqual("eu-north-1", aws.RegionEndpoint.SystemName);
+        Assert.AreEqual("eu-north-1", aws.AuthenticationRegion);
     }
 
     // Why: an external ID is only sent when a role is assumed. Written without one, it would be ignored, and whoever
