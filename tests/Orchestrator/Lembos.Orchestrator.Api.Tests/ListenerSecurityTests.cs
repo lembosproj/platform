@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -5,6 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using Lembos.ServiceDefaults;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace Lembos.Orchestrator.Api.Tests;
@@ -158,6 +161,57 @@ public class ListenerSecurityTests
         Assert.AreEqual(HttpStatusCode.OK, await Status(publicPort, "/api"));
 
         await app.StopAsync(TestContext.CancellationToken);
+    }
+
+    // Why: a probe every few seconds outnumbers the requests of a quiet service. Counted, the Worker's request rate
+    // is its probes and nothing else, and every other service's error rate and latency are diluted by them.
+    [TestMethod]
+    [DataRow(true, DisplayName = "On the management port")]
+    [DataRow(false, DisplayName = "Mapped beside the routes, in development")]
+    public async Task HealthProbes_AreNotCountedAsRequests_AndRoutesAre(bool managementPort)
+    {
+        // Given
+        var publicPort = FreePort();
+        var probePort = managementPort ? FreePort() : publicPort;
+        await using var app = managementPort
+            ? Service(Environments.Production, $"http://127.0.0.1:{publicPort};http://127.0.0.1:{probePort}",
+                ("Listeners:EncryptedByMesh", "true"),
+                ("HealthChecks:Port", probePort.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            : Service(Environments.Development, $"http://127.0.0.1:{publicPort}");
+
+        var counted = new ConcurrentQueue<string>();
+        var meters = app.Services.GetRequiredService<IMeterFactory>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, subscribed) =>
+        {
+            if (instrument.Meter.Scope == meters && instrument.Name == "http.server.request.duration")
+                subscribed.EnableMeasurementEvents(instrument);
+        };
+        // One entry per request counted; a probe on the management port matches no route, so it would have none.
+        listener.SetMeasurementEventCallback<double>((_, _, tags, _) =>
+        {
+            var route = "(no route)";
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "http.route")
+                    route = tag.Value?.ToString() ?? route;
+            }
+
+            counted.Enqueue(route);
+        });
+        listener.Start();
+
+        await app.StartAsync(TestContext.CancellationToken);
+        using var client = new HttpClient();
+
+        // When
+        await client.GetAsync($"http://127.0.0.1:{probePort}/health", TestContext.CancellationToken);
+        await client.GetAsync($"http://127.0.0.1:{probePort}/alive", TestContext.CancellationToken);
+        await client.GetAsync($"http://127.0.0.1:{publicPort}/api", TestContext.CancellationToken);
+        await app.StopAsync(TestContext.CancellationToken);
+
+        // Then
+        Assert.AreSequenceEqual(["/api"], counted.ToList());
     }
 
     // Why: the management port is the one listener allowed to stay plain, because it answers nothing but health.

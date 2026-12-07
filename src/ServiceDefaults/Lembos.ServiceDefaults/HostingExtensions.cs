@@ -272,8 +272,9 @@ public static class HostingExtensions
             if (configured.Port is not null || !configured.IsServed(app.Environment.IsDevelopment()))
                 return app;
 
-            app.MapHealthChecks(HealthEndpointPath);
-            app.MapHealthChecks(AlivenessEndpointPath, LivenessOnly);
+            // Left out of the HTTP metrics, as the management port leaves them out, and as tracing does.
+            app.MapHealthChecks(HealthEndpointPath).DisableHttpMetrics();
+            app.MapHealthChecks(AlivenessEndpointPath, LivenessOnly).DisableHttpMetrics();
 
             return app;
         }

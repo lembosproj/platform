@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -57,6 +58,15 @@ internal sealed class ManagementPortStartupFilter(int port) : IStartupFilter
         {
             app.UseWhen(context => context.Connection.LocalPort == port, management =>
             {
+                // The kubelet's probes are not requests anybody made: counted, they are every request a service with
+                // no other traffic shows, and they dilute the error rate and latency of the rest.
+                management.Use((context, nextInBranch) =>
+                {
+                    if (context.Features.Get<IHttpMetricsTagsFeature>() is { } metrics)
+                        metrics.MetricsDisabled = true;
+
+                    return nextInBranch(context);
+                });
                 management.UseHealthChecks(HostingExtensions.HealthEndpointPath);
                 management.UseHealthChecks(HostingExtensions.AlivenessEndpointPath, HostingExtensions.LivenessOnly);
                 management.Run(context =>
