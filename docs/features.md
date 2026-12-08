@@ -332,8 +332,9 @@ layer is settled by ADR006.
   machines are declared in code, authenticate with keys the setup tool mints, and change only where they
   reach.
 - **Callers outside the platform have budgets**: a script or the CLI signed in as somebody, a pipeline on a
-  team's service account, an integration — each may spend so much query cost, make so many changes and open
-  so many subscriptions a minute, and is told `RATE_LIMITED` and when to retry once it has. The Portal and
+  team's service account, an integration — each may spend so much query cost and make so many changes a
+  minute, and is told `RATE_LIMITED` and when to retry once it has. Subscriptions are the platform's own: they
+  are in the internal schema only, so no outside caller opens one. The Portal and
   the platform's own machines are not budgeted, and an operator can leave a trusted integration out. An
   address that keeps failing to authenticate is turned away before its tokens reach Identity (ADR009).
 - **The Portal acts as the person**, on every read and write, so what a screen shows is what that person
