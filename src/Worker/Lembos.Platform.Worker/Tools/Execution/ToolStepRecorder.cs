@@ -77,13 +77,13 @@ internal sealed class ToolStepRecorder(
         {
             result = await work(relay.Append, ct);
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested && WorkerIsShuttingDown)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && InterruptionRetry is { } retryAfter)
         {
-            // Not cancelled: the worker is going away, and the work is taken up again by the next one (ADR012). The
-            // step says so rather than reading as somebody's cancel while it waits; what it printed is kept, and the
-            // next try's output follows it.
+            // Not cancelled: the worker is going away, or its heartbeat lapsed, and the work is taken up again (ADR012).
+            // The step says so rather than reading as somebody's cancel while it waits; what it printed is kept, and
+            // the next try's output follows it.
             await FlushAsync(relay, step);
-            await RecordStepInterruptedAsync(step);
+            await RecordStepInterruptedAsync(step, retryAfter);
             Ended(step, "interrupted");
             throw;
         }
@@ -311,17 +311,17 @@ internal sealed class ToolStepRecorder(
             CancellationToken.None);
     }
 
-    /// <summary>Records that a step's worker went away while it ran, and when it will be tried again.</summary>
+    /// <summary>Records that a step's work was interrupted while it ran, and when it will be tried again.</summary>
     /// <remarks>
     /// No part of the transcript goes with it. What the step printed is already in the store, and stays there ahead of
-    /// the next attempt's output. It is recorded once the tool has stopped, and the activity then reports the
-    /// interruption itself, so the next try waits <see cref="ToolInterruption.RetryAfterReported"/>. The time is
-    /// counted from now, and the workflow's wait from when the activity has ended, so the try comes a moment after it.
+    /// the next attempt's output. It is recorded once the tool has stopped. <paramref name="retryAfter"/> is the wait
+    /// the workflow takes for this cause (<see cref="ToolInterruption.RetryAfterCancel"/>). The time is counted from
+    /// now, and the workflow's wait from when the activity has ended, so the try comes a moment after it.
     /// </remarks>
-    public Task RecordStepInterruptedAsync(IStepRecorder step) =>
+    public Task RecordStepInterruptedAsync(IStepRecorder step, TimeSpan retryAfter) =>
         WriteAsync(
             "record the interruption of a step", step.LogId,
-            () => step.InterruptAsync(DateTimeOffset.UtcNow + ToolInterruption.RetryAfterReported, CancellationToken.None),
+            () => step.InterruptAsync(DateTimeOffset.UtcNow + retryAfter, CancellationToken.None),
             CancellationToken.None);
 
     /// <summary>Closes a phase the work's cancellation stopped, with what it had printed by then.</summary>
@@ -350,9 +350,15 @@ internal sealed class ToolStepRecorder(
             CancellationToken.None);
     }
 
-    private static bool WorkerIsShuttingDown =>
+    /// <summary>When the work is tried again, where the token fired for an interruption rather than a cancel.</summary>
+    private static TimeSpan? InterruptionRetry =>
         ActivityExecutionContext.HasCurrent
-        && ActivityExecutionContext.Current.CancelReason == ActivityCancelReason.WorkerShutdown;
+            ? ToolInterruption.RetryAfterCancel(
+                ActivityExecutionContext.Current.CancelReason,
+                ActivityExecutionContext.Current.Info.StartedTime,
+                ActivityExecutionContext.Current.Info.StartToCloseTimeout,
+                DateTime.UtcNow)
+            : null;
 
     /// <summary>
     /// The last chunk number that each step's relays have used, so a second phase in the same step goes on from it.

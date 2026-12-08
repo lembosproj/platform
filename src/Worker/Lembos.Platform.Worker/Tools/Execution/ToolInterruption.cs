@@ -1,3 +1,4 @@
+using Temporalio.Activities;
 using Temporalio.Api.Enums.V1;
 using Temporalio.Exceptions;
 
@@ -42,6 +43,28 @@ internal static class ToolInterruption
     public static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(6);
 
     private const string SdkShutdownMessage = "Worker is shutting down";
+
+    /// <summary>
+    /// When an activity's token fired because its work was interrupted, how long until the workflow tries the work
+    /// again. Null when somebody cancelled it, or for any other reason.
+    /// </summary>
+    /// <remarks>
+    /// The step must say what the workflow will do. A lapsed heartbeat reaches the activity as a timeout, and the
+    /// workflow reads that timeout as an interruption and tries again after <see cref="RetryAfter"/>. Recorded as a
+    /// cancel, the step closed its group under that retry, and the group read as cancelled by nobody. The SDK names a
+    /// heartbeat timeout and the start-to-close limit alike, so the time the activity has run tells them apart: only the
+    /// first is an interruption.
+    /// </remarks>
+    /// <param name="startedAt">When the activity started, in UTC.</param>
+    /// <param name="startToClose">The activity's start-to-close limit, if it has one.</param>
+    /// <param name="now">The time the token fired, in UTC.</param>
+    public static TimeSpan? RetryAfterCancel(
+        ActivityCancelReason reason, DateTime startedAt, TimeSpan? startToClose, DateTime now) => reason switch
+        {
+            ActivityCancelReason.WorkerShutdown => RetryAfterReported,
+            ActivityCancelReason.Timeout when startToClose is not { } limit || now - startedAt < limit => RetryAfter,
+            _ => null
+        };
 
     /// <summary>How long the next attempt waits after <paramref name="error"/>, which <see cref="Is"/> says is one.</summary>
     public static TimeSpan RetryDelay(Exception error) => IsReported(error) ? RetryAfterReported : RetryAfter;

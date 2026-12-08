@@ -14,7 +14,9 @@ namespace Lembos.Platform.Worker.Tools.Execution;
 /// <para>
 /// This is only for a cancel that somebody asked for. A worker that shuts down also fires the token, and interrupts
 /// the tool the same way. But nobody cancelled that work, and nothing about it failed. It is reported as interrupted,
-/// and the workflow takes it up again on the next worker (<see cref="ToolInterruption"/>).
+/// and the workflow takes it up again on the next worker (<see cref="ToolInterruption"/>). A lapsed heartbeat fires the
+/// token too, once Temporal has timed the activity out. What the activity throws then is never read, and its step says
+/// interrupted, as the workflow's retry expects.
 /// </para>
 /// </remarks>
 internal static class ToolActivity

@@ -106,9 +106,13 @@ internal sealed class AdvanceWorkflowCommandHandler(
 
     /// <summary>
     /// How an attempt ended, from its groups: failed where a step could not do its work, rejected where a person said
-    /// no, superseded where a newer release took a destination over, cancelled where a person stopped a group, and
-    /// succeeded otherwise.
+    /// no, superseded where a newer release took a destination over, cancelled where a person stopped a group, failed
+    /// again where a group stopped though nobody cancelled it, and succeeded otherwise.
     /// </summary>
+    /// <remarks>
+    /// A group stopped by nobody did not finish its work, so the attempt is not a success. Read as one, a drift check
+    /// whose only group had stopped said Succeeded with no finding, and offered no retry.
+    /// </remarks>
     private static (AttemptStatus Status, string? Reason) EndingOf(IReadOnlyList<GroupExecution> ran)
     {
         string KeysOf(StepStatus status) =>
@@ -122,6 +126,8 @@ internal sealed class AdvanceWorkflowCommandHandler(
                 ? (AttemptStatus.Superseded, $"A newer release took over {KeysOf(StepStatus.Superseded)}.")
             : ran.Any(execution => execution.CancellationReason is not null)
                 ? (AttemptStatus.Cancelled, $"A person stopped {string.Join(", ", ran.Where(execution => execution.CancellationReason is not null).Select(execution => execution.GroupKey))}.")
+            : ran.Any(execution => execution.Status == StepStatus.Cancelled)
+                ? (AttemptStatus.Failed, $"{KeysOf(StepStatus.Cancelled)} stopped before it finished, and nobody cancelled it.")
             : (AttemptStatus.Succeeded, null);
     }
 }

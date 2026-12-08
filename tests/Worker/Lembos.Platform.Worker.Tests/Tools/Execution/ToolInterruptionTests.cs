@@ -1,4 +1,5 @@
 using Lembos.Platform.Worker.Tools.Execution;
+using Temporalio.Activities;
 using Temporalio.Exceptions;
 
 namespace Lembos.Platform.Worker.Tests.Tools.Execution;
@@ -41,5 +42,30 @@ public class ToolInterruptionTests
     {
         Assert.IsFalse(ToolInterruption.Is(new ApplicationFailureException("terraform apply failed")));
         Assert.IsFalse(ToolInterruption.Is(new InvalidOperationException("Error: creating ElastiCache Replication Group")));
+    }
+
+    // Why: on a lab whose node stalled, a drift check's heartbeat lapsed. The workflow read the timeout as an
+    // interruption and waited to try again, but the step recorded it as somebody's cancel and closed the group, so the
+    // retry found nothing to run and the check read Succeeded with no finding.
+    [TestMethod]
+    public void ALapsedHeartbeat_IsAnInterruption_ButTheStartToCloseLimitAndAPersonsCancelAreNot()
+    {
+        // Given
+        var started = new DateTime(2026, 12, 8, 7, 0, 7, DateTimeKind.Utc);
+        var limit = TimeSpan.FromHours(1);
+
+        // When
+        var heartbeat = ToolInterruption.RetryAfterCancel(ActivityCancelReason.Timeout, started, limit, started.AddSeconds(65));
+        var pastTheLimit = ToolInterruption.RetryAfterCancel(ActivityCancelReason.Timeout, started, limit, started.AddHours(1));
+        var shutdown = ToolInterruption.RetryAfterCancel(ActivityCancelReason.WorkerShutdown, started, limit, started.AddSeconds(30));
+        var cancelled = ToolInterruption.RetryAfterCancel(ActivityCancelReason.CancelRequested, started, limit, started.AddSeconds(30));
+        var gone = ToolInterruption.RetryAfterCancel(ActivityCancelReason.GoneFromServer, started, limit, started.AddSeconds(30));
+
+        // Then
+        Assert.AreEqual(ToolInterruption.RetryAfter, heartbeat);
+        Assert.IsNull(pastTheLimit);
+        Assert.AreEqual(ToolInterruption.RetryAfterReported, shutdown);
+        Assert.IsNull(cancelled);
+        Assert.IsNull(gone);
     }
 }

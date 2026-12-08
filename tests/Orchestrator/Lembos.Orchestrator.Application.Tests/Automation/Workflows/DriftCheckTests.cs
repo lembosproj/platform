@@ -668,4 +668,37 @@ public class DriftCheckTests
         Assert.IsNull(read.CannotBeCheckedBecause);
         Assert.IsNull(read.LatestCheck);
     }
+
+    // ── A group that stopped though nobody cancelled it ──
+
+    // Why: on the lab a drift check's heartbeat lapsed, and its worker ended the group as cancelled though nobody had
+    // asked. The check then read Succeeded with no finding, and offered no retry.
+    [TestMethod]
+    public async Task ACheckWhoseGroupStopped_ThoughNobodyCancelledIt_Fails()
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        await StandAsync(scenario);
+        var group = await GroupOfAsync(await RequestAsync(scenario));
+        await PrepareAsync(group.Id);
+
+        // When
+        await using (var writing = _database.NewContext())
+        {
+            await new MarkGroupCancelledCommandHandler(
+                    new GroupExecutionRepository(writing), new StepTranscriptRecorder(_store), new TestPrincipal(null))
+                .Handle(new MarkGroupCancelledCommand(group.Id, InstanceWorkflow.Keys.Drift), CancellationToken.None);
+            await writing.SaveChangesAsync();
+        }
+
+        await VersionProvisions.AdvanceAsync(_database, group.WorkflowId);
+
+        // Then
+        await using var reading = _database.NewContext();
+        var attempt = (await new WorkflowRepository(reading).GetAsync(group.WorkflowId))!.LatestAttempt!;
+
+        Assert.AreEqual(StepStatus.Cancelled, (await GroupOfAsync(group.WorkflowId)).Status);
+        Assert.AreEqual(AttemptStatus.Failed, attempt.Status);
+        StringAssert.Contains(attempt.Reason, "nobody cancelled it");
+    }
 }

@@ -500,7 +500,10 @@ stopped, so then the next try waits only for the next worker, half a minute. A m
 window says nothing of the tool, so then the next try waits out that grace, six minutes, by which the tool has stopped.
 The step goes back to waiting meanwhile, with what it had printed, a note that it will be tried again, and when the
 next try is due, rather than cancelled, which nobody did. The worker that reports the interruption sends that time, since
-the wait is the worker's; the run counts down to it. Its next try's output is counted under the group's interruptions
+the wait is the worker's; the run counts down to it. A missed heartbeat on a worker that is still running — a node
+that stalled — reaches the activity as a timeout of its token, and the step says interrupted then too, with the six
+minutes: only a person's cancel ends a step as cancelled. An attempt whose group ended cancelled though nobody asked
+reads **failed**, never succeeded, so it can be retried. Its next try's output is counted under the group's interruptions
 ([ADR013](./adr013-observability.md)). An apply interrupted mid-change goes on only while its new plan does no more
 than what is left of the approved one (above). A lock still held at the next try is the killed case, and is reported for a person as below.
 
