@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Resources;
 using Lembos.Orchestrator.Application.Common;
@@ -30,6 +31,26 @@ internal sealed class ResourceReadStore(OrchestratorDbContext context) : IResour
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<ResourceModel>([.. items.Select(resource => Map(resource)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<ResourceModel>> ListPageAsync(
+        ListResourcesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, resource => Map(resource));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Resource> Listed(ListResourcesQuery query)
+    {
         var source = context.Resources.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -52,15 +73,12 @@ internal sealed class ResourceReadStore(OrchestratorDbContext context) : IResour
         if (query.OwnerIds is { } resourceOwners)
             source = source.Where(resource => resourceOwners.Contains(resource.OwnerId));
 
-        var total = await source.CountAsync(ct);
-        var items = await source
+        return source
             .Include(resource => resource.CreatedBy)
             .Include(resource => resource.LastModifiedBy)
-            .OrderBy(resource => resource.Name.Namespace).ThenBy(resource => resource.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<ResourceModel>([.. items.Select(resource => Map(resource)!)], page, pageSize, total);
+            .OrderBy(resource => resource.Name.Namespace)
+            .ThenBy(resource => resource.Name.Name)
+            .ThenBy(resource => resource.Id);
     }
 
     private IQueryable<Resource> Detailed() =>

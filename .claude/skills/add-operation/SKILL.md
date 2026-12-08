@@ -79,8 +79,10 @@ Rules:
   question, a Domain `I<Aggregate>Reader`. Narrow in SQL, then ask the aggregate — never re-express a
   domain rule as a SQL predicate.
 - Read models are named `…Model` (or `…Dto` for nested shapes), never `…Response`.
-- Lists take `Page`/`PageSize` with `Paging.DefaultPage`/`Paging.DefaultPageSize` and return
-  `PagedResult<T>`.
+- A new list is a page query: `ListXPageQuery(ListXQuery Filter, PagingArguments Paging)` returning GreenDonut's
+  `Page<T>` (`GreenDonut.Data.Primitives`, allowed in the Application layer). The filter record holds the filters only.
+  The 22 lists that predate 1.0 also keep an offset query (`Page`/`PageSize`, `PagedResult<T>`) for their deprecated
+  offset field; a new list gets no offset twin (ADR009).
 
 ## 3. Validator — shape only
 
@@ -93,8 +95,12 @@ can name what was expected.
 
 - Port: a method on the interface in `Application/<Module>/<Aggregate>/<Aggregate>Queries.cs`.
 - Implementation: the `internal sealed` class in `Infrastructure/ReadStores/<Module>/`. Use
-  `AsNoTracking()`, `ReadStoreMapping.Normalize(page, pageSize)` for paging, and map domain →
-  model in Infrastructure (the only layer that sees both).
+  `AsNoTracking()`, and map domain → model in Infrastructure (the only layer that sees both).
+- A list reads a keyset page: one private `Listed(query)` that filters, includes and orders by the list's sort key and
+  then `ThenBy(x => x.Id)`, read with `.ReadPageAsync(paging, ct)` and mapped with `page.MapItems(paging, Map)` so each
+  model keeps its entity's cursor. A filter only the aggregate can answer pages in memory with `ToKeysetPage`
+  (`CredentialReadStore`). Add a test beside `ReadStores/KeysetPagingTests`: a row added before the cursor neither
+  repeats nor skips a row.
 - Converted JSON columns are materialized and mapped in memory, not projected in SQL.
 - Prefer `Include` over `SelectMany` projections that need SQL `APPLY` — tests run on SQLite.
 - A new read store / repository / reader is registered in `Infrastructure/DependencyInjection.cs`.
@@ -113,9 +119,10 @@ In `src/Orchestrator/Lembos.Orchestrator.GraphQL/<Module>/<Aggregate>/`:
   command, then **re-reads by the input's id** and returns the model (only `create…` uses the returned id). Follow the
   existing `Reread` helper. A type with no payload yet gets a `<Type>Payload` record beside its mutations, as
   `ApiPayload` is (ADR009); an id is `IdPayload`, a count `CountPayload`.
-- **Query** — a method on `[QueryType] <Aggregate>Queries` with `[Operation<TQuery>]`. Lists use
-  `[UseOffsetPaging(IncludeTotalCount = true)]`, `skip`/`take`, `OffsetPaging.ToPage`, and
-  `result.ToSegment()`.
+- **Query** — a method on `[QueryType] <Aggregate>Queries` with `[Operation<TQuery>]`. A list is a connection,
+  `<list>Connection`: `[UseConnection(IncludeTotalCount = true)]`, a `PagingArguments paging` parameter, and
+  `new PageConnection<TModel>(page)` (see `GetApisConnectionAsync`). The deprecated offset fields beside the old
+  lists (`[UseOffsetPaging]`, `OffsetPaging.ToPage`) are kept until 2.0 and never copied.
 - **Related entity on a model** — a resolver on `[ObjectType<TModel>] <Aggregate>Node`, with
   `[FieldPermission(PermissionNames.X)]` for the *related* entity's read permission, resolved through a
   `[DataLoader]` (batched by-ids on the read store) — never a per-row query.

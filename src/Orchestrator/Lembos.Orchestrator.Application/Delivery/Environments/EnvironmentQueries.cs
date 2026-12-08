@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
@@ -170,6 +171,12 @@ public interface IEnvironmentReadStore
         ListEnvironmentsQuery query,
         CancellationToken ct = default);
 
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<EnvironmentModel>> ListPageAsync(
+        ListEnvironmentsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>
     /// Batched by-id lookup, so a field that resolves an environment per parent costs one query and not N.
     /// </summary>
@@ -238,6 +245,21 @@ internal sealed class ListEnvironmentsQueryHandler(IEnvironmentReadStore store)
         ListEnvironmentsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListEnvironmentsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.DeliveryEnvironmentsRead)]
+public sealed record ListEnvironmentsPageQuery(ListEnvironmentsQuery Filter, PagingArguments Paging)
+    : IQuery<ListEnvironmentsPageQuery, Page<EnvironmentModel>>;
+
+internal sealed class ListEnvironmentsPageQueryHandler(IEnvironmentReadStore store)
+    : IRequestHandler<ListEnvironmentsPageQuery, ValueTask<Page<EnvironmentModel>>>
+{
+    public async ValueTask<Page<EnvironmentModel>> Handle(
+        ListEnvironmentsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

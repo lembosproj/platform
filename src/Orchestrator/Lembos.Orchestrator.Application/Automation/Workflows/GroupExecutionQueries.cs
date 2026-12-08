@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
@@ -81,6 +82,12 @@ public interface IGroupExecutionReadStore
         Guid artifactId,
         int page,
         int pageSize,
+        CancellationToken ct = default);
+
+    /// <summary>The same deploys, a keyset page at a time (ADR009).</summary>
+    Task<Page<GroupExecutionSummaryDto>> ListCarryingPageAsync(
+        Guid artifactId,
+        PagingArguments paging,
         CancellationToken ct = default);
 
     /// <summary>
@@ -174,6 +181,23 @@ internal sealed class ListGroupExecutionsDeployingArtifactQueryHandler(IGroupExe
         await store.ListCarryingAsync(
             request.ArtifactId, Math.Max(request.Page, 1), Math.Clamp(request.PageSize, 1, Paging.DefaultPageSize),
             cancellationToken);
+}
+
+/// <summary>The deploys of <see cref="ListGroupExecutionsDeployingArtifactQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
+public sealed record ListGroupExecutionsDeployingArtifactPageQuery(
+    ListGroupExecutionsDeployingArtifactQuery Filter,
+    PagingArguments Paging)
+    : IQuery<ListGroupExecutionsDeployingArtifactPageQuery, Page<GroupExecutionSummaryDto>>;
+
+internal sealed class ListGroupExecutionsDeployingArtifactPageQueryHandler(IGroupExecutionReadStore store)
+    : IRequestHandler<ListGroupExecutionsDeployingArtifactPageQuery, ValueTask<Page<GroupExecutionSummaryDto>>>
+{
+    public async ValueTask<Page<GroupExecutionSummaryDto>> Handle(
+        ListGroupExecutionsDeployingArtifactPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListCarryingPageAsync(request.Filter.ArtifactId, request.Paging, cancellationToken);
 }
 
 /// <summary>A group execution that has gone quiet while a step of it runs.</summary>

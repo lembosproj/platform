@@ -73,8 +73,10 @@
             string.IsNullOrWhiteSpace(term) ? null : term,
             status: "Active",
             isBuiltIn: null,
-            skip: 0,
-            take: Limit,
+            first: Limit,
+            after: null,
+            last: null,
+            before: null,
             cancellationToken: cancellationToken);
 
         // An empty list on failure rather than a throw: this runs on every keystroke, and an exception here
@@ -84,7 +86,7 @@
 
         var excluded = Exclude ?? [];
 
-        return (result.Data?.Roles?.Items ?? [])
+        return (result.Data?.RolesConnection?.Nodes ?? [])
             .Where(role => !excluded.Contains(role.Id))
             .Where(role => !ForPerson || !role.MachineOnly)
             .Select(role => new RoleOption(role.Id, role.Name, role.Description, role.PermissionCount));

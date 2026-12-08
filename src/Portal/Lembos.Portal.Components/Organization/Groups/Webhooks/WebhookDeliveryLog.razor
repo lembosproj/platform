@@ -74,7 +74,7 @@
             }
         </ul>
 
-        <Pager Count="@Pages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+        <CursorPager Links="@_links" LinkClicked="@OnPageChanged" />
     </ChildContent>
 </RequestState>
 

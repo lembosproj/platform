@@ -79,15 +79,17 @@
             // catalogue has stopped offering. It is still reachable by link and by the list's own filter.
             status: "Active",
             parentBusinessDomainId: null,
-            skip: 0,
-            take: Limit,
+            first: Limit,
+            after: null,
+            last: null,
+            before: null,
             ownerIds: null,
             cancellationToken: cancellationToken);
 
         if (result.IsErrorResult())
             return [];
 
-        return (result.Data?.BusinessDomains?.Items ?? [])
+        return (result.Data?.BusinessDomainsConnection?.Nodes ?? [])
             .Where(domain => domain.Id != Exclude)
             .Select(domain => new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type));
     }

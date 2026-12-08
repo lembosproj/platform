@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.Resources;
 using Lembos.Orchestrator.Application.Common;
@@ -28,6 +29,9 @@ public static partial class ResourceQueries
 
     [Operation<ListResourcesQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use resourcesConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<ResourceModel>> GetResourcesAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -46,5 +50,27 @@ public static partial class ResourceQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>resources</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListResourcesPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<ResourceModel>> GetResourcesConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        Guid? softwareSystemId = null,
+        Guid? blueprintId = null,
+        IReadOnlyList<Guid>? ownerIds = null)
+    {
+        var page = await mediator.SendAsync<ListResourcesPageQuery, Page<ResourceModel>>(
+            new ListResourcesPageQuery(
+                new ListResourcesQuery(search, status, softwareSystemId, blueprintId, OwnerIds: ownerIds),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<ResourceModel>(page);
     }
 }

@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Automation.Webhooks;
 using Lembos.Orchestrator.Application.Common;
@@ -25,6 +26,9 @@ public static partial class WebhookQueries
 
     [Operation<ListWebhookDeliveriesQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use webhookDeliveriesConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<WebhookDeliveryModel>> GetWebhookDeliveriesAsync(
         Guid webhookId,
         IMediator mediator,
@@ -38,6 +42,22 @@ public static partial class WebhookQueries
             new ListWebhookDeliveriesQuery(webhookId, page, pageSize), cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>webhookDeliveries</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListWebhookDeliveriesPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<WebhookDeliveryModel>> GetWebhookDeliveriesConnectionAsync(
+        PagingArguments paging,
+        Guid webhookId,
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var page = await mediator.SendAsync<ListWebhookDeliveriesPageQuery, Page<WebhookDeliveryModel>>(
+            new ListWebhookDeliveriesPageQuery(new ListWebhookDeliveriesQuery(webhookId), paging),
+            cancellationToken);
+
+        return new PageConnection<WebhookDeliveryModel>(page);
     }
 
     /// <param name="entityType"><c>environment</c>, <c>component</c> or <c>resource</c>.</param>

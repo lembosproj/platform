@@ -25,10 +25,13 @@ fragment NotificationPageFields on NotificationPage {
   workflowId
 }
 
-query ListNotifications($unread: Boolean, $open: Boolean, $topic: String, $skip: Int, $take: Int) {
-  notifications(unread: $unread, open: $open, topic: $topic, skip: $skip, take: $take) {
+query ListNotifications($unread: Boolean, $open: Boolean, $topic: String, $first: Int, $after: String, $last: Int, $before: String) {
+  notificationsConnection(unread: $unread, open: $open, topic: $topic, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...NotificationFields
     }
   }

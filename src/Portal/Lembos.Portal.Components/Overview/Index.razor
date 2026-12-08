@@ -315,8 +315,8 @@ else
         }
 
         _summary = data.InboxSummary;
-        _forYouTotal = data.Notifications?.TotalCount;
-        _forYou = [.. (data.Notifications?.Items ?? []).Select(ForYou)];
+        _forYouTotal = data.NotificationsConnection?.TotalCount;
+        _forYou = [.. (data.NotificationsConnection?.Nodes ?? []).Select(ForYou)];
     }
 
     /// <summary>
@@ -423,7 +423,7 @@ else
 
         _quarantined =
         [
-            .. (data.Artifacts?.Items ?? []).Select(artifact => new OverviewItem(
+            .. (data.ArtifactsConnection?.Nodes ?? []).Select(artifact => new OverviewItem(
                 $"{artifact.Component?.QualifiedName ?? artifact.Repository}{(artifact.Tag is { } tag ? $":{tag}" : "")} is quarantined",
                 artifact.QuarantineReason,
                 EntityTypes.Artifacts.HrefFor(artifact.Id),
@@ -451,7 +451,7 @@ else
             return;
         }
 
-        _groups = [.. (groups.Data.Groups?.Items ?? []).Select(group => (group.Id, group.Name))];
+        _groups = [.. (groups.Data.GroupsConnection?.Nodes ?? []).Select(group => (group.Id, group.Name))];
 
         if (_groups.Count == 0)
             return;
@@ -470,16 +470,16 @@ else
 
         _owned =
         [
-            (EntityTypes.Environments, data.Environments?.TotalCount ?? 0,
-                Named(data.Environments?.Items, e => e.Id, e => e.QualifiedName)),
-            (EntityTypes.SoftwareSystems, data.SoftwareSystems?.TotalCount ?? 0,
-                Named(data.SoftwareSystems?.Items, e => e.Id, e => e.QualifiedName)),
-            (EntityTypes.Components, data.Components?.TotalCount ?? 0,
-                Named(data.Components?.Items, e => e.Id, e => e.QualifiedName)),
-            (EntityTypes.Resources, data.Resources?.TotalCount ?? 0,
-                Named(data.Resources?.Items, e => e.Id, e => e.QualifiedName)),
-            (EntityTypes.Blueprints, data.Blueprints?.TotalCount ?? 0,
-                Named(data.Blueprints?.Items, e => e.Id, e => e.QualifiedName))
+            (EntityTypes.Environments, data.EnvironmentsConnection?.TotalCount ?? 0,
+                Named(data.EnvironmentsConnection?.Nodes, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.SoftwareSystems, data.SoftwareSystemsConnection?.TotalCount ?? 0,
+                Named(data.SoftwareSystemsConnection?.Nodes, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Components, data.ComponentsConnection?.TotalCount ?? 0,
+                Named(data.ComponentsConnection?.Nodes, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Resources, data.ResourcesConnection?.TotalCount ?? 0,
+                Named(data.ResourcesConnection?.Nodes, e => e.Id, e => e.QualifiedName)),
+            (EntityTypes.Blueprints, data.BlueprintsConnection?.TotalCount ?? 0,
+                Named(data.BlueprintsConnection?.Nodes, e => e.Id, e => e.QualifiedName))
         ];
     }
 

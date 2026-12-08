@@ -1,6 +1,6 @@
 @page "/organization/groups"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListGroups_Groups_Items>
+@inherits EntityListPageBase<IListGroups_GroupsConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.Groups.Dialogs
 
@@ -82,7 +82,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -160,16 +160,16 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListGroups_Groups_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListGroups_GroupsConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListGroups.ExecuteAsync(
-            Search, Facet(StatusFacet), FacetId(ParentFacet), Skip, PageSize, cancellation);
+            Search, Facet(StatusFacet), FacetId(ParentFacet), First, After, Last, Before, cancellation);
+
+        var groups = result.Data?.GroupsConnection;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListGroups_Groups_Items>(
-                result.Data?.Groups?.TotalCount ?? 0,
-                result.Data?.Groups?.Items ?? []));
+            : (null, PagedItems.From(groups?.TotalCount ?? 0, groups?.Nodes, groups?.PageInfo, PageSize));
     }
 }

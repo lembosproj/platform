@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.ServiceAccounts;
@@ -94,7 +95,26 @@ internal sealed class ServiceAccountReadStore(OrchestratorDbContext context) : I
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
 
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<ServiceAccountModel>([.. items.Select(account => Map(account)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<ServiceAccountModel>> ListPageAsync(
+        ListServiceAccountsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, account => Map(account));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<ServiceAccount> Listed(ListServiceAccountsQuery query)
+    {
         var source = context.Principals.AsNoTracking().OfType<ServiceAccount>();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -109,20 +129,13 @@ internal sealed class ServiceAccountReadStore(OrchestratorDbContext context) : I
         if (query.RequiresDelegation is { } requiresDelegation)
             source = source.Where(account => account.RequiresDelegation == requiresDelegation);
 
-        var total = await source.CountAsync(ct);
-
         // The audit actor is included rather than projected away: "who created this integration" is the
         // question a list of machine principals is usually being read to answer.
-        var items = await source
+        return source
             .Include(account => account.CreatedBy)
             .Include(account => account.LastModifiedBy)
             .OrderBy(account => account.Name)
-            .ThenBy(account => account.Id)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<ServiceAccountModel>(
-            [.. items.Select(account => Map(account)!)], page, pageSize, total);
+            .ThenBy(account => account.Id);
     }
 
     // No Include of Roles: it is a batched field on the schema's ServiceAccount type.

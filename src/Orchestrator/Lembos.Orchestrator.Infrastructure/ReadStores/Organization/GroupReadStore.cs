@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Groups;
@@ -55,6 +56,26 @@ internal sealed class GroupReadStore(OrchestratorDbContext context) : IGroupRead
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<GroupModel>([.. items.Select(group => Map(group)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<GroupModel>> ListPageAsync(
+        ListGroupsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, group => Map(group));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Group> Listed(ListGroupsQuery query)
+    {
         var source = context.Groups.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -71,15 +92,10 @@ internal sealed class GroupReadStore(OrchestratorDbContext context) : IGroupRead
         if (query.MemberUserId is { } memberId)
             source = source.Where(group => group.Members.Any(member => member.Id == memberId));
 
-        var total = await source.CountAsync(ct);
-        var items = await source
+        return source
             .Include(group => group.CreatedBy)
             .Include(group => group.LastModifiedBy)
-            .OrderBy(group => group.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<GroupModel>([.. items.Select(group => Map(group)!)], page, pageSize, total);
+            .OrderBy(group => group.Name).ThenBy(group => group.Id);
     }
 
     // No Include of Members or ChildGroups: members are a batched field on the schema's Group type, and a group's

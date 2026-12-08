@@ -22,7 +22,7 @@ public class ComponentDeliveryContextTests
     private static IGetComponentDelivery_Spec Spec(params IGetComponentDelivery_Spec_Versions[] versions) =>
         Stub.Of<IGetComponentDelivery_Spec>(new { Versions = (IReadOnlyList<IGetComponentDelivery_Spec_Versions>)versions });
 
-    private static IGetComponentDelivery_Instances_Items Instance(
+    private static IGetComponentDelivery_Instances_Nodes Instance(
         string slot,
         bool drifted = false,
         bool unobserved = false,
@@ -34,10 +34,10 @@ public class ComponentDeliveryContextTests
         (Guid Id, string? Tag)? desired = null,
         (Guid Id, string? Tag)? running = null,
         StandingState? state = null) =>
-        Stub.Of<IGetComponentDelivery_Instances_Items>(new
+        Stub.Of<IGetComponentDelivery_Instances_Nodes>(new
         {
             // As the server works it out, unless the test names one.
-            Standing = Stub.Of<IGetComponentDelivery_Instances_Items_Standing>(new
+            Standing = Stub.Of<IGetComponentDelivery_Instances_Nodes_Standing>(new
             {
                 State = state ?? (drifted ? StandingState.Drifted
                     : outOfDate ? StandingState.OutOfDate
@@ -46,25 +46,25 @@ public class ComponentDeliveryContextTests
             }),
             Id = Guid.CreateVersion7(),
             EnvironmentId = environment ?? Guid.CreateVersion7(),
-            Environment = Stub.Of<IGetComponentDelivery_Instances_Items_Environment>(new { QualifiedName = $"{stage}-env", Stage = stage }),
+            Environment = Stub.Of<IGetComponentDelivery_Instances_Nodes_Environment>(new { QualifiedName = $"{stage}-env", Stage = stage }),
             SlotName = slot,
             HasDrifted = drifted,
             IsOutOfDate = outOfDate,
             AwaitingFirstObservation = unobserved,
             MustLeave = mustLeave || overdue,
             IsOverdue = overdue,
-            Desired = Stub.Of<IGetComponentDelivery_Instances_Items_Desired>(new
+            Desired = Stub.Of<IGetComponentDelivery_Instances_Nodes_Desired>(new
             {
                 ArtifactId = desired?.Id,
                 Artifact = desired is { } pinned
-                    ? Stub.Of<IGetComponentDelivery_Instances_Items_Desired_Artifact>(new { pinned.Id, pinned.Tag, Digest = "sha256:0123456789abcdef0123" })
+                    ? Stub.Of<IGetComponentDelivery_Instances_Nodes_Desired_Artifact>(new { pinned.Id, pinned.Tag, Digest = "sha256:0123456789abcdef0123" })
                     : null
             }),
-            Observed = Stub.Of<IGetComponentDelivery_Instances_Items_Observed>(new
+            Observed = Stub.Of<IGetComponentDelivery_Instances_Nodes_Observed>(new
             {
                 ArtifactId = running?.Id,
                 Artifact = running is { } ran
-                    ? Stub.Of<IGetComponentDelivery_Instances_Items_Observed_Artifact>(new { ran.Id, ran.Tag, Digest = "sha256:fedcba9876543210fedc" })
+                    ? Stub.Of<IGetComponentDelivery_Instances_Nodes_Observed_Artifact>(new { ran.Id, ran.Tag, Digest = "sha256:fedcba9876543210fedc" })
                     : null
             })
         });
@@ -74,7 +74,7 @@ public class ComponentDeliveryContextTests
 
     private static ComponentDeliveryContext Delivery(
         IGetComponentDelivery_Spec? spec = null,
-        IReadOnlyList<IGetComponentDelivery_Instances_Items>? instances = null,
+        IReadOnlyList<IGetComponentDelivery_Instances_Nodes>? instances = null,
         IReadOnlyList<IGetComponentDelivery_Admitted>? admitted = null,
         IReadOnlyList<IGetComponentDelivery_Stages>? stages = null)
     {

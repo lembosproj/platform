@@ -6,22 +6,29 @@ query ListBlueprints(
   $toolType: String
   $type: String
   $status: String
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  blueprints(
+  blueprintsConnection(
     search: $search
     toolType: $toolType
     type: $type
     status: $status
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type
@@ -449,8 +456,8 @@ mutation RemoveBlueprintDraftDimension($input: RemoveBlueprintDraftDimensionInpu
 
 # The environment blueprints a draft may be designed against, for the sheet that names them.
 query ListEnvironmentBlueprints {
-  blueprints(type: "Environment", status: "Active", take: 50) {
-    items {
+  blueprintsConnection(type: "Environment", status: "Active", first: 50) {
+    nodes {
       id
       qualifiedName
       description

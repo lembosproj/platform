@@ -14,6 +14,6 @@ public partial class ComponentArtifactsTab
         new(async cancellationToken =>
         {
             var result = await orchestrator.CountComponentArtifacts.ExecuteAsync(componentId, cancellationToken);
-            return result.IsErrorResult() ? null : result.Data?.Artifacts?.TotalCount;
+            return result.IsErrorResult() ? null : result.Data?.ArtifactsConnection?.TotalCount;
         }, revision);
 }

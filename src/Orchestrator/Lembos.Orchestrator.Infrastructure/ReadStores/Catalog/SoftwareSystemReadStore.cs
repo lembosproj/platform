@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Common;
@@ -30,6 +31,26 @@ internal sealed class SoftwareSystemReadStore(OrchestratorDbContext context) : I
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<SoftwareSystemModel>([.. items.Select(system => Map(system)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<SoftwareSystemModel>> ListPageAsync(
+        ListSoftwareSystemsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, system => Map(system));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<SoftwareSystem> Listed(ListSoftwareSystemsQuery query)
+    {
         var source = context.SoftwareSystems.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -50,15 +71,10 @@ internal sealed class SoftwareSystemReadStore(OrchestratorDbContext context) : I
         if (query.OwnerIds is { } systemOwners)
             source = source.Where(system => systemOwners.Contains(system.OwnerId));
 
-        var total = await source.CountAsync(ct);
-        var items = await source
+        return source
             .Include(system => system.CreatedBy)
             .Include(system => system.LastModifiedBy)
-            .OrderBy(system => system.Name.Namespace).ThenBy(system => system.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<SoftwareSystemModel>([.. items.Select(system => Map(system)!)], page, pageSize, total);
+            .OrderBy(system => system.Name.Namespace).ThenBy(system => system.Name.Name).ThenBy(system => system.Id);
     }
 
     private IQueryable<SoftwareSystem> Detailed() =>

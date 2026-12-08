@@ -1,0 +1,19 @@
+# A connection's place among its pages, for a numbered pager: the pages near the one in view, each with its number and
+# the cursor that reads it (ADR009, ADR017). Every list the Portal pages selects it as `pageInfo { ...PageLinks }`, so
+# one Portal type reads them all.
+fragment PageLinks on PageInfo {
+  hasNextPage
+  hasPreviousPage
+  forwardCursors {
+    ...PageCursorFields
+  }
+  backwardCursors {
+    ...PageCursorFields
+  }
+}
+
+# Its own fragment, so the generated type is named for it rather than for the first operation that spreads PageLinks.
+fragment PageCursorFields on PageCursor {
+  page
+  cursor
+}

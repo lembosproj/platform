@@ -338,7 +338,7 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Items> _generatedHere = [];
+    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Nodes> _generatedHere = [];
     private int _generatedTotal;
 
     /// <summary>Increased when work on the target is announced, so the Activity tab reads its rows again.</summary>
@@ -370,7 +370,7 @@
         };
 
     /// <summary>What was built through this target, when it is a registered one.</summary>
-    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Items> GeneratedHere => _generatedHere;
+    private IReadOnlyList<IGetExecutionTarget_GeneratedHere_Nodes> GeneratedHere => _generatedHere;
 
     private string GeneratedNote
     {
@@ -393,7 +393,7 @@
         if (result.IsErrorResult())
             return (result.Errors[0].Message, null);
 
-        _generatedHere = result.Data?.GeneratedHere?.Items ?? [];
+        _generatedHere = result.Data?.GeneratedHere?.Nodes ?? [];
         _generatedTotal = result.Data?.GeneratedHere?.TotalCount ?? 0;
 
         return (null, result.Data?.ExecutionTarget);
@@ -414,7 +414,7 @@
 
         if (!names.IsErrorResult())
         {
-            _environmentNames = (names.Data?.Environments?.Items ?? [])
+            _environmentNames = (names.Data?.EnvironmentsConnection?.Nodes ?? [])
                 .ToDictionary(environment => environment.Id, environment => environment.QualifiedName);
         }
     }

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.AuditLogs;
@@ -35,18 +36,34 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Filtered(query).Include(entry => entry.Actor);
+        var source = Listed(query);
 
         var total = await source.CountAsync(ct);
         var items = await source
-            .OrderByDescending(entry => entry.Timestamp)
-            .ThenByDescending(entry => entry.Id)
             .Skip(skip).Take(pageSize)
             .Select(entry => Project(entry))
             .ToListAsync(ct);
 
         return new PagedResult<AuditLogEntryModel>(items, page, pageSize, total);
     }
+
+    public async Task<Page<AuditLogEntryModel>> ListPageAsync(
+        ListAuditLogQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        // Projected after the read rather than in it: the keyset is read from the query's order, which a projection
+        // in SQL would hide.
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, Project);
+    }
+
+    /// <summary>The entries <paramref name="query"/> asks for: newest first, ending on the id.</summary>
+    private IQueryable<AuditLog> Listed(ListAuditLogQuery query) =>
+        Filtered(query)
+            .Include(entry => entry.Actor)
+            .OrderByDescending(entry => entry.Timestamp)
+            .ThenByDescending(entry => entry.Id);
 
     public async Task<IReadOnlyList<AuditEventCountDto>> CountByEventAsync(
         ListAuditLogQuery query,

@@ -184,8 +184,8 @@ A read model carries what arrives with its own row: its columns and the converte
 them. Everything else — cross-aggregate references, child collections — is a field on the schema type,
 resolved through a DataLoader batched across the page it appears on.
 
-That is what lets one read model serve both `component(id:)` and `components`.
-`components { items { name } }` is one query; adding `owner { name }` makes it two for twenty-five
+That is what lets one read model serve both `component(id:)` and `componentsConnection`.
+`componentsConnection { nodes { name } }` is one query; adding `owner { name }` makes it two for twenty-five
 rows, not twenty-six. A collection nobody selects costs nothing, which a stored column cannot do.
 
 The line is where the data already is, not how it looks. `component.dependencies` stays on the read
@@ -195,7 +195,7 @@ model because it is a converted column that arrives with the entity.
 
 A request is refused unexecuted when its field or type cost passes 5,000 (`OperationCost.Maximum`) or it
 nests deeper than 16. Each root list declares `@listSize(assumedSize: 50)`, so a list is priced at a page
-whatever `take` asks for: 5,000 buys about nine related fields on a page-sized list and refuses a list
+whatever `first` or `take` asks for: 5,000 buys about nine related fields on a page-sized list and refuses a list
 inside a list. Depth bounds what cost cannot see — the catalogue's cycles, cheap per level and unbounded
 in levels.
 
@@ -287,12 +287,41 @@ message never reaches the response, because an unexpected exception's message ca
 The concurrency case is supplied by the host rather than matched in the schema layer, which has no
 business referencing a persistence library.
 
-### Paging is offset, and says so
+### Lists page by cursor, and the offset fields stay until 2.0
 
-The read stores narrow with `Skip`/`Take` over an ordered query, so list fields expose a
-`CollectionSegment` — `skip`, `take`, `totalCount`. A cursor minted over an offset is a cursor that
-lies: it looks stable across inserts and is not. Cursor paging has to start in the read stores rather
-than be faked at the transport.
+Each list has a connection field beside it: `apisConnection(first, after, last, before)` returns `edges`, `nodes`,
+`pageInfo` and `totalCount`. Its read store reads a keyset page through GreenDonut's `ToPageAsync`. The page is ordered
+by the list's sort key and then by the id, and a cursor holds the keys of its row. A row added before the cursor
+therefore neither repeats a row on the next page nor pushes one off it, which a `skip` does. The order ends on the id
+because the database may put two rows that tie in either order, and a cursor on one of them would then skip the other
+or show it twice.
+
+**The Application layer owns the page.** Each list has a page query beside its offset query, such as
+`ListApisPageQuery`, with the same `[RequiresPermission]`. Its result is GreenDonut's `Page<T>`, and the read store
+ports take `PagingArguments`. Both types are in `GreenDonut.Data.Primitives`, which knows neither a database nor Hot
+Chocolate, so the layering rules allow it. A store reads a page of entities and maps it to a page of models with
+`KeysetPages.MapItems`, and each model keeps the cursor of the entity it came from.
+
+**Some lists are filtered in memory**, because the filter is a rule only the aggregate can answer: credentials (what a
+credential allows and opens), a build's deploys (which attempt is a workflow's latest) and an Activity search (a title
+is worked out as a row is read). These page by key in memory with `KeysetPages.ToKeysetPage`, so their cursors hold in
+the same way. The workload instance list orders by references, which are stored as one converted column each and have
+no cursor form. It reads the keys alone, pages them in memory, and then reads the page's rows. A filter that is applied
+to a page after it is read (drift, a target's capability, a policy's phase) can leave a page shorter than asked, as it
+did with offsets.
+
+**A page holds at most 50 rows**, and 25 when the caller names no size. A larger `first` or `last` is refused, and the
+cost analysis prices every list at 50.
+
+**Relative cursors are on.** `pageInfo.forwardCursors` and `backwardCursors` give the pages near the one read, up to
+five each way, each with its number. A forward cursor is read with `first` and `after`, a backward one with `last` and
+`before`. This lets a client keep a numbered pager without an offset
+([ADR017](./adr017-portal-page-conventions.md)).
+
+**The offset fields stay, deprecated, until 2.0.** `apis(skip, take)` still returns a `CollectionSegment` with `skip`,
+`take` and `totalCount`, and its `@deprecated` reason names its connection. Removing it would break a caller, and the
+1.x schema promises not to. A cursor minted over an offset would look stable across inserts and not be, so the offset
+fields keep their own shape rather than a connection built on `skip`.
 
 ### The exported schemas are the published artifacts
 
@@ -493,6 +522,8 @@ without a database running.
 - A document asking for a missing field fails the consumer's build, not its first request.
 - A mutation's refusal is typed: a client tells a validation failure from a rule it broke or a lost race by the error's
   type, and a typed error for one rule can join later without breaking anyone.
+- A caller paging a list while rows are added neither skips a row nor sees one twice, and still gets the numbers of the
+  pages near the one in view.
 - What the community builds against carries no operation it can never call, and the Worker's operations
   change with the Worker without anybody else's client noticing.
 - The permission on a field comes from the request it dispatches, so the two cannot disagree.
@@ -517,11 +548,14 @@ without a database running.
   raises every caller's effective budget with it.
 - **The exemption trusts the Portal's client.** Anything that obtained a token issued to it — its secret
   handed elsewhere, another client registered under its id — would be exempt too.
-- **Offset paging.** A caller paging across concurrent inserts sees rows twice or not at all. Cursor paging is deferred
-  ([LEP 0001](../../leps/0001-deferred-capability-register/README.md)) and can be added beside the offset fields.
 - **Every mutation selects through its payload.** A client reads `createApi { api { id } }` and its `errors`, not
   `createApi { id }`, and must read the errors: a refusal no longer fails the request, so a client that checks only
   GraphQL errors takes a refused mutation for a done one.
+- **Two shapes for every list until 2.0.** The schema carries 22 deprecated offset fields beside their connections, and
+  each read store keeps both reads. A caller who stays on an offset field still sees rows twice or not at all when rows
+  are added while it pages.
+- **A cursor cannot open a far page.** A client reaches page 9 from page 2 through the pages between, and a link to a
+  page holds an opaque cursor rather than a number alone.
 - **Every listener is TLS**, so the ingress controller has to speak HTTPS to the services and verify them.
   The chart configures ingress-nginx and Traefik, and Gateway API through `BackendTLSPolicy`; another
   controller takes its equivalent from the deployment's own ingress annotations.

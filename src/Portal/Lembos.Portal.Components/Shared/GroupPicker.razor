@@ -113,6 +113,6 @@
         // command itself will still refuse a missing owner, with a message.
         return result.IsErrorResult()
             ? []
-            : (result.Data?.Groups?.Items ?? []).Select(group => new GroupOption(group.Id, group.Name, group.Description));
+            : (result.Data?.GroupsConnection?.Nodes ?? []).Select(group => new GroupOption(group.Id, group.Name, group.Description));
     }
 }

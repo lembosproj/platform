@@ -11,10 +11,13 @@ mutation ArchiveUser($input: ArchiveUserInput!) {
 }
 
 # The Organization slice's list page.
-query ListUsers($search: String, $status: String, $skip: Int, $take: Int) {
-  users(search: $search, status: $status, skip: $skip, take: $take) {
+query ListUsers($search: String, $status: String, $first: Int, $after: String, $last: Int, $before: String) {
+  usersConnection(search: $search, status: $status, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       name
       email
@@ -29,10 +32,10 @@ query ListUsers($search: String, $status: String, $skip: Int, $take: Int) {
 # organisation, and there is no reach rule that narrows the candidates in advance. Archived people are
 # filtered out here rather than shown and refused — an archived account is not somebody you are about to
 # put on a team.
-query SearchUsers($search: String, $take: Int) {
-  users(search: $search, status: "Active", take: $take) {
+query SearchUsers($search: String, $first: Int) {
+  usersConnection(search: $search, status: "Active", first: $first) {
     totalCount
-    items {
+    nodes {
       id
       name
       email

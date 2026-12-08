@@ -76,12 +76,20 @@ too, and Identity *issues* these claims rather than consuming them to decide wha
 `Lembos.Components` must make sense to both applications, and anything that knows what a permission
 means belongs to the Portal.
 
-### Paging is server-side, and a filter change resets it
+### Paging is server-side and by cursor, and a filter change resets it
 
-Pages pass `skip` and `take` and read `totalCount` from the result. Never fetch everything and page in the browser.
+Pages read a list's connection field, with `first` and `after` or with `last` and `before`, and read `totalCount` and
+`pageInfo` from the result ([ADR009](./adr009-api-surface-and-service-defaults.md)). Never fetch everything and page in
+the browser.
 
-Changing a filter resets to page one. Keeping the page number across a narrower search shows an empty
-page of results that do exist.
+The pager (`CursorPager`) shows page one, the pages near the one in view with their numbers, and a step either way. It
+takes them from `pageInfo { ...PageLinks }`: the server's relative cursors, up to five each way. A cursor cannot open a
+far page, so the numbers stop where the nearby cursors stop, and an ellipsis says there are more pages beyond. A pager
+that opened page 9 from page 2 would need an offset, and an offset page shows a row twice, or skips one, when rows are
+added while the reader pages.
+
+Changing a filter resets to page one. Keeping the page across a narrower search shows an empty page of results that do
+exist, and a cursor from the wider search can name a row the narrower one does not hold.
 
 ### One command per user action
 
@@ -254,9 +262,14 @@ names, which is the one the command declares — and the type does not allow a r
 reaches the dialog without passing the gate that hid the button, so the route applies the gate itself: a
 reader without the permission gets the page, and the key leaves the URL.
 
+A list's page is its number and the cursor that reads it: `?page=3&after=…`, or `before=…` for a page reached
+backwards. The number is what the pager shows and the cursor is what the server reads, so a number without a cursor
+opens page one. A cursor holds the keys of a row, not a position, so a link to page 3 still opens the rows after that
+row when rows have been added since.
+
 A list tab's filters and page are query parameters too, with the names its module's list page uses — the
 audit trail's are the audit log's (`event`, `actor`, `from`, `to`) — and its dates are whole days in the
-reader's time zone. Changing tab drops `page`, which belongs to the tab it was set on.
+reader's time zone. Changing tab drops `page`, `after` and `before`, which belong to the tab they were set on.
 
 A change to the query string is not a page load. A detail page reads its entity again only when the entity in the
 route changes. A tab, a dialog or a filter updates its own part of the page, and the rest stays on screen. A list
@@ -265,7 +278,7 @@ a failure, show the loading state: the Lembos mark, filling with its colour unti
 entity of its type, the page reads the tab and the dialog from the new address.
 
 A workflow open on a subject's Activity tab is `?tab=activity&workflow=…`, with `attempt`, `group` and `step` naming
-what is open in it, and the rows narrowed by `type` and `status` and paged by `page`. Opening another group drops
+what is open in it, and the rows narrowed by `type` and `status` and paged by `page` with its cursor. Opening another group drops
 `step`. The URL always names the step on screen: with none named, the details write the one they open on. A link to
 a slot goes through `EnvironmentLinks.Slot`, which opens the Allocation tab with it. The audit log links each entry
 to what it names, and a workflow's entry to its subject's Activity with the workflow open (`workflow` on each entry,
@@ -518,6 +531,8 @@ content is still loading is held back briefly, so it appears once, at its own si
   which is when it is most tempting to skip.
 - Identity's static-form requirement means its account pages cannot share the interactive component
   vocabulary the rest of the Portal uses, so that code is genuinely separate.
+- A reader cannot jump to a page far from the one in view. The pager offers page one and the pages near it, so a
+  long list is crossed a few pages at a time, and a link to a page carries an opaque cursor.
 
 ---
 

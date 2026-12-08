@@ -225,7 +225,7 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListChildGroups_Groups? _children;
+    private IListChildGroups_GroupsConnection? _children;
     private int? _webhooksRead;
     private IReadOnlyList<IListGroupMembers_Group_Members> _members = [];
 
@@ -244,7 +244,7 @@
 
     private IReadOnlyList<IListGroupMembers_Group_Members> Members => _members;
 
-    private IReadOnlyList<IListChildGroups_Groups_Items> Children => _children?.Items ?? [];
+    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes> Children => _children?.Nodes ?? [];
 
     // ── Searching the lists ──
     //
@@ -255,7 +255,7 @@
 
     private string? _childSearch;
 
-    private IReadOnlyList<IListChildGroups_Groups_Items>? _childMatches;
+    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes>? _childMatches;
 
     private static string? Searched(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
@@ -265,7 +265,7 @@
             : [.. Members.Where(member => member.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
                                          || member.Email.Contains(text, StringComparison.OrdinalIgnoreCase))];
 
-    private IReadOnlyList<IListChildGroups_Groups_Items> ShownChildren =>
+    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes> ShownChildren =>
         _childSearch is null ? Children : _childMatches ?? [];
 
     private async Task SearchChildren(string? text)
@@ -277,10 +277,12 @@
             return;
 
         var result = await Orchestrator.ListChildGroups.ExecuteAsync(
-            Id, search, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
+            Id, search,
+            first: ChildrenLimit, after: null, last: null, before: null,
+            cancellationToken: ComponentCancellationToken);
 
         if (search == _childSearch)
-            _childMatches = result.Data?.Groups?.Items ?? [];
+            _childMatches = result.Data?.GroupsConnection?.Nodes ?? [];
     }
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
@@ -368,10 +370,12 @@
         try
         {
             var result = await Orchestrator.ListChildGroups.ExecuteAsync(
-                Id, search: null, skip: 0, take: ChildrenLimit, cancellationToken: ComponentCancellationToken);
+                Id, search: null,
+                first: ChildrenLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
 
             _childrenError = result.IsErrorResult() ? result.Errors[0].Message : null;
-            _children = result.Data?.Groups;
+            _children = result.Data?.GroupsConnection;
         }
         catch (OperationCanceledException)
         {
@@ -417,7 +421,7 @@
             return GraphBuilder
                 .Around(group.Id, group.Name, EntityTypes.Groups)
                 .Within(group.Parent?.Id, group.Parent?.Name, EntityTypes.Groups)
-                .HoldingAll(_children?.Items, EntityTypes.Groups,
+                .HoldingAll(_children?.Nodes, EntityTypes.Groups,
                     child => child.Id, child => child.Name)
                 .Build();
         }

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Credentials;
@@ -28,6 +29,42 @@ internal sealed class CredentialReadStore(OrchestratorDbContext context) : ICred
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var matching = (await MatchingAsync(query, owners, ct)).OrderBy(KeyOf, Order).ToList();
+
+        return new PagedResult<CredentialModel>(
+            [.. matching.Skip(skip).Take(pageSize).Select(credential => Map(credential)!)],
+            page,
+            pageSize,
+            matching.Count);
+    }
+
+    public async Task<Page<CredentialModel>> ListPageAsync(
+        ListCredentialsQuery filter,
+        IReadOnlyCollection<Guid>? owners,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        // Paged in memory, as the offset list is: what a credential allows and what it opens are its own rules.
+        var page = (await MatchingAsync(filter, owners, ct)).ToKeysetPage(KeyOf, Order, paging);
+        return page.MapItems(paging, Map);
+    }
+
+    private sealed record NameKey(string Namespace, string Name, Guid Id);
+
+    private static NameKey KeyOf(Credential credential) =>
+        new(credential.Name.Namespace, credential.Name.Name, credential.Id);
+
+    /// <summary>By namespace and then name, compared by character code, as the offset list orders.</summary>
+    private static readonly IComparer<NameKey> Order = Comparer<NameKey>.Create((left, right) =>
+        string.CompareOrdinal(left.Namespace, right.Namespace) is var byNamespace and not 0 ? byNamespace
+        : string.CompareOrdinal(left.Name, right.Name) is var byName and not 0 ? byName
+        : left.Id.CompareTo(right.Id));
+
+    private async Task<List<Credential>> MatchingAsync(
+        ListCredentialsQuery query,
+        IReadOnlyCollection<Guid>? owners,
+        CancellationToken ct)
+    {
         var source = Detailed();
 
         if (Enum.TryParse<CredentialType>(query.Type, ignoreCase: true, out var type))
@@ -53,12 +90,9 @@ internal sealed class CredentialReadStore(OrchestratorDbContext context) : ICred
                 || credential.Name.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
                 || credential.SourceAccess.Any(access => access.UrlPrefixes.Any(prefix =>
                     prefix.Contains(term, StringComparison.OrdinalIgnoreCase))))
-            .OrderBy(credential => credential.Name.Namespace, StringComparer.Ordinal)
-            .ThenBy(credential => credential.Name.Name, StringComparer.Ordinal)
             .ToList();
 
-        return new PagedResult<CredentialModel>(
-            [.. matching.Skip(skip).Take(pageSize).Select(credential => Map(credential)!)], page, pageSize, matching.Count);
+        return matching;
     }
 
     private IQueryable<Credential> Detailed() =>

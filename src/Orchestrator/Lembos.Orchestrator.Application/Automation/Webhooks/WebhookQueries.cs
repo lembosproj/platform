@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Automation.Webhooks.Events;
@@ -117,6 +118,13 @@ public interface IWebhookReadStore
         DateTimeOffset since,
         int page,
         int pageSize,
+        CancellationToken ct = default);
+
+    /// <summary>The same deliveries, a keyset page at a time (ADR009).</summary>
+    Task<Page<WebhookDeliveryModel>> ListDeliveriesPageAsync(
+        Guid webhookId,
+        DateTimeOffset since,
+        PagingArguments paging,
         CancellationToken ct = default);
 
     /// <summary>
@@ -248,6 +256,30 @@ internal sealed class ListWebhookDeliveriesQueryHandler(IWebhookReadStore store,
         // What the sweep has not reached yet is past the log's age all the same, so it is not shown.
         return await store.ListDeliveriesAsync(
             webhook.Id, clock.GetUtcNow() - WebhookDelivery.KeptFor, request.Page, request.PageSize, cancellationToken);
+    }
+}
+
+/// <summary>The deliveries of <see cref="ListWebhookDeliveriesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
+public sealed record ListWebhookDeliveriesPageQuery(ListWebhookDeliveriesQuery Filter, PagingArguments Paging)
+    : IQuery<ListWebhookDeliveriesPageQuery, Page<WebhookDeliveryModel>>;
+
+internal sealed class ListWebhookDeliveriesPageQueryHandler(
+    IWebhookReadStore store,
+    IOwnershipGuard ownership,
+    TimeProvider clock) : IRequestHandler<ListWebhookDeliveriesPageQuery, ValueTask<Page<WebhookDeliveryModel>>>
+{
+    public async ValueTask<Page<WebhookDeliveryModel>> Handle(
+        ListWebhookDeliveriesPageQuery request,
+        CancellationToken cancellationToken)
+    {
+        var webhook = await store.GetAsync(request.Filter.WebhookId, cancellationToken)
+                      ?? throw new NotFoundException("Webhook", request.Filter.WebhookId);
+        await ownership.EnsureReachesAsync(webhook.GroupId, webhook.Name, cancellationToken);
+
+        return await store.ListDeliveriesPageAsync(
+            webhook.Id, clock.GetUtcNow() - WebhookDelivery.KeptFor, request.Paging, cancellationToken);
     }
 }
 

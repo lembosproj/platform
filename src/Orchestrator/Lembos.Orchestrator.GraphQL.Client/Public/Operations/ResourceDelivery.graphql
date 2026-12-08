@@ -35,8 +35,8 @@ query GetResourceDelivery($resourceId: UUID!) {
     }
   }
   # What a version's intent and a placement name by id. 50 is the schema's page cap.
-  environments(take: 50) {
-    items {
+  environmentsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }
@@ -59,9 +59,9 @@ query GetResourceDelivery($resourceId: UUID!) {
       }
     }
   }
-  instances: workloadInstances(subjectId: $resourceId, type: "Resource", take: 50) {
+  instances: workloadInstancesConnection(subjectId: $resourceId, type: "Resource", first: 50) {
     totalCount
-    items {
+    nodes {
       ...ResourcePlacement
     }
   }
@@ -104,10 +104,13 @@ fragment ResourcePlacement on WorkloadInstance {
 
 # One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
 # more slots than that is listed page by page rather than cut short.
-query ListResourcePlacements($resourceId: UUID!, $search: String, $skip: Int, $take: Int) {
-  placements: workloadInstances(subjectId: $resourceId, type: "Resource", search: $search, skip: $skip, take: $take) {
+query ListResourcePlacements($resourceId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  placements: workloadInstancesConnection(subjectId: $resourceId, type: "Resource", search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...ResourcePlacement
     }
   }

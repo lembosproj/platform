@@ -8,21 +8,28 @@ query ListBusinessDomains(
   $type: String
   $status: String
   $parentBusinessDomainId: UUID
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   $ownerIds: [UUID!]
 ) {
-  businessDomains(
+  businessDomainsConnection(
     search: $search
     type: $type
     status: $status
     parentBusinessDomainId: $parentBusinessDomainId
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type
@@ -84,10 +91,13 @@ query GetBusinessDomain($id: UUID!) {
 # What hangs off this domain. A separate operation rather than a field on the one above, because it is a
 # separate question with its own paging — and a detail page that fetched every descendant to render a count
 # would grow slower the more successful the domain was.
-query ListSystemsInBusinessDomain($businessDomainId: UUID!, $skip: Int, $take: Int) {
-  softwareSystems(businessDomainId: $businessDomainId, skip: $skip, take: $take) {
+query ListSystemsInBusinessDomain($businessDomainId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
+  softwareSystemsConnection(businessDomainId: $businessDomainId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       status
@@ -103,10 +113,13 @@ query ListSystemsInBusinessDomain($businessDomainId: UUID!, $skip: Int, $take: I
 
 # The children of a domain. Separate from the systems under it, because a domain parents both and they are
 # different questions — "what capabilities make up this area" and "what software delivers them".
-query ListChildBusinessDomains($parentBusinessDomainId: UUID!, $skip: Int, $take: Int) {
-  businessDomains(parentBusinessDomainId: $parentBusinessDomainId, skip: $skip, take: $take) {
+query ListChildBusinessDomains($parentBusinessDomainId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
+  businessDomainsConnection(parentBusinessDomainId: $parentBusinessDomainId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type

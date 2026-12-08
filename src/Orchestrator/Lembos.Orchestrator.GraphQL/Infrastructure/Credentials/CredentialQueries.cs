@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Credentials;
@@ -26,6 +27,9 @@ public static partial class CredentialQueries
     /// </param>
     [Operation<ListCredentialsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use credentialsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<CredentialModel>> GetCredentialsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -44,5 +48,27 @@ public static partial class CredentialQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>credentials</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListCredentialsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<CredentialModel>> GetCredentialsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? type = null,
+        string? purpose = null,
+        string? provider = null,
+        Guid? usableByOwnerId = null)
+    {
+        var page = await mediator.SendAsync<ListCredentialsPageQuery, Page<CredentialModel>>(
+            new ListCredentialsPageQuery(
+                new ListCredentialsQuery(search, type, purpose, Provider: provider, UsableByOwnerId: usableByOwnerId),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<CredentialModel>(page);
     }
 }

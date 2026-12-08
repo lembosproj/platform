@@ -7,10 +7,10 @@
 # Every rule, filtered by status on the server and by everything else on the page. The contract has no search
 # argument, and the set is small by design: a platform with hundreds of rules has stopped being able to say
 # why anything went where.
-query ListPlacementRules($status: String, $take: Int, $ownerIds: [UUID!]) {
-  placementRules(status: $status, take: $take, ownerIds: $ownerIds) {
+query ListPlacementRules($status: String, $first: Int, $ownerIds: [UUID!]) {
+  placementRulesConnection(status: $status, first: $first, ownerIds: $ownerIds) {
     totalCount
-    items {
+    nodes {
       ...PlacementRuleDetail
     }
   }
@@ -68,8 +68,8 @@ fragment PlacementRuleDetail on PlacementRule {
 # Read leniently: each list needs its own read permission, and a reader missing one should lose those names
 # rather than the page. The caller takes whatever came back and ignores the errors.
 query ListPlacementVocabulary {
-  environments(take: 50) {
-    items {
+  environmentsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
       stage
@@ -81,32 +81,32 @@ query ListPlacementVocabulary {
       }
     }
   }
-  businessDomains(take: 50) {
-    items {
+  businessDomainsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }
   }
-  softwareSystems(take: 50) {
-    items {
+  softwareSystemsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }
   }
-  groups(take: 50) {
-    items {
+  groupsConnection(first: 50) {
+    nodes {
       id
       name
     }
   }
-  components(take: 50) {
-    items {
+  componentsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }
   }
-  resources(take: 50) {
-    items {
+  resourcesConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }

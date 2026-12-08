@@ -4,10 +4,13 @@
 # in force. Undecided is not the same as denied, and a Warn policy is not the same as an Enforce one — both
 # are on the version, so the list carries the effective version's enforcement and phase.
 
-query ListPolicies($search: String, $category: String, $evaluationPhase: String, $status: String, $skip: Int, $take: Int, $ownerIds: [UUID!]) {
-  policies(search: $search, category: $category, evaluationPhase: $evaluationPhase, status: $status, skip: $skip, take: $take, ownerIds: $ownerIds) {
+query ListPolicies($search: String, $category: String, $evaluationPhase: String, $status: String, $first: Int, $after: String, $last: Int, $before: String, $ownerIds: [UUID!]) {
+  policiesConnection(search: $search, category: $category, evaluationPhase: $evaluationPhase, status: $status, first: $first, after: $after, last: $last, before: $before, ownerIds: $ownerIds) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       category

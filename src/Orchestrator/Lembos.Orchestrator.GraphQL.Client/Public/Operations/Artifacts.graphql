@@ -4,10 +4,13 @@
 # which component it builds, which build it is, and whether it can still be deployed — a quarantined one is
 # blocked by decision, an unavailable one is gone from the registry, and the two have different owners.
 
-query ListArtifacts($componentId: UUID, $repository: String, $status: String, $skip: Int, $take: Int, $ownerIds: [UUID!]) {
-  artifacts(componentId: $componentId, repository: $repository, status: $status, skip: $skip, take: $take, ownerIds: $ownerIds) {
+query ListArtifacts($componentId: UUID, $repository: String, $status: String, $first: Int, $after: String, $last: Int, $before: String, $ownerIds: [UUID!]) {
+  artifactsConnection(componentId: $componentId, repository: $repository, status: $status, first: $first, after: $after, last: $last, before: $before, ownerIds: $ownerIds) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       coordinate
       repository
@@ -28,10 +31,13 @@ query ListArtifacts($componentId: UUID, $repository: String, $status: String, $s
 
 # One component's builds, newest first — its Artifacts tab, paged on the server. The commit and ref are what tell
 # two builds of one tag apart, and say which branch a pipeline pushed from.
-query ListComponentArtifacts($componentId: UUID!, $search: String, $skip: Int, $take: Int) {
-  artifacts(componentId: $componentId, search: $search, skip: $skip, take: $take) {
+query ListComponentArtifacts($componentId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  artifactsConnection(componentId: $componentId, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       tag
       digest
@@ -49,7 +55,7 @@ query ListComponentArtifacts($componentId: UUID!, $search: String, $skip: Int, $
 
 # How many builds a component has: its Artifacts tab's chip before the tab is opened.
 query CountComponentArtifacts($componentId: UUID!) {
-  artifacts(componentId: $componentId, take: 1) {
+  artifactsConnection(componentId: $componentId, first: 1) {
     totalCount
   }
 }
@@ -95,9 +101,9 @@ query GetArtifact($id: UUID!) {
 # server's reading: the placements whose standing deployment runs it.
 query GetArtifactUsage($artifactId: UUID!) {
   # The releases that carry it, newest first, for the table under Running in; each opens on its component's Activity.
-  releases: activity(subjectId: $artifactId, take: 50) {
+  releases: activityConnection(subjectId: $artifactId, first: 50) {
     totalCount
-    items {
+    nodes {
       id
       type
       title

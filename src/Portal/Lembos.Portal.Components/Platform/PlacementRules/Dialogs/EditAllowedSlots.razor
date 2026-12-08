@@ -73,7 +73,7 @@
     /// <summary>
     /// The environments that the rule's environment selector matches, plus any that the current ceiling already names.
     /// </summary>
-    private IReadOnlyList<IListPlacementVocabulary_Environments_Items> Environments =>
+    private IReadOnlyList<IListPlacementVocabulary_EnvironmentsConnection_Nodes> Environments =>
     [
         .. Names.Environments
             .Where(environment =>

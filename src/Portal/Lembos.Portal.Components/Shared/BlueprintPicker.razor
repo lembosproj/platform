@@ -79,14 +79,16 @@
             // Active only: a picker offers something to use, and an archived blueprint is one the platform
             // has stopped offering.
             status: "Active",
-            skip: 0,
-            take: Limit,
+            first: Limit,
+            after: null,
+            last: null,
+            before: null,
             ownerIds: null,
             cancellationToken: cancellationToken);
 
         return result.IsErrorResult()
             ? []
-            : (result.Data?.Blueprints?.Items ?? []).Select(blueprint => new BlueprintOption(
+            : (result.Data?.BlueprintsConnection?.Nodes ?? []).Select(blueprint => new BlueprintOption(
                 blueprint.Id, blueprint.QualifiedName, blueprint.ToolType,
                 blueprint.LatestRunnableVersion is not null));
     }

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Roles;
@@ -25,6 +26,26 @@ internal sealed class RoleReadStore(OrchestratorDbContext context) : IRoleReadSt
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<RoleModel>([.. rows.Select(role => Map(role)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<RoleModel>> ListPageAsync(
+        ListRolesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, role => Map(role));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Role> Listed(ListRolesQuery query)
+    {
         var source = context.Roles.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -39,17 +60,12 @@ internal sealed class RoleReadStore(OrchestratorDbContext context) : IRoleReadSt
         if (query.IsBuiltIn is { } isBuiltIn)
             source = source.Where(role => role.IsBuiltIn == isBuiltIn);
 
-        var total = await source.CountAsync(ct);
         // Permissions are a converted column, so they arrive with the row rather than needing a join —
         // which is why the read model carries them and a count is a resolver over them.
-        var rows = await source
+        return source
             .Include(role => role.CreatedBy)
             .Include(role => role.LastModifiedBy)
-            .OrderBy(role => role.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<RoleModel>([.. rows.Select(role => Map(role)!)], page, pageSize, total);
+            .OrderBy(role => role.Name).ThenBy(role => role.Id);
     }
 
     private IQueryable<Role> Detailed() =>

@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.ExecutionTargets;
@@ -56,6 +57,9 @@ public static partial class ExecutionTargetQueries
     /// <param name="credentialId">Only the targets that authenticate with this credential.</param>
     [Operation<ListExecutionTargetsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use executionTargetsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<ExecutionTargetModel>> GetExecutionTargetsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -79,5 +83,32 @@ public static partial class ExecutionTargetQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>executionTargets</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListExecutionTargetsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<ExecutionTargetModel>> GetExecutionTargetsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        string? provider = null,
+        string? type = null,
+        string? capability = null,
+        IReadOnlyList<Guid>? ownerIds = null,
+        Guid? parentId = null,
+        Guid? credentialId = null)
+    {
+        var page = await mediator.SendAsync<ListExecutionTargetsPageQuery, Page<ExecutionTargetModel>>(
+            new ListExecutionTargetsPageQuery(
+                new ListExecutionTargetsQuery(
+                    search, status, provider, type, capability, OwnerIds: ownerIds, ParentId: parentId,
+                    CredentialId: credentialId),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<ExecutionTargetModel>(page);
     }
 }

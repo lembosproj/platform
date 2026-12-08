@@ -13,7 +13,7 @@ public partial class EditEnvironmentTarget : EnvironmentDraftSheet
     /// </summary>
     [Parameter] public string? TargetKey { get; set; }
 
-    private IReadOnlyList<IGetEnvironmentTargetChoices_ExecutionTargets_Items> _choices = [];
+    private IReadOnlyList<IGetEnvironmentTargetChoices_ExecutionTargetsConnection_Nodes> _choices = [];
     private Guid? _targetId;
     private string? _alias;
     private string? _region;
@@ -25,10 +25,10 @@ public partial class EditEnvironmentTarget : EnvironmentDraftSheet
     /// <summary>
     /// Registered targets only. A target that an environment's blueprint generated is reached through its slot.
     /// </summary>
-    private IEnumerable<IGetEnvironmentTargetChoices_ExecutionTargets_Items> Choices =>
+    private IEnumerable<IGetEnvironmentTargetChoices_ExecutionTargetsConnection_Nodes> Choices =>
         _choices.Where(target => !target.IsGenerated());
 
-    private IGetEnvironmentTargetChoices_ExecutionTargets_Items? Chosen =>
+    private IGetEnvironmentTargetChoices_ExecutionTargetsConnection_Nodes? Chosen =>
         _choices.FirstOrDefault(target => target.Id == _targetId);
 
     protected override async Task OnReadAsync(IGetEnvironment_Environment_Versions version)
@@ -40,7 +40,7 @@ public partial class EditEnvironmentTarget : EnvironmentDraftSheet
             if (choices.IsErrorResult())
                 Refusal = choices.Errors[0].Message;
             else
-                _choices = choices.Data?.ExecutionTargets?.Items ?? [];
+                _choices = choices.Data?.ExecutionTargetsConnection?.Nodes ?? [];
         }
 
         if (_prepared)

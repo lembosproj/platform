@@ -35,7 +35,7 @@ public sealed class WorkloadSelectorModel
     };
 
     public static WorkloadSelectorModel From(
-        IListPlacementRules_PlacementRules_Items_WorkloadSelector selector, PlacementVocabulary names) => new()
+        IListPlacementRules_PlacementRulesConnection_Nodes_WorkloadSelector selector, PlacementVocabulary names) => new()
         {
             SubjectType = selector.SubjectType?.ToLowerInvariant() ?? SubjectTypes.Component,
             Subject = selector.SubjectId is { } subject
@@ -69,7 +69,7 @@ public sealed class EnvironmentSelectorModel
     };
 
     public static EnvironmentSelectorModel From(
-        IListPlacementRules_PlacementRules_Items_EnvironmentSelector selector) => new()
+        IListPlacementRules_PlacementRulesConnection_Nodes_EnvironmentSelector selector) => new()
         {
             EnvironmentId = selector.EnvironmentId,
             Stage = selector.Stage,

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
@@ -56,6 +57,12 @@ public interface IAuditLogReadStore
 
     Task<PagedResult<AuditLogEntryModel>> ListAsync(ListAuditLogQuery query, CancellationToken ct = default);
 
+    /// <summary>The same entries, a keyset page at a time (ADR009).</summary>
+    Task<Page<AuditLogEntryModel>> ListPageAsync(
+        ListAuditLogQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>
     /// How many entries of each event the query's other filters leave, its own event names set aside, so a reader
     /// picking events sees every one the trail holds.
@@ -111,6 +118,27 @@ internal sealed class ListAuditLogQueryHandler(IAuditLogReadStore store, Audited
     {
         var page = await store.ListAsync(request, cancellationToken);
         return page with { Items = await workflows.WithWorkflowsAsync(page.Items, cancellationToken) };
+    }
+}
+
+/// <summary>The entries of <see cref="ListAuditLogQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.GovernanceAuditLogRead)]
+public sealed record ListAuditLogPageQuery(ListAuditLogQuery Filter, PagingArguments Paging)
+    : IQuery<ListAuditLogPageQuery, Page<AuditLogEntryModel>>;
+
+internal sealed class ListAuditLogPageQueryHandler(IAuditLogReadStore store, AuditedWorkflows workflows)
+    : IRequestHandler<ListAuditLogPageQuery, ValueTask<Page<AuditLogEntryModel>>>
+{
+    public async ValueTask<Page<AuditLogEntryModel>> Handle(
+        ListAuditLogPageQuery request,
+        CancellationToken cancellationToken)
+    {
+        var page = await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        var withWorkflows = (await workflows.WithWorkflowsAsync(page.Items, cancellationToken))
+            .ToDictionary(entry => entry.Id);
+
+        return page.MapItems(request.Paging, entry => withWorkflows[entry.Id]);
     }
 }
 

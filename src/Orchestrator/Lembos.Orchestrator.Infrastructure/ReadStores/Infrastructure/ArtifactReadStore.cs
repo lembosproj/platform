@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Artifacts;
@@ -27,6 +28,26 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<ArtifactModel>([.. rows.Select(artifact => Map(artifact)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<ArtifactModel>> ListPageAsync(
+        ListArtifactsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, artifact => Map(artifact));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Artifact> Listed(ListArtifactsQuery query)
+    {
         var source = context.Artifacts.AsNoTracking();
 
         if (query.ComponentId is { } componentId)
@@ -53,16 +74,11 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
         if (query.OwnerIds is { } owners)
             source = source.Where(artifact => owners.Contains(artifact.OwnerId));
 
-        var total = await source.CountAsync(ct);
-        var rows = await source
+        return source
             .Include(artifact => artifact.CreatedBy)
             .Include(artifact => artifact.LastModifiedBy)
             .OrderByDescending(artifact => artifact.PublishedAt)
-            .ThenByDescending(artifact => artifact.Id)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<ArtifactModel>([.. rows.Select(artifact => Map(artifact)!)], page, pageSize, total);
+            .ThenByDescending(artifact => artifact.Id);
     }
 
     public async Task<IReadOnlyList<ArtifactModel>> ListDeployableAsync(

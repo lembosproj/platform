@@ -21,10 +21,12 @@ query ListAuditLog(
   $subjectType: String
   $subjectId: UUID
   $search: String
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
 ) {
-  auditLog(
+  auditLogConnection(
     entityId: $entityId
     entityType: $entityType
     eventNames: $eventNames
@@ -35,11 +37,16 @@ query ListAuditLog(
     subjectType: $subjectType
     subjectId: $subjectId
     search: $search
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...AuditEntryFields
     }
   }
@@ -58,10 +65,12 @@ query ListAuditEntries(
   $actorType: ActorType
   $from: DateTime
   $to: DateTime
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
 ) {
-  auditLog(
+  auditLogConnection(
     entityId: $entityId
     entityType: $entityType
     eventNames: $eventNames
@@ -69,11 +78,16 @@ query ListAuditEntries(
     actorType: $actorType
     from: $from
     to: $to
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...AuditEntryFields
     }
   }
@@ -152,7 +166,7 @@ query ListAuditEventCounts(
 # How many entries an entity's trail holds, for its Audit tab's chip before the tab is opened. Asked as the trail asks
 # with no filter set, so the chip and the trail agree.
 query CountAuditLog($entityId: UUID, $subjectType: String, $subjectId: UUID) {
-  auditLog(entityId: $entityId, subjectType: $subjectType, subjectId: $subjectId, take: 1) {
+  auditLogConnection(entityId: $entityId, subjectType: $subjectType, subjectId: $subjectId, first: 1) {
     totalCount
   }
 }

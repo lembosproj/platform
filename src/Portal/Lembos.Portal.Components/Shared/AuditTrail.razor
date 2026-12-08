@@ -40,7 +40,7 @@ else
                NothingToNarrow="@(!_busy && _error is null && _page is { TotalCount: 0 } && !IsFiltered)"
                Search="@_search" SearchChanged="@OnSearchChanged" CountsItsTab="@(!IsFiltered)">
         <Note>
-            <AuditNotes Retention="@_retention?.Notice" Undescribed="@((_page?.Items ?? []).Any(entry => entry.Description is null))" />
+            <AuditNotes Retention="@_retention?.Notice" Undescribed="@((_page?.Nodes ?? []).Any(entry => entry.Description is null))" />
         </Note>
         <Filters>
             @*
@@ -73,9 +73,9 @@ else
                 <ChildContent>
                     @* The log's own table. What each entry is about varies only when the trail takes in what was
                        delivered for the subject; one entity's trail is about that entity on every row. *@
-                    <AuditEntriesTable Items="@(_page?.Items ?? [])" ShowAbout="@(SubjectType is { Length: > 0 })" />
+                    <AuditEntriesTable Items="@(_page?.Nodes ?? [])" ShowAbout="@(SubjectType is { Length: > 0 })" />
 
-                    <Pager Count="@TotalPages" Selected="@_pageNumber" SelectedChanged="@OnPageChanged" />
+                    <CursorPager Links="@Links" LinkClicked="@OnPageChanged" />
                 </ChildContent>
             </RequestState>
         </ChildContent>
@@ -88,7 +88,6 @@ else
     // The audit log's names for the same filters, so a link moves between the two views without translation.
     private const string EventParam = "event";
     private const string ActorParam = "actor";
-    private const string PageParam = "page";
 
     private const string RangeDialog = "date-range";
 
@@ -100,7 +99,7 @@ else
     /// </summary>
     private bool _allowed;
 
-    private IListAuditLog_AuditLog? _page;
+    private IListAuditLog_AuditLogConnection? _page;
     private bool _busy = true;
     private string? _error;
 
@@ -111,7 +110,7 @@ else
     private string? _actorType;
     private DateOnly? _from;
     private DateOnly? _to;
-    private int _pageNumber = 1;
+    private PageInView _pageInView = PageInView.First;
 
     private Guid _loadedFor;
 
@@ -124,7 +123,7 @@ else
 
     private DateOnly? Earliest => AuditPeriods.Earliest(_retention?.Since, Time);
 
-    private int TotalPages => _page is null ? 0 : (_page.TotalCount + PageSize - 1) / PageSize;
+    private PageLinks Links => _page is null ? PageLinks.None : PageLinks.From(_page.PageInfo, _page.TotalCount, PageSize);
 
     private int ActiveFilterCount =>
         (_eventNames.Count > 0 ? 1 : 0) + (_actorType is { Length: > 0 } ? 1 : 0)
@@ -149,7 +148,7 @@ else
         _actorType = query.Get(ActorParam) is { Length: > 0 } actor ? actor : null;
         _from = AuditPeriods.Parse(query.Get(AuditPeriods.FromParam));
         _to = AuditPeriods.Parse(query.Get(AuditPeriods.ToParam));
-        _pageNumber = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+        _pageInView = PageInView.From(query);
     }
 
     /// <summary>
@@ -157,7 +156,7 @@ else
     /// </summary>
     private string? _loadedQuery;
 
-    private string Query => $"{EntityId}|{SubjectType}|{string.Join(',', _eventNames)}|{_search}|{_actorType}|{_from}|{_to}|{_pageNumber}";
+    private string Query => $"{EntityId}|{SubjectType}|{string.Join(',', _eventNames)}|{_search}|{_actorType}|{_from}|{_to}|{_pageInView}";
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
@@ -201,9 +200,9 @@ else
     {
         _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        if (_pageNumber > 1)
+        if (_pageInView != PageInView.First)
         {
-            SetQueryParam(PageParam, null);
+            SetQueryParams(PageInView.ParamsOf(null));
             return;
         }
 
@@ -241,38 +240,39 @@ else
     }
 
     /// <summary>Both bounds in one navigation, so the trail is fetched once rather than once per date.</summary>
-    private void SetWhen(DateOnly? from, DateOnly? to) =>
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [AuditPeriods.FromParam] = AuditPeriods.Format(from),
-            [AuditPeriods.ToParam] = AuditPeriods.Format(to),
-            [PageParam] = null
-        });
+    private void SetWhen(DateOnly? from, DateOnly? to)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[AuditPeriods.FromParam] = AuditPeriods.Format(from);
+        parameters[AuditPeriods.ToParam] = AuditPeriods.Format(to);
+        SetQueryParams(parameters);
+    }
 
     /// <remarks>
-    /// It goes back to the first page. If the page number stayed across a narrower filter, the page would show no
-    /// results, although results exist.
+    /// It goes back to the first page. If the page stayed across a narrower filter, the page would show no results,
+    /// although results exist.
     /// </remarks>
     private Task Refilter(string key, string? value)
     {
-        SetQueryParams(new Dictionary<string, string?> { [key] = value, [PageParam] = null });
+        var parameters = PageInView.ParamsOf(null);
+        parameters[key] = value;
+        SetQueryParams(parameters);
         return Task.CompletedTask;
     }
 
     private void ClearFilters()
     {
         _search = null;
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [EventParam] = null,
-            [ActorParam] = null,
-            [AuditPeriods.FromParam] = null,
-            [AuditPeriods.ToParam] = null,
-            [PageParam] = null
-        });
+
+        var parameters = PageInView.ParamsOf(null);
+        parameters[EventParam] = null;
+        parameters[ActorParam] = null;
+        parameters[AuditPeriods.FromParam] = null;
+        parameters[AuditPeriods.ToParam] = null;
+        SetQueryParams(parameters);
     }
 
-    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    private void OnPageChanged(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
 
     private async Task Load()
     {
@@ -296,8 +296,10 @@ else
             subjectType: bySubject ? SubjectType : null,
             subjectId: bySubject ? EntityId : null,
             search: _search,
-            skip: (_pageNumber - 1) * PageSize,
-            take: PageSize);
+            first: _pageInView.FirstOf(PageSize),
+            after: _pageInView.After,
+            last: _pageInView.LastOf(PageSize),
+            before: _pageInView.Before);
 
         // The Event field's choices, under the same filters but the events. A failed read leaves the field with the
         // events already chosen, and the trail still reads.
@@ -314,7 +316,7 @@ else
         if (result.IsErrorResult())
             _error = result.Errors[0].Message;
         else
-            _page = result.Data?.AuditLog;
+            _page = result.Data?.AuditLogConnection;
 
         _busy = false;
         StateHasChanged();

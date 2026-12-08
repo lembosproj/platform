@@ -42,9 +42,9 @@ public sealed class Probe<T>
 }
 
 /// <summary>One fetch, as the page described it at the moment it sent it.</summary>
-public sealed record FetchRequest(Guid Id, string? Search, int Page, string? Status);
+public sealed record FetchRequest(Guid Id, string? Search, PageInView Page, string? Status);
 
-/// <summary>A list page with nothing of its own: one facet, and its rows as list items.</summary>
+/// <summary>A list page with nothing of its own: one facet, its rows as list items, and the pager under them.</summary>
 public sealed class ProbeListPage : EntityListPageBase<string>
 {
     public const string StatusFacet = "status";
@@ -56,13 +56,16 @@ public sealed class ProbeListPage : EntityListPageBase<string>
     protected override IReadOnlyList<string> Facets => [StatusFacet];
 
     protected override Task<(string? Error, PagedItems<string>? Results)> FetchAsync(CancellationToken cancellation) =>
-        Probe.FetchAsync(new FetchRequest(Guid.Empty, Search, PageNumber, Facet(StatusFacet)));
+        Probe.FetchAsync(new FetchRequest(Guid.Empty, Search, PageInView, Facet(StatusFacet)));
+
+    /// <summary>What the page passes to its connection field.</summary>
+    public (int? First, string? After, int? Last, string? Before) Arguments => (First, After, Last, Before);
 
     public void Filter(string? status) => SetFacet(StatusFacet, status);
 
     public void Searching(string? text) => OnSearchChanged(text);
 
-    public void GoToPage(int page) => OnPageChanged(page);
+    public void GoToPage(PageLink link) => OnPageChanged(link);
 
     public void ClearAll() => ClearFilters();
 
@@ -106,6 +109,11 @@ public sealed class ProbeListPage : EntityListPageBase<string>
                 rows.AddContent(2, item);
                 rows.CloseElement();
             }
+
+            rows.OpenComponent<CursorPager>(3);
+            rows.AddComponentParameter(4, nameof(CursorPager.Links), Page.Pages);
+            rows.AddComponentParameter(5, nameof(CursorPager.LinkClicked), EventCallback.Factory.Create<PageLink>(this, OnPageChanged));
+            rows.CloseComponent();
         }));
         builder.CloseComponent();
     }
@@ -137,7 +145,7 @@ public sealed class ProbeDetailPage : EntityDetailPageBase<ProbeEntity>
     protected override string? EntityName => Entity?.Name;
 
     protected override Task<(string? Error, ProbeEntity? Entity)> FetchAsync(CancellationToken cancellation) =>
-        Probe.FetchAsync(new FetchRequest(Id, null, 1, null));
+        Probe.FetchAsync(new FetchRequest(Id, null, PageInView.First, null));
 
     protected override Task OnEntityLoadedAsync()
     {

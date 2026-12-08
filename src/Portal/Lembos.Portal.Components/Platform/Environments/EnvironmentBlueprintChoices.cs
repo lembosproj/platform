@@ -13,7 +13,7 @@ internal static class EnvironmentBlueprintChoices
     /// </summary>
     public static IReadOnlyList<(Guid Id, string Label)> Of(IGetEnvironmentBlueprintVersionChoicesResult? choices, Guid? current = null) =>
     [
-        .. (choices?.Blueprints?.Items ?? [])
+        .. (choices?.BlueprintsConnection?.Nodes ?? [])
             .SelectMany(blueprint => blueprint.Versions
                 .Where(version => version.Status is VersionStatus.Published or VersionStatus.Deprecated || version.Id == current)
                 .Select(version => (version.Id,

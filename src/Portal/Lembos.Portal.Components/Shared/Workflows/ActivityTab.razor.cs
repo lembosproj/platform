@@ -52,6 +52,7 @@ public partial class ActivityTab : LembosComponentBase
 
     private IReadOnlyList<IActivityRowFields>? _rows;
     private int? _total;
+    private PageLinks _links = PageLinks.None;
     private IActivityCountsFields? _counts;
 
     /// <summary>
@@ -72,10 +73,10 @@ public partial class ActivityTab : LembosComponentBase
     private string? _step;
     private string? _type;
     private string? _status;
-    private int _page = 1;
+    private PageInView _page = PageInView.First;
 
     /// <summary>What the rows were last read for, so a read is not repeated for nothing.</summary>
-    private (Guid Subject, string? Type, string? Status, int Page, int Revision, string? Search)? _readFor;
+    private (Guid Subject, string? Type, string? Status, PageInView Page, int Revision, string? Search)? _readFor;
 
     private Guid? OpenWorkflow => _workflow;
 
@@ -91,16 +92,14 @@ public partial class ActivityTab : LembosComponentBase
     {
         _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        if (_page > 1)
+        if (_page != PageInView.First)
         {
-            ToPage(1);
+            ToPage(null);
             return;
         }
 
         await ReadIfAskedAsync();
     }
-
-    private int Pages => _total is { } total ? (int)Math.Ceiling(total / (double)PageSize) : 0;
 
     private static readonly IReadOnlyList<(string Value, string Text)> StatusOptions =
     [
@@ -121,7 +120,7 @@ public partial class ActivityTab : LembosComponentBase
         _status = StatusOptions.Any(option => option.Value == query.Get(WorkflowLinks.StatusParam))
             ? query.Get(WorkflowLinks.StatusParam)
             : null;
-        _page = Math.Max(1, query.Get<int>(WorkflowLinks.PageParam) ?? 1);
+        _page = PageInView.From(query);
         _slideIn.Saw(_workflow is not null);
     }
 
@@ -191,8 +190,10 @@ public partial class ActivityTab : LembosComponentBase
             types.Count == 0 ? null : types,
             _status is { } status ? [status] : null,
             _search,
-            (_page - 1) * PageSize,
-            PageSize,
+            _page.FirstOf(PageSize),
+            _page.After,
+            _page.LastOf(PageSize),
+            _page.Before,
             ComponentCancellationToken);
 
         if (result.IsErrorResult())
@@ -201,14 +202,15 @@ public partial class ActivityTab : LembosComponentBase
             return;
         }
 
-        IReadOnlyList<IActivityRowFields> rows = [.. (result.Data?.Activity?.Items ?? []).Cast<IActivityRowFields>()];
+        var activity = result.Data?.ActivityConnection;
+        IReadOnlyList<IActivityRowFields> rows = [.. (activity?.Nodes ?? []).Cast<IActivityRowFields>()];
         var compared = await ComparedAsync(rows);
 
         _error = null;
         (_rows, _compared) = (rows, compared);
-        _total = result.Data?.Activity?.TotalCount ?? 0;
+        _total = activity?.TotalCount ?? 0;
+        _links = PageLinks.From(activity?.PageInfo, _total.Value, PageSize);
         _counts = result.Data?.ActivityCounts;
-
     }
 
     /// <summary>Each apply on the page beside the preview of its version, and each preview beside its apply.</summary>
@@ -293,25 +295,29 @@ public partial class ActivityTab : LembosComponentBase
         counts.ByType.Cast<IActivityCountFields>().Where(count => kind.Types.Contains(count.Type)).Sum(count => count.Count);
 
     /// <summary>Picking a new kind starts again at the first page.</summary>
-    private void NarrowToKind(string? kind) =>
-        SetQueryParams(new Dictionary<string, string?> { [WorkflowLinks.TypeParam] = kind, [WorkflowLinks.PageParam] = null });
+    private void NarrowToKind(string? kind) => Narrow(WorkflowLinks.TypeParam, kind);
 
     private void ClearFilters()
     {
         _search = null;
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [WorkflowLinks.TypeParam] = null,
-            [WorkflowLinks.StatusParam] = null,
-            [WorkflowLinks.PageParam] = null
-        });
+
+        var parameters = PageInView.ParamsOf(null);
+        parameters[WorkflowLinks.TypeParam] = null;
+        parameters[WorkflowLinks.StatusParam] = null;
+        SetQueryParams(parameters);
     }
 
-    private void NarrowToStatus(string? status) =>
-        SetQueryParams(new Dictionary<string, string?> { [WorkflowLinks.StatusParam] = status, [WorkflowLinks.PageParam] = null });
+    private void NarrowToStatus(string? status) => Narrow(WorkflowLinks.StatusParam, status);
 
-    private void ToPage(int page) =>
-        SetQueryParam(WorkflowLinks.PageParam, page <= 1 ? null : page.ToString(CultureInfo.InvariantCulture));
+    /// <summary>A narrower filter starts again at the first page, which the old page's cursor does not name.</summary>
+    private void Narrow(string key, string? value)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[key] = value;
+        SetQueryParams(parameters);
+    }
+
+    private void ToPage(PageLink? link) => SetQueryParams(PageInView.ParamsOf(link));
 
     /// <summary>
     /// A row's second line. It says who started the work and how, and when. Then it says what the work says of itself:

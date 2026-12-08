@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Core.Governance;
@@ -87,6 +88,12 @@ public interface IPolicyReadStore
 
     Task<PagedResult<PolicyModel>> ListAsync(ListPoliciesQuery query, CancellationToken ct = default);
 
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<PolicyModel>> ListPageAsync(
+        ListPoliciesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>Batched by-id lookup, so a field resolving a policy per parent costs one query rather than N.</summary>
     Task<IReadOnlyDictionary<Guid, PolicyModel>> GetByIdsAsync(
         IReadOnlyList<Guid> ids,
@@ -143,6 +150,21 @@ internal sealed class ListPoliciesQueryHandler(IPolicyReadStore store)
         ListPoliciesQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListPoliciesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.GovernancePoliciesRead)]
+public sealed record ListPoliciesPageQuery(ListPoliciesQuery Filter, PagingArguments Paging)
+    : IQuery<ListPoliciesPageQuery, Page<PolicyModel>>;
+
+internal sealed class ListPoliciesPageQueryHandler(IPolicyReadStore store)
+    : IRequestHandler<ListPoliciesPageQuery, ValueTask<Page<PolicyModel>>>
+{
+    public async ValueTask<Page<PolicyModel>> Handle(
+        ListPoliciesPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

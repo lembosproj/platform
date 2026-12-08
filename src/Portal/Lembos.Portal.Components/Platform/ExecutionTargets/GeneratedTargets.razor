@@ -58,7 +58,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@_links" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -66,7 +66,6 @@
 
 @code {
     private const int PageSize = 25;
-    private const string PageParam = "page";
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
@@ -76,9 +75,10 @@
     /// <summary>An environment's name by id. The page holds the names, because its band needs them too.</summary>
     [Parameter, EditorRequired] public Func<Guid, string> EnvironmentName { get; set; } = null!;
 
-    private IReadOnlyList<IListGeneratedTargets_ExecutionTargets_Items> _items = [];
+    private IReadOnlyList<IListGeneratedTargets_ExecutionTargetsConnection_Nodes> _items = [];
     private int _total;
-    private int _page = 1;
+    private PageInView _page = PageInView.First;
+    private PageLinks _links = PageLinks.None;
 
     /// <summary>What the rows are searched for, on the server: the list is paged there.</summary>
     private string? _search;
@@ -88,9 +88,9 @@
     {
         _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        if (_page > 1)
+        if (_page != PageInView.First)
         {
-            SetQueryParam(PageParam, null);
+            SetQueryParams(PageInView.ParamsOf(null));
             return;
         }
 
@@ -106,10 +106,8 @@
 
     private string Query => $"{ParentId}|{_page}|{_search}";
 
-    private int TotalPages => InMemoryPage.CountFor(_total, PageSize);
-
     protected override void OnQueryParamsChanged(QueryParamState query) =>
-        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+        _page = PageInView.From(query);
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
@@ -126,8 +124,7 @@
             await LoadAsync();
     }
 
-    private void OnPageChanged(int page) =>
-        SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    private void OnPageChanged(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
 
     private async Task LoadAsync()
     {
@@ -136,7 +133,8 @@
         _loadedQuery = Query;
 
         var result = await Orchestrator.ListGeneratedTargets.ExecuteAsync(
-            ParentId, _search, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+            ParentId, _search, _page.FirstOf(PageSize), _page.After, _page.LastOf(PageSize), _page.Before,
+            ComponentCancellationToken);
 
         if (result.IsErrorResult())
         {
@@ -144,8 +142,10 @@
         }
         else
         {
-            _items = result.Data?.ExecutionTargets?.Items ?? [];
-            _total = result.Data?.ExecutionTargets?.TotalCount ?? _items.Count;
+            var targets = result.Data?.ExecutionTargetsConnection;
+            _items = targets?.Nodes ?? [];
+            _total = targets?.TotalCount ?? _items.Count;
+            _links = PageLinks.From(targets?.PageInfo, _total, PageSize);
         }
 
         _busy = false;

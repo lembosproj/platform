@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
@@ -43,6 +44,12 @@ public interface IUserReadStore
     Task<UserModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<PagedResult<UserModel>> ListAsync(ListUsersQuery query, CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<UserModel>> ListPageAsync(
+        ListUsersQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 
     /// <summary>Batched by-id lookup, so a field resolving a user per parent costs one query rather than N.</summary>
     Task<IReadOnlyDictionary<Guid, UserModel>> GetByIdsAsync(
@@ -97,6 +104,21 @@ internal sealed class ListUsersQueryHandler(IUserReadStore store)
         ListUsersQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListUsersQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.OrganizationUsersRead)]
+public sealed record ListUsersPageQuery(ListUsersQuery Filter, PagingArguments Paging)
+    : IQuery<ListUsersPageQuery, Page<UserModel>>;
+
+internal sealed class ListUsersPageQueryHandler(IUserReadStore store)
+    : IRequestHandler<ListUsersPageQuery, ValueTask<Page<UserModel>>>
+{
+    public async ValueTask<Page<UserModel>> Handle(
+        ListUsersPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

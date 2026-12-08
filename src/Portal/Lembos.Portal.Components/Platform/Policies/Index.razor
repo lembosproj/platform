@@ -1,6 +1,6 @@
 @page "/platform/policies"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListPolicies_Policies_Items>
+@inherits EntityListPageBase<IListPolicies_PoliciesConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Policies.Dialogs
 
@@ -89,7 +89,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -126,17 +126,17 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListPolicies_Policies_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListPolicies_PoliciesConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListPolicies.ExecuteAsync(
-            Search, Facet(CategoryFacet), Facet(PhaseFacet), Facet(StatusFacet), Skip, PageSize,
+            Search, Facet(CategoryFacet), Facet(PhaseFacet), Facet(StatusFacet), First, After, Last, Before,
             await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        var policies = result.Data?.PoliciesConnection;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListPolicies_Policies_Items>(
-                result.Data?.Policies?.TotalCount ?? 0,
-                result.Data?.Policies?.Items ?? []));
+            : (null, PagedItems.From(policies?.TotalCount ?? 0, policies?.Nodes, policies?.PageInfo, PageSize));
     }
 }

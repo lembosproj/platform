@@ -114,7 +114,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@_page" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@_links" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -138,11 +138,11 @@
     private const string HealthParam = "health";
     private const string DriftParam = "drift";
     private const string DriftedOnly = "drifted";
-    private const string PageParam = "page";
 
-    private IReadOnlyList<IGetEnvironmentWorkloads_WorkloadInstances_Items> _items = [];
+    private IReadOnlyList<IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes> _items = [];
     private int _total;
-    private int _page = 1;
+    private PageInView _page = PageInView.First;
+    private PageLinks _links = PageLinks.None;
     private bool _busy = true;
     private string? _error;
 
@@ -169,15 +169,13 @@
     private bool IsFiltered =>
         _type is not null || _lifecycle is not null || _health is not null || _driftedOnly || _search is not null;
 
-    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_total / (double)PageSize));
-
     protected override void OnQueryParamsChanged(QueryParamState query)
     {
         _type = query.Get(TypeParam) is { Length: > 0 } type ? type : null;
         _lifecycle = query.Get(LifecycleParam) is { Length: > 0 } lifecycle ? lifecycle : null;
         _health = query.Get(HealthParam) is { Length: > 0 } health ? health : null;
         _driftedOnly = query.Get(DriftParam) == DriftedOnly;
-        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+        _page = PageInView.From(query);
     }
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
@@ -199,11 +197,15 @@
     }
 
     /// <summary>
-    /// Goes back to the first page. Keeping the page number across a narrower filter would show an empty page, although
+    /// Goes back to the first page. Keeping the page across a narrower filter would show an empty page, although
     /// results exist.
     /// </summary>
-    private void Filter(string key, string? value) =>
-        SetQueryParams(new Dictionary<string, string?> { [key] = value, [PageParam] = null });
+    private void Filter(string key, string? value)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[key] = value;
+        SetQueryParams(parameters);
+    }
 
     private void OnTypeChanged(string? value) => Filter(TypeParam, value);
     private void OnLifecycleChanged(string? value) => Filter(LifecycleParam, value);
@@ -213,17 +215,16 @@
     private void ClearFilters()
     {
         _search = null;
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [TypeParam] = null,
-            [LifecycleParam] = null,
-            [HealthParam] = null,
-            [DriftParam] = null,
-            [PageParam] = null
-        });
+
+        var parameters = PageInView.ParamsOf(null);
+        parameters[TypeParam] = null;
+        parameters[LifecycleParam] = null;
+        parameters[HealthParam] = null;
+        parameters[DriftParam] = null;
+        SetQueryParams(parameters);
     }
 
-    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    private void OnPageChanged(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
 
     /// <summary>What is placed, searched by its name on the server, since the list is paged there.</summary>
     private string? _search;
@@ -233,9 +234,9 @@
     {
         _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        if (_page > 1)
+        if (_page != PageInView.First)
         {
-            SetQueryParam(PageParam, null);
+            SetQueryParams(PageInView.ParamsOf(null));
             return;
         }
 
@@ -250,7 +251,7 @@
 
         var result = await Orchestrator.GetEnvironmentWorkloads.ExecuteAsync(
             EnvironmentId, Slot, _type, _lifecycle, _health, _driftedOnly ? true : null, _search,
-            (_page - 1) * PageSize, PageSize);
+            _page.FirstOf(PageSize), _page.After, _page.LastOf(PageSize), _page.Before);
 
         if (result.IsErrorResult())
         {
@@ -258,19 +259,21 @@
         }
         else
         {
-            _items = result.Data?.WorkloadInstances?.Items ?? [];
-            _total = result.Data?.WorkloadInstances?.TotalCount ?? _items.Count;
+            var instances = result.Data?.WorkloadInstancesConnection;
+            _items = instances?.Nodes ?? [];
+            _total = instances?.TotalCount ?? _items.Count;
+            _links = PageLinks.From(instances?.PageInfo, _total, PageSize);
         }
 
         _busy = false;
     }
 
-    private static string SubjectName(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+    private static string SubjectName(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
         WorkloadSubject.Of(instance)?.QualifiedName ?? $"{instance.SubjectType} {EntityRef.ShortId(instance.SubjectId)}";
 
-    private static EntityType SubjectType(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+    private static EntityType SubjectType(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
         WorkloadSubject.Of(instance)?.Type ?? InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
 
-    private static string? SubjectHref(IGetEnvironmentWorkloads_WorkloadInstances_Items instance) =>
+    private static string? SubjectHref(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
         WorkloadSubject.Of(instance)?.Href;
 }

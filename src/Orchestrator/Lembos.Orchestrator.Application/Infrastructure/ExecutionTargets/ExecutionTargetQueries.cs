@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
@@ -337,6 +338,12 @@ public interface IExecutionTargetReadStore
     Task<PagedResult<ExecutionTargetModel>> ListAsync(
         ListExecutionTargetsQuery query,
         CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<ExecutionTargetModel>> ListPageAsync(
+        ListExecutionTargetsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 }
 
 /// <summary>Every type of target, with the credentials each takes (ADR011).</summary>
@@ -462,4 +469,19 @@ internal sealed class ListExecutionTargetsQueryHandler(IExecutionTargetReadStore
         ListExecutionTargetsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListExecutionTargetsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.InfrastructureExecutionTargetsRead)]
+public sealed record ListExecutionTargetsPageQuery(ListExecutionTargetsQuery Filter, PagingArguments Paging)
+    : IQuery<ListExecutionTargetsPageQuery, Page<ExecutionTargetModel>>;
+
+internal sealed class ListExecutionTargetsPageQueryHandler(IExecutionTargetReadStore store)
+    : IRequestHandler<ListExecutionTargetsPageQuery, ValueTask<Page<ExecutionTargetModel>>>
+{
+    public async ValueTask<Page<ExecutionTargetModel>> Handle(
+        ListExecutionTargetsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }

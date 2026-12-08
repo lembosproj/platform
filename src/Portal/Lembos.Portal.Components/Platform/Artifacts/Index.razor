@@ -1,6 +1,6 @@
 @page "/platform/artifacts"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListArtifacts_Artifacts_Items>
+@inherits EntityListPageBase<IListArtifacts_ArtifactsConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Artifacts.Dialogs
 
@@ -100,7 +100,15 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                @* A search filters the newest rows in the browser, so its pages are numbers with no cursor. *@
+                @if (Search is { Length: > 0 })
+                {
+                    <Pager Count="@InMemoryPageCount" Selected="@InMemoryPageNumber" SelectedChanged="@OnInMemoryPageChanged" />
+                }
+                else
+                {
+                    <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
+                }
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -142,30 +150,31 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListArtifacts_Artifacts_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListArtifacts_ArtifactsConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var searching = Search is { Length: > 0 };
 
         var result = await Orchestrator.ListArtifacts.ExecuteAsync(
             null, Facet(RepositoryFacet), Facet(StatusFacet),
-            searching ? 0 : Skip, searching ? SearchWindow : PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+            searching ? SearchWindow : First, searching ? null : After, searching ? null : Last, searching ? null : Before,
+            await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
         if (result.IsErrorResult())
             return (result.Errors[0].Message, null);
 
-        var items = result.Data?.Artifacts?.Items ?? [];
+        var artifacts = result.Data?.ArtifactsConnection;
 
         if (!searching)
-            return (null, new PagedItems<IListArtifacts_Artifacts_Items>(result.Data?.Artifacts?.TotalCount ?? 0, items));
+            return (null, PagedItems.From(artifacts?.TotalCount ?? 0, artifacts?.Nodes, artifacts?.PageInfo, PageSize));
 
-        var matching = items
+        var matching = (artifacts?.Nodes ?? [])
             .Where(artifact => artifact.Coordinate.Contains(Search!, StringComparison.OrdinalIgnoreCase)
                                || artifact.Digest.Contains(Search!, StringComparison.OrdinalIgnoreCase)
                                || artifact.Component?.QualifiedName.Contains(Search!, StringComparison.OrdinalIgnoreCase) == true)
             .ToList();
 
-        return (null, new PagedItems<IListArtifacts_Artifacts_Items>(
-            matching.Count, InMemoryPage.Of(matching, PageNumber, PageSize)));
+        return (null, new PagedItems<IListArtifacts_ArtifactsConnection_Nodes>(
+            matching.Count, InMemoryPage.Of(matching, InMemoryPageNumber, PageSize)));
     }
 }

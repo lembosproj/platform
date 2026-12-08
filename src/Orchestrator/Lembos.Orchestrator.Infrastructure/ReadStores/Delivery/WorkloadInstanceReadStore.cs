@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Instances;
@@ -20,6 +21,83 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = await FilteredAsync(query, ct);
+
+        var total = await source.CountAsync(ct);
+
+        // A subject's environments together, then each environment's slots: one row per subject per environment
+        // and slot is what an instance is, so a list ordered by slot alone interleaved every subject placed there
+        // and read as the same instance repeated.
+        var rows = await source
+            .OrderBy(instance => instance.Type)
+            .ThenBy(instance => instance.SubjectRef)
+            .ThenBy(instance => instance.EnvironmentRef)
+            .ThenBy(instance => instance.SlotName)
+            .ThenBy(instance => instance.Id)
+            .Skip(skip).Take(pageSize)
+            .ToListAsync(ct);
+
+        // Drift filters the page rather than the query: HasDrifted is the value objects' own comparison, and
+        // reimplementing it as SQL would be a second definition of drift that could disagree.
+        var slots = await DeclaredSlotsForAsync(rows, ct);
+        var items = rows
+            .Where(instance => query.DriftedOnly != true || instance.HasDrifted)
+            .Select(entity => Map(entity, slots)!)
+            .ToList();
+
+        return new PagedResult<WorkloadInstanceModel>(items, page, pageSize, total);
+    }
+
+    public async Task<Page<WorkloadInstanceModel>> ListPageAsync(
+        ListWorkloadInstancesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        // The order holds references, which are stored as one converted column each and have no cursor form. So the
+        // keys alone are read and paged in memory, in the offset list's order, and then the page's rows whole.
+        var keys = await (await FilteredAsync(filter, ct))
+            .Select(instance => new
+            {
+                instance.Id,
+                instance.Type,
+                instance.SubjectRef,
+                instance.EnvironmentRef,
+                instance.SlotName
+            })
+            .ToListAsync(ct);
+        var page = keys
+            .Select(key => new InstanceKey(
+                key.Type.ToString(), key.SubjectRef.ToString(), key.EnvironmentRef.ToString(), key.SlotName, key.Id))
+            .ToKeysetPage(key => key, InstanceKey.Order, paging);
+
+        var ids = page.Items.Select(key => key.Id).ToList();
+        var rows = await Detailed().Where(instance => ids.Contains(instance.Id)).ToListAsync(ct);
+        var slots = await DeclaredSlotsForAsync(rows, ct);
+        var byId = rows.ToDictionary(instance => instance.Id);
+
+        // Drift filters the page, as in the offset list.
+        return page.MapItems(paging, key =>
+            byId.GetValueOrDefault(key.Id) is { } instance && (filter.DriftedOnly != true || instance.HasDrifted)
+                ? Map(instance, slots)
+                : null);
+    }
+
+    private sealed record InstanceKey(string Type, string Subject, string Environment, string? Slot, Guid Id)
+    {
+        /// <summary>The offset list's order, compared by character code.</summary>
+        public static readonly IComparer<InstanceKey> Order = Comparer<InstanceKey>.Create((left, right) =>
+            string.CompareOrdinal(left.Type, right.Type) is var byType and not 0 ? byType
+            : string.CompareOrdinal(left.Subject, right.Subject) is var bySubject and not 0 ? bySubject
+            : string.CompareOrdinal(left.Environment, right.Environment) is var byEnvironment and not 0 ? byEnvironment
+            : string.CompareOrdinal(left.Slot, right.Slot) is var bySlot and not 0 ? bySlot
+            : left.Id.CompareTo(right.Id));
+    }
+
+    /// <summary>The instances <paramref name="query"/> asks for, in no order yet.</summary>
+    private async Task<IQueryable<WorkloadInstance>> FilteredAsync(
+        ListWorkloadInstancesQuery query,
+        CancellationToken ct)
+    {
         var source = Detailed();
 
         if (Enum.TryParse<InstanceType>(query.Type, ignoreCase: true, out var type))
@@ -87,29 +165,7 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
         if (query.OwnerIds is { } owners)
             source = source.Where(instance => owners.Contains(instance.OwnerId));
 
-        var total = await source.CountAsync(ct);
-
-        // A subject's environments together, then each environment's slots: one row per subject per environment
-        // and slot is what an instance is, so a list ordered by slot alone interleaved every subject placed there
-        // and read as the same instance repeated.
-        var rows = await source
-            .OrderBy(instance => instance.Type)
-            .ThenBy(instance => instance.SubjectRef)
-            .ThenBy(instance => instance.EnvironmentRef)
-            .ThenBy(instance => instance.SlotName)
-            .ThenBy(instance => instance.Id)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        // Drift filters the page rather than the query: HasDrifted is the value objects' own comparison, and
-        // reimplementing it as SQL would be a second definition of drift that could disagree.
-        var slots = await DeclaredSlotsForAsync(rows, ct);
-        var items = rows
-            .Where(instance => query.DriftedOnly != true || instance.HasDrifted)
-            .Select(entity => Map(entity, slots)!)
-            .ToList();
-
-        return new PagedResult<WorkloadInstanceModel>(items, page, pageSize, total);
+        return source;
     }
 
     public async Task<IReadOnlyList<WorkloadInstanceModel>> ListDriftedAsync(

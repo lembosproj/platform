@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Artifacts;
@@ -20,6 +21,9 @@ public static partial class ArtifactQueries
 
     [Operation<ListArtifactsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use artifactsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<ArtifactModel>> GetArtifactsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -38,6 +42,28 @@ public static partial class ArtifactQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>artifacts</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListArtifactsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<ArtifactModel>> GetArtifactsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        Guid? componentId = null,
+        string? status = null,
+        string? repository = null,
+        IReadOnlyList<Guid>? ownerIds = null,
+        string? search = null)
+    {
+        var page = await mediator.SendAsync<ListArtifactsPageQuery, Page<ArtifactModel>>(
+            new ListArtifactsPageQuery(
+                new ListArtifactsQuery(componentId, status, repository, OwnerIds: ownerIds, Search: search),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<ArtifactModel>(page);
     }
 
     /// <summary>

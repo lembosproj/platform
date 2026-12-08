@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Common;
@@ -33,6 +34,12 @@ public interface IResourceReadStore
     Task<ResourceModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
     Task<PagedResult<ResourceModel>> ListAsync(ListResourcesQuery query, CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<ResourceModel>> ListPageAsync(
+        ListResourcesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Batched by-id lookup, so a field that resolves a resource per parent costs one query rather than N.
@@ -87,4 +94,19 @@ internal sealed class ListResourcesQueryHandler(IResourceReadStore store)
         ListResourcesQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListResourcesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.CatalogResourcesRead)]
+public sealed record ListResourcesPageQuery(ListResourcesQuery Filter, PagingArguments Paging)
+    : IQuery<ListResourcesPageQuery, Page<ResourceModel>>;
+
+internal sealed class ListResourcesPageQueryHandler(IResourceReadStore store)
+    : IRequestHandler<ListResourcesPageQuery, ValueTask<Page<ResourceModel>>>
+{
+    public async ValueTask<Page<ResourceModel>> Handle(
+        ListResourcesPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }

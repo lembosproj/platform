@@ -1,6 +1,6 @@
 @page "/workspace/components"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListComponents_Components_Items>
+@inherits EntityListPageBase<IListComponents_ComponentsConnection_Nodes>
 
 @*
     ─────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>

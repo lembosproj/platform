@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Environments;
@@ -23,6 +24,26 @@ internal sealed class EnvironmentReadStore(OrchestratorDbContext context) : IEnv
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var listed = Listed(query);
+
+        var total = await listed.CountAsync(ct);
+        var items = await listed.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<EnvironmentModel>([.. items.Select(item => Map(item)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<EnvironmentModel>> ListPageAsync(
+        ListEnvironmentsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, item => Map(item));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<DeliveryEnvironment> Listed(ListEnvironmentsQuery query)
+    {
         var filtered = Detailed();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -45,14 +66,10 @@ internal sealed class EnvironmentReadStore(OrchestratorDbContext context) : IEnv
         if (query.OwnerIds is { } owners)
             filtered = filtered.Where(environment => owners.Contains(environment.OwnerId));
 
-        var total = await filtered.CountAsync(ct);
-
-        var items = await filtered
-            .OrderBy(environment => environment.Name.Namespace).ThenBy(environment => environment.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<EnvironmentModel>([.. items.Select(item => Map(item)!)], page, pageSize, total);
+        return filtered
+            .OrderBy(environment => environment.Name.Namespace)
+            .ThenBy(environment => environment.Name.Name)
+            .ThenBy(environment => environment.Id);
     }
 
     public async Task<IReadOnlyDictionary<Guid, EnvironmentModel>> GetByIdsAsync(

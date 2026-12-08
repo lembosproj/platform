@@ -117,10 +117,10 @@
         _error = null;
         StateHasChanged();
 
-        var result = await Orchestrator.ListNotifications.ExecuteAsync(null, null, null, 0, Few, CancellationToken.None);
+        var result = await Orchestrator.ListNotifications.ExecuteAsync(null, null, null, Few, null, null, null, CancellationToken.None);
 
         _error = result.IsErrorResult() ? result.Errors[0].Message : null;
-        _latest = result.Data?.Notifications?.Items ?? [];
+        _latest = result.Data?.NotificationsConnection?.Nodes ?? [];
         _loading = false;
     }
 

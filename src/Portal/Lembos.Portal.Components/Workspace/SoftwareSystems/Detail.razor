@@ -115,8 +115,8 @@
     /// </summary>
     /// <remarks>
     /// The limit is for the map on the overview. The map draws every row it holds, and it says so when the fetch
-    /// reaches the limit. The Contents table pages on the server instead, and it reuses these rows for any page they
-    /// already cover.
+    /// reaches the limit. The Contents table reads on from these rows, a block of the same size at a time, as far as
+    /// the page on screen needs (<see cref="KindRows{T}"/>).
     /// </remarks>
     private const int ContentsLimit = 50;
 
@@ -138,14 +138,17 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListComponentsInSystem_Components? _components;
-    private IListApisInSystem_Apis? _apis;
-    private IListResourcesInSystem_Resources? _resources;
+    private IListComponentsInSystem_ComponentsConnection? _components;
+    private IListApisInSystem_ApisConnection? _apis;
+    private IListResourcesInSystem_ResourcesConnection? _resources;
 
     private bool _contentsBusy = true;
     private string? _contentsError;
     private int _contentsPage = 1;
     private IReadOnlyList<CatalogEntry> _contentsRows = [];
+
+    /// <summary>The Contents table's rows of each kind, read as far as the pages the reader opened.</summary>
+    private Dictionary<EntityType, KindRows<CatalogEntry>> _contentsRead = [];
 
     /// <summary>The latest page asked for, so an answer to an earlier one that arrives late is dropped.</summary>
     private int _contentsAsked;
@@ -173,21 +176,21 @@
     /// </remarks>
     private IReadOnlyList<CatalogEntry> Contents =>
     [
-        .. (_components?.Items ?? []).Select(ComponentEntry),
-        .. (_apis?.Items ?? []).Select(ApiEntry),
-        .. (_resources?.Items ?? []).Select(ResourceEntry)
+        .. (_components?.Nodes ?? []).Select(ComponentEntry),
+        .. (_apis?.Nodes ?? []).Select(ApiEntry),
+        .. (_resources?.Nodes ?? []).Select(ResourceEntry)
     ];
 
-    private static CatalogEntry ComponentEntry(IListComponentsInSystem_Components_Items component) =>
+    private static CatalogEntry ComponentEntry(IListComponentsInSystem_ComponentsConnection_Nodes component) =>
         new(component.Id, EntityTypes.Components, component.QualifiedName,
             component.Metadata?.Description, component.Lifecycle, component.Status);
 
-    private static CatalogEntry ApiEntry(IListApisInSystem_Apis_Items api) =>
+    private static CatalogEntry ApiEntry(IListApisInSystem_ApisConnection_Nodes api) =>
         new(api.Id, EntityTypes.Apis, api.QualifiedName, null, api.Lifecycle, api.Status,
             // The published version, which is what tells a usable contract from a draft one.
             Detail: api.LatestPublishedVersionTag);
 
-    private static CatalogEntry ResourceEntry(IListResourcesInSystem_Resources_Items resource) =>
+    private static CatalogEntry ResourceEntry(IListResourcesInSystem_ResourcesConnection_Nodes resource) =>
         new(resource.Id, EntityTypes.Resources, resource.QualifiedName,
             resource.Metadata?.Description, null, resource.Status);
 
@@ -338,11 +341,14 @@
         try
         {
             var components = Orchestrator.ListComponentsInSystem.ExecuteAsync(
-                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+                Id, first: ContentsLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
             var apis = Orchestrator.ListApisInSystem.ExecuteAsync(
-                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+                Id, first: ContentsLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
             var resources = Orchestrator.ListResourcesInSystem.ExecuteAsync(
-                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+                Id, first: ContentsLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
 
             await Task.WhenAll(components, apis, resources);
 
@@ -350,9 +356,18 @@
             // alert says three things went wrong.
             _contentsError = FirstError(await components) ?? FirstError(await apis) ?? FirstError(await resources);
 
-            _components = (await components).Data?.Components;
-            _apis = (await apis).Data?.Apis;
-            _resources = (await resources).Data?.Resources;
+            _components = (await components).Data?.ComponentsConnection;
+            _apis = (await apis).Data?.ApisConnection;
+            _resources = (await resources).Data?.ResourcesConnection;
+
+            _contentsRead = new Dictionary<EntityType, KindRows<CatalogEntry>>
+            {
+                [EntityTypes.Components] =
+                    new([.. (_components?.Nodes ?? []).Select(ComponentEntry)], _components?.PageInfo),
+                [EntityTypes.Apis] = new([.. (_apis?.Nodes ?? []).Select(ApiEntry)], _apis?.PageInfo),
+                [EntityTypes.Resources] =
+                    new([.. (_resources?.Nodes ?? []).Select(ResourceEntry)], _resources?.PageInfo)
+            };
         }
         catch (OperationCanceledException)
         {
@@ -400,30 +415,38 @@
             _contentsRows = rows;
     }
 
-    private async Task<(string? Error, IEnumerable<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice)
+    private Task<(string? Error, IReadOnlyList<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice) =>
+        _contentsRead.TryGetValue(slice.Type, out var read)
+            ? read.SliceAsync(slice.Skip, slice.Take, cursor => ReadContentsAfterAsync(slice.Type, cursor))
+            : Task.FromResult<(string?, IReadOnlyList<CatalogEntry>)>((null, []));
+
+    /// <summary>
+    /// The block of a kind after a cursor, the size of the first block, so that its next cursor is the next block's.
+    /// </summary>
+    private async Task<(string? Error, IReadOnlyList<CatalogEntry>? Rows, IPageLinks? PageInfo)> ReadContentsAfterAsync(
+        EntityType type,
+        string cursor)
     {
-        var held = Contents.Where(entry => entry.Type == slice.Type).ToList();
-
-        if (slice.Skip + slice.Take <= held.Count)
-            return (null, held.GetRange(slice.Skip, slice.Take));
-
-        if (slice.Type == EntityTypes.Components)
+        if (type == EntityTypes.Components)
         {
             var result = await Orchestrator.ListComponentsInSystem.ExecuteAsync(
-                Id, slice.Skip, slice.Take, ComponentCancellationToken);
-            return (FirstError(result), (result.Data?.Components?.Items ?? []).Select(ComponentEntry));
+                Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
+            var components = result.Data?.ComponentsConnection;
+            return (FirstError(result), [.. (components?.Nodes ?? []).Select(ComponentEntry)], components?.PageInfo);
         }
 
-        if (slice.Type == EntityTypes.Apis)
+        if (type == EntityTypes.Apis)
         {
             var result = await Orchestrator.ListApisInSystem.ExecuteAsync(
-                Id, slice.Skip, slice.Take, ComponentCancellationToken);
-            return (FirstError(result), (result.Data?.Apis?.Items ?? []).Select(ApiEntry));
+                Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
+            var apis = result.Data?.ApisConnection;
+            return (FirstError(result), [.. (apis?.Nodes ?? []).Select(ApiEntry)], apis?.PageInfo);
         }
 
-        var resources = await Orchestrator.ListResourcesInSystem.ExecuteAsync(
-            Id, slice.Skip, slice.Take, ComponentCancellationToken);
-        return (FirstError(resources), (resources.Data?.Resources?.Items ?? []).Select(ResourceEntry));
+        var read = await Orchestrator.ListResourcesInSystem.ExecuteAsync(
+            Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
+        var resources = read.Data?.ResourcesConnection;
+        return (FirstError(read), [.. (resources?.Nodes ?? []).Select(ResourceEntry)], resources?.PageInfo);
     }
 
     private static string? FirstError<T>(IOperationResult<T> result) where T : class =>
@@ -442,11 +465,11 @@
                     EntityTypes.BusinessDomains)
                 // A row per kind. Mixed, a system's contents are one long row in which nothing groups; a kind at
                 // a time, the picture answers "what does this expose" and "what does it run on" at a glance.
-                .HoldingAll(_components?.Items, EntityTypes.Components,
+                .HoldingAll(_components?.Nodes, EntityTypes.Components,
                     component => component.Id, component => component.QualifiedName)
-                .HoldingAll(_apis?.Items, EntityTypes.Apis,
+                .HoldingAll(_apis?.Nodes, EntityTypes.Apis,
                     api => api.Id, api => api.QualifiedName)
-                .HoldingAll(_resources?.Items, EntityTypes.Resources,
+                .HoldingAll(_resources?.Nodes, EntityTypes.Resources,
                     resource => resource.Id, resource => resource.QualifiedName)
                 .Build();
         }

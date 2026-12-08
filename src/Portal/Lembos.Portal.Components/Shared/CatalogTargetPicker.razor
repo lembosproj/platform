@@ -75,11 +75,11 @@
     {
         var result = await Orchestrator.ListComponents.ExecuteAsync(
             search, lifecycle: null, status: "Active", softwareSystemId: null, blueprintId: null,
-            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+            first: Limit, after: null, last: null, before: null, ownerIds: OwnerIds, cancellationToken: ct);
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.Components?.Items ?? []).Select(item =>
+            : [.. (result.Data?.ComponentsConnection?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Component))];
     }
 
@@ -87,11 +87,11 @@
     {
         var result = await Orchestrator.ListApis.ExecuteAsync(
             search, type: null, lifecycle: null, status: "Active", softwareSystemId: null,
-            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+            first: Limit, after: null, last: null, before: null, ownerIds: OwnerIds, cancellationToken: ct);
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.Apis?.Items ?? []).Select(item =>
+            : [.. (result.Data?.ApisConnection?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Api))];
     }
 
@@ -99,11 +99,11 @@
     {
         var result = await Orchestrator.ListResources.ExecuteAsync(
             search, status: "Active", softwareSystemId: null, blueprintId: null,
-            skip: 0, take: Limit, ownerIds: OwnerIds, cancellationToken: ct);
+            first: Limit, after: null, last: null, before: null, ownerIds: OwnerIds, cancellationToken: ct);
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.Resources?.Items ?? []).Select(item =>
+            : [.. (result.Data?.ResourcesConnection?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Resource))];
     }
 }

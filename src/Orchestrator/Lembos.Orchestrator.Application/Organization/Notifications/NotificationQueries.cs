@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Common;
@@ -73,6 +74,15 @@ public interface INotificationReadStore
         bool? open = null,
         CancellationToken ct = default);
 
+    /// <summary>The same inbox, a keyset page at a time (ADR009).</summary>
+    Task<Page<NotificationModel>> ListPageAsync(
+        Guid recipientId,
+        bool? unread,
+        NotificationTopic? topic,
+        bool? open,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     Task<NotificationModel?> GetAsync(Guid recipientId, Guid id, CancellationToken ct = default);
 
     Task<int> CountUnreadAsync(Guid recipientId, CancellationToken ct = default);
@@ -109,6 +119,29 @@ internal sealed class ListNotificationsQueryHandler(INotificationReadStore store
             request.Page,
             request.PageSize,
             request.Open,
+            cancellationToken);
+}
+
+/// <summary>The caller's inbox as <see cref="ListNotificationsQuery"/> reads it, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
+public sealed record ListNotificationsPageQuery(ListNotificationsQuery Filter, PagingArguments Paging)
+    : IQuery<ListNotificationsPageQuery, Page<NotificationModel>>;
+
+internal sealed class ListNotificationsPageQueryHandler(INotificationReadStore store, ICurrentPrincipal principal)
+    : IRequestHandler<ListNotificationsPageQuery, ValueTask<Page<NotificationModel>>>
+{
+    public async ValueTask<Page<NotificationModel>> Handle(
+        ListNotificationsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(
+            principal.RequirePrincipalId(),
+            request.Filter.Unread,
+            request.Filter.Topic is { Length: > 0 } topic
+                ? RequestMapping.ToEnum<NotificationTopic>(topic, "topic")
+                : null,
+            request.Filter.Open,
+            request.Paging,
             cancellationToken);
 }
 

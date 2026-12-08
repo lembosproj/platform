@@ -33,7 +33,7 @@ public sealed class ResourceDeliveryContext(IGetResourceDeliveryResult data)
     /// <summary>Where the resource is deployed, sorted by environment and then by slot.</summary>
     public IReadOnlyList<IResourcePlacement> Instances { get; } =
     [
-        .. (data.Instances?.Items ?? [])
+        .. (data.Instances?.Nodes ?? [])
             .OrderBy(instance => instance.Environment?.QualifiedName, StringComparer.Ordinal)
             .ThenBy(instance => instance.SlotName, StringComparer.Ordinal)
     ];
@@ -50,7 +50,7 @@ public sealed class ResourceDeliveryContext(IGetResourceDeliveryResult data)
     public IGetResourceDelivery_Resource_Blueprint? Blueprint => data.Resource?.Blueprint;
 
     public string? EnvironmentName(Guid environmentId) =>
-        data.Environments?.Items?.FirstOrDefault(environment => environment.Id == environmentId)?.QualifiedName;
+        data.EnvironmentsConnection?.Nodes?.FirstOrDefault(environment => environment.Id == environmentId)?.QualifiedName;
 
     public string? BlueprintVersionTag(Guid? versionId) =>
         versionId is { } id

@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
@@ -38,6 +39,9 @@ public static partial class WorkflowQueries
 
     [Operation<ListActivityQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use activityConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<WorkflowSummaryDto>> GetActivityAsync(
         Guid subjectId,
         IMediator mediator,
@@ -54,6 +58,25 @@ public static partial class WorkflowQueries
             new ListActivityQuery(subjectId, types, statuses, page, pageSize, search), cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>activity</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListActivityPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<WorkflowSummaryDto>> GetActivityConnectionAsync(
+        PagingArguments paging,
+        Guid subjectId,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? types = null,
+        IReadOnlyList<string>? statuses = null,
+        string? search = null)
+    {
+        var page = await mediator.SendAsync<ListActivityPageQuery, Page<WorkflowSummaryDto>>(
+            new ListActivityPageQuery(new ListActivityQuery(subjectId, types, statuses, Search: search), paging),
+            cancellationToken);
+
+        return new PageConnection<WorkflowSummaryDto>(page);
     }
 
     [PortalOnly]

@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
@@ -37,6 +38,12 @@ public interface IGroupReadStore
     Task<GroupModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
     Task<PagedResult<GroupModel>> ListAsync(ListGroupsQuery query, CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<GroupModel>> ListPageAsync(
+        ListGroupsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Batched by-id lookup. The schema calls it more often than any other lookup. Every owned entity has an
@@ -84,4 +91,19 @@ internal sealed class ListGroupsQueryHandler(IGroupReadStore store)
         ListGroupsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListGroupsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
+public sealed record ListGroupsPageQuery(ListGroupsQuery Filter, PagingArguments Paging)
+    : IQuery<ListGroupsPageQuery, Page<GroupModel>>;
+
+internal sealed class ListGroupsPageQueryHandler(IGroupReadStore store)
+    : IRequestHandler<ListGroupsPageQuery, ValueTask<Page<GroupModel>>>
+{
+    public async ValueTask<Page<GroupModel>> Handle(
+        ListGroupsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }

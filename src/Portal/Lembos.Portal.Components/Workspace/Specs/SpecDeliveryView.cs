@@ -19,7 +19,7 @@ public sealed record SpecDeliveryView(DeliveryDesign? Design, string? Undrawn)
     /// name is the spelling the designer compares against (<see cref="DeliveryDesign.DrainingState"/>).
     /// </remarks>
     public static IReadOnlyList<DesignEnvironment> Environments(
-        IEnumerable<IGetSpecAuthoring_Environments_Items> environments,
+        IEnumerable<IGetSpecAuthoring_EnvironmentsConnection_Nodes> environments,
         IReadOnlyList<DesignStage> stages) =>
     [
         .. environments.Select(environment => new DesignEnvironment(

@@ -142,18 +142,16 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
     protected virtual Task OnEntityLoadedAsync() => Task.CompletedTask;
 
     /// <remarks>
-    /// The first tab is the bare address, so a link to the default view stays clean. A page number belongs to the tab
-    /// it was set on. List tabs share the one parameter, and without this the next tab would open on the last tab's
-    /// page.
+    /// The first tab is the bare address, so a link to the default view stays clean. A page belongs to the tab it was
+    /// set on. List tabs share the same parameters, and without this the next tab would open on the last tab's page,
+    /// or read its cursor.
     /// </remarks>
-    protected void OnTabChanged(int index) =>
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [TabParam] = index <= 0 || index >= Tabs.Count ? null : Tabs[index],
-            [ListPageParam] = null
-        });
-
-    private const string ListPageParam = "page";
+    protected void OnTabChanged(int index)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[TabParam] = index <= 0 || index >= Tabs.Count ? null : Tabs[index];
+        SetQueryParams(parameters);
+    }
 
     protected void OnTabChanged(string tab) => OnTabChanged(IndexOfTab(tab));
 

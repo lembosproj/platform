@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
@@ -230,6 +231,12 @@ public interface IWorkloadInstanceReadStore
         ListWorkloadInstancesQuery query,
         CancellationToken ct = default);
 
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<WorkloadInstanceModel>> ListPageAsync(
+        ListWorkloadInstancesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>The reconciliation work list: observed does not match desired.</summary>
     /// <param name="ownerIds">Only what these groups own — the home page's "in yours". Null for everything.</param>
     Task<IReadOnlyList<WorkloadInstanceModel>> ListDriftedAsync(IReadOnlyList<Guid>? ownerIds = null, CancellationToken ct = default);
@@ -305,6 +312,21 @@ internal sealed class ListWorkloadInstancesQueryHandler(IWorkloadInstanceReadSto
         ListWorkloadInstancesQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListWorkloadInstancesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
+public sealed record ListWorkloadInstancesPageQuery(ListWorkloadInstancesQuery Filter, PagingArguments Paging)
+    : IQuery<ListWorkloadInstancesPageQuery, Page<WorkloadInstanceModel>>;
+
+internal sealed class ListWorkloadInstancesPageQueryHandler(IWorkloadInstanceReadStore store)
+    : IRequestHandler<ListWorkloadInstancesPageQuery, ValueTask<Page<WorkloadInstanceModel>>>
+{
+    public async ValueTask<Page<WorkloadInstanceModel>> Handle(
+        ListWorkloadInstancesPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

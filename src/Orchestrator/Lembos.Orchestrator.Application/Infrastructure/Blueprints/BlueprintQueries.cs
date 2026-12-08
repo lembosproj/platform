@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Infrastructure;
 using Lembos.Core.Versioning;
@@ -535,6 +536,12 @@ public interface IBlueprintReadStore
 
     Task<PagedResult<BlueprintModel>> ListAsync(ListBlueprintsQuery query, CancellationToken ct = default);
 
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<BlueprintModel>> ListPageAsync(
+        ListBlueprintsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>
     /// Batched by-id lookup, so a field that resolves a blueprint per parent costs one query rather than N.
     /// </summary>
@@ -634,6 +641,21 @@ internal sealed class ListBlueprintsQueryHandler(IBlueprintReadStore store)
         ListBlueprintsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListBlueprintsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
+public sealed record ListBlueprintsPageQuery(ListBlueprintsQuery Filter, PagingArguments Paging)
+    : IQuery<ListBlueprintsPageQuery, Page<BlueprintModel>>;
+
+internal sealed class ListBlueprintsPageQueryHandler(IBlueprintReadStore store)
+    : IRequestHandler<ListBlueprintsPageQuery, ValueTask<Page<BlueprintModel>>>
+{
+    public async ValueTask<Page<BlueprintModel>> Handle(
+        ListBlueprintsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>One name an input may read, what it reads, and whether work at every instance can answer it.</summary>

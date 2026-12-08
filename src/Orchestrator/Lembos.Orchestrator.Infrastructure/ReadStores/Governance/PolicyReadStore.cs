@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Governance;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.Policies;
@@ -22,6 +23,27 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+        var items = rows.Select(policy => MapIfInPhase(policy, query)).OfType<PolicyModel>().ToList();
+
+        return new PagedResult<PolicyModel>(items, page, pageSize, total);
+    }
+
+    public async Task<Page<PolicyModel>> ListPageAsync(
+        ListPoliciesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, policy => MapIfInPhase(policy, filter));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Policy> Listed(ListPoliciesQuery query)
+    {
         var source = context.Policies.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -43,27 +65,22 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
         if (query.OwnerIds is { } owners)
             source = source.Where(policy => owners.Contains(policy.OwnerId));
 
-        var total = await source.CountAsync(ct);
-
         // Versions are included here and nowhere else on this path: the evaluation-phase filter asks which
         // version is effective, and that is the aggregate's decision rather than a column. The read model
         // does not carry them — the schema resolves a policy's versions through the batch below.
-        var rows = await source
+        return source
             .Include(policy => policy.Versions)
             .Include(policy => policy.CreatedBy)
             .Include(policy => policy.LastModifiedBy)
-            .OrderBy(policy => policy.Name.Namespace).ThenBy(policy => policy.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        var items = rows
-            .Where(policy => !Enum.TryParse<PolicyEvaluationPhase>(query.EvaluationPhase, ignoreCase: true, out var phase)
-                || policy.EffectiveVersion?.EvaluationPhase == phase)
-            .Select(policy => Map(policy)!)
-            .ToList();
-
-        return new PagedResult<PolicyModel>(items, page, pageSize, total);
+            .OrderBy(policy => policy.Name.Namespace).ThenBy(policy => policy.Name.Name).ThenBy(policy => policy.Id);
     }
+
+    /// <summary>The policy's model, or null when its effective version is not in the phase asked for.</summary>
+    private static PolicyModel? MapIfInPhase(Policy policy, ListPoliciesQuery query) =>
+        !Enum.TryParse<PolicyEvaluationPhase>(query.EvaluationPhase, ignoreCase: true, out var phase)
+        || policy.EffectiveVersion?.EvaluationPhase == phase
+            ? Map(policy)
+            : null;
 
     public async Task<IReadOnlyDictionary<Guid, PolicyModel>> GetByIdsAsync(
         IReadOnlyList<Guid> ids,

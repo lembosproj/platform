@@ -8,10 +8,13 @@
 
 # A page of a subject's workflows, newest first, and how many there are of each type for the filters. Types and
 # statuses are the server's names for them, as strings.
-query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $search: String, $skip: Int, $take: Int) {
-  activity(subjectId: $subjectId, types: $types, statuses: $statuses, search: $search, skip: $skip, take: $take) {
+query GetActivity($subjectId: UUID!, $types: [String!], $statuses: [String!], $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  activityConnection(subjectId: $subjectId, types: $types, statuses: $statuses, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...ActivityRowFields
     }
   }

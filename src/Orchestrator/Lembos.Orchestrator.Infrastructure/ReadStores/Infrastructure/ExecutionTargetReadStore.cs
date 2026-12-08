@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
@@ -46,6 +47,27 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+        var items = rows.Select(target => MapIfCapable(target, query)).OfType<ExecutionTargetModel>().ToList();
+
+        return new PagedResult<ExecutionTargetModel>(items, page, pageSize, total);
+    }
+
+    public async Task<Page<ExecutionTargetModel>> ListPageAsync(
+        ListExecutionTargetsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, target => MapIfCapable(target, filter));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<ExecutionTarget> Listed(ListExecutionTargetsQuery query)
+    {
         var source = context.ExecutionTargets.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -86,24 +108,20 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
         if (query.CredentialId is { } credentialId)
             source = source.Where(target => target.Registered!.CredentialId == credentialId);
 
-        var total = await source.CountAsync(ct);
-        var rows = await source
+        return source
             .Include(target => target.CreatedBy)
             .Include(target => target.LastModifiedBy)
-            .OrderBy(target => target.Name.Namespace).ThenBy(target => target.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        // Capabilities are a converted JSON column, so a capability filter cannot be translated to SQL.
-        // Applied after materialisation, and only to the page — filtering before paging would need the
-        // whole table in memory, which is worse than a slightly imprecise page count.
-        var items = rows
-            .Where(target => string.IsNullOrWhiteSpace(query.Capability) || target.HasCapability(query.Capability))
-            .Select(target => Map(target)!)
-            .ToList();
-
-        return new PagedResult<ExecutionTargetModel>(items, page, pageSize, total);
+            .OrderBy(target => target.Name.Namespace).ThenBy(target => target.Name.Name).ThenBy(target => target.Id);
     }
+
+    /// <summary>The target's model, or null when it lacks the capability the query asks for.</summary>
+    /// <remarks>
+    /// Capabilities are a converted JSON column, so a capability filter cannot be translated to SQL. Applied after
+    /// materialisation, and only to the page — filtering before paging would need the whole table in memory, which is
+    /// worse than a slightly imprecise page count.
+    /// </remarks>
+    private static ExecutionTargetModel? MapIfCapable(ExecutionTarget target, ListExecutionTargetsQuery query) =>
+        string.IsNullOrWhiteSpace(query.Capability) || target.HasCapability(query.Capability) ? Map(target) : null;
 
     private IQueryable<ExecutionTarget> Detailed() =>
         context.ExecutionTargets.AsNoTracking()

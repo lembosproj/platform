@@ -56,8 +56,11 @@ reads its elements through the nested fragment's own interface (e.g. `IRunStepFi
 ```
 
 Override `Kind`, `Facets`, `EmptyDescription`, and `FetchAsync(cancellation)` which calls the
-generated operation with `Page`/`PageSize` from the base and returns `(error, PagedItems)`. Paging is
-server-side; changing a facet resets to page one (the base does this — keep it that way).
+generated operation with `First`, `After`, `Last` and `Before` from the base and returns
+`(error, PagedItems.From(conn.TotalCount, conn.Nodes, conn.PageInfo, PageSize))`. The operation reads the list's
+`…Connection` field and selects `totalCount`, `pageInfo { ...PageLinks }` and `nodes`; render
+`<CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />`. Paging is server-side and by cursor; the address
+carries `page`, `after` and `before`, and changing a facet resets to page one (the base does this — keep it that way).
 
 ### Detail page
 

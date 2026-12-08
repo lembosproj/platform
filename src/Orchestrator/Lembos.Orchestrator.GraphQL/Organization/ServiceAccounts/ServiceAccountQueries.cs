@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.ServiceAccounts;
@@ -40,6 +41,9 @@ public static partial class ServiceAccountQueries
     /// </remarks>
     [Operation<ListServiceAccountsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use serviceAccountsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<ServiceAccountModel>> GetServiceAccountsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -56,5 +60,23 @@ public static partial class ServiceAccountQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>serviceAccounts</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListServiceAccountsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<ServiceAccountModel>> GetServiceAccountsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        bool? requiresDelegation = null)
+    {
+        var page = await mediator.SendAsync<ListServiceAccountsPageQuery, Page<ServiceAccountModel>>(
+            new ListServiceAccountsPageQuery(new ListServiceAccountsQuery(search, status, requiresDelegation), paging),
+            cancellationToken);
+
+        return new PageConnection<ServiceAccountModel>(page);
     }
 }

@@ -73,9 +73,9 @@
         foreach (var slot in Standing.SlotRows)
         {
             var result = await Orchestrator.GetEnvironmentWorkloads.ExecuteAsync(
-                Standing.Environment.Id, slot.Name, null, null, null, null, null, 0, 1);
+                Standing.Environment.Id, slot.Name, null, null, null, null, null, 1, null, null, null);
 
-            if (result.Data?.WorkloadInstances is { } page)
+            if (result.Data?.WorkloadInstancesConnection is { } page)
                 _hosted[slot.Name] = page.TotalCount;
         }
     }

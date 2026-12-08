@@ -233,7 +233,7 @@
     private int _revision;
 
     /// <summary>The newest release or apply of this resource, for the band.</summary>
-    private IGetResourceLastBuild_Activity_Items? _lastBuild;
+    private IGetResourceLastBuild_ActivityConnection_Nodes? _lastBuild;
 
     /// <summary>Reads the newest build. A reader who may not see work here sees "none yet".</summary>
     private async Task LoadLastBuildAsync(CancellationToken cancellation)
@@ -241,7 +241,7 @@
         var result = await Orchestrator.GetResourceLastBuild.ExecuteAsync(Id, cancellation);
 
         if (!result.IsErrorResult())
-            _lastBuild = result.Data?.Activity?.Items?.FirstOrDefault();
+            _lastBuild = result.Data?.ActivityConnection?.Nodes?.FirstOrDefault();
     }
 
     private const string NothingProvisioned =

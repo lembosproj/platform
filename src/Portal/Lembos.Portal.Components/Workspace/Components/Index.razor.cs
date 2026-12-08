@@ -8,7 +8,7 @@ using StrawberryShake;
 
 namespace Lembos.Portal.Components.Workspace.Components;
 
-public partial class Index : EntityListPageBase<IListComponents_Components_Items>
+public partial class Index : EntityListPageBase<IListComponents_ComponentsConnection_Nodes>
 {
     /// <summary>
     /// Short because it is user-visible. <c>?q=api&amp;lifecycle=beta</c> is something a person can read,
@@ -104,20 +104,20 @@ public partial class Index : EntityListPageBase<IListComponents_Components_Items
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListComponents_Components_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListComponents_ComponentsConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListComponents.ExecuteAsync(
             Search, Facet(LifecycleFacet), Facet(StatusFacet), FacetId(SystemFacet),
-            blueprintId: null, skip: Skip, take: PageSize,
+            blueprintId: null, first: First, after: After, last: Last, before: Before,
             ownerIds: await OwnerFilterAsync(Orchestrator, cancellation), cancellationToken: cancellation);
+
+        var components = result.Data?.ComponentsConnection;
 
         // The server's message, not a generic one: it is written for a caller and usually says what to do.
         // The Orchestrator's error filter guarantees what arrives here is safe to show.
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListComponents_Components_Items>(
-                result.Data?.Components?.TotalCount ?? 0,
-                result.Data?.Components?.Items ?? []));
+            : (null, PagedItems.From(components?.TotalCount ?? 0, components?.Nodes, components?.PageInfo, PageSize));
     }
 }

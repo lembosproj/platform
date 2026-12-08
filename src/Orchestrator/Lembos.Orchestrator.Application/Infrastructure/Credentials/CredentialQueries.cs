@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
@@ -782,6 +783,14 @@ public interface ICredentialReadStore
         ListCredentialsQuery query,
         IReadOnlyCollection<Guid>? owners = null,
         CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    /// <param name="owners">When set, only the credentials owned by one of these groups.</param>
+    Task<Page<CredentialModel>> ListPageAsync(
+        ListCredentialsQuery filter,
+        IReadOnlyCollection<Guid>? owners,
+        PagingArguments paging,
+        CancellationToken ct = default);
 }
 
 [RequiresPermission(PermissionNames.InfrastructureCredentialsRead)]
@@ -821,5 +830,26 @@ internal sealed class ListCredentialsQueryHandler(ICredentialReadStore store, IG
         await store.ListAsync(
             request,
             request.UsableByOwnerId is { } ownerId ? await groups.GetAncestorIdsAsync(ownerId, cancellationToken) : null,
+            cancellationToken);
+}
+
+/// <summary>The credentials of <see cref="ListCredentialsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.InfrastructureCredentialsRead)]
+public sealed record ListCredentialsPageQuery(ListCredentialsQuery Filter, PagingArguments Paging)
+    : IQuery<ListCredentialsPageQuery, Page<CredentialModel>>;
+
+internal sealed class ListCredentialsPageQueryHandler(ICredentialReadStore store, IGroupReader groups)
+    : IRequestHandler<ListCredentialsPageQuery, ValueTask<Page<CredentialModel>>>
+{
+    public async ValueTask<Page<CredentialModel>> Handle(
+        ListCredentialsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(
+            request.Filter,
+            request.Filter.UsableByOwnerId is { } ownerId
+                ? await groups.GetAncestorIdsAsync(ownerId, cancellationToken)
+                : null,
+            request.Paging,
             cancellationToken);
 }

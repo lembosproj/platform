@@ -118,7 +118,14 @@
                 </RowTemplate>
             </MudTable>
 
-            <Pager Count="@InMemoryPage.CountFor(Shown, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
+            @if (HoldsAll)
+            {
+                <Pager Count="@InMemoryPage.CountFor(Shown, PageSize)" Selected="@_page" SelectedChanged="@OnPageChanged" />
+            }
+            else
+            {
+                <CursorPager Links="@_links" LinkClicked="@OnPageLinkClicked" />
+            }
         </RequestState>
     </ChildContent>
 </ListPanel>
@@ -156,15 +163,18 @@
     // ── Paging ──
     //
     // As the component's: the delivery read holds the first fifty, which is nearly always every placement, and the
-    // tab pages what it has; past that it reads each page from the server.
+    // tab pages what it has by number; past that it reads each page from the server by cursor.
 
     private const int PageSize = 25;
-    private const string PageParam = "page";
-
+    /// <summary>The page number, where the tab pages what it holds.</summary>
     private int _page = 1;
+
+    /// <summary>The page and its cursor, where the tab reads pages from the server.</summary>
+    private PageInView _pageInView = PageInView.First;
+    private PageLinks _links = PageLinks.None;
     private IReadOnlyList<IResourcePlacement>? _fetched;
     private string? _fetchError;
-    private (IReadOnlyList<IResourcePlacement> Held, int Page, string? Search)? _fetchedFor;
+    private (IReadOnlyList<IResourcePlacement> Held, PageInView Page, string? Search)? _fetchedFor;
 
     /// <summary>
     /// What the rows are searched for: an environment's or a slot's name. Matched here where the tab holds every
@@ -188,9 +198,9 @@
     {
         _search = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        if (_page > 1)
+        if (_page > 1 || _pageInView != PageInView.First)
         {
-            SetQueryParam(PageParam, null);
+            SetQueryParams(PageInView.ParamsOf(null));
             return;
         }
 
@@ -213,19 +223,24 @@
             .OrderBy(instance => instance.Environment?.QualifiedName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(instance => instance.SlotName, StringComparer.OrdinalIgnoreCase);
 
-    protected override void OnQueryParamsChanged(QueryParamState query) =>
-        _page = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
+        _page = Math.Max(1, query.Get<int>(PageInView.NumberParam) ?? 1);
+        _pageInView = PageInView.From(query);
+    }
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
-        if (!query.WasChanged(PageParam))
+        if (!PageInView.WasChanged(query))
             return;
 
         await FetchAsync();
         StateHasChanged();
     }
 
-    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    private void OnPageChanged(int page) => OnPageLinkClicked(new PageLink(page));
+
+    private void OnPageLinkClicked(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
 
     private async Task FetchAsync()
     {
@@ -236,17 +251,20 @@
             return;
         }
 
-        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _page && done.Search == _search)
+        if (_fetchedFor is { } done && ReferenceEquals(done.Held, Instances) && done.Page == _pageInView && done.Search == _search)
             return;
 
-        _fetchedFor = (Instances, _page, _search);
+        _fetchedFor = (Instances, _pageInView, _search);
 
         var result = await Orchestrator.ListResourcePlacements.ExecuteAsync(
-            ResourceId, _search, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+            ResourceId, _search, _pageInView.FirstOf(PageSize), _pageInView.After, _pageInView.LastOf(PageSize),
+            _pageInView.Before, ComponentCancellationToken);
 
+        var placements = result.Data?.Placements;
         _fetchError = result.IsErrorResult() ? result.Errors[0].Message : null;
-        _fetched = result.Data?.Placements?.Items ?? [];
-        _fetchedTotal = result.Data?.Placements?.TotalCount;
+        _fetched = placements?.Nodes ?? [];
+        _fetchedTotal = placements?.TotalCount;
+        _links = PageLinks.From(placements?.PageInfo, _fetchedTotal ?? 0, PageSize);
     }
 
     private static Color StateColor(IResourcePlacement instance) =>

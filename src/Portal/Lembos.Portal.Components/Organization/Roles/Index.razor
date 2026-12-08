@@ -1,6 +1,6 @@
 @page "/organization/roles"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListRoles_Roles_Items>
+@inherits EntityListPageBase<IListRoles_RolesConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.Roles.Dialogs
 
@@ -92,7 +92,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -138,16 +138,16 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListRoles_Roles_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListRoles_RolesConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListRoles.ExecuteAsync(
-            Search, Facet(StatusFacet), BuiltInFilter, Skip, PageSize, cancellation);
+            Search, Facet(StatusFacet), BuiltInFilter, First, After, Last, Before, cancellation);
+
+        var roles = result.Data?.RolesConnection;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListRoles_Roles_Items>(
-                result.Data?.Roles?.TotalCount ?? 0,
-                result.Data?.Roles?.Items ?? []));
+            : (null, PagedItems.From(roles?.TotalCount ?? 0, roles?.Nodes, roles?.PageInfo, PageSize));
     }
 }

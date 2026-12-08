@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Components;
 using Lembos.Orchestrator.Application.Common;
@@ -31,6 +32,26 @@ internal sealed class ComponentReadStore(OrchestratorDbContext context) : ICompo
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<ComponentModel>([.. items.Select(component => Map(component)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<ComponentModel>> ListPageAsync(
+        ListComponentsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, component => Map(component));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Component> Listed(ListComponentsQuery query)
+    {
         var source = context.Components.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -59,15 +80,12 @@ internal sealed class ComponentReadStore(OrchestratorDbContext context) : ICompo
         if (query.OwnerIds is { } componentOwners)
             source = source.Where(component => componentOwners.Contains(component.OwnerId));
 
-        var total = await source.CountAsync(ct);
-        var items = await source
+        return source
             .Include(component => component.CreatedBy)
             .Include(component => component.LastModifiedBy)
-            .OrderBy(component => component.Name.Namespace).ThenBy(component => component.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<ComponentModel>([.. items.Select(component => Map(component)!)], page, pageSize, total);
+            .OrderBy(component => component.Name.Namespace)
+            .ThenBy(component => component.Name.Name)
+            .ThenBy(component => component.Id);
     }
 
     private IQueryable<Component> Detailed() =>

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Users;
@@ -57,6 +58,26 @@ internal sealed class UserReadStore(OrchestratorDbContext context) : IUserReadSt
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<UserModel>([.. items.Select(user => Map(user)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<UserModel>> ListPageAsync(
+        ListUsersQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, user => Map(user));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<User> Listed(ListUsersQuery query)
+    {
         var source = context.Users.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -72,16 +93,11 @@ internal sealed class UserReadStore(OrchestratorDbContext context) : IUserReadSt
         if (query.RoleId is { } roleId)
             source = source.Where(user => user.Roles.Any(role => role.Id == roleId));
 
-        var total = await source.CountAsync(ct);
-        var items = await source
+        return source
             .Include(user => user.CreatedBy)
             .Include(user => user.LastModifiedBy)
             .OrderBy(user => user.Name)
-            .ThenBy(user => user.Id)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<UserModel>([.. items.Select(user => Map(user)!)], page, pageSize, total);
+            .ThenBy(user => user.Id);
     }
 
     /// <summary>See <c>Principal.EffectivePermissions</c>, which owns the rule.</summary>

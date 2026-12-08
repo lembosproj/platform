@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Automation;
 using Lembos.Core.Infrastructure;
@@ -10,6 +11,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.SourceInterfaces;
 using Lembos.Orchestrator.Domain.SeedWork;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Automation;
 
 namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
@@ -166,6 +168,19 @@ public class CheckActivityTests
             .Handle(new ListActivityQuery(subjectId, types), CancellationToken.None);
     }
 
+    private async Task<Page<WorkflowSummaryDto>> ActivityPageAsync(
+        Guid subjectId, ICurrentPrincipal reader, PagingArguments paging, string? search = null)
+    {
+        await using var reading = _database.NewContext();
+
+        return await new ListActivityPageQueryHandler(
+                new WorkflowReadStore(reading),
+                new WorkflowRepository(reading),
+                DeliveryScenario.Details(reading, reader),
+                DeliveryScenario.ActivitySubjects(reading, reader))
+            .Handle(new ListActivityPageQuery(new ListActivityQuery(subjectId, Search: search), paging), CancellationToken.None);
+    }
+
     private async Task<ActivityCountsDto> CountsAsync(Guid subjectId, ICurrentPrincipal reader)
     {
         await using var reading = _database.NewContext();
@@ -187,6 +202,36 @@ public class CheckActivityTests
     private static int CountOf(ActivityCountsDto counts, WorkflowType type) => counts.ByType.Single(count => count.Type == type).Count;
 
     // ── Listed in a subject's Activity ──
+
+    // Why: an Activity tab reads its rows a cursor page at a time (ADR009). Work started while a reader pages is newest,
+    // so it lands before the cursor, and the next page must neither repeat a row nor skip one. A search pages the rows
+    // it matched in memory, and holds in the same way.
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("Check")]
+    public async Task ATargetsActivity_PagedByCursor_SkipsNothingAndRepeatsNothing_WhenWorkStarts(string? search)
+    {
+        // Given
+        var subjects = await SeedAsync();
+        for (var count = 0; count < 4; count++)
+            await TargetCheckAsync(subjects, VerificationStatus.Reachable);
+        var target = subjects.Scenario.ExecutionTarget.Id;
+        var reader = Reader(ReadsEverything);
+        var before = await ActivityPageAsync(target, reader, new PagingArguments(50), search);
+
+        // When
+        var first = await ActivityPageAsync(target, reader, new PagingArguments(2), search);
+        await Task.Delay(20);
+        var started = await TargetCheckAsync(subjects, VerificationStatus.Reachable);
+        var second = await ActivityPageAsync(
+            target, reader, new PagingArguments(2, after: first.CreateCursor(first.Entries[^1])), search);
+        var after = await ActivityPageAsync(target, reader, new PagingArguments(50), search);
+
+        // Then
+        Assert.AreEqual(started, after[0].Id);
+        Assert.AreSequenceEqual([.. before.Take(2).Select(row => row.Id)], [.. first.Select(row => row.Id)]);
+        Assert.AreSequenceEqual([.. before.Skip(2).Take(2).Select(row => row.Id)], [.. second.Select(row => row.Id)]);
+    }
 
     // Why: a target's page shows its checks in its Activity tab. Listed only as work at instances, a target's tab would
     // be empty however often it was checked.

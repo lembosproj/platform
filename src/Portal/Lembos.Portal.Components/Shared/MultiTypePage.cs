@@ -6,8 +6,8 @@ namespace Lembos.Portal.Components.Shared;
 /// </summary>
 /// <remarks>
 /// So a page of the whole list is a series of slices, such as the end of one kind and the start of the next. The total
-/// of every kind is enough to say which rows of which kind a page holds. So a page far down the list is fetched
-/// without fetching the rows that come before it.
+/// of every kind is enough to say which rows of which kind a page holds. So a page far down the list reads nothing of
+/// the kinds that come before it. Within a kind, <see cref="KindRows{T}"/> reads up to the slice.
 /// </remarks>
 public static class MultiTypePage
 {

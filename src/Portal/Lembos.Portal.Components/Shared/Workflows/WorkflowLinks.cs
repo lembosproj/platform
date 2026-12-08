@@ -29,8 +29,6 @@ public static class WorkflowLinks
     /// <summary>The status of the rows' latest attempts, as the list pages name a facet.</summary>
     public const string StatusParam = "status";
 
-    public const string PageParam = "page";
-
     /// <summary>A subject's Activity tab.</summary>
     public static string Activity(string subjectHref) => $"{subjectHref}?tab={TabKeys.Activity}";
 

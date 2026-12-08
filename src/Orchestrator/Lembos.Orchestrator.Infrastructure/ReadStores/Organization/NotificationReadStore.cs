@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using GreenDonut.Data;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Notifications;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Notifications;
@@ -19,6 +20,29 @@ internal sealed class NotificationReadStore(OrchestratorDbContext context) : INo
         CancellationToken ct = default)
     {
         var (normalizedPage, normalizedSize, skip) = ReadStoreMapping.Normalize(page, pageSize);
+        var source = Listed(recipientId, unread, topic, open);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(normalizedSize).ToListAsync(ct);
+
+        return new PagedResult<NotificationModel>([.. rows.Select(Map)], normalizedPage, normalizedSize, total);
+    }
+
+    public async Task<Page<NotificationModel>> ListPageAsync(
+        Guid recipientId,
+        bool? unread,
+        NotificationTopic? topic,
+        bool? open,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(recipientId, unread, topic, open).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, Map);
+    }
+
+    /// <summary>One person's inbox as both reads page it: newest first, ending on the id.</summary>
+    private IQueryable<Notification> Listed(Guid recipientId, bool? unread, NotificationTopic? topic, bool? open)
+    {
         var source = context.Notifications.AsNoTracking().Where(notification => notification.RecipientId == recipientId);
 
         if (unread is { } wanted)
@@ -31,14 +55,9 @@ internal sealed class NotificationReadStore(OrchestratorDbContext context) : INo
                 : source.Where(notification => notification.ReadAt != null
                                                && (!Approvals.Contains(notification.Topic) || notification.SettledAt != null));
 
-        var total = await source.CountAsync(ct);
-        var rows = await source
+        return source
             .OrderByDescending(notification => notification.RaisedAt)
-            .ThenByDescending(notification => notification.Id)
-            .Skip(skip).Take(normalizedSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<NotificationModel>([.. rows.Select(Map)], normalizedPage, normalizedSize, total);
+            .ThenByDescending(notification => notification.Id);
     }
 
     public async Task<NotificationModel?> GetAsync(Guid recipientId, Guid id, CancellationToken ct = default) =>

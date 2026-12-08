@@ -248,7 +248,7 @@
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
     private int _releaseTotal;
-    private IReadOnlyList<IGetArtifactUsage_Releases_Items> _releases = [];
+    private IReadOnlyList<IGetArtifactUsage_Releases_Nodes> _releases = [];
 
     protected override IReadOnlyList<string> Tabs =>
         [TabKeys.Overview, TabKeys.Audit];
@@ -303,7 +303,7 @@
             var usage = await Orchestrator.GetArtifactUsage.ExecuteAsync(artifact.Id, cancellation);
 
             _releaseTotal = usage.Data?.Releases?.TotalCount ?? 0;
-            _releases = [.. usage.Data?.Releases?.Items ?? []];
+            _releases = [.. usage.Data?.Releases?.Nodes ?? []];
             RunningIn = [.. usage.Data?.RunningIn ?? []];
         }
 

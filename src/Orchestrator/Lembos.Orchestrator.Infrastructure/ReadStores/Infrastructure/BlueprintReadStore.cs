@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
@@ -66,6 +67,26 @@ internal sealed class BlueprintReadStore(OrchestratorDbContext context) : IBluep
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<BlueprintModel>([.. rows.Select(blueprint => Map(blueprint)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<BlueprintModel>> ListPageAsync(
+        ListBlueprintsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, blueprint => Map(blueprint));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Blueprint> Listed(ListBlueprintsQuery query)
+    {
         var source = context.Blueprints.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -88,16 +109,12 @@ internal sealed class BlueprintReadStore(OrchestratorDbContext context) : IBluep
         if (query.OwnerIds is { } owners)
             source = source.Where(blueprint => owners.Contains(blueprint.OwnerId));
 
-        var total = await source.CountAsync(ct);
-
-        var rows = await source
+        return source
             .Include(blueprint => blueprint.CreatedBy)
             .Include(blueprint => blueprint.LastModifiedBy)
-            .OrderBy(blueprint => blueprint.Name.Namespace).ThenBy(blueprint => blueprint.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<BlueprintModel>([.. rows.Select(blueprint => Map(blueprint)!)], page, pageSize, total);
+            .OrderBy(blueprint => blueprint.Name.Namespace)
+            .ThenBy(blueprint => blueprint.Name.Name)
+            .ThenBy(blueprint => blueprint.Id);
     }
 
     public async Task<IReadOnlyDictionary<Guid, BlueprintModel>> GetByIdsAsync(

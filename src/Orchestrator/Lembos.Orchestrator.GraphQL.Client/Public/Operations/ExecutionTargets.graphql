@@ -8,22 +8,29 @@ query ListExecutionTargets(
   $provider: String
   $type: String
   $capability: String
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   $ownerIds: [UUID!]
 ) {
-  executionTargets(
+  executionTargetsConnection(
     search: $search
     status: $status
     provider: $provider
     type: $type
     capability: $capability
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       provider
@@ -111,9 +118,9 @@ query GetExecutionTarget($id: UUID!) {
   # What environment blueprints built through this target, for the band's figure and the note under it; the
   # tab pages the rows itself (ListGeneratedTargets). Only a registered target can be a parent, so the page
   # ignores this for a generated one.
-  generatedHere: executionTargets(parentId: $id, take: 50) {
+  generatedHere: executionTargetsConnection(parentId: $id, first: 50) {
     totalCount
-    items {
+    nodes {
       isAcceptingWork
       # Selected as the target's own origin is: an origin has no id, so one reader reads every selection of it here.
       origin {
@@ -126,10 +133,13 @@ query GetExecutionTarget($id: UUID!) {
 
 # One page of what was built through a registered target — the Generated here tab's own query, so it pages on
 # the server.
-query ListGeneratedTargets($parentId: UUID!, $search: String, $skip: Int, $take: Int) {
-  executionTargets(parentId: $parentId, search: $search, skip: $skip, take: $take) {
+query ListGeneratedTargets($parentId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  executionTargetsConnection(parentId: $parentId, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type
@@ -222,8 +232,8 @@ fragment AzureStateStorageFields on AzureStateStorage {
 # because it needs delivery:environments:read: folded into the page's query, a reader without it would lose
 # the whole page rather than the names.
 query ListEnvironmentNames {
-  environments(take: 50) {
-    items {
+  environmentsConnection(first: 50) {
+    nodes {
       id
       qualifiedName
     }
@@ -247,8 +257,8 @@ mutation RegisterExecutionTarget($input: RegisterExecutionTargetInput!) {
 # The credentials a target owned by $ownerId may name: its group's and its ancestors', of a type some target
 # authenticates with (ADR011). The sheet narrows them to the ones its target type takes.
 query ListTargetCredentials($ownerId: UUID!) {
-  credentials(purpose: "ExecutionTarget", usableByOwnerId: $ownerId, take: 50) {
-    items {
+  credentialsConnection(purpose: "ExecutionTarget", usableByOwnerId: $ownerId, first: 50) {
+    nodes {
       id
       qualifiedName
       type

@@ -1,6 +1,6 @@
 @page "/platform/environments"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListEnvironments_Environments_Items>
+@inherits EntityListPageBase<IListEnvironments_EnvironmentsConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Environments.Dialogs
 
@@ -96,7 +96,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -153,19 +153,19 @@
     /// and rules that name both a workload and an environment answer it. So a "shared" or "dedicated" column on the
     /// environment would be a second answer that could disagree with those rules.
     /// </summary>
-    protected override async Task<(string? Error, PagedItems<IListEnvironments_Environments_Items>? Results)> FetchAsync(
+    protected override async Task<(string? Error, PagedItems<IListEnvironments_EnvironmentsConnection_Nodes>? Results)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListEnvironments.ExecuteAsync(
             Search, Facet(StatusFacet), Facet(TypeFacet), Facet(StageFacet),
-            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+            First, After, Last, Before, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
         if (result.IsErrorResult())
             return (result.Errors[0].Message, null);
 
-        var items = result.Data?.Environments?.Items ?? [];
+        var environments = result.Data?.EnvironmentsConnection;
 
-        return (null, new PagedItems<IListEnvironments_Environments_Items>(
-            result.Data?.Environments?.TotalCount ?? 0, items));
+        return (null, PagedItems.From(
+            environments?.TotalCount ?? 0, environments?.Nodes, environments?.PageInfo, PageSize));
     }
 }

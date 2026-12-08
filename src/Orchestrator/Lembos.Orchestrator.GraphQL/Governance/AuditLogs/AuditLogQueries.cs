@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
@@ -17,6 +18,9 @@ public static partial class AuditLogQueries
 {
     [Operation<ListAuditLogQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use auditLogConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<AuditLogEntryModel>> GetAuditLogAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -41,6 +45,35 @@ public static partial class AuditLogQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>auditLog</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListAuditLogPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<AuditLogEntryModel>> GetAuditLogConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        Guid? entityId = null,
+        string? entityType = null,
+        IReadOnlyList<string>? eventNames = null,
+        Guid? actorId = null,
+        ActorType? actorType = null,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        string? subjectType = null,
+        Guid? subjectId = null,
+        string? search = null)
+    {
+        var page = await mediator.SendAsync<ListAuditLogPageQuery, Page<AuditLogEntryModel>>(
+            new ListAuditLogPageQuery(
+                new ListAuditLogQuery(
+                    entityId, entityType, eventNames, actorId, actorType, from, to, subjectType, subjectId,
+                    Search: search),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<AuditLogEntryModel>(page);
     }
 
     [PortalOnly]

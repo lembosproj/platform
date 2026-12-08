@@ -7,22 +7,29 @@ query ListEnvironments(
   $status: String
   $type: String
   $stage: String
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  environments(
+  environmentsConnection(
     search: $search
     status: $status
     type: $type
     stage: $stage
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type
@@ -441,10 +448,12 @@ query GetEnvironmentWorkloads(
   $health: String
   $driftedOnly: Boolean
   $search: String
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
 ) {
-  workloadInstances(
+  workloadInstancesConnection(
     environmentId: $environmentId
     slotName: $slotName
     type: $type
@@ -452,11 +461,16 @@ query GetEnvironmentWorkloads(
     health: $health
     driftedOnly: $driftedOnly
     search: $search
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       type
       subjectType
@@ -771,8 +785,8 @@ mutation UnfreezeEnvironmentReleases($input: UnfreezeEnvironmentReleasesInput!) 
 
 # The newest build of an environment, for its band: a published version's provision, or a slot's Recreate.
 query GetLastBuild($environmentId: UUID!) {
-  activity(subjectId: $environmentId, types: ["Provision"], take: 1) {
-    items {
+  activityConnection(subjectId: $environmentId, types: ["Provision"], first: 1) {
+    nodes {
       id
       status
       createdAt

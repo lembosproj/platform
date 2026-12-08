@@ -1,6 +1,6 @@
 @page "/platform/audit-log"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListAuditEntries_AuditLog_Items>
+@inherits EntityListPageBase<IListAuditEntries_AuditLogConnection_Nodes>
 
 @*
     Who did what, to which thing, and when — across the whole platform.
@@ -61,7 +61,7 @@
             <ChildContent>
                 <AuditEntriesTable Items="@Page.Items" ShowAbout="true" />
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -148,15 +148,15 @@
     }
 
     /// <summary>Both bounds in one navigation, so the list is fetched once rather than once per date.</summary>
-    private void SetWhen(DateOnly? from, DateOnly? to) =>
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [FromFacet] = AuditPeriods.Format(from),
-            [ToFacet] = AuditPeriods.Format(to),
-            [PageParam] = null
-        });
+    private void SetWhen(DateOnly? from, DateOnly? to)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[FromFacet] = AuditPeriods.Format(from);
+        parameters[ToFacet] = AuditPeriods.Format(to);
+        SetQueryParams(parameters);
+    }
 
-    protected override async Task<(string?, PagedItems<IListAuditEntries_AuditLog_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListAuditEntries_AuditLogConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         ActorType? actorType = Facet(ActorTypeFacet) switch
@@ -178,18 +178,18 @@
 
         var events = EventNames;
         var result = await Orchestrator.ListAuditEntries.ExecuteAsync(
-            null, Facet(EntityTypeFacet), events.Count == 0 ? null : [.. events], null, actorType, from, to, Skip, PageSize,
-            cancellation);
+            null, Facet(EntityTypeFacet), events.Count == 0 ? null : [.. events], null, actorType, from, to, First, After, Last,
+            Before, cancellation);
 
         // A failed read leaves the Event field with what is already chosen; the log still reads.
         var counts = await Orchestrator.ListAuditEventCounts.ExecuteAsync(
             null, Facet(EntityTypeFacet), actorType, from, to, null, null, cancellation);
         _eventCounts = counts.IsErrorResult() ? [] : counts.Data?.AuditEventCounts ?? [];
 
+        var entries = result.Data?.AuditLogConnection;
+
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListAuditEntries_AuditLog_Items>(
-                result.Data?.AuditLog?.TotalCount ?? 0,
-                result.Data?.AuditLog?.Items ?? []));
+            : (null, PagedItems.From(entries?.TotalCount ?? 0, entries?.Nodes, entries?.PageInfo, PageSize));
     }
 }

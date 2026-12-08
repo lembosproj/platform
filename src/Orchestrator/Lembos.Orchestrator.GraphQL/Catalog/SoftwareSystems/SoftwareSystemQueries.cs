@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Common;
@@ -28,6 +29,9 @@ public static partial class SoftwareSystemQueries
 
     [Operation<ListSoftwareSystemsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use softwareSystemsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<SoftwareSystemModel>> GetSoftwareSystemsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -45,5 +49,26 @@ public static partial class SoftwareSystemQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>softwareSystems</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListSoftwareSystemsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<SoftwareSystemModel>> GetSoftwareSystemsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        Guid? businessDomainId = null,
+        IReadOnlyList<Guid>? ownerIds = null)
+    {
+        var page = await mediator.SendAsync<ListSoftwareSystemsPageQuery, Page<SoftwareSystemModel>>(
+            new ListSoftwareSystemsPageQuery(
+                new ListSoftwareSystemsQuery(search, status, businessDomainId, OwnerIds: ownerIds),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<SoftwareSystemModel>(page);
     }
 }

@@ -1,6 +1,6 @@
 @page "/organization/users"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListUsers_Users_Items>
+@inherits EntityListPageBase<IListUsers_UsersConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.Users.Dialogs
 
@@ -65,7 +65,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -113,16 +113,16 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListUsers_Users_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListUsers_UsersConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListUsers.ExecuteAsync(
-            Search, Facet(StatusFacet), Skip, PageSize, cancellation);
+            Search, Facet(StatusFacet), First, After, Last, Before, cancellation);
+
+        var users = result.Data?.UsersConnection;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListUsers_Users_Items>(
-                result.Data?.Users?.TotalCount ?? 0,
-                result.Data?.Users?.Items ?? []));
+            : (null, PagedItems.From(users?.TotalCount ?? 0, users?.Nodes, users?.PageInfo, PageSize));
     }
 }

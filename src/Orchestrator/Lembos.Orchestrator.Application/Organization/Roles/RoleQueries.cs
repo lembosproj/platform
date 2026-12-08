@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
@@ -40,6 +41,12 @@ public interface IRoleReadStore
 
     Task<PagedResult<RoleModel>> ListAsync(ListRolesQuery query, CancellationToken ct = default);
 
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<RoleModel>> ListPageAsync(
+        ListRolesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
+
     /// <summary>Batched by-id lookup, so a field resolving a role per parent costs one query rather than N.</summary>
     Task<IReadOnlyDictionary<Guid, RoleModel>> GetByIdsAsync(
         IReadOnlyList<Guid> ids,
@@ -74,6 +81,21 @@ internal sealed class ListRolesQueryHandler(IRoleReadStore store)
         ListRolesQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListRolesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.OrganizationRolesRead)]
+public sealed record ListRolesPageQuery(ListRolesQuery Filter, PagingArguments Paging)
+    : IQuery<ListRolesPageQuery, Page<RoleModel>>;
+
+internal sealed class ListRolesPageQueryHandler(IRoleReadStore store)
+    : IRequestHandler<ListRolesPageQuery, ValueTask<Page<RoleModel>>>
+{
+    public async ValueTask<Page<RoleModel>> Handle(
+        ListRolesPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

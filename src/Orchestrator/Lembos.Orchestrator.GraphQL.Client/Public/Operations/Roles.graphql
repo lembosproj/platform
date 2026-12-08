@@ -4,10 +4,13 @@
 # on a role name. What a role grants is data, and a screen that assumed "Administrator" meant something
 # would be wrong the moment somebody re-scoped it.
 
-query ListRoles($search: String, $status: String, $isBuiltIn: Boolean, $skip: Int, $take: Int) {
-  roles(search: $search, status: $status, isBuiltIn: $isBuiltIn, skip: $skip, take: $take) {
+query ListRoles($search: String, $status: String, $isBuiltIn: Boolean, $first: Int, $after: String, $last: Int, $before: String) {
+  rolesConnection(search: $search, status: $status, isBuiltIn: $isBuiltIn, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       name
       description

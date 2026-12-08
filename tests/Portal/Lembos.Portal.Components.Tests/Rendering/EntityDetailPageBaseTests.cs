@@ -244,12 +244,12 @@ public class EntityDetailPageBaseTests : PortalTestContext
         Assert.AreEqual(string.Empty, Query);
     }
 
-    // Why: list tabs share the page parameter, so the next tab would otherwise open on the last one's page — an
-    // empty page of a list that has rows.
+    // Why: list tabs share the page parameters, so the next tab would otherwise open on the last one's page — an
+    // empty page of a list that has rows, or a cursor that names a row of another list.
     [TestMethod]
-    public void ChangingTab_DropsThePageNumber()
+    public void ChangingTab_DropsThePageAndItsCursor()
     {
-        var cut = Open("?tab=audit&page=3");
+        var cut = Open($"?tab=audit&page=3&after={PageInfos.After(3)}&before={PageInfos.Before(3)}");
         Shows(cut, "Maintainer");
 
         cut.InvokeAsync(() => cut.Instance.SelectTab(1));

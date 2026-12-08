@@ -77,7 +77,8 @@ public partial class WebhookNarrowingPicker : ComponentBase, IDisposable
 
             var owners = covered.Data?.WebhookCoveredGroupIds ?? [];
             var environments = await Orchestrator.ListEnvironments.ExecuteAsync(
-                search: null, status: "Active", type: null, stage: null, skip: 0, take: EnvironmentLimit, ownerIds: owners,
+                search: null, status: "Active", type: null, stage: null,
+                first: EnvironmentLimit, after: null, last: null, before: null, ownerIds: owners,
                 cancellationToken: _cancellation.Token);
 
             if (environments.IsErrorResult())
@@ -88,7 +89,7 @@ public partial class WebhookNarrowingPicker : ComponentBase, IDisposable
 
             _offered =
             [
-                .. (environments.Data?.Environments?.Items ?? [])
+                .. (environments.Data?.EnvironmentsConnection?.Nodes ?? [])
                     .Select(environment => new WebhookPick(WebhookPick.Environment, environment.Id, environment.QualifiedName))
             ];
             _owners = owners;

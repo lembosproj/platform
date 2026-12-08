@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Roles;
@@ -19,6 +20,9 @@ public static partial class RoleQueries
 
     [Operation<ListRolesQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use rolesConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<RoleModel>> GetRolesAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -35,6 +39,24 @@ public static partial class RoleQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>roles</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListRolesPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<RoleModel>> GetRolesConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        bool? isBuiltIn = null)
+    {
+        var page = await mediator.SendAsync<ListRolesPageQuery, Page<RoleModel>>(
+            new ListRolesPageQuery(new ListRolesQuery(search, status, isBuiltIn), paging),
+            cancellationToken);
+
+        return new PageConnection<RoleModel>(page);
     }
 
     [Operation<ListPermissionsQuery>]

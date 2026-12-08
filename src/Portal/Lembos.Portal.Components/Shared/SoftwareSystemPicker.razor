@@ -55,8 +55,10 @@
             search: string.IsNullOrWhiteSpace(term) ? null : term,
             status: "Active",
             businessDomainId: null,
-            skip: 0,
-            take: Limit,
+            first: Limit,
+            after: null,
+            last: null,
+            before: null,
             ownerIds: null,
             cancellationToken: cancellationToken);
 
@@ -64,7 +66,7 @@
         // unhandled error in the middle of a form somebody was halfway through.
         return result.IsErrorResult()
             ? []
-            : (result.Data?.SoftwareSystems?.Items ?? []).Select(system =>
+            : (result.Data?.SoftwareSystemsConnection?.Nodes ?? []).Select(system =>
                 new SoftwareSystemOption(system.Id, system.QualifiedName, system.Metadata?.Description));
     }
 }

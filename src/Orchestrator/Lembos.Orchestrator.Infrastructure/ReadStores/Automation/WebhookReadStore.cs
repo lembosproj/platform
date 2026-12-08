@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Orchestrator.Application.Automation.Webhooks;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
@@ -42,32 +43,48 @@ internal sealed class WebhookReadStore(OrchestratorDbContext context, TimeProvid
         CancellationToken ct = default)
     {
         var (safePage, safeSize, skip) = ReadStoreMapping.Normalize(page, pageSize);
-        var query = context.WebhookDeliveries.AsNoTracking()
-            .Where(delivery => delivery.WebhookId == webhookId && delivery.CreatedAt >= since);
+        var query = Deliveries(webhookId, since);
 
         var total = await query.CountAsync(ct);
         var items = await query
-            .OrderByDescending(delivery => delivery.CreatedAt)
-            .ThenByDescending(delivery => delivery.Id)
             .Skip(skip)
             .Take(safeSize)
-            .Select(delivery => new WebhookDeliveryModel(
-                delivery.Id,
-                delivery.WebhookId,
-                delivery.EventId,
-                delivery.EventType,
-                delivery.SubjectType,
-                delivery.SubjectId,
-                delivery.Status.ToString(),
-                delivery.Attempts,
-                delivery.LastStatusCode,
-                delivery.LastError,
-                delivery.CreatedAt,
-                delivery.SentAt))
+            .Select(delivery => MapDelivery(delivery))
             .ToListAsync(ct);
 
         return new PagedResult<WebhookDeliveryModel>(items, safePage, safeSize, total);
     }
+
+    public async Task<Page<WebhookDeliveryModel>> ListDeliveriesPageAsync(
+        Guid webhookId,
+        DateTimeOffset since,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Deliveries(webhookId, since).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, MapDelivery);
+    }
+
+    /// <summary>A webhook's deliveries owed since <paramref name="since"/>: newest first, ending on the id.</summary>
+    private IQueryable<WebhookDelivery> Deliveries(Guid webhookId, DateTimeOffset since) =>
+        context.WebhookDeliveries.AsNoTracking()
+            .Where(delivery => delivery.WebhookId == webhookId && delivery.CreatedAt >= since)
+            .OrderByDescending(delivery => delivery.CreatedAt)
+            .ThenByDescending(delivery => delivery.Id);
+
+    private static WebhookDeliveryModel MapDelivery(WebhookDelivery delivery) => new(
+        delivery.Id,
+        delivery.WebhookId,
+        delivery.EventId,
+        delivery.EventType,
+        delivery.SubjectType,
+        delivery.SubjectId,
+        delivery.Status.ToString(),
+        delivery.Attempts,
+        delivery.LastStatusCode,
+        delivery.LastError,
+        delivery.CreatedAt,
+        delivery.SentAt);
 
     public async Task<WebhookRequestModel?> GetDeliveryRequestAsync(Guid deliveryId, CancellationToken ct = default) =>
         await context.WebhookDeliveries.AsNoTracking()

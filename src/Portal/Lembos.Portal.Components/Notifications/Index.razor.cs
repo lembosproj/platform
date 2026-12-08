@@ -13,7 +13,6 @@ public partial class Index : LembosPageBase, IDisposable
     private const int PageSize = 25;
     private const string ShowParam = "show";
     private const string TopicParam = "topic";
-    private const string PageParam = "page";
     private const string TabParam = "tab";
 
     private const string UnreadShow = "unread";
@@ -37,7 +36,8 @@ public partial class Index : LembosPageBase, IDisposable
     /// <summary><c>open</c> for what still needs the reader, <c>unread</c>, or null for everything.</summary>
     private string? Show { get; set; }
     private string? Topic { get; set; }
-    private int PageNumber { get; set; } = 1;
+    private PageInView PageInView { get; set; } = PageInView.First;
+    private PageLinks Links { get; set; } = PageLinks.None;
     private int TabIndex { get; set; }
 
     /// <summary>The notification open beside the list, from the address.</summary>
@@ -54,7 +54,6 @@ public partial class Index : LembosPageBase, IDisposable
 
     private string UnreadTip => Inbox.Unread is > 0 and var unread ? $"{unread} unread" : "Nothing unread";
 
-    private int TotalPages => (Total + PageSize - 1) / PageSize;
     private bool IsFiltered => Show is not null || Topic is not null;
     private bool IsEmpty => !Busy && Error is null && Total == 0;
 
@@ -95,15 +94,14 @@ public partial class Index : LembosPageBase, IDisposable
         };
         Topic = query.Get(TopicParam) is { Length: > 0 } topic ? topic : null;
 
-        // Clamped: a hand-edited ?page=0 should land on page one, not on an error.
-        PageNumber = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+        PageInView = PageInView.From(query);
         TabIndex = Math.Max(0, Tabs.ToList().IndexOf(query.Get(TabParam) ?? Tabs[0]));
         OpenId = Guid.TryParse(query.Get(NotificationLinks.OpenParam), out var open) ? open : null;
     }
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
-        if (Busy || query.WasChanged(ShowParam) || query.WasChanged(TopicParam) || query.WasChanged(PageParam))
+        if (Busy || query.WasChanged(ShowParam) || query.WasChanged(TopicParam) || PageInView.WasChanged(query))
             await Load();
 
         if (query.WasChanged(NotificationLinks.OpenParam) || Opened?.Id != OpenId)
@@ -135,8 +133,10 @@ public partial class Index : LembosPageBase, IDisposable
             Show == UnreadShow ? true : null,
             Show == OpenShow ? true : null,
             Topic,
-            (PageNumber - 1) * PageSize,
-            PageSize,
+            PageInView.FirstOf(PageSize),
+            PageInView.After,
+            PageInView.LastOf(PageSize),
+            PageInView.Before,
             ComponentCancellationToken);
 
         if (result.IsErrorResult())
@@ -145,8 +145,10 @@ public partial class Index : LembosPageBase, IDisposable
             return;
         }
 
-        Items = result.Data?.Notifications?.Items ?? [];
-        Total = result.Data?.Notifications?.TotalCount ?? 0;
+        var notifications = result.Data?.NotificationsConnection;
+        Items = notifications?.Nodes ?? [];
+        Total = notifications?.TotalCount ?? 0;
+        Links = PageLinks.From(notifications?.PageInfo, Total, PageSize);
     }
 
     /// <summary>
@@ -217,18 +219,29 @@ public partial class Index : LembosPageBase, IDisposable
             StateHasChanged();
         });
 
-    private void OnShowChanged(string? value) =>
-        SetQueryParams(new Dictionary<string, string?> { [ShowParam] = value, [PageParam] = null });
+    private void OnShowChanged(string? value) => SetFilter(ShowParam, value);
 
-    private void OnTopicChanged(string? value) =>
-        SetQueryParams(new Dictionary<string, string?> { [TopicParam] = value, [PageParam] = null });
+    private void OnTopicChanged(string? value) => SetFilter(TopicParam, value);
 
-    private void OnPageChanged(int page) => SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    /// <summary>Sets a filter and returns to the first page, whose rows the old page's cursor does not name.</summary>
+    private void SetFilter(string key, string? value)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[key] = value;
+        SetQueryParams(parameters);
+    }
+
+    private void OnPageChanged(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
 
     private void OnTabChanged(int index) => SetQueryParam(TabParam, index <= 0 || index >= Tabs.Count ? null : Tabs[index]);
 
-    private void ClearFilters() =>
-        SetQueryParams(new Dictionary<string, string?> { [ShowParam] = null, [TopicParam] = null, [PageParam] = null });
+    private void ClearFilters()
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[ShowParam] = null;
+        parameters[TopicParam] = null;
+        SetQueryParams(parameters);
+    }
 
     private void CloseDetails() => SetQueryParam(NotificationLinks.OpenParam, null);
 

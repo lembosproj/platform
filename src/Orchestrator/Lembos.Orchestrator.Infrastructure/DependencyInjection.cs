@@ -309,6 +309,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationDeliveryReadStore, NotificationDeliveryReadStore>();
         services.AddScoped<IWebhookReadStore, WebhookReadStore>();
         services.AddScoped<IGroupExecutionReadStore, GroupExecutionReadStore>();
+        services.AddScoped<IWorkflowReadStore, WorkflowReadStore>();
         services.AddScoped<IBlueprintReadStore, BlueprintReadStore>();
         services.AddScoped<IArtifactReadStore, ArtifactReadStore>();
         services.AddScoped<IExecutionTargetReadStore, ExecutionTargetReadStore>();

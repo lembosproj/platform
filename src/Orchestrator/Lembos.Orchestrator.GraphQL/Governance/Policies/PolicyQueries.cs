@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.Policies;
@@ -29,6 +30,9 @@ public static partial class PolicyQueries
 
     [Operation<ListPoliciesQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use policiesConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<PolicyModel>> GetPoliciesAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -47,6 +51,28 @@ public static partial class PolicyQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>policies</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListPoliciesPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<PolicyModel>> GetPoliciesConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        string? category = null,
+        string? evaluationPhase = null,
+        IReadOnlyList<Guid>? ownerIds = null)
+    {
+        var page = await mediator.SendAsync<ListPoliciesPageQuery, Page<PolicyModel>>(
+            new ListPoliciesPageQuery(
+                new ListPoliciesQuery(search, status, category, evaluationPhase, OwnerIds: ownerIds),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<PolicyModel>(page);
     }
 
     [Operation<ListPolicyFactsQuery>]

@@ -7,21 +7,28 @@ query ListSoftwareSystems(
   $search: String
   $status: String
   $businessDomainId: UUID
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  softwareSystems(
+  softwareSystemsConnection(
     search: $search
     status: $status
     businessDomainId: $businessDomainId
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       status
@@ -81,10 +88,13 @@ query GetSoftwareSystem($id: UUID!) {
 
 # What the system contains, one operation per kind so each keeps its own paging and each tab fetches only
 # when it is opened.
-query ListComponentsInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
-  components(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+query ListComponentsInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
+  componentsConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       lifecycle
@@ -96,10 +106,13 @@ query ListComponentsInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
   }
 }
 
-query ListApisInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
-  apis(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+query ListApisInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
+  apisConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       type
@@ -110,10 +123,13 @@ query ListApisInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
   }
 }
 
-query ListResourcesInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
-  resources(softwareSystemId: $softwareSystemId, skip: $skip, take: $take) {
+query ListResourcesInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
+  resourcesConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       status

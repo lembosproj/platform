@@ -479,7 +479,7 @@
             else
             {
                 Spec = result.Data?.Spec;
-                Instances = result.Data?.Instances?.Items ?? [];
+                Instances = result.Data?.Instances?.Nodes ?? [];
                 _placedTotal = result.Data?.Instances?.TotalCount;
                 Admitted = result.Data?.Admitted ?? [];
                 Stages = result.Data?.Stages ?? [];
@@ -603,7 +603,7 @@
                 return;
 
             Spec = result.Data?.Spec;
-            Instances = result.Data?.Instances?.Items ?? [];
+            Instances = result.Data?.Instances?.Nodes ?? [];
             _placedTotal = result.Data?.Instances?.TotalCount;
             Admitted = result.Data?.Admitted ?? [];
             Stages = result.Data?.Stages ?? [];

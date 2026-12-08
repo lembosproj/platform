@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GreenDonut.Data;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Automation.Workflows;
@@ -81,6 +82,39 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         int pageSize,
         CancellationToken ct = default)
     {
+        var latest = (await CarryingAsync(artifactId, ct)).OrderBy(CarryingKeyOf, CarryingOrder).ToList();
+        var summaries = await SummariesAsync(latest, ct);
+
+        return new PagedResult<GroupExecutionSummaryDto>(
+            [.. summaries.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, summaries.Count);
+    }
+
+    public async Task<Page<GroupExecutionSummaryDto>> ListCarryingPageAsync(
+        Guid artifactId,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        // Paged in memory, as the offset list is: which attempt is a workflow's latest is read across its rows.
+        var page = (await CarryingAsync(artifactId, ct)).ToKeysetPage(CarryingKeyOf, CarryingOrder, paging);
+        var summaries = (await SummariesAsync(page.Items, ct)).ToDictionary(summary => summary.Id);
+
+        return page.MapItems(paging, execution => summaries.GetValueOrDefault(execution.Id));
+    }
+
+    private sealed record CarryingKey(DateTimeOffset At, Guid Id);
+
+    private static CarryingKey CarryingKeyOf(GroupExecution execution) =>
+        new(execution.ReachedAt ?? execution.CreatedAt, execution.Id);
+
+    /// <summary>Newest first, and by id where two began at the same moment.</summary>
+    private static readonly IComparer<CarryingKey> CarryingOrder = Comparer<CarryingKey>.Create((left, right) =>
+        right.At.CompareTo(left.At) is var byTime and not 0 ? byTime : right.Id.CompareTo(left.Id));
+
+    /// <summary>
+    /// The latest attempt's group execution of each workflow that deployed <paramref name="artifactId"/>.
+    /// </summary>
+    private async Task<List<GroupExecution>> CarryingAsync(Guid artifactId, CancellationToken ct)
+    {
         var artifact = EntityRef.To(InfrastructureEntityTypes.Artifact, artifactId);
         var carrying = await context.Set<ReleaseStepGroup>().AsNoTracking()
             .Where(group => group.ArtifactRef == artifact)
@@ -93,17 +127,11 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         var executions = await Executions().Where(execution => workflowIds.Contains(execution.WorkflowId)).ToListAsync(ct);
 
         // What each workflow's latest attempt did: an earlier attempt's deploy was retried, and the retry is what it did.
-        var latest = executions
+        return executions
             .GroupBy(execution => execution.WorkflowId)
             .SelectMany(workflow => workflow.Where(execution => execution.Attempt == workflow.Max(other => other.Attempt)))
             .Where(execution => keys.Contains((execution.WorkflowId, execution.GroupKey)))
-            .OrderByDescending(execution => execution.ReachedAt ?? execution.CreatedAt)
             .ToList();
-
-        var summaries = await SummariesAsync(latest, ct);
-
-        return new PagedResult<GroupExecutionSummaryDto>(
-            [.. summaries.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, summaries.Count);
     }
 
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<OutputValueDto>>> GetOutputsMadeByAsync(

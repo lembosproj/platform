@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Automation.Workflows;
@@ -111,6 +112,9 @@ public static partial class GroupExecutionQueries
 
     [Operation<ListGroupExecutionsDeployingArtifactQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use groupExecutionsDeployingArtifactConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<GroupExecutionSummaryDto>> GetGroupExecutionsDeployingArtifactAsync(
         Guid artifactId,
         IMediator mediator,
@@ -124,5 +128,24 @@ public static partial class GroupExecutionQueries
             new ListGroupExecutionsDeployingArtifactQuery(artifactId, page, pageSize), cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>groupExecutionsDeployingArtifact</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListGroupExecutionsDeployingArtifactPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<GroupExecutionSummaryDto>> GetGroupExecutionsDeployingArtifactConnectionAsync(
+        PagingArguments paging,
+        Guid artifactId,
+        IMediator mediator,
+        CancellationToken cancellationToken)
+    {
+        var page = await mediator
+            .SendAsync<ListGroupExecutionsDeployingArtifactPageQuery, Page<GroupExecutionSummaryDto>>(
+                new ListGroupExecutionsDeployingArtifactPageQuery(
+                    new ListGroupExecutionsDeployingArtifactQuery(artifactId),
+                    paging),
+                cancellationToken);
+
+        return new PageConnection<GroupExecutionSummaryDto>(page);
     }
 }

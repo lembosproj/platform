@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Common;
@@ -41,6 +42,12 @@ public interface IComponentReadStore
     Task<ComponentModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
     Task<PagedResult<ComponentModel>> ListAsync(ListComponentsQuery query, CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<ComponentModel>> ListPageAsync(
+        ListComponentsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Batched by-id lookup, so a field that resolves a component per parent costs one query rather than N.
@@ -98,4 +105,19 @@ internal sealed class ListComponentsQueryHandler(IComponentReadStore store)
         ListComponentsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListComponentsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.CatalogComponentsRead)]
+public sealed record ListComponentsPageQuery(ListComponentsQuery Filter, PagingArguments Paging)
+    : IQuery<ListComponentsPageQuery, Page<ComponentModel>>;
+
+internal sealed class ListComponentsPageQueryHandler(IComponentReadStore store)
+    : IRequestHandler<ListComponentsPageQuery, ValueTask<Page<ComponentModel>>>
+{
+    public async ValueTask<Page<ComponentModel>> Handle(
+        ListComponentsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }

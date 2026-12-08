@@ -14,9 +14,10 @@ public partial class WebhookDeliveryLog : LembosComponentBase
 
     [Parameter, EditorRequired] public Guid WebhookId { get; set; }
 
-    private IReadOnlyList<IListWebhookDeliveries_WebhookDeliveries_Items> Deliveries { get; set; } = [];
+    private IReadOnlyList<IListWebhookDeliveries_WebhookDeliveriesConnection_Nodes> Deliveries { get; set; } = [];
     private int _total;
-    private int _page = 1;
+    private PageInView _page = PageInView.First;
+    private PageLinks _links = PageLinks.None;
     private bool Busy { get; set; } = true;
     private string? Error { get; set; }
 
@@ -24,8 +25,6 @@ public partial class WebhookDeliveryLog : LembosComponentBase
     /// The delivery whose "Send again" is in flight, so a second click does not ask for it to be sent twice.
     /// </summary>
     private Guid? _sending;
-
-    private int Pages => InMemoryPage.CountFor(_total, PageSize);
 
     protected override async Task OnInitializedAsync()
     {
@@ -43,7 +42,8 @@ public partial class WebhookDeliveryLog : LembosComponentBase
         try
         {
             var result = await Orchestrator.ListWebhookDeliveries.ExecuteAsync(
-                WebhookId, (_page - 1) * PageSize, PageSize, ComponentCancellationToken);
+                WebhookId, _page.FirstOf(PageSize), _page.After, _page.LastOf(PageSize), _page.Before,
+                ComponentCancellationToken);
 
             if (result.IsErrorResult())
             {
@@ -51,8 +51,10 @@ public partial class WebhookDeliveryLog : LembosComponentBase
             }
             else
             {
-                Deliveries = result.Data?.WebhookDeliveries?.Items ?? [];
-                _total = result.Data?.WebhookDeliveries?.TotalCount ?? Deliveries.Count;
+                var deliveries = result.Data?.WebhookDeliveriesConnection;
+                Deliveries = deliveries?.Nodes ?? [];
+                _total = deliveries?.TotalCount ?? Deliveries.Count;
+                _links = PageLinks.From(deliveries?.PageInfo, _total, PageSize);
             }
         }
         catch (OperationCanceledException)
@@ -64,13 +66,13 @@ public partial class WebhookDeliveryLog : LembosComponentBase
         StateHasChanged();
     }
 
-    private async Task OnPageChanged(int page)
+    private async Task OnPageChanged(PageLink link)
     {
-        _page = Math.Max(1, page);
+        _page = PageInView.Of(link);
         await Load();
     }
 
-    private async Task SendAgainAsync(IListWebhookDeliveries_WebhookDeliveries_Items delivery)
+    private async Task SendAgainAsync(IListWebhookDeliveries_WebhookDeliveriesConnection_Nodes delivery)
     {
         if (_sending is not null)
             return;

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Apis;
 using Lembos.Orchestrator.Application.Common;
@@ -53,6 +54,26 @@ internal sealed class ApiReadStore(OrchestratorDbContext context) : IApiReadStor
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<ApiModel>([.. items.Select(api => Map(api)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<ApiModel>> ListPageAsync(
+        ListApisQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, api => Map(api));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<Api> Listed(ListApisQuery query)
+    {
         var source = context.Apis.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -78,19 +99,14 @@ internal sealed class ApiReadStore(OrchestratorDbContext context) : IApiReadStor
         if (query.OwnerIds is { } owners)
             source = source.Where(api => owners.Contains(api.OwnerId));
 
-        var total = await source.CountAsync(ct);
         // No Include of Versions here, and none in Detailed() either: the schema resolves an Api's spec
         // versions through GetSpecVersionsForApisAsync, batched across the whole page. Including them would
         // make a list of 25 APIs a list of all their history — the very thing the old summary type existed
         // to avoid, now avoided without a second type.
-        var items = await source
+        return source
             .Include(api => api.CreatedBy)
             .Include(api => api.LastModifiedBy)
-            .OrderBy(api => api.Name.Namespace).ThenBy(api => api.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<ApiModel>([.. items.Select(api => Map(api)!)], page, pageSize, total);
+            .OrderBy(api => api.Name.Namespace).ThenBy(api => api.Name.Name).ThenBy(api => api.Id);
     }
 
     private IQueryable<Api> Detailed() =>

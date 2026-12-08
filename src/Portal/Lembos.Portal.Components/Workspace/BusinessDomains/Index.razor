@@ -1,6 +1,6 @@
 @page "/workspace/business-domains"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListBusinessDomains_BusinessDomains_Items>
+@inherits EntityListPageBase<IListBusinessDomains_BusinessDomainsConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Workspace.BusinessDomains.Dialogs
 
@@ -88,7 +88,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -169,17 +169,18 @@
             ? "Nothing matches the current filters. Clear them to see the whole hierarchy."
             : "Business domains are the hierarchy every software system hangs from.";
 
-    protected override async Task<(string?, PagedItems<IListBusinessDomains_BusinessDomains_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListBusinessDomains_BusinessDomainsConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListBusinessDomains.ExecuteAsync(
-            Search, Facet(TypeFacet), Facet(StatusFacet), ParentFilterId, Skip, PageSize,
+            Search, Facet(TypeFacet), Facet(StatusFacet), ParentFilterId, First, After, Last, Before,
             await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+
+        var businessDomains = result.Data?.BusinessDomainsConnection;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListBusinessDomains_BusinessDomains_Items>(
-                result.Data?.BusinessDomains?.TotalCount ?? 0,
-                result.Data?.BusinessDomains?.Items ?? []));
+            : (null, PagedItems.From(
+                businessDomains?.TotalCount ?? 0, businessDomains?.Nodes, businessDomains?.PageInfo, PageSize));
     }
 }

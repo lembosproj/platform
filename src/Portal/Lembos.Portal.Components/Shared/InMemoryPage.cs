@@ -6,11 +6,11 @@ namespace Lembos.Portal.Components.Shared;
 /// <remarks>
 /// Paging in the browser. The list pages must never do this, but here it is right.
 /// <para>
-/// The difference is where the data comes from. A catalogue listing is a query with its own <c>skip</c> and
-/// <c>take</c>. Paging it in the browser would mean fetching every row to show twenty-five, which a list page must
-/// never do. These lists are part of an aggregate that has <em>already</em> arrived. An Api's spec versions come back
-/// inside the Api, because a contract's history is part of what a contract is. The rows are in memory whatever this
-/// does, and the only question left is how many to show on screen.
+/// The difference is where the data comes from. A catalogue listing is a query with its own cursor. Paging it in the
+/// browser would mean fetching every row to show twenty-five, which a list page must never do. These lists are part of
+/// an aggregate that has <em>already</em> arrived. An Api's spec versions come back inside the Api, because a
+/// contract's history is part of what a contract is. The rows are in memory whatever this does, and the only question
+/// left is how many to show on screen.
 /// </para>
 /// <para>
 /// That question still matters. An Api versioned weekly for two years has a hundred rows. A card that rendered all of

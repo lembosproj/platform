@@ -14,23 +14,30 @@ query ListWorkloadInstances(
   $environmentId: UUID
   $subjectId: UUID
   $driftedOnly: Boolean
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   $ownerIds: [UUID!]
 ) {
-  workloadInstances(
+  workloadInstancesConnection(
     type: $type
     lifecycle: $lifecycle
     health: $health
     environmentId: $environmentId
     subjectId: $subjectId
     driftedOnly: $driftedOnly
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       type
       subjectType

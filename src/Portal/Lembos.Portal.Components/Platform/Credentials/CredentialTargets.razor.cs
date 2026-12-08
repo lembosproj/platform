@@ -14,6 +14,6 @@ public partial class CredentialTargets
         new(async cancellationToken =>
         {
             var result = await orchestrator.CountCredentialTargets.ExecuteAsync(credentialId, cancellationToken);
-            return result.IsErrorResult() ? null : result.Data?.ExecutionTargets?.TotalCount;
+            return result.IsErrorResult() ? null : result.Data?.ExecutionTargetsConnection?.TotalCount;
         }, revision);
 }

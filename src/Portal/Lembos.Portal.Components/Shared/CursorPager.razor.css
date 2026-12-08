@@ -1,0 +1,46 @@
+.pager {
+    display: flex;
+    justify-content: center;
+    margin-top: 1rem;
+}
+
+.pager-full {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.pager-full ::deep .pager-number {
+    min-width: 2.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pager-gap {
+    min-width: 1.5rem;
+    text-align: center;
+    color: var(--mud-palette-text-secondary);
+}
+
+.pager-compact {
+    display: none;
+    align-items: center;
+    gap: .5rem;
+}
+
+.pager-place {
+    min-width: 4.5rem;
+    text-align: center;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--mud-palette-text-secondary);
+}
+
+@media (max-width: 599.98px) {
+    .pager-full {
+        display: none;
+    }
+
+    .pager-compact {
+        display: flex;
+    }
+}

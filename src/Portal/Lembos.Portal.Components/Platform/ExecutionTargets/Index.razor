@@ -1,6 +1,6 @@
 @page "/platform/execution-targets"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListExecutionTargets_ExecutionTargets_Items>
+@inherits EntityListPageBase<IListExecutionTargets_ExecutionTargetsConnection_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.ExecutionTargets.Dialogs
 
@@ -113,7 +113,7 @@
                     </RowTemplate>
                 </MudTable>
 
-                <Pager Count="@TotalPages" Selected="@PageNumber" SelectedChanged="@OnPageChanged" />
+                <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
             </ChildContent>
         </RequestState>
     </ChildContent>
@@ -173,20 +173,21 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListExecutionTargets_ExecutionTargets_Items>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListExecutionTargets_ExecutionTargetsConnection_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListExecutionTargets.ExecuteAsync(
             Search, Facet(StatusFacet), Facet(ProviderFacet), Facet(TypeFacet), Facet(CapabilityFacet),
-            Skip, PageSize, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
+            First, After, Last, Before, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
         if (!result.IsErrorResult())
             _providers = [.. (result.Data?.ExecutionTargetTypes ?? []).Select(type => type.Provider).Distinct()];
 
+        var executionTargets = result.Data?.ExecutionTargetsConnection;
+
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
-            : (null, new PagedItems<IListExecutionTargets_ExecutionTargets_Items>(
-                result.Data?.ExecutionTargets?.TotalCount ?? 0,
-                result.Data?.ExecutionTargets?.Items ?? []));
+            : (null, PagedItems.From(
+                executionTargets?.TotalCount ?? 0, executionTargets?.Nodes, executionTargets?.PageInfo, PageSize));
     }
 }

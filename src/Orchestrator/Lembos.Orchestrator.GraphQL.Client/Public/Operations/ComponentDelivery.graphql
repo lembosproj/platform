@@ -97,9 +97,9 @@ query GetComponentDelivery($componentId: UUID!) {
 
   # What is running, keyed by (component × environment × slot). Filtered to this component, so the drift
   # columns mean the same thing they do on the estate list.
-  instances: workloadInstances(subjectId: $componentId, take: 50) {
+  instances: workloadInstancesConnection(subjectId: $componentId, first: 50) {
     totalCount
-    items {
+    nodes {
       ...ComponentPlacement
     }
   }
@@ -275,10 +275,13 @@ fragment ComponentPlacement on WorkloadInstance {
 
 # One page of the placements, for the Distribution tab: the delivery read stops at fifty, and a subject placed in
 # more slots than that is listed page by page rather than cut short.
-query ListComponentPlacements($componentId: UUID!, $search: String, $skip: Int, $take: Int) {
-  placements: workloadInstances(subjectId: $componentId, search: $search, skip: $skip, take: $take) {
+query ListComponentPlacements($componentId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  placements: workloadInstancesConnection(subjectId: $componentId, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       ...ComponentPlacement
     }
   }

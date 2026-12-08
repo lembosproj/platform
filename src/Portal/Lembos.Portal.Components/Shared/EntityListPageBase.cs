@@ -6,10 +6,20 @@ using Microsoft.AspNetCore.Components.Authorization;
 
 namespace Lembos.Portal.Components.Shared;
 
-/// <summary>One page of results: what came back, and how many there are in total.</summary>
-public sealed record PagedItems<T>(int TotalCount, IReadOnlyList<T> Items)
+/// <summary>One page of results: what came back, how many there are in total, and the pages near it.</summary>
+public sealed record PagedItems<T>(int TotalCount, IReadOnlyList<T> Items, PageLinks? Links = null)
 {
     public static PagedItems<T> Empty { get; } = new(0, []);
+
+    public PageLinks Pages => Links ?? PageLinks.None;
+}
+
+/// <summary>Builds a page from what a connection field returned.</summary>
+public static class PagedItems
+{
+    /// <param name="pageInfo">The connection's <c>pageInfo { ...PageLinks }</c>.</param>
+    public static PagedItems<T> From<T>(int totalCount, IReadOnlyList<T>? nodes, IPageLinks? pageInfo, int pageSize) =>
+        new(totalCount, nodes ?? [], PageLinks.From(pageInfo, totalCount, pageSize));
 }
 
 /// <summary>
@@ -33,7 +43,6 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
     protected const int PageSize = 25;
 
     private const string SearchParam = "q";
-    protected const string PageParam = "page";
 
     /// <summary>Which aggregate this lists. Supplies the title, the rail's selection and the trail.</summary>
     protected abstract EntityType Type { get; }
@@ -89,11 +98,33 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
 
     protected string? Search { get; private set; }
 
-    protected int PageNumber { get; private set; } = 1;
+    /// <summary>The page the address names. Its cursor is what <see cref="FetchAsync"/> reads.</summary>
+    protected PageInView PageInView { get; private set; } = PageInView.First;
 
-    protected int Skip => (PageNumber - 1) * PageSize;
+    /// <summary><c>first</c> for this page's connection field.</summary>
+    protected int? First => PageInView.FirstOf(PageSize);
 
-    protected int TotalPages => (Page.TotalCount + PageSize - 1) / PageSize;
+    /// <summary><c>after</c> for this page's connection field.</summary>
+    protected string? After => PageInView.After;
+
+    /// <summary><c>last</c> for this page's connection field.</summary>
+    protected int? Last => PageInView.LastOf(PageSize);
+
+    /// <summary><c>before</c> for this page's connection field.</summary>
+    protected string? Before => PageInView.Before;
+
+    /// <summary>
+    /// The page number the address names, for a list that a page reads whole and pages in memory
+    /// (<see cref="InMemoryPage"/>).
+    /// </summary>
+    /// <remarks>
+    /// Such a list has no cursors, so <see cref="PageInView"/> reads its address as page one. Its pages are numbers,
+    /// and <see cref="Pager"/> shows them, with <see cref="OnInMemoryPageChanged"/>.
+    /// </remarks>
+    protected int InMemoryPageNumber { get; private set; } = 1;
+
+    /// <summary>The number of pages <see cref="InMemoryPageNumber"/> counts in.</summary>
+    protected int InMemoryPageCount => InMemoryPage.CountFor(Page.TotalCount, PageSize);
 
     /// <summary>True when a request has succeeded and returned nothing. Never true while busy or failed.</summary>
     protected bool IsEmpty => !Busy && Error is null && Page.TotalCount == 0;
@@ -172,31 +203,31 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
     /// Writes the URL and lets the navigation that follows start the fetch. It does not also fetch here, because
     /// doing both sends the request twice for every change.
     /// </remarks>
-    protected void SetFacet(string key, string? value) =>
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [key] = string.IsNullOrWhiteSpace(value) ? null : value,
-            [PageParam] = null
-        });
+    protected void SetFacet(string key, string? value)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[key] = string.IsNullOrWhiteSpace(value) ? null : value;
+        SetQueryParams(parameters);
+    }
 
-    protected void OnSearchChanged(string? value) =>
-        SetQueryParams(new Dictionary<string, string?>
-        {
-            [SearchParam] = string.IsNullOrWhiteSpace(value) ? null : value,
-            [PageParam] = null
-        });
+    protected void OnSearchChanged(string? value)
+    {
+        var parameters = PageInView.ParamsOf(null);
+        parameters[SearchParam] = string.IsNullOrWhiteSpace(value) ? null : value;
+        SetQueryParams(parameters);
+    }
 
-    protected void OnPageChanged(int page) =>
-        SetQueryParam(PageParam, page <= 1 ? null : page.ToString());
+    /// <summary>Opens a page from the pager: its number and its cursor go into the address.</summary>
+    protected void OnPageChanged(PageLink link) => SetQueryParams(PageInView.ParamsOf(link));
+
+    /// <summary>Opens a page of a list paged in memory: only its number goes into the address.</summary>
+    protected void OnInMemoryPageChanged(int number) => OnPageChanged(new PageLink(number));
 
     /// <summary>Clears search and every facet in one navigation, so that the empty state can offer a way out.</summary>
     protected void ClearFilters()
     {
-        var cleared = new Dictionary<string, string?>
-        {
-            [SearchParam] = null,
-            [PageParam] = null
-        };
+        var cleared = PageInView.ParamsOf(null);
+        cleared[SearchParam] = null;
 
         foreach (var facet in Facets)
             cleared[facet] = null;
@@ -209,9 +240,10 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
     {
         Search = query.Get(SearchParam) is { Length: > 0 } value ? value : null;
 
-        // Clamped: the page number arrives from the address bar, and ?page=0 computes a negative skip the
-        // server rejects. A hand-edited URL should land on page one, not on an error.
-        PageNumber = Math.Max(1, query.Get<int>(PageParam) ?? 1);
+        PageInView = PageInView.From(query);
+
+        // Clamped: the number arrives from the address bar, and a hand-edited ?page=0 should land on page one.
+        InMemoryPageNumber = Math.Max(1, query.Get<int>(PageInView.NumberParam) ?? 1);
 
         _facetValues = Facets.ToDictionary(
             facet => facet,
@@ -222,7 +254,7 @@ public abstract class EntityListPageBase<TItem> : LembosPageBase
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
         var changed = query.WasChanged(SearchParam)
-                      || query.WasChanged(PageParam)
+                      || PageInView.WasChanged(query)
                       || Facets.Any(query.WasChanged);
 
         if (changed || Busy)

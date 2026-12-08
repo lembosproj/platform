@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Instances;
@@ -32,6 +33,9 @@ public static partial class WorkloadInstanceQueries
 
     [Operation<ListWorkloadInstancesQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use workloadInstancesConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<WorkloadInstanceModel>> GetWorkloadInstancesAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -56,6 +60,34 @@ public static partial class WorkloadInstanceQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>workloadInstances</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListWorkloadInstancesPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<WorkloadInstanceModel>> GetWorkloadInstancesConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? type = null,
+        Guid? subjectId = null,
+        Guid? environmentId = null,
+        string? lifecycle = null,
+        string? health = null,
+        bool? driftedOnly = null,
+        string? slotName = null,
+        IReadOnlyList<Guid>? ownerIds = null,
+        string? search = null)
+    {
+        var page = await mediator.SendAsync<ListWorkloadInstancesPageQuery, Page<WorkloadInstanceModel>>(
+            new ListWorkloadInstancesPageQuery(
+                new ListWorkloadInstancesQuery(
+                    type, subjectId, environmentId, lifecycle, health, driftedOnly, SlotName: slotName,
+                    OwnerIds: ownerIds, Search: search),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<WorkloadInstanceModel>(page);
     }
 
     /// <summary>

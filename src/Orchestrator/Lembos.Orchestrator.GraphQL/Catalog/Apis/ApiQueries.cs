@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.Apis;
 using Lembos.Orchestrator.GraphQL.Common;
@@ -34,6 +35,9 @@ public static partial class ApiQueries
     /// <summary>Every Api matching the filters, ordered by namespace and then name.</summary>
     [Operation<ListApisQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use apisConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<ApiModel>> GetApisAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -53,5 +57,28 @@ public static partial class ApiQueries
             cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>apis</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListApisPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<ApiModel>> GetApisConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        string? type = null,
+        string? lifecycle = null,
+        Guid? softwareSystemId = null,
+        IReadOnlyList<Guid>? ownerIds = null)
+    {
+        var page = await mediator.SendAsync<ListApisPageQuery, Page<ApiModel>>(
+            new ListApisPageQuery(
+                new ListApisQuery(search, status, type, lifecycle, softwareSystemId, OwnerIds: ownerIds),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<ApiModel>(page);
     }
 }

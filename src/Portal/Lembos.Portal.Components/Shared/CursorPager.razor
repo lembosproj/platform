@@ -1,0 +1,43 @@
+@*
+    The pager of a list read by cursor (ADR017): page one, the pages near the one in view, and a step either way. A
+    cursor cannot open a far page directly, so the numbers end where the server's nearby cursors end, and an ellipsis
+    says there is more beyond.
+
+    Rendered only when there is more than one page, as Pager is, and in the same two forms by width.
+*@
+@if (Links.Count > 1)
+{
+    <nav class="pager" aria-label="Pages">
+        <div class="pager-full">
+            <MudIconButton Icon="@LembosIcons.Ui.PreviousPage" Size="Size.Small" Disabled="@(Previous is null)"
+                           OnClick="@(() => Open(Previous))" aria-label="Previous page" />
+            @foreach (var number in Numbers)
+            {
+                if (number is null)
+                {
+                    <span class="pager-gap" aria-hidden="true">…</span>
+                }
+                else if (number == Links.Current)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="pager-number"
+                               aria-current="page" aria-label="@($"Page {number}, shown")">@number</MudButton>
+                }
+                else
+                {
+                    var link = Links.To(number.Value);
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Class="pager-number"
+                               OnClick="@(() => Open(link))" aria-label="@($"Page {number}")">@number</MudButton>
+                }
+            }
+            <MudIconButton Icon="@LembosIcons.Ui.NextPage" Size="Size.Small" Disabled="@(Next is null)"
+                           OnClick="@(() => Open(Next))" aria-label="Next page" />
+        </div>
+        <div class="pager-compact">
+            <MudIconButton Icon="@LembosIcons.Ui.PreviousPage" Size="Size.Small" Disabled="@(Previous is null)"
+                           OnClick="@(() => Open(Previous))" aria-label="Previous page" />
+            <span class="pager-place" aria-live="polite">@Links.Current of @Links.Count</span>
+            <MudIconButton Icon="@LembosIcons.Ui.NextPage" Size="Size.Small" Disabled="@(Next is null)"
+                           OnClick="@(() => Open(Next))" aria-label="Next page" />
+        </div>
+    </nav>
+}

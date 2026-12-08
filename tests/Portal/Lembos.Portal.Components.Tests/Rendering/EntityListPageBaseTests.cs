@@ -182,36 +182,63 @@ public class EntityListPageBaseTests : PortalTestContext
     [TestMethod]
     public void TheFirstRequest_IsWhatTheUrlSays()
     {
-        var cut = Open("?q=adm&status=Active&page=2");
+        var cut = Open($"?q=adm&status=Active&page=2&after={PageInfos.After(2)}");
 
         Rows(cut, 2);
-        Assert.AreEqual(new FetchRequest(Guid.Empty, "adm", 2, "Active"), _probe.Requests.Single());
+        Assert.AreEqual(
+            new FetchRequest(Guid.Empty, "adm", new PageInView(2, PageInfos.After(2), null), "Active"),
+            _probe.Requests.Single());
+        Assert.AreEqual((25, PageInfos.After(2), null, null), cut.Instance.Arguments);
     }
 
-    // Why: ADR017 — keeping page three across a narrower filter shows an empty page of results that exist.
+    // Why: a page reached backwards is read with last and before. Read with first, the cursor would open the rows after
+    // it, which is the next page, not this one.
+    [TestMethod]
+    public void APageReachedBackwards_IsReadWithLastAndBefore()
+    {
+        var cut = Open($"?page=4&before={PageInfos.Before(4)}");
+
+        Rows(cut, 2);
+        Assert.AreEqual((null, null, 25, PageInfos.Before(4)), cut.Instance.Arguments);
+    }
+
+    // Why: ADR017 — a number alone cannot say which rows it was, so a link with no cursor opens the first page rather
+    // than rows the reader never saw under that number.
+    [TestMethod]
+    public void APageNumberWithoutACursor_IsReadAsTheFirstPage()
+    {
+        var cut = Open("?page=4");
+
+        Rows(cut, 2);
+        Assert.AreEqual(PageInView.First, _probe.Requests.Single().Page);
+        Assert.AreEqual((25, null, null, null), cut.Instance.Arguments);
+    }
+
+    // Why: ADR017 — keeping page three across a narrower filter shows an empty page of results that exist, and its
+    // cursor can name a row the narrower filter does not hold.
     [TestMethod]
     public void ChangingAFilter_ReturnsToTheFirstPage()
     {
-        var cut = Open("?page=3");
+        var cut = Open($"?page=3&after={PageInfos.After(3)}");
         Rows(cut, 2);
 
         cut.InvokeAsync(() => cut.Instance.Filter("Active"));
 
         cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
-        Assert.AreEqual(new FetchRequest(Guid.Empty, null, 1, "Active"), _probe.Requests[^1]);
+        Assert.AreEqual(new FetchRequest(Guid.Empty, null, PageInView.First, "Active"), _probe.Requests[^1]);
         Assert.AreEqual("status=Active", Query);
     }
 
     [TestMethod]
     public void ChangingTheSearch_ReturnsToTheFirstPage()
     {
-        var cut = Open("?page=3");
+        var cut = Open($"?page=3&before={PageInfos.Before(3)}");
         Rows(cut, 2);
 
         cut.InvokeAsync(() => cut.Instance.Searching("view"));
 
         cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
-        Assert.AreEqual(new FetchRequest(Guid.Empty, "view", 1, null), _probe.Requests[^1]);
+        Assert.AreEqual(new FetchRequest(Guid.Empty, "view", PageInView.First, null), _probe.Requests[^1]);
         Assert.AreEqual("q=view", Query);
     }
 
@@ -221,36 +248,41 @@ public class EntityListPageBaseTests : PortalTestContext
         var cut = Open();
         Rows(cut, 2);
 
-        cut.InvokeAsync(() => cut.Instance.GoToPage(2));
-        cut.WaitForAssertion(() => Assert.AreEqual(2, _probe.Requests[^1].Page));
-        Assert.AreEqual("page=2", Query);
+        cut.InvokeAsync(() => cut.Instance.GoToPage(new PageLink(2, After: PageInfos.After(2))));
+        cut.WaitForAssertion(() => Assert.AreEqual(new PageInView(2, PageInfos.After(2), null), _probe.Requests[^1].Page));
+        Assert.AreEqual($"page=2&after={PageInfos.After(2)}", Query);
 
-        cut.InvokeAsync(() => cut.Instance.GoToPage(1));
-        cut.WaitForAssertion(() => Assert.AreEqual(1, _probe.Requests[^1].Page));
+        cut.InvokeAsync(() => cut.Instance.GoToPage(new PageLink(1)));
+        cut.WaitForAssertion(() => Assert.AreEqual(PageInView.First, _probe.Requests[^1].Page));
         Assert.AreEqual(string.Empty, Query);
     }
 
-    // Why: the page number arrives from the address bar, and page zero computes a negative skip the server
-    // refuses. A hand-edited URL should land on page one rather than on an error.
+    // Why: the pager is how a reader pages. A click that changed the rows but not the address would leave a link that
+    // opens a different page from the one on screen.
     [TestMethod]
-    public void AnImpossiblePageNumber_IsReadAsTheFirstPage()
+    public void ClickingAPagerLink_WritesItsNumberAndCursorToTheUrl()
     {
-        var cut = Open("?page=0");
-
+        _probe.Answer = _ => (null, PagedItems.From(120, ["admin", "viewer"], PageInfos.Around([], [2, 3, 4, 5]), 25));
+        var cut = Open();
         Rows(cut, 2);
-        Assert.AreEqual(1, _probe.Requests.Single().Page);
+
+        cut.Find("button[aria-label='Page 3']").Click();
+
+        cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
+        Assert.AreEqual($"page=3&after={PageInfos.After(3)}", Query);
+        Assert.AreEqual(new PageInView(3, PageInfos.After(3), null), _probe.Requests[^1].Page);
     }
 
     [TestMethod]
     public void ClearingFilters_ClearsSearchFacetsAndPage_InOneRequest()
     {
-        var cut = Open("?q=adm&status=Active&page=2");
+        var cut = Open($"?q=adm&status=Active&page=2&after={PageInfos.After(2)}");
         Rows(cut, 2);
 
         cut.InvokeAsync(() => cut.Instance.ClearAll());
 
         cut.WaitForAssertion(() => Assert.HasCount(2, _probe.Requests));
-        Assert.AreEqual(new FetchRequest(Guid.Empty, null, 1, null), _probe.Requests[^1]);
+        Assert.AreEqual(new FetchRequest(Guid.Empty, null, PageInView.First, null), _probe.Requests[^1]);
         Assert.AreEqual(string.Empty, Query);
     }
 

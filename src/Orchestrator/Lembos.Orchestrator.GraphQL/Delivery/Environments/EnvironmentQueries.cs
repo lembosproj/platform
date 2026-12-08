@@ -1,4 +1,5 @@
 using DispatchR;
+using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Environments;
@@ -80,6 +81,9 @@ public static partial class EnvironmentQueries
 
     [Operation<ListEnvironmentsQuery>]
     [UseOffsetPaging(IncludeTotalCount = true)]
+    [GraphQLDeprecated(
+        "Use environmentsConnection. "
+        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
     public static async Task<CollectionSegment<EnvironmentModel>> GetEnvironmentsAsync(
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -97,5 +101,27 @@ public static partial class EnvironmentQueries
             new ListEnvironmentsQuery(search, status, type, stage, page, pageSize, ownerIds), cancellationToken);
 
         return result.ToSegment();
+    }
+
+    /// <summary>The same rows as <c>environments</c>, a keyset page at a time (ADR009).</summary>
+    [Operation<ListEnvironmentsPageQuery>]
+    [UseConnection(IncludeTotalCount = true)]
+    public static async Task<PageConnection<EnvironmentModel>> GetEnvironmentsConnectionAsync(
+        PagingArguments paging,
+        IMediator mediator,
+        CancellationToken cancellationToken,
+        string? search = null,
+        string? status = null,
+        string? type = null,
+        string? stage = null,
+        IReadOnlyList<Guid>? ownerIds = null)
+    {
+        var page = await mediator.SendAsync<ListEnvironmentsPageQuery, Page<EnvironmentModel>>(
+            new ListEnvironmentsPageQuery(
+                new ListEnvironmentsQuery(search, status, type, stage, OwnerIds: ownerIds),
+                paging),
+            cancellationToken);
+
+        return new PageConnection<EnvironmentModel>(page);
     }
 }

@@ -112,8 +112,8 @@
     /// </summary>
     /// <remarks>
     /// The limit is for the map on the overview. The map draws every row it holds, and it says so when the fetch
-    /// reaches the limit. The Contents table pages on the server instead, and it reuses these rows for any page they
-    /// already cover.
+    /// reaches the limit. The Contents table reads on from these rows, a block of the same size at a time, as far as
+    /// the page on screen needs (<see cref="KindRows{T}"/>).
     /// </remarks>
     private const int ContentsLimit = 50;
 
@@ -143,13 +143,16 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListChildBusinessDomains_BusinessDomains? _children;
-    private IListSystemsInBusinessDomain_SoftwareSystems? _systems;
+    private IListChildBusinessDomains_BusinessDomainsConnection? _children;
+    private IListSystemsInBusinessDomain_SoftwareSystemsConnection? _systems;
 
     private bool _contentsBusy = true;
     private string? _contentsError;
     private int _contentsPage = 1;
     private IReadOnlyList<CatalogEntry> _contentsRows = [];
+
+    /// <summary>The Contents table's rows of each kind, read as far as the pages the reader opened.</summary>
+    private Dictionary<EntityType, KindRows<CatalogEntry>> _contentsRead = [];
 
     /// <summary>The latest page asked for, so an answer to an earlier one that arrives late is dropped.</summary>
     private int _contentsAsked;
@@ -192,17 +195,17 @@
     /// </remarks>
     private IReadOnlyList<CatalogEntry> Contents =>
     [
-        .. (_children?.Items ?? []).Select(ChildEntry),
-        .. (_systems?.Items ?? []).Select(SystemEntry)
+        .. (_children?.Nodes ?? []).Select(ChildEntry),
+        .. (_systems?.Nodes ?? []).Select(SystemEntry)
     ];
 
-    private static CatalogEntry ChildEntry(IListChildBusinessDomains_BusinessDomains_Items child) =>
+    private static CatalogEntry ChildEntry(IListChildBusinessDomains_BusinessDomainsConnection_Nodes child) =>
         new(child.Id, EntityTypes.BusinessDomains, child.QualifiedName,
             child.Metadata?.Description, null, child.Status,
             // Business area or capability — which decides what can ever go under it.
             Detail: StatusPresentation.Label(child.Type));
 
-    private static CatalogEntry SystemEntry(IListSystemsInBusinessDomain_SoftwareSystems_Items system) =>
+    private static CatalogEntry SystemEntry(IListSystemsInBusinessDomain_SoftwareSystemsConnection_Nodes system) =>
         new(system.Id, EntityTypes.SoftwareSystems, system.QualifiedName,
             system.Metadata?.Description, null, system.Status);
 
@@ -328,9 +331,11 @@
         try
         {
             var children = Orchestrator.ListChildBusinessDomains.ExecuteAsync(
-                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+                Id, first: ContentsLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
             var systems = Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
-                Id, skip: 0, take: ContentsLimit, cancellationToken: ComponentCancellationToken);
+                Id, first: ContentsLimit, after: null, last: null, before: null,
+                cancellationToken: ComponentCancellationToken);
 
             await Task.WhenAll(children, systems);
 
@@ -338,8 +343,16 @@
             // alert says two things went wrong.
             _contentsError = FirstError(await children) ?? FirstError(await systems);
 
-            _children = (await children).Data?.BusinessDomains;
-            _systems = (await systems).Data?.SoftwareSystems;
+            _children = (await children).Data?.BusinessDomainsConnection;
+            _systems = (await systems).Data?.SoftwareSystemsConnection;
+
+            _contentsRead = new Dictionary<EntityType, KindRows<CatalogEntry>>
+            {
+                [EntityTypes.BusinessDomains] =
+                    new([.. (_children?.Nodes ?? []).Select(ChildEntry)], _children?.PageInfo),
+                [EntityTypes.SoftwareSystems] =
+                    new([.. (_systems?.Nodes ?? []).Select(SystemEntry)], _systems?.PageInfo)
+            };
         }
         catch (OperationCanceledException)
         {
@@ -387,23 +400,30 @@
             _contentsRows = rows;
     }
 
-    private async Task<(string? Error, IEnumerable<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice)
+    private Task<(string? Error, IReadOnlyList<CatalogEntry> Rows)> ContentsSliceAsync(MultiTypePage.Slice slice) =>
+        _contentsRead.TryGetValue(slice.Type, out var read)
+            ? read.SliceAsync(slice.Skip, slice.Take, cursor => ReadContentsAfterAsync(slice.Type, cursor))
+            : Task.FromResult<(string?, IReadOnlyList<CatalogEntry>)>((null, []));
+
+    /// <summary>
+    /// The block of a kind after a cursor, the size of the first block, so that its next cursor is the next block's.
+    /// </summary>
+    private async Task<(string? Error, IReadOnlyList<CatalogEntry>? Rows, IPageLinks? PageInfo)> ReadContentsAfterAsync(
+        EntityType type,
+        string cursor)
     {
-        var held = Contents.Where(entry => entry.Type == slice.Type).ToList();
-
-        if (slice.Skip + slice.Take <= held.Count)
-            return (null, held.GetRange(slice.Skip, slice.Take));
-
-        if (slice.Type == EntityTypes.BusinessDomains)
+        if (type == EntityTypes.BusinessDomains)
         {
             var result = await Orchestrator.ListChildBusinessDomains.ExecuteAsync(
-                Id, slice.Skip, slice.Take, ComponentCancellationToken);
-            return (FirstError(result), (result.Data?.BusinessDomains?.Items ?? []).Select(ChildEntry));
+                Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
+            var children = result.Data?.BusinessDomainsConnection;
+            return (FirstError(result), [.. (children?.Nodes ?? []).Select(ChildEntry)], children?.PageInfo);
         }
 
-        var systems = await Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
-            Id, slice.Skip, slice.Take, ComponentCancellationToken);
-        return (FirstError(systems), (systems.Data?.SoftwareSystems?.Items ?? []).Select(SystemEntry));
+        var read = await Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
+            Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
+        var systems = read.Data?.SoftwareSystemsConnection;
+        return (FirstError(read), [.. (systems?.Nodes ?? []).Select(SystemEntry)], systems?.PageInfo);
     }
 
     private static string? FirstError<T>(IOperationResult<T> result) where T : class =>
@@ -427,9 +447,9 @@
             return GraphBuilder
                 .Around(domain.Id, domain.QualifiedName, EntityTypes.BusinessDomains)
                 .Within(domain.Parent?.Id, domain.Parent?.QualifiedName, EntityTypes.BusinessDomains)
-                .HoldingAll(_children?.Items, EntityTypes.BusinessDomains,
+                .HoldingAll(_children?.Nodes, EntityTypes.BusinessDomains,
                     child => child.Id, child => child.QualifiedName)
-                .HoldingAll(_systems?.Items, EntityTypes.SoftwareSystems,
+                .HoldingAll(_systems?.Nodes, EntityTypes.SoftwareSystems,
                     system => system.Id, system => system.QualifiedName)
                 .Build();
         }

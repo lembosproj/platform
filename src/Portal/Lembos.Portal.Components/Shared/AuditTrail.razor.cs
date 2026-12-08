@@ -25,6 +25,6 @@ public partial class AuditTrail
                 subjectType: bySubject ? subjectType : null,
                 subjectId: bySubject ? entityId : null,
                 cancellationToken);
-            return result.IsErrorResult() ? null : result.Data?.AuditLog?.TotalCount;
+            return result.IsErrorResult() ? null : result.Data?.AuditLogConnection?.TotalCount;
         });
 }

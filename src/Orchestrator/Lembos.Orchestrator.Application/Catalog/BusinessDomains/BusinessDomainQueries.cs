@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Common;
@@ -40,6 +41,12 @@ public interface IBusinessDomainReadStore
 
     Task<PagedResult<BusinessDomainModel>> ListAsync(
         ListBusinessDomainsQuery query,
+        CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<BusinessDomainModel>> ListPageAsync(
+        ListBusinessDomainsQuery filter,
+        PagingArguments paging,
         CancellationToken ct = default);
 
     /// <summary>Batched by-id lookup, so a field resolving a domain per parent costs one query rather than N.</summary>
@@ -94,4 +101,19 @@ internal sealed class ListBusinessDomainsQueryHandler(IBusinessDomainReadStore s
         ListBusinessDomainsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListBusinessDomainsQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.CatalogDomainsRead)]
+public sealed record ListBusinessDomainsPageQuery(ListBusinessDomainsQuery Filter, PagingArguments Paging)
+    : IQuery<ListBusinessDomainsPageQuery, Page<BusinessDomainModel>>;
+
+internal sealed class ListBusinessDomainsPageQueryHandler(IBusinessDomainReadStore store)
+    : IRequestHandler<ListBusinessDomainsPageQuery, ValueTask<Page<BusinessDomainModel>>>
+{
+    public async ValueTask<Page<BusinessDomainModel>> Handle(
+        ListBusinessDomainsPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }

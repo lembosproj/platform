@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.PlacementRules;
@@ -17,6 +18,26 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<PlacementRuleDto>([.. items.Select(item => Map(item)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<PlacementRuleDto>> ListPageAsync(
+        ListPlacementRulesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, item => Map(item));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<PlacementRule> Listed(ListPlacementRulesQuery query)
+    {
         var source = Detailed();
 
         if (Enum.TryParse<PlacementRuleStatus>(query.Status, ignoreCase: true, out var status))
@@ -27,17 +48,12 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
         if (query.OwnerIds is { } owners)
             source = source.Where(rule => owners.Contains(rule.OwnerId));
 
-        var total = await source.CountAsync(ct);
-
         // Ordered by priority and name so the page is stable. Final precedence is the resolver's,
         // which compares specificity first — a derived value, so not something to order by in SQL.
-        var items = await source
+        return source
             .OrderByDescending(rule => rule.Priority)
             .ThenBy(rule => rule.Name.Namespace).ThenBy(rule => rule.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<PlacementRuleDto>([.. items.Select(item => Map(item)!)], page, pageSize, total);
+            .ThenBy(rule => rule.Id);
     }
 
     private IQueryable<PlacementRule> Detailed() =>

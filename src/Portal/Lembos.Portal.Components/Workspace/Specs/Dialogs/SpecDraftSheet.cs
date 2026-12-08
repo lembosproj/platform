@@ -50,7 +50,7 @@ public abstract class SpecDraftSheet : ComponentBase
     /// <summary>The blueprint the subject is written against; null where the reader may not read it.</summary>
     protected ISpecAuthoringBlueprint? Blueprint { get; private set; }
 
-    protected IReadOnlyList<IGetSpecAuthoring_Environments_Items> Environments { get; private set; } = [];
+    protected IReadOnlyList<IGetSpecAuthoring_EnvironmentsConnection_Nodes> Environments { get; private set; } = [];
 
     protected IReadOnlyList<IGetSpecAuthoring_Stages> Stages { get; private set; } = [];
 
@@ -102,7 +102,7 @@ public abstract class SpecDraftSheet : ComponentBase
 
         Blueprint = IsResource ? data.Resource?.Blueprint : data.Component?.Blueprint;
         SubjectName = IsResource ? data.Resource?.QualifiedName : data.Component?.QualifiedName;
-        Environments = data.Environments?.Items ?? [];
+        Environments = data.EnvironmentsConnection?.Nodes ?? [];
         Stages = data.Stages;
         Targets = data.Targets ?? [];
 

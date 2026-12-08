@@ -6,23 +6,30 @@ query ListComponents(
   $status: String
   $softwareSystemId: UUID
   $blueprintId: UUID
-  $skip: Int
-  $take: Int
+  $first: Int
+  $after: String
+  $last: Int
+  $before: String
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  components(
+  componentsConnection(
     search: $search
     lifecycle: $lifecycle
     status: $status
     softwareSystemId: $softwareSystemId
     blueprintId: $blueprintId
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
     ownerIds: $ownerIds
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       qualifiedName
       lifecycle

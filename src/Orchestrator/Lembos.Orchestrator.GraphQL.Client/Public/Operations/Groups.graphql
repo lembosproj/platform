@@ -11,10 +11,10 @@
 # belong to or one beneath it, so this is a subset of what would be accepted — but it is the subset a person
 # can reason about, and the alternative was a list of every group in the organisation of which all but a
 # handful produce a refusal on save.
-query SearchGroups($search: String, $memberUserId: UUID, $take: Int) {
-  groups(search: $search, memberUserId: $memberUserId, take: $take) {
+query SearchGroups($search: String, $memberUserId: UUID, $first: Int) {
+  groupsConnection(search: $search, memberUserId: $memberUserId, first: $first) {
     totalCount
-    items {
+    nodes {
       id
       name
       description
@@ -22,16 +22,21 @@ query SearchGroups($search: String, $memberUserId: UUID, $take: Int) {
   }
 }
 
-query ListGroups($search: String, $status: String, $parentGroupId: UUID, $skip: Int, $take: Int) {
-  groups(
+query ListGroups($search: String, $status: String, $parentGroupId: UUID, $first: Int, $after: String, $last: Int, $before: String) {
+  groupsConnection(
     search: $search
     status: $status
     parentGroupId: $parentGroupId
-    skip: $skip
-    take: $take
+    first: $first
+    after: $after
+    last: $last
+    before: $before
   ) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       name
       description
@@ -79,10 +84,13 @@ query GetGroup($id: UUID!) {
 }
 
 # The groups nested directly under this one, a page at a time: "what is under this" is the question that grows.
-query ListChildGroups($parentGroupId: UUID!, $search: String, $skip: Int, $take: Int) {
-  groups(parentGroupId: $parentGroupId, search: $search, skip: $skip, take: $take) {
+query ListChildGroups($parentGroupId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
+  groupsConnection(parentGroupId: $parentGroupId, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
-    items {
+    pageInfo {
+      ...PageLinks
+    }
+    nodes {
       id
       name
       description

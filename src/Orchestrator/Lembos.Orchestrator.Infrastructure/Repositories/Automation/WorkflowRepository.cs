@@ -21,25 +21,25 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
     public void Remove(Workflow workflow) => context.Workflows.Remove(workflow);
 
     public Task<Workflow?> GetAsync(Guid id, CancellationToken ct = default) =>
-        Whole().FirstOrDefaultAsync(workflow => workflow.Id == id, ct);
+        Whole(context).FirstOrDefaultAsync(workflow => workflow.Id == id, ct);
 
     // Then by id, so two created in one tick still give one answer.
     public Task<Workflow?> GetLatestAsync(WorkflowType type, EntityRef subject, CancellationToken ct = default) =>
-        Whole()
+        Whole(context)
             .Where(workflow => workflow.Type == type && workflow.Subject == subject)
             .OrderByDescending(workflow => workflow.CreatedAt)
             .ThenByDescending(workflow => workflow.Id)
             .FirstOrDefaultAsync(ct);
 
     public Task<Workflow?> GetLatestAsync(EntityRef subject, CancellationToken ct = default) =>
-        Whole()
+        Whole(context)
             .Where(workflow => workflow.Subject == subject)
             .OrderByDescending(workflow => workflow.CreatedAt)
             .ThenByDescending(workflow => workflow.Id)
             .FirstOrDefaultAsync(ct);
 
     public Task<InspectWorkflow?> GetLatestImportAsync(EntityRef subject, CancellationToken ct = default) =>
-        Whole()
+        Whole(context)
             .OfType<InspectWorkflow>()
             .Where(inspect => inspect.Subject == subject && inspect.Import!.ForSource != null)
             .OrderByDescending(inspect => inspect.CreatedAt)
@@ -51,7 +51,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
         IReadOnlyList<EntityRef> subjects,
         int take,
         CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .Where(workflow => workflow.Type == type && subjects.Contains(workflow.Subject))
             .OrderByDescending(workflow => workflow.CreatedAt)
             .ThenByDescending(workflow => workflow.Id)
@@ -62,23 +62,23 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
         WorkflowType type,
         EntityRef subject,
         CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .Where(workflow => workflow.Type == type && workflow.Subject == subject
                                && workflow.Versions.Any(attempt => attempt.Status == AttemptStatus.Running))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Workflow>> ListRunningAsync(WorkflowType type, CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .Where(workflow => workflow.Type == type && workflow.Versions.Any(attempt => attempt.Status == AttemptStatus.Running))
             .ToListAsync(ct);
 
     public async Task<ReleaseWorkflow?> FindReleaseAsync(string name, CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .OfType<ReleaseWorkflow>()
             .FirstOrDefaultAsync(workflow => workflow.Name == name, ct);
 
     public async Task<IReadOnlyList<ReleaseWorkflow>> ListReleasesOfAsync(EntityRef artifact, CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .OfType<ReleaseWorkflow>()
             .Where(workflow => workflow.ArtifactRef == artifact)
             .OrderByDescending(workflow => workflow.CreatedAt)
@@ -90,7 +90,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
         int take,
         CancellationToken ct = default)
     {
-        var matching = Matching(filter);
+        var matching = Matching(context, filter);
         var total = await matching.CountAsync(ct);
 
         // The page's ids first, then each whole: paging a query that brings its groups and attempts would page their rows.
@@ -102,7 +102,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
             .Select(workflow => workflow.Id)
             .ToListAsync(ct);
 
-        var found = await Whole().Where(workflow => ids.Contains(workflow.Id)).ToListAsync(ct);
+        var found = await Whole(context).Where(workflow => ids.Contains(workflow.Id)).ToListAsync(ct);
         var byId = found.ToDictionary(workflow => workflow.Id);
 
         return ([.. ids.Where(byId.ContainsKey).Select(id => byId[id])], total);
@@ -111,7 +111,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
     public async Task<IReadOnlyDictionary<WorkflowType, int>> CountByTypeAsync(
         WorkflowFilter filter,
         CancellationToken ct = default) =>
-        await Matching(filter)
+        await Matching(context, filter)
             .GroupBy(workflow => workflow.Type)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(group => group.Key, group => group.Count, ct);
@@ -121,7 +121,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
         EntityRef environment,
         EntityRef version,
         CancellationToken ct = default) =>
-        await Whole()
+        await Whole(context)
             .Where(workflow => workflow.Type == type
                                && workflow.Subject == environment
                                && workflow.Groups.Any(group =>
@@ -130,7 +130,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
             .ThenByDescending(workflow => workflow.Id)
             .ToListAsync(ct);
 
-    private IQueryable<Workflow> Matching(WorkflowFilter filter)
+    internal static IQueryable<Workflow> Matching(OrchestratorDbContext context, WorkflowFilter filter)
     {
         var subjects = filter.Subjects;
         var types = filter.Types;
@@ -152,7 +152,7 @@ internal sealed class WorkflowRepository(OrchestratorDbContext context) : IWorkf
 
     // Groups and attempts come with the root: a retry numbers itself off the attempts, and an execution is opened from
     // a group. In their order, which the rows otherwise come back in no particular one of.
-    private IQueryable<Workflow> Whole() =>
+    internal static IQueryable<Workflow> Whole(OrchestratorDbContext context) =>
         context.Workflows
             .Include(workflow => workflow.Groups.OrderBy(group => group.Order))
             .Include(workflow => workflow.Versions.OrderBy(attempt => attempt.Sequence));

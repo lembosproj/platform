@@ -1,4 +1,5 @@
 using DispatchR.Abstractions.Send;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
@@ -112,6 +113,12 @@ public interface IPlacementRuleReadStore
 {
     Task<PlacementRuleDto?> GetAsync(Guid id, CancellationToken ct = default);
     Task<PagedResult<PlacementRuleDto>> ListAsync(ListPlacementRulesQuery query, CancellationToken ct = default);
+
+    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    Task<Page<PlacementRuleDto>> ListPageAsync(
+        ListPlacementRulesQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default);
 }
 
 // ── Handlers ──
@@ -132,6 +139,21 @@ internal sealed class ListPlacementRulesQueryHandler(IPlacementRuleReadStore sto
         ListPlacementRulesQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(request, cancellationToken);
+}
+
+/// <summary>The rows of <see cref="ListPlacementRulesQuery"/>, a keyset page at a time.</summary>
+/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+[RequiresPermission(PermissionNames.DeliveryPlacementRulesRead)]
+public sealed record ListPlacementRulesPageQuery(ListPlacementRulesQuery Filter, PagingArguments Paging)
+    : IQuery<ListPlacementRulesPageQuery, Page<PlacementRuleDto>>;
+
+internal sealed class ListPlacementRulesPageQueryHandler(IPlacementRuleReadStore store)
+    : IRequestHandler<ListPlacementRulesPageQuery, ValueTask<Page<PlacementRuleDto>>>
+{
+    public async ValueTask<Page<PlacementRuleDto>> Handle(
+        ListPlacementRulesPageQuery request,
+        CancellationToken cancellationToken) =>
+        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

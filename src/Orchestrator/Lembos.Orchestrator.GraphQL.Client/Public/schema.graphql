@@ -17,8 +17,35 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use activityConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  activityConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    search: String
+    statuses: [String!]
+    subjectId: UUID!
+    types: [String!]
+  ): WorkflowSummaryConnection!
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -50,8 +77,37 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use apisConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  apisConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    lifecycle: String
+    ownerIds: [UUID!]
+    search: String
+    softwareSystemId: UUID
+    status: String
+    type: String
+  ): ApiConnection!
+    @authorize(policy: "permission:catalog:apis:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -73,8 +129,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use artifactsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  artifactsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    componentId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    repository: String
+    search: String
+    status: String
+  ): ArtifactConnection!
+    @authorize(policy: "permission:infrastructure:artifacts:read")
+    @tag(name: "infrastructure")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -111,8 +195,41 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use auditLogConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  auditLogConnection(
+    actorId: UUID
+    actorType: ActorType
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    entityId: UUID
+    entityType: String
+    eventNames: [String!]
+    "Returns the first _n_ elements from the list."
+    first: Int
+    from: DateTime
+    "Returns the last _n_ elements from the list."
+    last: Int
+    search: String
+    subjectId: UUID
+    subjectType: String
+    to: DateTime
+  ): AuditLogEntryConnection!
+    @authorize(policy: "permission:governance:audit-log:read")
+    @tag(name: "governance")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -146,8 +263,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use blueprintsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  blueprintsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    search: String
+    status: String
+    toolType: String
+    type: String
+  ): BlueprintConnection!
+    @authorize(policy: "permission:infrastructure:blueprints:read")
+    @tag(name: "infrastructure")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -173,8 +318,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use businessDomainsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  businessDomainsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    parentBusinessDomainId: UUID
+    search: String
+    status: String
+    type: String
+  ): BusinessDomainConnection!
+    @authorize(policy: "permission:catalog:domains:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -207,8 +380,38 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use componentsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  componentsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    blueprintId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    lifecycle: String
+    ownerIds: [UUID!]
+    parentComponentId: UUID
+    search: String
+    softwareSystemId: UUID
+    status: String
+  ): ComponentConnection!
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -230,8 +433,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use credentialsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  credentialsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    provider: String
+    purpose: String
+    search: String
+    type: String
+    usableByOwnerId: UUID
+  ): CredentialConnection!
+    @authorize(policy: "permission:infrastructure:credentials:read")
+    @tag(name: "infrastructure")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -274,8 +505,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use environmentsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  environmentsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    search: String
+    stage: String
+    status: String
+    type: String
+  ): EnvironmentConnection!
+    @authorize(policy: "permission:delivery:environments:read")
+    @tag(name: "delivery")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -316,8 +575,39 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use executionTargetsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  executionTargetsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    capability: String
+    credentialId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    parentId: UUID
+    provider: String
+    search: String
+    status: String
+    type: String
+  ): ExecutionTargetConnection!
+    @authorize(policy: "permission:infrastructure:execution-targets:read")
+    @tag(name: "infrastructure")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -347,8 +637,32 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use groupExecutionsDeployingArtifactConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  groupExecutionsDeployingArtifactConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    artifactId: UUID!
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+  ): GroupExecutionSummaryConnection!
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -365,8 +679,35 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use groupsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  groupsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    memberUserId: UUID
+    parentGroupId: UUID
+    search: String
+    status: String
+  ): GroupConnection!
+    @authorize(policy: "permission:organization:groups:read")
+    @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -420,8 +761,34 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use notificationsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  notificationsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    open: Boolean
+    topic: String
+    unread: Boolean
+  ): NotificationConnection!
+    @authorize(policy: "permission:organization:notifications:read")
+    @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -447,8 +814,33 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use placementRulesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  placementRulesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    status: String
+  ): PlacementRuleConnection!
+    @authorize(policy: "permission:delivery:placement-rules:read")
+    @tag(name: "delivery")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -474,8 +866,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use policiesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  policiesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    category: String
+    evaluationPhase: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    search: String
+    status: String
+  ): PolicyConnection!
+    @authorize(policy: "permission:governance:policies:read")
+    @tag(name: "governance")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -535,8 +955,36 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use resourcesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  resourcesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    blueprintId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    search: String
+    softwareSystemId: UUID
+    status: String
+  ): ResourceConnection!
+    @authorize(policy: "permission:catalog:resources:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -556,8 +1004,34 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use rolesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  rolesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    isBuiltIn: Boolean
+    "Returns the last _n_ elements from the list."
+    last: Int
+    search: String
+    status: String
+  ): RoleConnection!
+    @authorize(policy: "permission:organization:roles:read")
+    @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -577,8 +1051,34 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use serviceAccountsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  serviceAccountsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    requiresDelegation: Boolean
+    search: String
+    status: String
+  ): ServiceAccountConnection!
+    @authorize(policy: "permission:organization:service-accounts:read")
+    @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -611,8 +1111,35 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use softwareSystemsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  softwareSystemsConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    businessDomainId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    ownerIds: [UUID!]
+    search: String
+    status: String
+  ): SoftwareSystemConnection!
+    @authorize(policy: "permission:catalog:systems:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -660,8 +1187,35 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use usersConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  usersConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    groupId: UUID
+    "Returns the last _n_ elements from the list."
+    last: Int
+    roleId: UUID
+    search: String
+    status: String
+  ): UserConnection!
+    @authorize(policy: "permission:organization:users:read")
+    @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -685,8 +1239,32 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use webhookDeliveriesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  webhookDeliveriesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    webhookId: UUID!
+  ): WebhookDeliveryConnection!
+    @authorize(policy: "permission:organization:groups:read")
+    @tag(name: "automation")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -724,8 +1302,40 @@ type Query {
     @listSize(
       assumedSize: 50
       slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 10
+      slicingArgumentDefaultValue: 25
       sizedFields: ["items"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+    @deprecated(
+      reason: "Use workloadInstancesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
+    )
+  workloadInstancesConnection(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    driftedOnly: Boolean
+    environmentId: UUID
+    "Returns the first _n_ elements from the list."
+    first: Int
+    health: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    lifecycle: String
+    ownerIds: [UUID!]
+    search: String
+    slotName: String
+    subjectId: UUID
+    type: String
+  ): WorkloadInstanceConnection!
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "delivery")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
@@ -1910,6 +2520,25 @@ type Api {
   type: ApiType!
 }
 
+"A connection to a list of items."
+type ApiConnection {
+  "A list of edges."
+  edges: [ApiEdge!]
+  "A flattened list of the nodes"
+  nodes: [Api!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type ApiEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Api!
+}
+
 type ApiPayload implements Payload {
   api: Api
   errors: [MutationError!]!
@@ -2002,6 +2631,25 @@ type Artifact {
   tag: String
 }
 
+"A connection to a list of items."
+type ArtifactConnection {
+  "A list of edges."
+  edges: [ArtifactEdge!]
+  "A flattened list of the nodes"
+  nodes: [Artifact!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type ArtifactEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Artifact!
+}
+
 type ArtifactFound {
   availability: AvailabilityStatus!
   message: String
@@ -2088,6 +2736,25 @@ type AuditLogEntry {
   payloadType: String
   timestamp: DateTime!
   workflow: AuditedWorkflow
+}
+
+"A connection to a list of items."
+type AuditLogEntryConnection {
+  "A list of edges."
+  edges: [AuditLogEntryEdge!]
+  "A flattened list of the nodes"
+  nodes: [AuditLogEntry!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type AuditLogEntryEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: AuditLogEntry!
 }
 
 type AuditRetention {
@@ -2359,6 +3026,25 @@ type BlueprintCandidateSource {
   status: AvailabilityStatus
 }
 
+"A connection to a list of items."
+type BlueprintConnection {
+  "A list of edges."
+  edges: [BlueprintEdge!]
+  "A flattened list of the nodes"
+  nodes: [Blueprint!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type BlueprintEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Blueprint!
+}
+
 type BlueprintPayload implements Payload {
   blueprint: Blueprint
   errors: [MutationError!]!
@@ -2390,6 +3076,25 @@ type BusinessDomain {
   qualifiedName: String!
   status: BusinessDomainStatus!
   type: BusinessDomainType!
+}
+
+"A connection to a list of items."
+type BusinessDomainConnection {
+  "A list of edges."
+  edges: [BusinessDomainEdge!]
+  "A flattened list of the nodes"
+  nodes: [BusinessDomain!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type BusinessDomainEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: BusinessDomain!
 }
 
 type BusinessDomainPayload implements Payload {
@@ -2615,6 +3320,25 @@ type ComponentBlueprintVersion implements BlueprintVersion &
   versionTag: String!
 }
 
+"A connection to a list of items."
+type ComponentConnection {
+  "A list of edges."
+  edges: [ComponentEdge!]
+  "A flattened list of the nodes"
+  nodes: [Component!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type ComponentEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Component!
+}
+
 type ComponentInstance implements Instance & WorkloadInstance {
   addresses: [InstanceAddress!]!
   audit: Audit!
@@ -2698,6 +3422,18 @@ type ContextReference implements ValueReference {
   written: String!
 }
 
+"A connection to a list of items."
+type CredentialConnection {
+  "A list of edges."
+  edges: [CredentialEdge!]
+  "A flattened list of the nodes"
+  nodes: [Credential!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 type CredentialDirectoryUse {
   checkRequestedAt: DateTime
   lastReadAt: DateTime
@@ -2705,6 +3441,13 @@ type CredentialDirectoryUse {
   verificationMessage: String
   verificationStatus: VerificationStatus!
   verifiedAt: DateTime
+}
+
+type CredentialEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Credential!
 }
 
 type CredentialIdentityCheck {
@@ -3146,10 +3889,29 @@ type EnvironmentBoundPath {
   reads: String!
 }
 
+"A connection to a list of items."
+type EnvironmentConnection {
+  "A list of edges."
+  edges: [EnvironmentEdge!]
+  "A flattened list of the nodes"
+  nodes: [Environment!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 type EnvironmentDesiredState {
   blueprintVersionId: UUID
   environmentVersionId: UUID!
   inputsJson: String
+}
+
+type EnvironmentEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Environment!
 }
 
 type EnvironmentImpact {
@@ -3286,6 +4048,25 @@ type EvaluatePolicyReport implements StepReport {
   checks: [PolicyEvaluation!]!
   type: WorkflowStepType!
   verdicts: [PolicyEvaluation!]!
+}
+
+"A connection to a list of items."
+type ExecutionTargetConnection {
+  "A list of edges."
+  edges: [ExecutionTargetEdge!]
+  "A flattened list of the nodes"
+  nodes: [ExecutionTarget!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type ExecutionTargetEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: ExecutionTarget!
 }
 
 type ExecutionTargetPayload implements Payload {
@@ -3604,6 +4385,25 @@ type Group {
     @cost(weight: "10")
 }
 
+"A connection to a list of items."
+type GroupConnection {
+  "A list of edges."
+  edges: [GroupEdge!]
+  "A flattened list of the nodes"
+  nodes: [Group!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type GroupEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Group!
+}
+
 type GroupExecution {
   awaitsDependency: AwaitedDependency
   canBeCancelled: Boolean!
@@ -3654,6 +4454,25 @@ type GroupExecutionSummary {
   subjectType: String!
   workflowId: UUID!
   workflowType: WorkflowType!
+}
+
+"A connection to a list of items."
+type GroupExecutionSummaryConnection {
+  "A list of edges."
+  edges: [GroupExecutionSummaryEdge!]
+  "A flattened list of the nodes"
+  nodes: [GroupExecutionSummary!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type GroupExecutionSummaryEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: GroupExecutionSummary!
 }
 
 type GroupNotificationSettings {
@@ -4182,6 +5001,18 @@ type Notification {
   topic: String!
 }
 
+"A connection to a list of items."
+type NotificationConnection {
+  "A list of edges."
+  edges: [NotificationEdge!]
+  "A flattened list of the nodes"
+  nodes: [Notification!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 type NotificationDestination {
   address: DestinationAddress!
   channel: String!
@@ -4192,6 +5023,13 @@ type NotificationDestination {
   includeSubgroups: Boolean!
   isPaused: Boolean!
   topics: [String!]!
+}
+
+type NotificationEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Notification!
 }
 
 type NotificationPage {
@@ -4336,6 +5174,30 @@ type OwnOutput implements OutputSource {
   sensitive: Boolean!
 }
 
+"A cursor that points to a specific page."
+type PageCursor {
+  "The cursor."
+  cursor: String!
+  "The page number."
+  page: Int!
+}
+
+"Information about pagination in a connection."
+type PageInfo {
+  "A list of cursors to continue paginating backwards."
+  backwardCursors: [PageCursor!]!
+  "When paginating forwards, the cursor to continue."
+  endCursor: String
+  "A list of cursors to continue paginating forwards."
+  forwardCursors: [PageCursor!]!
+  "Indicates whether more edges exist following the set defined by the clients arguments."
+  hasNextPage: Boolean!
+  "Indicates whether more edges exist prior the set defined by the clients arguments."
+  hasPreviousPage: Boolean!
+  "When paginating backwards, the cursor to continue."
+  startCursor: String
+}
+
 type PatternRule implements PolicyRule {
   fact: String!
   message: String
@@ -4396,6 +5258,25 @@ type PlacementRule {
   specificity: Int!
   status: PlacementRuleStatus!
   workloadSelector: WorkloadSelector!
+}
+
+"A connection to a list of items."
+type PlacementRuleConnection {
+  "A list of edges."
+  edges: [PlacementRuleEdge!]
+  "A flattened list of the nodes"
+  nodes: [PlacementRule!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type PlacementRuleEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: PlacementRule!
 }
 
 type PlacementRulePayload implements Payload {
@@ -4479,6 +5360,25 @@ type PolicyApprovals {
   rejectedById: UUID
   rejectedFor: UUID
   released: [ReleasedPolicy!]!
+}
+
+"A connection to a list of items."
+type PolicyConnection {
+  "A list of edges."
+  edges: [PolicyEdge!]
+  "A flattened list of the nodes"
+  nodes: [Policy!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type PolicyEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Policy!
 }
 
 type PolicyEvaluation {
@@ -4913,10 +5813,29 @@ type ResourceBlueprintVersion implements BlueprintVersion &
   versionTag: String!
 }
 
+"A connection to a list of items."
+type ResourceConnection {
+  "A list of edges."
+  edges: [ResourceEdge!]
+  "A flattened list of the nodes"
+  nodes: [Resource!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 type ResourceDriftIgnore {
   address: String
   attributes: [String!]!
   type: String!
+}
+
+type ResourceEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Resource!
 }
 
 type ResourceImport {
@@ -5018,6 +5937,25 @@ type Role {
   status: RoleStatus!
 }
 
+"A connection to a list of items."
+type RoleConnection {
+  "A list of edges."
+  edges: [RoleEdge!]
+  "A flattened list of the nodes"
+  nodes: [Role!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type RoleEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Role!
+}
+
 type RolePayload implements Payload {
   errors: [MutationError!]!
   role: Role
@@ -5094,6 +6032,18 @@ type ServiceAccount {
   status: PrincipalStatus!
 }
 
+"A connection to a list of items."
+type ServiceAccountConnection {
+  "A list of edges."
+  edges: [ServiceAccountEdge!]
+  "A flattened list of the nodes"
+  nodes: [ServiceAccount!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
 type ServiceAccountCredential {
   clientId: String!
   id: UUID!
@@ -5104,6 +6054,13 @@ type ServiceAccountCredential {
 type ServiceAccountCredentialPayload implements Payload {
   errors: [MutationError!]!
   serviceAccountCredential: ServiceAccountCredential
+}
+
+type ServiceAccountEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: ServiceAccount!
 }
 
 type ServiceAccountKey {
@@ -5353,6 +6310,25 @@ type SoftwareSystem {
   ownerId: UUID!
   qualifiedName: String!
   status: SoftwareSystemStatus!
+}
+
+"A connection to a list of items."
+type SoftwareSystemConnection {
+  "A list of edges."
+  edges: [SoftwareSystemEdge!]
+  "A flattened list of the nodes"
+  nodes: [SoftwareSystem!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type SoftwareSystemEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: SoftwareSystem!
 }
 
 type SoftwareSystemPayload implements Payload {
@@ -5784,6 +6760,25 @@ type User {
   tags: [String!]!
 }
 
+"A connection to a list of items."
+type UserConnection {
+  "A list of edges."
+  edges: [UserEdge!]
+  "A flattened list of the nodes"
+  nodes: [User!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type UserEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: User!
+}
+
 type UserPayload implements Payload {
   errors: [MutationError!]!
   user: User
@@ -5876,6 +6871,25 @@ type WebhookDelivery {
   webhookId: UUID!
 }
 
+"A connection to a list of items."
+type WebhookDeliveryConnection {
+  "A list of edges."
+  edges: [WebhookDeliveryEdge!]
+  "A flattened list of the nodes"
+  nodes: [WebhookDelivery!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type WebhookDeliveryEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: WebhookDelivery!
+}
+
 type WebhookEventType {
   dataSchema: String!
   description: String!
@@ -5961,6 +6975,44 @@ type WorkflowSummary {
   versionId: UUID
   versionTag: String
   waitingOn: WaitingStep
+}
+
+"A connection to a list of items."
+type WorkflowSummaryConnection {
+  "A list of edges."
+  edges: [WorkflowSummaryEdge!]
+  "A flattened list of the nodes"
+  nodes: [WorkflowSummary!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type WorkflowSummaryEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: WorkflowSummary!
+}
+
+"A connection to a list of items."
+type WorkloadInstanceConnection {
+  "A list of edges."
+  edges: [WorkloadInstanceEdge!]
+  "A flattened list of the nodes"
+  nodes: [WorkloadInstance!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type WorkloadInstanceEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: WorkloadInstance!
 }
 
 "A segment of a collection."

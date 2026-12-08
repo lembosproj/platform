@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Automation.Workflows;
@@ -226,6 +227,45 @@ public class ComponentReleaseTests
 
         var latest = await store.GetLatestAtAsync([scenario.Placement.Id]);
         Assert.AreEqual(deploy.Id, latest[scenario.Placement.Id].Id);
+    }
+
+    // Why: a build's Rollouts tab reads its deploys a cursor page at a time (ADR009). They are paged in memory, because
+    // which attempt is a workflow's latest is read across its rows, and a cursor there must hold as a database's does: a
+    // deploy made while a reader pages is newest, so it lands before the cursor and the next page neither repeats a row
+    // nor skips one.
+    [TestMethod]
+    public async Task ABuildsDeploys_PagedByCursor_SkipsNothingAndRepeatsNothing_WhenItDeploysAgain()
+    {
+        // Given
+        var scenario = await SeedAsync();
+        var build = await NewBuildAsync(scenario);
+        for (var count = 0; count < 3; count++)
+        {
+            await ReleaseAsync(scenario, build);
+            await PassAsync(scenario);
+            await Task.Delay(20);
+        }
+
+        var before = await DeploysAsync(build, new PagingArguments(50));
+
+        // When
+        var first = await DeploysAsync(build, new PagingArguments(1));
+        var made = await ReleaseAsync(scenario, build);
+        await PassAsync(scenario);
+        var second = await DeploysAsync(build, new PagingArguments(1, after: first.CreateCursor(first.Entries[^1])));
+        var after = await DeploysAsync(build, new PagingArguments(50));
+
+        // Then
+        Assert.HasCount(3, before);
+        Assert.AreEqual((await GroupAsync(made.Id, Deploying(scenario))).Id, after[0].Id);
+        Assert.AreSequenceEqual([before[0].Id], [.. first.Select(deploy => deploy.Id)]);
+        Assert.AreSequenceEqual([before[1].Id], [.. second.Select(deploy => deploy.Id)]);
+    }
+
+    private async Task<Page<GroupExecutionSummaryDto>> DeploysAsync(Guid build, PagingArguments paging)
+    {
+        await using var reading = _database.NewContext();
+        return await new GroupExecutionReadStore(reading).ListCarryingPageAsync(build, paging);
     }
 
     // Why: quarantine stops a build from shipping. A release whose build was quarantined after it was made must deploy

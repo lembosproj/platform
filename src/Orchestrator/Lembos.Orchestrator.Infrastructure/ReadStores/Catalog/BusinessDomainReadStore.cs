@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Application.Common;
@@ -30,6 +31,26 @@ internal sealed class BusinessDomainReadStore(OrchestratorDbContext context) : I
         CancellationToken ct = default)
     {
         var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
+        var source = Listed(query);
+
+        var total = await source.CountAsync(ct);
+        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
+
+        return new PagedResult<BusinessDomainModel>([.. items.Select(domain => Map(domain)!)], page, pageSize, total);
+    }
+
+    public async Task<Page<BusinessDomainModel>> ListPageAsync(
+        ListBusinessDomainsQuery filter,
+        PagingArguments paging,
+        CancellationToken ct = default)
+    {
+        var page = await Listed(filter).ReadPageAsync(paging, ct);
+        return page.MapItems(paging, domain => Map(domain));
+    }
+
+    /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
+    private IQueryable<BusinessDomain> Listed(ListBusinessDomainsQuery query)
+    {
         var source = context.BusinessDomains.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -53,16 +74,11 @@ internal sealed class BusinessDomainReadStore(OrchestratorDbContext context) : I
         if (query.OwnerIds is { } owners)
             source = source.Where(domain => owners.Contains(domain.OwnerId));
 
-        var total = await source.CountAsync(ct);
         // Counted before paging so TotalCount describes the filter, not the page.
-        var items = await source
+        return source
             .Include(domain => domain.CreatedBy)
             .Include(domain => domain.LastModifiedBy)
-            .OrderBy(domain => domain.Name.Namespace).ThenBy(domain => domain.Name.Name)
-            .Skip(skip).Take(pageSize)
-            .ToListAsync(ct);
-
-        return new PagedResult<BusinessDomainModel>([.. items.Select(domain => Map(domain)!)], page, pageSize, total);
+            .OrderBy(domain => domain.Name.Namespace).ThenBy(domain => domain.Name.Name).ThenBy(domain => domain.Id);
     }
 
     private IQueryable<BusinessDomain> Detailed() =>
