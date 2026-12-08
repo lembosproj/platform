@@ -78,7 +78,7 @@ public static partial class PolicyVocabulary
     public static string ExplainEnforcement(PolicyEnforcement? enforcement) => enforcement switch
     {
         PolicyEnforcement.Enforce => "A failing rule refuses the act.",
-        PolicyEnforcement.Warn => "A failing rule is reported and the act goes ahead.",
+        PolicyEnforcement.Warn => "A failing rule is reported, and the act goes ahead once someone approves it.",
         PolicyEnforcement.Audit => "A failing rule is recorded and nobody is told at the time.",
         null => string.Empty
     };
