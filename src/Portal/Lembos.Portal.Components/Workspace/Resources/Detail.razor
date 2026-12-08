@@ -776,17 +776,17 @@
         .. (Entity?.Dependencies ?? []).Select(dependency =>
             dependency.TargetComponent is { } target
                 ? new CatalogEntry(target.Id, EntityTypes.Components, target.QualifiedName,
-                    dependency.Type, target.Lifecycle, target.Status)
+                    CatalogDependencyTypes.Describe(dependency.Type), target.Lifecycle, target.Status)
                 : dependency.TargetApi is { } api
                     ? new CatalogEntry(api.Id, EntityTypes.Apis, api.QualifiedName,
-                        dependency.Type, api.Lifecycle, api.Status)
+                        CatalogDependencyTypes.Describe(dependency.Type), api.Lifecycle, api.Status)
                     : dependency.TargetResource is { } resource
                         ? new CatalogEntry(resource.Id, EntityTypes.Resources, resource.QualifiedName,
-                            dependency.Type, null, resource.Status)
+                            CatalogDependencyTypes.Describe(dependency.Type), null, resource.Status)
                         : new CatalogEntry(dependency.TargetId,
                             EntityTypes.BySlug(dependency.TargetType + "s") ?? EntityTypes.Resources,
                             $"{dependency.TargetType} · {EntityRef.ShortId(dependency.TargetId)}…",
-                            dependency.Type, null, "Not shown"))
+                            CatalogDependencyTypes.Describe(dependency.Type), null, "Not shown"))
     ];
 
     private static RelationsGraphData GraphFor(IGetResource_Resource resource)

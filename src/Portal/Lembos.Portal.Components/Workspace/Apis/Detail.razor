@@ -773,7 +773,7 @@
             dependent.SourceId,
             EntityTypes.BySlug(dependent.SourceType + "s") ?? EntityTypes.Components,
             dependent.SourceQualifiedName,
-            dependent.Type,
+            CatalogDependencyTypes.Describe(dependent.Type),
             null,
             dependent.SourceStatus))
     ];
