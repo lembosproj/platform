@@ -5,6 +5,10 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <UserSecretsId>lembos-orchestrator-api</UserSecretsId>
+        <!-- Workstation GC rather than the Web SDK's server GC. Measured on the lab, it held the same live heap
+             (about 150 Mi) in 164 Mi less memory at the same speed: server GC keeps far more room around it, which
+             a small pod pays for. A high-available install scales out rather than up. -->
+        <ServerGarbageCollection>false</ServerGarbageCollection>
     </PropertyGroup>
 
     <ItemGroup>
