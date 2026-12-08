@@ -45,15 +45,24 @@ query GetUnreadNotificationCount {
 }
 
 mutation MarkNotificationsRead($ids: [UUID!]!) {
-  markNotificationsRead(input: { ids: $ids })
+  markNotificationsRead(input: { ids: $ids }) {
+    ...PayloadErrors
+    unread
+  }
 }
 
 mutation MarkNotificationUnread($id: UUID!) {
-  markNotificationUnread(input: { id: $id })
+  markNotificationUnread(input: { id: $id }) {
+    ...PayloadErrors
+    unread
+  }
 }
 
 mutation MarkAllNotificationsRead {
-  markAllNotificationsRead
+  markAllNotificationsRead {
+    ...PayloadErrors
+    unread
+  }
 }
 
 # The Worker's side of delivering beyond the inbox: what one delivery says and where it goes, how sending it went — with
@@ -152,61 +161,91 @@ query GetMyNotificationSettings {
 
 mutation SetMyNotificationTopics($input: SetMyNotificationTopicsInput!) {
   setMyNotificationTopics(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation SetMyNotificationAddress($input: SetMyNotificationAddressInput!) {
   setMyNotificationAddress(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation ConnectMyNotificationChannel($input: ConnectMyNotificationChannelInput!) {
   connectMyNotificationChannel(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation RequestMyNotificationCode($channel: String!) {
   requestMyNotificationCode(input: { channel: $channel }) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation RemoveMyNotificationChannel($channel: String!) {
   removeMyNotificationChannel(input: { channel: $channel }) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation AddGroupNotificationDestination($input: AddGroupNotificationDestinationInput!) {
   addGroupNotificationDestination(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation UpdateGroupNotificationDestination($input: UpdateGroupNotificationDestinationInput!) {
   updateGroupNotificationDestination(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation RemoveGroupNotificationDestination($id: UUID!) {
   removeGroupNotificationDestination(input: { id: $id }) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation RequestNotificationDestinationCode($id: UUID!) {
   requestNotificationDestinationCode(input: { id: $id }) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 
 mutation ConnectNotificationDestination($input: ConnectNotificationDestinationInput!) {
   connectNotificationDestination(input: $input) {
-    ...NotificationSettingsFields
+    ...PayloadErrors
+    notificationSettings {
+      ...NotificationSettingsFields
+    }
   }
 }
 

@@ -77,7 +77,7 @@ public partial class ImportFromSource : LembosComponentBase
             Level = Level,
             Inputs = true,
             Outputs = true
-        }));
+        }), data => data.ImportFromSource);
 
     private async Task Settle()
     {

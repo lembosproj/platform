@@ -1,5 +1,6 @@
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Terraform.Workflows;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -118,7 +119,7 @@ internal sealed class InstanceStepGroupRouting(IOrchestratorInternalClient orche
                 },
                 ct);
 
-            resolved.EnsureNoErrors();
+            resolved.EnsureNoErrors(data => data.ResolveInstanceConfiguration);
 
             group = await orchestrator.ReadInstanceStepGroupAsync(route.Request, ct);
         }
@@ -144,7 +145,7 @@ internal sealed class InstanceStepGroupRouting(IOrchestratorInternalClient orche
                 new EvaluateInstancePolicyInput { GroupExecutionId = group.GroupExecutionId, StepKey = StepKeys.Policy },
                 ct);
 
-            evaluated.EnsureNoErrors();
+            evaluated.EnsureNoErrors(data => data.EvaluateInstancePolicy);
 
             group = await orchestrator.ReadInstanceStepGroupAsync(route.Request, ct);
         }
@@ -169,7 +170,7 @@ internal sealed class InstanceStepGroupRouting(IOrchestratorInternalClient orche
             new DecommissionInstanceInput { GroupExecutionId = group.GroupExecutionId, StepKey = group.ReadingStep },
             ct);
 
-        decommissioned.EnsureNoErrors();
+        decommissioned.EnsureNoErrors(data => data.DecommissionInstance);
 
         return null;
     }

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Exports the Orchestrator's two GraphQL schemas (ADR009) into the client project, where its two clients are generated
-# from them — Public/schema.graphql and Internal/schema.graphql — and copies the public one to
-# contracts/orchestrator.schema.graphql.
+# Exports the Orchestrator's GraphQL schemas (ADR009): the two its clients are generated from, Public/schema.graphql and
+# Internal/schema.graphql in the client project, and the contract, contracts/orchestrator.schema.graphql: the public
+# schema without the fields shaped for the Portal.
 #
-# The public schema is the published artifact: consumers generate their clients from the copy in contracts/, so it is
-# committed and a change to it has to be a deliberate, reviewable diff. The internal one carries no promise to anybody
+# The contract is the published artifact: consumers generate their clients from it, so it is committed and a change to
+# it has to be a deliberate, reviewable diff. The internal one carries no promise to anybody
 # outside the platform, so it is not published; it is committed and checked the same way so it never drifts from the
 # code. pr-validation re-runs this and fails if the working tree moves.
 #
@@ -49,6 +49,5 @@ export_schema() {
 
 export_schema "$client/Public/schema.graphql"
 export_schema "$client/Internal/schema.graphql" --schema-name internal
-
-cp "$client/Public/schema.graphql" "$root/contracts/orchestrator.schema.graphql"
-echo "Copied it to $root/contracts/orchestrator.schema.graphql"
+# The published contract: the public schema without the fields shaped for the Portal (ADR009).
+export_schema "$root/contracts/orchestrator.schema.graphql" --schema-name contract

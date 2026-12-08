@@ -135,7 +135,7 @@ else
             {
                 confirm => confirm.OnConfirm,
                 async () => MutationOutcome.From(await Orchestrator.ForceUnlockState.ExecuteAsync(
-                    new ForceUnlockStateInput { Address = file.Address }))
+                    new ForceUnlockStateInput { Address = file.Address }), data => data.ForceUnlockState)
             }
         });
 

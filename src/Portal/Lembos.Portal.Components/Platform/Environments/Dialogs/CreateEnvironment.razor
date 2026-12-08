@@ -83,9 +83,9 @@
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description
         });
 
-        var outcome = MutationOutcome.From(result);
+        var outcome = MutationOutcome.From(result, data => data.CreateEnvironment);
 
-        if (outcome.Succeeded && result.Data?.CreateEnvironment?.Id is { } id)
+        if (outcome.Succeeded && result.Data?.CreateEnvironment?.Environment?.Id is { } id)
             Created?.Invoke(id);
 
         return outcome;

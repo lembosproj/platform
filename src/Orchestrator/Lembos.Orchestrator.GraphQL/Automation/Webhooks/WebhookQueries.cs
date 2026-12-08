@@ -50,6 +50,7 @@ public static partial class WebhookQueries
         await mediator.SendAsync<ListWebhooksForEntityQuery, IReadOnlyList<EntityWebhookModel>>(
             new ListWebhooksForEntityQuery(entityType, entityId), cancellationToken);
 
+    [PortalOnly]
     [Operation<ListWebhookCoveredGroupsQuery>]
     public static async Task<IReadOnlyList<Guid>> GetWebhookCoveredGroupIdsAsync(
         Guid groupId,

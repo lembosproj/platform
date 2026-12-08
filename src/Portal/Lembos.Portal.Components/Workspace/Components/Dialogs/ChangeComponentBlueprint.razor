@@ -35,6 +35,6 @@
         var result = await Orchestrator.ChangeComponentBlueprint.ExecuteAsync(
             new ChangeComponentBlueprintInput { Id = Id, BlueprintId = _blueprint?.Id ?? Guid.Empty });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeComponentBlueprint);
     }
 }

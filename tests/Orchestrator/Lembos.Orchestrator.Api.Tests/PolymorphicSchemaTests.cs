@@ -16,7 +16,8 @@ public class PolymorphicSchemaTests
     [TestMethod]
     public void EveryUnion_IsAnInterface_WithAnObjectTypePerVariant()
     {
-        var schema = File.ReadAllText(Path.Combine(RepositoryRoot(), "contracts", "orchestrator.schema.graphql"));
+        var schema = File.ReadAllText(Path.Combine(
+            RepositoryRoot(), "src", "Orchestrator", "Lembos.Orchestrator.GraphQL.Client", "Public", "schema.graphql"));
         var domain = typeof(PolymorphicValueObject<>).Assembly;
         var missing = new List<string>();
 

@@ -51,6 +51,7 @@ public static partial class InstanceSpecQueries
     /// What a spec version may read from: the entries this component declares a dependency on, each with the outputs
     /// its blueprint publishes. The editor's picker uses it, so nobody can type a misspelled output key.
     /// </summary>
+    [PortalOnly]
     [Operation<ListComponentDependencyOutputsQuery>]
     public static async Task<IReadOnlyList<DependencyTargetDto>> GetComponentDependencyOutputsAsync(
         Guid componentId,

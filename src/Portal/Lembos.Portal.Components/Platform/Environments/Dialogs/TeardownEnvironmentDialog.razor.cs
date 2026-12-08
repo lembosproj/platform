@@ -36,9 +36,9 @@ public partial class TeardownEnvironmentDialog : ComponentBase
         var result = await Orchestrator.TearDownEnvironment.ExecuteAsync(
             new TearDownEnvironmentInput { Id = EnvironmentId, Reason = _reason!.Trim() });
 
-        if (!result.IsErrorResult() && result.Data?.TearDownEnvironment?.Id is { } made)
+        if (result.Data?.TearDownEnvironment?.Workflow?.Id is { } made)
             OnMade?.Invoke(made);
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.TearDownEnvironment);
     }
 }

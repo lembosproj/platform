@@ -35,6 +35,7 @@ public static partial class NotificationQueries
     public static async Task<NotificationModel?> GetNotificationAsync(Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetNotificationByIdQuery, NotificationModel?>(new GetNotificationByIdQuery(id), cancellationToken);
 
+    [PortalOnly]
     [Operation<GetInboxSummaryQuery>]
     public static async Task<InboxSummaryModel> GetInboxSummaryAsync(IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetInboxSummaryQuery, InboxSummaryModel>(new GetInboxSummaryQuery(), cancellationToken);
@@ -53,6 +54,7 @@ public static partial class NotificationQueries
         await mediator.SendAsync<GetNotificationDeliveryQuery, NotificationDeliveryModel?>(
             new GetNotificationDeliveryQuery(id), cancellationToken);
 
+    [PortalOnly]
     [Operation<GetUnreadNotificationCountQuery>]
     public static async Task<int> GetUnreadNotificationCountAsync(IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetUnreadNotificationCountQuery, int>(new GetUnreadNotificationCountQuery(), cancellationToken);

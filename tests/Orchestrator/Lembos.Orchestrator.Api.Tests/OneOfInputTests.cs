@@ -12,11 +12,12 @@ public class OneOfInputTests
 {
     private const string Mutation = """
         mutation {
-          setEnvironmentDraftInputValue(input: {
+          setEnvironmentDraftInput(input: {
             id: "01a1eed7-0000-7000-8000-000000000001"
             versionId: "01a1eed7-0000-7000-8000-000000000002"
-            value: { name: "region", expression: EXPRESSION }
-          }) { id }
+            inputName: "region"
+            values: [{ name: "region", expression: EXPRESSION }]
+          }) { environment { id } }
         }
         """;
 

@@ -41,5 +41,5 @@
             {
                 Id = Id,
                 EnvironmentSelector = Model.IsEmpty ? null : Model.ToInput()
-            }));
+            }), data => data.UpdatePlacementRuleEnvironmentSelector);
 }

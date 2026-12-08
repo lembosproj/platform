@@ -60,5 +60,5 @@
                 ? new PolicyApprovalRequirementInput { Approvers = _approvers, Scope = _scope }
                 : null,
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-        }));
+        }), data => data.SetPolicyDraftApproval);
 }

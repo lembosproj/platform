@@ -47,6 +47,6 @@
             Paused = Destination.IsPaused
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.UpdateGroupNotificationDestination);
     }
 }

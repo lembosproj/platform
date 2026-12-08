@@ -28,6 +28,7 @@ public static partial class WorkflowQueries
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id, attempt), cancellationToken);
 
+    [PortalOnly]
     [Operation<GetRemovedWorkflowQuery>]
     public static async Task<RemovedWorkflowDto?> GetRemovedWorkflowAsync(
         Guid id,
@@ -55,6 +56,7 @@ public static partial class WorkflowQueries
         return result.ToSegment();
     }
 
+    [PortalOnly]
     [Operation<CountActivityQuery>]
     public static async Task<ActivityCountsDto> GetActivityCountsAsync(
         Guid subjectId,
@@ -65,6 +67,7 @@ public static partial class WorkflowQueries
     /// <summary>
     /// Each preview and update pair once, even when both of its workflows were named.
     /// </summary>
+    [PortalOnly]
     [Operation<ListPreviewComparisonsQuery>]
     public static async Task<IReadOnlyList<PreviewComparisonDto>> GetPreviewComparisonsAsync(
         IReadOnlyList<Guid> workflowIds,

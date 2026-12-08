@@ -3,12 +3,18 @@
 
 mutation IssueDirectoryToken($organization: String) {
   issueDirectoryCredential(input: { organization: $organization, reason: "Directory sync" }) {
-    credentialId
-    credentialName
-    token
+    ...InternalPayloadErrors
+    tokenAccess {
+      credentialId
+      credentialName
+      token
+    }
   }
 }
 
 mutation RecordDirectoryRead($input: RecordDirectoryReadInput!) {
-  recordDirectoryRead(input: $input)
+  recordDirectoryRead(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }

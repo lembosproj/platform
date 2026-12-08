@@ -12,5 +12,8 @@ query GetRoleForSync($id: UUID!) {
 }
 
 mutation ConfirmRoleAccessSynced($id: UUID!, $concurrencyToken: Long!) {
-  confirmRoleAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken })
+  confirmRoleAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken }) {
+    ...PayloadErrors
+    id
+  }
 }

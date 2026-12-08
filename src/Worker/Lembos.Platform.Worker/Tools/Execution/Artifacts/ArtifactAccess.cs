@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 
 namespace Lembos.Platform.Worker.Tools.Execution.Artifacts;
@@ -58,9 +59,9 @@ internal sealed class ArtifactAccess(
             },
             ct);
 
-        issued.EnsureNoErrors();
+        issued.EnsureNoErrors(data => data.IssueSourceCredential);
 
-        return issued.Data?.IssueSourceCredential is { } access && ToCredential(access) is { } credential
+        return issued.Data?.IssueSourceCredential.CredentialAccess is { } access && ToCredential(access) is { } credential
             ? new IssuedAccess(access.CredentialId, access.Purpose, SourceTypeOf(access), credential)
             : null;
     }

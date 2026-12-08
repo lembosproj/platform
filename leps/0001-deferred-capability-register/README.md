@@ -413,8 +413,6 @@ six properties, or a prospect declining the platform over Temporal for whom Temp
   `PRECONDITION_FAILED`. Earlier refusal needs an attribute, a header filter, a scoped accessor, a
   repository hook seeding `OriginalValues`, and `ETag` emission — a partial build is worse than none.
   *Trigger:* a caller that must know it lost a race before starting side effects.
-- **Typed error unions / payload envelopes.** Adding an envelope later breaks every mutation.
-  *Trigger:* a client that must branch on domain error types.
 - **Cursor paging.** Offset paging is visible in the schema; cursors must start in the read stores.
   *Trigger:* a consumer paging across concurrent inserts.
 

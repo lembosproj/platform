@@ -1,6 +1,7 @@
 using Lembos.Core.Infrastructure;
 using Lembos.Mail;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using MailKit.Net.Smtp;
 using MimeKit;
 using Temporalio.Exceptions;
@@ -55,10 +56,10 @@ internal sealed class MailRelays(IOrchestratorInternalClient orchestrator) : IMa
     {
         var issued = await orchestrator.IssueMailRelay.ExecuteAsync(ct);
 
-        if (issued.Errors is { Count: > 0 } errors)
+        if (issued.Refusals(data => data.IssueMailRelay) is { Count: > 0 } errors)
             throw new ApplicationFailureException(errors[0].Message, errorType: Missing, nonRetryable: true);
 
-        return issued.Data?.IssueMailRelay is { Url: { } url } access
+        return issued.Data?.IssueMailRelay.MailRelayAccess is { Url: { } url } access
             ? MailRelay.At(
                 url,
                 Enum.TryParse<MailSecurity>(access.Security, out var security) ? security : MailSecurity.StartTls,

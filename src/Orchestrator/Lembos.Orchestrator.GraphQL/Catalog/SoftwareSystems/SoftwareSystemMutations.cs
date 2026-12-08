@@ -4,82 +4,96 @@ using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.SoftwareSystems;
 
-/// <remarks>Every mutation returns the system, re-read by the input's id (see ADR009).</remarks>
+/// <remarks>Every mutation's payload holds the system, re-read by the input's id (see ADR009).</remarks>
 [MutationType]
 public static partial class SoftwareSystemMutations
 {
     [Operation<CreateSoftwareSystemCommand>]
-    public static async Task<SoftwareSystemModel?> CreateSoftwareSystemAsync(
+    public static Task<SoftwareSystemPayload> CreateSoftwareSystemAsync(
         CreateSoftwareSystemCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<CreateSoftwareSystemCommand, Guid>(input, cancellationToken);
-        return await Reread(id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<CreateSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     [Operation<RenameSoftwareSystemCommand>]
-    public static async Task<SoftwareSystemModel?> RenameSoftwareSystemAsync(
+    public static Task<SoftwareSystemPayload> RenameSoftwareSystemAsync(
         RenameSoftwareSystemCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenameSoftwareSystemCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenameSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     /// <summary>Replaces the description, tags and links in one write.</summary>
     [Operation<UpdateSoftwareSystemMetadataCommand>]
-    public static async Task<SoftwareSystemModel?> UpdateSoftwareSystemMetadataAsync(
+    public static Task<SoftwareSystemPayload> UpdateSoftwareSystemMetadataAsync(
         UpdateSoftwareSystemMetadataCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateSoftwareSystemMetadataCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateSoftwareSystemMetadataCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     [Operation<ChangeSoftwareSystemOwnerCommand>]
-    public static async Task<SoftwareSystemModel?> ChangeSoftwareSystemOwnerAsync(
+    public static Task<SoftwareSystemPayload> ChangeSoftwareSystemOwnerAsync(
         ChangeSoftwareSystemOwnerCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeSoftwareSystemOwnerCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeSoftwareSystemOwnerCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     /// <summary>Files the system under a business domain, or detaches it when null.</summary>
     [Operation<ChangeSoftwareSystemBusinessDomainCommand>]
-    public static async Task<SoftwareSystemModel?> ChangeSoftwareSystemBusinessDomainAsync(
+    public static Task<SoftwareSystemPayload> ChangeSoftwareSystemBusinessDomainAsync(
         ChangeSoftwareSystemBusinessDomainCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeSoftwareSystemBusinessDomainCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeSoftwareSystemBusinessDomainCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     /// <summary>Takes the system out of service without deleting it.</summary>
     [Operation<ArchiveSoftwareSystemCommand>]
-    public static async Task<SoftwareSystemModel?> ArchiveSoftwareSystemAsync(
+    public static Task<SoftwareSystemPayload> ArchiveSoftwareSystemAsync(
         ArchiveSoftwareSystemCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ArchiveSoftwareSystemCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ArchiveSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     [Operation<RestoreSoftwareSystemCommand>]
-    public static async Task<SoftwareSystemModel?> RestoreSoftwareSystemAsync(
+    public static Task<SoftwareSystemPayload> RestoreSoftwareSystemAsync(
         RestoreSoftwareSystemCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RestoreSoftwareSystemCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RestoreSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 
     private static async Task<SoftwareSystemModel?> Reread(
         Guid id,
@@ -87,4 +101,11 @@ public static partial class SoftwareSystemMutations
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetSoftwareSystemByIdQuery, SoftwareSystemModel?>(
             new GetSoftwareSystemByIdQuery(id), cancellationToken);
+}
+
+public sealed record SoftwareSystemPayload(SoftwareSystemModel? SoftwareSystem, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static SoftwareSystemPayload Of(SoftwareSystemModel? softwareSystem) => new(softwareSystem, []);
+
+    internal static SoftwareSystemPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

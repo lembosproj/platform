@@ -1,19 +1,31 @@
 mutation RegisterUser($input: RegisterUserInput!) {
   registerUser(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation RecordFirstSignIn($id: UUID!) {
-  recordFirstSignIn(input: { id: $id })
+  recordFirstSignIn(input: { id: $id }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation RecordDirectoryDeparture($id: UUID!) {
-  recordDirectoryDeparture(input: { id: $id })
+  recordDirectoryDeparture(input: { id: $id }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation ConfirmUserAccessSynced($id: UUID!, $concurrencyToken: Long!) {
-  confirmUserAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken })
+  confirmUserAccessSynced(input: { id: $id, concurrencyToken: $concurrencyToken }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 query GetUserForSync($id: UUID!) {

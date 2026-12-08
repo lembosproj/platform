@@ -48,7 +48,10 @@ public sealed class TeardownEnvironmentDialogTests : PortalTestContext
         var made = Guid.CreateVersion7();
         Answers[typeof(ITearDownEnvironmentResult)] = Stub.Of<ITearDownEnvironmentResult>(new
         {
-            TearDownEnvironment = Stub.Of<ITearDownEnvironment_TearDownEnvironment>(new { Id = made })
+            TearDownEnvironment = Stub.Of<ITearDownEnvironment_TearDownEnvironment>(new
+            {
+                Workflow = Stub.ForNested<ITearDownEnvironmentResult>("TearDownEnvironment", "Workflow", new { Id = made })
+            })
         });
         Guid? opened = null;
         await OpenAsync(id => opened = id);

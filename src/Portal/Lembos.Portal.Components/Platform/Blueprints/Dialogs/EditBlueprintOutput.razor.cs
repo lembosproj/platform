@@ -59,7 +59,7 @@ public partial class EditBlueprintOutput : BlueprintRowSheet
                 TypeSchema = draft.Type.ToSchema(),
                 Description = Trimmed(draft.Description),
                 Source = draft.ToInput()
-            }))
+            }), data => data.UpdateOutputDefinition)
             : MutationOutcome.From(await Orchestrator.AddOutputDefinition.ExecuteAsync(new Orchestrator.GraphQL.Client.AddOutputDefinitionInput
             {
                 Id = BlueprintId,
@@ -69,7 +69,7 @@ public partial class EditBlueprintOutput : BlueprintRowSheet
                 TypeSchema = draft.Type.ToSchema(),
                 Description = Trimmed(draft.Description),
                 Source = draft.ToInput()
-            })));
+            }), data => data.AddOutputDefinition));
     }
 
     private Task RemoveOutput() =>
@@ -82,5 +82,5 @@ public partial class EditBlueprintOutput : BlueprintRowSheet
                     VersionId = VersionId,
                     Level = Level,
                     OutputName = OutputName!
-                })));
+                }), data => data.RemoveOutputDefinition));
 }

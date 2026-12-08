@@ -100,8 +100,8 @@ public partial class PlacementDeployments : ComponentBase
                     {
                         var result = await Orchestrator.RollBackToDeployment.ExecuteAsync(
                             new RollBackToDeploymentInput { InstanceId = InstanceId, MadeById = madeBy });
-                        workflowId = result.Data?.RollBackToDeployment?.Id;
-                        return MutationOutcome.From(result);
+                        workflowId = result.Data?.RollBackToDeployment?.Workflow?.Id;
+                        return MutationOutcome.From(result, data => data.RollBackToDeployment);
                     }
                 }
             },

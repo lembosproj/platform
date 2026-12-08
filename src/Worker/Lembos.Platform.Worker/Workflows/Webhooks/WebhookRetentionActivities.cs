@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 
@@ -36,13 +37,13 @@ internal sealed class WebhookRetentionActivities(
         var result = await orchestrator.RemoveWebhookDeliveriesPastRetention.ExecuteAsync(
             [.. deliveries], ActivityExecutionContext.Current.CancellationToken);
 
-        if (result.Errors is { Count: > 0 } errors)
+        if (result.Refusals(data => data.RemoveWebhookDeliveriesPastRetention) is { Count: > 0 } errors)
         {
             logger.LogWarning(
                 "Did not remove a batch of {Count} webhook deliveries: {Reason}", deliveries.Count, errors[0].Message);
             return 0;
         }
 
-        return result.Data!.RemoveWebhookDeliveriesPastRetention;
+        return result.Data!.RemoveWebhookDeliveriesPastRetention.Count ?? 0;
     }
 }

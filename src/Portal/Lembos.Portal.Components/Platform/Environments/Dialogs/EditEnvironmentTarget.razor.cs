@@ -68,7 +68,7 @@ public partial class EditEnvironmentTarget : EnvironmentDraftSheet
                     Region = Chosen is { TakesRegion: true } && !string.IsNullOrWhiteSpace(_region) ? _region.Trim() : null
                 },
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-            })));
+            }), data => data.SetEnvironmentDraftTarget));
 
         if (Refusal is null)
             Dialog.Close(DialogResult.Ok(true));
@@ -97,7 +97,7 @@ public partial class EditEnvironmentTarget : EnvironmentDraftSheet
                             VersionId = VersionId,
                             Key = TargetKey!,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-                        }))
+                        }), data => data.RemoveEnvironmentDraftTarget)
             }
         });
 

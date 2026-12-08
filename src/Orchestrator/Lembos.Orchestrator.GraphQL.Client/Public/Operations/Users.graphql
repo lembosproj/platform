@@ -2,8 +2,11 @@
 # envelope in this schema — so the selection is what the caller wants back, and nothing more.
 mutation ArchiveUser($input: ArchiveUserInput!) {
   archiveUser(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    user {
+      id
+      status
+    }
   }
 }
 
@@ -104,53 +107,77 @@ query GetUserMemberships($id: UUID!) {
 
 mutation InviteUser($input: InviteUserInput!) {
   inviteUser(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    user {
+      id
+      name
+    }
   }
 }
 
 mutation ResendUserInvitation($id: UUID!) {
   resendUserInvitation(input: { id: $id }) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation UpdateUserName($input: UpdateUserNameInput!) {
   updateUserName(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    user {
+      id
+      name
+    }
   }
 }
 
 mutation ChangeUserEmail($input: ChangeUserEmailInput!) {
   changeUserEmail(input: $input) {
-    id
-    email
+    ...PayloadErrors
+    user {
+      id
+      email
+    }
   }
 }
 
 mutation UpdateUserDescription($input: UpdateUserDescriptionInput!) {
   updateUserDescription(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation ReplaceUserTags($input: ReplaceUserTagsInput!) {
   replaceUserTags(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation ReplaceUserLinks($input: ReplaceUserLinksInput!) {
   replaceUserLinks(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation ActivateUser($input: ActivateUserInput!) {
   activateUser(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    user {
+      id
+      status
+    }
   }
 }
 
@@ -158,20 +185,29 @@ mutation ActivateUser($input: ActivateUserInput!) {
 # administrator's Activate and Archive do, under the synchronizer's internal permission rather than theirs (ADR006).
 mutation RestoreUser($input: RestoreUserInput!) {
   restoreUser(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    user {
+      id
+      status
+    }
   }
 }
 
 mutation AssignRoleToUser($input: AssignRoleToUserInput!) {
   assignRoleToUser(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 
 mutation RemoveRoleFromUser($input: RemoveRoleFromUserInput!) {
   removeRoleFromUser(input: $input) {
-    id
+    ...PayloadErrors
+    user {
+      id
+    }
   }
 }
 

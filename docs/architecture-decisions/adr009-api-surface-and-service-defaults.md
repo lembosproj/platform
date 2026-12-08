@@ -26,7 +26,7 @@ answers with an id makes every normal question two requests.
 
 ## Decision
 
-### Two GraphQL schemas from one assembly, served by Hot Chocolate
+### GraphQL schemas from one assembly, served by Hot Chocolate
 
 The Orchestrator serves two schemas, both built from the one GraphQL assembly. There is no REST surface and
 no OpenAPI document.
@@ -58,6 +58,15 @@ internal one adds it, and the public one has none. Each subscription is a stream
 the Portal's to hold for its pages: what the community is pushed is the webhook catalog (ADR020).
 `SchemaSurfaceTests` asserts the public schema has nothing internal and the internal one has everything the
 public one has.
+
+**A field shaped for one of the Portal's screens is tagged `portal`** (`[PortalOnly]`): counts for a tab, an editor's
+vocabulary, a summary for the home page. It stays on the public schema, because the Portal reads it as the signed-in
+person and the internal schema serves only the platform's machines. It is not part of the contract, and may change
+or go in any release. A third schema, `contract`, is the public one without the tagged fields. It is never served:
+it is built only when `schema export` asks for it (`LazyInitialization`), and it is what `contracts/` publishes.
+Serving the Portal's fields from a schema of their own, so the public endpoint refuses them to anybody else, is
+possible later without breaking the contract, because the tag already names them. `SchemaSurfaceTests` asserts the
+contract leaves every tagged field out.
 
 A caller that can traverse asks once for what it needs. A caller that cannot either round-trips per
 reference or gets a response type shaped for one screen, which is what makes a surface grow two shapes
@@ -109,22 +118,32 @@ own permission.
 interface declares, and that every root field carries an authorize directive **in the built schema**. The last matters
 separately: a directive configured but never applied looks identical in source and gates nothing.
 
-### Mutations return the aggregate and take the command as input
+### Mutations return a payload and take the command as input
 
-`createApi(input: CreateApiInput!): Api`. The mutation dispatches the command and re-reads through the
-same query a caller would use, so the payload is the read model.
+`createApi(input: CreateApiInput!): ApiPayload!`. The mutation dispatches the command and re-reads through the same
+query a caller would use, so what the payload holds is the read model:
+`ApiPayload { api: Api, errors: [MutationError!]! }`. One payload serves every mutation that returns the same type,
+rather than one per mutation. A mutation that returns only an id answers `IdPayload { id }`. Every payload implements
+`interface Payload { errors }`, so one fragment reads the refusals of any of them.
+
+**A payload only internal mutations return implements `InternalPayload` instead.** The public schema keeps every
+type that implements an interface it reaches, however the type was found. An internal payload that implemented
+`Payload` stayed in the public schema with no field to reach it, and brought the access and session types it holds
+into the contract. `SchemaSurfaceTests` asserts every payload in the public schema is one a public mutation returns.
 
 **The id it re-reads is the input's, not the command's return value.** Most commands return the
 affected aggregate's id and the two match, but drafting commands — `DraftApiSpecVersion`,
 `DraftBlueprintVersion`, `PublishEnvironmentVersion` — return the *child's*
 id, which is the one thing the caller cannot derive. Re-reading that would answer null.
 
-There is **no payload envelope**. Hot Chocolate's mutation conventions wrap arguments into a generated
-input type unconditionally, and every resolver here already takes one input object; applying them
-yields `createApi(input: { input: { … } })` plus a wrapper type carrying nothing. What the convention
-otherwise buys is typed error unions, which are deferred
-([LEP 0001](../../leps/0001-deferred-capability-register/README.md)). Adding an envelope later is a breaking
-change to every mutation, and that is the cost of this decision.
+**The payload is there from the first release** because it cannot be added later without changing every mutation's
+result, which is a new major version. Typed errors for one rule can be added later without breaking anyone: each is a
+new member of the `MutationError` union.
+
+**The payloads are written here, not made by Hot Chocolate's mutation conventions.** The conventions wrap a mutation's
+arguments in a generated input type, and every resolver here already takes one input object, so applying them gave
+`createApi(input: { input: { … } })`. Each payload is a record beside the mutations that return it, with `Of` and
+`Refused`, and one helper, `MutationPayload.RunAsync`, turns a resolver's result or refusal into it.
 
 **An abstract record between a union and its variants is an interface too.** It implements the union's interface, and
 its variants' types implement both: `ModuleTool implements BlueprintTool`, so a client reads every module tool with one
@@ -221,24 +240,40 @@ Rejected: a shared counter in Redis, which puts a round trip on every request to
 only has to be a bound; and windows per address for authenticated callers, which would make everybody on a
 Portal pod one caller. Pinned by `RateLimitTests`, in the API tests and in the integration suite.
 
-### Errors are GraphQL errors
+### A refusal the caller acts on is in the payload; one about the request is a GraphQL error
+
+A mutation's payload carries the refusals a caller acts on, as members of `union MutationError`, each implementing
+`interface Error { message }`:
+
+| Exception                        | In the payload       | Why                                                                                     |
+|----------------------------------|----------------------|-----------------------------------------------------------------------------------------|
+| `ValidationException`            | `ValidationError`    | malformed input; `fieldErrors` names each field and why                                 |
+| `NotFoundException`              | `NotFoundError`      | the entity does not exist                                                               |
+| `RuleViolationException`         | `RuleViolationError` | well-formed, and the model refuses it in the current state                              |
+| `DbUpdateConcurrencyException`   | `ConcurrencyError`   | someone else changed it first                                                           |
+| `StaleConcurrencyTokenException` | `ConcurrencyError`   | changed since the caller read it ([ADR008](./adr008-orchestrator-application-layer.md)) |
+
+A refusal about the request itself, and every refusal of a query, is a GraphQL error with a code in its extensions:
 
 | Exception                        | Code                  | Why                                                                                     |
 |----------------------------------|-----------------------|-----------------------------------------------------------------------------------------|
-| `ValidationException`            | `VALIDATION`          | malformed input, with per-field errors as an extension                                  |
+| `ValidationException`            | `VALIDATION`          | a query's malformed input, with per-field errors as an extension                        |
 | `UnauthenticatedException`       | `UNAUTHENTICATED`     | no principal                                                                            |
 | `ForbiddenException`             | `FORBIDDEN`           | one of the three authorization layers refused                                           |
-| `NotFoundException`              | `NOT_FOUND`           | the entity does not exist                                                               |
-| `RuleViolationException`         | `CONFLICT`            | well-formed, and the model refuses it in the current state                              |
-| `DbUpdateConcurrencyException`   | `PRECONDITION_FAILED` | someone else changed it first                                                           |
-| `StaleConcurrencyTokenException` | `PRECONDITION_FAILED` | changed since the caller read it ([ADR008](./adr008-orchestrator-application-layer.md)) |
+| `NotFoundException`              | `NOT_FOUND`           | a query's entity does not exist                                                         |
+| `RuleViolationException`         | `CONFLICT`            | a query the model refuses                                                               |
 | `RateLimitedException`           | `RATE_LIMITED`        | a window is spent; the same request succeeds later                                      |
+
+The Portal and the Worker read a payload's refusal under the code the same exception has as a GraphQL error
+(`ValidationError` as `VALIDATION`, `ConcurrencyError` as `PRECONDITION_FAILED`), so a form or a retry decides the same
+way wherever the refusal came from. The server side is pinned by `MutationPayloadTests`, and the Portal's reading by
+`MutationOutcomeTests`.
 
 Every exception the schema maps is the Application's own. A domain rejection
 (`OrchestratorDomainException`) is translated to `RuleViolationException` at the Application's edge, so the
 schema never names a domain type; the concurrency failure is the host's, added through `HostErrorMappings`.
 
-`CONFLICT` and `PRECONDITION_FAILED` matter most. A domain rejection is not a validation failure: the request was well-formed
+`RuleViolationError` and `ConcurrencyError` matter most. A domain rejection is not a validation failure: the request was well-formed
 and retrying it unchanged will be refused again. A concurrency failure **is** worth retrying once the
 caller has re-read, so it must not share a code with the rejection. A caller that cannot tell them
 apart either gives up on a retryable failure or retries a permanent one forever.
@@ -261,11 +296,27 @@ than be faked at the transport.
 
 ### The exported schemas are the published artifacts
 
-Both schemas are committed where the platform's own client is generated from them, in
-`Lembos.Orchestrator.GraphQL.Client`: `Public/schema.graphql` and `Internal/schema.graphql`. The public one is also
-copied to `contracts/orchestrator.schema.graphql`, which is what consumers generate their clients from. The internal
-one promises nothing to anybody outside the platform, so it is not published. Both are produced by `schema export`
-from the same composition that serves traffic, so neither can describe something the service does not do.
+The two served schemas are committed where the platform's own client is generated from them, in
+`Lembos.Orchestrator.GraphQL.Client`: `Public/schema.graphql` and `Internal/schema.graphql`. The contract schema is
+exported to `contracts/orchestrator.schema.graphql`, which is what consumers generate their clients from. The internal
+one promises nothing to anybody outside the platform, so it is not published. All three are produced by
+`schema export` from the same composition that serves traffic, so none can describe something the service does not do.
+
+### What the contract promises
+
+Within a major version, nothing in `contracts/orchestrator.schema.graphql` is removed or changed so that a client
+built against it stops working. A field or an argument that is to go is marked `@deprecated`, with the reason and
+what replaces it, and is removed only in the next major version.
+
+A client must accept these, because a minor release may bring them:
+
+- **A new value in an enum the API returns.** A client that fails on a value it does not know breaks on the next
+  release that adds one.
+- **A new member of a union, or a new type of an interface**, the `MutationError` union above all: a typed error for
+  one rule joins it when a client needs to tell that rule apart.
+- **New fields, types, and optional arguments and input fields.**
+
+Fields tagged `portal`, and the internal schema, are not part of the contract and carry no promise.
 
 Files rather than an assembly, which lets the Portal and the Worker reference no server project. Their
 operations are `.graphql` documents checked against a schema at build time, so a document asking for
@@ -440,6 +491,8 @@ without a database running.
 - One read model per aggregate, so there is no question which shape to use for which screen.
 - The published artifact is a file, so a consumer references nothing of the server's.
 - A document asking for a missing field fails the consumer's build, not its first request.
+- A mutation's refusal is typed: a client tells a validation failure from a rule it broke or a lost race by the error's
+  type, and a typed error for one rule can join later without breaking anyone.
 - What the community builds against carries no operation it can never call, and the Worker's operations
   change with the Worker without anybody else's client noticing.
 - The permission on a field comes from the request it dispatches, so the two cannot disagree.
@@ -464,9 +517,11 @@ without a database running.
   raises every caller's effective budget with it.
 - **The exemption trusts the Portal's client.** Anything that obtained a token issued to it — its secret
   handed elsewhere, another client registered under its id — would be exempt too.
-- **No payload envelope, and offset paging.** Typed domain errors and cursor paging are deferred
-  ([LEP 0001](../../leps/0001-deferred-capability-register/README.md)). Adding an envelope breaks every mutation, and a
-  caller paging across concurrent inserts sees rows twice or not at all.
+- **Offset paging.** A caller paging across concurrent inserts sees rows twice or not at all. Cursor paging is deferred
+  ([LEP 0001](../../leps/0001-deferred-capability-register/README.md)) and can be added beside the offset fields.
+- **Every mutation selects through its payload.** A client reads `createApi { api { id } }` and its `errors`, not
+  `createApi { id }`, and must read the errors: a refusal no longer fails the request, so a client that checks only
+  GraphQL errors takes a refused mutation for a done one.
 - **Every listener is TLS**, so the ingress controller has to speak HTTPS to the services and verify them.
   The chart configures ingress-nginx and Traefik, and Gateway API through `BackendTLSPolicy`; another
   controller takes its equivalent from the deployment's own ingress annotations.

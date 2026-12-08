@@ -115,72 +115,108 @@ query ListPlacementVocabulary {
 
 mutation CreatePlacementRule($input: CreatePlacementRuleInput!) {
   createPlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation RenamePlacementRule($input: RenamePlacementRuleInput!) {
   renamePlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation UpdatePlacementRuleDescription($input: UpdatePlacementRuleDescriptionInput!) {
   updatePlacementRuleDescription(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation UpdatePlacementRuleWorkloadSelector($input: UpdatePlacementRuleWorkloadSelectorInput!) {
   updatePlacementRuleWorkloadSelector(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation UpdatePlacementRuleEnvironmentSelector($input: UpdatePlacementRuleEnvironmentSelectorInput!) {
   updatePlacementRuleEnvironmentSelector(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation UpdatePlacementRuleAllowedSlots($input: UpdatePlacementRuleAllowedSlotsInput!) {
   updatePlacementRuleAllowedSlots(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation ChangePlacementRuleMode($input: ChangePlacementRuleModeInput!) {
   changePlacementRuleMode(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation ChangePlacementRulePriority($input: ChangePlacementRulePriorityInput!) {
   changePlacementRulePriority(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation SuspendPlacementRule($input: SuspendPlacementRuleInput!) {
   suspendPlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation ResumePlacementRule($input: ResumePlacementRuleInput!) {
   resumePlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation ArchivePlacementRule($input: ArchivePlacementRuleInput!) {
   archivePlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }
 
 mutation RestorePlacementRule($input: RestorePlacementRuleInput!) {
   restorePlacementRule(input: $input) {
-    id
+    ...PayloadErrors
+    placementRule {
+      id
+    }
   }
 }

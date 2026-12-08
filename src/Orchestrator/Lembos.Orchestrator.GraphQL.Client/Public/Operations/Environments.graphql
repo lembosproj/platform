@@ -331,7 +331,10 @@ fragment FoundationInstanceFields on FoundationInstance {
 # Discouraged, not broken: still resolvable for anything already pinned to it.
 mutation DeprecateEnvironmentVersion($input: DeprecateEnvironmentVersionInput!) {
   deprecateEnvironmentVersion(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
@@ -339,7 +342,10 @@ mutation DeprecateEnvironmentVersion($input: DeprecateEnvironmentVersionInput!) 
 # configuration, which is why this one asks for a reason.
 mutation WithdrawEnvironmentVersion($input: WithdrawEnvironmentVersionInput!) {
   withdrawEnvironmentVersion(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
@@ -351,13 +357,19 @@ mutation WithdrawEnvironmentVersion($input: WithdrawEnvironmentVersionInput!) {
 
 mutation CordonSlot($input: CordonSlotInput!) {
   cordonSlot(input: $input) {
-    id
+    ...PayloadErrors
+    slotInstance {
+      id
+    }
   }
 }
 
 mutation UncordonSlot($input: UncordonSlotInput!) {
   uncordonSlot(input: $input) {
-    id
+    ...PayloadErrors
+    slotInstance {
+      id
+    }
   }
 }
 
@@ -366,7 +378,10 @@ mutation UncordonSlot($input: UncordonSlotInput!) {
 # workflow it answers.
 mutation DrainSlot($input: DrainSlotInput!) {
   drainSlot(input: $input) {
-    id
+    ...PayloadErrors
+    workflow {
+      id
+    }
   }
 }
 
@@ -477,36 +492,51 @@ query GetEnvironmentWorkloads(
 
 mutation RenameEnvironment($input: RenameEnvironmentInput!) {
   renameEnvironment(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    environment {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateEnvironmentDescription($input: UpdateEnvironmentDescriptionInput!) {
   updateEnvironmentDescription(input: $input) {
-    id
-    description
+    ...PayloadErrors
+    environment {
+      id
+      description
+    }
   }
 }
 
 mutation ChangeEnvironmentOwner($input: ChangeEnvironmentOwnerInput!) {
   changeEnvironmentOwner(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation ArchiveEnvironment($input: ArchiveEnvironmentInput!) {
   archiveEnvironment(input: $input) {
-    id
-    status
-    archiveReason
+    ...PayloadErrors
+    environment {
+      id
+      status
+      archiveReason
+    }
   }
 }
 
 mutation RestoreEnvironment($input: RestoreEnvironmentInput!) {
   restoreEnvironment(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    environment {
+      id
+      status
+    }
   }
 }
 
@@ -518,8 +548,11 @@ mutation RestoreEnvironment($input: RestoreEnvironmentInput!) {
 # Brings a torn-down slot back, built from the version in force. Starts the same realisation a publish does.
 mutation RecreateEnvironmentInstance($input: RecreateEnvironmentInstanceInput!) {
   recreateEnvironmentInstance(input: $input) {
-    id
-    lifecycle
+    ...PayloadErrors
+    slotInstance {
+      id
+      lifecycle
+    }
   }
 }
 
@@ -527,8 +560,11 @@ mutation RecreateEnvironmentInstance($input: RecreateEnvironmentInstanceInput!) 
 # it is made of is its first version, authored in the builder straight after.
 mutation CreateEnvironment($input: CreateEnvironmentInput!) {
   createEnvironment(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    environment {
+      id
+      qualifiedName
+    }
   }
 }
 
@@ -537,7 +573,10 @@ mutation CreateEnvironment($input: CreateEnvironmentInput!) {
 # page opens the workflow it answers.
 mutation TearDownEnvironment($input: TearDownEnvironmentInput!) {
   tearDownEnvironment(input: $input) {
-    id
+    ...PayloadErrors
+    workflow {
+      id
+    }
   }
 }
 
@@ -593,95 +632,140 @@ query GetEnvironmentValues($blueprintVersionId: UUID!, $environmentId: UUID!, $v
 # Started on a target, from another version or empty; then each card's sheet saves its own section.
 
 mutation StartEnvironmentDraft($input: StartEnvironmentDraftInput!) {
-  startEnvironmentDraft(input: $input)
+  startEnvironmentDraft(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation RenameEnvironmentDraft($input: RenameEnvironmentDraftInput!) {
   renameEnvironmentDraft(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftNotes($input: SetEnvironmentDraftNotesInput!) {
   setEnvironmentDraftNotes(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftBlueprintVersion($input: SetEnvironmentDraftBlueprintVersionInput!) {
   setEnvironmentDraftBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftHosting($input: SetEnvironmentDraftHostingInput!) {
   setEnvironmentDraftHosting(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftTarget($input: SetEnvironmentDraftTargetInput!) {
   setEnvironmentDraftTarget(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation RemoveEnvironmentDraftTarget($input: RemoveEnvironmentDraftTargetInput!) {
   removeEnvironmentDraftTarget(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftSlot($input: SetEnvironmentDraftSlotInput!) {
   setEnvironmentDraftSlot(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation RemoveEnvironmentDraftSlot($input: RemoveEnvironmentDraftSlotInput!) {
   removeEnvironmentDraftSlot(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation SetEnvironmentDraftOutput($input: SetEnvironmentDraftOutputInput!) {
   setEnvironmentDraftOutput(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation RemoveEnvironmentDraftOutput($input: RemoveEnvironmentDraftOutputInput!) {
   removeEnvironmentDraftOutput(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 # The order a release reaches the slots in: what every slot depends on, at once.
 mutation SetEnvironmentDraftSlotOrder($input: SetEnvironmentDraftSlotOrderInput!) {
   setEnvironmentDraftSlotOrder(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 # One input whole — itself and every part of it — as an input's own sheet saves it.
 mutation SetEnvironmentDraftInput($input: SetEnvironmentDraftInputInput!) {
   setEnvironmentDraftInput(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 # Holding every release at this environment's stops, and letting them in again.
 mutation FreezeEnvironmentReleases($input: FreezeEnvironmentReleasesInput!) {
   freezeEnvironmentReleases(input: $input) {
-    id
-    releasesFrozenAt
+    ...PayloadErrors
+    environment {
+      id
+      releasesFrozenAt
+    }
   }
 }
 
 mutation UnfreezeEnvironmentReleases($input: UnfreezeEnvironmentReleasesInput!) {
   unfreezeEnvironmentReleases(input: $input) {
-    id
-    releasesFrozenAt
+    ...PayloadErrors
+    environment {
+      id
+      releasesFrozenAt
+    }
   }
 }
 

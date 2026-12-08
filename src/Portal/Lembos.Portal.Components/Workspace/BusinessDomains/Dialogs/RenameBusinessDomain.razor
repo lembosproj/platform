@@ -29,6 +29,6 @@
         var result = await Orchestrator.RenameBusinessDomain.ExecuteAsync(
             new RenameBusinessDomainInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.RenameBusinessDomain);
     }
 }

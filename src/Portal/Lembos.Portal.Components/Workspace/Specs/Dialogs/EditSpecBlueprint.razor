@@ -75,5 +75,5 @@
                 VersionId = VersionId,
                 BlueprintVersionId = _builtAgainst!.Value,
                 ExpectedConcurrencyToken = SpecVersion
-            })));
+            }), data => data.SetInstanceSpecDraftBlueprint));
 }

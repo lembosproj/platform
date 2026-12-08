@@ -29,5 +29,5 @@
 
     private async Task<MutationOutcome> Submit() =>
         MutationOutcome.From(await Orchestrator.ChangePolicyCategory.ExecuteAsync(
-            new ChangePolicyCategoryInput { Id = Id, Category = _category }));
+            new ChangePolicyCategoryInput { Id = Id, Category = _category }), data => data.ChangePolicyCategory);
 }

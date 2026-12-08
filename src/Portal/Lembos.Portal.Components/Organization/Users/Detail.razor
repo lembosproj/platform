@@ -512,7 +512,7 @@
                     Id = user.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(user.Id)
-                })));
+                }), data => data.UpdateUserDescription));
 
     private Task EditTags(IGetUser_User user) =>
         ShowDialogAsync<Forms.EditUserTags>($"Tags for {user.Name}", new DialogParameters
@@ -553,7 +553,7 @@
             confirmLabel: "Remove",
             success: "Role removed.",
             command: async () => MutationOutcome.From(await Orchestrator.RemoveRoleFromUser
-                .ExecuteAsync(new RemoveRoleFromUserInput { Id = Id, RoleId = role.Id })));
+                .ExecuteAsync(new RemoveRoleFromUserInput { Id = Id, RoleId = role.Id }), data => data.RemoveRoleFromUser));
 
     private Task ResendInvitation(IGetUser_User user) =>
         ConfirmAsync(
@@ -563,7 +563,7 @@
             confirmLabel: "Send",
             success: "Invitation on its way.",
             command: async () => MutationOutcome.From(await Orchestrator.ResendUserInvitation
-                .ExecuteAsync(user.Id)));
+                .ExecuteAsync(user.Id), data => data.ResendUserInvitation));
 
     private Task Activate(IGetUser_User user) =>
         ConfirmAsync(
@@ -573,7 +573,7 @@
             confirmLabel: "Activate",
             success: "User activated.",
             command: async () => MutationOutcome.From(await Orchestrator.ActivateUser
-                .ExecuteAsync(new ActivateUserInput { Id = user.Id })));
+                .ExecuteAsync(new ActivateUserInput { Id = user.Id }), data => data.ActivateUser));
 
     private Task Archive(IGetUser_User user) =>
         ArchiveAsync(user.Name,
@@ -581,7 +581,7 @@
             consequence: "Everything they authored keeps naming them. Archiving does not revoke a token that has already been issued.",
             success: "User archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveUser
-                .ExecuteAsync(new ArchiveUserInput { Id = user.Id })));
+                .ExecuteAsync(new ArchiveUserInput { Id = user.Id }), data => data.ArchiveUser));
 
     private Task Restore(IGetUser_User user) =>
         RestoreAsync(user.Name,
@@ -589,7 +589,7 @@
             consequence: "They regain whatever their roles and groups grant.",
             success: "User restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreUser
-                .ExecuteAsync(new RestoreUserInput { Id = user.Id })));
+                .ExecuteAsync(new RestoreUserInput { Id = user.Id }), data => data.RestoreUser));
 
     /// <summary>The links in the shape the command takes them — it replaces the whole set.</summary>
     private static List<EntityLinkInput> LinkInputsOf(IGetUser_User user) =>

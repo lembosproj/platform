@@ -22,10 +22,6 @@ type Query {
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
-  activityCounts(subjectId: UUID!): ActivityCounts!
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "automation")
-    @cost(weight: "10")
   api(id: UUID!): Api
     @authorize(policy: "permission:catalog:apis:read")
     @tag(name: "catalog")
@@ -76,19 +72,6 @@ type Query {
       sizedFields: ["items"]
       requireOneSlicingArgument: false
     )
-    @cost(weight: "10")
-  auditEventCounts(
-    actorId: UUID
-    actorType: ActorType
-    entityId: UUID
-    entityType: String
-    from: DateTime
-    subjectId: UUID
-    subjectType: String
-    to: DateTime
-  ): [AuditEventCount!]!
-    @authorize(policy: "permission:governance:audit-log:read")
-    @tag(name: "governance")
     @cost(weight: "10")
   auditLog(
     actorId: UUID
@@ -184,10 +167,6 @@ type Query {
     @authorize(policy: "permission:catalog:components:read")
     @tag(name: "catalog")
     @cost(weight: "10")
-  componentDependencyOutputs(componentId: UUID!): [DependencyTarget!]!
-    @authorize(policy: "permission:catalog:components:read")
-    @tag(name: "delivery")
-    @cost(weight: "10")
   components(
     blueprintId: UUID
     lifecycle: String
@@ -239,10 +218,6 @@ type Query {
   drainWorkflow(attempt: Int, id: UUID!): Workflow
     @authorize(policy: "permission:delivery:environments:read")
     @tag(name: "automation")
-    @cost(weight: "10")
-  driftedWorkloadInstances(ownerIds: [UUID!]): [WorkloadInstance!]!
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "delivery")
     @cost(weight: "10")
   environment(id: UUID!): Environment
     @authorize(policy: "permission:delivery:environments:read")
@@ -370,10 +345,6 @@ type Query {
     @authorize(policy: "permission:organization:groups:read")
     @tag(name: "automation")
     @cost(weight: "10")
-  inboxSummary: InboxSummary!
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
-    @cost(weight: "10")
   instanceSpec(id: UUID!): InstanceSpec
     @authorize(policy: "permission:catalog:components:read")
     @tag(name: "delivery")
@@ -486,10 +457,6 @@ type Query {
     @authorize(policy: "permission:governance:policies:read")
     @tag(name: "governance")
     @cost(weight: "10")
-  previewComparisons(workflowIds: [UUID!]!): [PreviewComparison!]!
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "automation")
-    @cost(weight: "10")
   release(id: UUID!): Release
     @authorize(policy: "permission:delivery:releases:read")
     @tag(name: "automation")
@@ -500,10 +467,6 @@ type Query {
     @cost(weight: "10")
   releasesContainingArtifact(artifactId: UUID!): [Release!]!
     @authorize(policy: "permission:delivery:releases:read")
-    @tag(name: "automation")
-    @cost(weight: "10")
-  removedWorkflow(id: UUID!): RemovedWorkflow
-    @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
     @cost(weight: "10")
   resource(id: UUID!): Resource
@@ -609,10 +572,6 @@ type Query {
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
-  sourceInterface(level: String, versionId: UUID!): SourceInterface
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   stateFile(address: String!): StateFile
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "delivery")
@@ -621,17 +580,9 @@ type Query {
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
     @cost(weight: "10")
-  targetGenerationVocabulary(level: String!, versionId: UUID!): [VocabularyEntry!]!
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   toolReleases(tool: String!): [ToolRelease!]!
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
-    @cost(weight: "10")
-  unreadNotificationCount: Int!
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
     @cost(weight: "10")
   user(id: UUID!): User
     @authorize(policy: "permission:organization:users:read")
@@ -655,15 +606,7 @@ type Query {
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
-  valueVocabulary(blueprintType: String!, level: String, versionId: UUID): [VocabularyEntry!]!
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   webhook(id: UUID!): Webhook
-    @authorize(policy: "permission:organization:groups:read")
-    @tag(name: "automation")
-    @cost(weight: "10")
-  webhookCoveredGroupIds(groupId: UUID!, includeSubgroups: Boolean!): [UUID!]!
     @authorize(policy: "permission:organization:groups:read")
     @tag(name: "automation")
     @cost(weight: "10")
@@ -720,1129 +663,1091 @@ type Query {
 }
 
 type Mutation {
-  abandonRelease(input: AbandonReleaseInput!): Release
+  abandonRelease(input: AbandonReleaseInput!): ReleasePayload!
     @authorize(policy: "permission:delivery:releases:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  activateExecutionTarget(input: ActivateExecutionTargetInput!): ExecutionTarget
+  activateExecutionTarget(input: ActivateExecutionTargetInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  activateUser(input: ActivateUserInput!): User
+  activateUser(input: ActivateUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  addGroupMember(input: AddGroupMemberInput!): Group
+  addGroupMember(input: AddGroupMemberInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  addGroupNotificationDestination(input: AddGroupNotificationDestinationInput!): NotificationSettings!
+  addGroupNotificationDestination(input: AddGroupNotificationDestinationInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  addGroupWebhook(input: AddGroupWebhookInput!): WebhookSigningKey!
+  addGroupWebhook(input: AddGroupWebhookInput!): WebhookSigningKeyPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  addInputDefinition(input: AddInputDefinitionInput!): Blueprint
+  addInputDefinition(input: AddInputDefinitionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  addOutputDefinition(input: AddOutputDefinitionInput!): Blueprint
+  addOutputDefinition(input: AddOutputDefinitionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  addRolePermission(input: AddRolePermissionInput!): Role
+  addRolePermission(input: AddRolePermissionInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  addServiceAccountKey(input: AddServiceAccountKeyInput!): ServiceAccount
+  addServiceAccountKey(input: AddServiceAccountKeyInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  archiveApi(input: ArchiveApiInput!): Api
+  archiveApi(input: ArchiveApiInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  archiveBlueprint(input: ArchiveBlueprintInput!): Blueprint
+  archiveBlueprint(input: ArchiveBlueprintInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  archiveBusinessDomain(input: ArchiveBusinessDomainInput!): BusinessDomain
+  archiveBusinessDomain(input: ArchiveBusinessDomainInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  archiveComponent(input: ArchiveComponentInput!): Component
+  archiveComponent(input: ArchiveComponentInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  archiveEnvironment(input: ArchiveEnvironmentInput!): Environment
+  archiveEnvironment(input: ArchiveEnvironmentInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  archiveGroup(input: ArchiveGroupInput!): Group
+  archiveGroup(input: ArchiveGroupInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  archivePlacementRule(input: ArchivePlacementRuleInput!): PlacementRule
+  archivePlacementRule(input: ArchivePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  archivePolicy(input: ArchivePolicyInput!): Policy
+  archivePolicy(input: ArchivePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
     @cost(weight: "10")
-  archiveResource(input: ArchiveResourceInput!): Resource
+  archiveResource(input: ArchiveResourceInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  archiveRole(input: ArchiveRoleInput!): Role
+  archiveRole(input: ArchiveRoleInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  archiveServiceAccount(input: ArchiveServiceAccountInput!): ServiceAccount
+  archiveServiceAccount(input: ArchiveServiceAccountInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  archiveSoftwareSystem(input: ArchiveSoftwareSystemInput!): SoftwareSystem
+  archiveSoftwareSystem(input: ArchiveSoftwareSystemInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  archiveUser(input: ArchiveUserInput!): User
+  archiveUser(input: ArchiveUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  assignRoleToUser(input: AssignRoleToUserInput!): User
+  assignRoleToUser(input: AssignRoleToUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  assignServiceAccountRole(input: AssignServiceAccountRoleInput!): ServiceAccount
+  assignServiceAccountRole(input: AssignServiceAccountRoleInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  bindEnvironmentInstanceTarget(input: BindEnvironmentInstanceTargetInput!): SlotInstance
-    @authorize(policy: "permission:delivery:environment-instances:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  cancelDraftVersionPreview(input: CancelDraftVersionPreviewInput!): UUID!
+  cancelDraftVersionPreview(input: CancelDraftVersionPreviewInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  cancelGroupExecution(input: CancelGroupExecutionInput!): UUID!
+  cancelGroupExecution(input: CancelGroupExecutionInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:cancel")
     @tag(name: "automation")
     @cost(weight: "10")
-  changeApiLifecycle(input: ChangeApiLifecycleInput!): Api
+  changeApiLifecycle(input: ChangeApiLifecycleInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeApiOwner(input: ChangeApiOwnerInput!): Api
+  changeApiOwner(input: ChangeApiOwnerInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeApiSoftwareSystem(input: ChangeApiSoftwareSystemInput!): Api
+  changeApiSoftwareSystem(input: ChangeApiSoftwareSystemInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeApiType(input: ChangeApiTypeInput!): Api
+  changeApiType(input: ChangeApiTypeInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeBlueprintOwner(input: ChangeBlueprintOwnerInput!): Blueprint
+  changeBlueprintOwner(input: ChangeBlueprintOwnerInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  changeBlueprintToolType(input: ChangeBlueprintToolTypeInput!): Blueprint
+  changeBlueprintToolType(input: ChangeBlueprintToolTypeInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  changeBusinessDomainOwner(input: ChangeBusinessDomainOwnerInput!): BusinessDomain
+  changeBusinessDomainOwner(input: ChangeBusinessDomainOwnerInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeBusinessDomainParent(input: ChangeBusinessDomainParentInput!): BusinessDomain
+  changeBusinessDomainParent(input: ChangeBusinessDomainParentInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeBusinessDomainType(input: ChangeBusinessDomainTypeInput!): BusinessDomain
+  changeBusinessDomainType(input: ChangeBusinessDomainTypeInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeComponentBlueprint(input: ChangeComponentBlueprintInput!): Component
+  changeComponentBlueprint(input: ChangeComponentBlueprintInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeComponentLifecycle(input: ChangeComponentLifecycleInput!): Component
+  changeComponentLifecycle(input: ChangeComponentLifecycleInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeComponentOwner(input: ChangeComponentOwnerInput!): Component
+  changeComponentOwner(input: ChangeComponentOwnerInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeComponentParent(input: ChangeComponentParentInput!): Component
+  changeComponentParent(input: ChangeComponentParentInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeComponentSoftwareSystem(input: ChangeComponentSoftwareSystemInput!): Component
+  changeComponentSoftwareSystem(input: ChangeComponentSoftwareSystemInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeCredentialOwner(input: ChangeCredentialOwnerInput!): Credential
+  changeCredentialOwner(input: ChangeCredentialOwnerInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  changeEnvironmentOwner(input: ChangeEnvironmentOwnerInput!): Environment
+  changeEnvironmentOwner(input: ChangeEnvironmentOwnerInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  changeExecutionTargetCredential(input: ChangeExecutionTargetCredentialInput!): ExecutionTarget
+  changeExecutionTargetCredential(input: ChangeExecutionTargetCredentialInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  changeExecutionTargetOwner(input: ChangeExecutionTargetOwnerInput!): ExecutionTarget
+  changeExecutionTargetOwner(input: ChangeExecutionTargetOwnerInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  changeGroupParent(input: ChangeGroupParentInput!): Group
+  changeGroupParent(input: ChangeGroupParentInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  changeInstanceSpecOwner(input: ChangeInstanceSpecOwnerInput!): InstanceSpec
+  changeInstanceSpecOwner(input: ChangeInstanceSpecOwnerInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  changePlacementRuleMode(input: ChangePlacementRuleModeInput!): PlacementRule
+  changePlacementRuleMode(input: ChangePlacementRuleModeInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  changePlacementRulePriority(input: ChangePlacementRulePriorityInput!): PlacementRule
+  changePlacementRulePriority(input: ChangePlacementRulePriorityInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  changePolicyCategory(input: ChangePolicyCategoryInput!): Policy
+  changePolicyCategory(input: ChangePolicyCategoryInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  changePolicyOwner(input: ChangePolicyOwnerInput!): Policy
+  changePolicyOwner(input: ChangePolicyOwnerInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  changeResourceBlueprint(input: ChangeResourceBlueprintInput!): Resource
+  changeResourceBlueprint(input: ChangeResourceBlueprintInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeResourceOwner(input: ChangeResourceOwnerInput!): Resource
+  changeResourceOwner(input: ChangeResourceOwnerInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeResourceSoftwareSystem(input: ChangeResourceSoftwareSystemInput!): Resource
+  changeResourceSoftwareSystem(input: ChangeResourceSoftwareSystemInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
   changeSoftwareSystemBusinessDomain(
     input: ChangeSoftwareSystemBusinessDomainInput!
-  ): SoftwareSystem
+  ): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeSoftwareSystemOwner(input: ChangeSoftwareSystemOwnerInput!): SoftwareSystem
+  changeSoftwareSystemOwner(input: ChangeSoftwareSystemOwnerInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  changeUserEmail(input: ChangeUserEmailInput!): User
+  changeUserEmail(input: ChangeUserEmailInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  clearEnvironmentDraftInputValue(input: ClearEnvironmentDraftInputValueInput!): Environment
-    @authorize(policy: "permission:delivery:environments:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  connectMyNotificationChannel(input: ConnectMyNotificationChannelInput!): NotificationSettings!
+  connectMyNotificationChannel(input: ConnectMyNotificationChannelInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:notifications:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  connectNotificationDestination(input: ConnectNotificationDestinationInput!): NotificationSettings!
+  connectNotificationDestination(input: ConnectNotificationDestinationInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  cordonSlot(input: CordonSlotInput!): SlotInstance
+  cordonSlot(input: CordonSlotInput!): SlotInstancePayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  createApi(input: CreateApiInput!): Api
+  createApi(input: CreateApiInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  createBlueprint(input: CreateBlueprintInput!): Blueprint
+  createBlueprint(input: CreateBlueprintInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  createBusinessDomain(input: CreateBusinessDomainInput!): BusinessDomain
+  createBusinessDomain(input: CreateBusinessDomainInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  createComponent(input: CreateComponentInput!): Component
+  createComponent(input: CreateComponentInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  createComponentRelease(input: CreateComponentReleaseInput!): Release
+  createComponentRelease(input: CreateComponentReleaseInput!): ReleasePayload!
     @authorize(policy: "permission:delivery:releases:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  createEnvironment(input: CreateEnvironmentInput!): Environment
+  createEnvironment(input: CreateEnvironmentInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  createGroup(input: CreateGroupInput!): Group
+  createGroup(input: CreateGroupInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  createInstanceSpec(input: CreateInstanceSpecInput!): InstanceSpec
+  createInstanceSpec(input: CreateInstanceSpecInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  createPlacementRule(input: CreatePlacementRuleInput!): PlacementRule
+  createPlacementRule(input: CreatePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  createPolicy(input: CreatePolicyInput!): Policy
+  createPolicy(input: CreatePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  createResource(input: CreateResourceInput!): Resource
+  createResource(input: CreateResourceInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  createRole(input: CreateRoleInput!): Role
+  createRole(input: CreateRoleInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  createServiceAccount(input: CreateServiceAccountInput!): ServiceAccountCredential!
+  createServiceAccount(input: CreateServiceAccountInput!): ServiceAccountCredentialPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  createSoftwareSystem(input: CreateSoftwareSystemInput!): SoftwareSystem
+  createSoftwareSystem(input: CreateSoftwareSystemInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  decideDestination(input: DecideDestinationInput!): UUID!
+  decideDestination(input: DecideDestinationInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:approve")
     @tag(name: "automation")
     @cost(weight: "10")
-  decideWorkflowStep(input: DecideWorkflowStepInput!): UUID!
+  decideWorkflowStep(input: DecideWorkflowStepInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:approve")
     @tag(name: "automation")
     @cost(weight: "10")
-  decommissionExecutionTarget(input: DecommissionExecutionTargetInput!): ExecutionTarget
+  decommissionExecutionTarget(input: DecommissionExecutionTargetInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  deliverNotifications(input: DeliverNotificationsInput!): Int!
-    @authorize(policy: "permission:organization:notifications:deliver")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  deprecateBlueprint(input: DeprecateBlueprintInput!): Blueprint
+  deprecateBlueprint(input: DeprecateBlueprintInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  deprecateBlueprintVersion(input: DeprecateBlueprintVersionInput!): Blueprint
+  deprecateBlueprintVersion(input: DeprecateBlueprintVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  deprecateEnvironmentVersion(input: DeprecateEnvironmentVersionInput!): Environment
+  deprecateEnvironmentVersion(input: DeprecateEnvironmentVersionInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  deprecateInstanceSpecVersion(input: DeprecateInstanceSpecVersionInput!): InstanceSpec
+  deprecateInstanceSpecVersion(input: DeprecateInstanceSpecVersionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  deprecatePolicyVersion(input: DeprecatePolicyVersionInput!): Policy
+  deprecatePolicyVersion(input: DeprecatePolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  discardApiSpecDraft(input: DiscardApiSpecDraftInput!): Api
+  discardApiSpecDraft(input: DiscardApiSpecDraftInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  discardBlueprintDraftVersion(input: DiscardBlueprintDraftVersionInput!): Blueprint
+  discardBlueprintDraftVersion(input: DiscardBlueprintDraftVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  discardEnvironmentDraftVersion(input: DiscardEnvironmentDraftVersionInput!): Environment
+  discardEnvironmentDraftVersion(input: DiscardEnvironmentDraftVersionInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  discardInstanceSpecDraftVersion(input: DiscardInstanceSpecDraftVersionInput!): InstanceSpec
+  discardInstanceSpecDraftVersion(input: DiscardInstanceSpecDraftVersionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  discardPolicyDraft(input: DiscardPolicyDraftInput!): Policy
+  discardPolicyDraft(input: DiscardPolicyDraftInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  draftApiSpecVersion(input: DraftApiSpecVersionInput!): Api
+  draftApiSpecVersion(input: DraftApiSpecVersionInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  draftBlueprintVersion(input: DraftBlueprintVersionInput!): Blueprint
+  draftBlueprintVersion(input: DraftBlueprintVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  draftPolicyVersion(input: DraftPolicyVersionInput!): Policy
+  draftPolicyVersion(input: DraftPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  drainExecutionTarget(input: DrainExecutionTargetInput!): ExecutionTarget
+  drainExecutionTarget(input: DrainExecutionTargetInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  drainSlot(input: DrainSlotInput!): Workflow
+  drainSlot(input: DrainSlotInput!): WorkflowPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  forceUnlockState(input: ForceUnlockStateInput!): StateFile
+  forceUnlockState(input: ForceUnlockStateInput!): StateFilePayload!
     @authorize(policy: "permission:delivery:states:unlock")
     @tag(name: "delivery")
     @cost(weight: "10")
-  freezeEnvironmentReleases(input: FreezeEnvironmentReleasesInput!): Environment
+  freezeEnvironmentReleases(input: FreezeEnvironmentReleasesInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  generateServiceAccountKey(input: GenerateServiceAccountKeyInput!): ServiceAccountCredential!
+  generateServiceAccountKey(input: GenerateServiceAccountKeyInput!): ServiceAccountCredentialPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
   grantServiceAccountOrganizationReach(
     input: GrantServiceAccountOrganizationReachInput!
-  ): ServiceAccount
+  ): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  grantServiceAccountReach(input: GrantServiceAccountReachInput!): ServiceAccount
+  grantServiceAccountReach(input: GrantServiceAccountReachInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  importFromSource(input: ImportFromSourceInput!): Blueprint
+  importFromSource(input: ImportFromSourceInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  inviteUser(input: InviteUserInput!): User
+  inviteUser(input: InviteUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:invite")
     @tag(name: "organization")
     @cost(weight: "10")
-  keepPlacement(input: KeepPlacementInput!): UUID!
+  keepPlacement(input: KeepPlacementInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  markAllNotificationsRead: Int!
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  markArtifactUnavailable(input: MarkArtifactUnavailableInput!): Artifact
+  markArtifactUnavailable(input: MarkArtifactUnavailableInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:quarantine")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  markNotificationsRead(input: MarkNotificationsReadInput!): Int!
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  markNotificationUnread(input: MarkNotificationUnreadInput!): Int!
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  pauseGroupWebhook(input: PauseGroupWebhookInput!): Webhook
+  pauseGroupWebhook(input: PauseGroupWebhookInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  previewDraftVersion(input: PreviewDraftVersionInput!): Workflow
+  previewDraftVersion(input: PreviewDraftVersionInput!): WorkflowPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  proposeBlueprintDraftSource(input: ProposeBlueprintDraftSourceInput!): Blueprint
+  proposeBlueprintDraftSource(input: ProposeBlueprintDraftSourceInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  publishApiSpecDraftVersion(input: PublishApiSpecDraftVersionInput!): Api
+  publishApiSpecDraftVersion(input: PublishApiSpecDraftVersionInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  publishApiSpecVersion(input: PublishApiSpecVersionInput!): Api
+  publishApiSpecVersion(input: PublishApiSpecVersionInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  publishArtifact(input: PublishArtifactInput!): Artifact
+  publishArtifact(input: PublishArtifactInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  publishEnvironmentVersion(input: PublishEnvironmentVersionInput!): UUID!
+  publishEnvironmentVersion(input: PublishEnvironmentVersionInput!): IdPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  publishExistingBlueprintVersion(input: PublishExistingBlueprintVersionInput!): Blueprint
+  publishExistingBlueprintVersion(input: PublishExistingBlueprintVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   publishExistingEnvironmentVersion(
     input: PublishExistingEnvironmentVersionInput!
-  ): Environment
+  ): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
   publishExistingInstanceSpecVersion(
     input: PublishExistingInstanceSpecVersionInput!
-  ): InstanceSpec
+  ): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  publishExistingPolicyVersion(input: PublishExistingPolicyVersionInput!): Policy
+  publishExistingPolicyVersion(input: PublishExistingPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  publishInstanceSpecVersion(input: PublishInstanceSpecVersionInput!): InstanceSpec
+  publishInstanceSpecVersion(input: PublishInstanceSpecVersionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  publishPolicyVersion(input: PublishPolicyVersionInput!): Policy
+  publishPolicyVersion(input: PublishPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  quarantineArtifact(input: QuarantineArtifactInput!): Artifact
+  quarantineArtifact(input: QuarantineArtifactInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:quarantine")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  reactivateBlueprintVersion(input: ReactivateBlueprintVersionInput!): Blueprint
+  reactivateBlueprintVersion(input: ReactivateBlueprintVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  realiseEnvironmentSlot(input: RealiseEnvironmentSlotInput!): SlotInstance
-    @authorize(policy: "permission:delivery:environment-instances:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  recordArtifactSbom(input: RecordArtifactSbomInput!): Artifact
+  recordArtifactSbom(input: RecordArtifactSbomInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  recordArtifactSignature(input: RecordArtifactSignatureInput!): Artifact
+  recordArtifactSignature(input: RecordArtifactSignatureInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  recreateEnvironmentInstance(input: RecreateEnvironmentInstanceInput!): SlotInstance
+  recreateEnvironmentInstance(input: RecreateEnvironmentInstanceInput!): SlotInstancePayload!
     @authorize(policy: "permission:delivery:environment-instances:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  redeliverWebhookDelivery(input: RedeliverWebhookDeliveryInput!): UUID!
+  redeliverWebhookDelivery(input: RedeliverWebhookDeliveryInput!): IdPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  registerCredential(input: RegisterCredentialInput!): Credential
+  registerCredential(input: RegisterCredentialInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  registerExecutionTarget(input: RegisterExecutionTargetInput!): ExecutionTarget
+  registerExecutionTarget(input: RegisterExecutionTargetInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  releaseArtifactFromQuarantine(input: ReleaseArtifactFromQuarantineInput!): Artifact
+  releaseArtifactFromQuarantine(input: ReleaseArtifactFromQuarantineInput!): ArtifactPayload!
     @authorize(policy: "permission:infrastructure:artifacts:quarantine")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeBlueprintDraftDimension(input: RemoveBlueprintDraftDimensionInput!): Blueprint
+  removeBlueprintDraftDimension(input: RemoveBlueprintDraftDimensionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeCredential(input: RemoveCredentialInput!): UUID!
+  removeCredential(input: RemoveCredentialInput!): IdPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeEnvironmentDraftOutput(input: RemoveEnvironmentDraftOutputInput!): Environment
+  removeEnvironmentDraftOutput(input: RemoveEnvironmentDraftOutputInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  removeEnvironmentDraftSlot(input: RemoveEnvironmentDraftSlotInput!): Environment
+  removeEnvironmentDraftSlot(input: RemoveEnvironmentDraftSlotInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  removeEnvironmentDraftTarget(input: RemoveEnvironmentDraftTargetInput!): Environment
+  removeEnvironmentDraftTarget(input: RemoveEnvironmentDraftTargetInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  removeGroupMember(input: RemoveGroupMemberInput!): Group
+  removeGroupMember(input: RemoveGroupMemberInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:manage")
     @tag(name: "organization")
     @cost(weight: "10")
   removeGroupNotificationDestination(
     input: RemoveGroupNotificationDestinationInput!
-  ): NotificationSettings!
+  ): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  removeGroupWebhook(input: RemoveGroupWebhookInput!): UUID!
+  removeGroupWebhook(input: RemoveGroupWebhookInput!): IdPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  removeInputDefinitions(input: RemoveInputDefinitionsInput!): Blueprint
+  removeInputDefinitions(input: RemoveInputDefinitionsInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeMyNotificationChannel(input: RemoveMyNotificationChannelInput!): NotificationSettings!
+  removeMyNotificationChannel(input: RemoveMyNotificationChannelInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:notifications:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  removeOutputDefinition(input: RemoveOutputDefinitionInput!): Blueprint
+  removeOutputDefinition(input: RemoveOutputDefinitionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeOutputFallback(input: RemoveOutputFallbackInput!): Blueprint
+  removeOutputFallback(input: RemoveOutputFallbackInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeRoleFromUser(input: RemoveRoleFromUserInput!): User
+  removeRoleFromUser(input: RemoveRoleFromUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  removeRolePermission(input: RemoveRolePermissionInput!): Role
+  removeRolePermission(input: RemoveRolePermissionInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  removeServiceAccountKey(input: RemoveServiceAccountKeyInput!): ServiceAccount
+  removeServiceAccountKey(input: RemoveServiceAccountKeyInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  removeServiceAccountRole(input: RemoveServiceAccountRoleInput!): ServiceAccount
+  removeServiceAccountRole(input: RemoveServiceAccountRoleInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  renameApi(input: RenameApiInput!): Api
+  renameApi(input: RenameApiInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  renameApiSpecDraft(input: RenameApiSpecDraftInput!): Api
+  renameApiSpecDraft(input: RenameApiSpecDraftInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  renameBlueprint(input: RenameBlueprintInput!): Blueprint
+  renameBlueprint(input: RenameBlueprintInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  renameBlueprintDraftVersion(input: RenameBlueprintDraftVersionInput!): Blueprint
+  renameBlueprintDraftVersion(input: RenameBlueprintDraftVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  renameBusinessDomain(input: RenameBusinessDomainInput!): BusinessDomain
+  renameBusinessDomain(input: RenameBusinessDomainInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  renameComponent(input: RenameComponentInput!): Component
+  renameComponent(input: RenameComponentInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  renameCredential(input: RenameCredentialInput!): Credential
+  renameCredential(input: RenameCredentialInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  renameEnvironment(input: RenameEnvironmentInput!): Environment
+  renameEnvironment(input: RenameEnvironmentInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  renameEnvironmentDraft(input: RenameEnvironmentDraftInput!): Environment
+  renameEnvironmentDraft(input: RenameEnvironmentDraftInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  renameExecutionTarget(input: RenameExecutionTargetInput!): ExecutionTarget
+  renameExecutionTarget(input: RenameExecutionTargetInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  renameInstanceSpecDraft(input: RenameInstanceSpecDraftInput!): InstanceSpec
+  renameInstanceSpecDraft(input: RenameInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  renamePlacementRule(input: RenamePlacementRuleInput!): PlacementRule
+  renamePlacementRule(input: RenamePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  renamePolicy(input: RenamePolicyInput!): Policy
+  renamePolicy(input: RenamePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  renamePolicyDraft(input: RenamePolicyDraftInput!): Policy
+  renamePolicyDraft(input: RenamePolicyDraftInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  renameResource(input: RenameResourceInput!): Resource
+  renameResource(input: RenameResourceInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  renameSoftwareSystem(input: RenameSoftwareSystemInput!): SoftwareSystem
+  renameSoftwareSystem(input: RenameSoftwareSystemInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  replaceComponentDependencies(input: ReplaceComponentDependenciesInput!): Component
+  replaceComponentDependencies(input: ReplaceComponentDependenciesInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  replaceCredentialSourceAccess(input: ReplaceCredentialSourceAccessInput!): Credential
+  replaceCredentialSourceAccess(input: ReplaceCredentialSourceAccessInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   replaceExecutionTargetCapabilities(
     input: ReplaceExecutionTargetCapabilitiesInput!
-  ): ExecutionTarget
+  ): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  replaceGroupLinks(input: ReplaceGroupLinksInput!): Group
+  replaceGroupLinks(input: ReplaceGroupLinksInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  replaceGroupTags(input: ReplaceGroupTagsInput!): Group
+  replaceGroupTags(input: ReplaceGroupTagsInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  replaceResourceDependencies(input: ReplaceResourceDependenciesInput!): Resource
+  replaceResourceDependencies(input: ReplaceResourceDependenciesInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  replaceRolePermissions(input: ReplaceRolePermissionsInput!): Role
+  replaceRolePermissions(input: ReplaceRolePermissionsInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  replaceUserLinks(input: ReplaceUserLinksInput!): User
+  replaceUserLinks(input: ReplaceUserLinksInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  replaceUserTags(input: ReplaceUserTagsInput!): User
+  replaceUserTags(input: ReplaceUserTagsInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  requestBlueprintVersionCheck(input: RequestBlueprintVersionCheckInput!): Blueprint
+  requestBlueprintVersionCheck(input: RequestBlueprintVersionCheckInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  requestCredentialCheck(input: RequestCredentialCheckInput!): Credential
+  requestCredentialCheck(input: RequestCredentialCheckInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  requestDriftCheck(input: RequestDriftCheckInput!): Workflow
+  requestDriftCheck(input: RequestDriftCheckInput!): WorkflowPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  requestExecutionTargetCheck(input: RequestExecutionTargetCheckInput!): ExecutionTarget
+  requestExecutionTargetCheck(input: RequestExecutionTargetCheckInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  requestMyNotificationCode(input: RequestMyNotificationCodeInput!): NotificationSettings!
+  requestMyNotificationCode(input: RequestMyNotificationCodeInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:notifications:read")
     @tag(name: "organization")
     @cost(weight: "10")
   requestNotificationDestinationCode(
     input: RequestNotificationDestinationCodeInput!
-  ): NotificationSettings!
+  ): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  resendUserInvitation(input: ResendUserInvitationInput!): User
+  resendUserInvitation(input: ResendUserInvitationInput!): UserPayload!
     @authorize(policy: "permission:organization:users:invite")
     @tag(name: "organization")
     @cost(weight: "10")
-  restoreApi(input: RestoreApiInput!): Api
+  restoreApi(input: RestoreApiInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  restoreBlueprint(input: RestoreBlueprintInput!): Blueprint
+  restoreBlueprint(input: RestoreBlueprintInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  restoreBusinessDomain(input: RestoreBusinessDomainInput!): BusinessDomain
+  restoreBusinessDomain(input: RestoreBusinessDomainInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  restoreComponent(input: RestoreComponentInput!): Component
+  restoreComponent(input: RestoreComponentInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  restoreEnvironment(input: RestoreEnvironmentInput!): Environment
+  restoreEnvironment(input: RestoreEnvironmentInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  restoreGroup(input: RestoreGroupInput!): Group
+  restoreGroup(input: RestoreGroupInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  restorePlacementRule(input: RestorePlacementRuleInput!): PlacementRule
+  restorePlacementRule(input: RestorePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  restorePolicy(input: RestorePolicyInput!): Policy
+  restorePolicy(input: RestorePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
     @cost(weight: "10")
-  restoreResource(input: RestoreResourceInput!): Resource
+  restoreResource(input: RestoreResourceInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  restoreRole(input: RestoreRoleInput!): Role
+  restoreRole(input: RestoreRoleInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  restoreServiceAccount(input: RestoreServiceAccountInput!): ServiceAccount
+  restoreServiceAccount(input: RestoreServiceAccountInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  restoreSoftwareSystem(input: RestoreSoftwareSystemInput!): SoftwareSystem
+  restoreSoftwareSystem(input: RestoreSoftwareSystemInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:archive")
     @tag(name: "catalog")
     @cost(weight: "10")
-  restoreUser(input: RestoreUserInput!): User
+  restoreUser(input: RestoreUserInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  resumeGroupWebhook(input: ResumeGroupWebhookInput!): Webhook
+  resumeGroupWebhook(input: ResumeGroupWebhookInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  resumePlacementRule(input: ResumePlacementRuleInput!): PlacementRule
+  resumePlacementRule(input: ResumePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  resumePolicy(input: ResumePolicyInput!): Policy
+  resumePolicy(input: ResumePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
     @cost(weight: "10")
-  resumeReleases(input: ResumeReleasesInput!): InstanceSpec
+  resumeReleases(input: ResumeReleasesInput!): InstanceSpecPayload!
     @authorize(policy: "permission:delivery:releases:promote")
     @tag(name: "delivery")
     @cost(weight: "10")
-  retryWorkflow(input: RetryWorkflowInput!): UUID!
+  retryWorkflow(input: RetryWorkflowInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
   revokeServiceAccountOrganizationReach(
     input: RevokeServiceAccountOrganizationReachInput!
-  ): ServiceAccount
+  ): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  revokeServiceAccountReach(input: RevokeServiceAccountReachInput!): ServiceAccount
+  revokeServiceAccountReach(input: RevokeServiceAccountReachInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  rollBackToDeployment(input: RollBackToDeploymentInput!): Workflow
+  rollBackToDeployment(input: RollBackToDeploymentInput!): WorkflowPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  rotateCredential(input: RotateCredentialInput!): Credential
+  rotateCredential(input: RotateCredentialInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  rotateWebhookSigningKey(input: RotateWebhookSigningKeyInput!): WebhookSigningKey!
+  rotateWebhookSigningKey(input: RotateWebhookSigningKeyInput!): WebhookSigningKeyPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
   saveBlueprintDraftSourceUnchecked(
     input: SaveBlueprintDraftSourceUncheckedInput!
-  ): Blueprint
+  ): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  sendWebhookTestEvent(input: SendWebhookTestEventInput!): Webhook
+  sendWebhookTestEvent(input: SendWebhookTestEventInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  setApiSpecDraftDocument(input: SetApiSpecDraftDocumentInput!): Api
+  setApiSpecDraftDocument(input: SetApiSpecDraftDocumentInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  setApiSpecDraftNotes(input: SetApiSpecDraftNotesInput!): Api
+  setApiSpecDraftNotes(input: SetApiSpecDraftNotesInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  setBlueprintDraftDimension(input: SetBlueprintDraftDimensionInput!): Blueprint
+  setBlueprintDraftDimension(input: SetBlueprintDraftDimensionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  setBlueprintDraftDriftIgnores(input: SetBlueprintDraftDriftIgnoresInput!): Blueprint
+  setBlueprintDraftDriftIgnores(input: SetBlueprintDraftDriftIgnoresInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  setBlueprintDraftRunsOn(input: SetBlueprintDraftRunsOnInput!): Blueprint
+  setBlueprintDraftRunsOn(input: SetBlueprintDraftRunsOnInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   setEnvironmentDraftBlueprintVersion(
     input: SetEnvironmentDraftBlueprintVersionInput!
-  ): Environment
+  ): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftHosting(input: SetEnvironmentDraftHostingInput!): Environment
+  setEnvironmentDraftHosting(input: SetEnvironmentDraftHostingInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftInput(input: SetEnvironmentDraftInputInput!): Environment
+  setEnvironmentDraftInput(input: SetEnvironmentDraftInputInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftInputValue(input: SetEnvironmentDraftInputValueInput!): Environment
+  setEnvironmentDraftNotes(input: SetEnvironmentDraftNotesInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftNotes(input: SetEnvironmentDraftNotesInput!): Environment
+  setEnvironmentDraftOutput(input: SetEnvironmentDraftOutputInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftOutput(input: SetEnvironmentDraftOutputInput!): Environment
+  setEnvironmentDraftSlot(input: SetEnvironmentDraftSlotInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftSlot(input: SetEnvironmentDraftSlotInput!): Environment
+  setEnvironmentDraftSlotOrder(input: SetEnvironmentDraftSlotOrderInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftSlotOrder(input: SetEnvironmentDraftSlotOrderInput!): Environment
+  setEnvironmentDraftTarget(input: SetEnvironmentDraftTargetInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setEnvironmentDraftTarget(input: SetEnvironmentDraftTargetInput!): Environment
-    @authorize(policy: "permission:delivery:environments:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  setEnvironmentInstanceDesiredState(
-    input: SetEnvironmentInstanceDesiredStateInput!
-  ): SlotInstance
-    @authorize(policy: "permission:delivery:environment-instances:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  setInstanceSpecDraftBlueprint(input: SetInstanceSpecDraftBlueprintInput!): InstanceSpec
+  setInstanceSpecDraftBlueprint(input: SetInstanceSpecDraftBlueprintInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setInstanceSpecDraftDelivery(input: SetInstanceSpecDraftDeliveryInput!): InstanceSpec
+  setInstanceSpecDraftDelivery(input: SetInstanceSpecDraftDeliveryInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setInstanceSpecDraftInputs(input: SetInstanceSpecDraftInputsInput!): InstanceSpec
+  setInstanceSpecDraftInputs(input: SetInstanceSpecDraftInputsInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setInstanceSpecDraftNotes(input: SetInstanceSpecDraftNotesInput!): InstanceSpec
+  setInstanceSpecDraftNotes(input: SetInstanceSpecDraftNotesInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setInstanceSpecDraftRetention(input: SetInstanceSpecDraftRetentionInput!): InstanceSpec
+  setInstanceSpecDraftRetention(input: SetInstanceSpecDraftRetentionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  setMyNotificationAddress(input: SetMyNotificationAddressInput!): NotificationSettings!
+  setMyNotificationAddress(input: SetMyNotificationAddressInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:notifications:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  setMyNotificationTopics(input: SetMyNotificationTopicsInput!): NotificationSettings!
+  setMyNotificationTopics(input: SetMyNotificationTopicsInput!): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:notifications:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  setOutputFallback(input: SetOutputFallbackInput!): Blueprint
+  setOutputFallback(input: SetOutputFallbackInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  setPolicyDraftApproval(input: SetPolicyDraftApprovalInput!): Policy
+  setPolicyDraftApproval(input: SetPolicyDraftApprovalInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  setPolicyDraftConditions(input: SetPolicyDraftConditionsInput!): Policy
+  setPolicyDraftConditions(input: SetPolicyDraftConditionsInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  setPolicyDraftEnforcement(input: SetPolicyDraftEnforcementInput!): Policy
+  setPolicyDraftEnforcement(input: SetPolicyDraftEnforcementInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  setPolicyDraftNotes(input: SetPolicyDraftNotesInput!): Policy
+  setPolicyDraftNotes(input: SetPolicyDraftNotesInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  setPolicyDraftReleaseQueue(input: SetPolicyDraftReleaseQueueInput!): Policy
+  setPolicyDraftReleaseQueue(input: SetPolicyDraftReleaseQueueInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  setPolicyDraftRules(input: SetPolicyDraftRulesInput!): Policy
+  setPolicyDraftRules(input: SetPolicyDraftRulesInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  startEnvironmentDraft(input: StartEnvironmentDraftInput!): UUID!
+  startEnvironmentDraft(input: StartEnvironmentDraftInput!): IdPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  startInstanceSpecDraft(input: StartInstanceSpecDraftInput!): InstanceSpec
+  startInstanceSpecDraft(input: StartInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  suspendPlacementRule(input: SuspendPlacementRuleInput!): PlacementRule
+  suspendPlacementRule(input: SuspendPlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  suspendPolicy(input: SuspendPolicyInput!): Policy
+  suspendPolicy(input: SuspendPolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
     @cost(weight: "10")
-  suspendReleases(input: SuspendReleasesInput!): InstanceSpec
+  suspendReleases(input: SuspendReleasesInput!): InstanceSpecPayload!
     @authorize(policy: "permission:delivery:releases:promote")
     @tag(name: "delivery")
     @cost(weight: "10")
-  tearDownEnvironment(input: TearDownEnvironmentInput!): Workflow
+  tearDownEnvironment(input: TearDownEnvironmentInput!): WorkflowPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "automation")
     @cost(weight: "10")
-  tearDownWorkloadInstance(input: TearDownWorkloadInstanceInput!): Workflow
+  tearDownWorkloadInstance(input: TearDownWorkloadInstanceInput!): WorkflowPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  uncordonSlot(input: UncordonSlotInput!): SlotInstance
+  uncordonSlot(input: UncordonSlotInput!): SlotInstancePayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  unfreezeEnvironmentReleases(input: UnfreezeEnvironmentReleasesInput!): Environment
+  unfreezeEnvironmentReleases(input: UnfreezeEnvironmentReleasesInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  updateApiMetadata(input: UpdateApiMetadataInput!): Api
+  updateApiMetadata(input: UpdateApiMetadataInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  updateBlueprintDescription(input: UpdateBlueprintDescriptionInput!): Blueprint
+  updateBlueprintDescription(input: UpdateBlueprintDescriptionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateBlueprintDraftComposition(input: UpdateBlueprintDraftCompositionInput!): Blueprint
+  updateBlueprintDraftComposition(input: UpdateBlueprintDraftCompositionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateBlueprintDraftNotes(input: UpdateBlueprintDraftNotesInput!): Blueprint
+  updateBlueprintDraftNotes(input: UpdateBlueprintDraftNotesInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateBlueprintDraftTool(input: UpdateBlueprintDraftToolInput!): Blueprint
+  updateBlueprintDraftTool(input: UpdateBlueprintDraftToolInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateBusinessDomainMetadata(input: UpdateBusinessDomainMetadataInput!): BusinessDomain
+  updateBusinessDomainMetadata(input: UpdateBusinessDomainMetadataInput!): BusinessDomainPayload!
     @authorize(policy: "permission:catalog:domains:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  updateComponentMetadata(input: UpdateComponentMetadataInput!): Component
+  updateComponentMetadata(input: UpdateComponentMetadataInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  updateCredentialDescription(input: UpdateCredentialDescriptionInput!): Credential
+  updateCredentialDescription(input: UpdateCredentialDescriptionInput!): CredentialPayload!
     @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateEnvironmentDescription(input: UpdateEnvironmentDescriptionInput!): Environment
+  updateEnvironmentDescription(input: UpdateEnvironmentDescriptionInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  updateExecutionTargetConnection(input: UpdateExecutionTargetConnectionInput!): ExecutionTarget
+  updateExecutionTargetConnection(input: UpdateExecutionTargetConnectionInput!): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   updateExecutionTargetDescription(
     input: UpdateExecutionTargetDescriptionInput!
-  ): ExecutionTarget
+  ): ExecutionTargetPayload!
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateGroupDescription(input: UpdateGroupDescriptionInput!): Group
+  updateGroupDescription(input: UpdateGroupDescriptionInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  updateGroupName(input: UpdateGroupNameInput!): Group
+  updateGroupName(input: UpdateGroupNameInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
   updateGroupNotificationDestination(
     input: UpdateGroupNotificationDestinationInput!
-  ): NotificationSettings!
+  ): NotificationSettingsPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
-  updateGroupWebhook(input: UpdateGroupWebhookInput!): Webhook
+  updateGroupWebhook(input: UpdateGroupWebhookInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  updateInputDefinition(input: UpdateInputDefinitionInput!): Blueprint
+  updateInputDefinition(input: UpdateInputDefinitionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updateOutputDefinition(input: UpdateOutputDefinitionInput!): Blueprint
+  updateOutputDefinition(input: UpdateOutputDefinitionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  updatePlacementRuleAllowedSlots(input: UpdatePlacementRuleAllowedSlotsInput!): PlacementRule
+  updatePlacementRuleAllowedSlots(input: UpdatePlacementRuleAllowedSlotsInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  updatePlacementRuleDescription(input: UpdatePlacementRuleDescriptionInput!): PlacementRule
+  updatePlacementRuleDescription(input: UpdatePlacementRuleDescriptionInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
   updatePlacementRuleEnvironmentSelector(
     input: UpdatePlacementRuleEnvironmentSelectorInput!
-  ): PlacementRule
+  ): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
   updatePlacementRuleWorkloadSelector(
     input: UpdatePlacementRuleWorkloadSelectorInput!
-  ): PlacementRule
+  ): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  updatePolicyDescription(input: UpdatePolicyDescriptionInput!): Policy
+  updatePolicyDescription(input: UpdatePolicyDescriptionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  updatePolicyScope(input: UpdatePolicyScopeInput!): Policy
+  updatePolicyScope(input: UpdatePolicyScopeInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
-  updateResourceMetadata(input: UpdateResourceMetadataInput!): Resource
+  updateResourceMetadata(input: UpdateResourceMetadataInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  updateRoleDescription(input: UpdateRoleDescriptionInput!): Role
+  updateRoleDescription(input: UpdateRoleDescriptionInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  updateRoleName(input: UpdateRoleNameInput!): Role
+  updateRoleName(input: UpdateRoleNameInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  updateSoftwareSystemMetadata(input: UpdateSoftwareSystemMetadataInput!): SoftwareSystem
+  updateSoftwareSystemMetadata(input: UpdateSoftwareSystemMetadataInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  updateUserDescription(input: UpdateUserDescriptionInput!): User
+  updateUserDescription(input: UpdateUserDescriptionInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  updateUserName(input: UpdateUserNameInput!): User
+  updateUserName(input: UpdateUserNameInput!): UserPayload!
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  withdrawBlueprintVersion(input: WithdrawBlueprintVersionInput!): Blueprint
+  withdrawBlueprintVersion(input: WithdrawBlueprintVersionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  withdrawEnvironmentVersion(input: WithdrawEnvironmentVersionInput!): Environment
+  withdrawEnvironmentVersion(input: WithdrawEnvironmentVersionInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  withdrawInstanceSpecVersion(input: WithdrawInstanceSpecVersionInput!): InstanceSpec
+  withdrawInstanceSpecVersion(input: WithdrawInstanceSpecVersionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  withdrawPolicyVersion(input: WithdrawPolicyVersionInput!): Policy
+  withdrawPolicyVersion(input: WithdrawPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
@@ -1866,16 +1771,6 @@ type ActivityCollectionSegment {
   "Information to aid in pagination."
   pageInfo: CollectionSegmentInfo!
   totalCount: Int! @cost(weight: "10")
-}
-
-type ActivityCount {
-  count: Int!
-  type: WorkflowType!
-}
-
-type ActivityCounts {
-  byType: [ActivityCount!]!
-  total: Int!
 }
 
 type Actor {
@@ -1919,6 +1814,11 @@ type Api {
     @cost(weight: "10")
   status: ApiStatus!
   type: ApiType!
+}
+
+type ApiPayload implements Payload {
+  api: Api
+  errors: [MutationError!]!
 }
 
 "A segment of a collection."
@@ -2013,6 +1913,11 @@ type ArtifactFound {
   message: String
 }
 
+type ArtifactPayload implements Payload {
+  artifact: Artifact
+  errors: [MutationError!]!
+}
+
 type ArtifactProvenance {
   buildRef: String
   sbomRef: String
@@ -2060,11 +1965,6 @@ type AuditedWorkflow {
   subjectId: UUID!
   subjectType: String!
   workflowId: UUID!
-}
-
-type AuditEventCount {
-  count: Int!
-  eventName: String!
 }
 
 "A segment of a collection."
@@ -2360,6 +2260,11 @@ type BlueprintCandidateSource {
   status: AvailabilityStatus
 }
 
+type BlueprintPayload implements Payload {
+  blueprint: Blueprint
+  errors: [MutationError!]!
+}
+
 "A segment of a collection."
 type BlueprintsCollectionSegment {
   "A flattened list of the items."
@@ -2386,6 +2291,11 @@ type BusinessDomain {
   qualifiedName: String!
   status: BusinessDomainStatus!
   type: BusinessDomainType!
+}
+
+type BusinessDomainPayload implements Payload {
+  businessDomain: BusinessDomain
+  errors: [MutationError!]!
 }
 
 "A segment of a collection."
@@ -2432,12 +2342,6 @@ type ChangeCounts {
   change: Int!
   destroy: Int!
   isComplete: Boolean!
-}
-
-type ChangeDifference {
-  address: String!
-  preview: ChangeAction
-  update: ChangeAction
 }
 
 type CheckConnectionWorkflow implements Workflow {
@@ -2666,6 +2570,11 @@ type ComponentInstance implements Instance & WorkloadInstance {
   type: InstanceType!
 }
 
+type ComponentPayload implements Payload {
+  component: Component
+  errors: [MutationError!]!
+}
+
 "A segment of a collection."
 type ComponentsCollectionSegment {
   "A flattened list of the items."
@@ -2673,6 +2582,10 @@ type ComponentsCollectionSegment {
   "Information to aid in pagination."
   pageInfo: CollectionSegmentInfo!
   totalCount: Int! @cost(weight: "10")
+}
+
+type ConcurrencyError implements Error {
+  message: String!
 }
 
 type ContextReference implements ValueReference {
@@ -2711,6 +2624,11 @@ type CredentialMethodRules {
   method: CredentialMethod!
 }
 
+type CredentialPayload implements Payload {
+  credential: Credential
+  errors: [MutationError!]!
+}
+
 "A segment of a collection."
 type CredentialsCollectionSegment {
   "A flattened list of the items."
@@ -2738,11 +2656,6 @@ type DecommissionReport implements StepReport {
   type: WorkflowStepType!
 }
 
-type DependencyOutput {
-  name: String!
-  typeSchema: String
-}
-
 type DependencyRead {
   outputKeys: [String!]!
   targetId: UUID!
@@ -2755,14 +2668,6 @@ type DependencyReference implements ValueReference {
   entryType: String!
   output: String!
   written: String!
-}
-
-type DependencyTarget {
-  outputKeys: [String!]!
-  outputs: [DependencyOutput!]
-  qualifiedName: String!
-  targetId: UUID!
-  targetType: String!
 }
 
 type Deployment {
@@ -3171,6 +3076,11 @@ type EnvironmentOutputValue {
   sensitive: Boolean!
 }
 
+type EnvironmentPayload implements Payload {
+  environment: Environment
+  errors: [MutationError!]!
+}
+
 "A segment of a collection."
 type EnvironmentsCollectionSegment {
   "A flattened list of the items."
@@ -3260,6 +3170,11 @@ type EvaluatePolicyReport implements StepReport {
   verdicts: [PolicyEvaluation!]!
 }
 
+type ExecutionTargetPayload implements Payload {
+  errors: [MutationError!]!
+  executionTarget: ExecutionTarget
+}
+
 "A segment of a collection."
 type ExecutionTargetsCollectionSegment {
   "A flattened list of the items."
@@ -3310,6 +3225,11 @@ type FetchArtifactReport implements StepReport {
   digest: String
   message: String
   type: WorkflowStepType!
+}
+
+type FieldError {
+  field: String!
+  messages: [String!]!
 }
 
 type FoundationImpact {
@@ -3626,6 +3546,11 @@ type GroupNotificationSettings {
   groupName: String!
 }
 
+type GroupPayload implements Payload {
+  errors: [MutationError!]!
+  group: Group
+}
+
 "A segment of a collection."
 type GroupsCollectionSegment {
   "A flattened list of the items."
@@ -3674,6 +3599,11 @@ type HttpsTokenCredential implements Credential {
   username: String!
 }
 
+type IdPayload implements Payload {
+  errors: [MutationError!]!
+  id: UUID
+}
+
 type ImpactFinding {
   alsoInForce: Boolean!
   area: String!
@@ -3686,11 +3616,6 @@ type ImportInterfaceReport implements StepReport {
   imported: Boolean!
   message: String!
   type: WorkflowStepType!
-}
-
-type InboxSummary {
-  awaitingDecision: Int!
-  unread: Int!
 }
 
 type InitReport implements StepReport {
@@ -3901,6 +3826,11 @@ type InstanceSpec {
     @cost(weight: "10")
 }
 
+type InstanceSpecPayload implements Payload {
+  errors: [MutationError!]!
+  instanceSpec: InstanceSpec
+}
+
 type InstanceSpecVersion {
   audit: VersionAudit
   blueprintVersionId: UUID!
@@ -4065,16 +3995,6 @@ type LeftOutChange {
   rule: String!
 }
 
-type LevelComparison {
-  byResource: Boolean!
-  differences: [ChangeDifference!]!
-  level: InstanceType!
-  matches: Boolean
-  preview: ChangeCounts
-  slotName: String
-  update: ChangeCounts
-}
-
 type LevelOutputReference implements ValueReference {
   name: String!
   written: String!
@@ -4111,6 +4031,10 @@ type NextStep {
   existingId: String!
   groupKey: String!
   reason: String
+}
+
+type NotFoundError implements Error {
+  message: String!
 }
 
 type Notification {
@@ -4163,27 +4087,15 @@ type NotificationSettings {
   personal: [PersonalChannel!]!
 }
 
+type NotificationSettingsPayload implements Payload {
+  errors: [MutationError!]!
+  notificationSettings: NotificationSettings
+}
+
 type ObjectDriftIgnore {
   kind: String!
   name: String
   paths: [String!]!
-}
-
-type ObservedInput {
-  default: String
-  description: String
-  name: String!
-  order: Int!
-  required: Boolean!
-  typeSchema: String
-}
-
-type ObservedOutput {
-  description: String
-  name: String!
-  order: Int!
-  sensitive: Boolean!
-  typeSchema: String
 }
 
 type ObservedState {
@@ -4336,6 +4248,11 @@ type PlacementRule {
   workloadSelector: WorkloadSelector!
 }
 
+type PlacementRulePayload implements Payload {
+  errors: [MutationError!]!
+  placementRule: PlacementRule
+}
+
 "A segment of a collection."
 type PlacementRulesCollectionSegment {
   "A flattened list of the items."
@@ -4438,6 +4355,11 @@ type PolicyFact {
   valueType: PolicyFactValueType!
 }
 
+type PolicyPayload implements Payload {
+  errors: [MutationError!]!
+  policy: Policy
+}
+
 type PolicyScope {
   entityTypes: [String!]
   specificEntities: [String!]
@@ -4483,13 +4405,6 @@ type PresenceRule implements PolicyRule {
   operator: String!
   present: Boolean!
   type: String!
-}
-
-type PreviewComparison {
-  levels: [LevelComparison!]!
-  matches: Boolean
-  previewId: UUID!
-  updateId: UUID!
 }
 
 type PreviewLevel {
@@ -4702,6 +4617,11 @@ type ReleaseNode {
   key: String!
 }
 
+type ReleasePayload implements Payload {
+  errors: [MutationError!]!
+  release: Release
+}
+
 type ReleaseStepGroup implements InstanceStepGroup & StepGroup {
   artifactId: UUID
   blueprintVersionId: UUID!
@@ -4749,13 +4669,6 @@ type ReleaseWorkflow implements Workflow {
   versionTag: String
   waitingOn: WaitingStep
   walksPath: Boolean!
-}
-
-type RemovedWorkflow {
-  id: UUID!
-  madeAt: DateTime!
-  type: WorkflowType!
-  why: String!
 }
 
 type RenderReport implements StepReport {
@@ -4908,6 +4821,11 @@ type ResourceInstance implements Instance & WorkloadInstance {
   type: InstanceType!
 }
 
+type ResourcePayload implements Payload {
+  errors: [MutationError!]!
+  resource: Resource
+}
+
 "A segment of a collection."
 type ResourcesCollectionSegment {
   "A flattened list of the items."
@@ -4936,6 +4854,11 @@ type Role {
   status: RoleStatus!
 }
 
+type RolePayload implements Payload {
+  errors: [MutationError!]!
+  role: Role
+}
+
 "A segment of a collection."
 type RolesCollectionSegment {
   "A flattened list of the items."
@@ -4943,6 +4866,10 @@ type RolesCollectionSegment {
   "Information to aid in pagination."
   pageInfo: CollectionSegmentInfo!
   totalCount: Int! @cost(weight: "10")
+}
+
+type RuleViolationError implements Error {
+  message: String!
 }
 
 type S3State implements TerraformState {
@@ -5010,10 +4937,20 @@ type ServiceAccountCredential {
   privateKey: String
 }
 
+type ServiceAccountCredentialPayload implements Payload {
+  errors: [MutationError!]!
+  serviceAccountCredential: ServiceAccountCredential
+}
+
 type ServiceAccountKey {
   addedAt: DateTime!
   algorithm: String!
   keyId: String!
+}
+
+type ServiceAccountPayload implements Payload {
+  errors: [MutationError!]!
+  serviceAccount: ServiceAccount
 }
 
 "A segment of a collection."
@@ -5165,6 +5102,11 @@ type SlotInstance implements EnvironmentInstance & Instance {
   type: InstanceType!
 }
 
+type SlotInstancePayload implements Payload {
+  errors: [MutationError!]!
+  slotInstance: SlotInstance
+}
+
 type SlotOccupant {
   action: SlotOccupantAction!
   blocked: Boolean!
@@ -5249,6 +5191,11 @@ type SoftwareSystem {
   status: SoftwareSystemStatus!
 }
 
+type SoftwareSystemPayload implements Payload {
+  errors: [MutationError!]!
+  softwareSystem: SoftwareSystem
+}
+
 "A segment of a collection."
 type SoftwareSystemsCollectionSegment {
   "A flattened list of the items."
@@ -5256,30 +5203,6 @@ type SoftwareSystemsCollectionSegment {
   "Information to aid in pagination."
   pageInfo: CollectionSegmentInfo!
   totalCount: Int! @cost(weight: "10")
-}
-
-type SourceInterface {
-  comparison: ToolComparison!
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  digest: String
-  id: UUID!
-  importPending: Boolean!
-  importsInputs: Boolean!
-  importsOutputs: Boolean!
-  isInspectWaiting: Boolean!
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "automation")
-    @cost(weight: "10")
-  lastImportAt: DateTime
-  lastImportMessage: String
-  lastImportSucceeded: Boolean!
-  level: String
-  message: String
-  readFrom: String
-  readPending: Boolean!
-  state: String!
 }
 
 type SpecDeparture {
@@ -5344,6 +5267,11 @@ type StateFile {
   lastWrittenAt: DateTime
   lock: StateLock
   versions: [StateVersion!]!
+}
+
+type StateFilePayload implements Payload {
+  errors: [MutationError!]!
+  stateFile: StateFile
 }
 
 type StateKeeps {
@@ -5567,26 +5495,6 @@ type TerraformTool implements BlueprintTool & ModuleTool {
   version: String
 }
 
-type ToolComparison {
-  inputs: [ToolInputComparison!]!
-  ofSource: Boolean!
-  outputs: [ToolOutputComparison!]!
-}
-
-type ToolInputComparison {
-  aspects: [String!]!
-  comparison: String!
-  declared: ObservedInput
-  name: String!
-}
-
-type ToolOutputComparison {
-  aspects: [String!]!
-  comparison: String!
-  declared: ObservedOutput
-  name: String!
-}
-
 type ToolRelease {
   version: String!
 }
@@ -5628,6 +5536,11 @@ type UninstallReport implements StepReport {
   type: WorkflowStepType!
 }
 
+type UnreadCountPayload implements Payload {
+  errors: [MutationError!]!
+  unread: Int
+}
+
 type UnsupportedProviderRequirement implements ProviderRequirement {
   alias: String
   localName: String!
@@ -5663,6 +5576,11 @@ type User {
   tags: [String!]!
 }
 
+type UserPayload implements Payload {
+  errors: [MutationError!]!
+  user: User
+}
+
 "A segment of a collection."
 type UsersCollectionSegment {
   "A flattened list of the items."
@@ -5670,6 +5588,11 @@ type UsersCollectionSegment {
   "Information to aid in pagination."
   pageInfo: CollectionSegmentInfo!
   totalCount: Int! @cost(weight: "10")
+}
+
+type ValidationError implements Error {
+  fieldErrors: [FieldError!]!
+  message: String!
 }
 
 type VerifyIdentityReport implements StepReport {
@@ -5685,12 +5608,6 @@ type VersionAudit {
   publishedAt: DateTime
   publishedBy: Actor
   reason: String
-}
-
-type VocabularyEntry {
-  alwaysResolvable: Boolean!
-  description: String!
-  name: String!
 }
 
 type WaitingStep {
@@ -5758,9 +5675,19 @@ type WebhookNarrowing {
   type: String!
 }
 
+type WebhookPayload implements Payload {
+  errors: [MutationError!]!
+  webhook: Webhook
+}
+
 type WebhookSigningKey {
   signingKey: String!
   webhookId: UUID!
+}
+
+type WebhookSigningKeyPayload implements Payload {
+  errors: [MutationError!]!
+  webhookSigningKey: WebhookSigningKey
 }
 
 type WorkflowAnswer {
@@ -5792,6 +5719,11 @@ type WorkflowGraphNode {
   groupKey: String
   key: String!
   label: String!
+}
+
+type WorkflowPayload implements Payload {
+  errors: [MutationError!]!
+  workflow: Workflow
 }
 
 type WorkflowSummary {
@@ -5920,6 +5852,10 @@ interface EnvironmentInstance implements Instance {
   type: InstanceType!
 }
 
+interface Error {
+  message: String!
+}
+
 interface ExecutionTarget {
   audit: Audit!
   capabilities: [String!]!
@@ -6000,6 +5936,10 @@ interface ModuleTool implements BlueprintTool {
 
 interface OutputSource {
   sensitive: Boolean!
+}
+
+interface Payload {
+  errors: [MutationError!]!
 }
 
 interface PolicyRule {
@@ -6141,6 +6081,12 @@ interface WorkloadInstance implements Instance {
   subjectType: String!
   type: InstanceType!
 }
+
+union MutationError =
+  | ValidationError
+  | RuleViolationError
+  | NotFoundError
+  | ConcurrencyError
 
 input AbandonReleaseInput {
   id: UUID!
@@ -6339,10 +6285,6 @@ input AzureSubscriptionConnectionInput {
   subscriptionId: String!
 }
 
-input BindEnvironmentInstanceTargetInput {
-  id: UUID!
-}
-
 input BlueprintArtifactSourceInput @oneOf {
   git: GitSourceInput
   oci: OciSourceInput
@@ -6522,13 +6464,6 @@ input ChangeSoftwareSystemOwnerInput {
 input ChangeUserEmailInput {
   email: String!
   id: UUID!
-}
-
-input ClearEnvironmentDraftInputValueInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  name: String!
-  versionId: UUID!
 }
 
 input CloudflareAccountConnectionInput {
@@ -6726,10 +6661,6 @@ input DeclaredOutputInput {
 
 input DecommissionExecutionTargetInput {
   id: UUID!
-}
-
-input DeliverNotificationsInput {
-  auditEntryIds: [UUID!]!
 }
 
 input DependencyReferenceInput {
@@ -7022,14 +6953,6 @@ input MarkArtifactUnavailableInput {
   reason: String!
 }
 
-input MarkNotificationsReadInput {
-  ids: [UUID!]!
-}
-
-input MarkNotificationUnreadInput {
-  id: UUID!
-}
-
 input MembershipRuleInput {
   excluded: Boolean! = false
   fact: String!
@@ -7222,13 +7145,6 @@ input QuarantineArtifactInput {
 input ReactivateBlueprintVersionInput {
   id: UUID!
   versionId: UUID!
-}
-
-input RealiseEnvironmentSlotInput {
-  environmentId: UUID!
-  inputsJson: String
-  ownerId: UUID!
-  slotName: String!
 }
 
 input RecordArtifactSbomInput {
@@ -7748,13 +7664,6 @@ input SetEnvironmentDraftInputInput {
   versionId: UUID!
 }
 
-input SetEnvironmentDraftInputValueInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  value: InputValueInput!
-  versionId: UUID!
-}
-
 input SetEnvironmentDraftNotesInput {
   description: String
   expectedConcurrencyToken: Long
@@ -7790,11 +7699,6 @@ input SetEnvironmentDraftTargetInput {
   replacing: String
   target: TargetEntryInput!
   versionId: UUID!
-}
-
-input SetEnvironmentInstanceDesiredStateInput {
-  id: UUID!
-  inputsJson: String
 }
 
 input SetInstanceSpecDraftBlueprintInput {

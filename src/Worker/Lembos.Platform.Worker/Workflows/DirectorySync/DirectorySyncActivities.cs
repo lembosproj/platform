@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Workflows.DirectorySync.Infrastructure;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -87,9 +88,9 @@ internal sealed class DirectorySyncActivities(
                 new RecordDirectoryReadInput { Status = read.Status, Message = read.Message, RosterSize = read.RosterSize },
                 ct);
 
-            if (recorded.Errors is { Count: > 0 } errors)
+            if (recorded.Refusals(data => data.RecordDirectoryRead) is { Count: > 0 } errors)
                 logger.LogWarning("The Orchestrator refused the directory's read record: {Error}", errors[0].Message);
-            else if (recorded.Data?.RecordDirectoryRead is null)
+            else if (recorded.Data?.RecordDirectoryRead.Id is null)
                 logger.LogWarning("No credential reads the directory, so this read was recorded nowhere.");
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
@@ -179,7 +180,7 @@ internal sealed class DirectorySyncActivities(
             },
             cancellationToken);
 
-        registered.EnsureNoErrors();
+        registered.EnsureNoErrors(data => data.RegisterUser);
 
         logger.LogInformation("Provisioned {DisplayName} as {AccountId} (created: {Created}).",
             member.DisplayName, account.Id, account.Created);
@@ -224,7 +225,7 @@ internal sealed class DirectorySyncActivities(
         var cancellationToken = ActivityExecutionContext.Current.CancellationToken;
 
         var departed = await orchestrator.RecordDirectoryDeparture.ExecuteAsync(accountId, cancellationToken);
-        departed.EnsureNoErrors();
+        departed.EnsureNoErrors(data => data.RecordDirectoryDeparture);
 
         // Read back rather than taken from the departure, which answers with an id: the token is the record's, and so
         // is the status — somebody restored since is the restorer's to carry to Identity, at a token past this one.

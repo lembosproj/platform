@@ -164,21 +164,30 @@ query GetComponent($id: UUID!) {
 
 mutation CreateComponent($input: CreateComponentInput!) {
   createComponent(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    component {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameComponent($input: RenameComponentInput!) {
   renameComponent(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    component {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateComponentMetadata($input: UpdateComponentMetadataInput!) {
   updateComponentMetadata(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }
 
@@ -186,20 +195,29 @@ mutation UpdateComponentMetadata($input: UpdateComponentMetadataInput!) {
 # that brings a different set of guardrails to bear on everything that happens to it afterwards.
 mutation ChangeComponentLifecycle($input: ChangeComponentLifecycleInput!) {
   changeComponentLifecycle(input: $input) {
-    id
-    lifecycle
+    ...PayloadErrors
+    component {
+      id
+      lifecycle
+    }
   }
 }
 
 mutation ChangeComponentSoftwareSystem($input: ChangeComponentSoftwareSystemInput!) {
   changeComponentSoftwareSystem(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }
 
 mutation ChangeComponentParent($input: ChangeComponentParentInput!) {
   changeComponentParent(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }
 
@@ -207,27 +225,39 @@ mutation ChangeComponentParent($input: ChangeComponentParentInput!) {
 # from the old blueprint stays as it is until the next deployment reconciles it.
 mutation ChangeComponentBlueprint($input: ChangeComponentBlueprintInput!) {
   changeComponentBlueprint(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }
 
 mutation ChangeComponentOwner($input: ChangeComponentOwnerInput!) {
   changeComponentOwner(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }
 
 mutation ArchiveComponent($input: ArchiveComponentInput!) {
   archiveComponent(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    component {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreComponent($input: RestoreComponentInput!) {
   restoreComponent(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    component {
+      id
+      status
+    }
   }
 }
 
@@ -235,6 +265,9 @@ mutation RestoreComponent($input: RestoreComponentInput!) {
 # thing a component can be told is what its edges are now.
 mutation ReplaceComponentDependencies($input: ReplaceComponentDependenciesInput!) {
   replaceComponentDependencies(input: $input) {
-    id
+    ...PayloadErrors
+    component {
+      id
+    }
   }
 }

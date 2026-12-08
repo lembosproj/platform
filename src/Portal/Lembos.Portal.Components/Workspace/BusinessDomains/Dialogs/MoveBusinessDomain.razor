@@ -46,6 +46,6 @@
         var result = await Orchestrator.ChangeBusinessDomainParent.ExecuteAsync(
             new ChangeBusinessDomainParentInput { Id = Id, ParentBusinessDomainId = _parent?.Id });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeBusinessDomainParent);
     }
 }

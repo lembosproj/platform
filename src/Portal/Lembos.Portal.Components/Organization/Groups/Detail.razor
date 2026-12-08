@@ -451,7 +451,7 @@
                     Id = group.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(group.Id)
-                })));
+                }), data => data.UpdateGroupDescription));
 
     private Task EditTags(IGetGroup_Group group) =>
         ShowDialogAsync<Forms.EditGroupTags>($"Tags for {group.Name}", new DialogParameters
@@ -512,7 +512,7 @@
             confirmLabel: "Remove",
             success: "Member removed.",
             command: async () => MutationOutcome.From(await Orchestrator.RemoveGroupMember
-                .ExecuteAsync(new RemoveGroupMemberInput { Id = Id, UserId = member.Id })));
+                .ExecuteAsync(new RemoveGroupMemberInput { Id = Id, UserId = member.Id }), data => data.RemoveGroupMember));
 
     private Task Archive(IGetGroup_Group group) =>
         ArchiveAsync(group.Name,
@@ -520,14 +520,14 @@
             consequence: "Anything it already owns keeps pointing at it, and its members keep reaching those things.",
             success: "Group archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveGroup
-                .ExecuteAsync(new ArchiveGroupInput { Id = group.Id })));
+                .ExecuteAsync(new ArchiveGroupInput { Id = group.Id }), data => data.ArchiveGroup));
 
     private Task Restore(IGetGroup_Group group) =>
         RestoreAsync(group.Name,
             message: "The group becomes available again as an owner for new things.",
             success: "Group restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreGroup
-                .ExecuteAsync(new RestoreGroupInput { Id = group.Id })));
+                .ExecuteAsync(new RestoreGroupInput { Id = group.Id }), data => data.RestoreGroup));
 
     /// <summary>
     /// The group's links in the shape the command takes them.

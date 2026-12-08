@@ -25,6 +25,6 @@
         var result = await Orchestrator.RenameSoftwareSystem.ExecuteAsync(
             new RenameSoftwareSystemInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.RenameSoftwareSystem);
     }
 }

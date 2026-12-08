@@ -31,6 +31,6 @@
         var result = await Orchestrator.ChangeSoftwareSystemBusinessDomain.ExecuteAsync(
             new ChangeSoftwareSystemBusinessDomainInput { Id = Id, BusinessDomainId = _domain?.Id });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeSoftwareSystemBusinessDomain);
     }
 }

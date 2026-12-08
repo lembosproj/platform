@@ -198,7 +198,7 @@ public sealed class MarkNotificationUnreadCommandValidator : AbstractValidator<M
     public MarkNotificationUnreadCommandValidator() => RuleFor(command => command.Id).RequiredId();
 }
 
-public sealed class DeliverNotificationsCommandValidator : AbstractValidator<DeliverNotificationsCommand>
+internal sealed class DeliverNotificationsCommandValidator : AbstractValidator<DeliverNotificationsCommand>
 {
     public DeliverNotificationsCommandValidator()
     {

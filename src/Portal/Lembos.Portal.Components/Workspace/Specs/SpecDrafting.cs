@@ -60,7 +60,7 @@ public static class SpecDrafting
                     BlueprintVersionId = draft.BuiltFromId ?? Guid.Empty,
                     CopyFromVersionId = draft.CopyFrom,
                     Description = draft.Notes
-                })))
+                }), data => data.StartInstanceSpecDraft))
         },
         { nameof(NewVersionSheet.OnDrafted), onDrafted }
     };
@@ -84,7 +84,7 @@ public static class SpecDrafting
                         VersionId = version.Id,
                         VersionTag = tag,
                         ExpectedConcurrencyToken = expectedConcurrencyToken
-                    })))
+                    }), data => data.RenameInstanceSpecDraft))
         },
         { nameof(RenameDraftSheet.OnRenamed), onRenamed }
     };
@@ -100,13 +100,13 @@ public static class SpecDrafting
             nameof(PublishDraftSheet.Publish),
             (Func<Task<MutationOutcome>>)(async () => MutationOutcome.From(
                 await orchestrator.PublishExistingInstanceSpecVersion.ExecuteAsync(
-                    new PublishExistingInstanceSpecVersionInput { Id = specId, VersionId = version.Id })))
+                    new PublishExistingInstanceSpecVersionInput { Id = specId, VersionId = version.Id }), data => data.PublishExistingInstanceSpecVersion))
         }
     };
 
     public static Func<Task<MutationOutcome>> Discard(IOrchestratorClient orchestrator, Guid specId, ISpecVersionFields version) =>
         async () => MutationOutcome.From(await orchestrator.DiscardInstanceSpecDraftVersion.ExecuteAsync(
-            new DiscardInstanceSpecDraftVersionInput { Id = specId, VersionId = version.Id }));
+            new DiscardInstanceSpecDraftVersionInput { Id = specId, VersionId = version.Id }), data => data.DiscardInstanceSpecDraftVersion);
 
     /// <param name="expectedConcurrencyToken">
     /// The spec's version as the page showed it when the sheet opened (ADR008).
@@ -120,7 +120,7 @@ public static class SpecDrafting
                 VersionId = version.Id,
                 Description = notes,
                 ExpectedConcurrencyToken = expectedConcurrencyToken
-            }));
+            }), data => data.SetInstanceSpecDraftNotes);
 
     /// <summary>The section a dialog key opens, its title word, and how wide its sheet is.</summary>
     public static (string Title, MaxWidth Width)? Section(string key) => key switch

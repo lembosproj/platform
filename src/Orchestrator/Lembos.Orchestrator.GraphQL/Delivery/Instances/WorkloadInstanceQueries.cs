@@ -61,6 +61,7 @@ public static partial class WorkloadInstanceQueries
     /// <summary>
     /// Instances where what is running differs from what was intended. This is the reconciler's work list.
     /// </summary>
+    [PortalOnly]
     [Operation<ListDriftedWorkloadInstancesQuery>]
     public static async Task<IReadOnlyList<WorkloadInstanceModel>> GetDriftedWorkloadInstancesAsync(
         IMediator mediator,

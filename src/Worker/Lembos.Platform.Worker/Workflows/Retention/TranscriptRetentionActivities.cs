@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 
@@ -48,7 +49,7 @@ internal sealed class TranscriptRetentionActivities(
                 new RemoveStepTranscriptInput { GroupExecutionId = step.GroupExecutionId, StepKey = step.StepKey },
                 ActivityExecutionContext.Current.CancellationToken);
 
-            if (result.Errors is { Count: > 0 } errors)
+            if (result.Refusals(data => data.RemoveStepTranscript) is { Count: > 0 } errors)
             {
                 logger.LogWarning(
                     "Did not remove the transcript of step {StepKey} of group execution {GroupExecutionId}: {Reason}",

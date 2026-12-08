@@ -32,6 +32,6 @@
                 Address = new PersonalDestinationAddressInput { SlackMember = new SlackMemberAddressInput { MemberId = _memberId.Trim() } }
             });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.SetMyNotificationAddress);
     }
 }

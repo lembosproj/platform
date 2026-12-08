@@ -220,10 +220,10 @@
             Description = Trimmed(_description)
         });
 
-        if (result.Data?.RegisterExecutionTarget?.Id is { } id)
+        if (result.Data?.RegisterExecutionTarget?.ExecutionTarget?.Id is { } id)
             Registered?.Invoke(id);
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.RegisterExecutionTarget);
     }
 
     /// <summary>

@@ -118,67 +118,103 @@ query GetInstanceInputs($groupExecutionId: UUID!) {
 
 # Works out the configuration and completes the group's first step. If it cannot, the step fails with the reason.
 mutation ResolveInstanceConfiguration($input: ResolveInstanceConfigurationInput!) {
-  resolveInstanceConfiguration(input: $input)
+  resolveInstanceConfiguration(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Completes a step whose type only reports that it finished, such as preparing the workspace, with what it printed.
 mutation CompleteWorkflowStep($input: CompleteWorkflowStepInput!) {
-  completeWorkflowStep(input: $input)
+  completeWorkflowStep(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Records what the plan found: whether applying it would change anything, and how much, where the tool counted.
 mutation RecordPlan($input: RecordPlanInput!) {
-  recordPlan(input: $input)
+  recordPlan(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Records what a drift check found changed outside the tool, and keeps it on the instance it checked.
 mutation RecordDrift($input: RecordDriftInput!) {
-  recordDrift(input: $input)
+  recordDrift(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Records what an apply or a destroy did to each resource its plan named; with an error, the step failed part of the way.
 mutation RecordApply($input: RecordApplyInput!) {
-  recordApply(input: $input)
+  recordApply(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Evaluates the policies at the step's checkpoint and records each verdict on the step. A preview's verdicts never fail
 # it.
 mutation EvaluateInstancePolicy($input: EvaluateInstancePolicyInput!) {
-  evaluateInstancePolicy(input: $input)
+  evaluateInstancePolicy(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # A step whose worker went away. It goes back to pending and is tried again in the same attempt.
 mutation InterruptWorkflowStep($input: InterruptWorkflowStepInput!) {
-  interruptWorkflowStep(input: $input)
+  interruptWorkflowStep(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Records what comparing a chart's rendered manifest with what is installed found, and the fingerprint of the
 # difference.
 mutation RecordDiff($input: RecordDiffInput!) {
-  recordDiff(input: $input)
+  recordDiff(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Starts the apply or the upgrade once the plan made again has the approved plan's fingerprint. False when it has not:
 # the step has failed saying so, and the worker changes nothing.
 mutation StartApply($input: StartApplyInput!) {
-  startApply(input: $input)
+  startApply(input: $input) {
+    ...InternalPayloadErrors
+    mayApply
+  }
 }
 
 # What an instance published once it was applied: a module's outputs, or nothing for a chart, whose outputs the
 # Orchestrator reads from its mappings, and what its tool recorded standing — each resource of the state, each object of
 # the release. The instance records it as what stands there.
 mutation RecordOutputs($input: RecordOutputsInput!) {
-  recordOutputs(input: $input)
+  recordOutputs(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # Ends the instance of a teardown group once what stood there is gone: what stood ends as decommissioned, the placement
 # ends, and the Terraform state the platform kept for it is deleted. Sent after the destroy or the uninstall passed, or
 # was skipped because nothing was left to take away.
 mutation DecommissionInstance($input: DecommissionInstanceInput!) {
-  decommissionInstance(input: $input)
+  decommissionInstance(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # A group a person asked to stop has stopped: the step that ran ends with what it printed, and the rest are cancelled.
 mutation MarkGroupCancelled($input: MarkGroupCancelledInput!) {
-  markGroupCancelled(input: $input)
+  markGroupCancelled(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }

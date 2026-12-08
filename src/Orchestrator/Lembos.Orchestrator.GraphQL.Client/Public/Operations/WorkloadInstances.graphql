@@ -297,7 +297,10 @@ fragment PlacementDeploymentFields on Deployment {
 # it, while a component depends on the resource, or while other work runs at the placement.
 mutation TearDownWorkloadInstance($input: TearDownWorkloadInstanceInput!) {
   tearDownWorkloadInstance(input: $input) {
-    id
+    ...PayloadErrors
+    workflow {
+      id
+    }
   }
 }
 
@@ -305,13 +308,19 @@ mutation TearDownWorkloadInstance($input: TearDownWorkloadInstanceInput!) {
 # opens in its subject's Activity. Refused while other work holds the placement.
 mutation RequestDriftCheck($input: RequestDriftCheckInput!) {
   requestDriftCheck(input: $input) {
-    id
+    ...PayloadErrors
+    workflow {
+      id
+    }
   }
 }
 
 # Keeps a placement whose teardown ended without taking it away, so it reads as standing again.
 mutation KeepPlacement($input: KeepPlacementInput!) {
-  keepPlacement(input: $input)
+  keepPlacement(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # One resource or object a deployment left standing, as its tool recorded it: what names it, what it holds, the values

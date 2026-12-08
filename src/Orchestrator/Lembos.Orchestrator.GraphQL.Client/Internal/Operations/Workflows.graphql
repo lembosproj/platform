@@ -46,15 +46,24 @@ fragment FetchedArtifactFields on FetchArtifactReport {
 }
 
 mutation StartWorkflowStep($input: StartWorkflowStepInput!) {
-  startWorkflowStep(input: $input)
+  startWorkflowStep(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation FailWorkflowStep($input: FailWorkflowStepInput!) {
-  failWorkflowStep(input: $input)
+  failWorkflowStep(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation MarkWorkflowStepInactive($input: MarkWorkflowStepInactiveInput!) {
-  markWorkflowStepInactive(input: $input)
+  markWorkflowStepInactive(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # ── Sweeps ──
@@ -74,7 +83,10 @@ query GetQuietGroupExecutions($quietSince: DateTime!, $take: Int!) {
 }
 
 mutation SettleQuietGroupExecution($input: SettleQuietGroupExecutionInput!) {
-  settleQuietGroupExecution(input: $input)
+  settleQuietGroupExecution(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # The live placements a scheduled drift check is due at, never checked first: what the drift sweep starts a check at.
@@ -86,7 +98,10 @@ query GetDriftChecksDue($take: Int!) {
 
 # Starts the drift check the sweep found due at a placement; nothing where it is no longer due or other work holds it.
 mutation StartDueDriftCheck($input: StartDueDriftCheckInput!) {
-  startDueDriftCheck(input: $input)
+  startDueDriftCheck(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # The drift checks retention removes now, oldest first: what the drift check retention sweep removes.
@@ -95,7 +110,10 @@ query GetDriftChecksPastRetention($take: Int!) {
 }
 
 mutation ForgetDriftChecks($input: ForgetDriftChecksInput!) {
-  forgetDriftChecks(input: $input)
+  forgetDriftChecks(input: $input) {
+    ...InternalPayloadErrors
+    count
+  }
 }
 
 query GetStepTranscriptsPastRetention($take: Int!) {
@@ -106,5 +124,8 @@ query GetStepTranscriptsPastRetention($take: Int!) {
 }
 
 mutation RemoveStepTranscript($input: RemoveStepTranscriptInput!) {
-  removeStepTranscript(input: $input)
+  removeStepTranscript(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }

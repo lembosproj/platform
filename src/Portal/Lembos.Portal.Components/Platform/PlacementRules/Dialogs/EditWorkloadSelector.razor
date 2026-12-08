@@ -28,5 +28,5 @@
             {
                 Id = Id,
                 WorkloadSelector = Model.IsEmpty ? null : Model.ToInput()
-            }));
+            }), data => data.UpdatePlacementRuleWorkloadSelector);
 }

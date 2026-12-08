@@ -5,117 +5,184 @@ using Lembos.Orchestrator.GraphQL.Execution;
 namespace Lembos.Orchestrator.GraphQL.Automation.Webhooks;
 
 /// <remarks>
-/// Most changes to a webhook return the webhook, read again. Adding one and rotating its key return the key, the only
-/// time it is shown.
+/// Most changes to a webhook answer with the webhook, read again, in their payload. Adding one and rotating its key
+/// answer with the key, the only time it is shown.
 /// </remarks>
 [MutationType]
 public static partial class WebhookMutations
 {
     [Operation<AddGroupWebhookCommand>]
-    public static async Task<WebhookSigningKeyModel> AddGroupWebhookAsync(
+    public static Task<WebhookSigningKeyPayload> AddGroupWebhookAsync(
         AddGroupWebhookCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<AddGroupWebhookCommand, WebhookSigningKeyModel>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<AddGroupWebhookCommand, WebhookSigningKeyModel>(input, cancellationToken),
+            WebhookSigningKeyPayload.Of,
+            WebhookSigningKeyPayload.Refused);
 
     [Operation<UpdateGroupWebhookCommand>]
-    public static async Task<WebhookModel?> UpdateGroupWebhookAsync(
+    public static Task<WebhookPayload> UpdateGroupWebhookAsync(
         UpdateGroupWebhookCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateGroupWebhookCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateGroupWebhookCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, WebhookPayload.Of, WebhookPayload.Refused);
 
     [Operation<PauseGroupWebhookCommand>]
-    public static async Task<WebhookModel?> PauseGroupWebhookAsync(
+    public static Task<WebhookPayload> PauseGroupWebhookAsync(
         PauseGroupWebhookCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<PauseGroupWebhookCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<PauseGroupWebhookCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, WebhookPayload.Of, WebhookPayload.Refused);
 
     [Operation<ResumeGroupWebhookCommand>]
-    public static async Task<WebhookModel?> ResumeGroupWebhookAsync(
+    public static Task<WebhookPayload> ResumeGroupWebhookAsync(
         ResumeGroupWebhookCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ResumeGroupWebhookCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ResumeGroupWebhookCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, WebhookPayload.Of, WebhookPayload.Refused);
 
     [Operation<RotateWebhookSigningKeyCommand>]
-    public static async Task<WebhookSigningKeyModel> RotateWebhookSigningKeyAsync(
+    public static Task<WebhookSigningKeyPayload> RotateWebhookSigningKeyAsync(
         RotateWebhookSigningKeyCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RotateWebhookSigningKeyCommand, WebhookSigningKeyModel>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RotateWebhookSigningKeyCommand, WebhookSigningKeyModel>(input, cancellationToken),
+            WebhookSigningKeyPayload.Of,
+            WebhookSigningKeyPayload.Refused);
 
     [Operation<RemoveGroupWebhookCommand>]
-    public static async Task<Guid> RemoveGroupWebhookAsync(
+    public static Task<IdPayload> RemoveGroupWebhookAsync(
         RemoveGroupWebhookCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RemoveGroupWebhookCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RemoveGroupWebhookCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<SendWebhookTestEventCommand>]
-    public static async Task<WebhookModel?> SendWebhookTestEventAsync(
+    public static Task<WebhookPayload> SendWebhookTestEventAsync(
         SendWebhookTestEventCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SendWebhookTestEventCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SendWebhookTestEventCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, WebhookPayload.Of, WebhookPayload.Refused);
 
     [Operation<RedeliverWebhookDeliveryCommand>]
-    public static async Task<Guid> RedeliverWebhookDeliveryAsync(
+    public static Task<IdPayload> RedeliverWebhookDeliveryAsync(
         RedeliverWebhookDeliveryCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RedeliverWebhookDeliveryCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RedeliverWebhookDeliveryCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     // ── What the sender reports ──
 
     [Operation<RecordWebhookDeliveryCommand>]
-    public static async Task<Guid> RecordWebhookDeliveryAsync(
+    public static Task<IdPayload> RecordWebhookDeliveryAsync(
         RecordWebhookDeliveryCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordWebhookDeliveryCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordWebhookDeliveryCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<ConnectWebhookCommand>]
-    public static async Task<Guid> ConnectWebhookAsync(
+    public static Task<IdPayload> ConnectWebhookAsync(
         ConnectWebhookCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<ConnectWebhookCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<ConnectWebhookCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RecordWebhookVerificationFailureCommand>]
-    public static async Task<Guid> RecordWebhookVerificationFailureAsync(
+    public static Task<IdPayload> RecordWebhookVerificationFailureAsync(
         RecordWebhookVerificationFailureCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordWebhookVerificationFailureCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordWebhookVerificationFailureCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<PublishWebhookEventsCommand>]
-    public static async Task<int> PublishWebhookEventsAsync(
+    public static Task<CountPayload> PublishWebhookEventsAsync(
         PublishWebhookEventsCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<PublishWebhookEventsCommand, int>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<PublishWebhookEventsCommand, int>(input, cancellationToken),
+            CountPayload.Of,
+            CountPayload.Refused);
 
     [Operation<RemoveWebhookDeliveriesPastRetentionCommand>]
-    public static async Task<int> RemoveWebhookDeliveriesPastRetentionAsync(
+    public static Task<CountPayload> RemoveWebhookDeliveriesPastRetentionAsync(
         RemoveWebhookDeliveriesPastRetentionCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RemoveWebhookDeliveriesPastRetentionCommand, int>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RemoveWebhookDeliveriesPastRetentionCommand, int>(input, cancellationToken),
+            CountPayload.Of,
+            CountPayload.Refused);
 
     private static async Task<WebhookModel?> Reread(Guid id, IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetWebhookByIdQuery, WebhookModel?>(new GetWebhookByIdQuery(id), cancellationToken);
+}
+
+public sealed record WebhookSigningKeyPayload(WebhookSigningKeyModel? WebhookSigningKey, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static WebhookSigningKeyPayload Of(WebhookSigningKeyModel webhookSigningKey) => new(webhookSigningKey, []);
+
+    internal static WebhookSigningKeyPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
+}
+
+public sealed record WebhookPayload(WebhookModel? Webhook, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static WebhookPayload Of(WebhookModel? webhook) => new(webhook, []);
+
+    internal static WebhookPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

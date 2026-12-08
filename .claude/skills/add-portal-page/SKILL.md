@@ -76,7 +76,8 @@ a not-found detail page says the link may be stale and links back to the list.
 - Wrap every action in `<PermissionView Permission="@PermissionNames.X">` — the permission the
   command declares. **Hidden, not disabled.** Never gate on a role name.
 - One user action = one command. Two commands that must both succeed is a missing contract.
-- Form dialogs use `EntityFormDialog` with `OnSubmit` returning `MutationOutcome.From(result)`; bind
+- Form dialogs use `EntityFormDialog` with `OnSubmit` returning `MutationOutcome.From(result, data => data.<Mutation>)`,
+  which reads the refusal in the mutation's payload as well as a GraphQL error; bind
   per-field errors through the `errors` context (`errors.Has(Field)`, `errors.First(Field)`), keyed by
   the input's property name, with `""` for general errors.
 - Show the server's message as-is. Never replace it with "something went wrong".

@@ -299,27 +299,6 @@ internal sealed class RemoveEnvironmentDraftOutputCommandHandler(
             cancellationToken);
 }
 
-/// <summary>Answers one of the foundation's inputs on a draft, replacing any earlier answer.</summary>
-[RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record SetEnvironmentDraftInputValueCommand(
-    Guid Id,
-    Guid VersionId,
-    InputValueInput Value,
-    long? ExpectedConcurrencyToken = null) : ICommand<SetEnvironmentDraftInputValueCommand>, IExpectsConcurrencyToken;
-
-internal sealed class SetEnvironmentDraftInputValueCommandHandler(
-    IEnvironmentRepository repository,
-    IWorkflowReader workflows,
-    ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<SetEnvironmentDraftInputValueCommand, ValueTask<Guid>>
-{
-    public ValueTask<Guid> Handle(SetEnvironmentDraftInputValueCommand request, CancellationToken cancellationToken) =>
-        EnvironmentDrafts.AmendAsync(repository, workflows, principal, ownership, request.Id, request.VersionId,
-            (environment, actorId) => environment.SetDraftInputValue(
-                request.VersionId, ValueExpressionMapping.ToInputValue(request.Value), actorId),
-            cancellationToken);
-}
-
 /// <summary>
 /// Answers one of the foundation's inputs as a whole: the input and every part of it that is answered on its own, such
 /// as a member or a list item's member. It replaces all earlier answers for the input. An empty list clears it.
@@ -342,25 +321,6 @@ internal sealed class SetEnvironmentDraftInputCommandHandler(
         EnvironmentDrafts.AmendAsync(repository, workflows, principal, ownership, request.Id, request.VersionId,
             (environment, actorId) => environment.SetDraftInput(
                 request.VersionId, request.InputName, SpecVersionInputMapping.ToInputValues(request.Values), actorId),
-            cancellationToken);
-}
-
-[RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record ClearEnvironmentDraftInputValueCommand(
-    Guid Id,
-    Guid VersionId,
-    string Name,
-    long? ExpectedConcurrencyToken = null) : ICommand<ClearEnvironmentDraftInputValueCommand>, IExpectsConcurrencyToken;
-
-internal sealed class ClearEnvironmentDraftInputValueCommandHandler(
-    IEnvironmentRepository repository,
-    IWorkflowReader workflows,
-    ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ClearEnvironmentDraftInputValueCommand, ValueTask<Guid>>
-{
-    public ValueTask<Guid> Handle(ClearEnvironmentDraftInputValueCommand request, CancellationToken cancellationToken) =>
-        EnvironmentDrafts.AmendAsync(repository, workflows, principal, ownership, request.Id, request.VersionId,
-            (environment, actorId) => environment.ClearDraftInputValue(request.VersionId, request.Name, actorId),
             cancellationToken);
 }
 

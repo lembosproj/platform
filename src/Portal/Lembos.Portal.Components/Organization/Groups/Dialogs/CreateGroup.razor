@@ -52,6 +52,6 @@
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.CreateGroup);
     }
 }

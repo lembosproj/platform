@@ -593,7 +593,7 @@
             confirmLabel: "Remove",
             success: "Key removed.",
             command: async () => MutationOutcome.From(await Orchestrator.RemoveServiceAccountKey
-                .ExecuteAsync(new RemoveServiceAccountKeyInput { Id = Id, KeyId = key.KeyId })));
+                .ExecuteAsync(new RemoveServiceAccountKeyInput { Id = Id, KeyId = key.KeyId }), data => data.RemoveServiceAccountKey));
 
     private Task AssignRole(IGetServiceAccount_ServiceAccount account) =>
         ShowDialogAsync<Forms.AssignServiceAccountRole>($"Assign {account.Name} a role", new DialogParameters
@@ -610,7 +610,7 @@
             confirmLabel: "Remove",
             success: "Role removed.",
             command: async () => MutationOutcome.From(await Orchestrator.RemoveServiceAccountRole
-                .ExecuteAsync(new RemoveServiceAccountRoleInput { Id = Id, RoleId = role.Id })));
+                .ExecuteAsync(new RemoveServiceAccountRoleInput { Id = Id, RoleId = role.Id }), data => data.RemoveServiceAccountRole));
 
     private Task Archive(IGetServiceAccount_ServiceAccount account) =>
         ArchiveAsync(account.Name,
@@ -618,14 +618,14 @@
             consequence: "Every system using its credential is refused from then on. Its roles and reach are kept for a restore.",
             success: "Service account archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveServiceAccount
-                .ExecuteAsync(new ArchiveServiceAccountInput { Id = account.Id })));
+                .ExecuteAsync(new ArchiveServiceAccountInput { Id = account.Id }), data => data.ArchiveServiceAccount));
 
     private Task Restore(IGetServiceAccount_ServiceAccount account) =>
         RestoreAsync(account.Name,
             message: "It can obtain tokens again, with the roles and reach it had.",
             success: "Service account restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreServiceAccount
-                .ExecuteAsync(new RestoreServiceAccountInput { Id = account.Id })));
+                .ExecuteAsync(new RestoreServiceAccountInput { Id = account.Id }), data => data.RestoreServiceAccount));
 
     private Task RevokeReach(IGetServiceAccount_ServiceAccount_Scopes scope) =>
         ConfirmAsync(
@@ -637,7 +637,7 @@
             confirmLabel: "Revoke",
             success: "Reach revoked.",
             command: async () => MutationOutcome.From(await Orchestrator.RevokeServiceAccountReach
-                .ExecuteAsync(new RevokeServiceAccountReachInput { Id = Id, GroupId = scope.GroupId })));
+                .ExecuteAsync(new RevokeServiceAccountReachInput { Id = Id, GroupId = scope.GroupId }), data => data.RevokeServiceAccountReach));
 
     private Task GrantOrganizationReach(IGetServiceAccount_ServiceAccount account) =>
         ConfirmAsync(
@@ -647,7 +647,7 @@
             confirmLabel: "Reach everything",
             success: "It reaches the whole organisation.",
             command: async () => MutationOutcome.From(await Orchestrator.GrantServiceAccountOrganizationReach
-                .ExecuteAsync(new GrantServiceAccountOrganizationReachInput { Id = account.Id })));
+                .ExecuteAsync(new GrantServiceAccountOrganizationReachInput { Id = account.Id }), data => data.GrantServiceAccountOrganizationReach));
 
     private Task RevokeOrganizationReach(IGetServiceAccount_ServiceAccount account) =>
         ConfirmAsync(
@@ -659,7 +659,7 @@
             confirmLabel: "Narrow",
             success: "Reach narrowed.",
             command: async () => MutationOutcome.From(await Orchestrator.RevokeServiceAccountOrganizationReach
-                .ExecuteAsync(new RevokeServiceAccountOrganizationReachInput { Id = account.Id })));
+                .ExecuteAsync(new RevokeServiceAccountOrganizationReachInput { Id = account.Id }), data => data.RevokeServiceAccountOrganizationReach));
 
     protected override async Task<(string?, IGetServiceAccount_ServiceAccount?)> FetchAsync(
         CancellationToken cancellation)

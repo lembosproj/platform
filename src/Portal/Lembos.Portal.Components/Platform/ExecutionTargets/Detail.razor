@@ -443,7 +443,7 @@
     private async Task<MutationOutcome> RequestCheck()
     {
         var outcome = MutationOutcome.From(await Orchestrator.RequestExecutionTargetCheck.ExecuteAsync(
-            new RequestExecutionTargetCheckInput { Id = Id }));
+            new RequestExecutionTargetCheckInput { Id = Id }), data => data.RequestExecutionTargetCheck);
 
         if (outcome.Succeeded)
             await RefreshQuietlyAsync();
@@ -553,7 +553,7 @@
                     Id = target.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
-                })));
+                }), data => data.RenameExecutionTarget));
 
     private Task EditDescription(IGetExecutionTarget_ExecutionTarget target) =>
         EditDescriptionAsync(target.QualifiedName, target.Description,
@@ -564,7 +564,7 @@
                     Id = target.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
-                })));
+                }), data => data.UpdateExecutionTargetDescription));
 
     private Task EditCapabilities(IGetExecutionTarget_ExecutionTarget target) =>
         ShowDialogAsync<Forms.EditTargetCapabilities>($"Capabilities of {target.QualifiedName}", new DialogParameters
@@ -609,7 +609,7 @@
                         Id = target.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(target.Id)
-                    })));
+                    }), data => data.ChangeExecutionTargetOwner));
 
     private Task Drain(IGetExecutionTarget_ExecutionTarget target) =>
         ReasonAsync(
@@ -619,7 +619,7 @@
             confirmLabel: "Drain",
             success: "Target draining.",
             command: async reason => MutationOutcome.From(await Orchestrator.DrainExecutionTarget
-                .ExecuteAsync(new DrainExecutionTargetInput { Id = target.Id, Reason = reason })));
+                .ExecuteAsync(new DrainExecutionTargetInput { Id = target.Id, Reason = reason }), data => data.DrainExecutionTarget));
 
     private Task Activate(IGetExecutionTarget_ExecutionTarget target) =>
         ConfirmAsync(
@@ -629,7 +629,7 @@
             confirmLabel: "Activate",
             success: "Target accepting work.",
             command: async () => MutationOutcome.From(await Orchestrator.ActivateExecutionTarget
-                .ExecuteAsync(new ActivateExecutionTargetInput { Id = target.Id })));
+                .ExecuteAsync(new ActivateExecutionTargetInput { Id = target.Id }), data => data.ActivateExecutionTarget));
 
     private Task Decommission(IGetExecutionTarget_ExecutionTarget target) =>
         ConfirmAsync(
@@ -639,6 +639,6 @@
             confirmLabel: "Decommission",
             success: "Target decommissioned.",
             command: async () => MutationOutcome.From(await Orchestrator.DecommissionExecutionTarget
-                .ExecuteAsync(new DecommissionExecutionTargetInput { Id = target.Id })));
+                .ExecuteAsync(new DecommissionExecutionTargetInput { Id = target.Id }), data => data.DecommissionExecutionTarget));
 
 }

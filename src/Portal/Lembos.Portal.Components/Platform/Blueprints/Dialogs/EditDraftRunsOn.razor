@@ -109,5 +109,5 @@
                 VersionId = VersionId,
                 RunsOn = [.. _chosen],
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }));
+            }), data => data.SetBlueprintDraftRunsOn);
 }

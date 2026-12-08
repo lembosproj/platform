@@ -187,7 +187,7 @@ public partial class Index : LembosPageBase, IDisposable
         {
             await MarkAsync(
                 () => Orchestrator.MarkNotificationsRead.ExecuteAsync([unread.Id], ComponentCancellationToken),
-                data => data.MarkNotificationsRead);
+                data => data.MarkNotificationsRead, data => data.MarkNotificationsRead?.Unread);
         }
 
         StateHasChanged();
@@ -258,16 +258,18 @@ public partial class Index : LembosPageBase, IDisposable
     // ── Marking ──
 
     private Task MarkUnreadAsync(INotificationFields item) =>
-        MarkAsync(() => Orchestrator.MarkNotificationUnread.ExecuteAsync(item.Id, ComponentCancellationToken), data => data.MarkNotificationUnread);
+        MarkAsync(() => Orchestrator.MarkNotificationUnread.ExecuteAsync(item.Id, ComponentCancellationToken), data => data.MarkNotificationUnread, data => data.MarkNotificationUnread?.Unread);
 
     private Task MarkAllReadAsync() =>
-        MarkAsync(() => Orchestrator.MarkAllNotificationsRead.ExecuteAsync(ComponentCancellationToken), data => data.MarkAllNotificationsRead);
+        MarkAsync(() => Orchestrator.MarkAllNotificationsRead.ExecuteAsync(ComponentCancellationToken), data => data.MarkAllNotificationsRead, data => data.MarkAllNotificationsRead?.Unread);
 
     /// <summary>
     /// Sends one mark, then gives the inbox the unread count that the server answered with. The inbox change re-reads
     /// the list through the feed.
     /// </summary>
-    private async Task MarkAsync<TData>(Func<Task<IOperationResult<TData>>> send, Func<TData, int> unread) where TData : class
+    private async Task MarkAsync<TData>(
+        Func<Task<IOperationResult<TData>>> send, Func<TData, IPayloadErrors> payload, Func<TData, int?> unread)
+        where TData : class
     {
         _marking = true;
 
@@ -275,13 +277,13 @@ public partial class Index : LembosPageBase, IDisposable
         {
             var result = await send();
 
-            if (result.IsErrorResult())
+            if (MutationOutcome.From(result, payload) is { Succeeded: false } refused)
             {
-                Snackbar.Add(result.Errors[0].Message, Severity.Error);
+                Snackbar.Add(refused.Message ?? "The change was refused.", Severity.Error);
                 return;
             }
 
-            await Inbox.SetAsync(unread(result.Data!));
+            await Inbox.SetAsync(unread(result.Data!) ?? 0);
         }
         catch (OperationCanceledException)
         {

@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 
 namespace Lembos.Platform.Worker.Workflows.DirectorySync.Infrastructure;
 
@@ -20,10 +21,10 @@ internal sealed class DirectoryCredentials(IOrchestratorInternalClient orchestra
 
         // A refusal is the Orchestrator's answer, not a fault in reaching it: no credential named, or one its provider
         // turned down. Retrying a minute later finds the same answer, so it is told apart from a transport failure.
-        if (result.Errors is { Count: > 0 } errors)
+        if (result.Refusals(data => data.IssueDirectoryCredential) is { Count: > 0 } errors)
             throw new DirectoryCredentialRefusedException(errors[0].Message);
 
-        return result.Data?.IssueDirectoryCredential?.Token is { Length: > 0 } token
+        return result.Data?.IssueDirectoryCredential.TokenAccess?.Token is { Length: > 0 } token
             ? token
             : throw new DirectoryCredentialRefusedException("The broker issued nothing to read the directory with.");
     }

@@ -72,7 +72,7 @@ public partial class EditEnvironmentOutput : EnvironmentDraftSheet
                 VersionId = VersionId,
                 Output = output,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-            }))
+            }), data => data.SetEnvironmentDraftOutput)
             : () => SaveSlot([.. OverridesExcept(), output]));
     }
 
@@ -85,7 +85,7 @@ public partial class EditEnvironmentOutput : EnvironmentDraftSheet
                     VersionId = VersionId,
                     Name = OutputName,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-                }))
+                }), data => data.RemoveEnvironmentDraftOutput)
             : () => SaveSlot(OverridesExcept()));
 
     private async Task Send(Func<Task<MutationOutcome>> command)
@@ -111,6 +111,6 @@ public partial class EditEnvironmentOutput : EnvironmentDraftSheet
                 Replacing = slot.Name,
                 Slot = EnvironmentDraftInputs.Slot(slot, overrides: overrides),
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-            }))
+            }), data => data.SetEnvironmentDraftSlot)
             : new MutationOutcome(Succeeded: false, Message: $"This draft declares no slot '{SlotName}'.");
 }

@@ -187,7 +187,11 @@ public class GroupWebhooksTabTests : PortalTestContext
         Open("add-webhook");
         Answers[typeof(IAddGroupWebhookResult)] = Stub.Of<IAddGroupWebhookResult>(new
         {
-            AddGroupWebhook = Stub.For<IAddGroupWebhookResult>("AddGroupWebhook", new { WebhookId, SigningKey = "whsec_c2VjcmV0" })
+            AddGroupWebhook = Stub.For<IAddGroupWebhookResult>("AddGroupWebhook", new
+            {
+                WebhookSigningKey = Stub.ForNested<IAddGroupWebhookResult>(
+                    "AddGroupWebhook", "WebhookSigningKey", new { WebhookId, SigningKey = "whsec_c2VjcmV0" })
+            })
         });
         RenderAsWriter();
         _dialogs.WaitForAssertion(() => Assert.IsNotEmpty(_dialogs.FindAll("input[type=url]")));

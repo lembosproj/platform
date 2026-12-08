@@ -1,10 +1,10 @@
 @echo off
-rem Exports the Orchestrator's two GraphQL schemas (ADR009) into the client project, where its two clients are generated
-rem from them — Public\schema.graphql and Internal\schema.graphql — and copies the public one to
-rem contracts\orchestrator.schema.graphql.
+rem Exports the Orchestrator's GraphQL schemas (ADR009): the two its clients are generated from, Public\schema.graphql and
+rem Internal\schema.graphql in the client project, and the contract, contracts\orchestrator.schema.graphql: the public
+rem schema without the fields shaped for the Portal.
 rem
-rem The public schema is the published artifact: consumers generate their clients from the copy in contracts\, so it is
-rem committed and a change to it has to be a deliberate, reviewable diff. The internal one carries no promise to anybody
+rem The contract is the published artifact: consumers generate their clients from it, so it is committed and a change to
+rem it has to be a deliberate, reviewable diff. The internal one carries no promise to anybody
 rem outside the platform, so it is not published; it is committed and checked the same way so it never drifts from the
 rem code. pr-validation re-runs this and fails if the working tree moves.
 rem
@@ -37,9 +37,9 @@ if errorlevel 1 exit /b 1
 call :export "%CLIENT_DIR%\Internal\schema.graphql" --schema-name internal
 if errorlevel 1 exit /b 1
 
-copy /y "%CLIENT_DIR%\Public\schema.graphql" "%PUBLISHED%" >nul
+rem The published contract: the public schema without the fields shaped for the Portal (ADR009).
+call :export "%PUBLISHED%" --schema-name contract
 if errorlevel 1 exit /b 1
-echo Copied it to %PUBLISHED%
 
 endlocal
 exit /b 0

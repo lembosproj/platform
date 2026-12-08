@@ -59,11 +59,16 @@ public static partial class ExecutionLogMutations
     /// is also kept in the step's transcript (see <see cref="ExecutionLogChunk"/>).
     /// </remarks>
     [Operation<AppendExecutionLogCommand>]
-    public static async Task<bool> AppendExecutionLogAsync(
+    public static Task<AppendExecutionLogPayload> AppendExecutionLogAsync(
         AppendExecutionLogCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<AppendExecutionLogCommand, bool>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<AppendExecutionLogCommand, bool>(input, cancellationToken),
+            AppendExecutionLogPayload.Of,
+            AppendExecutionLogPayload.Refused);
 }
 
 /// <summary>Publishes a chunk onto the topic the subscription reads.</summary>
@@ -77,4 +82,11 @@ public sealed class TopicExecutionLogChannel(ITopicEventSender sender) : IExecut
 
     /// <summary>The topic name. The publisher and the subscriber both build it here.</summary>
     public static string TopicFor(Guid groupExecutionId) => $"execution-log-{groupExecutionId}";
+}
+
+public sealed record AppendExecutionLogPayload(bool? Accepted, IReadOnlyList<IMutationError> Errors) : IInternalPayload
+{
+    internal static AppendExecutionLogPayload Of(bool accepted) => new(accepted, []);
+
+    internal static AppendExecutionLogPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

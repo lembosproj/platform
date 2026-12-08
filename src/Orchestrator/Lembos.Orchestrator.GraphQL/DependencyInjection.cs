@@ -82,6 +82,17 @@ public static class DependencyInjection
             // seeded separately. `builder.AddRedisClient` is what puts it there.
             .AddRedisSubscriptions(provider => provider.GetRequiredService<IConnectionMultiplexer>());
 
+        // The contract: the public schema without the Portal's fields, exported to contracts/ and never served, so it is
+        // built only when the export asks for it.
+        Configure(builder.AddGraphQL(PublicSurface.ContractSchema), hostErrorMappings)
+            .TryAddTypeInterceptor<PublicSurface.Interceptor>()
+            .TryAddTypeInterceptor<PublicSurface.ContractInterceptor>()
+            .ModifyOptions(options =>
+            {
+                options.RemoveUnreachableTypes = true;
+                options.LazyInitialization = true;
+            });
+
         return Configure(builder.AddGraphQL(), hostErrorMappings)
             .TryAddTypeInterceptor<PublicSurface.Interceptor>()
             // What only an internal field used goes with it, so the public contract names no type it cannot reach.
@@ -101,6 +112,12 @@ public static class DependencyInjection
             // Module reaches the schema. The generated file is emitted to obj/generated so that a type
             // missing its attribute shows up as an absent registration rather than a silent gap.
             .AddGraphQLTypes()
+            // Hot Chocolate finds a union member only through a field that returns that type. No field returns these
+            // error types, so they are added here.
+            .AddType<ValidationError>()
+            .AddType<RuleViolationError>()
+            .AddType<NotFoundError>()
+            .AddType<ConcurrencyError>()
 
             // Every root field carries a permission policy taken from its contract, so the policy provider
             // has to be present or the schema fails to build rather than failing open. The host registers
@@ -109,13 +126,8 @@ public static class DependencyInjection
 
             // Deliberately NOT AddMutationConventions. The convention wraps a mutation's arguments into a
             // generated input type unconditionally, and every resolver here already takes exactly one input
-            // object — the command. The result was createApi(input: { input: { ... } }): a caller nesting the
-            // same word twice, and 222 wrapper types that carried nothing.
-            //
-            // What the convention would otherwise buy is the payload envelope and typed error unions. The
-            // typed errors are deferred (the error filter answers uniformly for now), so the envelope alone
-            // is not worth an argument shape nobody would write by hand. A mutation returns the aggregate,
-            // which is what a caller wanted anyway.
+            // object — the command. The result was createApi(input: { input: { ... } }). The payloads it would
+            // make are written beside the mutations instead (see ADR009).
 
             // One span per operation, including the ones refused before a resolver runs. ADR008 puts
             // telemetry outermost because "the outcome most worth recording is a refusal", and the pipeline's

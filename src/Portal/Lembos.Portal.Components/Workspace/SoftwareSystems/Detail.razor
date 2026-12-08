@@ -513,14 +513,14 @@
             consequence: "Its components, APIs and resources keep pointing at it. Archiving a system does not archive its contents.",
             success: "Software system archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveSoftwareSystem
-                .ExecuteAsync(new ArchiveSoftwareSystemInput { Id = system.Id })));
+                .ExecuteAsync(new ArchiveSoftwareSystemInput { Id = system.Id }), data => data.ArchiveSoftwareSystem));
 
     private Task Restore(IGetSoftwareSystem_SoftwareSystem system) =>
         RestoreAsync(system.QualifiedName,
             message: "The system becomes available again as somewhere to put new things.",
             success: "Software system restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreSoftwareSystem
-                .ExecuteAsync(new RestoreSoftwareSystemInput { Id = system.Id })));
+                .ExecuteAsync(new RestoreSoftwareSystemInput { Id = system.Id }), data => data.RestoreSoftwareSystem));
 
     /// <summary>
     /// The system's links in the shape the metadata command takes them.

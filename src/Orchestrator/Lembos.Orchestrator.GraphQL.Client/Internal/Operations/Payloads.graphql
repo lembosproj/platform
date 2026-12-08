@@ -1,0 +1,37 @@
+# What every mutation's payload says when it is refused, read the same way by every caller (see ADR009). Named
+# fragments per type rather than one fragment on the union: StrawberryShake drops the fields of inline fragments
+# nested in a named fragment on a union. FieldErrorFields keeps the field errors' generated type named after it, not
+# after whichever operation the generator meets first.
+fragment PayloadErrors on Payload {
+  errors {
+    __typename
+    ...ErrorMessage
+    ...ValidationErrorFields
+  }
+}
+
+# A mutation only the platform's own machines may send answers an InternalPayload, kept apart so the public schema
+# never reaches it (see ADR009). Its refusals read the same way.
+fragment InternalPayloadErrors on InternalPayload {
+  errors {
+    __typename
+    ...ErrorMessage
+    ...ValidationErrorFields
+  }
+}
+
+fragment ErrorMessage on Error {
+  __typename
+  message
+}
+
+fragment ValidationErrorFields on ValidationError {
+  fieldErrors {
+    ...FieldErrorFields
+  }
+}
+
+fragment FieldErrorFields on FieldError {
+  field
+  messages
+}

@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 
@@ -37,12 +38,12 @@ internal sealed class DriftCheckRetentionActivities(
             new ForgetDriftChecksInput { WorkflowIds = [.. checks] },
             ActivityExecutionContext.Current.CancellationToken);
 
-        if (result.Errors is { Count: > 0 } errors)
+        if (result.Refusals(data => data.ForgetDriftChecks) is { Count: > 0 } errors)
         {
             logger.LogWarning("Did not remove a batch of {Count} drift checks: {Reason}", checks.Count, errors[0].Message);
             return 0;
         }
 
-        return result.Data!.ForgetDriftChecks;
+        return result.Data!.ForgetDriftChecks.Count ?? 0;
     }
 }

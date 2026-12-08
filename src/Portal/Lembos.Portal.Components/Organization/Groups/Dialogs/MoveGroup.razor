@@ -41,6 +41,6 @@
         var result = await Orchestrator.ChangeGroupParent.ExecuteAsync(
             new ChangeGroupParentInput { Id = Id, ParentGroupId = _parent?.Id });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeGroupParent);
     }
 }

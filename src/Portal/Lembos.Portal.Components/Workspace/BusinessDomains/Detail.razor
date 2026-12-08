@@ -520,14 +520,14 @@
             consequence: "Anything already under it keeps pointing at it. Archiving a domain does not archive its contents.",
             success: "Business domain archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveBusinessDomain
-                .ExecuteAsync(new ArchiveBusinessDomainInput { Id = domain.Id })));
+                .ExecuteAsync(new ArchiveBusinessDomainInput { Id = domain.Id }), data => data.ArchiveBusinessDomain));
 
     private Task Restore(IGetBusinessDomain_BusinessDomain domain) =>
         RestoreAsync(domain.QualifiedName,
             message: "The domain becomes available again as somewhere to put new things.",
             success: "Business domain restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreBusinessDomain
-                .ExecuteAsync(new RestoreBusinessDomainInput { Id = domain.Id })));
+                .ExecuteAsync(new RestoreBusinessDomainInput { Id = domain.Id }), data => data.RestoreBusinessDomain));
 
     /// <summary>
     /// The domain's links in the shape the metadata command takes them.

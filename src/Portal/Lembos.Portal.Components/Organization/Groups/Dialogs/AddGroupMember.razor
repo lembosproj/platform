@@ -35,6 +35,6 @@
         var result = await Orchestrator.AddGroupMember.ExecuteAsync(
             new AddGroupMemberInput { Id = Id, UserId = _user?.Id ?? Guid.Empty });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.AddGroupMember);
     }
 }

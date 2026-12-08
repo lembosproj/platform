@@ -698,7 +698,7 @@ public partial class EditSpecInput : SpecDraftSheet
             SpecId, Version!, InputName, values, rule, [.. NestedCollections.Select(member => $"{InputName}.{member}")]);
         input.ExpectedConcurrencyToken = SpecVersion;
 
-        return MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(input));
+        return MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(input), data => data.SetInstanceSpecDraftInputs);
     }
 
     private void Changed() => StateHasChanged();

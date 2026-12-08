@@ -125,21 +125,30 @@ query GetApi($id: UUID!) {
 
 mutation CreateApi($input: CreateApiInput!) {
   createApi(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    api {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameApi($input: RenameApiInput!) {
   renameApi(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    api {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateApiMetadata($input: UpdateApiMetadataInput!) {
   updateApiMetadata(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
@@ -147,41 +156,59 @@ mutation UpdateApiMetadata($input: UpdateApiMetadataInput!) {
 # interchangeable — so this is its own command rather than a field in a form.
 mutation ChangeApiType($input: ChangeApiTypeInput!) {
   changeApiType(input: $input) {
-    id
-    type
+    ...PayloadErrors
+    api {
+      id
+      type
+    }
   }
 }
 
 mutation ChangeApiLifecycle($input: ChangeApiLifecycleInput!) {
   changeApiLifecycle(input: $input) {
-    id
-    lifecycle
+    ...PayloadErrors
+    api {
+      id
+      lifecycle
+    }
   }
 }
 
 mutation ChangeApiSoftwareSystem($input: ChangeApiSoftwareSystemInput!) {
   changeApiSoftwareSystem(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation ChangeApiOwner($input: ChangeApiOwnerInput!) {
   changeApiOwner(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation ArchiveApi($input: ArchiveApiInput!) {
   archiveApi(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    api {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreApi($input: RestoreApiInput!) {
   restoreApi(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    api {
+      id
+      status
+    }
   }
 }
 
@@ -211,7 +238,10 @@ query GetApiSpecVersion($id: UUID!, $versionTag: String!) {
 
 mutation DraftApiSpecVersion($input: DraftApiSpecVersionInput!) {
   draftApiSpecVersion(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
@@ -219,31 +249,46 @@ mutation DraftApiSpecVersion($input: DraftApiSpecVersionInput!) {
 # and now carries a body has to lose the URL, which an omitted field could not say.
 mutation SetApiSpecDraftDocument($input: SetApiSpecDraftDocumentInput!) {
   setApiSpecDraftDocument(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation SetApiSpecDraftNotes($input: SetApiSpecDraftNotesInput!) {
   setApiSpecDraftNotes(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation RenameApiSpecDraft($input: RenameApiSpecDraftInput!) {
   renameApiSpecDraft(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation DiscardApiSpecDraft($input: DiscardApiSpecDraftInput!) {
   discardApiSpecDraft(input: $input) {
-    id
+    ...PayloadErrors
+    api {
+      id
+    }
   }
 }
 
 mutation PublishApiSpecDraftVersion($input: PublishApiSpecDraftVersionInput!) {
   publishApiSpecDraftVersion(input: $input) {
-    id
-    latestPublishedVersionTag
+    ...PayloadErrors
+    api {
+      id
+      latestPublishedVersionTag
+    }
   }
 }

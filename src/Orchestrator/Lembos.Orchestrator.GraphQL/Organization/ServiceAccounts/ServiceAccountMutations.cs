@@ -14,130 +14,165 @@ public static partial class ServiceAccountMutations
     /// the account by id afterwards.
     /// </remarks>
     [Operation<CreateServiceAccountCommand>]
-    public static async Task<ServiceAccountCredential> CreateServiceAccountAsync(
+    public static Task<ServiceAccountCredentialPayload> CreateServiceAccountAsync(
         CreateServiceAccountCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<CreateServiceAccountCommand, ServiceAccountCredential>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<CreateServiceAccountCommand, ServiceAccountCredential>(input, cancellationToken),
+            ServiceAccountCredentialPayload.Of,
+            ServiceAccountCredentialPayload.Refused);
 
     [Operation<GenerateServiceAccountKeyCommand>]
-    public static async Task<ServiceAccountCredential> GenerateServiceAccountKeyAsync(
+    public static Task<ServiceAccountCredentialPayload> GenerateServiceAccountKeyAsync(
         GenerateServiceAccountKeyCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<GenerateServiceAccountKeyCommand, ServiceAccountCredential>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<GenerateServiceAccountKeyCommand, ServiceAccountCredential>(input, cancellationToken),
+            ServiceAccountCredentialPayload.Of,
+            ServiceAccountCredentialPayload.Refused);
 
     [Operation<AddServiceAccountKeyCommand>]
-    public static async Task<ServiceAccountModel?> AddServiceAccountKeyAsync(
+    public static Task<ServiceAccountPayload> AddServiceAccountKeyAsync(
         AddServiceAccountKeyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<AddServiceAccountKeyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<AddServiceAccountKeyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<RemoveServiceAccountKeyCommand>]
-    public static async Task<ServiceAccountModel?> RemoveServiceAccountKeyAsync(
+    public static Task<ServiceAccountPayload> RemoveServiceAccountKeyAsync(
         RemoveServiceAccountKeyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RemoveServiceAccountKeyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RemoveServiceAccountKeyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     /// <summary>
     /// Returns the id alone, because the caller is the sync, which may not read the account.
     /// </summary>
     [Operation<ConfirmServiceAccountProvisionedCommand>]
-    public static async Task<Guid> ConfirmServiceAccountProvisionedAsync(
+    public static Task<IdPayload> ConfirmServiceAccountProvisionedAsync(
         ConfirmServiceAccountProvisionedCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<ConfirmServiceAccountProvisionedCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<ConfirmServiceAccountProvisionedCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<AssignServiceAccountRoleCommand>]
-    public static async Task<ServiceAccountModel?> AssignServiceAccountRoleAsync(
+    public static Task<ServiceAccountPayload> AssignServiceAccountRoleAsync(
         AssignServiceAccountRoleCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<AssignServiceAccountRoleCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<AssignServiceAccountRoleCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<RemoveServiceAccountRoleCommand>]
-    public static async Task<ServiceAccountModel?> RemoveServiceAccountRoleAsync(
+    public static Task<ServiceAccountPayload> RemoveServiceAccountRoleAsync(
         RemoveServiceAccountRoleCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RemoveServiceAccountRoleCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RemoveServiceAccountRoleCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<ArchiveServiceAccountCommand>]
-    public static async Task<ServiceAccountModel?> ArchiveServiceAccountAsync(
+    public static Task<ServiceAccountPayload> ArchiveServiceAccountAsync(
         ArchiveServiceAccountCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ArchiveServiceAccountCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ArchiveServiceAccountCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<RestoreServiceAccountCommand>]
-    public static async Task<ServiceAccountModel?> RestoreServiceAccountAsync(
+    public static Task<ServiceAccountPayload> RestoreServiceAccountAsync(
         RestoreServiceAccountCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RestoreServiceAccountCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RestoreServiceAccountCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     // ── Reach ──
 
     [Operation<GrantServiceAccountReachCommand>]
-    public static async Task<ServiceAccountModel?> GrantServiceAccountReachAsync(
+    public static Task<ServiceAccountPayload> GrantServiceAccountReachAsync(
         GrantServiceAccountReachCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<GrantServiceAccountReachCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<GrantServiceAccountReachCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<RevokeServiceAccountReachCommand>]
-    public static async Task<ServiceAccountModel?> RevokeServiceAccountReachAsync(
+    public static Task<ServiceAccountPayload> RevokeServiceAccountReachAsync(
         RevokeServiceAccountReachCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RevokeServiceAccountReachCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RevokeServiceAccountReachCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<GrantServiceAccountOrganizationReachCommand>]
-    public static async Task<ServiceAccountModel?> GrantServiceAccountOrganizationReachAsync(
+    public static Task<ServiceAccountPayload> GrantServiceAccountOrganizationReachAsync(
         GrantServiceAccountOrganizationReachCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<GrantServiceAccountOrganizationReachCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<GrantServiceAccountOrganizationReachCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     [Operation<RevokeServiceAccountOrganizationReachCommand>]
-    public static async Task<ServiceAccountModel?> RevokeServiceAccountOrganizationReachAsync(
+    public static Task<ServiceAccountPayload> RevokeServiceAccountOrganizationReachAsync(
         RevokeServiceAccountOrganizationReachCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RevokeServiceAccountOrganizationReachCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RevokeServiceAccountOrganizationReachCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ServiceAccountPayload.Of, ServiceAccountPayload.Refused);
 
     private static async Task<ServiceAccountModel?> Reread(
         Guid id,
@@ -145,4 +180,18 @@ public static partial class ServiceAccountMutations
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetServiceAccountByIdQuery, ServiceAccountModel?>(
             new GetServiceAccountByIdQuery(id), cancellationToken);
+}
+
+public sealed record ServiceAccountCredentialPayload(ServiceAccountCredential? ServiceAccountCredential, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static ServiceAccountCredentialPayload Of(ServiceAccountCredential serviceAccountCredential) => new(serviceAccountCredential, []);
+
+    internal static ServiceAccountCredentialPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
+}
+
+public sealed record ServiceAccountPayload(ServiceAccountModel? ServiceAccount, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static ServiceAccountPayload Of(ServiceAccountModel? serviceAccount) => new(serviceAccount, []);
+
+    internal static ServiceAccountPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

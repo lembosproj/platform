@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Lembos.Orchestrator.GraphQL.Client;
 using StrawberryShake;
 
 namespace Lembos.Portal.Components.Shared;
@@ -7,10 +8,10 @@ namespace Lembos.Portal.Components.Shared;
 /// What happened when a command was sent: succeeded, or refused and why.
 /// </summary>
 /// <remarks>
-/// The Orchestrator's error filter answers with a code and a message written for a caller. A refusal is an ordinary
-/// outcome rather than an exception: a policy that declines a change is the guardrail working. This record carries
-/// that answer in the shape a form needs: one message to show, and the per-field errors bound to the fields that
-/// caused them.
+/// A refusal comes as a typed error in the mutation's payload, or, for a refusal of the request itself, as a GraphQL
+/// error with a code. Both carry a message written for a caller. A refusal is an ordinary outcome rather than an
+/// exception: a policy that declines a change is the guardrail working. This record carries either one in the shape a
+/// form needs: one message to show, and the per-field errors bound to the fields that caused them.
 /// <para>
 /// The distinction the codes preserve is the one that decides what the reader should do next.
 /// <c>VALIDATION</c> means fix a field. <c>CONFLICT</c> means the request was well formed and the domain
@@ -58,7 +59,41 @@ public sealed record MutationOutcome(
     public bool ShowsMessage => !Succeeded && !HasFieldErrors && Message is { Length: > 0 };
 
     /// <summary>Reads a command's result and keeps everything the server returned about it.</summary>
-    public static MutationOutcome From<TData>(IOperationResult<TData> result) where TData : class
+    /// <remarks>
+    /// A refusal the caller acts on comes in the mutation's payload (see ADR009); one about the request itself, such
+    /// as a missing permission, is still a GraphQL error. Both keep the codes the forms already show, so a form reads
+    /// a refusal the same way wherever it came from.
+    /// </remarks>
+    /// <param name="payload">The mutation's payload in the result, such as <c>data => data.CreateApi</c>.</param>
+    public static MutationOutcome From<TData>(IOperationResult<TData> result, Func<TData, IPayloadErrors?> payload)
+        where TData : class
+    {
+        if (result.IsErrorResult() || result.Data is null)
+            return FromGraphQLError(result);
+
+        if (payload(result.Data)?.Errors.OfType<IErrorMessage>().FirstOrDefault() is not { } refusal)
+            return Ok;
+
+        var fieldErrors = (refusal as IValidationErrorFields)?.FieldErrors
+            .Cast<IFieldErrorFields>()
+            .Where(field => field.Messages.Count > 0)
+            .ToDictionary(field => field.Field, field => field.Messages.ToArray(), StringComparer.OrdinalIgnoreCase);
+
+        return new MutationOutcome(
+            Succeeded: false,
+            Message: refusal.Message,
+            Code: refusal.__typename switch
+            {
+                "ValidationError" => "VALIDATION",
+                "RuleViolationError" => "CONFLICT",
+                "NotFoundError" => "NOT_FOUND",
+                "ConcurrencyError" => "PRECONDITION_FAILED",
+                _ => null
+            },
+            FieldErrors: fieldErrors is { Count: > 0 } ? fieldErrors : null);
+    }
+
+    private static MutationOutcome FromGraphQLError<TData>(IOperationResult<TData> result) where TData : class
     {
         if (!result.IsErrorResult())
             return Ok;
@@ -73,14 +108,16 @@ public sealed record MutationOutcome(
     }
 
     /// <summary>
-    /// Pulls the per-field errors out of the error's extensions.
+    /// Pulls the per-field errors out of a GraphQL error's extensions.
     /// </summary>
     /// <remarks>
-    /// The filter sets them as a dictionary of field name to messages. By the time they arrive here, they have been
-    /// through JSON and the client's own deserialisation, which keeps them as <see cref="JsonElement"/> rather than as
-    /// the dictionary that was sent. Both shapes are handled, because which one arrives is a detail of the client
-    /// library, not of the contract. A form that understood only one of them would show the reader "one or more
-    /// validation errors occurred" over fields that each knew exactly what was wrong with them.
+    /// Only a GraphQL error comes here, such as a query's validation failure; a mutation's arrive as the payload's
+    /// <c>fieldErrors</c>. The error filter sets them as a dictionary of field name to messages. By the time they
+    /// arrive here, they have been through JSON and the client's own deserialisation, which keeps them as <see
+    /// cref="JsonElement"/> rather than as the dictionary that was sent. Both shapes are handled, because which one
+    /// arrives is a detail of the client library, not of the contract. A form that understood only one of them would
+    /// show the reader "one or more validation errors occurred" over fields that each knew exactly what was wrong with
+    /// them.
     /// <para>
     /// The errors are read defensively throughout. If the form threw while parsing an error, the reader would get a
     /// crash they cannot act on instead of a refusal they can act on.

@@ -1124,7 +1124,7 @@
                     Id = blueprint.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
-                })));
+                }), data => data.RenameBlueprint));
 
     private Task EditDescription(IGetBlueprint_Blueprint blueprint) =>
         EditDescriptionAsync(blueprint.QualifiedName, blueprint.Description,
@@ -1135,7 +1135,7 @@
                     Id = blueprint.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
-                })));
+                }), data => data.UpdateBlueprintDescription));
 
     private Task ChangeTool(IGetBlueprint_Blueprint blueprint) =>
         ShowDialogAsync<ChangeBlueprintToolType>(
@@ -1155,7 +1155,7 @@
                         Id = blueprint.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(blueprint.Id)
-                    })));
+                    }), data => data.ChangeBlueprintOwner));
 
     private Task Deprecate(IGetBlueprint_Blueprint blueprint) =>
         ReasonAsync(
@@ -1165,7 +1165,7 @@
             confirmLabel: "Deprecate",
             success: "Blueprint deprecated.",
             command: async reason => MutationOutcome.From(await Orchestrator.DeprecateBlueprint
-                .ExecuteAsync(new DeprecateBlueprintInput { Id = blueprint.Id, Reason = reason })));
+                .ExecuteAsync(new DeprecateBlueprintInput { Id = blueprint.Id, Reason = reason }), data => data.DeprecateBlueprint));
 
     private Task Archive(IGetBlueprint_Blueprint blueprint) =>
         ReasonAsync(
@@ -1175,7 +1175,7 @@
             confirmLabel: "Archive",
             success: "Blueprint archived.",
             command: async reason => MutationOutcome.From(await Orchestrator.ArchiveBlueprint
-                .ExecuteAsync(new ArchiveBlueprintInput { Id = blueprint.Id, Reason = reason })));
+                .ExecuteAsync(new ArchiveBlueprintInput { Id = blueprint.Id, Reason = reason }), data => data.ArchiveBlueprint));
 
     private Task Restore(IGetBlueprint_Blueprint blueprint) =>
         RestoreAsync(blueprint.QualifiedName,
@@ -1185,7 +1185,7 @@
             consequence: "Versions deprecated along the way stay deprecated. Reactivating one is a separate decision.",
             success: "Blueprint restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreBlueprint
-                .ExecuteAsync(new RestoreBlueprintInput { Id = blueprint.Id })));
+                .ExecuteAsync(new RestoreBlueprintInput { Id = blueprint.Id }), data => data.RestoreBlueprint));
 
     // ── Version commands ──
 
@@ -1197,7 +1197,7 @@
                 { sheet => sheet.VersionTag, version.VersionTag },
                 {
                     sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingBlueprintVersion
-                        .ExecuteAsync(new PublishExistingBlueprintVersionInput { Id = blueprint.Id, VersionId = version.Id }))
+                        .ExecuteAsync(new PublishExistingBlueprintVersionInput { Id = blueprint.Id, VersionId = version.Id }), data => data.PublishExistingBlueprintVersion)
                 }
             });
 
@@ -1212,7 +1212,7 @@
                         Id = blueprint.Id,
                         VersionId = version.Id,
                         Reason = reason
-                    })));
+                    }), data => data.DeprecateBlueprintVersion));
 
     private Task WithdrawVersion(IGetBlueprint_Blueprint_Versions version) =>
         Entity is not { } blueprint
@@ -1226,7 +1226,7 @@
                         Id = blueprint.Id,
                         VersionId = version.Id,
                         Reason = reason
-                    })));
+                    }), data => data.WithdrawBlueprintVersion));
 
     private Task ReactivateVersion(IGetBlueprint_Blueprint_Versions version) =>
         Entity is not { } blueprint
@@ -1242,7 +1242,7 @@
                     {
                         Id = blueprint.Id,
                         VersionId = version.Id
-                    })));
+                    }), data => data.ReactivateBlueprintVersion));
 
     // ── A draft, section by section ──
     //
@@ -1309,7 +1309,7 @@
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    })))
+                    }), data => data.DraftBlueprintVersion))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -1336,7 +1336,7 @@
                             VersionId = version.Id,
                             VersionTag = tag,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                        })))
+                        }), data => data.RenameBlueprintDraftVersion))
             },
             { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
         });
@@ -1355,7 +1355,7 @@
                     VersionId = version.Id,
                     Description = notes,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                })));
+                }), data => data.UpdateBlueprintDraftNotes));
 
     private Task DiscardDraft(IGetBlueprint_Blueprint_Versions version) =>
         ConfirmAsync(
@@ -1365,7 +1365,7 @@
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
             command: async () => MutationOutcome.From(await Orchestrator.DiscardBlueprintDraftVersion.ExecuteAsync(
-                new DiscardBlueprintDraftVersionInput { Id = Id, VersionId = version.Id })),
+                new DiscardBlueprintDraftVersionInput { Id = Id, VersionId = version.Id }), data => data.DiscardBlueprintDraftVersion),
             confirmColor: Color.Error);
 
     private async Task EditSource(IGetBlueprint_Blueprint_Versions version, string? level)
@@ -1690,7 +1690,7 @@
     private async Task<MutationOutcome> RequestCheck(IGetBlueprint_Blueprint_Versions version)
     {
         var outcome = MutationOutcome.From(await Orchestrator.RequestBlueprintVersionCheck.ExecuteAsync(
-            new RequestBlueprintVersionCheckInput { Id = Id, VersionId = version.Id }));
+            new RequestBlueprintVersionCheckInput { Id = Id, VersionId = version.Id }), data => data.RequestBlueprintVersionCheck);
 
         if (outcome.Succeeded)
             await RefreshQuietlyAsync();

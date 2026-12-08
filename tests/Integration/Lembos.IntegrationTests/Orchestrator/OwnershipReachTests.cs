@@ -24,19 +24,19 @@ public class OwnershipReachTests
 
     private const string CreateGroup = """
         mutation CreateGroup($input: CreateGroupInput!) {
-          createGroup(input: $input) { id name }
+          createGroup(input: $input) { group { id name } errors { __typename ... on Error { message } } }
         }
         """;
 
     private const string AddMember = """
         mutation AddGroupMember($input: AddGroupMemberInput!) {
-          addGroupMember(input: $input) { id }
+          addGroupMember(input: $input) { group { id } errors { __typename ... on Error { message } } }
         }
         """;
 
     private const string CreateBusinessDomain = """
         mutation CreateBusinessDomain($input: CreateBusinessDomainInput!) {
-          createBusinessDomain(input: $input) { id qualifiedName }
+          createBusinessDomain(input: $input) { businessDomain { id qualifiedName } errors { __typename ... on Error { message } } }
         }
         """;
 
@@ -47,8 +47,12 @@ public class OwnershipReachTests
           $grantOrganization: Boolean!,
           $grantGroup: Boolean!
         ) {
-          grantOrganization: grantServiceAccountOrganizationReach(input: $organization) @include(if: $grantOrganization) { id }
-          grantGroup: grantServiceAccountReach(input: $group) @include(if: $grantGroup) { id }
+          grantOrganization: grantServiceAccountOrganizationReach(input: $organization) @include(if: $grantOrganization) {
+            serviceAccount { id } errors { __typename ... on Error { message } }
+          }
+          grantGroup: grantServiceAccountReach(input: $group) @include(if: $grantGroup) {
+            serviceAccount { id } errors { __typename ... on Error { message } }
+          }
         }
         """;
 
@@ -60,9 +64,9 @@ public class OwnershipReachTests
         var response = await PlatformCalls.GraphQlAsync(
             token, CreateGroup, new { input = new { name = Unique("reach") } }, TestContext.CancellationToken);
 
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(response), response.ToString());
+        PlatformCalls.AssertMade(response);
 
-        return response.GetProperty("data").GetProperty("createGroup").GetProperty("id").GetGuid();
+        return response.GetProperty("data").GetProperty("createGroup").GetProperty("group").GetProperty("id").GetGuid();
     }
 
     private async Task<JsonElement> CreateDomainOwnedByAsync(string token, Guid ownerId) =>
@@ -86,17 +90,15 @@ public class OwnershipReachTests
             new { input = new { id = groupId, userId = Core.Authorization.GlobalAdminUser.Id } },
             TestContext.CancellationToken);
 
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(joined), joined.ToString());
+        PlatformCalls.AssertMade(joined);
 
         var created = await CreateDomainOwnedByAsync(token, groupId);
 
-        Assert.IsEmpty(
-            PlatformCalls.ErrorCodesOf(created),
-            "A member of the owning group was refused: " + PlatformCalls.ErrorMessagesOf(created));
+        PlatformCalls.AssertMade(created, "A member of the owning group was refused");
 
         Assert.AreNotEqual(
             Guid.Empty,
-            created.GetProperty("data").GetProperty("createBusinessDomain").GetProperty("id").GetGuid());
+            created.GetProperty("data").GetProperty("createBusinessDomain").GetProperty("businessDomain").GetProperty("id").GetGuid());
     }
 
     // Why: the other half, and the reason the fix cannot simply be "let everyone through". Reach that admits a
@@ -140,15 +142,15 @@ public class OwnershipReachTests
             new { input = new { id = groupId, userId = Core.Authorization.GlobalAdminUser.Id } },
             TestContext.CancellationToken);
 
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(joined), joined.ToString());
+        PlatformCalls.AssertMade(joined);
 
         var narrowed = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation Narrow($input: RevokeServiceAccountOrganizationReachInput!) { revokeServiceAccountOrganizationReach(input: $input) { id } }",
+            "mutation Narrow($input: RevokeServiceAccountOrganizationReachInput!) { revokeServiceAccountOrganizationReach(input: $input) { serviceAccount { id } errors { __typename ... on Error { message } } } }",
             new { input = new { id = agent.Id } },
             TestContext.CancellationToken);
 
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(narrowed), narrowed.ToString());
+        PlatformCalls.AssertMade(narrowed);
 
         try
         {
@@ -185,13 +187,11 @@ public class OwnershipReachTests
                 },
                 TestContext.CancellationToken);
 
-            Assert.IsEmpty(PlatformCalls.ErrorCodesOf(widened), widened.ToString());
+            PlatformCalls.AssertMade(widened);
 
             var admitted = await CreateDomainOwnedByAsync(exchanged.AccessToken!, groupId);
 
-            Assert.IsEmpty(
-                PlatformCalls.ErrorCodesOf(admitted),
-                "Both the administrator and the agent reach the group: " + PlatformCalls.ErrorMessagesOf(admitted));
+            PlatformCalls.AssertMade(admitted, "Both the administrator and the agent reach the group");
         }
         finally
         {
@@ -207,7 +207,7 @@ public class OwnershipReachTests
                 },
                 CancellationToken.None);
 
-            Assert.IsEmpty(PlatformCalls.ErrorCodesOf(restored), "The agent runner's reach was not restored: " + restored);
+            PlatformCalls.AssertMade(restored, "The agent runner's reach was not restored");
         }
     }
 }

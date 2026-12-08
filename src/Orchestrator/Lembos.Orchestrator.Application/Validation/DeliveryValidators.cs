@@ -366,17 +366,6 @@ public sealed class SetEnvironmentDraftInputCommandValidator : AbstractValidator
     }
 }
 
-public sealed class SetEnvironmentDraftInputValueCommandValidator : AbstractValidator<SetEnvironmentDraftInputValueCommand>
-{
-    public SetEnvironmentDraftInputValueCommandValidator()
-    {
-        RuleFor(command => command.Id).RequiredId();
-        RuleFor(command => command.VersionId).RequiredId();
-        RuleFor(command => command.Value).NotNull();
-        RuleFor(command => command.Value.Name).NotEmpty().MaximumLength(256).When(command => command.Value is not null);
-    }
-}
-
 /// <summary>Shared by cordoning, uncordoning and draining: each names an environment and one of its slots.</summary>
 internal static class SlotStateRules
 {

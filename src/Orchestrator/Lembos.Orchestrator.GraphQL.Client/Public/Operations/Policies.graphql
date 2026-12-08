@@ -146,37 +146,55 @@ query ListPolicyFacts {
 
 mutation CreatePolicy($input: CreatePolicyInput!) {
   createPolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation RenamePolicy($input: RenamePolicyInput!) {
   renamePolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation UpdatePolicyDescription($input: UpdatePolicyDescriptionInput!) {
   updatePolicyDescription(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation ChangePolicyCategory($input: ChangePolicyCategoryInput!) {
   changePolicyCategory(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation UpdatePolicyScope($input: UpdatePolicyScopeInput!) {
   updatePolicyScope(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation ChangePolicyOwner($input: ChangePolicyOwnerInput!) {
   changePolicyOwner(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
@@ -196,97 +214,145 @@ query GetPolicyWaitingWork($id: UUID!) {
 
 mutation SuspendPolicy($input: SuspendPolicyInput!) {
   suspendPolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation ResumePolicy($input: ResumePolicyInput!) {
   resumePolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation ArchivePolicy($input: ArchivePolicyInput!) {
   archivePolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation RestorePolicy($input: RestorePolicyInput!) {
   restorePolicy(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation DraftPolicyVersion($input: DraftPolicyVersionInput!) {
   draftPolicyVersion(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 # A draft, section by section (ADR017): each sheet sends its own section whole.
 mutation SetPolicyDraftEnforcement($input: SetPolicyDraftEnforcementInput!) {
   setPolicyDraftEnforcement(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation SetPolicyDraftConditions($input: SetPolicyDraftConditionsInput!) {
   setPolicyDraftConditions(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation SetPolicyDraftRules($input: SetPolicyDraftRulesInput!) {
   setPolicyDraftRules(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation SetPolicyDraftApproval($input: SetPolicyDraftApprovalInput!) {
   setPolicyDraftApproval(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation SetPolicyDraftReleaseQueue($input: SetPolicyDraftReleaseQueueInput!) {
   setPolicyDraftReleaseQueue(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation SetPolicyDraftNotes($input: SetPolicyDraftNotesInput!) {
   setPolicyDraftNotes(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation RenamePolicyDraft($input: RenamePolicyDraftInput!) {
   renamePolicyDraft(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation DiscardPolicyDraft($input: DiscardPolicyDraftInput!) {
   discardPolicyDraft(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation PublishExistingPolicyVersion($input: PublishExistingPolicyVersionInput!) {
   publishExistingPolicyVersion(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation DeprecatePolicyVersion($input: DeprecatePolicyVersionInput!) {
   deprecatePolicyVersion(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }
 
 mutation WithdrawPolicyVersion($input: WithdrawPolicyVersionInput!) {
   withdrawPolicyVersion(input: $input) {
-    id
+    ...PayloadErrors
+    policy {
+      id
+    }
   }
 }

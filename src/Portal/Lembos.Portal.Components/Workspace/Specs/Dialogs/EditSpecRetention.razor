@@ -74,5 +74,5 @@
                     SnapshotBeforeDecommission = !_protected && _snapshot
                 },
                 ExpectedConcurrencyToken = SpecVersion
-            })));
+            }), data => data.SetInstanceSpecDraftRetention));
 }

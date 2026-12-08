@@ -33,6 +33,6 @@
         var result = await Orchestrator.ReplaceRolePermissions.ExecuteAsync(
             new ReplaceRolePermissionsInput { Id = Id, Permissions = [.. _permissions] });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ReplaceRolePermissions);
     }
 }

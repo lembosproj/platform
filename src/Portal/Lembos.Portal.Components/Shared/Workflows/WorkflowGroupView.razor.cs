@@ -372,7 +372,7 @@ public partial class WorkflowGroupView : LembosComponentBase
                         Comment = comment,
                         Reason = reason
                     },
-                    ComponentCancellationToken))
+                    ComponentCancellationToken), data => data.DecideDestination)
                 : MutationOutcome.From(await Orchestrator.DecideWorkflowStep.ExecuteAsync(
                     new DecideWorkflowStepInput
                     {
@@ -382,7 +382,7 @@ public partial class WorkflowGroupView : LembosComponentBase
                         Comment = comment,
                         Reason = reason
                     },
-                    ComponentCancellationToken));
+                    ComponentCancellationToken), data => data.DecideWorkflowStep);
 
             if (!outcome.Succeeded)
             {
@@ -429,7 +429,7 @@ public partial class WorkflowGroupView : LembosComponentBase
                 {
                     d => d.OnConfirm,
                     async reason => MutationOutcome.From(await Orchestrator.CancelGroupExecution.ExecuteAsync(
-                        new CancelGroupExecutionInput { Id = execution.Id, Reason = reason }, ComponentCancellationToken))
+                        new CancelGroupExecutionInput { Id = execution.Id, Reason = reason }, ComponentCancellationToken), data => data.CancelGroupExecution)
                 }
             },
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });

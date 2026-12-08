@@ -13,167 +13,289 @@ namespace Lembos.Orchestrator.GraphQL.Automation.Workflows;
 public static partial class WorkflowMutations
 {
     [Operation<StartWorkflowStepCommand>]
-    public static async Task<Guid> StartWorkflowStepAsync(
+    public static Task<IdPayload> StartWorkflowStepAsync(
         StartWorkflowStepCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<StartWorkflowStepCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<StartWorkflowStepCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<FailWorkflowStepCommand>]
-    public static async Task<Guid> FailWorkflowStepAsync(
+    public static Task<IdPayload> FailWorkflowStepAsync(
         FailWorkflowStepCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<FailWorkflowStepCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<FailWorkflowStepCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<MarkWorkflowStepInactiveCommand>]
-    public static async Task<Guid> MarkWorkflowStepInactiveAsync(
+    public static Task<IdPayload> MarkWorkflowStepInactiveAsync(
         MarkWorkflowStepInactiveCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<MarkWorkflowStepInactiveCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<MarkWorkflowStepInactiveCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<ResolveInstanceConfigurationCommand>]
-    public static async Task<Guid> ResolveInstanceConfigurationAsync(
+    public static Task<IdPayload> ResolveInstanceConfigurationAsync(
         ResolveInstanceConfigurationCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<ResolveInstanceConfigurationCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<ResolveInstanceConfigurationCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<CompleteWorkflowStepCommand>]
-    public static async Task<Guid> CompleteWorkflowStepAsync(
+    public static Task<IdPayload> CompleteWorkflowStepAsync(
         CompleteWorkflowStepCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<CompleteWorkflowStepCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<CompleteWorkflowStepCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RecordPlanCommand>]
-    public static async Task<Guid> RecordPlanAsync(
+    public static Task<IdPayload> RecordPlanAsync(
         RecordPlanCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordPlanCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordPlanCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RecordDriftCommand>]
-    public static async Task<Guid> RecordDriftAsync(
+    public static Task<IdPayload> RecordDriftAsync(
         RecordDriftCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordDriftCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordDriftCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<StartDueDriftCheckCommand>]
-    public static async Task<Guid?> StartDueDriftCheckAsync(
+    public static Task<IdPayload> StartDueDriftCheckAsync(
         StartDueDriftCheckCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<StartDueDriftCheckCommand, Guid?>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<StartDueDriftCheckCommand, Guid?>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<ForgetDriftChecksCommand>]
-    public static async Task<int> ForgetDriftChecksAsync(
+    public static Task<CountPayload> ForgetDriftChecksAsync(
         ForgetDriftChecksCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<ForgetDriftChecksCommand, int>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<ForgetDriftChecksCommand, int>(input, cancellationToken),
+            CountPayload.Of,
+            CountPayload.Refused);
 
     [Operation<EvaluateInstancePolicyCommand>]
-    public static async Task<Guid> EvaluateInstancePolicyAsync(
+    public static Task<IdPayload> EvaluateInstancePolicyAsync(
         EvaluateInstancePolicyCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<EvaluateInstancePolicyCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<EvaluateInstancePolicyCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<InterruptWorkflowStepCommand>]
-    public static async Task<Guid> InterruptWorkflowStepAsync(
+    public static Task<IdPayload> InterruptWorkflowStepAsync(
         InterruptWorkflowStepCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<InterruptWorkflowStepCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<InterruptWorkflowStepCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RecordApplyCommand>]
-    public static async Task<Guid> RecordApplyAsync(
+    public static Task<IdPayload> RecordApplyAsync(
         RecordApplyCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordApplyCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordApplyCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RecordDiffCommand>]
-    public static async Task<Guid> RecordDiffAsync(
+    public static Task<IdPayload> RecordDiffAsync(
         RecordDiffCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordDiffCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordDiffCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<StartApplyCommand>]
-    public static async Task<bool> StartApplyAsync(
+    public static Task<StartApplyPayload> StartApplyAsync(
         StartApplyCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<StartApplyCommand, bool>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<StartApplyCommand, bool>(input, cancellationToken),
+            StartApplyPayload.Of,
+            StartApplyPayload.Refused);
 
     [Operation<RecordOutputsCommand>]
-    public static async Task<Guid> RecordOutputsAsync(
+    public static Task<IdPayload> RecordOutputsAsync(
         RecordOutputsCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RecordOutputsCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RecordOutputsCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<DecommissionInstanceCommand>]
-    public static async Task<Guid> DecommissionInstanceAsync(
+    public static Task<IdPayload> DecommissionInstanceAsync(
         DecommissionInstanceCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<DecommissionInstanceCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<DecommissionInstanceCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<MarkGroupCancelledCommand>]
-    public static async Task<Guid> MarkGroupCancelledAsync(
+    public static Task<IdPayload> MarkGroupCancelledAsync(
         MarkGroupCancelledCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<MarkGroupCancelledCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<MarkGroupCancelledCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     // ── What people do to a group ──
 
     [Operation<DecideWorkflowStepCommand>]
-    public static async Task<Guid> DecideWorkflowStepAsync(
+    public static Task<IdPayload> DecideWorkflowStepAsync(
         DecideWorkflowStepCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<DecideWorkflowStepCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<DecideWorkflowStepCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<DecideDestinationCommand>]
-    public static async Task<Guid> DecideDestinationAsync(
+    public static Task<IdPayload> DecideDestinationAsync(
         DecideDestinationCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<DecideDestinationCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<DecideDestinationCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RetryWorkflowCommand>]
-    public static async Task<Guid> RetryWorkflowAsync(
+    public static Task<IdPayload> RetryWorkflowAsync(
         RetryWorkflowCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RetryWorkflowCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RetryWorkflowCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<CancelGroupExecutionCommand>]
-    public static async Task<Guid> CancelGroupExecutionAsync(
+    public static Task<IdPayload> CancelGroupExecutionAsync(
         CancelGroupExecutionCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<CancelGroupExecutionCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<CancelGroupExecutionCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     // ── Sweeps ──
 
     [Operation<SettleQuietGroupExecutionCommand>]
-    public static async Task<Guid> SettleQuietGroupExecutionAsync(
+    public static Task<IdPayload> SettleQuietGroupExecutionAsync(
         SettleQuietGroupExecutionCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<SettleQuietGroupExecutionCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<SettleQuietGroupExecutionCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
 
     [Operation<RemoveStepTranscriptCommand>]
-    public static async Task<Guid> RemoveStepTranscriptAsync(
+    public static Task<IdPayload> RemoveStepTranscriptAsync(
         RemoveStepTranscriptCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RemoveStepTranscriptCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RemoveStepTranscriptCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
+}
+
+public sealed record StartApplyPayload(bool? MayApply, IReadOnlyList<IMutationError> Errors) : IInternalPayload
+{
+    internal static StartApplyPayload Of(bool mayApply) => new(mayApply, []);
+
+    internal static StartApplyPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

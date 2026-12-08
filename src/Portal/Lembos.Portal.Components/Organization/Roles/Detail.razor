@@ -196,7 +196,7 @@
                     Id = role.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(role.Id)
-                })));
+                }), data => data.UpdateRoleDescription));
 
     private Task EditPermissions(IGetRole_Role role) =>
         ShowDialogAsync<Forms.EditRolePermissions>($"What {role.Name} grants", new DialogParameters
@@ -211,7 +211,7 @@
             consequence: "Anyone holding it loses these permissions until it is restored.",
             success: "Role archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveRole
-                .ExecuteAsync(new ArchiveRoleInput { Id = role.Id })));
+                .ExecuteAsync(new ArchiveRoleInput { Id = role.Id }), data => data.ArchiveRole));
 
     private Task Restore(IGetRole_Role role) =>
         RestoreAsync(role.Name,
@@ -219,6 +219,6 @@
             consequence: "Everyone still holding it regains them immediately.",
             success: "Role restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreRole
-                .ExecuteAsync(new RestoreRoleInput { Id = role.Id })));
+                .ExecuteAsync(new RestoreRoleInput { Id = role.Id }), data => data.RestoreRole));
 
 }

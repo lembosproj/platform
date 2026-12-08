@@ -120,33 +120,48 @@ query ListGroupMembers($id: UUID!) {
 
 mutation CreateGroup($input: CreateGroupInput!) {
   createGroup(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    group {
+      id
+      name
+    }
   }
 }
 
 mutation UpdateGroupName($input: UpdateGroupNameInput!) {
   updateGroupName(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    group {
+      id
+      name
+    }
   }
 }
 
 mutation UpdateGroupDescription($input: UpdateGroupDescriptionInput!) {
   updateGroupDescription(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
 mutation ReplaceGroupTags($input: ReplaceGroupTagsInput!) {
   replaceGroupTags(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
 mutation ReplaceGroupLinks($input: ReplaceGroupLinksInput!) {
   replaceGroupLinks(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
@@ -157,32 +172,47 @@ mutation ReplaceGroupLinks($input: ReplaceGroupLinksInput!) {
 # another hands every member of the ancestors authority over everything this group owns.
 mutation ChangeGroupParent($input: ChangeGroupParentInput!) {
   changeGroupParent(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
 mutation AddGroupMember($input: AddGroupMemberInput!) {
   addGroupMember(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
 mutation RemoveGroupMember($input: RemoveGroupMemberInput!) {
   removeGroupMember(input: $input) {
-    id
+    ...PayloadErrors
+    group {
+      id
+    }
   }
 }
 
 mutation ArchiveGroup($input: ArchiveGroupInput!) {
   archiveGroup(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    group {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreGroup($input: RestoreGroupInput!) {
   restoreGroup(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    group {
+      id
+      status
+    }
   }
 }

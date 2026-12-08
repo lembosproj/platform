@@ -106,46 +106,70 @@ query ListWebhookDeliveries($webhookId: UUID!, $skip: Int, $take: Int) {
 
 mutation AddGroupWebhook($input: AddGroupWebhookInput!) {
   addGroupWebhook(input: $input) {
-    ...WebhookSigningKeyFields
+    ...PayloadErrors
+    webhookSigningKey {
+      ...WebhookSigningKeyFields
+    }
   }
 }
 
 mutation UpdateGroupWebhook($input: UpdateGroupWebhookInput!) {
   updateGroupWebhook(input: $input) {
-    ...WebhookFields
+    ...PayloadErrors
+    webhook {
+      ...WebhookFields
+    }
   }
 }
 
 mutation PauseGroupWebhook($id: UUID!) {
   pauseGroupWebhook(input: { id: $id }) {
-    ...WebhookFields
+    ...PayloadErrors
+    webhook {
+      ...WebhookFields
+    }
   }
 }
 
 mutation ResumeGroupWebhook($id: UUID!) {
   resumeGroupWebhook(input: { id: $id }) {
-    ...WebhookFields
+    ...PayloadErrors
+    webhook {
+      ...WebhookFields
+    }
   }
 }
 
 mutation SendWebhookTestEvent($id: UUID!) {
   sendWebhookTestEvent(input: { id: $id }) {
-    ...WebhookFields
+    ...PayloadErrors
+    webhook {
+      ...WebhookFields
+    }
   }
 }
 
 mutation RotateWebhookSigningKey($id: UUID!) {
   rotateWebhookSigningKey(input: { id: $id }) {
-    ...WebhookSigningKeyFields
+    ...PayloadErrors
+    webhookSigningKey {
+      ...WebhookSigningKeyFields
+    }
   }
 }
 
 mutation RemoveGroupWebhook($id: UUID!) {
-  removeGroupWebhook(input: { id: $id })
+  removeGroupWebhook(input: { id: $id }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation RedeliverWebhookDelivery($id: UUID!) {
-  redeliverWebhookDelivery(input: { id: $id })
+  redeliverWebhookDelivery(input: { id: $id }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 # The Worker's side, as the Notifier: what one request to an endpoint carries — a delivery owed, or the test event that

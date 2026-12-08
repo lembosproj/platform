@@ -15,11 +15,14 @@ query ResolvePipelineComponent($name: String!) {
 # with the artifact already registered, its first publish time included.
 mutation PublishPipelineArtifact($input: PublishArtifactInput!) {
   publishArtifact(input: $input) {
-    id
-    coordinate
-    publishedAt
-    component {
-      qualifiedName
+    ...PayloadErrors
+    artifact {
+      id
+      coordinate
+      publishedAt
+      component {
+        qualifiedName
+      }
     }
   }
 }

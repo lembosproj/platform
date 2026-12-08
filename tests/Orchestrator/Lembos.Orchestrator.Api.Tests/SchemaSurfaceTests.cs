@@ -302,7 +302,7 @@ public class SchemaSurfaceTests
     // on the machine that made the change.
     [TestMethod]
     [DataRow(null, "src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/Public/schema.graphql")]
-    [DataRow(null, "contracts/orchestrator.schema.graphql")]
+    [DataRow(PublicSurface.ContractSchema, "contracts/orchestrator.schema.graphql")]
     [DataRow(PublicSurface.InternalSchema, "src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/Internal/schema.graphql")]
     public async Task TheExportedSchemaMatchesTheBuiltSchema(string? schemaName, string file)
     {
@@ -337,6 +337,51 @@ public class SchemaSurfaceTests
 
         Assert.IsEmpty(internalFields, $"Internal fields in the public schema: {string.Join(", ", internalFields)}");
         Assert.IsNull(schema.SubscriptionType, "The public schema has subscriptions; every one is the platform's own.");
+    }
+
+    // Why: an interface keeps every type that implements it reachable. A payload only internal mutations return, made a
+    // Payload, would stay in the public schema with the access and session types it holds — secrets' shapes in the
+    // contract — though no public field returns it (ADR009).
+    [TestMethod]
+    public async Task ThePublicSchema_HasOnlyThePayloadsItsMutationsReturn()
+    {
+        var schema = await BuildSchemaAsync();
+
+        var returned = schema.MutationType!.Fields.Select(field => field.Type.NamedType().Name).ToHashSet();
+        var stranded = schema.Types
+            .OfType<IObjectTypeDefinition>()
+            .Where(type => type.Implements.Any(implemented => implemented.Name == "Payload") && !returned.Contains(type.Name))
+            .Select(type => type.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.IsEmpty(stranded, $"Payloads no public mutation returns: {string.Join(", ", stranded)}");
+        Assert.IsFalse(schema.Types.Any(type => type.Name == "InternalPayload"), "The public schema reaches InternalPayload.");
+    }
+
+    // Why: a field shaped for one of the Portal's screens is outside the API's promise. Published in the contract, a
+    // client would build on it, and the next change to that screen would break the client (ADR009).
+    [TestMethod]
+    public async Task TheContract_LeavesOutThePortalsFields()
+    {
+        var publicSchema = await BuildSchemaAsync();
+        var contract = await BuildSchemaAsync(PublicSurface.ContractSchema);
+
+        var portal = publicSchema.Types
+            .OfType<IObjectTypeDefinition>()
+            .SelectMany(type => type.Fields
+                .Where(field => field.Directives.Any(directive =>
+                    directive.Name == "tag" && directive.ToString()!.Contains($"\"{PortalOnlyAttribute.Tag}\"", StringComparison.Ordinal)))
+                .Select(field => (Type: type.Name, Field: field.Name)))
+            .ToList();
+        var published = portal
+            .Where(entry => contract.Types.OfType<IObjectTypeDefinition>()
+                .Any(type => type.Name == entry.Type && type.Fields.Any(field => field.Name == entry.Field)))
+            .Select(entry => $"{entry.Type}.{entry.Field}")
+            .ToList();
+
+        Assert.IsNotEmpty(portal, "No field carries the portal tag, so this test proves nothing.");
+        Assert.IsEmpty(published, $"Portal fields in the contract: {string.Join(", ", published)}");
     }
 
     // Why: the other half. The internal schema is everything the platform's machines may be served, the public

@@ -408,7 +408,7 @@ public partial class SpecVersionsTab : LembosComponentBase
             { sheet => sheet.SuccessMessage, "Layer removed." },
             {
                 sheet => sheet.OnConfirm,
-                async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(layer.Without(_specId, version)))
+                async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(layer.Without(_specId, version)), data => data.SetInstanceSpecDraftInputs)
             }
         }, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
 
@@ -615,7 +615,7 @@ public partial class SpecVersionsTab : LembosComponentBase
             var specId = (IsResource ? authoring.Data?.ResourceSpec?.Id : authoring.Data?.ComponentSpec?.Id) ?? Guid.Empty;
 
             var outcome = MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftDelivery.ExecuteAsync(
-                SpecDeliveryView.Input(specId, version.Id, design)));
+                SpecDeliveryView.Input(specId, version.Id, design)), data => data.SetInstanceSpecDraftDelivery);
 
             if (outcome.Succeeded)
                 await OnChanged.InvokeAsync();
@@ -646,7 +646,7 @@ public partial class SpecVersionsTab : LembosComponentBase
             var specId = (IsResource ? authoring.Data?.ResourceSpec?.Id : authoring.Data?.ComponentSpec?.Id) ?? Guid.Empty;
 
             var outcome = MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftDelivery.ExecuteAsync(
-                SpecDeliveryView.Input(specId, version.Id, SpecDeliveryView.Redraw(version, _environments, _stages))));
+                SpecDeliveryView.Input(specId, version.Id, SpecDeliveryView.Redraw(version, _environments, _stages))), data => data.SetInstanceSpecDraftDelivery);
 
             if (outcome.Succeeded)
                 await OnChanged.InvokeAsync();

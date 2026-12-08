@@ -32,6 +32,6 @@
         var result = await Orchestrator.ChangeUserEmail.ExecuteAsync(
             new ChangeUserEmailInput { Id = Id, Email = _email });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeUserEmail);
     }
 }

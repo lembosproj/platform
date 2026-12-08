@@ -3,5 +3,8 @@ query GetAuditEntriesPastRetention($take: Int!) {
 }
 
 mutation RemoveAuditEntriesPastRetention($input: RemoveAuditEntriesPastRetentionInput!) {
-  removeAuditEntriesPastRetention(input: $input)
+  removeAuditEntriesPastRetention(input: $input) {
+    ...InternalPayloadErrors
+    count
+  }
 }

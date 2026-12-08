@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using StrawberryShake;
 
@@ -62,9 +63,9 @@ internal sealed class InstanceStepRecorder(
     /// <remarks>A plan's report is its counts and its fingerprint, not the plan document.</remarks>
     public async Task CompleteAsync(string transcript, StepReport? report, CancellationToken ct)
     {
-        IOperationResult recorded = report switch
+        _ = report switch
         {
-            PlanFindings plan => await orchestrator.RecordPlan.ExecuteAsync(
+            PlanFindings plan => (await orchestrator.RecordPlan.ExecuteAsync(
                 new RecordPlanInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
@@ -78,9 +79,9 @@ internal sealed class InstanceStepRecorder(
                     Omitted = plan.Omitted,
                     Output = transcript
                 },
-                ct),
+                ct)).EnsureNoErrors(data => data.RecordPlan),
 
-            DiffFindings diff => await orchestrator.RecordDiff.ExecuteAsync(
+            DiffFindings diff => (await orchestrator.RecordDiff.ExecuteAsync(
                 new RecordDiffInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
@@ -92,9 +93,9 @@ internal sealed class InstanceStepRecorder(
                     Omitted = diff.Omitted,
                     Output = transcript
                 },
-                ct),
+                ct)).EnsureNoErrors(data => data.RecordDiff),
 
-            DriftFindings drift => await orchestrator.RecordDrift.ExecuteAsync(
+            DriftFindings drift => (await orchestrator.RecordDrift.ExecuteAsync(
                 new RecordDriftInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
@@ -129,11 +130,11 @@ internal sealed class InstanceStepRecorder(
                     UnchangedOmitted = drift.UnchangedOmitted,
                     Output = transcript
                 },
-                ct),
+                ct)).EnsureNoErrors(data => data.RecordDrift),
 
             AppliedFindings applied => await RecordApplyAsync(applied, error: null, transcript, ct),
 
-            OutputFindings published => await orchestrator.RecordOutputs.ExecuteAsync(
+            OutputFindings published => (await orchestrator.RecordOutputs.ExecuteAsync(
                 new RecordOutputsInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
@@ -155,27 +156,25 @@ internal sealed class InstanceStepRecorder(
                     StandingOmitted = published.StandingOmitted,
                     Output = transcript
                 },
-                ct),
+                ct)).EnsureNoErrors(data => data.RecordOutputs),
 
-            _ => await orchestrator.CompleteWorkflowStep.ExecuteAsync(
+            _ => (await orchestrator.CompleteWorkflowStep.ExecuteAsync(
                 new CompleteWorkflowStepInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
                     StepKey = step.StepKey,
                     Output = transcript
                 },
-                ct)
+                ct)).EnsureNoErrors(data => data.CompleteWorkflowStep)
         };
-
-        recorded.EnsureNoErrors();
     }
 
     /// <remarks>An apply that failed part of the way is recorded with what it did to each resource by then.</remarks>
     public async Task FailAsync(string error, string output, StepReport? report, CancellationToken ct)
     {
-        IOperationResult failed = report is AppliedFindings applied
+        _ = report is AppliedFindings applied
             ? await RecordApplyAsync(applied, error, output, ct)
-            : await orchestrator.FailWorkflowStep.ExecuteAsync(
+            : (await orchestrator.FailWorkflowStep.ExecuteAsync(
                 new FailWorkflowStepInput
                 {
                     GroupExecutionId = step.GroupExecutionId,
@@ -183,15 +182,13 @@ internal sealed class InstanceStepRecorder(
                     Error = error,
                     Output = output
                 },
-                ct);
-
-        failed.EnsureNoErrors();
+                ct)).EnsureNoErrors(data => data.FailWorkflowStep);
     }
 
     /// <summary>Records what an apply or a destroy did to each resource. With an error, the step failed.</summary>
     private async Task<IOperationResult> RecordApplyAsync(
         AppliedFindings applied, string? error, string output, CancellationToken ct) =>
-        await orchestrator.RecordApply.ExecuteAsync(
+        (await orchestrator.RecordApply.ExecuteAsync(
             new RecordApplyInput
             {
                 GroupExecutionId = step.GroupExecutionId,
@@ -212,7 +209,7 @@ internal sealed class InstanceStepRecorder(
                 Error = error,
                 Output = output
             },
-            ct);
+            ct)).EnsureNoErrors(data => data.RecordApply);
 
     /// <remarks>
     /// A cancel that reaches the tool always comes from a person (ADR012). A tool that had to be killed fails its step
@@ -236,7 +233,7 @@ internal sealed class InstanceStepRecorder(
             },
             ct);
 
-        cancelled.EnsureNoErrors();
+        cancelled.EnsureNoErrors(data => data.MarkGroupCancelled);
     }
 
     public async Task InterruptAsync(DateTimeOffset retryAt, CancellationToken ct)
@@ -250,7 +247,7 @@ internal sealed class InstanceStepRecorder(
             },
             ct);
 
-        interrupted.EnsureNoErrors();
+        interrupted.EnsureNoErrors(data => data.InterruptWorkflowStep);
     }
 
     internal static List<PlannedChangeInput>? ToInput(IReadOnlyList<PlannedChange>? changes) =>

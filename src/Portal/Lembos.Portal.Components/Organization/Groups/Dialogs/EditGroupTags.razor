@@ -26,6 +26,6 @@
         var result = await Orchestrator.ReplaceGroupTags.ExecuteAsync(
             new ReplaceGroupTagsInput { Id = Id, Tags = [.. _tags] });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ReplaceGroupTags);
     }
 }

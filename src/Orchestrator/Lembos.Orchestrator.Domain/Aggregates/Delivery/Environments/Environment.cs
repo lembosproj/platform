@@ -254,9 +254,6 @@ public class Environment : PublishableEntity<Principal, Group, EnvironmentVersio
     public EnvironmentVersion SetDraftInput(Guid versionId, string input, IEnumerable<InputValue> values, Guid? modifiedByUserId) =>
         Amend(versionId, modifiedByUserId, version => version.ReplaceInput(input, values));
 
-    public EnvironmentVersion ClearDraftInputValue(Guid versionId, string name, Guid? modifiedByUserId) =>
-        Amend(versionId, modifiedByUserId, version => version.ClearInputValue(name));
-
     /// <summary>
     /// Applies one section's change through the root, so the concurrency token is bumped and the amendment event is
     /// raised. Audit and drift both listen for that event.

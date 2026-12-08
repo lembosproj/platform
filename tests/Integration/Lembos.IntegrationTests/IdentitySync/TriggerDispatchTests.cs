@@ -86,11 +86,13 @@ public class TriggerDispatchTests
 
         // When
         var renamedAt = DateTime.UtcNow;
-        await PlatformCalls.GraphQlAsync(
+        var renamed = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!, $name: String!) { updateUserName(input: { id: $id, name: $name }) { id } }",
+            "mutation ($id: UUID!, $name: String!) "
+            + "{ updateUserName(input: { id: $id, name: $name }) { user { id } errors { __typename ... on Error { message } } } }",
             new { id = userId, name = $"Renamed {Guid.NewGuid():N}" },
             cancellationToken);
+        PlatformCalls.AssertMade(renamed);
 
         // Then — an invitation provisions rather than syncs, so any sync for this person is the rename's.
         var started = await DispatchedWorkflows.WaitForAsync(
@@ -115,11 +117,12 @@ public class TriggerDispatchTests
 
         // When
         var archivedAt = DateTime.UtcNow;
-        await PlatformCalls.GraphQlAsync(
+        var archived = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { id status } }",
+            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { user { id status } errors { __typename ... on Error { message } } } }",
             new { id = userId },
             cancellationToken);
+        PlatformCalls.AssertMade(archived);
 
         var started = await DispatchedWorkflows.WaitForAsync(
             temporal, PlatformWorkflows.UserIdentitySync, "user-identity-sync-", userId, archivedAt,
@@ -140,13 +143,13 @@ public class TriggerDispatchTests
         var response = await PlatformCalls.GraphQlAsync(
             token,
             "mutation ($name: String!, $email: String!) "
-            + "{ inviteUser(input: { name: $name, email: $email }) { id } }",
+            + "{ inviteUser(input: { name: $name, email: $email }) { user { id } errors { __typename ... on Error { message } } } }",
             new { name = $"Trigger Test {unique}", email = $"trigger-{unique}@lembos.test" },
             cancellationToken);
 
-        Assert.IsFalse(response.TryGetProperty("errors", out _), response.ToString());
+        PlatformCalls.AssertMade(response);
 
-        return response.GetProperty("data").GetProperty("inviteUser").GetProperty("id").GetGuid();
+        return response.GetProperty("data").GetProperty("inviteUser").GetProperty("user").GetProperty("id").GetGuid();
     }
 
     /// <summary>The triggers still owed for <paramref name="userId"/>.</summary>

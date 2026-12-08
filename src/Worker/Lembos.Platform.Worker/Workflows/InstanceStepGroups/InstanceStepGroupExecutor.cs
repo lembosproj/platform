@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Tools.Helm.Workflows;
 using StrawberryShake;
@@ -155,7 +156,7 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             var interrupted = await orchestrator.InterruptWorkflowStep.ExecuteAsync(
                 new InterruptWorkflowStepInput { GroupExecutionId = group.GroupExecutionId, StepKey = stepKey }, ct);
 
-            interrupted.EnsureNoErrors();
+            interrupted.EnsureNoErrors(data => data.InterruptWorkflowStep);
         }
 
         return await orchestrator.ReadInstanceStepGroupAsync(route.Request, ct);
@@ -219,9 +220,9 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             },
             ct);
 
-        started.EnsureNoErrors();
+        started.EnsureNoErrors(data => data.StartApply);
 
-        return started.Data?.StartApply ?? false;
+        return started.Data?.StartApply.MayApply ?? false;
     }
 
     private async Task<WorkInputs?> InputsAsync(InstanceStepGroupSnapshot group, CancellationToken ct)

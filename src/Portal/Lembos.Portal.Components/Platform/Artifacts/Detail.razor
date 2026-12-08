@@ -346,7 +346,7 @@
             confirmLabel: "Quarantine",
             success: "Artifact quarantined.",
             command: async reason => MutationOutcome.From(await Orchestrator.QuarantineArtifact
-                .ExecuteAsync(new QuarantineArtifactInput { Id = artifact.Id, Reason = reason })));
+                .ExecuteAsync(new QuarantineArtifactInput { Id = artifact.Id, Reason = reason }), data => data.QuarantineArtifact));
 
     private Task Release(IGetArtifact_Artifact artifact) =>
         ConfirmAsync(
@@ -358,7 +358,7 @@
             confirmLabel: "Release",
             success: "Artifact released.",
             command: async () => MutationOutcome.From(await Orchestrator.ReleaseArtifactFromQuarantine
-                .ExecuteAsync(new ReleaseArtifactFromQuarantineInput { Id = artifact.Id })));
+                .ExecuteAsync(new ReleaseArtifactFromQuarantineInput { Id = artifact.Id }), data => data.ReleaseArtifactFromQuarantine));
 
     private Task MarkUnavailable(IGetArtifact_Artifact artifact) =>
         ReasonAsync(
@@ -368,6 +368,6 @@
             confirmLabel: "Mark unavailable",
             success: "Artifact marked unavailable.",
             command: async reason => MutationOutcome.From(await Orchestrator.MarkArtifactUnavailable
-                .ExecuteAsync(new MarkArtifactUnavailableInput { Id = artifact.Id, Reason = reason })));
+                .ExecuteAsync(new MarkArtifactUnavailableInput { Id = artifact.Id, Reason = reason }), data => data.MarkArtifactUnavailable));
 
 }

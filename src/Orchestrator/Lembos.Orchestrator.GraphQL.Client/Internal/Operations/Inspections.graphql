@@ -8,5 +8,8 @@
 # first to arrive begins the reading and one sent again changes nothing. The Orchestrator moves the inspect's steps as
 # the parts arrive, and the last imports the reading where an author asked.
 mutation RecordSourceInterface($input: RecordSourceInterfaceInput!) {
-  recordSourceInterface(input: $input)
+  recordSourceInterface(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }

@@ -55,5 +55,5 @@
         {
             Id = Id, VersionId = VersionId, Enforcement = _enforcement, EvaluationPhase = _phase,
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-        }));
+        }), data => data.SetPolicyDraftEnforcement);
 }

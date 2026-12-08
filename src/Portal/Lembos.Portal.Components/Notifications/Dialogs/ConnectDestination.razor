@@ -39,12 +39,12 @@
         if (MyChannel is { } channel)
         {
             return MutationOutcome.From(await Orchestrator.ConnectMyNotificationChannel.ExecuteAsync(
-                new ConnectMyNotificationChannelInput { Channel = channel, Code = _code.Trim() }));
+                new ConnectMyNotificationChannelInput { Channel = channel, Code = _code.Trim() }), data => data.ConnectMyNotificationChannel);
         }
 
         var result = await Orchestrator.ConnectNotificationDestination.ExecuteAsync(
             new ConnectNotificationDestinationInput { Id = Id, Code = _code.Trim() });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ConnectNotificationDestination);
     }
 }

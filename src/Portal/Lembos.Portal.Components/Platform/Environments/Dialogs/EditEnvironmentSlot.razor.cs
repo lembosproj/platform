@@ -101,7 +101,7 @@ public partial class EditEnvironmentSlot : EnvironmentDraftSheet
             Replacing = SlotName,
             Slot = slot,
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-        })));
+        }), data => data.SetEnvironmentDraftSlot));
 
         if (Refusal is null)
             Dialog.Close(DialogResult.Ok(true));
@@ -129,7 +129,7 @@ public partial class EditEnvironmentSlot : EnvironmentDraftSheet
                             VersionId = VersionId,
                             Name = SlotName!,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-                        }))
+                        }), data => data.RemoveEnvironmentDraftSlot)
             }
         });
 

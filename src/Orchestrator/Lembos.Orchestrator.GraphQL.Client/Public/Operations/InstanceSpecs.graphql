@@ -13,7 +13,10 @@
 # exists so that the first version has somewhere to be published to.
 mutation CreateInstanceSpec($input: CreateInstanceSpecInput!) {
   createInstanceSpec(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
@@ -25,7 +28,10 @@ mutation CreateInstanceSpec($input: CreateInstanceSpecInput!) {
 
 mutation StartInstanceSpecDraft($input: StartInstanceSpecDraftInput!) {
   startInstanceSpecDraft(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
@@ -33,60 +39,87 @@ mutation StartInstanceSpecDraft($input: StartInstanceSpecDraftInput!) {
 # takes.
 mutation SetInstanceSpecDraftBlueprint($input: SetInstanceSpecDraftBlueprintInput!) {
   setInstanceSpecDraftBlueprint(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 # Where it runs, and the path a release walks. An environment kept keeps its overrides.
 mutation SetInstanceSpecDraftDelivery($input: SetInstanceSpecDraftDeliveryInput!) {
   setInstanceSpecDraftDelivery(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 # The version's values and each placed environment's overrides, whole.
 mutation SetInstanceSpecDraftInputs($input: SetInstanceSpecDraftInputsInput!) {
   setInstanceSpecDraftInputs(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 mutation SetInstanceSpecDraftRetention($input: SetInstanceSpecDraftRetentionInput!) {
   setInstanceSpecDraftRetention(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 mutation SetInstanceSpecDraftNotes($input: SetInstanceSpecDraftNotesInput!) {
   setInstanceSpecDraftNotes(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 mutation RenameInstanceSpecDraft($input: RenameInstanceSpecDraftInput!) {
   renameInstanceSpecDraft(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 # Removes the draft rather than withdrawing it, which is what frees the tag to be used again.
 mutation DiscardInstanceSpecDraftVersion($input: DiscardInstanceSpecDraftVersionInput!) {
   discardInstanceSpecDraftVersion(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 # Publishing a draft that already exists, under its own tag.
 mutation PublishExistingInstanceSpecVersion($input: PublishExistingInstanceSpecVersionInput!) {
   publishExistingInstanceSpecVersion(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
 # Discouraged, still resolvable. Anything already resolving through it keeps working.
 mutation DeprecateInstanceSpecVersion($input: DeprecateInstanceSpecVersionInput!) {
   deprecateInstanceSpecVersion(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
@@ -94,7 +127,10 @@ mutation DeprecateInstanceSpecVersion($input: DeprecateInstanceSpecVersionInput!
 # a working configuration.
 mutation WithdrawInstanceSpecVersion($input: WithdrawInstanceSpecVersionInput!) {
   withdrawInstanceSpecVersion(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 
@@ -103,7 +139,10 @@ mutation WithdrawInstanceSpecVersion($input: WithdrawInstanceSpecVersionInput!) 
 # not the platform-owned environment that satisfies it.
 mutation ChangeInstanceSpecOwner($input: ChangeInstanceSpecOwnerInput!) {
   changeInstanceSpecOwner(input: $input) {
-    id
+    ...PayloadErrors
+    instanceSpec {
+      id
+    }
   }
 }
 

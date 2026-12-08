@@ -31,10 +31,10 @@ public class AccountMailTests
 
         var invited = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($name: String!, $email: String!) { inviteUser(input: { name: $name, email: $email }) { id } }",
+            "mutation ($name: String!, $email: String!) { inviteUser(input: { name: $name, email: $email }) { user { id } errors { __typename ... on Error { message } } } }",
             new { name = "Invited Person", email },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(invited), invited.ToString());
+        PlatformCalls.AssertMade(invited);
 
         var (subject, text) = await MessageToAsync(email);
 
@@ -54,18 +54,22 @@ public class AccountMailTests
 
         var invited = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($name: String!, $email: String!) { inviteUser(input: { name: $name, email: $email }) { id } }",
+            "mutation ($name: String!, $email: String!) { inviteUser(input: { name: $name, email: $email }) { user { id } errors { __typename ... on Error { message } } } }",
             new { name = "Archived Invitee", email },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(invited), invited.ToString());
-        var id = invited.GetProperty("data").GetProperty("inviteUser").GetProperty("id").GetGuid();
+        PlatformCalls.AssertMade(invited);
+        var id = invited.GetProperty("data").GetProperty("inviteUser").GetProperty("user").GetProperty("id").GetGuid();
 
         var (_, text) = await MessageToAsync(email);
         var link = Regex.Match(text, @"/account/accept-invite\?[^\s""<>)]+").Value;
         Assert.IsFalse(string.IsNullOrEmpty(link), text);
 
-        await PlatformCalls.GraphQlAsync(
-            token, "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { id } }", new { id }, TestContext.CancellationToken);
+        var archived = await PlatformCalls.GraphQlAsync(
+            token,
+            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { user { id } errors { __typename ... on Error { message } } } }",
+            new { id },
+            TestContext.CancellationToken);
+        PlatformCalls.AssertMade(archived);
         await ClosedAsync(id);
 
         // When

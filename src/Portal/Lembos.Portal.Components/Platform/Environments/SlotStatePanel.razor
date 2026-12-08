@@ -342,7 +342,7 @@
             Color.Primary,
             $"'{SlotName}' is schedulable again.",
             async () => MutationOutcome.From(await Orchestrator.UncordonSlot.ExecuteAsync(
-                new UncordonSlotInput { Id = EnvironmentId, SlotName = SlotName })));
+                new UncordonSlotInput { Id = EnvironmentId, SlotName = SlotName }), data => data.UncordonSlot));
 
     /// <summary>
     /// Takes one placement away, from the row that says it has to leave — its owner's act, in their words.

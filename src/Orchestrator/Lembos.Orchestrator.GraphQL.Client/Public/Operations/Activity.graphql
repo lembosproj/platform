@@ -526,7 +526,10 @@ fragment AppliedChangeFields on AppliedChange {
 # Stops every group of a release that has not ended. Refused once the release reached production.
 mutation AbandonRelease($input: AbandonReleaseInput!) {
   abandonRelease(input: $input) {
-    id
+    ...PayloadErrors
+    release {
+      id
+    }
   }
 }
 

@@ -40,5 +40,5 @@
             RequiredCapabilities = [.. _capabilities],
             AllowsCrossTargetSlots = _crossTarget,
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-        }));
+        }), data => data.SetEnvironmentDraftHosting);
 }

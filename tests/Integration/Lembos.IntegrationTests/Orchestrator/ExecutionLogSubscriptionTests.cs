@@ -43,7 +43,10 @@ public class ExecutionLogSubscriptionTests
     private const string Append =
         """
         mutation Append($input: AppendExecutionLogInput!) {
-          appendExecutionLog(input: $input)
+          appendExecutionLog(input: $input) {
+            accepted
+            errors { __typename ... on Error { message } }
+          }
         }
         """;
 
@@ -230,6 +233,6 @@ public class ExecutionLogSubscriptionTests
             },
             ct);
 
-        Assert.IsFalse(result.TryGetProperty("errors", out var errors), errors.ToString());
+        PlatformCalls.AssertMade(result);
     }
 }

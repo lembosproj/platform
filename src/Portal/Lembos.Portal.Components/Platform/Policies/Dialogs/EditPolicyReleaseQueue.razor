@@ -40,5 +40,5 @@
         {
             Id = Id, VersionId = VersionId, ReleaseQueue = _discipline,
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-        }));
+        }), data => data.SetPolicyDraftReleaseQueue);
 }

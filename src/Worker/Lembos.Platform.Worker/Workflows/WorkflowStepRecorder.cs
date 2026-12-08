@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 
 namespace Lembos.Platform.Worker.Workflows;
@@ -24,7 +25,7 @@ internal static class WorkflowStepRecorder
     {
         var started = await orchestrator.StartWorkflowStep.ExecuteAsync(
             new StartWorkflowStepInput { GroupExecutionId = step.GroupExecutionId, StepKey = step.StepKey }, ct);
-        started.EnsureNoErrors();
+        started.EnsureNoErrors(data => data.StartWorkflowStep);
     }
 
     /// <summary>Marks a step inactive, with the reason nothing applied to it when it was reached.</summary>
@@ -42,7 +43,7 @@ internal static class WorkflowStepRecorder
                 Reason = reason
             },
             ct);
-        passed.EnsureNoErrors();
+        passed.EnsureNoErrors(data => data.MarkWorkflowStepInactive);
     }
 
     public static async Task FailStepAsync(
@@ -59,7 +60,7 @@ internal static class WorkflowStepRecorder
                 Error = error.Length > MaxError ? error[..MaxError] : error
             },
             ct);
-        failed.EnsureNoErrors();
+        failed.EnsureNoErrors(data => data.FailWorkflowStep);
     }
 
     /// <summary>

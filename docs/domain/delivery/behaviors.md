@@ -58,7 +58,7 @@ sequenceDiagram
 
     PlatformTeam->>Environment: StartDraftVersion("1.1.0", blueprintVersion, target, copyFrom: version in force)
     Environment->>Version: copy slots, outputs, values — on the blueprint version and target chosen
-    PlatformTeam->>Environment: SetDraftBlueprintVersion / SetDraftTarget / SetDraftSlot / SetDraftSlotOrder / SetDraftOutput / SetDraftInputValue
+    PlatformTeam->>Environment: SetDraftBlueprintVersion / SetDraftTarget / SetDraftSlot / SetDraftSlotOrder / SetDraftOutput / SetDraftInput
     Environment->>Version: one section, its own rules — put back whole if one refuses
     Environment-->>Environment: raise EnvironmentVersionAmendedDomainEvent
     PlatformTeam->>Environment: PublishVersion(draftId) — refused while its readiness withholds anything

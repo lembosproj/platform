@@ -1,6 +1,7 @@
 using Lembos.Core.Execution;
 using Lembos.Mail;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Workflows.Notifications.Infrastructure;
 using MimeKit;
 using StrawberryShake;
@@ -108,7 +109,7 @@ internal sealed class NotificationActivities(
             record.DeliveryId, record.Outcome, record.Reason, record.Post?.In, record.Post?.As,
             ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.RecordNotificationDelivery);
     }
 
     /// <returns>Not owed when the destination connected or was removed meanwhile; and where a chat holds it.</returns>
@@ -118,9 +119,9 @@ internal sealed class NotificationActivities(
         var result = await orchestrator.IssueNotificationDestinationCode.ExecuteAsync(
             destinationId, ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.IssueNotificationDestinationCode);
 
-        if (result.Data?.IssueNotificationDestinationCode is not { } issued)
+        if (result.Data?.IssueNotificationDestinationCode.NotificationDestinationCode is not { } issued)
             return new SentCode(Owed: false);
 
         var ct = ActivityExecutionContext.Current.CancellationToken;
@@ -163,7 +164,7 @@ internal sealed class NotificationActivities(
         var result = await orchestrator.RecordNotificationDestinationCodePost.ExecuteAsync(
             codePost.DestinationId, codePost.Post.In, codePost.Post.As, ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.RecordNotificationDestinationCodePost);
     }
 
     /// <summary>Edits a posted code to say it connected its destination, or that a newer one replaced it.</summary>

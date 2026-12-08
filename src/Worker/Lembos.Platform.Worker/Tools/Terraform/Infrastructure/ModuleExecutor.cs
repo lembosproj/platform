@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using Lembos.Platform.Worker.Tools.Execution.Configuration;
@@ -574,9 +575,9 @@ internal sealed class ModuleExecutor(
 
         var access = await orchestrator.IssueStateAccess.ExecuteAsync(context.Work.StateAccess(), ct);
 
-        access.EnsureNoErrors();
+        access.EnsureNoErrors(data => data.IssueStateAccess);
 
-        var issued = access.Data?.IssueStateAccess
+        var issued = access.Data?.IssueStateAccess.IssuedStateAccess
             ?? throw new InvalidOperationException($"No access to its state was issued for {context.Work}.");
 
         // The address is the Orchestrator's to say, and the work was prepared with it: a disagreement is work whose
@@ -599,9 +600,9 @@ internal sealed class ModuleExecutor(
     {
         var session = await orchestrator.IssueExecutionTargetSession.ExecuteAsync(context.Work.SessionOn(targetId), ct);
 
-        session.EnsureNoErrors();
+        session.EnsureNoErrors(data => data.IssueExecutionTargetSession);
 
-        var issued = session.Data?.IssueExecutionTargetSession
+        var issued = session.Data?.IssueExecutionTargetSession.ExecutionTargetSession
             ?? throw new InvalidOperationException($"No session was issued for target {targetId}.");
 
         return IssuedSession.From(issued);

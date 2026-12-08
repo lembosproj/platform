@@ -268,17 +268,23 @@ fragment GcsStateFields on GcsState {
 # password.
 mutation IssueStateAccess($input: IssueStateAccessInput!) {
   issueStateAccess(input: $input) {
-    address
-    username
-    password
-    expiresAt
-    mayWrite
+    ...InternalPayloadErrors
+    issuedStateAccess {
+      address
+      username
+      password
+      expiresAt
+      mayWrite
+    }
   }
 }
 
 mutation IssueExecutionTargetSession($input: IssueExecutionTargetSessionInput!) {
   issueExecutionTargetSession(input: $input) {
-    ...ExecutionTargetSessionFields
+    ...InternalPayloadErrors
+    executionTargetSession {
+      ...ExecutionTargetSessionFields
+    }
   }
 }
 
@@ -389,5 +395,8 @@ fragment AzureSubscriptionPlaceFields on AzureSubscriptionPlace {
 
 # A chunk of a step's live output, kept against the step's execution while it runs (ADR013).
 mutation AppendExecutionLog($input: AppendExecutionLogInput!) {
-  appendExecutionLog(input: $input)
+  appendExecutionLog(input: $input) {
+    ...InternalPayloadErrors
+    accepted
+  }
 }

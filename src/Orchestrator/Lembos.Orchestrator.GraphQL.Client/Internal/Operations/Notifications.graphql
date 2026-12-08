@@ -28,21 +28,30 @@ mutation RecordNotificationDelivery(
 ) {
   recordNotificationDelivery(
     input: { id: $id, outcome: $outcome, reason: $reason, postedIn: $postedIn, postedAs: $postedAs }
-  )
+  ) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation RecordNotificationDestinationCodePost($id: UUID!, $postedIn: String!, $postedAs: String!) {
-  recordNotificationDestinationCodePost(input: { id: $id, postedIn: $postedIn, postedAs: $postedAs })
+  recordNotificationDestinationCodePost(input: { id: $id, postedIn: $postedIn, postedAs: $postedAs }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation IssueNotificationDestinationCode($id: UUID!) {
   issueNotificationDestinationCode(input: { id: $id }) {
-    destinationId
-    to {
-      ...SendToFields
+    ...InternalPayloadErrors
+    notificationDestinationCode {
+      destinationId
+      to {
+        ...SendToFields
+      }
+      groupName
+      code
     }
-    groupName
-    code
   }
 }
 
@@ -86,27 +95,36 @@ fragment SendToTeamsChannel on TeamsChannelAddress {
 
 mutation IssueMailRelay {
   issueMailRelay(input: { reason: "Mail" }) {
-    credentialId
-    url
-    security
-    username
-    password
+    ...InternalPayloadErrors
+    mailRelayAccess {
+      credentialId
+      url
+      security
+      username
+      password
+    }
   }
 }
 
 mutation IssueSlackToken {
   issueChatCredential(input: { channel: "Slack", reason: "Slack notification" }) {
-    credentialId
-    credentialName
-    ...TokenAccessFields
+    ...InternalPayloadErrors
+    credentialAccess {
+      credentialId
+      credentialName
+      ...TokenAccessFields
+    }
   }
 }
 
 mutation IssueTeamsToken {
   issueChatCredential(input: { channel: "Teams", reason: "Teams notification" }) {
-    credentialId
-    credentialName
-    ...TeamsBotAccessFields
+    ...InternalPayloadErrors
+    credentialAccess {
+      credentialId
+      credentialName
+      ...TeamsBotAccessFields
+    }
   }
 }
 

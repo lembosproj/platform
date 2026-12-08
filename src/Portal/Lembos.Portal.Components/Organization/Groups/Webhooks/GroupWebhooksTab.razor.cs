@@ -220,7 +220,7 @@ public partial class GroupWebhooksTab : LembosComponentBase
             { confirm => confirm.SuccessMessage, "Webhook removed." },
             {
                 confirm => confirm.OnConfirm,
-                async () => MutationOutcome.From(await Orchestrator.RemoveGroupWebhook.ExecuteAsync(webhook.Id))
+                async () => MutationOutcome.From(await Orchestrator.RemoveGroupWebhook.ExecuteAsync(webhook.Id), data => data.RemoveGroupWebhook)
             }
         });
 
@@ -228,22 +228,19 @@ public partial class GroupWebhooksTab : LembosComponentBase
 
     private async Task PauseAsync(IWebhookFields webhook, bool paused)
     {
-        IOperationResult result = paused
-            ? await Orchestrator.PauseGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken)
-            : await Orchestrator.ResumeGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken);
+        var (outcome, changed) = paused
+            ? Read(await Orchestrator.PauseGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken),
+                data => data.PauseGroupWebhook, data => data.PauseGroupWebhook?.Webhook)
+            : Read(await Orchestrator.ResumeGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken),
+                data => data.ResumeGroupWebhook, data => data.ResumeGroupWebhook?.Webhook);
 
-        if (result.IsErrorResult())
+        if (!outcome.Succeeded)
         {
-            Snackbar.Add(result.Errors[0].Message, Severity.Error);
+            Snackbar.Add(outcome.Message ?? "The change was refused.", Severity.Error);
             return;
         }
 
-        Replace(result.Data switch
-        {
-            IPauseGroupWebhookResult pause => pause.PauseGroupWebhook,
-            IResumeGroupWebhookResult resume => resume.ResumeGroupWebhook,
-            _ => null
-        });
+        Replace(changed);
 
         Snackbar.Add(
             paused ? $"Paused {webhook.Name}: nothing new is sent to it."
@@ -252,17 +249,22 @@ public partial class GroupWebhooksTab : LembosComponentBase
             Severity.Success);
     }
 
+    private static (MutationOutcome Outcome, IWebhookFields? Webhook) Read<TData>(
+        IOperationResult<TData> result, Func<TData, IPayloadErrors?> payload, Func<TData, IWebhookFields?> webhook)
+        where TData : class =>
+        (MutationOutcome.From(result, payload), result.Data is { } data ? webhook(data) : null);
+
     private async Task SendTestEventAsync(IWebhookFields webhook)
     {
         var result = await Orchestrator.SendWebhookTestEvent.ExecuteAsync(webhook.Id, ComponentCancellationToken);
 
-        if (result.IsErrorResult())
+        if (MutationOutcome.From(result, data => data.SendWebhookTestEvent) is { Succeeded: false } refused)
         {
-            Snackbar.Add(result.Errors[0].Message, Severity.Error);
+            Snackbar.Add(refused.Message ?? "The change was refused.", Severity.Error);
             return;
         }
 
-        Replace(result.Data?.SendWebhookTestEvent);
+        Replace(result.Data?.SendWebhookTestEvent?.Webhook);
         Snackbar.Add($"A test event is on its way to {webhook.Url}.", Severity.Success);
     }
 

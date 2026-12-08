@@ -206,7 +206,7 @@ public partial class NotificationSettingsTab : LembosComponentBase
                 { dialog => dialog.SuccessMessage, $"{NotificationChannels.Label(channel)} disconnected." },
                 {
                     dialog => dialog.OnConfirm,
-                    async () => MutationOutcome.From(await Orchestrator.RemoveMyNotificationChannel.ExecuteAsync(channel))
+                    async () => MutationOutcome.From(await Orchestrator.RemoveMyNotificationChannel.ExecuteAsync(channel), data => data.RemoveMyNotificationChannel)
                 }
             });
 
@@ -214,13 +214,13 @@ public partial class NotificationSettingsTab : LembosComponentBase
     {
         var result = await Orchestrator.RequestMyNotificationCode.ExecuteAsync(channel, ComponentCancellationToken);
 
-        if (result.IsErrorResult())
+        if (MutationOutcome.From(result, data => data.RequestMyNotificationCode) is { Succeeded: false } refused)
         {
-            Snackbar.Add(result.Errors[0].Message, Severity.Error);
+            Snackbar.Add(refused.Message ?? "The change was refused.", Severity.Error);
             return;
         }
 
-        Show(result.Data?.RequestMyNotificationCode);
+        Show(result.Data?.RequestMyNotificationCode?.NotificationSettings);
         Snackbar.Add($"A new code is on its way to your {NotificationChannels.Label(channel)}.", Severity.Success);
     }
 
@@ -261,7 +261,7 @@ public partial class NotificationSettingsTab : LembosComponentBase
             { dialog => dialog.SuccessMessage, "Address removed." },
             {
                 dialog => dialog.OnConfirm,
-                async () => MutationOutcome.From(await Orchestrator.RemoveGroupNotificationDestination.ExecuteAsync(destination.Id))
+                async () => MutationOutcome.From(await Orchestrator.RemoveGroupNotificationDestination.ExecuteAsync(destination.Id), data => data.RemoveGroupNotificationDestination)
             }
         });
 
@@ -269,13 +269,13 @@ public partial class NotificationSettingsTab : LembosComponentBase
     {
         var result = await Orchestrator.RequestNotificationDestinationCode.ExecuteAsync(destination.Id, ComponentCancellationToken);
 
-        if (result.IsErrorResult())
+        if (MutationOutcome.From(result, data => data.RequestNotificationDestinationCode) is { Succeeded: false } refused)
         {
-            Snackbar.Add(result.Errors[0].Message, Severity.Error);
+            Snackbar.Add(refused.Message ?? "The change was refused.", Severity.Error);
             return;
         }
 
-        Show(result.Data?.RequestNotificationDestinationCode);
+        Show(result.Data?.RequestNotificationDestinationCode?.NotificationSettings);
         Snackbar.Add($"A new code is on its way to {Named(destination)}.", Severity.Success);
     }
 
@@ -291,13 +291,13 @@ public partial class NotificationSettingsTab : LembosComponentBase
             },
             ComponentCancellationToken);
 
-        if (result.IsErrorResult())
+        if (MutationOutcome.From(result, data => data.UpdateGroupNotificationDestination) is { Succeeded: false } refused)
         {
-            Snackbar.Add(result.Errors[0].Message, Severity.Error);
+            Snackbar.Add(refused.Message ?? "The change was refused.", Severity.Error);
             return;
         }
 
-        Show(result.Data?.UpdateGroupNotificationDestination);
+        Show(result.Data?.UpdateGroupNotificationDestination?.NotificationSettings);
         Snackbar.Add(paused ? $"Paused {Named(destination)}." : $"Sending to {Named(destination)} again.", Severity.Success);
     }
 

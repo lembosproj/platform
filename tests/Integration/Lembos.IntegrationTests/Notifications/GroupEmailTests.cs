@@ -21,25 +21,25 @@ public partial class GroupEmailTests
 
     private const string CreateGroup = """
         mutation CreateGroup($input: CreateGroupInput!) {
-          createGroup(input: $input) { id }
+          createGroup(input: $input) { group { id } errors { __typename ... on Error { message } } }
         }
         """;
 
     private const string AddGroupMember = """
         mutation AddGroupMember($input: AddGroupMemberInput!) {
-          addGroupMember(input: $input) { id }
+          addGroupMember(input: $input) { group { id } errors { __typename ... on Error { message } } }
         }
         """;
 
     private const string AddEmail = """
         mutation AddEmail($input: AddGroupNotificationDestinationInput!) {
-          addGroupNotificationDestination(input: $input) { channels }
+          addGroupNotificationDestination(input: $input) { notificationSettings { channels } errors { __typename ... on Error { message } } }
         }
         """;
 
     private const string Connect = """
         mutation Connect($input: ConnectNotificationDestinationInput!) {
-          connectNotificationDestination(input: $input) { channels }
+          connectNotificationDestination(input: $input) { notificationSettings { channels } errors { __typename ... on Error { message } } }
         }
         """;
 
@@ -58,14 +58,14 @@ public partial class GroupEmailTests
         var created = await PlatformCalls.GraphQlAsync(
             token, CreateGroup, new { input = new { name = $"mail-{Guid.CreateVersion7():N}"[..24] } },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(created), created.ToString());
-        var groupId = created.GetProperty("data").GetProperty("createGroup").GetProperty("id").GetGuid();
+        PlatformCalls.AssertMade(created);
+        var groupId = created.GetProperty("data").GetProperty("createGroup").GetProperty("group").GetProperty("id").GetGuid();
 
         // A member, so the administrator reaches the group they set an address for.
         var joined = await PlatformCalls.GraphQlAsync(
             token, AddGroupMember, new { input = new { id = groupId, userId = Core.Authorization.GlobalAdminUser.Id } },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(joined), joined.ToString());
+        PlatformCalls.AssertMade(joined);
 
         var added = await PlatformCalls.GraphQlAsync(
             token, AddEmail,
@@ -80,14 +80,14 @@ public partial class GroupEmailTests
                 }
             },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(added), added.ToString());
+        PlatformCalls.AssertMade(added);
         Assert.AreEqual("Pending", await ConnectionOfAsync(address));
 
         var code = await CodeSentToAsync(address);
 
         var connected = await PlatformCalls.GraphQlAsync(
             token, Connect, new { input = new { id = await DestinationIdAsync(address), code } }, TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(connected), connected.ToString());
+        PlatformCalls.AssertMade(connected);
         Assert.AreEqual("Connected", await ConnectionOfAsync(address));
     }
 

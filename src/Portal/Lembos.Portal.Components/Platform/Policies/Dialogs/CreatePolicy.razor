@@ -55,5 +55,5 @@
             OwnerId = _owner?.Id ?? Guid.Empty,
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
             Scope = _scope.Count == 0 ? null : new PolicyScopeInput { EntityTypes = [.. _scope] }
-        }));
+        }), data => data.CreatePolicy);
 }

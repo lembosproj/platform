@@ -166,4 +166,42 @@ internal static class PlatformCalls
                 errors.EnumerateArray().Select(error =>
                     error.TryGetProperty("message", out var message) ? message.GetString() : null))
             : string.Empty;
+
+    /// <summary>
+    /// The <c>__typename</c> of every refusal in every mutation payload a response carries, or empty when none
+    /// was refused there.
+    /// </summary>
+    /// <remarks>
+    /// Read from every field of <c>data</c>, so a document that aliases many mutations is read whole. Only the refusals
+    /// a caller acts on come back in a payload (ADR009); a mutation refused because of who asks (not signed in, not
+    /// allowed) has a null <c>data</c> and is read with <see cref="ErrorCodesOf"/>.
+    /// </remarks>
+    internal static IReadOnlyList<string> PayloadErrorsOf(JsonElement response) =>
+        response.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object
+            ? [.. data.EnumerateObject()
+                .Where(field => field.Value.ValueKind == JsonValueKind.Object
+                    && field.Value.TryGetProperty("errors", out var errors)
+                    && errors.ValueKind == JsonValueKind.Array)
+                .SelectMany(field => field.Value.GetProperty("errors").EnumerateArray())
+                .Select(error => error.TryGetProperty("__typename", out var type)
+                    ? type.GetString() ?? string.Empty
+                    : string.Empty)]
+            : [];
+
+    /// <summary>
+    /// Asserts that every mutation in <paramref name="response"/> was made: no GraphQL error, and no refusal in
+    /// any payload.
+    /// </summary>
+    /// <remarks>
+    /// Both, because invalid input, a broken rule, a missing subject and a lost race answer in the payload and
+    /// leave the response's own <c>errors</c> out (ADR009). Checking the response alone would pass a change
+    /// that was never made.
+    /// </remarks>
+    internal static void AssertMade(JsonElement response, string? because = null)
+    {
+        var message = because is null ? response.ToString() : $"{because}: {response}";
+
+        Assert.IsEmpty(ErrorCodesOf(response), message);
+        Assert.IsEmpty(PayloadErrorsOf(response), message);
+    }
 }

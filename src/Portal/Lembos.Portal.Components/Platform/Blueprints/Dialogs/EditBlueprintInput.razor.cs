@@ -66,7 +66,7 @@ public partial class EditBlueprintInput : BlueprintRowSheet
                 Bindings = bindings,
                 Limits = draft.LimitInputs(),
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }))
+            }), data => data.UpdateInputDefinition)
             : MutationOutcome.From(await Orchestrator.AddInputDefinition.ExecuteAsync(new AddInputDefinitionInput
             {
                 Id = BlueprintId,
@@ -80,7 +80,7 @@ public partial class EditBlueprintInput : BlueprintRowSheet
                 Bindings = bindings,
                 Limits = draft.LimitInputs(),
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            })));
+            }), data => data.AddInputDefinition));
     }
 
     private Task RemoveInput() =>
@@ -94,5 +94,5 @@ public partial class EditBlueprintInput : BlueprintRowSheet
                     Level = Level,
                     InputNames = [InputName!],
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-                })));
+                }), data => data.RemoveInputDefinitions));
 }

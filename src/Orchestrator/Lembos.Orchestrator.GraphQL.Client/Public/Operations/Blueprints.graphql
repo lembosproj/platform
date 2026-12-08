@@ -110,22 +110,31 @@ query GetBlueprint($id: UUID!) {
 
 mutation CreateBlueprint($input: CreateBlueprintInput!) {
   createBlueprint(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    blueprint {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameBlueprint($input: RenameBlueprintInput!) {
   renameBlueprint(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    blueprint {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateBlueprintDescription($input: UpdateBlueprintDescriptionInput!) {
   updateBlueprintDescription(input: $input) {
-    id
-    description
+    ...PayloadErrors
+    blueprint {
+      id
+      description
+    }
   }
 }
 
@@ -133,14 +142,20 @@ mutation UpdateBlueprintDescription($input: UpdateBlueprintDescriptionInput!) {
 # catalogue can be filtered by rather than how anything already published is applied.
 mutation ChangeBlueprintToolType($input: ChangeBlueprintToolTypeInput!) {
   changeBlueprintToolType(input: $input) {
-    id
-    toolType
+    ...PayloadErrors
+    blueprint {
+      id
+      toolType
+    }
   }
 }
 
 mutation ChangeBlueprintOwner($input: ChangeBlueprintOwnerInput!) {
   changeBlueprintOwner(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -148,24 +163,33 @@ mutation ChangeBlueprintOwner($input: ChangeBlueprintOwnerInput!) {
 # version of this blueprint, while everything already pinned keeps resolving.
 mutation DeprecateBlueprint($input: DeprecateBlueprintInput!) {
   deprecateBlueprint(input: $input) {
-    id
-    status
-    deprecationReason
+    ...PayloadErrors
+    blueprint {
+      id
+      status
+      deprecationReason
+    }
   }
 }
 
 mutation ArchiveBlueprint($input: ArchiveBlueprintInput!) {
   archiveBlueprint(input: $input) {
-    id
-    status
-    archiveReason
+    ...PayloadErrors
+    blueprint {
+      id
+      status
+      archiveReason
+    }
   }
 }
 
 mutation RestoreBlueprint($input: RestoreBlueprintInput!) {
   restoreBlueprint(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    blueprint {
+      id
+      status
+    }
   }
 }
 
@@ -178,20 +202,29 @@ mutation RestoreBlueprint($input: RestoreBlueprintInput!) {
 
 mutation DraftBlueprintVersion($input: DraftBlueprintVersionInput!) {
   draftBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 # Removed outright, freeing its tag: nothing can have pinned a draft.
 mutation DiscardBlueprintDraftVersion($input: DiscardBlueprintDraftVersionInput!) {
   discardBlueprintDraftVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation PublishExistingBlueprintVersion($input: PublishExistingBlueprintVersionInput!) {
   publishExistingBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -199,14 +232,20 @@ mutation PublishExistingBlueprintVersion($input: PublishExistingBlueprintVersion
 # suspects a published one has moved.
 mutation RequestBlueprintVersionCheck($input: RequestBlueprintVersionCheckInput!) {
   requestBlueprintVersionCheck(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 # Discouraged, not broken: still resolvable for anything already pinned to it.
 mutation DeprecateBlueprintVersion($input: DeprecateBlueprintVersionInput!) {
   deprecateBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -214,13 +253,19 @@ mutation DeprecateBlueprintVersion($input: DeprecateBlueprintVersionInput!) {
 # configuration, which is why this one asks for a reason and the reader is told what it costs.
 mutation WithdrawBlueprintVersion($input: WithdrawBlueprintVersionInput!) {
   withdrawBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation ReactivateBlueprintVersion($input: ReactivateBlueprintVersionInput!) {
   reactivateBlueprintVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -231,19 +276,28 @@ mutation ReactivateBlueprintVersion($input: ReactivateBlueprintVersionInput!) {
 
 mutation RenameBlueprintDraftVersion($input: RenameBlueprintDraftVersionInput!) {
   renameBlueprintDraftVersion(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation UpdateBlueprintDraftNotes($input: UpdateBlueprintDraftNotesInput!) {
   updateBlueprintDraftNotes(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation UpdateBlueprintDraftTool($input: UpdateBlueprintDraftToolInput!) {
   updateBlueprintDraftTool(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -251,56 +305,83 @@ mutation UpdateBlueprintDraftTool($input: UpdateBlueprintDraftToolInput!) {
 # finds it. The sheet follows the candidate until it is promoted or refused.
 mutation ProposeBlueprintDraftSource($input: ProposeBlueprintDraftSourceInput!) {
   proposeBlueprintDraftSource(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 # For a source host that is down, not an artifact that is missing. Publishing still waits for a check.
 mutation SaveBlueprintDraftSourceUnchecked($input: SaveBlueprintDraftSourceUncheckedInput!) {
   saveBlueprintDraftSourceUnchecked(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation UpdateBlueprintDraftComposition($input: UpdateBlueprintDraftCompositionInput!) {
   updateBlueprintDraftComposition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation AddInputDefinition($input: AddInputDefinitionInput!) {
   addInputDefinition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation UpdateInputDefinition($input: UpdateInputDefinitionInput!) {
   updateInputDefinition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation RemoveInputDefinitions($input: RemoveInputDefinitionsInput!) {
   removeInputDefinitions(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation AddOutputDefinition($input: AddOutputDefinitionInput!) {
   addOutputDefinition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation UpdateOutputDefinition($input: UpdateOutputDefinitionInput!) {
   updateOutputDefinition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation RemoveOutputDefinition($input: RemoveOutputDefinitionInput!) {
   removeOutputDefinition(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -310,13 +391,19 @@ mutation RemoveOutputDefinition($input: RemoveOutputDefinitionInput!) {
 # the draft's.
 mutation SetBlueprintDraftDriftIgnores($input: SetBlueprintDraftDriftIgnoresInput!) {
   setBlueprintDraftDriftIgnores(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation SetBlueprintDraftRunsOn($input: SetBlueprintDraftRunsOnInput!) {
   setBlueprintDraftRunsOn(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -324,13 +411,19 @@ mutation SetBlueprintDraftRunsOn($input: SetBlueprintDraftRunsOnInput!) {
 # before the rename keep resolving.
 mutation SetOutputFallback($input: SetOutputFallbackInput!) {
   setOutputFallback(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation RemoveOutputFallback($input: RemoveOutputFallbackInput!) {
   removeOutputFallback(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -338,13 +431,19 @@ mutation RemoveOutputFallback($input: RemoveOutputFallbackInput!) {
 # environment.slot.dimensions.<name>.
 mutation SetBlueprintDraftDimension($input: SetBlueprintDraftDimensionInput!) {
   setBlueprintDraftDimension(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation RemoveBlueprintDraftDimension($input: RemoveBlueprintDraftDimensionInput!) {
   removeBlueprintDraftDimension(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
@@ -863,7 +962,10 @@ fragment OutputFallbackFields on OutputFallback {
 # Importing from a draft level's source: asked for, then followed until the reading it waits on lands.
 mutation ImportFromSource($input: ImportFromSourceInput!) {
   importFromSource(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 

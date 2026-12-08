@@ -23,6 +23,6 @@
         var result = await Orchestrator.ReplaceGroupLinks.ExecuteAsync(
             new ReplaceGroupLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ReplaceGroupLinks);
     }
 }

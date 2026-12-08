@@ -343,7 +343,7 @@
                 Id = api.Id,
                 Name = name,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
-            })));
+            }), data => data.RenameApi));
 
     private Task EditDetails(IGetApi_Api api) =>
         ShowDialogAsync<EditMetadataDialog>($"Edit {api.QualifiedName}", new DialogParameters
@@ -367,7 +367,7 @@
                                 Tags = tags,
                                 Links = links,
                                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
-                            })))
+                            }), data => data.UpdateApiMetadata))
             }
         });
 
@@ -401,7 +401,7 @@
                 nameof(MoveToSystemDialog.Move),
                 new Func<Guid?, Task<MutationOutcome>>(async systemId => MutationOutcome.From(
                     await Orchestrator.ChangeApiSoftwareSystem.ExecuteAsync(
-                        new ChangeApiSoftwareSystemInput { Id = api.Id, SoftwareSystemId = systemId })))
+                        new ChangeApiSoftwareSystemInput { Id = api.Id, SoftwareSystemId = systemId }), data => data.ChangeApiSoftwareSystem))
             }
         });
 
@@ -415,7 +415,7 @@
                         Id = api.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(api.Id)
-                    })));
+                    }), data => data.ChangeApiOwner));
 
     // ── A draft, section by section (ADR017) ──
     //
@@ -447,7 +447,7 @@
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    })))
+                    }), data => data.DraftApiSpecVersion))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -474,7 +474,7 @@
                             VersionId = version.Id,
                             VersionTag = tag,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                        })))
+                        }), data => data.RenameApiSpecDraft))
             },
             { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
         });
@@ -491,7 +491,7 @@
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
             command: async () => MutationOutcome.From(await Orchestrator.DiscardApiSpecDraft.ExecuteAsync(
-                new DiscardApiSpecDraftInput { Id = Id, VersionId = version.Id })),
+                new DiscardApiSpecDraftInput { Id = Id, VersionId = version.Id }), data => data.DiscardApiSpecDraft),
             confirmColor: Color.Error);
 
     private Task EditNotes(IGetApi_Api_SpecVersions version) =>
@@ -504,7 +504,7 @@
                     VersionId = version.Id,
                     Description = notes,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                })));
+                }), data => data.SetApiSpecDraftNotes));
 
     private Task EditDocument(IGetApi_Api_SpecVersions version) =>
         ShowDialogAsync<Forms.EditApiSpecDocument>($"{version.VersionTag} · document", new DialogParameters
@@ -524,7 +524,7 @@
             },
             {
                 sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishApiSpecDraftVersion
-                    .ExecuteAsync(new PublishApiSpecDraftVersionInput { Id = Id, VersionTag = version.VersionTag }))
+                    .ExecuteAsync(new PublishApiSpecDraftVersionInput { Id = Id, VersionTag = version.VersionTag }), data => data.PublishApiSpecDraftVersion)
             }
         });
 
@@ -534,14 +534,14 @@
             consequence: "Anything already calling it keeps calling it. Archiving describes intent; it does not turn anything off.",
             success: "API archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveApi
-                .ExecuteAsync(new ArchiveApiInput { Id = api.Id })));
+                .ExecuteAsync(new ArchiveApiInput { Id = api.Id }), data => data.ArchiveApi));
 
     private Task Restore(IGetApi_Api api) =>
         RestoreAsync(api.QualifiedName,
             message: "The interface becomes available again as something to integrate against.",
             success: "API restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreApi
-                .ExecuteAsync(new RestoreApiInput { Id = api.Id })));
+                .ExecuteAsync(new RestoreApiInput { Id = api.Id }), data => data.RestoreApi));
 
     /// <summary>
     /// The API's links in the shape the metadata command takes them.

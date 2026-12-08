@@ -121,7 +121,7 @@
         if (!_suspend)
         {
             return Suspended
-                ? MutationOutcome.From(await Orchestrator.ResumeReleases.ExecuteAsync(new ResumeReleasesInput { Id = SpecId }))
+                ? MutationOutcome.From(await Orchestrator.ResumeReleases.ExecuteAsync(new ResumeReleasesInput { Id = SpecId }), data => data.ResumeReleases)
                 : MutationOutcome.Ok;
         }
 
@@ -131,6 +131,6 @@
             Reason = _reason ?? string.Empty,
             EnvironmentIds = [.. _environments],
             Stages = [.. _stages]
-        }));
+        }), data => data.SuspendReleases);
     }
 }

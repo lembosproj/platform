@@ -322,7 +322,7 @@
                 SlotTool = _slotTool,
                 GeneratesTargets = targets,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }));
+            }), data => data.UpdateBlueprintDraftComposition);
 
     private static TargetGenerationInput Stored(ITargetGenerationFields generation) => new()
     {

@@ -309,7 +309,7 @@
                         TargetId = draft.TargetId ?? Guid.Empty,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    })))
+                    }), data => data.StartEnvironmentDraft))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -336,7 +336,7 @@
                             VersionId = version.Id,
                             VersionTag = tag,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                        })))
+                        }), data => data.RenameEnvironmentDraft))
             },
             { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
         });
@@ -355,7 +355,7 @@
                     VersionId = version.Id,
                     Description = notes,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                })));
+                }), data => data.SetEnvironmentDraftNotes));
 
     private Task DiscardDraft(IGetEnvironment_Environment_Versions version) =>
         ConfirmAsync(
@@ -365,7 +365,7 @@
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
             command: async () => MutationOutcome.From(await Orchestrator.DiscardEnvironmentDraftVersion.ExecuteAsync(
-                new DiscardEnvironmentDraftVersionInput { Id = Id, VersionId = version.Id })),
+                new DiscardEnvironmentDraftVersionInput { Id = Id, VersionId = version.Id }), data => data.DiscardEnvironmentDraftVersion),
             confirmColor: Color.Error);
 
     private Task EditBlueprintVersion(IGetEnvironment_Environment_Versions version) =>
@@ -530,7 +530,7 @@
                     Id = environment.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
-                })));
+                }), data => data.RenameEnvironment));
 
     private Task EditDescription(IGetEnvironment_Environment environment) =>
         EditDescriptionAsync(environment.QualifiedName, environment.Description,
@@ -541,7 +541,7 @@
                     Id = environment.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
-                })));
+                }), data => data.UpdateEnvironmentDescription));
 
     private Task ChangeOwner(IGetEnvironment_Environment environment) =>
         ChangeOwnerAsync(environment.QualifiedName,
@@ -553,7 +553,7 @@
                         Id = environment.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(environment.Id)
-                    })));
+                    }), data => data.ChangeEnvironmentOwner));
 
     private Task Archive(IGetEnvironment_Environment environment) =>
         ReasonAsync(
@@ -564,14 +564,14 @@
             confirmLabel: "Archive",
             success: "Environment archived.",
             command: async reason => MutationOutcome.From(await Orchestrator.ArchiveEnvironment
-                .ExecuteAsync(new ArchiveEnvironmentInput { Id = environment.Id, Reason = reason })));
+                .ExecuteAsync(new ArchiveEnvironmentInput { Id = environment.Id, Reason = reason }), data => data.ArchiveEnvironment));
 
     private Task Restore(IGetEnvironment_Environment environment) =>
         RestoreAsync(environment.QualifiedName,
             message: "The environment may be published into and built again.",
             success: "Environment restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreEnvironment
-                .ExecuteAsync(new RestoreEnvironmentInput { Id = environment.Id })));
+                .ExecuteAsync(new RestoreEnvironmentInput { Id = environment.Id }), data => data.RestoreEnvironment));
 
     // ── Freezing releases ──
 
@@ -584,7 +584,7 @@
             confirmLabel: "Freeze",
             success: "Releases frozen.",
             command: async reason => MutationOutcome.From(await Orchestrator.FreezeEnvironmentReleases
-                .ExecuteAsync(new FreezeEnvironmentReleasesInput { Id = environment.Id, Reason = reason })));
+                .ExecuteAsync(new FreezeEnvironmentReleasesInput { Id = environment.Id, Reason = reason }), data => data.FreezeEnvironmentReleases));
 
     private Task UnfreezeReleases(IGetEnvironment_Environment environment) =>
         ConfirmAsync(
@@ -594,7 +594,7 @@
             confirmLabel: "Lift freeze",
             success: "Release freeze lifted.",
             command: async () => MutationOutcome.From(await Orchestrator.UnfreezeEnvironmentReleases
-                .ExecuteAsync(new UnfreezeEnvironmentReleasesInput { Id = environment.Id })));
+                .ExecuteAsync(new UnfreezeEnvironmentReleasesInput { Id = environment.Id }), data => data.UnfreezeEnvironmentReleases));
 
     // ── Tearing a slot down ──
 
@@ -671,7 +671,7 @@
             confirmLabel: "Recreate",
             success: $"Recreating '{slot.SlotName}'.",
             command: async () => MutationOutcome.From(await Orchestrator.RecreateEnvironmentInstance
-                .ExecuteAsync(new RecreateEnvironmentInstanceInput { Id = slot.Id }))));
+                .ExecuteAsync(new RecreateEnvironmentInstanceInput { Id = slot.Id }), data => data.RecreateEnvironmentInstance)));
 
     /// <summary>The environment's teardown. Its workflow opens once it is made.</summary>
     private async Task TearDownEnvironment(IGetEnvironment_Environment environment)
@@ -773,7 +773,7 @@
                     Id = Id,
                     VersionId = version.Id,
                     Reason = reason
-                })));
+                }), data => data.DeprecateEnvironmentVersion));
 
     /// <summary>
     /// Takes a version out of service.
@@ -796,7 +796,7 @@
                     Id = Id,
                     VersionId = version.Id,
                     Reason = reason
-                })));
+                }), data => data.WithdrawEnvironmentVersion));
 
     // ── What has been built here ──
 

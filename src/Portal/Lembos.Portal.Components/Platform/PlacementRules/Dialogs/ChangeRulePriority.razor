@@ -29,5 +29,5 @@
 
     private async Task<MutationOutcome> Submit() =>
         MutationOutcome.From(await Orchestrator.ChangePlacementRulePriority.ExecuteAsync(
-            new ChangePlacementRulePriorityInput { Id = Id, Priority = _priority }));
+            new ChangePlacementRulePriorityInput { Id = Id, Priority = _priority }), data => data.ChangePlacementRulePriority);
 }

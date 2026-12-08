@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Workflows.Webhooks.Infrastructure;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -57,7 +58,7 @@ internal sealed class WebhookActivities(
             new RecordWebhookDeliveryInput { Id = deliveryId, Outcome = outcome, StatusCode = statusCode, Error = error },
             ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.RecordWebhookDelivery);
     }
 
     [Activity(WebhookActivityNames.Connect)]
@@ -66,7 +67,7 @@ internal sealed class WebhookActivities(
         var result = await orchestrator.ConnectWebhook.ExecuteAsync(
             webhookId, url, ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.ConnectWebhook);
     }
 
     [Activity(WebhookActivityNames.RecordVerificationFailure)]
@@ -75,7 +76,7 @@ internal sealed class WebhookActivities(
         var result = await orchestrator.RecordWebhookVerificationFailure.ExecuteAsync(
             webhookId, url, reason, ActivityExecutionContext.Current.CancellationToken);
 
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.RecordWebhookVerificationFailure);
     }
 
     private static WebhookRequest? Owed(IWebhookRequestFields? owed) =>

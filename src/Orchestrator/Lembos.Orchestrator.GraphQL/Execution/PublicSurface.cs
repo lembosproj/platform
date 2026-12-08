@@ -17,6 +17,11 @@ public static class PublicSurface
     /// <summary>The schema the platform's machines are served, by name.</summary>
     public const string InternalSchema = "internal";
 
+    /// <summary>
+    /// The public schema without the fields shaped for the Portal: what <c>contracts/</c> publishes, and never served.
+    /// </summary>
+    public const string ContractSchema = "contract";
+
     public const string PublicPath = "/graphql";
 
     public const string InternalPath = "/internal/graphql";
@@ -31,6 +36,33 @@ public static class PublicSurface
     private sealed class InternalField
     {
         public static readonly InternalField Instance = new();
+    }
+
+    /// <summary>Marks a field shaped for one of the Portal's screens, which the published contract leaves out.</summary>
+    internal static void MarkPortal(IObjectFieldDescriptor descriptor) =>
+        descriptor.Extend().Configuration.Features.Set(PortalField.Instance);
+
+    private sealed class PortalField
+    {
+        public static readonly PortalField Instance = new();
+    }
+
+    /// <summary>Leaves the Portal's fields out of the contract schema, as <see cref="Interceptor"/> leaves the internal ones.</summary>
+    internal sealed class ContractInterceptor : TypeInterceptor
+    {
+        public override void OnBeforeCompleteType(
+            ITypeCompletionContext completionContext,
+            TypeSystemConfiguration configuration)
+        {
+            if (configuration is not ObjectTypeConfiguration type)
+                return;
+
+            foreach (var field in type.Fields)
+            {
+                if (field.GetFeatures().Get<PortalField>() is not null)
+                    field.Ignore = true;
+            }
+        }
     }
 
     /// <summary>Leaves the internal fields, and the subscriptions, out of the schema it is added to.</summary>

@@ -1,5 +1,6 @@
 using System.Text;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 
 namespace Lembos.Platform.Worker.Tools.Execution;
@@ -172,7 +173,7 @@ internal sealed class ExecutionLogRelay(
                 },
                 timeout.Token);
 
-            result.EnsureNoErrors();
+            result.EnsureNoErrors(data => data.AppendExecutionLog);
         }
         catch (Exception failure)
         {

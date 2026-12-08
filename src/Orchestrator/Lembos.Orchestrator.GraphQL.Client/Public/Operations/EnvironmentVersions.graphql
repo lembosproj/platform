@@ -4,13 +4,19 @@
 # Publishes a draft that already exists, under the tag it was saved with.
 mutation PublishExistingEnvironmentVersion($input: PublishExistingEnvironmentVersionInput!) {
   publishExistingEnvironmentVersion(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
 mutation DiscardEnvironmentDraftVersion($input: DiscardEnvironmentDraftVersionInput!) {
   discardEnvironmentDraftVersion(input: $input) {
-    id
+    ...PayloadErrors
+    environment {
+      id
+    }
   }
 }
 
@@ -75,12 +81,18 @@ query GetEnvironmentVersionImpact($environmentId: UUID!, $versionId: UUID!) {
 # Where a preview of the draft as it is now plans or has planned, the server answers with that one rather than another.
 mutation PreviewDraftVersion($input: PreviewDraftVersionInput!) {
   previewDraftVersion(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    workflow {
+      id
+      status
+    }
   }
 }
 
 # Stops a draft's preview, so the draft, held while it plans, can be changed or published again.
 mutation CancelDraftVersionPreview($input: CancelDraftVersionPreviewInput!) {
-  cancelDraftVersionPreview(input: $input)
+  cancelDraftVersionPreview(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }

@@ -30,11 +30,11 @@ namespace Lembos.Orchestrator.Application.Organization.Notifications;
 /// </summary>
 /// <remarks>
 /// The trigger below sends it, acting as the platform, for the notifying events of each commit. It takes audit entries
-/// and not events, so it can only deliver what the audit trail recorded. An administrator may send it again for
-/// entries whose delivery they doubt. That changes nothing that was delivered already.
+/// and not events, so it can only deliver what the audit trail recorded. No field of the API sends it: a caller outside
+/// the platform has no audit entry ids to give. When the trigger retries, nothing that was already delivered changes.
 /// </remarks>
 [RequiresPermission(PermissionNames.OrganizationNotificationsDeliver)]
-public sealed record DeliverNotificationsCommand(IReadOnlyList<Guid> AuditEntryIds)
+internal sealed record DeliverNotificationsCommand(IReadOnlyList<Guid> AuditEntryIds)
     : ICommand<DeliverNotificationsCommand, int>;
 
 /// <summary>

@@ -1,5 +1,6 @@
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -71,7 +72,7 @@ internal sealed class InstanceStepGroupCancelling(
         var cancelled = await orchestrator.MarkGroupCancelled.ExecuteAsync(
             new MarkGroupCancelledInput { GroupExecutionId = request.GroupExecutionId }, ct);
 
-        cancelled.EnsureNoErrors();
+        cancelled.EnsureNoErrors(data => data.MarkGroupCancelled);
 
         return stopped;
     }

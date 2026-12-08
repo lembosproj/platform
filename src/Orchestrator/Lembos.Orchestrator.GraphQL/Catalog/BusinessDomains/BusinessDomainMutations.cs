@@ -4,97 +4,120 @@ using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.BusinessDomains;
 
-/// <remarks>Every mutation returns the business domain, re-read by the input's id (see ADR009).</remarks>
+/// <remarks>Every mutation's payload holds the business domain, re-read by the input's id (see ADR009).</remarks>
 [MutationType]
 public static partial class BusinessDomainMutations
 {
     [Operation<CreateBusinessDomainCommand>]
-    public static async Task<BusinessDomainModel?> CreateBusinessDomainAsync(
+    public static Task<BusinessDomainPayload> CreateBusinessDomainAsync(
         CreateBusinessDomainCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<CreateBusinessDomainCommand, Guid>(input, cancellationToken);
-        return await Reread(id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<CreateBusinessDomainCommand, Guid>(input, cancellationToken);
+            return await Reread(id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     [Operation<RenameBusinessDomainCommand>]
-    public static async Task<BusinessDomainModel?> RenameBusinessDomainAsync(
+    public static Task<BusinessDomainPayload> RenameBusinessDomainAsync(
         RenameBusinessDomainCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenameBusinessDomainCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenameBusinessDomainCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     /// <summary>Replaces the description, tags and links in one write.</summary>
     [Operation<UpdateBusinessDomainMetadataCommand>]
-    public static async Task<BusinessDomainModel?> UpdateBusinessDomainMetadataAsync(
+    public static Task<BusinessDomainPayload> UpdateBusinessDomainMetadataAsync(
         UpdateBusinessDomainMetadataCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateBusinessDomainMetadataCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateBusinessDomainMetadataCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     [Operation<ChangeBusinessDomainOwnerCommand>]
-    public static async Task<BusinessDomainModel?> ChangeBusinessDomainOwnerAsync(
+    public static Task<BusinessDomainPayload> ChangeBusinessDomainOwnerAsync(
         ChangeBusinessDomainOwnerCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeBusinessDomainOwnerCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeBusinessDomainOwnerCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     /// <summary>Changes the domain's type — a business area or a capability.</summary>
     [Operation<ChangeBusinessDomainTypeCommand>]
-    public static async Task<BusinessDomainModel?> ChangeBusinessDomainTypeAsync(
+    public static Task<BusinessDomainPayload> ChangeBusinessDomainTypeAsync(
         ChangeBusinessDomainTypeCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeBusinessDomainTypeCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeBusinessDomainTypeCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     /// <summary>Moves the domain under another parent, or detaches it when null.</summary>
     [Operation<ChangeBusinessDomainParentCommand>]
-    public static async Task<BusinessDomainModel?> ChangeBusinessDomainParentAsync(
+    public static Task<BusinessDomainPayload> ChangeBusinessDomainParentAsync(
         ChangeBusinessDomainParentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeBusinessDomainParentCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeBusinessDomainParentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     /// <summary>Takes the domain out of service without deleting it.</summary>
     [Operation<ArchiveBusinessDomainCommand>]
-    public static async Task<BusinessDomainModel?> ArchiveBusinessDomainAsync(
+    public static Task<BusinessDomainPayload> ArchiveBusinessDomainAsync(
         ArchiveBusinessDomainCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ArchiveBusinessDomainCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ArchiveBusinessDomainCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
 
     [Operation<RestoreBusinessDomainCommand>]
-    public static async Task<BusinessDomainModel?> RestoreBusinessDomainAsync(
+    public static Task<BusinessDomainPayload> RestoreBusinessDomainAsync(
         RestoreBusinessDomainCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RestoreBusinessDomainCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RestoreBusinessDomainCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
     private static async Task<BusinessDomainModel?> Reread(
         Guid id,
         IMediator mediator,
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetBusinessDomainByIdQuery, BusinessDomainModel?>(
             new GetBusinessDomainByIdQuery(id), cancellationToken);
+}
+
+public sealed record BusinessDomainPayload(BusinessDomainModel? BusinessDomain, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static BusinessDomainPayload Of(BusinessDomainModel? businessDomain) => new(businessDomain, []);
+
+    internal static BusinessDomainPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

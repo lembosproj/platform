@@ -43,6 +43,7 @@ public static partial class AuditLogQueries
         return result.ToSegment();
     }
 
+    [PortalOnly]
     [Operation<ListAuditEventCountsQuery>]
     public static async Task<IReadOnlyList<AuditEventCountDto>> GetAuditEventCountsAsync(
         IMediator mediator,

@@ -543,7 +543,7 @@
                 success: $"Version '{version.VersionTag}' deprecated.",
                 command: async reason => MutationOutcome.From(
                     await Orchestrator.DeprecateInstanceSpecVersion.ExecuteAsync(
-                        new DeprecateInstanceSpecVersionInput { Id = spec.Id, VersionId = version.Id, Reason = reason })));
+                        new DeprecateInstanceSpecVersionInput { Id = spec.Id, VersionId = version.Id, Reason = reason }), data => data.DeprecateInstanceSpecVersion));
 
     private Task WithdrawSpecVersion(IGetResourceDelivery_Spec_Versions version) =>
         _delivery?.Spec is not { } spec
@@ -556,7 +556,7 @@
                 success: $"Version '{version.VersionTag}' withdrawn.",
                 command: async reason => MutationOutcome.From(
                     await Orchestrator.WithdrawInstanceSpecVersion.ExecuteAsync(
-                        new WithdrawInstanceSpecVersionInput { Id = spec.Id, VersionId = version.Id, Reason = reason })));
+                        new WithdrawInstanceSpecVersionInput { Id = spec.Id, VersionId = version.Id, Reason = reason }), data => data.WithdrawInstanceSpecVersion));
 
     private Task Rename(IGetResource_Resource resource) =>
         RenameAsync(resource.QualifiedName, async name => MutationOutcome.From(
@@ -566,7 +566,7 @@
                     Id = resource.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(resource.Id)
-                })));
+                }), data => data.RenameResource));
 
     private Task EditDetails(IGetResource_Resource resource) =>
         ShowDialogAsync<EditMetadataDialog>($"Edit {resource.QualifiedName}", new DialogParameters
@@ -587,7 +587,7 @@
                                 Tags = tags,
                                 Links = links,
                                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(resource.Id)
-                            })))
+                            }), data => data.UpdateResourceMetadata))
             }
         });
 
@@ -609,7 +609,7 @@
                         {
                             Id = resource.Id,
                             SoftwareSystemId = systemId ?? Guid.Empty
-                        })))
+                        }), data => data.ChangeResourceSoftwareSystem))
             }
         });
 
@@ -636,7 +636,7 @@
                         Id = resource.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(resource.Id)
-                    })));
+                    }), data => data.ChangeResourceOwner));
 
     /// <summary>Adds one dependency.</summary>
     /// <remarks>
@@ -670,7 +670,7 @@
 
     private async Task<MutationOutcome> ReplaceResourceDependenciesAsync(IGetResource_Resource resource, List<CatalogDependencyInput> dependencies) =>
         MutationOutcome.From(await Orchestrator.ReplaceResourceDependencies.ExecuteAsync(
-            new ReplaceResourceDependenciesInput { Id = resource.Id, Dependencies = dependencies }));
+            new ReplaceResourceDependenciesInput { Id = resource.Id, Dependencies = dependencies }), data => data.ReplaceResourceDependencies);
 
     /// <summary>
     /// A dependency's key in the address: its relation and its target, since one component may both provide and
@@ -715,14 +715,14 @@
             consequence: "Anything already provisioned stays provisioned, and anything already depending on it keeps depending on it. Archiving describes intent; it does not tear anything down.",
             success: "Resource archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveResource
-                .ExecuteAsync(new ArchiveResourceInput { Id = resource.Id })));
+                .ExecuteAsync(new ArchiveResourceInput { Id = resource.Id }), data => data.ArchiveResource));
 
     private Task Restore(IGetResource_Resource resource) =>
         RestoreAsync(resource.QualifiedName,
             message: "The resource becomes available again as something to depend on.",
             success: "Resource restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreResource
-                .ExecuteAsync(new RestoreResourceInput { Id = resource.Id })));
+                .ExecuteAsync(new RestoreResourceInput { Id = resource.Id }), data => data.RestoreResource));
 
     /// <summary>
     /// The resource's links in the shape the metadata command takes them.

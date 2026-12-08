@@ -85,8 +85,12 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
             PreviewDraftVersion = Stub.For<IPreviewDraftVersionResult>(
                 nameof(IPreviewDraftVersionResult.PreviewDraftVersion), new
                 {
-                    Id = WorkflowId,
-                    Status = (AttemptStatus?)AttemptStatus.Running
+                    Workflow = Stub.ForNested<IPreviewDraftVersionResult>(
+                        nameof(IPreviewDraftVersionResult.PreviewDraftVersion), "Workflow", new
+                        {
+                            Id = WorkflowId,
+                            Status = (AttemptStatus?)AttemptStatus.Running
+                        })
                 })
         });
     }

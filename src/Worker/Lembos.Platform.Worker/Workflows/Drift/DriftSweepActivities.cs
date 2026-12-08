@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 
@@ -40,13 +41,13 @@ internal sealed class DriftSweepActivities(
             var result = await orchestrator.StartDueDriftCheck.ExecuteAsync(
                 new StartDueDriftCheckInput { InstanceId = instanceId }, ct);
 
-            if (result.Errors is { Count: > 0 } errors)
+            if (result.Refusals(data => data.StartDueDriftCheck) is { Count: > 0 } errors)
             {
                 logger.LogWarning("Did not start a drift check at instance {InstanceId}: {Reason}", instanceId, errors[0].Message);
                 continue;
             }
 
-            if (result.Data!.StartDueDriftCheck is not null)
+            if (result.Data!.StartDueDriftCheck.Id is not null)
                 started++;
         }
 

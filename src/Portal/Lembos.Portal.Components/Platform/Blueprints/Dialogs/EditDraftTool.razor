@@ -96,7 +96,7 @@
                     State = Tools.IsModule(_type) ? _state.ToInput() : null
                 },
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }));
+            }), data => data.UpdateBlueprintDraftTool);
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

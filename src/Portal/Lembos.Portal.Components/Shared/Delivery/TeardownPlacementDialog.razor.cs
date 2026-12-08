@@ -37,9 +37,9 @@ public partial class TeardownPlacementDialog : ComponentBase
         var result = await Orchestrator.TearDownWorkloadInstance.ExecuteAsync(
             new TearDownWorkloadInstanceInput { Id = InstanceId, Reason = _reason!.Trim() });
 
-        if (result.Data?.TearDownWorkloadInstance?.Id is { } workflowId)
+        if (result.Data?.TearDownWorkloadInstance?.Workflow?.Id is { } workflowId)
             OnMade?.Invoke(workflowId);
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.TearDownWorkloadInstance);
     }
 }

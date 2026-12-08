@@ -1,5 +1,6 @@
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Workflows.Liveness.Configuration;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -85,7 +86,7 @@ internal sealed class GroupLivenessActivities(
             new SettleQuietGroupExecutionInput { Id = group.Id, ExpectedConcurrencyToken = group.ConcurrencyToken },
             ct);
 
-        if (result.Errors is { Count: > 0 } errors)
+        if (result.Refusals(data => data.SettleQuietGroupExecution) is { Count: > 0 } errors)
         {
             logger.LogWarning(
                 "Did not settle group execution {GroupExecutionId}: {Reason}", group.Id, errors[0].Message);

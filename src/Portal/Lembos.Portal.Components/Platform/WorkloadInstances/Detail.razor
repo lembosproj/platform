@@ -559,7 +559,7 @@
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = next.WorkflowId, Adopt = adopt?.ToList(), Replace = replace?.ToList() }));
+                new RetryWorkflowInput { Id = next.WorkflowId, Adopt = adopt?.ToList(), Replace = replace?.ToList() }), data => data.RetryWorkflow);
 
             if (outcome is { Succeeded: false } refused)
             {
@@ -589,7 +589,7 @@
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = stopped.WorkflowId }));
+                new RetryWorkflowInput { Id = stopped.WorkflowId }), data => data.RetryWorkflow);
 
             if (outcome is { Succeeded: false } refused)
             {
@@ -621,13 +621,13 @@
             var result = await Orchestrator.RequestDriftCheck.ExecuteAsync(
                 new RequestDriftCheckInput { InstanceId = instance.Id });
 
-            if (MutationOutcome.From(result) is { Succeeded: false } refused)
+            if (MutationOutcome.From(result, data => data.RequestDriftCheck) is { Succeeded: false } refused)
             {
                 Snackbar.Add(refused.Message ?? "The drift check was refused.", Severity.Error);
                 return;
             }
 
-            if (result.Data?.RequestDriftCheck?.Id is { } workflowId)
+            if (result.Data?.RequestDriftCheck?.Workflow?.Id is { } workflowId)
                 Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), workflowId));
         }
         finally
@@ -682,7 +682,7 @@
                 SubjectId = instance.SubjectId,
                 EnvironmentId = instance.EnvironmentId,
                 SlotName = instance.SlotName
-            })),
+            }), data => data.KeepPlacement),
             confirmColor: Color.Primary);
 
     /// <summary>

@@ -98,7 +98,7 @@
             return new MutationOutcome(Succeeded: false);
 
         return MutationOutcome.From(await Orchestrator.UpdateExecutionTargetConnection.ExecuteAsync(
-            new UpdateExecutionTargetConnectionInput { Id = Id, Connection = _draft!.ToInput() }));
+            new UpdateExecutionTargetConnectionInput { Id = Id, Connection = _draft!.ToInput() }), data => data.UpdateExecutionTargetConnection);
     }
 
     /// <summary>What reaches the target through this connection besides new work: what is already on it.</summary>

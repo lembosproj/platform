@@ -188,7 +188,11 @@ public sealed class PlacementDeploymentsTests : PortalTestContext
         Answers[typeof(IRollBackToDeploymentResult)] = Stub.Of<IRollBackToDeploymentResult>(new
         {
             RollBackToDeployment = Stub.For<IRollBackToDeploymentResult>(
-                nameof(IRollBackToDeploymentResult.RollBackToDeployment), new { Id = RollbackId })
+                nameof(IRollBackToDeploymentResult.RollBackToDeployment), new
+                {
+                    Workflow = Stub.ForNested<IRollBackToDeploymentResult>(
+                        nameof(IRollBackToDeploymentResult.RollBackToDeployment), "Workflow", new { Id = RollbackId })
+                })
         });
         await OpenAsync(PermissionNames.AutomationWorkflowsRead, PermissionNames.AutomationWorkflowsWrite);
 

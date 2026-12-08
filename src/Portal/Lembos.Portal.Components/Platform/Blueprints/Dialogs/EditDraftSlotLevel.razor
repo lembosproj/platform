@@ -126,5 +126,5 @@
                 // outputs, and whether those declare what it reads is checked at publish.
                 GeneratesTargets = _targets,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }));
+            }), data => data.UpdateBlueprintDraftComposition);
 }

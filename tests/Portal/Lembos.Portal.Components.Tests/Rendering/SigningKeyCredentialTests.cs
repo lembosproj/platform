@@ -135,8 +135,11 @@ public class SigningKeyCredentialTests : PortalTestContext
         // Given
         Answers[typeof(IRotateWebhookSigningKeyResult)] = Stub.Of<IRotateWebhookSigningKeyResult>(new
         {
-            RotateWebhookSigningKey = Stub.For<IRotateWebhookSigningKeyResult>(
-                "RotateWebhookSigningKey", new { WebhookId, SigningKey = "whsec_bmV3a2V5" })
+            RotateWebhookSigningKey = Stub.For<IRotateWebhookSigningKeyResult>("RotateWebhookSigningKey", new
+            {
+                WebhookSigningKey = Stub.ForNested<IRotateWebhookSigningKeyResult>(
+                    "RotateWebhookSigningKey", "WebhookSigningKey", new { WebhookId, SigningKey = "whsec_bmV3a2V5" })
+            })
         });
         Render(dialog: "rotate-key");
         _dialogs.WaitForAssertion(() => Assert.Contains("beside the new one for a day", _dialogs.Markup));

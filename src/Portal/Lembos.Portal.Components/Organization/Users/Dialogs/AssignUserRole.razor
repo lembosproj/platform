@@ -32,6 +32,6 @@
         var result = await Orchestrator.AssignRoleToUser.ExecuteAsync(
             new AssignRoleToUserInput { Id = Id, RoleId = _role?.Id ?? Guid.Empty });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.AssignRoleToUser);
     }
 }

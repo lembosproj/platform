@@ -61,6 +61,6 @@
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
             });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.UpdateBusinessDomainMetadata);
     }
 }

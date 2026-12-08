@@ -194,7 +194,10 @@ public sealed class SlotStatePanelTests : PortalTestContext
         var made = Guid.CreateVersion7();
         Answers[typeof(IDrainSlotResult)] = Stub.Of<IDrainSlotResult>(new
         {
-            DrainSlot = Stub.Of<IDrainSlot_DrainSlot>(new { Id = made })
+            DrainSlot = Stub.Of<IDrainSlot_DrainSlot>(new
+            {
+                Workflow = Stub.ForNested<IDrainSlotResult>("DrainSlot", "Workflow", new { Id = made })
+            })
         });
         Guid? opened = null;
         await OpenDrainSheetAsync(onMade: id => opened = id);

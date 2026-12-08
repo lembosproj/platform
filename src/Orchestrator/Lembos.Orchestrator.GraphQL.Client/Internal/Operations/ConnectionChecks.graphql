@@ -23,25 +23,37 @@
 
 mutation RecordExecutionTargetVerification($input: RecordExecutionTargetVerificationInput!) {
   recordExecutionTargetVerification(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation RecordBlueprintVersionAvailability($input: RecordBlueprintVersionAvailabilityInput!) {
   recordBlueprintVersionAvailability(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation RecordBlueprintDraftSourceCheck($input: RecordBlueprintDraftSourceCheckInput!) {
   recordBlueprintDraftSourceCheck(input: $input) {
-    id
+    ...PayloadErrors
+    blueprint {
+      id
+    }
   }
 }
 
 mutation IssueSourceCredential($input: IssueSourceCredentialInput!) {
   issueSourceCredential(input: $input) {
-    ...CredentialAccessFields
+    ...InternalPayloadErrors
+    credentialAccess {
+      ...CredentialAccessFields
+    }
   }
 }
 
@@ -73,10 +85,13 @@ fragment SshKeyAccessFields on SshKeyAccess {
 
 mutation IssueCredentialForCheck($input: IssueCredentialForCheckInput!) {
   issueCredentialForCheck(input: $input) {
-    purpose
-    address
-    ...IssuedSourceCheckFields
-    ...RefusedSourceCheckFields
+    ...InternalPayloadErrors
+    credentialCheckRequests {
+      purpose
+      address
+      ...IssuedSourceCheckFields
+      ...RefusedSourceCheckFields
+    }
   }
 }
 
@@ -101,18 +116,24 @@ fragment RefusedSourceCheckFields on RefusedSourceCheck {
 
 mutation RecordCredentialVerification($input: RecordCredentialVerificationInput!) {
   recordCredentialVerification(input: $input) {
-    id
+    ...PayloadErrors
+    credential {
+      id
+    }
   }
 }
 
 mutation IssueCredentialForIdentityCheck($input: IssueCredentialForIdentityCheckInput!) {
   issueCredentialForIdentityCheck(input: $input) {
-    credentialName
-    credentialType
-    issuer
-    ...AnsweredIdentityProbeFields
-    ...AccessIdentityProbeFields
-    ...SessionIdentityProbeFields
+    ...InternalPayloadErrors
+    credentialIdentityProbe {
+      credentialName
+      credentialType
+      issuer
+      ...AnsweredIdentityProbeFields
+      ...AccessIdentityProbeFields
+      ...SessionIdentityProbeFields
+    }
   }
 }
 
@@ -138,6 +159,9 @@ fragment SessionIdentityProbeFields on SessionIdentityProbe {
 
 mutation RecordCredentialIdentityCheck($input: RecordCredentialIdentityCheckInput!) {
   recordCredentialIdentityCheck(input: $input) {
-    id
+    ...PayloadErrors
+    credential {
+      id
+    }
   }
 }

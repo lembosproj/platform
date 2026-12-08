@@ -4,126 +4,155 @@ using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Components;
 
-/// <remarks>Every mutation returns the component, re-read by the input's id (see ADR009).</remarks>
+/// <remarks>Every mutation's payload holds the component, re-read by the input's id (see ADR009).</remarks>
 [MutationType]
 public static partial class ComponentMutations
 {
     [Operation<CreateComponentCommand>]
-    public static async Task<ComponentModel?> CreateComponentAsync(
+    public static Task<ComponentPayload> CreateComponentAsync(
         CreateComponentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<CreateComponentCommand, Guid>(input, cancellationToken);
-        return await Reread(id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<CreateComponentCommand, Guid>(input, cancellationToken);
+            return await Reread(id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<RenameComponentCommand>]
-    public static async Task<ComponentModel?> RenameComponentAsync(
+    public static Task<ComponentPayload> RenameComponentAsync(
         RenameComponentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenameComponentCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenameComponentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     /// <summary>Replaces the description, tags and links in one write.</summary>
     [Operation<UpdateComponentMetadataCommand>]
-    public static async Task<ComponentModel?> UpdateComponentMetadataAsync(
+    public static Task<ComponentPayload> UpdateComponentMetadataAsync(
         UpdateComponentMetadataCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateComponentMetadataCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateComponentMetadataCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<ChangeComponentOwnerCommand>]
-    public static async Task<ComponentModel?> ChangeComponentOwnerAsync(
+    public static Task<ComponentPayload> ChangeComponentOwnerAsync(
         ChangeComponentOwnerCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeComponentOwnerCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeComponentOwnerCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<ChangeComponentBlueprintCommand>]
-    public static async Task<ComponentModel?> ChangeComponentBlueprintAsync(
+    public static Task<ComponentPayload> ChangeComponentBlueprintAsync(
         ChangeComponentBlueprintCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeComponentBlueprintCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeComponentBlueprintCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<ChangeComponentLifecycleCommand>]
-    public static async Task<ComponentModel?> ChangeComponentLifecycleAsync(
+    public static Task<ComponentPayload> ChangeComponentLifecycleAsync(
         ChangeComponentLifecycleCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeComponentLifecycleCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeComponentLifecycleCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<ChangeComponentSoftwareSystemCommand>]
-    public static async Task<ComponentModel?> ChangeComponentSoftwareSystemAsync(
+    public static Task<ComponentPayload> ChangeComponentSoftwareSystemAsync(
         ChangeComponentSoftwareSystemCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeComponentSoftwareSystemCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeComponentSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     /// <summary>Moves the component under another parent, or detaches it when null.</summary>
     [Operation<ChangeComponentParentCommand>]
-    public static async Task<ComponentModel?> ChangeComponentParentAsync(
+    public static Task<ComponentPayload> ChangeComponentParentAsync(
         ChangeComponentParentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeComponentParentCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeComponentParentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<ReplaceComponentDependenciesCommand>]
-    public static async Task<ComponentModel?> ReplaceComponentDependenciesAsync(
+    public static Task<ComponentPayload> ReplaceComponentDependenciesAsync(
         ReplaceComponentDependenciesCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ReplaceComponentDependenciesCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ReplaceComponentDependenciesCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     /// <summary>Takes the component out of service without deleting it.</summary>
     [Operation<ArchiveComponentCommand>]
-    public static async Task<ComponentModel?> ArchiveComponentAsync(
+    public static Task<ComponentPayload> ArchiveComponentAsync(
         ArchiveComponentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ArchiveComponentCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ArchiveComponentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
 
     [Operation<RestoreComponentCommand>]
-    public static async Task<ComponentModel?> RestoreComponentAsync(
+    public static Task<ComponentPayload> RestoreComponentAsync(
         RestoreComponentCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RestoreComponentCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RestoreComponentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
     private static async Task<ComponentModel?> Reread(
         Guid id,
         IMediator mediator,
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetComponentByIdQuery, ComponentModel?>(
             new GetComponentByIdQuery(id), cancellationToken);
+}
+
+public sealed record ComponentPayload(ComponentModel? Component, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static ComponentPayload Of(ComponentModel? component) => new(component, []);
+
+    internal static ComponentPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

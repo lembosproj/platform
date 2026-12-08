@@ -545,7 +545,7 @@
                 Id = policy.Id,
                 Name = name,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
-            })));
+            }), data => data.RenamePolicy));
 
     private Task EditDescription(IGetPolicy_Policy policy) =>
         EditDescriptionAsync(policy.QualifiedName, policy.Description,
@@ -556,7 +556,7 @@
                     Id = policy.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
-                })));
+                }), data => data.UpdatePolicyDescription));
 
     private Task ChangeCategory(IGetPolicy_Policy policy) =>
         ShowDialogAsync<Forms.ChangePolicyCategory>($"Category of {policy.QualifiedName}", new DialogParameters
@@ -582,7 +582,7 @@
                     Id = policy.Id,
                     OwnerId = ownerId,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(policy.Id)
-                })));
+                }), data => data.ChangePolicyOwner));
 
     /// <summary>
     /// Starts a version from a tag and the version it starts from. That is the version in force, because a new version
@@ -607,7 +607,7 @@
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    })))
+                    }), data => data.DraftPolicyVersion))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -628,7 +628,7 @@
             },
             {
                 sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingPolicyVersion.ExecuteAsync(
-                    new PublishExistingPolicyVersionInput { Id = policy.Id, VersionId = version.Id }))
+                    new PublishExistingPolicyVersionInput { Id = policy.Id, VersionId = version.Id }), data => data.PublishExistingPolicyVersion)
             }
         });
 
@@ -655,7 +655,7 @@
                             VersionId = version.Id,
                             VersionTag = tag,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                        })))
+                        }), data => data.RenamePolicyDraft))
             },
             { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
         });
@@ -672,7 +672,7 @@
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
             command: async () => MutationOutcome.From(await Orchestrator.DiscardPolicyDraft.ExecuteAsync(
-                new DiscardPolicyDraftInput { Id = Id, VersionId = version.Id })),
+                new DiscardPolicyDraftInput { Id = Id, VersionId = version.Id }), data => data.DiscardPolicyDraft),
             confirmColor: Color.Error);
 
     private Task EditNotes(IGetPolicy_Policy_Versions version) =>
@@ -685,7 +685,7 @@
                     VersionId = version.Id,
                     Description = notes,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                })));
+                }), data => data.SetPolicyDraftNotes));
 
     private Task EditEnforcement(IGetPolicy_Policy_Versions version) =>
         ShowDialogAsync<Forms.EditPolicyEnforcement>($"{version.VersionTag} · enforcement", new DialogParameters
@@ -742,7 +742,7 @@
             confirmLabel: "Deprecate",
             success: "Version deprecated.",
             command: async reason => MutationOutcome.From(await Orchestrator.DeprecatePolicyVersion.ExecuteAsync(
-                new DeprecatePolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason })));
+                new DeprecatePolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason }), data => data.DeprecatePolicyVersion));
 
     private Task Withdraw(IGetPolicy_Policy policy, IGetPolicy_Policy_Versions version) =>
         ReasonAsync(
@@ -754,7 +754,7 @@
             confirmLabel: "Withdraw",
             success: "Version withdrawn.",
             command: async reason => MutationOutcome.From(await Orchestrator.WithdrawPolicyVersion.ExecuteAsync(
-                new WithdrawPolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason })));
+                new WithdrawPolicyVersionInput { Id = policy.Id, VersionId = version.Id, Reason = reason }), data => data.WithdrawPolicyVersion));
 
     private async Task Suspend(IGetPolicy_Policy policy)
     {
@@ -768,7 +768,7 @@
             confirmLabel: "Suspend",
             success: "Policy suspended.",
             command: async reason => MutationOutcome.From(await Orchestrator.SuspendPolicy.ExecuteAsync(
-                new SuspendPolicyInput { Id = policy.Id, Reason = reason })),
+                new SuspendPolicyInput { Id = policy.Id, Reason = reason }), data => data.SuspendPolicy),
             details: WaitingWorkList(waiting));
     }
 
@@ -780,7 +780,7 @@
             confirmLabel: "Resume",
             success: "Policy resumed.",
             command: async () => MutationOutcome.From(await Orchestrator.ResumePolicy.ExecuteAsync(
-                new ResumePolicyInput { Id = policy.Id })));
+                new ResumePolicyInput { Id = policy.Id }), data => data.ResumePolicy));
 
     private async Task Archive(IGetPolicy_Policy policy)
     {
@@ -793,7 +793,7 @@
             confirmLabel: "Archive",
             success: "Policy archived.",
             command: async reason => MutationOutcome.From(await Orchestrator.ArchivePolicy.ExecuteAsync(
-                new ArchivePolicyInput { Id = policy.Id, Reason = reason })),
+                new ArchivePolicyInput { Id = policy.Id, Reason = reason }), data => data.ArchivePolicy),
             details: WaitingWorkList(waiting));
     }
 
@@ -853,6 +853,6 @@
             message: "The policy is evaluated again.",
             success: "Policy restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestorePolicy.ExecuteAsync(
-                new RestorePolicyInput { Id = policy.Id })));
+                new RestorePolicyInput { Id = policy.Id }), data => data.RestorePolicy));
 
 }

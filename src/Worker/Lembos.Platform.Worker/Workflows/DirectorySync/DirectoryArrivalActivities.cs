@@ -1,5 +1,6 @@
 using Lembos.Core.Execution;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Workflows.DirectorySync.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
@@ -30,7 +31,7 @@ internal sealed class DirectoryArrivalActivities(
             new RegisterUserInput { Id = request.AccountId, Name = request.Name, Email = request.Email },
             ActivityExecutionContext.Current.CancellationToken);
 
-        registered.EnsureNoErrors();
+        registered.EnsureNoErrors(data => data.RegisterUser);
 
         logger.LogInformation("Registered {AccountId}, who arrived at sign-in.", request.AccountId);
     }

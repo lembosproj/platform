@@ -34,6 +34,6 @@
         var result = await Orchestrator.ChangeBusinessDomainType.ExecuteAsync(
             new ChangeBusinessDomainTypeInput { Id = Id, Type = _type });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeBusinessDomainType);
     }
 }

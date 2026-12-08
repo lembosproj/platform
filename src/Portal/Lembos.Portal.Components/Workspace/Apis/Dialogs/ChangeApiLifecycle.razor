@@ -39,6 +39,6 @@
         var result = await Orchestrator.ChangeApiLifecycle.ExecuteAsync(
             new ChangeApiLifecycleInput { Id = Id, Lifecycle = _lifecycle });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeApiLifecycle);
     }
 }

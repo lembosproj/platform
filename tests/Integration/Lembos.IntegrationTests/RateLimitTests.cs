@@ -134,13 +134,14 @@ public class RateLimitTests
         var missing = Guid.CreateVersion7();
         var changes = string.Join(
             Environment.NewLine,
-            Enumerable.Range(0, 121).Select(change => $"change{change}: archiveComponent(input: {{ id: \"{missing}\" }}) {{ id }}"));
+            Enumerable.Range(0, 121).Select(change =>
+                $"change{change}: archiveComponent(input: {{ id: \"{missing}\" }}) {{ component {{ id }} errors {{ __typename }} }}"));
 
         var response = await PlatformCalls.GraphQlAsync(
             token, $"mutation {{ {changes} }}", new { }, TestContext.CancellationToken);
-        var codes = PlatformCalls.ErrorCodesOf(response);
 
-        Assert.DoesNotContain("RATE_LIMITED", codes, PlatformCalls.ErrorMessagesOf(response));
-        Assert.Contains("NOT_FOUND", codes, PlatformCalls.ErrorMessagesOf(response));
+        // A spent window comes back as a GraphQL error. The not-found comes back in each change's payload.
+        Assert.DoesNotContain("RATE_LIMITED", PlatformCalls.ErrorCodesOf(response), PlatformCalls.ErrorMessagesOf(response));
+        Assert.Contains("NotFoundError", PlatformCalls.PayloadErrorsOf(response), PlatformCalls.ErrorMessagesOf(response));
     }
 }

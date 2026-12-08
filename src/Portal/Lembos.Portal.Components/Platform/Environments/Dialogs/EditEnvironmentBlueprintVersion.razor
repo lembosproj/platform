@@ -77,5 +77,5 @@
                 VersionId = VersionId,
                 BlueprintVersionId = _choice!.Value,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-            }));
+            }), data => data.SetEnvironmentDraftBlueprintVersion);
 }

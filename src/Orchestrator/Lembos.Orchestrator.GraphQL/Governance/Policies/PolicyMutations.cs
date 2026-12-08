@@ -5,248 +5,301 @@ using Lembos.Orchestrator.GraphQL.Execution;
 namespace Lembos.Orchestrator.GraphQL.Governance.Policies;
 
 /// <remarks>
-/// Every mutation returns the policy, re-read by the id in its input (see ADR009). The two drafting commands return
-/// the new version's id, so a re-read of the returned value would answer null.
+/// Every mutation's payload holds the policy, re-read by the id in its input (see ADR009). The two drafting commands
+/// return the new version's id, so a re-read of the returned value would answer null.
 /// </remarks>
 [MutationType]
 public static partial class PolicyMutations
 {
     [Operation<CreatePolicyCommand>]
-    public static async Task<PolicyModel?> CreatePolicyAsync(
+    public static Task<PolicyPayload> CreatePolicyAsync(
         CreatePolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<CreatePolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<CreatePolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<RenamePolicyCommand>]
-    public static async Task<PolicyModel?> RenamePolicyAsync(
+    public static Task<PolicyPayload> RenamePolicyAsync(
         RenamePolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenamePolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenamePolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<UpdatePolicyDescriptionCommand>]
-    public static async Task<PolicyModel?> UpdatePolicyDescriptionAsync(
+    public static Task<PolicyPayload> UpdatePolicyDescriptionAsync(
         UpdatePolicyDescriptionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdatePolicyDescriptionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdatePolicyDescriptionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<ChangePolicyCategoryCommand>]
-    public static async Task<PolicyModel?> ChangePolicyCategoryAsync(
+    public static Task<PolicyPayload> ChangePolicyCategoryAsync(
         ChangePolicyCategoryCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangePolicyCategoryCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangePolicyCategoryCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<UpdatePolicyScopeCommand>]
-    public static async Task<PolicyModel?> UpdatePolicyScopeAsync(
+    public static Task<PolicyPayload> UpdatePolicyScopeAsync(
         UpdatePolicyScopeCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdatePolicyScopeCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdatePolicyScopeCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<ChangePolicyOwnerCommand>]
-    public static async Task<PolicyModel?> ChangePolicyOwnerAsync(
+    public static Task<PolicyPayload> ChangePolicyOwnerAsync(
         ChangePolicyOwnerCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangePolicyOwnerCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangePolicyOwnerCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<DraftPolicyVersionCommand>]
-    public static async Task<PolicyModel?> DraftPolicyVersionAsync(
+    public static Task<PolicyPayload> DraftPolicyVersionAsync(
         DraftPolicyVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<DraftPolicyVersionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<DraftPolicyVersionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftEnforcementCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftEnforcementAsync(
+    public static Task<PolicyPayload> SetPolicyDraftEnforcementAsync(
         SetPolicyDraftEnforcementCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftEnforcementCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftEnforcementCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftConditionsCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftConditionsAsync(
+    public static Task<PolicyPayload> SetPolicyDraftConditionsAsync(
         SetPolicyDraftConditionsCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftConditionsCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftConditionsCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftRulesCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftRulesAsync(
+    public static Task<PolicyPayload> SetPolicyDraftRulesAsync(
         SetPolicyDraftRulesCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftRulesCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftRulesCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftApprovalCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftApprovalAsync(
+    public static Task<PolicyPayload> SetPolicyDraftApprovalAsync(
         SetPolicyDraftApprovalCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftApprovalCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftApprovalCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftReleaseQueueCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftReleaseQueueAsync(
+    public static Task<PolicyPayload> SetPolicyDraftReleaseQueueAsync(
         SetPolicyDraftReleaseQueueCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftReleaseQueueCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftReleaseQueueCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SetPolicyDraftNotesCommand>]
-    public static async Task<PolicyModel?> SetPolicyDraftNotesAsync(
+    public static Task<PolicyPayload> SetPolicyDraftNotesAsync(
         SetPolicyDraftNotesCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SetPolicyDraftNotesCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetPolicyDraftNotesCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     /// <summary>Corrects a draft's tag.</summary>
     [Operation<RenamePolicyDraftCommand>]
-    public static async Task<PolicyModel?> RenamePolicyDraftAsync(
+    public static Task<PolicyPayload> RenamePolicyDraftAsync(
         RenamePolicyDraftCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenamePolicyDraftCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenamePolicyDraftCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     /// <summary>Removes a draft outright, freeing its tag.</summary>
     [Operation<DiscardPolicyDraftCommand>]
-    public static async Task<PolicyModel?> DiscardPolicyDraftAsync(
+    public static Task<PolicyPayload> DiscardPolicyDraftAsync(
         DiscardPolicyDraftCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<DiscardPolicyDraftCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<DiscardPolicyDraftCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<PublishPolicyVersionCommand>]
-    public static async Task<PolicyModel?> PublishPolicyVersionAsync(
+    public static Task<PolicyPayload> PublishPolicyVersionAsync(
         PublishPolicyVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<PublishPolicyVersionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<PublishPolicyVersionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<PublishExistingPolicyVersionCommand>]
-    public static async Task<PolicyModel?> PublishExistingPolicyVersionAsync(
+    public static Task<PolicyPayload> PublishExistingPolicyVersionAsync(
         PublishExistingPolicyVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<PublishExistingPolicyVersionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<PublishExistingPolicyVersionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     /// <summary>Marks a version as discouraged without withdrawing it.</summary>
     [Operation<DeprecatePolicyVersionCommand>]
-    public static async Task<PolicyModel?> DeprecatePolicyVersionAsync(
+    public static Task<PolicyPayload> DeprecatePolicyVersionAsync(
         DeprecatePolicyVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<DeprecatePolicyVersionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<DeprecatePolicyVersionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<WithdrawPolicyVersionCommand>]
-    public static async Task<PolicyModel?> WithdrawPolicyVersionAsync(
+    public static Task<PolicyPayload> WithdrawPolicyVersionAsync(
         WithdrawPolicyVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<WithdrawPolicyVersionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<WithdrawPolicyVersionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<SuspendPolicyCommand>]
-    public static async Task<PolicyModel?> SuspendPolicyAsync(
+    public static Task<PolicyPayload> SuspendPolicyAsync(
         SuspendPolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<SuspendPolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SuspendPolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<ResumePolicyCommand>]
-    public static async Task<PolicyModel?> ResumePolicyAsync(
+    public static Task<PolicyPayload> ResumePolicyAsync(
         ResumePolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ResumePolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ResumePolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<ArchivePolicyCommand>]
-    public static async Task<PolicyModel?> ArchivePolicyAsync(
+    public static Task<PolicyPayload> ArchivePolicyAsync(
         ArchivePolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ArchivePolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ArchivePolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
 
     [Operation<RestorePolicyCommand>]
-    public static async Task<PolicyModel?> RestorePolicyAsync(
+    public static Task<PolicyPayload> RestorePolicyAsync(
         RestorePolicyCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RestorePolicyCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RestorePolicyCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, PolicyPayload.Of, PolicyPayload.Refused);
     private static async Task<PolicyModel?> Reread(
         Guid id,
         IMediator mediator,
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetPolicyByIdQuery, PolicyModel?>(
             new GetPolicyByIdQuery(id), cancellationToken);
+}
+
+public sealed record PolicyPayload(PolicyModel? Policy, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static PolicyPayload Of(PolicyModel? policy) => new(policy, []);
+
+    internal static PolicyPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

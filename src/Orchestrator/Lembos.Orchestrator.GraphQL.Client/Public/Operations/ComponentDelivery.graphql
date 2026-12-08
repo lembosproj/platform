@@ -126,23 +126,32 @@ query GetDeployableArtifacts($componentId: UUID!) {
 # them go on (ADR015).
 mutation SuspendReleases($input: SuspendReleasesInput!) {
   suspendReleases(input: $input) {
-    id
-    releasesSuspendedAt
+    ...PayloadErrors
+    instanceSpec {
+      id
+      releasesSuspendedAt
+    }
   }
 }
 
 mutation ResumeReleases($input: ResumeReleasesInput!) {
   resumeReleases(input: $input) {
-    id
-    releasesSuspendedAt
+    ...PayloadErrors
+    instanceSpec {
+      id
+      releasesSuspendedAt
+    }
   }
 }
 
 # A release of this component at one build: one workflow along its version's path, which starts at once.
 mutation CreateComponentRelease($input: CreateComponentReleaseInput!) {
   createComponentRelease(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    release {
+      id
+      name
+    }
   }
 }
 

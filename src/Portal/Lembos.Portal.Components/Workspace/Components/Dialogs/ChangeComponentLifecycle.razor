@@ -41,6 +41,6 @@
         var result = await Orchestrator.ChangeComponentLifecycle.ExecuteAsync(
             new ChangeComponentLifecycleInput { Id = Id, Lifecycle = _lifecycle });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeComponentLifecycle);
     }
 }

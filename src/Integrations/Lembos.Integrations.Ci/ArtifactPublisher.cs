@@ -57,9 +57,11 @@ internal static class ArtifactPublisher
             },
             cancellationToken);
 
-        ThrowOnErrors(result, $"The platform refused to register {publication.Repository}@{publication.Digest}");
+        var refused = $"The platform refused to register {publication.Repository}@{publication.Digest}";
+        ThrowOnErrors(result, refused);
+        ThrowOnRefusal(result.Data?.PublishArtifact, refused);
 
-        var artifact = result.Data?.PublishArtifact
+        var artifact = result.Data?.PublishArtifact.Artifact
                        ?? throw new PipelineFailure("The platform registered the artifact but returned nothing to read.");
 
         return new PublishedArtifact(
@@ -126,6 +128,38 @@ internal static class ArtifactPublisher
             return;
 
         throw new PipelineFailure(summary, [.. result.Errors.SelectMany(Describe)]);
+    }
+
+    // A refusal the caller can act on comes in the mutation's payload. A refusal of the request itself, such as a
+    // missing permission, is still a GraphQL error.
+    private static void ThrowOnRefusal(IPayloadErrors? payload, string summary)
+    {
+        if (payload?.Errors.OfType<IErrorMessage>().ToList() is not { Count: > 0 } refusals)
+            return;
+
+        throw new PipelineFailure(summary, [.. refusals.SelectMany(Describe)]);
+    }
+
+    private static IEnumerable<string> Describe(IErrorMessage refusal)
+    {
+        var code = refusal.__typename switch
+        {
+            "ValidationError" => "VALIDATION",
+            "RuleViolationError" => "CONFLICT",
+            "NotFoundError" => "NOT_FOUND",
+            "ConcurrencyError" => "PRECONDITION_FAILED",
+            _ => refusal.__typename
+        };
+        yield return $"{refusal.Message} [{code}]";
+
+        if (refusal is not IValidationErrorFields validation)
+            yield break;
+
+        foreach (var field in validation.FieldErrors.Cast<IFieldErrorFields>())
+        {
+            foreach (var message in field.Messages)
+                yield return $"{field.Field}: {message}";
+        }
     }
 
     private static IEnumerable<string> Describe(IClientError error)

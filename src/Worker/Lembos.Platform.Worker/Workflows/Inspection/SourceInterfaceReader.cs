@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using Lembos.Platform.Worker.Workflows.Checks.Infrastructure;
@@ -41,7 +42,7 @@ internal sealed class SourceInterfaceReader(
             foreach (var part in Parts(groupExecutionId, source, found, reading, unreadable))
             {
                 var recorded = await orchestrator.RecordSourceInterface.ExecuteAsync(part, ct);
-                recorded.EnsureNoErrors();
+                recorded.EnsureNoErrors(data => data.RecordSourceInterface);
             }
 
             if (reading is not null)

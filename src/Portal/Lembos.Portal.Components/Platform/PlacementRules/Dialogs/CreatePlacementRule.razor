@@ -105,5 +105,5 @@
             Description = string.IsNullOrWhiteSpace(_description) ? null : _description,
             WorkloadSelector = _workloads.IsEmpty ? null : _workloads.ToInput(),
             EnvironmentSelector = _environments.IsEmpty ? null : _environments.ToInput()
-        }));
+        }), data => data.CreatePlacementRule);
 }

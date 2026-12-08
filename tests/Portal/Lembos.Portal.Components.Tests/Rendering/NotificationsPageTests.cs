@@ -81,6 +81,11 @@ public class NotificationsPageTests : PortalTestContext
         {
             UnreadNotificationCount = entries.Length
         });
+        // Opening an unread one marks it read; the payload answers how many are left unread.
+        Answers[typeof(IMarkNotificationsReadResult)] = Stub.Of<IMarkNotificationsReadResult>(new
+        {
+            MarkNotificationsRead = Stub.For<IMarkNotificationsReadResult>("MarkNotificationsRead", new { Unread = (int?)0 })
+        });
 
         return Render<NotificationsPage>();
     }

@@ -43,5 +43,5 @@
 
     private async Task<MutationOutcome> Submit() =>
         MutationOutcome.From(await Orchestrator.ReplaceExecutionTargetCapabilities.ExecuteAsync(
-            new ReplaceExecutionTargetCapabilitiesInput { Id = Id, Capabilities = [.. _capabilities] }));
+            new ReplaceExecutionTargetCapabilitiesInput { Id = Id, Capabilities = [.. _capabilities] }), data => data.ReplaceExecutionTargetCapabilities);
 }

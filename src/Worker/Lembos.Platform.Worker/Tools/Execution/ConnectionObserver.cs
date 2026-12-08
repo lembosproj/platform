@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using StrawberryShake;
 using VerificationStatus = Lembos.Core.Infrastructure.VerificationStatus;
@@ -108,7 +109,7 @@ internal sealed class ConnectionObserver(IOrchestratorInternalClient orchestrato
             "execution target", id,
             async () => (await orchestrator.RecordExecutionTargetVerification.ExecuteAsync(
                 new RecordExecutionTargetVerificationInput { Id = id, Status = status.ToString(), Message = message },
-                ct)).EnsureNoErrors());
+                ct)).EnsureNoErrors(data => data.RecordExecutionTargetVerification));
 
     private Task RecordCredentialAsync(IssuedAccess issued, VerificationStatus status, string message, CancellationToken ct) =>
         RecordAsync(
@@ -122,7 +123,7 @@ internal sealed class ConnectionObserver(IOrchestratorInternalClient orchestrato
                     Status = status.ToString(),
                     Message = message
                 },
-                ct)).EnsureNoErrors());
+                ct)).EnsureNoErrors(data => data.RecordCredentialVerification));
 
     private async Task RecordAsync(string what, Guid id, Func<Task> record)
     {

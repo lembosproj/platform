@@ -85,7 +85,7 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
                 new PreviewDraftVersionInput { EnvironmentId = EnvironmentId, VersionId = VersionId },
                 ComponentCancellationToken);
 
-            var outcome = MutationOutcome.From(result);
+            var outcome = MutationOutcome.From(result, data => data.PreviewDraftVersion);
 
             if (!outcome.Succeeded)
             {
@@ -93,7 +93,7 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
                 return;
             }
 
-            if (result.Data?.PreviewDraftVersion?.Id is { } id)
+            if (result.Data?.PreviewDraftVersion?.Workflow?.Id is { } id)
                 await ShowPreviewAsync(id);
         }
         finally
@@ -140,7 +140,7 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.CancelDraftVersionPreview.ExecuteAsync(
-                new CancelDraftVersionPreviewInput { Id = id }, ComponentCancellationToken));
+                new CancelDraftVersionPreviewInput { Id = id }, ComponentCancellationToken), data => data.CancelDraftVersionPreview);
 
             if (!outcome.Succeeded)
                 _previewProblem = outcome.Message ?? "The preview could not be cancelled.";
@@ -173,7 +173,7 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
 
     private async Task<MutationOutcome> PublishAsync() =>
         MutationOutcome.From(await Orchestrator.PublishExistingEnvironmentVersion.ExecuteAsync(
-            new PublishExistingEnvironmentVersionInput { Id = EnvironmentId, VersionId = VersionId }));
+            new PublishExistingEnvironmentVersionInput { Id = EnvironmentId, VersionId = VersionId }), data => data.PublishExistingEnvironmentVersion);
 
     // ── The levels ──
 

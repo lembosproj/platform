@@ -105,8 +105,8 @@ subject's notifications in the order they happened, so a settle never overtakes 
 The trigger is handled in the Orchestrator (`NotifyTrigger`, an `ILocalTriggerHandler`), which sends
 `DeliverNotificationsCommand` as the platform. It works by audit entry id rather than by event, so it can only ever
 deliver what the trail recorded; it is idempotent by the audit entry each notification last reflects, so a retry
-changes nothing. `organization:notifications:deliver` guards it; the platform holds it, and so does an Administrator,
-who may send it again for entries whose delivery they doubt.
+changes nothing. `organization:notifications:deliver` guards it, and the platform holds it. No field of the API sends
+the command, so nothing outside the platform can.
 
 ### Beyond the inbox: destinations, owed and sent by the Worker
 

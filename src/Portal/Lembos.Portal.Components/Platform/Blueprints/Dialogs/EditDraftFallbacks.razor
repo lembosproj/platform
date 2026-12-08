@@ -185,7 +185,7 @@
                 VersionId = VersionId,
                 Name = Row!,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }));
+            }), data => data.RemoveOutputFallback);
 
     // ── One row, in a sheet of its own (ADR017) ──
     //
@@ -261,7 +261,7 @@
                 Name = draft.Name.Trim(),
                 Fallback = draft.Fallback.Trim(),
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            })), closesEditor: true);
+            }), data => data.SetOutputFallback), closesEditor: true);
     }
 
     private Task Remove(string name) => Act(async () => MutationOutcome.From(
@@ -272,7 +272,7 @@
                 VersionId = VersionId,
                 Name = name,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            })));
+            }), data => data.RemoveOutputFallback));
 
     /// <summary>Sends one command, then shows the table as the server now holds it.</summary>
     private async Task Act(Func<Task<MutationOutcome>> command, bool closesEditor = false)

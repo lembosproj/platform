@@ -298,8 +298,10 @@ public class TeamsPostingTests
             if (name != nameof(IIssueTeamsTokenMutation.ExecuteAsync))
                 return null;
 
-            var data = new IssueTeamsTokenResult(new IssueTeamsToken_IssueChatCredential_TeamsBotAccess(
-                Guid.CreateVersion7(), "teams-bot", $"token-{count()}", expires, Connector.TrimEnd('/'), AppId, TenantId));
+            var data = new IssueTeamsTokenResult(new IssueTeamsToken_IssueChatCredential_CredentialAccessPayload(
+                [],
+                new IssueTeamsToken_IssueChatCredential_CredentialAccess_TeamsBotAccess(
+                    Guid.CreateVersion7(), "teams-bot", $"token-{count()}", expires, Connector.TrimEnd('/'), AppId, TenantId)));
 
             return Task.FromResult(Answering.Of<IOperationResult<IIssueTeamsTokenResult>>((property, _) => property switch
             {

@@ -121,24 +121,36 @@ query GetArtifactUsage($artifactId: UUID!) {
 
 mutation PublishArtifact($input: PublishArtifactInput!) {
   publishArtifact(input: $input) {
-    id
+    ...PayloadErrors
+    artifact {
+      id
+    }
   }
 }
 
 mutation QuarantineArtifact($input: QuarantineArtifactInput!) {
   quarantineArtifact(input: $input) {
-    id
+    ...PayloadErrors
+    artifact {
+      id
+    }
   }
 }
 
 mutation ReleaseArtifactFromQuarantine($input: ReleaseArtifactFromQuarantineInput!) {
   releaseArtifactFromQuarantine(input: $input) {
-    id
+    ...PayloadErrors
+    artifact {
+      id
+    }
   }
 }
 
 mutation MarkArtifactUnavailable($input: MarkArtifactUnavailableInput!) {
   markArtifactUnavailable(input: $input) {
-    id
+    ...PayloadErrors
+    artifact {
+      id
+    }
   }
 }

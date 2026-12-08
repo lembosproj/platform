@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Temporalio.Exceptions;
 
 namespace Lembos.Platform.Worker.Workflows.Notifications.Infrastructure;
@@ -225,10 +226,10 @@ internal sealed class TeamsTokens(IOrchestratorInternalClient orchestrator, Time
 
         // Refused by the Orchestrator — no Teams bot named, Entra refusing its secret — is the deployment's to fix;
         // retrying finds the same.
-        if (issued.Errors is { Count: > 0 } errors)
+        if (issued.Refusals(data => data.IssueChatCredential) is { Count: > 0 } errors)
             throw new ApplicationFailureException(errors[0].Message, errorType: TeamsPoster.Refused, nonRetryable: true);
 
-        return issued.Data?.IssueChatCredential is ITeamsBotAccessFields
+        return issued.Data?.IssueChatCredential.CredentialAccess is ITeamsBotAccessFields
         {
             Token.Length: > 0, AppId.Length: > 0, TenantId.Length: > 0, ConnectorUrl.Length: > 0
         } bot

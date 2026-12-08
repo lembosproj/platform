@@ -133,7 +133,7 @@ public partial class EditEnvironmentSlotOrder : EnvironmentDraftSheet
             VersionId = VersionId,
             Order = [.. Names.Select(name => new SlotOrderInput { SlotName = name, DependsOn = [.. _dependsOn[name]] })],
             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-        })));
+        }), data => data.SetEnvironmentDraftSlotOrder));
 
         if (Refusal is null)
             Dialog.Close(DialogResult.Ok(true));

@@ -133,28 +133,40 @@ query ListChildBusinessDomains($parentBusinessDomainId: UUID!, $skip: Int, $take
 
 mutation CreateBusinessDomain($input: CreateBusinessDomainInput!) {
   createBusinessDomain(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    businessDomain {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameBusinessDomain($input: RenameBusinessDomainInput!) {
   renameBusinessDomain(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    businessDomain {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateBusinessDomainMetadata($input: UpdateBusinessDomainMetadataInput!) {
   updateBusinessDomainMetadata(input: $input) {
-    id
+    ...PayloadErrors
+    businessDomain {
+      id
+    }
   }
 }
 
 mutation ChangeBusinessDomainType($input: ChangeBusinessDomainTypeInput!) {
   changeBusinessDomainType(input: $input) {
-    id
-    type
+    ...PayloadErrors
+    businessDomain {
+      id
+      type
+    }
   }
 }
 
@@ -163,26 +175,38 @@ mutation ChangeBusinessDomainType($input: ChangeBusinessDomainTypeInput!) {
 # part: surface *why* a move was refused, not merely that it was.
 mutation ChangeBusinessDomainParent($input: ChangeBusinessDomainParentInput!) {
   changeBusinessDomainParent(input: $input) {
-    id
+    ...PayloadErrors
+    businessDomain {
+      id
+    }
   }
 }
 
 mutation ChangeBusinessDomainOwner($input: ChangeBusinessDomainOwnerInput!) {
   changeBusinessDomainOwner(input: $input) {
-    id
+    ...PayloadErrors
+    businessDomain {
+      id
+    }
   }
 }
 
 mutation ArchiveBusinessDomain($input: ArchiveBusinessDomainInput!) {
   archiveBusinessDomain(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    businessDomain {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreBusinessDomain($input: RestoreBusinessDomainInput!) {
   restoreBusinessDomain(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    businessDomain {
+      id
+      status
+    }
   }
 }

@@ -17,7 +17,7 @@ public class AuditLogWindowTests
 
     private const string CreateGroup = """
         mutation CreateGroup($input: CreateGroupInput!) {
-          createGroup(input: $input) { id }
+          createGroup(input: $input) { group { id } errors { __typename ... on Error { message } } }
         }
         """;
 
@@ -40,8 +40,8 @@ public class AuditLogWindowTests
         var created = await PlatformCalls.GraphQlAsync(
             token, CreateGroup, new { input = new { name = $"audit-{Guid.CreateVersion7():N}"[..24] } },
             TestContext.CancellationToken);
-        Assert.IsEmpty(PlatformCalls.ErrorCodesOf(created), created.ToString());
-        var groupId = created.GetProperty("data").GetProperty("createGroup").GetProperty("id").GetGuid();
+        PlatformCalls.AssertMade(created);
+        var groupId = created.GetProperty("data").GetProperty("createGroup").GetProperty("group").GetProperty("id").GetGuid();
 
         var zone = TimeSpan.Parse(offset.TrimStart('+'), CultureInfo.InvariantCulture);
         var now = DateTimeOffset.UtcNow.ToOffset(zone);

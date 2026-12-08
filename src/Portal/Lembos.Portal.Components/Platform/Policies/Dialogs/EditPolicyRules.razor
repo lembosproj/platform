@@ -187,7 +187,7 @@
                     VersionId = VersionId,
                     Conditions = Rows,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                }))
+                }), data => data.SetPolicyDraftConditions)
             : MutationOutcome.From(await Orchestrator.SetPolicyDraftRules.ExecuteAsync(
                 new SetPolicyDraftRulesInput
                 {
@@ -195,5 +195,5 @@
                     VersionId = VersionId,
                     Rules = Rows,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                }));
+                }), data => data.SetPolicyDraftRules);
 }

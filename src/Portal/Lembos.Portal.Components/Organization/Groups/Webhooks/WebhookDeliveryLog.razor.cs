@@ -81,9 +81,9 @@ public partial class WebhookDeliveryLog : LembosComponentBase
         {
             var result = await Orchestrator.RedeliverWebhookDelivery.ExecuteAsync(delivery.Id, ComponentCancellationToken);
 
-            if (result.IsErrorResult())
+            if (MutationOutcome.From(result, data => data.RedeliverWebhookDelivery) is { Succeeded: false } refused)
             {
-                Snackbar.Add(result.Errors[0].Message, Severity.Error);
+                Snackbar.Add(refused.Message ?? "The delivery was refused.", Severity.Error);
                 return;
             }
 

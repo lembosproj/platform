@@ -237,7 +237,10 @@ query ListEnvironmentNames {
 
 mutation RegisterExecutionTarget($input: RegisterExecutionTargetInput!) {
   registerExecutionTarget(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
@@ -317,13 +320,19 @@ fragment CloudflareAccountConnectionEditFields on CloudflareAccountTarget {
 # Says where a registered target now is. Answers on the target, which is checked again.
 mutation UpdateExecutionTargetConnection($input: UpdateExecutionTargetConnectionInput!) {
   updateExecutionTargetConnection(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation ChangeExecutionTargetCredential($input: ChangeExecutionTargetCredentialInput!) {
   changeExecutionTargetCredential(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
@@ -331,50 +340,74 @@ mutation ChangeExecutionTargetCredential($input: ChangeExecutionTargetCredential
 # the field the page watches rather than a result.
 mutation RequestExecutionTargetCheck($input: RequestExecutionTargetCheckInput!) {
   requestExecutionTargetCheck(input: $input) {
-    id
-    checkRequestedAt
+    ...PayloadErrors
+    executionTarget {
+      id
+      checkRequestedAt
+    }
   }
 }
 
 mutation RenameExecutionTarget($input: RenameExecutionTargetInput!) {
   renameExecutionTarget(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation UpdateExecutionTargetDescription($input: UpdateExecutionTargetDescriptionInput!) {
   updateExecutionTargetDescription(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation ChangeExecutionTargetOwner($input: ChangeExecutionTargetOwnerInput!) {
   changeExecutionTargetOwner(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation ReplaceExecutionTargetCapabilities($input: ReplaceExecutionTargetCapabilitiesInput!) {
   replaceExecutionTargetCapabilities(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation DrainExecutionTarget($input: DrainExecutionTargetInput!) {
   drainExecutionTarget(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation ActivateExecutionTarget($input: ActivateExecutionTargetInput!) {
   activateExecutionTarget(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 
 mutation DecommissionExecutionTarget($input: DecommissionExecutionTargetInput!) {
   decommissionExecutionTarget(input: $input) {
-    id
+    ...PayloadErrors
+    executionTarget {
+      id
+    }
   }
 }
 

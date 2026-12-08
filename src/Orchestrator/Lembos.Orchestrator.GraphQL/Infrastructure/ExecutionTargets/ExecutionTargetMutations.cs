@@ -4,7 +4,7 @@ using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Infrastructure.ExecutionTargets;
 
-/// <remarks>Every mutation returns the execution target, re-read by the input's id (see ADR009).</remarks>
+/// <remarks>Every mutation's payload holds the execution target, re-read by the input's id (see ADR009).</remarks>
 [MutationType]
 public static partial class ExecutionTargetMutations
 {
@@ -14,36 +14,42 @@ public static partial class ExecutionTargetMutations
     /// session issued to a step returns anything usable.
     /// </remarks>
     [Operation<RegisterExecutionTargetCommand>]
-    public static async Task<ExecutionTargetModel?> RegisterExecutionTargetAsync(
+    public static Task<ExecutionTargetPayload> RegisterExecutionTargetAsync(
         RegisterExecutionTargetCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<RegisterExecutionTargetCommand, Guid>(input, cancellationToken);
-        return await Reread(id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<RegisterExecutionTargetCommand, Guid>(input, cancellationToken);
+            return await Reread(id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Moves where the target is reached, leaving its credential untouched.</summary>
     [Operation<UpdateExecutionTargetConnectionCommand>]
-    public static async Task<ExecutionTargetModel?> UpdateExecutionTargetConnectionAsync(
+    public static Task<ExecutionTargetPayload> UpdateExecutionTargetConnectionAsync(
         UpdateExecutionTargetConnectionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateExecutionTargetConnectionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateExecutionTargetConnectionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Names another credential to authenticate with, leaving the connection untouched.</summary>
     [Operation<ChangeExecutionTargetCredentialCommand>]
-    public static async Task<ExecutionTargetModel?> ChangeExecutionTargetCredentialAsync(
+    public static Task<ExecutionTargetPayload> ChangeExecutionTargetCredentialAsync(
         ChangeExecutionTargetCredentialCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeExecutionTargetCredentialCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeExecutionTargetCredentialCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>
     /// Issues short-lived credentials for one target. The only field that returns anything usable.
@@ -52,105 +58,127 @@ public static partial class ExecutionTargetMutations
     /// A mutation rather than a query, because it mints something with a lifetime and writes an audit row.
     /// </remarks>
     [Operation<IssueExecutionTargetSessionCommand>]
-    public static async Task<ExecutionTargetSession> IssueExecutionTargetSessionAsync(
+    public static Task<ExecutionTargetSessionPayload> IssueExecutionTargetSessionAsync(
         IssueExecutionTargetSessionCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<IssueExecutionTargetSessionCommand, ExecutionTargetSession>(
-            input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<IssueExecutionTargetSessionCommand, ExecutionTargetSession>(input, cancellationToken),
+            ExecutionTargetSessionPayload.Of,
+            ExecutionTargetSessionPayload.Refused);
 
     [Operation<RequestExecutionTargetCheckCommand>]
-    public static async Task<ExecutionTargetModel?> RequestExecutionTargetCheckAsync(
+    public static Task<ExecutionTargetPayload> RequestExecutionTargetCheckAsync(
         RequestExecutionTargetCheckCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RequestExecutionTargetCheckCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RequestExecutionTargetCheckCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     [Operation<RecordExecutionTargetVerificationCommand>]
-    public static async Task<ExecutionTargetModel?> RecordExecutionTargetVerificationAsync(
+    public static Task<ExecutionTargetPayload> RecordExecutionTargetVerificationAsync(
         RecordExecutionTargetVerificationCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RecordExecutionTargetVerificationCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RecordExecutionTargetVerificationCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     [Operation<RenameExecutionTargetCommand>]
-    public static async Task<ExecutionTargetModel?> RenameExecutionTargetAsync(
+    public static Task<ExecutionTargetPayload> RenameExecutionTargetAsync(
         RenameExecutionTargetCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<RenameExecutionTargetCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RenameExecutionTargetCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     [Operation<UpdateExecutionTargetDescriptionCommand>]
-    public static async Task<ExecutionTargetModel?> UpdateExecutionTargetDescriptionAsync(
+    public static Task<ExecutionTargetPayload> UpdateExecutionTargetDescriptionAsync(
         UpdateExecutionTargetDescriptionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<UpdateExecutionTargetDescriptionCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<UpdateExecutionTargetDescriptionCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Replaces the whole capability set. The capabilities are the routing key.</summary>
     [Operation<ReplaceExecutionTargetCapabilitiesCommand>]
-    public static async Task<ExecutionTargetModel?> ReplaceExecutionTargetCapabilitiesAsync(
+    public static Task<ExecutionTargetPayload> ReplaceExecutionTargetCapabilitiesAsync(
         ReplaceExecutionTargetCapabilitiesCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ReplaceExecutionTargetCapabilitiesCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ReplaceExecutionTargetCapabilitiesCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     [Operation<ChangeExecutionTargetOwnerCommand>]
-    public static async Task<ExecutionTargetModel?> ChangeExecutionTargetOwnerAsync(
+    public static Task<ExecutionTargetPayload> ChangeExecutionTargetOwnerAsync(
         ChangeExecutionTargetOwnerCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ChangeExecutionTargetOwnerCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ChangeExecutionTargetOwnerCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Stops the target accepting new work without decommissioning it.</summary>
     [Operation<DrainExecutionTargetCommand>]
-    public static async Task<ExecutionTargetModel?> DrainExecutionTargetAsync(
+    public static Task<ExecutionTargetPayload> DrainExecutionTargetAsync(
         DrainExecutionTargetCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<DrainExecutionTargetCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<DrainExecutionTargetCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     [Operation<ActivateExecutionTargetCommand>]
-    public static async Task<ExecutionTargetModel?> ActivateExecutionTargetAsync(
+    public static Task<ExecutionTargetPayload> ActivateExecutionTargetAsync(
         ActivateExecutionTargetCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<ActivateExecutionTargetCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<ActivateExecutionTargetCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Retires the target permanently.</summary>
     [Operation<DecommissionExecutionTargetCommand>]
-    public static async Task<ExecutionTargetModel?> DecommissionExecutionTargetAsync(
+    public static Task<ExecutionTargetPayload> DecommissionExecutionTargetAsync(
         DecommissionExecutionTargetCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        await mediator.SendAsync<DecommissionExecutionTargetCommand, Guid>(input, cancellationToken);
-        return await Reread(input.Id, mediator, cancellationToken);
-    }
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<DecommissionExecutionTargetCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
     private static async Task<ExecutionTargetModel?> Reread(
         Guid id,
         IMediator mediator,
@@ -176,4 +204,18 @@ public sealed class TargetCredentialInputType : InputObjectType<TargetCredential
 {
     protected override void Configure(IInputObjectTypeDescriptor<TargetCredentialInput> descriptor) =>
         descriptor.OneOf();
+}
+
+public sealed record ExecutionTargetPayload(ExecutionTargetModel? ExecutionTarget, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static ExecutionTargetPayload Of(ExecutionTargetModel? executionTarget) => new(executionTarget, []);
+
+    internal static ExecutionTargetPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
+}
+
+public sealed record ExecutionTargetSessionPayload(ExecutionTargetSession? ExecutionTargetSession, IReadOnlyList<IMutationError> Errors) : IInternalPayload
+{
+    internal static ExecutionTargetSessionPayload Of(ExecutionTargetSession executionTargetSession) => new(executionTargetSession, []);
+
+    internal static ExecutionTargetSessionPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

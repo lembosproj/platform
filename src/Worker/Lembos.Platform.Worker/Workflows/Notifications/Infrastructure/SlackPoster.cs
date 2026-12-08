@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Temporalio.Exceptions;
 
 namespace Lembos.Platform.Worker.Workflows.Notifications.Infrastructure;
@@ -114,10 +115,10 @@ internal sealed class SlackTokens(IOrchestratorInternalClient orchestrator) : IS
         var issued = await orchestrator.IssueSlackToken.ExecuteAsync(ct);
 
         // Refused by the Orchestrator — no Slack credential named — is the deployment's to fix; retrying finds the same.
-        if (issued.Errors is { Count: > 0 } errors)
+        if (issued.Refusals(data => data.IssueChatCredential) is { Count: > 0 } errors)
             throw new ApplicationFailureException(errors[0].Message, errorType: SlackPoster.Refused, nonRetryable: true);
 
-        return issued.Data?.IssueChatCredential is ITokenAccessFields { Token.Length: > 0 } slack
+        return issued.Data?.IssueChatCredential.CredentialAccess is ITokenAccessFields { Token.Length: > 0 } slack
             ? slack.Token
             : throw new ApplicationFailureException("The broker issued no Slack token.", errorType: SlackPoster.Refused, nonRetryable: true);
     }

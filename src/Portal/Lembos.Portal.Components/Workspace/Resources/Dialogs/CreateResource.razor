@@ -72,6 +72,6 @@
             Links = LinkEditor.Complete(_links)
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.CreateResource);
     }
 }

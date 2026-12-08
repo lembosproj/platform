@@ -20,7 +20,7 @@ namespace Lembos.Platform.Worker.Workflows.Checks.Infrastructure;
 internal sealed class IdentityProbe(IHttpClientFactory clients)
 {
     public async Task<ProbeResult> ProbeAsync(
-        IIssueCredentialForIdentityCheck_IssueCredentialForIdentityCheck probe,
+        IIssueCredentialForIdentityCheck_IssueCredentialForIdentityCheck_CredentialIdentityProbe probe,
         CancellationToken ct)
     {
         if (probe is IAnsweredIdentityProbeFields answered)

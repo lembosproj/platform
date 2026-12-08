@@ -96,11 +96,13 @@ public class IdentitySyncTests
 
         var renamed = $"Renamed {Guid.NewGuid():N}";
 
-        await PlatformCalls.GraphQlAsync(
+        var updated = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!, $name: String!) { updateUserName(input: { id: $id, name: $name }) { id } }",
+            "mutation ($id: UUID!, $name: String!) "
+            + "{ updateUserName(input: { id: $id, name: $name }) { user { id } errors { __typename ... on Error { message } } } }",
             new { id = userId, name = renamed },
             cancellationToken);
+        PlatformCalls.AssertMade(updated);
 
         // When
         await harness.RunAsync<UserSyncResult>(
@@ -127,11 +129,12 @@ public class IdentitySyncTests
         await harness.RunAsync<ProvisioningResult>(
             PlatformWorkflows.UserProvisioning, new UserProvisioningRequest(userId), cancellationToken);
 
-        await PlatformCalls.GraphQlAsync(
+        var archived = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { id status } }",
+            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { user { id status } errors { __typename ... on Error { message } } } }",
             new { id = userId },
             cancellationToken);
+        PlatformCalls.AssertMade(archived);
 
         // When
         var result = await harness.RunAsync<UserSyncResult>(
@@ -160,10 +163,11 @@ public class IdentitySyncTests
         await harness.RunAsync<ProvisioningResult>(
             PlatformWorkflows.UserProvisioning, new UserProvisioningRequest(userId), cancellationToken);
 
-        await PlatformCalls.GraphQlAsync(
+        var archived = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { id } }",
+            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { user { id } errors { __typename ... on Error { message } } } }",
             new { id = userId }, cancellationToken);
+        PlatformCalls.AssertMade(archived);
 
         // When
         await harness.RunAsync<UserSyncResult>(
@@ -193,18 +197,20 @@ public class IdentitySyncTests
         await harness.RunAsync<ProvisioningResult>(
             PlatformWorkflows.UserProvisioning, new UserProvisioningRequest(userId), cancellationToken);
 
-        await PlatformCalls.GraphQlAsync(
+        var archived = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { id } }",
+            "mutation ($id: UUID!) { archiveUser(input: { id: $id }) { user { id } errors { __typename ... on Error { message } } } }",
             new { id = userId }, cancellationToken);
+        PlatformCalls.AssertMade(archived);
 
         await harness.RunAsync<UserSyncResult>(
             PlatformWorkflows.UserIdentitySync, new UserIdentitySyncRequest(userId), cancellationToken);
 
-        await PlatformCalls.GraphQlAsync(
+        var restored = await PlatformCalls.GraphQlAsync(
             token,
-            "mutation ($id: UUID!) { restoreUser(input: { id: $id }) { id } }",
+            "mutation ($id: UUID!) { restoreUser(input: { id: $id }) { user { id } errors { __typename ... on Error { message } } } }",
             new { id = userId }, cancellationToken);
+        PlatformCalls.AssertMade(restored);
 
         // When
         var result = await harness.RunAsync<UserSyncResult>(
@@ -244,13 +250,13 @@ public class IdentitySyncTests
         var response = await PlatformCalls.GraphQlAsync(
             token,
             "mutation ($name: String!, $email: String!) "
-            + "{ inviteUser(input: { name: $name, email: $email }) { id } }",
+            + "{ inviteUser(input: { name: $name, email: $email }) { user { id } errors { __typename ... on Error { message } } } }",
             new { name = $"Sync Test {unique}", email },
             cancellationToken);
 
-        Assert.IsFalse(response.TryGetProperty("errors", out _), response.ToString());
+        PlatformCalls.AssertMade(response);
 
-        return (response.GetProperty("data").GetProperty("inviteUser").GetProperty("id").GetGuid(), email);
+        return (response.GetProperty("data").GetProperty("inviteUser").GetProperty("user").GetProperty("id").GetGuid(), email);
     }
 
     /// <summary>

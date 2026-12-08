@@ -179,7 +179,7 @@ public partial class EditEnvironmentInput : EnvironmentDraftSheet
                 InputName = InputName,
                 Values = [.. values],
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-            }))
+            }), data => data.SetEnvironmentDraftInput)
             : Slot is { } slot
                 ? MutationOutcome.From(await Orchestrator.SetEnvironmentDraftSlot.ExecuteAsync(new SetEnvironmentDraftSlotInput
                 {
@@ -192,7 +192,7 @@ public partial class EditEnvironmentInput : EnvironmentDraftSheet
                         .. values
                     ]),
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(EnvironmentId)
-                }))
+                }), data => data.SetEnvironmentDraftSlot)
                 : new MutationOutcome(Succeeded: false, Message: $"This draft declares no slot '{SlotName}'."));
 
         if (Refusal is null)

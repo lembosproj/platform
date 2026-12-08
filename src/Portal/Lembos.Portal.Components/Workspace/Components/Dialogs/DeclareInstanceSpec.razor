@@ -50,5 +50,5 @@
                 Type = Type,
                 SubjectId = SubjectId,
                 OwnerId = _owner?.Id ?? Guid.Empty
-            }));
+            }), data => data.CreateInstanceSpec);
 }

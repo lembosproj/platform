@@ -28,6 +28,6 @@
         var result = await Orchestrator.UpdateUserName.ExecuteAsync(
             new UpdateUserNameInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.UpdateUserName);
     }
 }

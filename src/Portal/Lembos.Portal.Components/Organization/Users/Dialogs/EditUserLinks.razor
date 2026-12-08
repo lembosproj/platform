@@ -22,6 +22,6 @@
         var result = await Orchestrator.ReplaceUserLinks.ExecuteAsync(
             new ReplaceUserLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ReplaceUserLinks);
     }
 }

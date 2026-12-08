@@ -104,7 +104,7 @@
         var input = layer.With(SpecId, Version!);
         input.ExpectedConcurrencyToken = SpecVersion;
 
-        if (await Act(async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(input))))
+        if (await Act(async () => MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftInputs.ExecuteAsync(input), data => data.SetInstanceSpecDraftInputs)))
         {
             // The layer saved goes back to the tab, which opens it.
             Dialog.Close(DialogResult.Ok(layer.Key));

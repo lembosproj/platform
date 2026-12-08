@@ -20,7 +20,7 @@ public class IssuedMaterialTests
     public void AnAwsSessionWithNoKeys_IsTheAmbientIdentity_WithItsRegionAndEmulator()
     {
         // Given
-        var issued = new IssueExecutionTargetSession_IssueExecutionTargetSession_AwsSession(
+        var issued = new IssueExecutionTargetSession_IssueExecutionTargetSession_ExecutionTargetSession_AwsSession(
             Later, keys: null, "us-gov-west-1", "https://floci.invalid:4566", usePathStyle: true);
 
         // When
@@ -40,7 +40,7 @@ public class IssuedMaterialTests
     public void AClientCertificateSession_KeepsTheCertificateItsKeyAndHowTheServerIsVerified()
     {
         // Given
-        var issued = new IssueExecutionTargetSession_IssueExecutionTargetSession_KubeClientCertificateSession(
+        var issued = new IssueExecutionTargetSession_IssueExecutionTargetSession_ExecutionTargetSession_KubeClientCertificateSession(
             Later, "https://cluster.invalid:6443", "Q0E=", skipsServerVerification: false, "payments", "CERT", "KEY");
 
         // When
@@ -60,9 +60,9 @@ public class IssuedMaterialTests
     public void AFetchPresents_AnSshKeyOverSsh_AndATokenOverHttps()
     {
         // Given
-        var ssh = new IssueSourceCredential_IssueSourceCredential_SshKeyAccess(
+        var ssh = new IssueSourceCredential_IssueSourceCredential_CredentialAccess_SshKeyAccess(
             Guid.CreateVersion7(), "platform/deploy-key", "SshKey", "SourceAccess", "deploy", "PRIVATE", null, "SHA256:abc", "Git");
-        var token = new IssueSourceCredential_IssueSourceCredential_TokenAccess(
+        var token = new IssueSourceCredential_IssueSourceCredential_CredentialAccess_TokenAccess(
             Guid.CreateVersion7(), "platform/app", "GitHubApp", "SourceAccess", "ghs_minted", null, "Git", Later);
 
         // When

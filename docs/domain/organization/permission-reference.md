@@ -27,7 +27,7 @@ string can still name nothing.
 | The platform's own machines                            | —                                    | `internal:{use}:{act}` (see below)                        |
 
 `organization:notifications:deliver` delivers what an event tells people into their inboxes: the platform holds it to
-write inboxes and owe deliveries, and an Administrator to deliver again an entry whose delivery they doubt. Sending a
+write inboxes and owe deliveries. No field of the API sends that command, so only the platform's own trigger uses it. Sending a
 delivery on — to email, Slack or Teams — is the Notifier's, under an internal permission.
 
 A group's webhooks have no permission of their own: they are among the group's settings, as its notification

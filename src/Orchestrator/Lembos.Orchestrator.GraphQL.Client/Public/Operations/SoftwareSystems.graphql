@@ -135,46 +135,67 @@ query ListResourcesInSystem($softwareSystemId: UUID!, $skip: Int, $take: Int) {
 
 mutation CreateSoftwareSystem($input: CreateSoftwareSystemInput!) {
   createSoftwareSystem(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    softwareSystem {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameSoftwareSystem($input: RenameSoftwareSystemInput!) {
   renameSoftwareSystem(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    softwareSystem {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateSoftwareSystemMetadata($input: UpdateSoftwareSystemMetadataInput!) {
   updateSoftwareSystemMetadata(input: $input) {
-    id
+    ...PayloadErrors
+    softwareSystem {
+      id
+    }
   }
 }
 
 mutation ChangeSoftwareSystemBusinessDomain($input: ChangeSoftwareSystemBusinessDomainInput!) {
   changeSoftwareSystemBusinessDomain(input: $input) {
-    id
+    ...PayloadErrors
+    softwareSystem {
+      id
+    }
   }
 }
 
 mutation ChangeSoftwareSystemOwner($input: ChangeSoftwareSystemOwnerInput!) {
   changeSoftwareSystemOwner(input: $input) {
-    id
+    ...PayloadErrors
+    softwareSystem {
+      id
+    }
   }
 }
 
 mutation ArchiveSoftwareSystem($input: ArchiveSoftwareSystemInput!) {
   archiveSoftwareSystem(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    softwareSystem {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreSoftwareSystem($input: RestoreSoftwareSystemInput!) {
   restoreSoftwareSystem(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    softwareSystem {
+      id
+      status
+    }
   }
 }

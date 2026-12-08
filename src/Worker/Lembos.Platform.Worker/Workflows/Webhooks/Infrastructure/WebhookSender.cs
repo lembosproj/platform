@@ -4,6 +4,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Microsoft.AspNetCore.WebUtilities;
 using StrawberryShake;
 using Temporalio.Exceptions;
@@ -165,12 +166,12 @@ internal sealed class WebhookSigningKeys(IOrchestratorInternalClient orchestrato
 
         // Refused by the Orchestrator — the webhook removed, its key gone — retrying finds the same. Not reached at all,
         // it may answer the next attempt.
-        if (issued.Errors is { Count: > 0 } errors && errors.All(error => error.Exception is null))
+        if (issued.Refusals(data => data.IssueWebhookSigningKey) is { Count: > 0 } errors && errors.All(error => error.Exception is null))
             throw new ApplicationFailureException(errors[0].Message, errorType: WebhookSender.Refused, nonRetryable: true);
 
         issued.EnsureNoErrors();
 
-        return issued.Data?.IssueWebhookSigningKey is { Key: { Length: > 0 } current } access
+        return issued.Data?.IssueWebhookSigningKey.SigningKeyAccess is { Key: { Length: > 0 } current } access
             ? new SigningKeys(current, access.RetiringKey)
             : throw new ApplicationFailureException(
                 "The broker issued no signing key for this webhook.", errorType: WebhookSender.Refused, nonRetryable: true);

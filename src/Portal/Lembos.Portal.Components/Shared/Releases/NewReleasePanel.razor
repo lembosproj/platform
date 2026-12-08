@@ -183,9 +183,9 @@
                 Description = string.IsNullOrWhiteSpace(_description) ? null : _description.Trim()
             });
 
-            var result = MutationOutcome.From(outcome);
+            var result = MutationOutcome.From(outcome, data => data.CreateComponentRelease);
 
-            if (!result.Succeeded || outcome.Data?.CreateComponentRelease is not { } created)
+            if (!result.Succeeded || outcome.Data?.CreateComponentRelease?.Release is not { } created)
             {
                 _problem = result.Message ?? "The release was not created.";
                 return;

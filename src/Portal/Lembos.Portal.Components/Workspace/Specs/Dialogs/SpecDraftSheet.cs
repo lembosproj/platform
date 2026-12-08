@@ -146,7 +146,7 @@ public abstract class SpecDraftSheet : ComponentBase
         {
             var input = SpecDeliveryView.Input(SpecId, VersionId, design);
             input.ExpectedConcurrencyToken = SpecVersion;
-            return MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftDelivery.ExecuteAsync(input));
+            return MutationOutcome.From(await Orchestrator.SetInstanceSpecDraftDelivery.ExecuteAsync(input), data => data.SetInstanceSpecDraftDelivery);
         });
 
     /// <summary>One command, then the draft as the server now holds it.</summary>

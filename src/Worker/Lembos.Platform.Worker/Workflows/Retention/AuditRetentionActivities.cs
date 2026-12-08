@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 
@@ -37,13 +38,13 @@ internal sealed class AuditRetentionActivities(
             new RemoveAuditEntriesPastRetentionInput { EntryIds = [.. entries] },
             ActivityExecutionContext.Current.CancellationToken);
 
-        if (result.Errors is { Count: > 0 } errors)
+        if (result.Refusals(data => data.RemoveAuditEntriesPastRetention) is { Count: > 0 } errors)
         {
             logger.LogWarning(
                 "Did not remove a batch of {Count} audit entries: {Reason}", entries.Count, errors[0].Message);
             return 0;
         }
 
-        return result.Data!.RemoveAuditEntriesPastRetention;
+        return result.Data!.RemoveAuditEntriesPastRetention.Count ?? 0;
     }
 }

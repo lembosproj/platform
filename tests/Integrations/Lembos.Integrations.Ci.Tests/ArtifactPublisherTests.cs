@@ -12,7 +12,7 @@ public class ArtifactPublisherTests
     private const string Token = """{"access_token":"token-1","token_type":"Bearer","expires_in":300}""";
 
     private static readonly string Published = """
-        {"data":{"publishArtifact":{"__typename":"Artifact","id":"ID","coordinate":"ghcr.io/northwind/apps/order-api@sha256:aaaa","publishedAt":"2026-10-22T10:00:00Z","component":{"__typename":"Component","qualifiedName":"ordering/order-api"}}}}
+        {"data":{"publishArtifact":{"__typename":"ArtifactPayload","errors":[],"artifact":{"__typename":"Artifact","id":"ID","coordinate":"ghcr.io/northwind/apps/order-api@sha256:aaaa","publishedAt":"2026-10-22T10:00:00Z","component":{"__typename":"Component","qualifiedName":"ordering/order-api"}}}}}
         """.Replace("ID", Guid.NewGuid().ToString(), StringComparison.Ordinal);
 
     private static (PlatformConnection Connection, ArtifactPublication Publication) Inputs(string component)
@@ -72,7 +72,7 @@ public class ArtifactPublisherTests
         // Given
         var (connection, publication) = Inputs(Guid.NewGuid().ToString());
         var refused = """
-            {"errors":[{"message":"Artifact 'ghcr.io/x@sha256:1' is already registered to component 'checkout/cart-service'.","extensions":{"code":"DOMAIN_RULE_VIOLATION"}}],"data":{"publishArtifact":null}}
+            {"data":{"publishArtifact":{"__typename":"ArtifactPayload","artifact":null,"errors":[{"__typename":"RuleViolationError","message":"Artifact 'ghcr.io/x@sha256:1' is already registered to component 'checkout/cart-service'."}]}}}
             """;
         var platform = new StandInPlatform(Token, refused);
 
@@ -83,7 +83,7 @@ public class ArtifactPublisherTests
         // Then
         StringAssert.StartsWith(failure.Message, "The platform refused to register");
         StringAssert.Contains(failure.Details.Single(), "already registered to component 'checkout/cart-service'");
-        StringAssert.Contains(failure.Details.Single(), "[DOMAIN_RULE_VIOLATION]");
+        StringAssert.Contains(failure.Details.Single(), "[CONFLICT]");
     }
 
     // Why: a validation refusal's own message names no field. Without the per-field errors the log says only that
@@ -94,7 +94,7 @@ public class ArtifactPublisherTests
         // Given
         var (connection, publication) = Inputs(Guid.NewGuid().ToString());
         var refused = """
-            {"errors":[{"message":"One or more validation errors occurred.","extensions":{"code":"VALIDATION","errors":{"Digest":["'Digest' must be a content digest such as 'sha256:<hex>'."]}}}],"data":{"publishArtifact":null}}
+            {"data":{"publishArtifact":{"__typename":"ArtifactPayload","artifact":null,"errors":[{"__typename":"ValidationError","message":"One or more validation errors occurred.","fieldErrors":[{"__typename":"FieldError","field":"Digest","messages":["'Digest' must be a content digest such as 'sha256:<hex>'."]}]}]}}}
             """;
         var platform = new StandInPlatform(Token, refused);
 

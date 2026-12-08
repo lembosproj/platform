@@ -50,7 +50,8 @@ never resolves. It is its own state, and it says the link is stale.
 
 ### The server's message is the message
 
-A command's result reaches the page as a `MutationOutcome`. Its `Message` is already written for a caller — a
+A command's result reaches the page as a `MutationOutcome`, read from the mutation's payload and from any GraphQL error
+(`MutationOutcome.From(result, data => data.CreateApi)`). Its `Message` is already written for a caller — a
 policy's authored refusal, or which field failed validation. It is shown as-is, never replaced with "something went
 wrong". For a validation failure, its `FieldErrors` bind to the form's per-field errors.
 

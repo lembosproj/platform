@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using Lembos.Platform.Worker.Tools.Execution;
 using Lembos.Platform.Worker.Tools.Execution.Artifacts;
 using Lembos.Platform.Worker.Tools.Execution.Configuration;
@@ -591,9 +592,9 @@ internal sealed class HelmExecutor(
         var session = await orchestrator.IssueExecutionTargetSession.ExecuteAsync(
             context.Work.SessionOn(context.TargetId), ct);
 
-        session.EnsureNoErrors();
+        session.EnsureNoErrors(data => data.IssueExecutionTargetSession);
 
-        var issued = session.Data?.IssueExecutionTargetSession
+        var issued = session.Data?.IssueExecutionTargetSession.ExecutionTargetSession
             ?? throw new InvalidOperationException("No session was issued for this target.");
 
         var root = WorkDirectories.Open(workspaceConfig.WorkDirectory, context.Work.Id, stepLogger);

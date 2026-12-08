@@ -9,9 +9,14 @@ namespace Lembos.Orchestrator.GraphQL.Governance.AuditLogs;
 public static partial class AuditLogMutations
 {
     [Operation<RemoveAuditEntriesPastRetentionCommand>]
-    public static async Task<int> RemoveAuditEntriesPastRetentionAsync(
+    public static Task<CountPayload> RemoveAuditEntriesPastRetentionAsync(
         RemoveAuditEntriesPastRetentionCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<RemoveAuditEntriesPastRetentionCommand, int>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<RemoveAuditEntriesPastRetentionCommand, int>(input, cancellationToken),
+            CountPayload.Of,
+            CountPayload.Refused);
 }

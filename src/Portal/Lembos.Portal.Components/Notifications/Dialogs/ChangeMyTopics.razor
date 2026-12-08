@@ -41,6 +41,6 @@
             Topics = [.. NotificationTopics.Options.Select(topic => topic.Value).Where(_topics.Contains)]
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.SetMyNotificationTopics);
     }
 }

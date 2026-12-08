@@ -1,5 +1,6 @@
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.GraphQL.Client.Internal;
+using Lembos.Platform.Worker.Hosting;
 using StrawberryShake;
 using Temporalio.Activities;
 using Temporalio.Exceptions;
@@ -188,7 +189,7 @@ internal sealed class IdentitySyncActivities(
             var confirmed = await orchestrator.ConfirmUserAccessSynced.ExecuteAsync(
                 user.Id, concurrencyToken, ActivityExecutionContext.Current.CancellationToken);
 
-            confirmed.EnsureNoErrors();
+            confirmed.EnsureNoErrors(data => data.ConfirmUserAccessSynced);
         }
     }
 
@@ -232,7 +233,7 @@ internal sealed class IdentitySyncActivities(
             var confirmed = await orchestrator.ConfirmRoleAccessSynced.ExecuteAsync(
                 role.Id, concurrencyToken, ActivityExecutionContext.Current.CancellationToken);
 
-            confirmed.EnsureNoErrors();
+            confirmed.EnsureNoErrors(data => data.ConfirmRoleAccessSynced);
         }
     }
 
@@ -244,7 +245,7 @@ internal sealed class IdentitySyncActivities(
 
         // Already Active is the expected answer to a redelivery, and the command is written to absorb it —
         // see the idempotence rule in ADR008. A genuine refusal still surfaces here.
-        result.EnsureNoErrors();
+        result.EnsureNoErrors(data => data.RecordFirstSignIn);
 
         return true;
     }
@@ -301,7 +302,7 @@ internal sealed class IdentitySyncActivities(
             new ConfirmServiceAccountProvisionedInput { Id = account.Id, CredentialIssuedAt = issuedAt },
             cancellation);
 
-        confirmed.EnsureNoErrors();
+        confirmed.EnsureNoErrors(data => data.ConfirmServiceAccountProvisioned);
 
         return new ServiceAccountSyncResult(Skipped: false, account.Status.ToString(), roles.Count, CredentialCarried: true);
     }

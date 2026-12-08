@@ -19,21 +19,33 @@ query GetWebhookVerificationRequest($webhookId: UUID!) {
 
 mutation IssueWebhookSigningKey($webhookId: UUID!, $reason: String) {
   issueWebhookSigningKey(input: { webhookId: $webhookId, reason: $reason }) {
-    key
-    retiringKey
+    ...InternalPayloadErrors
+    signingKeyAccess {
+      key
+      retiringKey
+    }
   }
 }
 
 mutation RecordWebhookDelivery($input: RecordWebhookDeliveryInput!) {
-  recordWebhookDelivery(input: $input)
+  recordWebhookDelivery(input: $input) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation ConnectWebhook($id: UUID!, $url: String!) {
-  connectWebhook(input: { id: $id, url: $url })
+  connectWebhook(input: { id: $id, url: $url }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 mutation RecordWebhookVerificationFailure($id: UUID!, $url: String!, $reason: String!) {
-  recordWebhookVerificationFailure(input: { id: $id, url: $url, reason: $reason })
+  recordWebhookVerificationFailure(input: { id: $id, url: $url, reason: $reason }) {
+    ...PayloadErrors
+    id
+  }
 }
 
 query GetWebhookDeliveriesPastRetention($take: Int!) {
@@ -41,5 +53,8 @@ query GetWebhookDeliveriesPastRetention($take: Int!) {
 }
 
 mutation RemoveWebhookDeliveriesPastRetention($deliveryIds: [UUID!]!) {
-  removeWebhookDeliveriesPastRetention(input: { deliveryIds: $deliveryIds })
+  removeWebhookDeliveriesPastRetention(input: { deliveryIds: $deliveryIds }) {
+    ...InternalPayloadErrors
+    count
+  }
 }

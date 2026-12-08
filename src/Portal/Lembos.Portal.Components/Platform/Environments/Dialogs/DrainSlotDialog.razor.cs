@@ -135,10 +135,10 @@ public partial class DrainSlotDialog : ComponentBase
             KeepSlot = _holder?.KeepsSlot ?? !NewDrainTearsDown
         });
 
-        if (_holder is null && !result.IsErrorResult() && result.Data?.DrainSlot?.Id is { } made)
+        if (_holder is null && result.Data?.DrainSlot?.Workflow?.Id is { } made)
             OnMade?.Invoke(made);
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.DrainSlot);
     }
 
     /// <summary>

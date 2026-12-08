@@ -55,6 +55,6 @@
             Permissions = [.. _permissions]
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.CreateRole);
     }
 }

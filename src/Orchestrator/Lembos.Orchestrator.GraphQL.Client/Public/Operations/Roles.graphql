@@ -66,21 +66,30 @@ query ListPermissions {
 
 mutation CreateRole($input: CreateRoleInput!) {
   createRole(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    role {
+      id
+      name
+    }
   }
 }
 
 mutation UpdateRoleName($input: UpdateRoleNameInput!) {
   updateRoleName(input: $input) {
-    id
-    name
+    ...PayloadErrors
+    role {
+      id
+      name
+    }
   }
 }
 
 mutation UpdateRoleDescription($input: UpdateRoleDescriptionInput!) {
   updateRoleDescription(input: $input) {
-    id
+    ...PayloadErrors
+    role {
+      id
+    }
   }
 }
 
@@ -89,22 +98,31 @@ mutation UpdateRoleDescription($input: UpdateRoleDescriptionInput!) {
 # leave a role granting something nobody chose.
 mutation ReplaceRolePermissions($input: ReplaceRolePermissionsInput!) {
   replaceRolePermissions(input: $input) {
-    id
-    permissionCount
+    ...PayloadErrors
+    role {
+      id
+      permissionCount
+    }
   }
 }
 
 mutation ArchiveRole($input: ArchiveRoleInput!) {
   archiveRole(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    role {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreRole($input: RestoreRoleInput!) {
   restoreRole(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    role {
+      id
+      status
+    }
   }
 }
 

@@ -704,7 +704,7 @@
                     Id = component.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
-                })));
+                }), data => data.RenameComponent));
 
     private Task EditDetails(IGetComponent_Component component) =>
         ShowDialogAsync<EditMetadataDialog>($"Edit {component.QualifiedName}", new DialogParameters
@@ -725,7 +725,7 @@
                                 Tags = tags,
                                 Links = links,
                                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
-                            })))
+                            }), data => data.UpdateComponentMetadata))
             }
         });
 
@@ -755,7 +755,7 @@
                         {
                             Id = component.Id,
                             SoftwareSystemId = systemId ?? Guid.Empty
-                        })))
+                        }), data => data.ChangeComponentSoftwareSystem))
             }
         });
 
@@ -794,7 +794,7 @@
                         Id = component.Id,
                         OwnerId = ownerId,
                         ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(component.Id)
-                    })));
+                    }), data => data.ChangeComponentOwner));
 
     /// <summary>Adds one dependency.</summary>
     /// <remarks>
@@ -826,7 +826,7 @@
 
     private async Task<MutationOutcome> ReplaceComponentDependenciesAsync(IGetComponent_Component component, List<CatalogDependencyInput> dependencies) =>
         MutationOutcome.From(await Orchestrator.ReplaceComponentDependencies.ExecuteAsync(
-            new ReplaceComponentDependenciesInput { Id = component.Id, Dependencies = dependencies }));
+            new ReplaceComponentDependenciesInput { Id = component.Id, Dependencies = dependencies }), data => data.ReplaceComponentDependencies);
 
     /// <summary>
     /// A dependency's key in the address: its relation and its target, since one component may both provide and
@@ -903,7 +903,7 @@
                                     OwnerId = ownerId,
                                     // The spec as it was when the sheet opened; the page may have re-read it since.
                                     ExpectedConcurrencyToken = spec.Audit.ConcurrencyToken
-                                })))
+                                }), data => data.ChangeInstanceSpecOwner))
                     }
                 });
 
@@ -999,7 +999,7 @@
                             Id = spec.Id,
                             VersionId = version.Id,
                             Reason = reason
-                        })));
+                        }), data => data.DeprecateInstanceSpecVersion));
 
     private Task WithdrawSpecVersion(IGetComponentDelivery_Spec_Versions version) =>
         Spec is not { } spec
@@ -1017,7 +1017,7 @@
                             Id = spec.Id,
                             VersionId = version.Id,
                             Reason = reason
-                        })));
+                        }), data => data.WithdrawInstanceSpecVersion));
 
     private Task Archive(IGetComponent_Component component) =>
         ArchiveAsync(component.QualifiedName,
@@ -1025,14 +1025,14 @@
             consequence: "Anything already running keeps running. Archiving describes intent; it does not tear anything down.",
             success: "Component archived.",
             archive: async () => MutationOutcome.From(await Orchestrator.ArchiveComponent
-                .ExecuteAsync(new ArchiveComponentInput { Id = component.Id })));
+                .ExecuteAsync(new ArchiveComponentInput { Id = component.Id }), data => data.ArchiveComponent));
 
     private Task Restore(IGetComponent_Component component) =>
         RestoreAsync(component.QualifiedName,
             message: "The component becomes available again as somewhere to deploy.",
             success: "Component restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestoreComponent
-                .ExecuteAsync(new RestoreComponentInput { Id = component.Id })));
+                .ExecuteAsync(new RestoreComponentInput { Id = component.Id }), data => data.RestoreComponent));
 
     /// <summary>
     /// The component's links in the shape the metadata command takes them.

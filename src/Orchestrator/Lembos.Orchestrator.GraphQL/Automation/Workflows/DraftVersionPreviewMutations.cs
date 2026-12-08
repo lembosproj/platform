@@ -9,20 +9,34 @@ namespace Lembos.Orchestrator.GraphQL.Automation.Workflows;
 public static partial class DraftVersionPreviewMutations
 {
     [Operation<PreviewDraftVersionCommand>]
-    public static async Task<WorkflowDto?> PreviewDraftVersionAsync(
+    public static Task<WorkflowPayload> PreviewDraftVersionAsync(
         PreviewDraftVersionCommand input,
         IMediator mediator,
-        CancellationToken cancellationToken)
-    {
-        var id = await mediator.SendAsync<PreviewDraftVersionCommand, Guid>(input, cancellationToken);
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<PreviewDraftVersionCommand, Guid>(input, cancellationToken);
 
-        return await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id), cancellationToken);
-    }
+            return await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id), cancellationToken);
+        }, WorkflowPayload.Of, WorkflowPayload.Refused);
 
     [Operation<CancelDraftVersionPreviewCommand>]
-    public static async Task<Guid> CancelDraftVersionPreviewAsync(
+    public static Task<IdPayload> CancelDraftVersionPreviewAsync(
         CancelDraftVersionPreviewCommand input,
         IMediator mediator,
+        HostErrorMappings host,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<CancelDraftVersionPreviewCommand, Guid>(input, cancellationToken);
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<CancelDraftVersionPreviewCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
+}
+
+public sealed record WorkflowPayload(WorkflowDto? Workflow, IReadOnlyList<IMutationError> Errors) : IPayload
+{
+    internal static WorkflowPayload Of(WorkflowDto? workflow) => new(workflow, []);
+
+    internal static WorkflowPayload Refused(IReadOnlyList<IMutationError> errors) => new(null, errors);
 }

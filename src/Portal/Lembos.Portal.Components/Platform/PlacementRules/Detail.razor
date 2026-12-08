@@ -352,7 +352,7 @@
                     Id = rule.Id,
                     Name = name,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(rule.Id)
-                })));
+                }), data => data.RenamePlacementRule));
 
     private Task EditDescription(IGetPlacementRule_PlacementRule rule) =>
         EditDescriptionAsync(rule.Name, rule.Description,
@@ -363,7 +363,7 @@
                     Id = rule.Id,
                     Description = description,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(rule.Id)
-                })));
+                }), data => data.UpdatePlacementRuleDescription));
 
     private Task EditWorkloads(IGetPlacementRule_PlacementRule rule) =>
         ShowDialogAsync<Forms.EditWorkloadSelector>($"Which workloads {rule.Name} matches", new DialogParameters
@@ -421,7 +421,7 @@
                 {
                     Id = rule.Id,
                     Mode = toDeny ? PlacementModes.Deny : PlacementModes.Allow
-                })));
+                }), data => data.ChangePlacementRuleMode));
     }
 
     private Task Suspend(IGetPlacementRule_PlacementRule rule) =>
@@ -432,7 +432,7 @@
             confirmLabel: "Suspend",
             success: "Rule suspended.",
             command: async reason => MutationOutcome.From(await Orchestrator.SuspendPlacementRule
-                .ExecuteAsync(new SuspendPlacementRuleInput { Id = rule.Id, Reason = reason })));
+                .ExecuteAsync(new SuspendPlacementRuleInput { Id = rule.Id, Reason = reason }), data => data.SuspendPlacementRule));
 
     private Task Resume(IGetPlacementRule_PlacementRule rule) =>
         ConfirmAsync(
@@ -442,7 +442,7 @@
             confirmLabel: "Resume",
             success: "Rule resumed.",
             command: async () => MutationOutcome.From(await Orchestrator.ResumePlacementRule
-                .ExecuteAsync(new ResumePlacementRuleInput { Id = rule.Id })));
+                .ExecuteAsync(new ResumePlacementRuleInput { Id = rule.Id }), data => data.ResumePlacementRule));
 
     private Task Archive(IGetPlacementRule_PlacementRule rule) =>
         ReasonAsync(
@@ -452,13 +452,13 @@
             confirmLabel: "Archive",
             success: "Rule archived.",
             command: async reason => MutationOutcome.From(await Orchestrator.ArchivePlacementRule
-                .ExecuteAsync(new ArchivePlacementRuleInput { Id = rule.Id, Reason = reason })));
+                .ExecuteAsync(new ArchivePlacementRuleInput { Id = rule.Id, Reason = reason }), data => data.ArchivePlacementRule));
 
     private Task Restore(IGetPlacementRule_PlacementRule rule) =>
         RestoreAsync(rule.Name,
             message: "The rule is consulted again.",
             success: "Rule restored.",
             restore: async () => MutationOutcome.From(await Orchestrator.RestorePlacementRule
-                .ExecuteAsync(new RestorePlacementRuleInput { Id = rule.Id })));
+                .ExecuteAsync(new RestorePlacementRuleInput { Id = rule.Id }), data => data.RestorePlacementRule));
 
 }

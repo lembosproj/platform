@@ -108,8 +108,11 @@ can name what was expected.
 In `src/Orchestrator/Lembos.Orchestrator.GraphQL/<Module>/<Aggregate>/`:
 
 - **Mutation** — a method on the `[MutationType] static partial class <Aggregate>Mutations`, attributed
-  `[Operation<TCommand>]`, taking `TCommand input`, sending it, then **re-reading by the input's id**
-  and returning the model (only `create…` uses the returned id). Follow the existing `Reread` helper.
+  `[Operation<TCommand>]`, taking `TCommand input` and `HostErrorMappings host`, and returning
+  `MutationPayload.RunAsync(host, async () => { … }, <Type>Payload.Of, <Type>Payload.Refused)`. The body sends the
+  command, then **re-reads by the input's id** and returns the model (only `create…` uses the returned id). Follow the
+  existing `Reread` helper. A type with no payload yet gets a `<Type>Payload` record beside its mutations, as
+  `ApiPayload` is (ADR009); an id is `IdPayload`, a count `CountPayload`.
 - **Query** — a method on `[QueryType] <Aggregate>Queries` with `[Operation<TQuery>]`. Lists use
   `[UseOffsetPaging(IncludeTotalCount = true)]`, `skip`/`take`, `OffsetPaging.ToPage`, and
   `result.ToSegment()`.
@@ -135,11 +138,14 @@ its copy in `contracts/`, leave it out (ADR009).
 
 For the Portal, add the `query`/`mutation` to
 `src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/Public/Operations/<Aggregate>.graphql`, selecting only the fields the page
-renders. StrawberryShake generates `IOrchestratorClient.<Name>` on build. Then continue with `add-portal-page`.
+renders. A mutation selects its payload's value and its refusals: `createApi(input: $input) { ...PayloadErrors api { id } }`.
+StrawberryShake generates `IOrchestratorClient.<Name>` on build. Then continue with `add-portal-page`.
 
 For the Worker, or a read the Portal makes as its watcher, add it to
 `…/GraphQL.Client/Internal/Operations/<Aggregate>.graphql` instead: the internal client, `IOrchestratorInternalClient`,
-is generated from the internal schema and is visible to the Worker and the Portal alone.
+is generated from the internal schema and is visible to the Worker and the Portal alone. The Worker reads a mutation's
+result with `result.EnsureNoErrors(data => data.<Mutation>)`, which throws a refusal in the payload as it throws a
+GraphQL error.
 
 ## 8. Events that imply work
 

@@ -23,9 +23,9 @@ public partial class AddWebhook : ComponentBase
     private async Task<MutationOutcome> Submit()
     {
         var result = await Orchestrator.AddGroupWebhook.ExecuteAsync(_draft.ToAdd(GroupId));
-        var outcome = MutationOutcome.From(result);
+        var outcome = MutationOutcome.From(result, data => data.AddGroupWebhook);
 
-        if (outcome.Succeeded && result.Data?.AddGroupWebhook is { } key)
+        if (outcome.Succeeded && result.Data?.AddGroupWebhook?.WebhookSigningKey is { } key)
             Issued?.Invoke(key);
 
         return outcome;

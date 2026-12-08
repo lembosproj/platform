@@ -42,6 +42,6 @@
         var result = await Orchestrator.ChangeApiType.ExecuteAsync(
             new ChangeApiTypeInput { Id = Id, Type = _type });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeApiType);
     }
 }

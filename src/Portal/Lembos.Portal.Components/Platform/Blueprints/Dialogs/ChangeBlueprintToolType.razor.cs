@@ -26,6 +26,6 @@ public partial class ChangeBlueprintToolType : ComponentBase
         var result = await Orchestrator.ChangeBlueprintToolType.ExecuteAsync(
             new ChangeBlueprintToolTypeInput { Id = Id, ToolType = _tool });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.ChangeBlueprintToolType);
     }
 }

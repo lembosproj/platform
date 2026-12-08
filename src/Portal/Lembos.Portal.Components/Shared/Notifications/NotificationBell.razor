@@ -126,9 +126,11 @@
 
     private Task MarkAllReadAsync() =>
         MarkAsync(() => Orchestrator.MarkAllNotificationsRead.ExecuteAsync(CancellationToken.None),
-            data => data.MarkAllNotificationsRead);
+            data => data.MarkAllNotificationsRead, data => data.MarkAllNotificationsRead?.Unread);
 
-    private async Task MarkAsync<TData>(Func<Task<IOperationResult<TData>>> send, Func<TData, int> unread) where TData : class
+    private async Task MarkAsync<TData>(
+        Func<Task<IOperationResult<TData>>> send, Func<TData, IPayloadErrors> payload, Func<TData, int?> unread)
+        where TData : class
     {
         _marking = true;
 
@@ -136,13 +138,13 @@
         {
             var result = await send();
 
-            if (result.IsErrorResult())
+            if (MutationOutcome.From(result, payload) is { Succeeded: false } refused)
             {
-                _error = result.Errors[0].Message;
+                _error = refused.Message ?? "The change was refused.";
                 return;
             }
 
-            await Inbox.SetAsync(unread(result.Data!));
+            await Inbox.SetAsync(unread(result.Data!) ?? 0);
             await OnOpenChangedAsync(open: true);
         }
         finally

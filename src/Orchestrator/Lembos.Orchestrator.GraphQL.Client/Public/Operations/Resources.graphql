@@ -146,27 +146,39 @@ query GetResource($id: UUID!) {
 
 mutation CreateResource($input: CreateResourceInput!) {
   createResource(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    resource {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation RenameResource($input: RenameResourceInput!) {
   renameResource(input: $input) {
-    id
-    qualifiedName
+    ...PayloadErrors
+    resource {
+      id
+      qualifiedName
+    }
   }
 }
 
 mutation UpdateResourceMetadata($input: UpdateResourceMetadataInput!) {
   updateResourceMetadata(input: $input) {
-    id
+    ...PayloadErrors
+    resource {
+      id
+    }
   }
 }
 
 mutation ChangeResourceSoftwareSystem($input: ChangeResourceSoftwareSystemInput!) {
   changeResourceSoftwareSystem(input: $input) {
-    id
+    ...PayloadErrors
+    resource {
+      id
+    }
   }
 }
 
@@ -174,27 +186,39 @@ mutation ChangeResourceSoftwareSystem($input: ChangeResourceSoftwareSystemInput!
 # reprovision anything that already exists.
 mutation ChangeResourceBlueprint($input: ChangeResourceBlueprintInput!) {
   changeResourceBlueprint(input: $input) {
-    id
+    ...PayloadErrors
+    resource {
+      id
+    }
   }
 }
 
 mutation ChangeResourceOwner($input: ChangeResourceOwnerInput!) {
   changeResourceOwner(input: $input) {
-    id
+    ...PayloadErrors
+    resource {
+      id
+    }
   }
 }
 
 mutation ArchiveResource($input: ArchiveResourceInput!) {
   archiveResource(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    resource {
+      id
+      status
+    }
   }
 }
 
 mutation RestoreResource($input: RestoreResourceInput!) {
   restoreResource(input: $input) {
-    id
-    status
+    ...PayloadErrors
+    resource {
+      id
+      status
+    }
   }
 }
 
@@ -202,7 +226,10 @@ mutation RestoreResource($input: RestoreResourceInput!) {
 # other resources here, and refuses the rest with a message naming what it was given.
 mutation ReplaceResourceDependencies($input: ReplaceResourceDependenciesInput!) {
   replaceResourceDependencies(input: $input) {
-    id
+    ...PayloadErrors
+    resource {
+      id
+    }
   }
 }
 

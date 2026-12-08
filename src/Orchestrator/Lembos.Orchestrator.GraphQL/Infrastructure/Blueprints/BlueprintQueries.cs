@@ -80,6 +80,7 @@ public static partial class BlueprintQueries
     /// instance can answer it. This is the closed vocabulary an editor offers. With a version, the version's
     /// environment contract adds the environment outputs it may read by name.
     /// </summary>
+    [PortalOnly]
     [Operation<GetValueVocabularyQuery>]
     public static async Task<IReadOnlyList<VocabularyEntryDto>> GetValueVocabularyAsync(
         string blueprintType,
@@ -94,6 +95,7 @@ public static partial class BlueprintQueries
     /// The names an environment blueprint version's target generation may read at a level, each with what it reads.
     /// A form offers exactly what the server accepts.
     /// </summary>
+    [PortalOnly]
     [Operation<GetTargetGenerationVocabularyQuery>]
     public static async Task<IReadOnlyList<VocabularyEntryDto>> GetTargetGenerationVocabularyAsync(
         Guid versionId,
@@ -107,6 +109,7 @@ public static partial class BlueprintQueries
     /// The status of an import from a draft's module (one level's, for an environment blueprint): waiting for its
     /// reading, or what the last import did. Null when no import was ever asked for.
     /// </summary>
+    [PortalOnly]
     [Operation<GetSourceInterfaceQuery>]
     public static async Task<SourceInterfaceDto?> GetSourceInterfaceAsync(
         Guid versionId,

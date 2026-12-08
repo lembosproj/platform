@@ -76,6 +76,6 @@
             IncludeSubgroups = _includeSubgroups
         });
 
-        return MutationOutcome.From(result);
+        return MutationOutcome.From(result, data => data.AddGroupNotificationDestination);
     }
 }

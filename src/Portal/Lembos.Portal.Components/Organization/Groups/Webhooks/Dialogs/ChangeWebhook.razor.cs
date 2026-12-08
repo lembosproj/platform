@@ -25,7 +25,7 @@ public partial class ChangeWebhook : ComponentBase
     private async Task<MutationOutcome> Submit()
     {
         var moved = _draft.MovesFrom(Webhook.Url);
-        var outcome = MutationOutcome.From(await Orchestrator.UpdateGroupWebhook.ExecuteAsync(_draft.ToUpdate(Webhook)));
+        var outcome = MutationOutcome.From(await Orchestrator.UpdateGroupWebhook.ExecuteAsync(_draft.ToUpdate(Webhook)), data => data.UpdateGroupWebhook);
 
         // Said here rather than as the shell's success message, which is read from the last render — before the URL was
         // typed into a field this sheet does not draw itself.

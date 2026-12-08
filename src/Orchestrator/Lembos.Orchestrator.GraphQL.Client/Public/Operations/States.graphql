@@ -24,7 +24,10 @@ query GetFoundationStateFile($environmentId: UUID!) {
 # Releases a lock a run left behind, whatever holds it. Audited.
 mutation ForceUnlockState($input: ForceUnlockStateInput!) {
   forceUnlockState(input: $input) {
-    ...StateFileFields
+    ...PayloadErrors
+    stateFile {
+      ...StateFileFields
+    }
   }
 }
 

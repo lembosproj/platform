@@ -80,7 +80,8 @@ public partial class EditDriftIgnore : BlueprintRowSheet
         [.. (_paths ?? string.Empty).Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
 
     private Task Save() =>
-        Act(async () => MutationOutcome.From(await Send([.. Others(), new Rule(Trimmed(_of)!, Trimmed(_name), Paths())])));
+        Act(async () => MutationOutcome.From(
+            await Send([.. Others(), new Rule(Trimmed(_of)!, Trimmed(_name), Paths())]), data => data.SetBlueprintDraftDriftIgnores));
 
     private Task Remove() =>
         ConfirmRemove(
@@ -88,7 +89,7 @@ public partial class EditDriftIgnore : BlueprintRowSheet
             IsChart
                 ? "Its drift check counts them again, as it counts every field the chart sets."
                 : "Its drift check counts them again, as it counts every attribute the module sets.",
-            async () => MutationOutcome.From(await Send(Others())));
+            async () => MutationOutcome.From(await Send(Others()), data => data.SetBlueprintDraftDriftIgnores));
 
     /// <summary>Every rule but the one opened.</summary>
     private List<Rule> Others() => [.. Ignores.Where(rule => KeyOf(Tool, rule) != Opened)];

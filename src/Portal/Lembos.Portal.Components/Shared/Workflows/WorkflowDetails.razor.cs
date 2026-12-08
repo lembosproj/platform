@@ -437,7 +437,7 @@ public partial class WorkflowDetails : LembosComponentBase
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
                 new RetryWorkflowInput { Id = workflow.Id, Adopt = adopt?.ToList(), Replace = replace?.ToList() },
-                ComponentCancellationToken));
+                ComponentCancellationToken), data => data.RetryWorkflow);
 
             if (!outcome.Succeeded)
             {
@@ -516,7 +516,7 @@ public partial class WorkflowDetails : LembosComponentBase
                 {
                     d => d.OnConfirm,
                     async reason => MutationOutcome.From(await Orchestrator.AbandonRelease.ExecuteAsync(
-                        new AbandonReleaseInput { Id = workflow.Id, Reason = reason }, ComponentCancellationToken))
+                        new AbandonReleaseInput { Id = workflow.Id, Reason = reason }, ComponentCancellationToken), data => data.AbandonRelease)
                 }
             },
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });

@@ -44,5 +44,5 @@
             Id = EnvironmentId,
             SlotName = SlotName,
             Reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim()
-        }));
+        }), data => data.CordonSlot);
 }
