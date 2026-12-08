@@ -4,34 +4,15 @@ name: Pull Request Validation
 # pull request ran it before the merge. A squash onto a main that moved is not re-checked here, but the release
 # builds its images from main (release.yml), so a main that does not compile publishes nothing.
 #
-# Not for a change nothing here builds, formats or tests: docs, editor and agent settings, repository
-# metadata, and the workflows that do their own checking. `paths` rather than `paths-ignore`, because a later
-# pattern can take a file back: Adr014ExampleTests parses ADR014, so that one page is still code.
+# Every pull request runs it, so a branch rule can require "Build and Test": a workflow its paths filtered out would
+# never report, and the pull request would wait for it for ever. The "What changed" job decides instead, and a change
+# nothing here builds, formats or tests skips the job, which counts as passed: docs, editor and agent settings,
+# repository metadata, and the workflows that do their own checking. ADR014 is the one page that is still code:
+# Adr014ExampleTests parses it.
 on:
   pull_request:
     branches:
       - main
-    paths:
-      - "**"
-      - "!**.md"
-      - "!docs/**"
-      - "!leps/**"
-      - "!LICENSE"
-      - "!NOTICE"
-      - "!.markdownlint.json"
-      - "!.markdownlintignore"
-      - "!.claude/**"
-      - "!.vscode/**"
-      - "!.devcontainer/**"
-      - "!.config/**"
-      - "!.github/ISSUE_TEMPLATE/**"
-      - "!.github/CODEOWNERS"
-      - "!.github/dependabot.yml"
-      - "!.github/workflows/markdownlint.yml"
-      - "!.github/workflows/markdownlint-problem-matcher.json"
-      - "!.github/workflows/cla-enforcement.yml"
-      - "!.github/workflows/dependabot-auto-merge.yml"
-      - "docs/architecture-decisions/adr014-input-provenance.md"
 
 env:
   DOTNET_NOLOGO: true
@@ -39,8 +20,35 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      # Two commits deep: a pull request is checked out as its merge commit, whose first parent is the base.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: paths
+        run: |
+          if ! changed="$(git diff --name-only HEAD^1 HEAD)"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$changed"
+          ignored='^(.*\.md|docs/.*|leps/.*|LICENSE|NOTICE|\.markdownlint\.json|\.markdownlintignore|\.claude/.*|\.vscode/.*|\.devcontainer/.*|\.config/.*|\.github/ISSUE_TEMPLATE/.*|\.github/CODEOWNERS|\.github/dependabot\.yml|\.github/workflows/(markdownlint\.yml|markdownlint-problem-matcher\.json|cla-enforcement\.yml|dependabot-auto-merge\.yml))$'
+          if grep -qvE "$ignored" <<< "$changed" || grep -qx 'docs/architecture-decisions/adr014-input-provenance.md' <<< "$changed"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: Build and Test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-26.04
     # A stuck run otherwise holds the runner until GitHub's six-hour limit.
     timeout-minutes: 20
