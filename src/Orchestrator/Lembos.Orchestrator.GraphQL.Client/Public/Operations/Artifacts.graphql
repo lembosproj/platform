@@ -47,6 +47,13 @@ query ListComponentArtifacts($componentId: UUID!, $search: String, $skip: Int, $
   }
 }
 
+# How many builds a component has: its Artifacts tab's chip before the tab is opened.
+query CountComponentArtifacts($componentId: UUID!) {
+  artifacts(componentId: $componentId, take: 1) {
+    totalCount
+  }
+}
+
 query GetArtifact($id: UUID!) {
   artifact(id: $id) {
     id

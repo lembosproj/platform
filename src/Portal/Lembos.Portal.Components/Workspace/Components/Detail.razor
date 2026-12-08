@@ -279,7 +279,7 @@
                     The builds a pipeline registered, before the releases that carry them: a release is chosen
                     from this list, and a team wiring its pipeline checks here that the push arrived.
                 *@
-                <MudTabPanel Text="Artifacts" Icon="@LembosIcons.Artifact" IconColor="Color.Tertiary">
+                <MudTabPanel Text="Artifacts" Tag="@ComponentArtifactsTab.Counter(Orchestrator, Id, _revision)" Icon="@LembosIcons.Artifact" IconColor="Color.Tertiary">
                     <ComponentArtifactsTab ComponentId="@Id" />
                 </MudTabPanel>
 
@@ -288,7 +288,7 @@
                     rollbacks and its placements' teardowns. A row opens the workflow's details beside the rows, or as a
                     sheet over them on a smaller screen. New release starts one from here.
                 *@
-                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id, _revision)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     @if (SuspensionNotice is { } suspended)
                     {
                         <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-2">@suspended</MudAlert>

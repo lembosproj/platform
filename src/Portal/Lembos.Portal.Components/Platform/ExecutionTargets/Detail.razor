@@ -304,7 +304,7 @@
                     Every check of the target, newest first: a row per check, saying what it found, opening its steps and
                     their logs beside the rows. Check now asks for another.
                 *@
-                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id, _revision)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" DefaultLabel="Checks" Revision="@_revision"
                                  Empty="Never checked. A check asks the target whether its credential gets in.">
                         <HeadActions>

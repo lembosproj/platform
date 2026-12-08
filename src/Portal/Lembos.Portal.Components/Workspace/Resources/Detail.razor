@@ -178,7 +178,7 @@
                     workflow's details beside the rows, or as a sheet over them on a smaller screen. No button:
                     publishing a version is what releases it.
                 *@
-                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id, _revision)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_revision"
                                  Empty="@NothingProvisioned" OnChanged="@ReloadDeliveryAsync" />
                 </MudTabPanel>

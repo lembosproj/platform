@@ -273,13 +273,16 @@ public partial class ActivityTab : LembosComponentBase
             [WorkflowLinks.StepParam] = null
         });
 
-    /// <summary>The tab's chip before the tab is opened: all of the subject's work, as the tab counts it.</summary>
-    public static TabCounter Counter(IOrchestratorClient orchestrator, Guid subjectId) =>
+    /// <summary>
+    /// The tab's chip before the tab is opened: all of the subject's work, as the tab counts it. It is read again when
+    /// the page's <paramref name="revision"/> moves, the one the page gives the tab.
+    /// </summary>
+    public static TabCounter Counter(IOrchestratorClient orchestrator, Guid subjectId, int revision) =>
         new(async cancellationToken =>
         {
             var result = await orchestrator.CountActivity.ExecuteAsync(subjectId, cancellationToken);
             return result.IsErrorResult() ? null : result.Data?.ActivityCounts?.Total;
-        });
+        }, revision);
 
     /// <summary>Each kind with how many workflows it holds, once the server has counted them.</summary>
     internal IReadOnlyList<(string Value, string Text)> KindOptions =>

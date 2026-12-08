@@ -74,4 +74,66 @@ public class DetailTabsTests : PortalTestContext
 
         cut.WaitForAssertion(() => Assert.AreEqual(", 7", cut.FindAll("[role=tab]")[1].QuerySelector(".tab-count")!.TextContent));
     }
+
+    // Why: a count the page loads after its tabs are drawn (Subgroups, Versions) reached the panel but not the bar,
+    // so its chip appeared only when a tab switch drew the bar again.
+    [TestMethod]
+    public void ACountThatArrivesLater_ReachesTheBar_WithoutATabSwitch()
+    {
+        RenderFragment Counted(int members) => builder =>
+        {
+            builder.OpenComponent<MudTabPanel>(0);
+            builder.AddComponentParameter(1, nameof(MudTabPanel.Text), "Overview");
+            builder.CloseComponent();
+
+            builder.OpenComponent<MudTabPanel>(2);
+            builder.AddComponentParameter(3, nameof(MudTabPanel.Text), "Members");
+            builder.AddComponentParameter(4, nameof(MudTabPanel.Tag), members);
+            builder.CloseComponent();
+        };
+
+        var cut = Render<DetailTabs>(parameters => parameters
+            .Add(tabs => tabs.Index, 1)
+            .Add(tabs => tabs.ChildContent, Counted(0)));
+        Assert.IsEmpty(cut.FindAll("[role=tab]")[1].QuerySelectorAll(".tab-count"));
+
+        cut.Render(parameters => parameters.Add(tabs => tabs.ChildContent, Counted(5)));
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.AreEqual(", 5", cut.FindAll("[role=tab]")[1].QuerySelector(".tab-count")!.TextContent);
+            Assert.AreEqual(", 5", cut.Find(".section-picker .tab-count").TextContent);
+        });
+    }
+
+    // Why: work started from another tab (a version published from Versions) left the Activity chip at the count it
+    // had when the page opened, because the counter was read once and only the open tab reported a newer one.
+    [TestMethod]
+    public void ACounter_IsReadAgain_WhenThePagesRevisionMoves()
+    {
+        var reads = 0;
+        RenderFragment Counted(int revision) => builder =>
+        {
+            builder.OpenComponent<MudTabPanel>(0);
+            builder.AddComponentParameter(1, nameof(MudTabPanel.Text), "Versions");
+            builder.CloseComponent();
+
+            builder.OpenComponent<MudTabPanel>(2);
+            builder.AddComponentParameter(3, nameof(MudTabPanel.Text), "Activity");
+            builder.AddComponentParameter(4, nameof(MudTabPanel.Tag),
+                new TabCounter(_ => Task.FromResult<int?>(++reads), revision));
+            builder.CloseComponent();
+        };
+
+        var cut = Render<DetailTabs>(parameters => parameters
+            .Add(tabs => tabs.Index, 0)
+            .Add(tabs => tabs.ChildContent, Counted(0)));
+        cut.WaitForAssertion(() => Assert.AreEqual(", 1", cut.FindAll("[role=tab]")[1].QuerySelector(".tab-count")!.TextContent));
+
+        cut.Render(parameters => parameters.Add(tabs => tabs.ChildContent, Counted(0)));
+        Assert.AreEqual(1, reads);
+
+        cut.Render(parameters => parameters.Add(tabs => tabs.ChildContent, Counted(1)));
+        cut.WaitForAssertion(() => Assert.AreEqual(", 2", cut.FindAll("[role=tab]")[1].QuerySelector(".tab-count")!.TextContent));
+    }
 }

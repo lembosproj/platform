@@ -18,49 +18,62 @@ public partial class DetailTabs : ComponentBase, IDisposable
 
     private MudTabs? _tabs;
 
-
-    /// <summary>How many panels the dropdown was last drawn with.</summary>
-    private int _listed;
+    /// <summary>The sections as the bar and the dropdown were last drawn.</summary>
+    private IReadOnlyList<SectionOption> _drawn = [];
 
     private IReadOnlyList<MudTabPanel> Panels => _tabs?.Panels ?? [];
 
     /// <summary>
-    /// Draws the dropdown again once the panels have registered with the tabs, which happens in their first render,
-    /// after this component's. It settles: a second render finds the same number of panels.
+    /// Draws again when the panels no longer match what was drawn. Both happen in the panels' render, after this
+    /// component's: they register with the tabs in their first, and take a count the page loaded later in the next,
+    /// so the bar drawn before it showed the old count until a tab switch. It settles: a second render finds the same
+    /// sections.
     /// </summary>
     protected override void OnAfterRender(bool firstRender)
     {
         ReadCounters();
 
-        if (Panels.Count == _listed)
+        var sections = Sections;
+        if (sections.SequenceEqual(_drawn))
             return;
 
-        _listed = Panels.Count;
+        _drawn = sections;
         StateHasChanged();
     }
 
     private readonly CancellationTokenSource _disposed = new();
 
-    /// <summary>The panels whose <see cref="TabCounter"/> has been asked, so each is read once per page.</summary>
-    private readonly HashSet<MudTabPanel> _asked = [];
+    /// <summary>The revision each panel's <see cref="TabCounter"/> was last asked at.</summary>
+    private readonly Dictionary<MudTabPanel, int> _asked = [];
 
     private void ReadCounters()
     {
         foreach (var panel in Panels)
         {
-            if (panel.Tag is TabCounter counter && _asked.Add(panel))
-                _ = ReadAsync(panel, counter);
+            if (panel.Tag is not TabCounter counter)
+                continue;
+
+            var first = !_asked.TryGetValue(panel, out var asked);
+            if (!first && asked == counter.Revision)
+                continue;
+
+            _asked[panel] = counter.Revision;
+            _ = ReadAsync(panel, counter, first);
         }
     }
 
     /// <summary>
-    /// A count the tab's own content reported first wins: it was read after this one was asked, so it is the newer.
+    /// The first read loses to a count the tab's own content reported first: that one was read after this one was
+    /// asked, so it is the newer. A read asked because the revision moved is the newest there is, so it replaces what
+    /// the content reported before. A read that a newer one overtook is dropped.
     /// </summary>
-    private async Task ReadAsync(MudTabPanel panel, TabCounter counter)
+    private async Task ReadAsync(MudTabPanel panel, TabCounter counter, bool first)
     {
         try
         {
-            if (await counter.Read(_disposed.Token) is { } count && !_reported.ContainsKey(panel))
+            if (await counter.Read(_disposed.Token) is { } count
+                && _asked.GetValueOrDefault(panel) == counter.Revision
+                && (!first || !_reported.ContainsKey(panel)))
                 CountFor(panel, count);
         }
         catch (OperationCanceledException)

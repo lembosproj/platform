@@ -851,7 +851,7 @@
                     Every check of its versions' artifacts and every reading of their sources, newest first, each opening
                     its steps and their logs beside the rows. A version is checked from its own card on the Versions tab.
                 *@
-                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
+                <MudTabPanel Text="Activity" Tag="@ActivityTab.Counter(Orchestrator, Id, _activityRevision)" Icon="@LembosIcons.Ui.Activity" IconColor="Color.Success">
                     <ActivityTab SubjectId="@Id" Kinds="@ActivityKinds" DefaultLabel="All" Revision="@_activityRevision"
                                  Empty="Nothing checked or read yet. A version's artifacts are checked when its source is saved, and on request." />
                 </MudTabPanel>
