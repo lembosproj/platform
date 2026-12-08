@@ -1,0 +1,30 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Aspire Dashboard",
+      "url": "https://lembos.dev.localhost:17257",
+      "port": 17257
+    },
+    {
+      "name": "Temporal Dashboard",
+      "url": "https://temporal.dev.localhost:8433",
+      "port": 8433
+    },
+    {
+      "name": "Floci Dashboard",
+      "url": "https://floci.dev.localhost:8433",
+      "port": 8433
+    },
+    {
+      "name": "Lembos Identity",
+      "url": "https://identity.dev.localhost:8433",
+      "port": 8433
+    },
+    {
+      "name": "Lembos Portal",
+      "url": "https://portal.dev.localhost:8433",
+      "port": 8433
+    }
+  ]
+}
