@@ -130,7 +130,7 @@ internal static class ProviderWorkspace
 
         AwsProviderBlock Aws(ToolProvider provider, AwsSession session) =>
             new(provider.Alias,
-                provider.Region ?? session.DefaultRegion ?? context.Connection?.Region ?? AwsClients.CommercialRegion,
+                provider.Region ?? context.Connection?.Region ?? session.DefaultRegion ?? AwsClients.CommercialRegion,
                 profiles.GetValueOrDefault(provider.TargetId),
                 credentialsFile,
                 session.EmulatorUrl,

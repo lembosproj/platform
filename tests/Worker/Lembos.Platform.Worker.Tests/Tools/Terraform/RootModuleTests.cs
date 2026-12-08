@@ -189,6 +189,27 @@ public class RootModuleTests
         Assert.DoesNotContain("providers = {", files["main.tf"]);
     }
 
+    // Why: a session's region is its partition's (us-east-1), where STS is asked. A provider that names no region
+    // would otherwise build the slot in us-east-1, whatever region the slot or the state bucket says.
+    [TestMethod]
+    public async Task AProviderThatNamesNoRegion_TakesTheRunsRegion_NotTheSessionsPartitionDefault()
+    {
+        // Given
+        var context = Context(Real(), new ToolProvider("aws", null, State, null));
+        var setup = Setup(context, new Dictionary<Guid, IssuedSession>
+        {
+            [State] = new AwsSession(
+                new AwsKeys("AKIASTATE", SecretKey, null), "us-east-1", null, false, DateTimeOffset.UtcNow.AddHours(1))
+        });
+
+        // When
+        var provider = (await RenderAsync(setup))["provider.tf"];
+
+        // Then
+        Assert.Contains("region = \"eu-west-1\"", provider);
+        Assert.DoesNotContain("us-east-1", provider);
+    }
+
     // ── Several accounts and a cluster ──
 
     // Why: the module asks for aws, aws.network and kubernetes; each must be its own block, reading its own session,
