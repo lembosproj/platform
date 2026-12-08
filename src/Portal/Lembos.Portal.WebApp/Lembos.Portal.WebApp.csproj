@@ -6,8 +6,6 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
         <UserSecretsId>lembos-portal-444f0cd4-e365-4624-a931-3addce9a4ea1</UserSecretsId>
-        <!-- Enable System.GC.DynamicAdaptationMode to get a GC that dynamically adapts to the application's memory use. -->
-        <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
         <UseRazorSourceGenerator>false</UseRazorSourceGenerator>
     </PropertyGroup>
 
