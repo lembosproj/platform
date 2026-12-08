@@ -75,17 +75,15 @@ mode stays on 1.29 because Temporal stopped publishing the `auto-setup` image it
 |---------------------------------|----------------------------------------------------------------|----------------------------------------------------------------------------|
 | .NET SDK                        | `10.0.404`, rolling forward                                    | `global.json`                                                              |
 | ASP.NET Core, EF Core           | `10.0.15`                                                      | `Directory.Packages.props`                                                 |
-| Aspire                          | `17.0.0`; its Npgsql EF Core client `17.0.0-preview.1.26567.5` | `Directory.Packages.props`; DCP and the dashboard come from the Aspire CLI |
+| Aspire                          | `17.0.1`                                                       | `Directory.Packages.props`; DCP and the dashboard come from the Aspire CLI |
 | Temporal .NET SDK               | `1.21.0`                                                       | `Directory.Packages.props`                                                 |
 | Hot Chocolate, Strawberry Shake | `16.7.3`                                                       | `Directory.Packages.props`                                                 |
 | OpenIddict                      | `7.7.2`                                                        | `Directory.Packages.props`                                                 |
 | OpenTelemetry                   | `1.20.1`                                                       | `Directory.Packages.props`                                                 |
 | Base images                     | `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`    | each service's `Dockerfile`                                                |
 
-**One prerelease package ships: Aspire's Npgsql EF Core client.** Aspire 17.0.0 has published it only as a preview
-so far, and the rest of Aspire moved to 17 with it; it goes back to `$(AspireVersion)` once a stable 17 is out. The
-app host takes its DCP and dashboard from the installed Aspire CLI; where none is installed, as in CI, the build runs
-the CLI paired with `Aspire.Hosting.AppHost` through `dnx`.
+The app host takes its DCP and dashboard from the installed Aspire CLI. Where none is installed, as in CI, the build
+runs the CLI paired with `Aspire.Hosting.AppHost` through `dnx`.
 
 ## Moving a pin
 
