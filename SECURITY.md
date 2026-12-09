@@ -31,8 +31,7 @@ You will hear back within five working days with whether the report is accepted 
 
 ## Supported versions
 
-Lembos is pre-release. Only the latest release receives security fixes; a fix is never backported. The
-[release notes](https://github.com/lembosproj/platform/releases) say what each release changed and what to do
+Only the latest release receives security fixes; a fix is never backported. The [release notes](https://github.com/lembosproj/platform/releases) say what each release changed and what to do
 before upgrading.
 
 ## Scope
