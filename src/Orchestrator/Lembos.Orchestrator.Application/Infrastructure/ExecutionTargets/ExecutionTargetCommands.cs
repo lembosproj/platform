@@ -367,16 +367,16 @@ internal sealed class UpdateExecutionTargetDescriptionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.InfrastructureExecutionTargetsWrite)]
-public sealed record ReplaceExecutionTargetCapabilitiesCommand(Guid Id, IReadOnlyList<string> Capabilities)
-    : ICommand<ReplaceExecutionTargetCapabilitiesCommand>;
+public sealed record SetExecutionTargetCapabilitiesCommand(Guid Id, IReadOnlyList<string> Capabilities)
+    : ICommand<SetExecutionTargetCapabilitiesCommand>;
 
-internal sealed class ReplaceExecutionTargetCapabilitiesCommandHandler(
+internal sealed class SetExecutionTargetCapabilitiesCommandHandler(
     IExecutionTargetRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ReplaceExecutionTargetCapabilitiesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetExecutionTargetCapabilitiesCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        ReplaceExecutionTargetCapabilitiesCommand request,
+        SetExecutionTargetCapabilitiesCommand request,
         CancellationToken cancellationToken)
     {
         var target = await ExecutionTargetHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);

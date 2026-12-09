@@ -144,15 +144,15 @@ public static partial class BlueprintMutations
     /// Proposes a source for one level of a draft and asks for it to be checked. The source changes only once the
     /// check finds the artifact.
     /// </summary>
-    [Operation<ProposeBlueprintDraftSourceCommand>]
-    public static Task<BlueprintPayload> ProposeBlueprintDraftSourceAsync(
-        ProposeBlueprintDraftSourceCommand input,
+    [Operation<SetBlueprintDraftSourceCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDraftSourceAsync(
+        SetBlueprintDraftSourceCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ProposeBlueprintDraftSourceCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetBlueprintDraftSourceCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
@@ -160,15 +160,15 @@ public static partial class BlueprintMutations
     /// Saves a source without waiting for a check, for when the source host is down. Publishing still waits for a
     /// check.
     /// </summary>
-    [Operation<SaveBlueprintDraftSourceUncheckedCommand>]
-    public static Task<BlueprintPayload> SaveBlueprintDraftSourceUncheckedAsync(
-        SaveBlueprintDraftSourceUncheckedCommand input,
+    [Operation<SetBlueprintDraftSourceUncheckedCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDraftSourceUncheckedAsync(
+        SetBlueprintDraftSourceUncheckedCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<SaveBlueprintDraftSourceUncheckedCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetBlueprintDraftSourceUncheckedCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 

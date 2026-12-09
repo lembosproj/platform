@@ -229,9 +229,9 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
     {
         LevelConsequence.Created => Color.Success,
         LevelConsequence.Reconfigured => Color.Warning,
-        LevelConsequence.Orphaned => Color.Error,
+        LevelConsequence.Undeclared => Color.Error,
         LevelConsequence.Dropped => Color.Warning,
-        LevelConsequence.Restated => Color.Info,
+        LevelConsequence.Reordered => Color.Info,
         _ => Color.Default
     };
 }

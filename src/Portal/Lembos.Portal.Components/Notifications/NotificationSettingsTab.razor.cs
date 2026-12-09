@@ -65,7 +65,7 @@ public partial class NotificationSettingsTab : LembosComponentBase
     private static string ChatNote(IPersonalChannelFields chat) => chat.Connection switch
     {
         NotificationDestinations.Connected when chat.Address is { } address =>
-            $" {NotificationChannels.Label(chat.Channel)} messages you as {DestinationAddresses.Shown(address)}.",
+            $" {NotificationChannels.Label(chat.Channel)} messages you as {NotificationAddresses.Shown(address)}.",
         NotificationDestinations.Pending =>
             $" {NotificationChannels.Label(chat.Channel)} waits for the code the Lembos app messaged you.",
         _ => $" Connect your {NotificationChannels.Label(chat.Channel)} to choose what it messages you."
@@ -310,7 +310,7 @@ public partial class NotificationSettingsTab : LembosComponentBase
             await Load();
     }
 
-    private static string Named(INotificationDestinationFields destination) => DestinationAddresses.Shown(destination.Address);
+    private static string Named(INotificationDestinationFields destination) => NotificationAddresses.Shown(destination.Address);
 
     private static string CodeTip(INotificationDestinationFields destination) =>
         destination.CodeExpiresAt is { } expires

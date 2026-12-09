@@ -63,7 +63,7 @@ public sealed record WorkflowSummaryDto(
     FailedStepDto? Failure,
     IReadOnlyList<string> Slots,
     bool? KeepsSlot,
-    WorkflowAnswerDto? Answer = null,
+    WorkflowCheckReportDto? Answer = null,
     AbandonmentDto? Abandoned = null);
 
 /// <summary>

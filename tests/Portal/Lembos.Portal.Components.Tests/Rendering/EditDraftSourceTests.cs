@@ -45,8 +45,8 @@ public sealed class EditDraftSourceTests : PortalTestContext
             .ClickAsync(new MouseEventArgs());
 
         // Then
-        dialogs.WaitForAssertion(() => Assert.HasCount(1, Sent.OfType<ProposeBlueprintDraftSourceInput>()));
-        Assert.AreEqual(7L, Sent.OfType<ProposeBlueprintDraftSourceInput>().Single().ExpectedConcurrencyToken);
+        dialogs.WaitForAssertion(() => Assert.HasCount(1, Sent.OfType<SetBlueprintDraftSourceInput>()));
+        Assert.AreEqual(7L, Sent.OfType<SetBlueprintDraftSourceInput>().Single().ExpectedConcurrencyToken);
         Assert.IsNull(edited.ConcurrencyTokenOf(BlueprintId));
     }
 

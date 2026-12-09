@@ -10,36 +10,36 @@ namespace Lembos.Orchestrator.Application.Organization.Notifications;
 /// Where a destination sends to. A caller reads it with one fragment per type. A person's address is their account
 /// email, Slack or Teams. A group's address is an email address, a Slack channel or a Teams channel.
 /// </summary>
-/// <param name="Type">A <c>DestinationAddressType</c>, which says the channel and whose it is.</param>
-public abstract record DestinationAddressModel(string Type);
+/// <param name="Type">A <c>NotificationAddressType</c>, which says the channel and whose it is.</param>
+public abstract record NotificationAddressModel(string Type);
 
 /// <param name="Address">
 /// The account's email address as it is now. It is null once the account is no longer active.
 /// </param>
 public sealed record AccountEmailAddressModel(string? Address)
-    : DestinationAddressModel(nameof(DestinationAddressType.AccountEmail));
+    : NotificationAddressModel(nameof(NotificationAddressType.AccountEmail));
 
-public sealed record EmailAddressModel(string Email) : DestinationAddressModel(nameof(DestinationAddressType.Email));
+public sealed record EmailAddressModel(string Email) : NotificationAddressModel(nameof(NotificationAddressType.Email));
 
 /// <param name="Name">Their name in Slack, if it was given. It is shown in place of the id.</param>
 public sealed record SlackMemberAddressModel(string MemberId, string? Name)
-    : DestinationAddressModel(nameof(DestinationAddressType.SlackMember));
+    : NotificationAddressModel(nameof(NotificationAddressType.SlackMember));
 
 /// <param name="Name">The channel's name when it was added, for example <c>#platform-alerts</c>.</param>
 public sealed record SlackChannelAddressModel(string ChannelId, string? Name)
-    : DestinationAddressModel(nameof(DestinationAddressType.SlackChannel));
+    : NotificationAddressModel(nameof(NotificationAddressType.SlackChannel));
 
 /// <param name="ObjectId">Their Microsoft Entra object id. The bot uses it to open a chat with them.</param>
 /// <param name="Name">Their name in Entra.</param>
 public sealed record TeamsUserAddressModel(string ObjectId, string? Name)
-    : DestinationAddressModel(nameof(DestinationAddressType.TeamsUser));
+    : NotificationAddressModel(nameof(NotificationAddressType.TeamsUser));
 
 /// <param name="ChannelId">The channel's thread id, <c>19:…@thread.tacv2</c>.</param>
 /// <param name="Name">
 /// The team's name and the channel's name when it was added, for example <c>Platform › Alerts</c>.
 /// </param>
 public sealed record TeamsChannelAddressModel(string ChannelId, string? Name)
-    : DestinationAddressModel(nameof(DestinationAddressType.TeamsChannel));
+    : NotificationAddressModel(nameof(NotificationAddressType.TeamsChannel));
 
 // ── Inputs ──
 //
@@ -49,7 +49,7 @@ public sealed record TeamsChannelAddressModel(string ChannelId, string? Name)
 // refuses any other count as well.
 
 /// <summary>Where a group's notifications go. Exactly one member is set, and its name says the type.</summary>
-public sealed record GroupDestinationAddressInput(
+public sealed record GroupNotificationAddressInput(
     EmailAddressInput? Email = null,
     SlackChannelAddressInput? SlackChannel = null,
     TeamsChannelAddressInput? TeamsChannel = null);
@@ -66,7 +66,7 @@ public sealed record SlackChannelAddressInput(string ChannelId);
 public sealed record TeamsChannelAddressInput(string Link);
 
 /// <summary>The caller's own Slack or Teams address. Exactly one member is set, and its name says the type.</summary>
-public sealed record PersonalDestinationAddressInput(
+public sealed record PersonalNotificationAddressInput(
     SlackMemberAddressInput? SlackMember = null,
     TeamsUserAddressInput? TeamsUser = null);
 
@@ -85,10 +85,10 @@ public sealed record TeamsUserAddressInput(string Email);
 /// Maps addresses from the wire into the domain and back. An address on the way in goes through its own constructor,
 /// and a Slack or Teams address takes the name that Slack or Teams gives it.
 /// </summary>
-public static class DestinationAddressMapping
+public static class NotificationAddressMapping
 {
     /// <summary>The channel of a group's address. It refuses an input that gives no type or more than one.</summary>
-    internal static NotificationChannel ChannelOf(GroupDestinationAddressInput input)
+    internal static NotificationChannel ChannelOf(GroupNotificationAddressInput input)
     {
         RequireOne(input.Email, input.SlackChannel, input.TeamsChannel);
 
@@ -98,7 +98,7 @@ public static class DestinationAddressMapping
     }
 
     /// <summary>The channel of the caller's address. It refuses an input that gives no type or more than one.</summary>
-    internal static NotificationChannel ChannelOf(PersonalDestinationAddressInput input)
+    internal static NotificationChannel ChannelOf(PersonalNotificationAddressInput input)
     {
         RequireOne(input.SlackMember, input.TeamsUser);
 
@@ -110,8 +110,8 @@ public static class DestinationAddressMapping
     /// first. So a mistyped id, or a channel the app was never invited to, is refused here, and not later as a code
     /// that never arrives.
     /// </summary>
-    internal static async Task<DestinationAddress> ToAddressAsync(
-        GroupDestinationAddressInput input,
+    internal static async Task<NotificationAddress> ToAddressAsync(
+        GroupNotificationAddressInput input,
         ISlackWorkspaceReader slack,
         ITeamsDirectoryReader teams,
         CancellationToken ct)
@@ -129,7 +129,7 @@ public static class DestinationAddressMapping
         return new TeamsChannelAddress(link.ChannelId, await teams.ChannelAsync(link, ct));
     }
 
-    public static DestinationAddressModel ToModel(DestinationAddress address, string? accountEmail) => address switch
+    public static NotificationAddressModel ToModel(NotificationAddress address, string? accountEmail) => address switch
     {
         AccountEmailAddress => new AccountEmailAddressModel(accountEmail),
         EmailAddress email => new EmailAddressModel(email.Email),

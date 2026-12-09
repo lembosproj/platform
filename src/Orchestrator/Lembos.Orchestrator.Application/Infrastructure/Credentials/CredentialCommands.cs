@@ -293,19 +293,19 @@ internal sealed class RotateCredentialCommandHandler(
 /// </summary>
 /// <param name="SourceType">A <c>BlueprintArtifactSourceType</c>: <c>Git</c> or <c>Oci</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureCredentialsWrite)]
-public sealed record ReplaceCredentialSourceAccessCommand(
+public sealed record SetCredentialSourceAccessCommand(
     Guid Id,
     string SourceType,
     IReadOnlyList<string> UrlPrefixes,
-    long? ExpectedConcurrencyToken = null) : ICommand<ReplaceCredentialSourceAccessCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetCredentialSourceAccessCommand>, IExpectsConcurrencyToken;
 
-internal sealed class ReplaceCredentialSourceAccessCommandHandler(
+internal sealed class SetCredentialSourceAccessCommandHandler(
     ICredentialRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ReplaceCredentialSourceAccessCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetCredentialSourceAccessCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        ReplaceCredentialSourceAccessCommand request,
+        SetCredentialSourceAccessCommand request,
         CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();

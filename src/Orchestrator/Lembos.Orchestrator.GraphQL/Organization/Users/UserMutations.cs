@@ -73,27 +73,27 @@ public static partial class UserMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
 
-    [Operation<ReplaceUserTagsCommand>]
-    public static Task<UserPayload> ReplaceUserTagsAsync(
-        ReplaceUserTagsCommand input,
+    [Operation<SetUserTagsCommand>]
+    public static Task<UserPayload> SetUserTagsAsync(
+        SetUserTagsCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceUserTagsCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetUserTagsCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
 
-    [Operation<ReplaceUserLinksCommand>]
-    public static Task<UserPayload> ReplaceUserLinksAsync(
-        ReplaceUserLinksCommand input,
+    [Operation<SetUserLinksCommand>]
+    public static Task<UserPayload> SetUserLinksAsync(
+        SetUserLinksCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceUserLinksCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetUserLinksCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
 

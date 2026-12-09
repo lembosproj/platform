@@ -24,7 +24,7 @@ public enum DestinationOwner
 }
 
 /// <summary>The type of a destination's address: who owns it, and on which channel.</summary>
-public enum DestinationAddressType
+public enum NotificationAddressType
 {
     /// <summary>A person's account email, at the time a message is sent.</summary>
     AccountEmail = 1,

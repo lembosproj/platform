@@ -16,7 +16,7 @@ public abstract class GroupAddressDraft
     /// </summary>
     public abstract string Type { get; }
 
-    public abstract GroupDestinationAddressInput ToInput();
+    public abstract GroupNotificationAddressInput ToInput();
 
     /// <summary>A value as it is sent: trimmed, and empty when left empty, so the server's refusal names it.</summary>
     protected static string Given(string? value) => value?.Trim() ?? string.Empty;
@@ -28,7 +28,7 @@ public sealed class EmailAddressDraft : GroupAddressDraft
 
     public string? Email { get; set; }
 
-    public override GroupDestinationAddressInput ToInput() => new() { Email = new EmailAddressInput { Email = Given(Email) } };
+    public override GroupNotificationAddressInput ToInput() => new() { Email = new EmailAddressInput { Email = Given(Email) } };
 }
 
 public sealed class SlackChannelAddressDraft : GroupAddressDraft
@@ -37,7 +37,7 @@ public sealed class SlackChannelAddressDraft : GroupAddressDraft
 
     public string? ChannelId { get; set; }
 
-    public override GroupDestinationAddressInput ToInput() =>
+    public override GroupNotificationAddressInput ToInput() =>
         new() { SlackChannel = new SlackChannelAddressInput { ChannelId = Given(ChannelId) } };
 }
 
@@ -48,7 +48,7 @@ public sealed class TeamsChannelAddressDraft : GroupAddressDraft
     /// <summary>The channel's link, which names its team and tenant as well as the channel.</summary>
     public string? Link { get; set; }
 
-    public override GroupDestinationAddressInput ToInput() =>
+    public override GroupNotificationAddressInput ToInput() =>
         new() { TeamsChannel = new TeamsChannelAddressInput { Link = Given(Link) } };
 }
 

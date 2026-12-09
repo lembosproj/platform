@@ -106,15 +106,15 @@ public static partial class ComponentMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, ComponentPayload.Of, ComponentPayload.Refused);
 
-    [Operation<ReplaceComponentDependenciesCommand>]
-    public static Task<ComponentPayload> ReplaceComponentDependenciesAsync(
-        ReplaceComponentDependenciesCommand input,
+    [Operation<SetComponentDependenciesCommand>]
+    public static Task<ComponentPayload> SetComponentDependenciesAsync(
+        SetComponentDependenciesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceComponentDependenciesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetComponentDependenciesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ComponentPayload.Of, ComponentPayload.Refused);
 

@@ -99,8 +99,8 @@ mutation UpdateRoleDescription($input: UpdateRoleDescriptionInput!) {
 # Replace rather than add-and-remove. The editor holds the whole set, so sending it whole is one command
 # with one outcome — where a diff applied as N grants and M revokes is a sequence that can stop halfway and
 # leave a role granting something nobody chose.
-mutation ReplaceRolePermissions($input: ReplaceRolePermissionsInput!) {
-  replaceRolePermissions(input: $input) {
+mutation SetRolePermissions($input: SetRolePermissionsInput!) {
+  setRolePermissions(input: $input) {
     ...PayloadErrors
     role {
       id

@@ -155,8 +155,8 @@ mutation UpdateGroupDescription($input: UpdateGroupDescriptionInput!) {
   }
 }
 
-mutation ReplaceGroupTags($input: ReplaceGroupTagsInput!) {
-  replaceGroupTags(input: $input) {
+mutation SetGroupTags($input: SetGroupTagsInput!) {
+  setGroupTags(input: $input) {
     ...PayloadErrors
     group {
       id
@@ -164,8 +164,8 @@ mutation ReplaceGroupTags($input: ReplaceGroupTagsInput!) {
   }
 }
 
-mutation ReplaceGroupLinks($input: ReplaceGroupLinksInput!) {
-  replaceGroupLinks(input: $input) {
+mutation SetGroupLinks($input: SetGroupLinksInput!) {
+  setGroupLinks(input: $input) {
     ...PayloadErrors
     group {
       id

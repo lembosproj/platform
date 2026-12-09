@@ -4,7 +4,7 @@ using Lembos.Orchestrator.Domain.Exceptions;
 namespace Lembos.Orchestrator.Domain.Tests.Aggregates.Organization;
 
 [TestClass]
-public class DestinationAddressTests
+public class NotificationAddressTests
 {
     // Why: the type is the only thing that says which channel sends and whose the address is. A type that said another
     // channel would be sent by the wrong one, and one that said another owner could be given to a group as a person's.
@@ -12,7 +12,7 @@ public class DestinationAddressTests
     public void EachType_SaysItsChannel_AndWhoseItCanBe()
     {
         // Given
-        (DestinationAddress Address, NotificationChannel Channel, DestinationOwner Owner)[] types =
+        (NotificationAddress Address, NotificationChannel Channel, DestinationOwner Owner)[] types =
         [
             (new AccountEmailAddress(), NotificationChannel.Email, DestinationOwner.Person),
             (new EmailAddress("checkout@example.test"), NotificationChannel.Email, DestinationOwner.Group),
@@ -23,7 +23,7 @@ public class DestinationAddressTests
         ];
 
         // Then
-        Assert.HasCount(Enum.GetValues<DestinationAddressType>().Length, types);
+        Assert.HasCount(Enum.GetValues<NotificationAddressType>().Length, types);
 
         foreach (var (address, channel, owner) in types)
             Assert.AreEqual((channel, owner), (address.Channel, address.Owner), address.Type.ToString());
@@ -57,12 +57,12 @@ public class DestinationAddressTests
         // When
         var blank = new SlackChannelAddress("C0CD7UZJ0DV", "  ");
         var spaced = new SlackChannelAddress("C0CD7UZJ0DV", " #platform-alerts ");
-        var long_ = new TeamsChannelAddress("19:a1b2c3@thread.tacv2", new string('a', DestinationAddress.NameMaxLength + 10));
+        var long_ = new TeamsChannelAddress("19:a1b2c3@thread.tacv2", new string('a', NotificationAddress.NameMaxLength + 10));
 
         // Then
         Assert.IsNull(blank.Name);
         Assert.AreEqual("#platform-alerts", spaced.Name);
-        Assert.HasCount(DestinationAddress.NameMaxLength, long_.Name!);
+        Assert.HasCount(NotificationAddress.NameMaxLength, long_.Name!);
     }
 
     // Why: the account's email is read as it is when a message is sent; an address kept here would go on mailing an

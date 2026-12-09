@@ -11,7 +11,7 @@ namespace Lembos.Orchestrator.Domain.Aggregates.Organization.Notifications;
 /// One record per type, rather than one address read by owner and channel, because an id means something different
 /// for each type. Each type checks its own address and says its channel and who can own it.
 /// </remarks>
-public abstract record DestinationAddress : PolymorphicValueObject<DestinationAddressType>
+public abstract record NotificationAddress : PolymorphicValueObject<NotificationAddressType>
 {
     /// <summary>The longest address kept: an email address's limit, longer than any chat id.</summary>
     public const int MaxLength = 320;
@@ -33,7 +33,7 @@ public abstract record DestinationAddress : PolymorphicValueObject<DestinationAd
     /// Whether <paramref name="other"/> goes to the same place. A chat address's name is left out: it is what the place
     /// was called when added, and a channel renamed since is still the same channel.
     /// </summary>
-    public bool IsSamePlaceAs(DestinationAddress other) => Type == other.Type && To == other.To;
+    public bool IsSamePlaceAs(NotificationAddress other) => Type == other.Type && To == other.To;
 
     private protected static string Given(string? value, string what)
     {
@@ -55,9 +55,9 @@ public abstract record DestinationAddress : PolymorphicValueObject<DestinationAd
 /// A person's own email: their account's address at the time a message is sent, which Identity has proved. It is
 /// connected at once.
 /// </summary>
-public sealed record AccountEmailAddress : DestinationAddress
+public sealed record AccountEmailAddress : NotificationAddress
 {
-    public override DestinationAddressType Type => DestinationAddressType.AccountEmail;
+    public override NotificationAddressType Type => NotificationAddressType.AccountEmail;
 
     public override NotificationChannel Channel => NotificationChannel.Email;
 
@@ -67,13 +67,13 @@ public sealed record AccountEmailAddress : DestinationAddress
 }
 
 /// <summary>An email address a group gave, kept in lower case.</summary>
-public sealed record EmailAddress : DestinationAddress
+public sealed record EmailAddress : NotificationAddress
 {
     public EmailAddress(string email) => Email = Normalize(email);
 
     public string Email { get; }
 
-    public override DestinationAddressType Type => DestinationAddressType.Email;
+    public override NotificationAddressType Type => NotificationAddressType.Email;
 
     public override NotificationChannel Channel => NotificationChannel.Email;
 
@@ -96,7 +96,7 @@ public sealed record EmailAddress : DestinationAddress
 }
 
 /// <summary>A person in Slack, by member id. The installation's app writes to them as a direct message.</summary>
-public sealed record SlackMemberAddress : DestinationAddress
+public sealed record SlackMemberAddress : NotificationAddress
 {
     /// <param name="name">Their name in Slack when it was given, for a page to show rather than an id.</param>
     public SlackMemberAddress(string memberId, string? name = null)
@@ -112,7 +112,7 @@ public sealed record SlackMemberAddress : DestinationAddress
 
     public string? Name { get; }
 
-    public override DestinationAddressType Type => DestinationAddressType.SlackMember;
+    public override NotificationAddressType Type => NotificationAddressType.SlackMember;
 
     public override NotificationChannel Channel => NotificationChannel.Slack;
 
@@ -122,7 +122,7 @@ public sealed record SlackMemberAddress : DestinationAddress
 }
 
 /// <summary>A Slack channel a group gave, by its id, posted in by the installation's app.</summary>
-public sealed record SlackChannelAddress : DestinationAddress
+public sealed record SlackChannelAddress : NotificationAddress
 {
     /// <param name="name">Its name in Slack when it was added — <c>#platform-alerts</c>.</param>
     public SlackChannelAddress(string channelId, string? name = null)
@@ -138,7 +138,7 @@ public sealed record SlackChannelAddress : DestinationAddress
 
     public string? Name { get; }
 
-    public override DestinationAddressType Type => DestinationAddressType.SlackChannel;
+    public override NotificationAddressType Type => NotificationAddressType.SlackChannel;
 
     public override NotificationChannel Channel => NotificationChannel.Slack;
 
@@ -148,7 +148,7 @@ public sealed record SlackChannelAddress : DestinationAddress
 }
 
 /// <summary>A person in Teams, by their Microsoft Entra object id, written to in their chat with the bot.</summary>
-public sealed record TeamsUserAddress : DestinationAddress
+public sealed record TeamsUserAddress : NotificationAddress
 {
     /// <param name="name">Their name in Entra, for a page to show rather than an id.</param>
     public TeamsUserAddress(string objectId, string? name = null)
@@ -166,7 +166,7 @@ public sealed record TeamsUserAddress : DestinationAddress
 
     public string? Name { get; }
 
-    public override DestinationAddressType Type => DestinationAddressType.TeamsUser;
+    public override NotificationAddressType Type => NotificationAddressType.TeamsUser;
 
     public override NotificationChannel Channel => NotificationChannel.Teams;
 
@@ -176,7 +176,7 @@ public sealed record TeamsUserAddress : DestinationAddress
 }
 
 /// <summary>A Teams channel a group gave, by its thread id, where the bot starts a new post.</summary>
-public sealed partial record TeamsChannelAddress : DestinationAddress
+public sealed partial record TeamsChannelAddress : NotificationAddress
 {
     /// <param name="name">Its team's name and its own when it was added — <c>Platform › Alerts</c>.</param>
     public TeamsChannelAddress(string channelId, string? name = null)
@@ -196,7 +196,7 @@ public sealed partial record TeamsChannelAddress : DestinationAddress
 
     public string? Name { get; }
 
-    public override DestinationAddressType Type => DestinationAddressType.TeamsChannel;
+    public override NotificationAddressType Type => NotificationAddressType.TeamsChannel;
 
     public override NotificationChannel Channel => NotificationChannel.Teams;
 

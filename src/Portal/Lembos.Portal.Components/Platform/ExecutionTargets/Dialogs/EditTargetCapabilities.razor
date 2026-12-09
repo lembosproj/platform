@@ -42,6 +42,6 @@
     protected override void OnInitialized() => _capabilities = [.. CurrentCapabilities];
 
     private async Task<MutationOutcome> Submit() =>
-        MutationOutcome.From(await Orchestrator.ReplaceExecutionTargetCapabilities.ExecuteAsync(
-            new ReplaceExecutionTargetCapabilitiesInput { Id = Id, Capabilities = [.. _capabilities] }), data => data.ReplaceExecutionTargetCapabilities);
+        MutationOutcome.From(await Orchestrator.SetExecutionTargetCapabilities.ExecuteAsync(
+            new SetExecutionTargetCapabilitiesInput { Id = Id, Capabilities = [.. _capabilities] }), data => data.SetExecutionTargetCapabilities);
 }

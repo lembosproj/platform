@@ -78,7 +78,7 @@ latest code was posted, so the post can say what became of it.
 
 `DefaultPersonalTopics` — the approvals — is what a person's own email carries until they choose.
 
-A `DestinationAddress` is one record per type, each checking its own value and naming only what its type has:
+A `NotificationAddress` is one record per type, each checking its own value and naming only what its type has:
 
 | Type                  | Whose  | Channel | Holds                                                               |
 |-----------------------|--------|---------|---------------------------------------------------------------------|

@@ -76,7 +76,7 @@ fragment NotificationDestinationFields on NotificationDestination {
   id
   channel
   address {
-    ...DestinationAddressFields
+    ...NotificationAddressFields
   }
   topics
   includeSubgroups
@@ -91,14 +91,14 @@ fragment PersonalChannelFields on PersonalChannel {
   topics
   isDefault
   address {
-    ...DestinationAddressFields
+    ...NotificationAddressFields
   }
   connection
   codeExpiresAt
 }
 
 # Where a destination sends, with a fragment per type of address: only a chat address has a name to show.
-fragment DestinationAddressFields on DestinationAddress {
+fragment NotificationAddressFields on NotificationAddress {
   type
   ...AccountEmailAddressFields
   ...EmailAddressFields

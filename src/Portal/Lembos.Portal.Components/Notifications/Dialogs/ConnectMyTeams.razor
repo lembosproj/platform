@@ -34,7 +34,7 @@
         var result = await Orchestrator.SetMyNotificationAddress.ExecuteAsync(
             new SetMyNotificationAddressInput
             {
-                Address = new PersonalDestinationAddressInput { TeamsUser = new TeamsUserAddressInput { Email = _email.Trim() } }
+                Address = new PersonalNotificationAddressInput { TeamsUser = new TeamsUserAddressInput { Email = _email.Trim() } }
             });
 
         return MutationOutcome.From(result, data => data.SetMyNotificationAddress);

@@ -44,27 +44,27 @@ public static partial class GroupMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, GroupPayload.Of, GroupPayload.Refused);
 
-    [Operation<ReplaceGroupTagsCommand>]
-    public static Task<GroupPayload> ReplaceGroupTagsAsync(
-        ReplaceGroupTagsCommand input,
+    [Operation<SetGroupTagsCommand>]
+    public static Task<GroupPayload> SetGroupTagsAsync(
+        SetGroupTagsCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceGroupTagsCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetGroupTagsCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, GroupPayload.Of, GroupPayload.Refused);
 
-    [Operation<ReplaceGroupLinksCommand>]
-    public static Task<GroupPayload> ReplaceGroupLinksAsync(
-        ReplaceGroupLinksCommand input,
+    [Operation<SetGroupLinksCommand>]
+    public static Task<GroupPayload> SetGroupLinksAsync(
+        SetGroupLinksCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceGroupLinksCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetGroupLinksCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, GroupPayload.Of, GroupPayload.Refused);
 

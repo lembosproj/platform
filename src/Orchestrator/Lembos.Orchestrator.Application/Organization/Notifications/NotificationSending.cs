@@ -44,7 +44,7 @@ namespace Lembos.Orchestrator.Application.Organization.Notifications;
 /// </param>
 public sealed record NotificationDeliveryModel(
     Guid Id,
-    DestinationAddressModel To,
+    NotificationAddressModel To,
     string Topic,
     string Title,
     string Summary,
@@ -116,7 +116,7 @@ internal sealed class RecordNotificationDeliveryCommandHandler(INotificationDeli
 /// </param>
 public sealed record NotificationDestinationCodeModel(
     Guid DestinationId,
-    DestinationAddressModel To,
+    NotificationAddressModel To,
     string? GroupName,
     string Code);
 
@@ -154,7 +154,7 @@ internal sealed class IssueNotificationDestinationCodeCommandHandler(
             : null;
 
         return new NotificationDestinationCodeModel(
-            destination.Id, DestinationAddressMapping.ToModel(destination.Address, accountEmail: null), group, code);
+            destination.Id, NotificationAddressMapping.ToModel(destination.Address, accountEmail: null), group, code);
     }
 }
 

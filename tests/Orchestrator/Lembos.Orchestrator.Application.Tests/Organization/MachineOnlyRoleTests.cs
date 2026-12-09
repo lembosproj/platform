@@ -83,9 +83,9 @@ public class MachineOnlyRoleTests
 
         // When
         await using var writing = _database.NewContext();
-        var replace = async () => await new ReplaceRolePermissionsCommandHandler(
+        var replace = async () => await new SetRolePermissionsCommandHandler(
                 new RoleRepository(writing), new TestPrincipal(actor.Id))
-            .Handle(new ReplaceRolePermissionsCommand(roleId,
+            .Handle(new SetRolePermissionsCommand(roleId,
                     [PermissionNames.AutomationWorkflowsRead, InternalPermissionNames.Execution.SourceCredentials]),
                 CancellationToken.None);
 

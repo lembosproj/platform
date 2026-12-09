@@ -222,19 +222,19 @@ internal sealed class SetBlueprintDraftDriftIgnoresCommandHandler(
 /// </summary>
 /// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c>, or <c>Slot</c> for what each slot builds.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record ProposeBlueprintDraftSourceCommand(
+public sealed record SetBlueprintDraftSourceCommand(
     Guid Id,
     Guid VersionId,
     string? Level,
     BlueprintArtifactSourceInput Source,
-    long? ExpectedConcurrencyToken = null) : ICommand<ProposeBlueprintDraftSourceCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftSourceCommand>, IExpectsConcurrencyToken;
 
-internal sealed class ProposeBlueprintDraftSourceCommandHandler(
+internal sealed class SetBlueprintDraftSourceCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ProposeBlueprintDraftSourceCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetBlueprintDraftSourceCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ProposeBlueprintDraftSourceCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetBlueprintDraftSourceCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);
@@ -256,20 +256,20 @@ internal sealed class ProposeBlueprintDraftSourceCommandHandler(
 /// </summary>
 /// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record SaveBlueprintDraftSourceUncheckedCommand(
+public sealed record SetBlueprintDraftSourceUncheckedCommand(
     Guid Id,
     Guid VersionId,
     string? Level,
     BlueprintArtifactSourceInput Source,
-    long? ExpectedConcurrencyToken = null) : ICommand<SaveBlueprintDraftSourceUncheckedCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftSourceUncheckedCommand>, IExpectsConcurrencyToken;
 
-internal sealed class SaveBlueprintDraftSourceUncheckedCommandHandler(
+internal sealed class SetBlueprintDraftSourceUncheckedCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<SaveBlueprintDraftSourceUncheckedCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetBlueprintDraftSourceUncheckedCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        SaveBlueprintDraftSourceUncheckedCommand request,
+        SetBlueprintDraftSourceUncheckedCommand request,
         CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(

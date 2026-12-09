@@ -139,14 +139,14 @@ internal sealed class UpdateRoleDescriptionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationRolesManage)]
-public sealed record ReplaceRolePermissionsCommand(Guid Id, IReadOnlyList<string> Permissions)
-    : ICommand<ReplaceRolePermissionsCommand>;
+public sealed record SetRolePermissionsCommand(Guid Id, IReadOnlyList<string> Permissions)
+    : ICommand<SetRolePermissionsCommand>;
 
-internal sealed class ReplaceRolePermissionsCommandHandler(
+internal sealed class SetRolePermissionsCommandHandler(
     IRoleRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReplaceRolePermissionsCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SetRolePermissionsCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ReplaceRolePermissionsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetRolePermissionsCommand request, CancellationToken cancellationToken)
     {
         var role = await RoleHandlers.LoadWithPermissionsAsync(repository, request.Id, cancellationToken);
         RoleHandlers.EnsureNotBuiltIn(role);

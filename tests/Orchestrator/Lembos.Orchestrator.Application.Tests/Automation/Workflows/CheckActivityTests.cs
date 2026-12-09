@@ -255,7 +255,7 @@ public class CheckActivityTests
         Assert.AreEqual(check, row.Id);
         Assert.AreEqual(WorkflowType.CheckConnection, row.Type);
         Assert.AreEqual($"Check {subjects.Scenario.ExecutionTarget.Name}", row.Title);
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Reachable"), row.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Reachable"), row.Answer);
         Assert.AreEqual(1, counts.Total);
         Assert.AreEqual(1, CountOf(counts, WorkflowType.CheckConnection));
     }
@@ -523,8 +523,8 @@ public class CheckActivityTests
         var whenNot = await ReadAsync(unreachable);
 
         // Then
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Reachable"), whenReached!.Answer);
-        Assert.AreEqual(new WorkflowAnswerDto(false, "Unreachable"), whenNot!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Reachable"), whenReached!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(false, "Unreachable"), whenNot!.Answer);
         Assert.AreEqual(AttemptStatus.Succeeded, whenNot.Status);
     }
 
@@ -548,9 +548,9 @@ public class CheckActivityTests
         var whenFailed = await ReadAsync(failed);
 
         // Then
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Reachable"), whenShared!.Answer);
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Passed"), whenAgreed!.Answer);
-        Assert.AreEqual(new WorkflowAnswerDto(false, "Unauthorized: Git sources"), whenFailed!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Reachable"), whenShared!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Passed"), whenAgreed!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(false, "Unauthorized: Git sources"), whenFailed!.Answer);
     }
 
     [TestMethod]
@@ -565,7 +565,7 @@ public class CheckActivityTests
         var row = (await ActivityAsync(subjects.Zone.Id, Reader(ReadsEverything))).Items.Single();
 
         // Then
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Available"), read!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Available"), read!.Answer);
         Assert.AreEqual(read.Answer, row.Answer);
     }
 
@@ -584,8 +584,8 @@ public class CheckActivityTests
         var whenImported = await ReadAsync(imported);
 
         // Then
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Read: 4 inputs, 2 outputs"), whenRead!.Answer);
-        Assert.AreEqual(new WorkflowAnswerDto(true, "Read: 1 input, 1 output, imported"), whenImported!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Read: 4 inputs, 2 outputs"), whenRead!.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(true, "Read: 1 input, 1 output, imported"), whenImported!.Answer);
     }
 
     // Why: a step's report is what one part found so far. Said while the check runs, it would read as the answer of a

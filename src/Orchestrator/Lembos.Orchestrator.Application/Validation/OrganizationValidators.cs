@@ -205,7 +205,7 @@ public sealed class AddGroupNotificationDestinationCommandValidator : AbstractVa
     public AddGroupNotificationDestinationCommandValidator()
     {
         RuleFor(command => command.GroupId).RequiredId();
-        RuleFor(command => command.Address).NotNull().SetValidator(new GroupDestinationAddressInputValidator());
+        RuleFor(command => command.Address).NotNull().SetValidator(new GroupNotificationAddressInputValidator());
         RuleFor(command => command.Topics).NotEmpty().WithMessage("Choose at least one topic to send there.");
     }
 }
@@ -231,17 +231,17 @@ public sealed class ConnectNotificationDestinationCommandValidator : AbstractVal
 public sealed class SetMyNotificationAddressCommandValidator : AbstractValidator<SetMyNotificationAddressCommand>
 {
     public SetMyNotificationAddressCommandValidator() =>
-        RuleFor(command => command.Address).NotNull().SetValidator(new PersonalDestinationAddressInputValidator());
+        RuleFor(command => command.Address).NotNull().SetValidator(new PersonalNotificationAddressInputValidator());
 }
 
 /// <summary>Checks each member's field by its length. The mapping checks which member is set.</summary>
-public sealed class GroupDestinationAddressInputValidator : AbstractValidator<GroupDestinationAddressInput>
+public sealed class GroupNotificationAddressInputValidator : AbstractValidator<GroupNotificationAddressInput>
 {
-    public GroupDestinationAddressInputValidator()
+    public GroupNotificationAddressInputValidator()
     {
-        RuleFor(input => input.Email!.Email).NotEmpty().MaximumLength(DestinationAddress.MaxLength)
+        RuleFor(input => input.Email!.Email).NotEmpty().MaximumLength(NotificationAddress.MaxLength)
             .When(input => input.Email is not null);
-        RuleFor(input => input.SlackChannel!.ChannelId).NotEmpty().MaximumLength(DestinationAddress.MaxLength)
+        RuleFor(input => input.SlackChannel!.ChannelId).NotEmpty().MaximumLength(NotificationAddress.MaxLength)
             .When(input => input.SlackChannel is not null);
 
         // A Teams channel is given by its link, which names the channel too and so runs longer than any address kept.
@@ -250,14 +250,14 @@ public sealed class GroupDestinationAddressInputValidator : AbstractValidator<Gr
     }
 }
 
-/// <inheritdoc cref="GroupDestinationAddressInputValidator"/>
-public sealed class PersonalDestinationAddressInputValidator : AbstractValidator<PersonalDestinationAddressInput>
+/// <inheritdoc cref="GroupNotificationAddressInputValidator"/>
+public sealed class PersonalNotificationAddressInputValidator : AbstractValidator<PersonalNotificationAddressInput>
 {
-    public PersonalDestinationAddressInputValidator()
+    public PersonalNotificationAddressInputValidator()
     {
-        RuleFor(input => input.SlackMember!.MemberId).NotEmpty().MaximumLength(DestinationAddress.MaxLength)
+        RuleFor(input => input.SlackMember!.MemberId).NotEmpty().MaximumLength(NotificationAddress.MaxLength)
             .When(input => input.SlackMember is not null);
-        RuleFor(input => input.TeamsUser!.Email).NotEmpty().MaximumLength(DestinationAddress.MaxLength)
+        RuleFor(input => input.TeamsUser!.Email).NotEmpty().MaximumLength(NotificationAddress.MaxLength)
             .When(input => input.TeamsUser is not null);
     }
 }

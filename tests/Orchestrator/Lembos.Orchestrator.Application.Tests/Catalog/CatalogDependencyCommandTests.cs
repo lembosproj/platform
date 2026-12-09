@@ -60,10 +60,10 @@ public class CatalogDependencyCommandTests
         // When
         await using (var writing = _database.NewContext())
         {
-            await new ReplaceComponentDependenciesCommandHandler(
+            await new SetComponentDependenciesCommandHandler(
                     new ComponentRepository(writing), new InstanceSpecRepository(writing), new TestPrincipal(actorId),
                     new TestOwnershipGuard())
-                .Handle(new ReplaceComponentDependenciesCommand(component.Id, [DependsOn(cache)]), CancellationToken.None);
+                .Handle(new SetComponentDependenciesCommand(component.Id, [DependsOn(cache)]), CancellationToken.None);
             await writing.SaveChangesAsync();
         }
 
@@ -82,10 +82,10 @@ public class CatalogDependencyCommandTests
         // When
         await using (var writing = _database.NewContext())
         {
-            await new ReplaceResourceDependenciesCommandHandler(
+            await new SetResourceDependenciesCommandHandler(
                     new ResourceRepository(writing), new InstanceSpecRepository(writing), new TestPrincipal(actorId),
                     new TestOwnershipGuard())
-                .Handle(new ReplaceResourceDependenciesCommand(cache.Id, [DependsOn(database)]), CancellationToken.None);
+                .Handle(new SetResourceDependenciesCommand(cache.Id, [DependsOn(database)]), CancellationToken.None);
             await writing.SaveChangesAsync();
         }
 

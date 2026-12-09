@@ -76,15 +76,15 @@ public static partial class CredentialMutations
         }, CredentialPayload.Of, CredentialPayload.Refused);
 
     /// <summary>Sets where the credential opens one type of source. No prefixes stops it opening that type.</summary>
-    [Operation<ReplaceCredentialSourceAccessCommand>]
-    public static Task<CredentialPayload> ReplaceCredentialSourceAccessAsync(
-        ReplaceCredentialSourceAccessCommand input,
+    [Operation<SetCredentialSourceAccessCommand>]
+    public static Task<CredentialPayload> SetCredentialSourceAccessAsync(
+        SetCredentialSourceAccessCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceCredentialSourceAccessCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetCredentialSourceAccessCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, CredentialPayload.Of, CredentialPayload.Refused);
 

@@ -40,7 +40,7 @@ public class SlackDestinationTests
         await new SetMyNotificationAddressCommandHandler(
                 new NotificationDestinationRepository(writing), Offered(), slack ?? new FakeSlack(), new NoTeams(),
                 new TestPrincipal(_person))
-            .Handle(new SetMyNotificationAddressCommand(new PersonalDestinationAddressInput(SlackMember: new SlackMemberAddressInput(memberId))),
+            .Handle(new SetMyNotificationAddressCommand(new PersonalNotificationAddressInput(SlackMember: new SlackMemberAddressInput(memberId))),
                 CancellationToken.None);
         await writing.SaveChangesAsync();
     }
@@ -120,7 +120,7 @@ public class SlackDestinationTests
                     new NotificationDestinationRepository(writing), new GroupRepository(writing), Offered(), new FakeSlack(),
                     new NoTeams(), new TestOwnershipGuard(), new TestPrincipal(_person))
                 .Handle(new AddGroupNotificationDestinationCommand(
-                        _group, new GroupDestinationAddressInput(SlackChannel: new SlackChannelAddressInput("c0cd7uzj0dv")),
+                        _group, new GroupNotificationAddressInput(SlackChannel: new SlackChannelAddressInput("c0cd7uzj0dv")),
                         ["InstanceWorkFailed"]),
                     CancellationToken.None);
             await writing.SaveChangesAsync();

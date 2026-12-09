@@ -115,13 +115,13 @@ public static class NotificationChannels
 }
 
 /// <summary>A destination's address as a reader knows it: a chat by its name, and an email by its address.</summary>
-public static class DestinationAddresses
+public static class NotificationAddresses
 {
     /// <summary>
     /// What a row or a sheet calls it. A chat is called by the name it had when it was added, because a Teams channel's
     /// id is a long string that means nothing to a reader. An email is called by its address.
     /// </summary>
-    public static string Shown(IDestinationAddressFields address) => address switch
+    public static string Shown(INotificationAddressFields address) => address switch
     {
         IAccountEmailAddressFields account => account.Address ?? "your account's email",
         IEmailAddressFields email => email.Email,
@@ -135,7 +135,7 @@ public static class DestinationAddresses
     /// <summary>
     /// The id behind a chat's name, for a caption under it. Null where the address is shown as it is.
     /// </summary>
-    public static string? Behind(IDestinationAddressFields address) => address switch
+    public static string? Behind(INotificationAddressFields address) => address switch
     {
         ISlackMemberAddressFields { Name: not null } member => member.MemberId,
         ISlackChannelAddressFields { Name: not null } channel => channel.ChannelId,

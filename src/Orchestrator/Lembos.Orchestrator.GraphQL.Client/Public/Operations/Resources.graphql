@@ -231,8 +231,8 @@ mutation RestoreResource($input: RestoreResourceInput!) {
 
 # Replaces the whole dependency set, as for a component. The domain accepts only DependsOn edges pointing at
 # other resources here, and refuses the rest with a message naming what it was given.
-mutation ReplaceResourceDependencies($input: ReplaceResourceDependenciesInput!) {
-  replaceResourceDependencies(input: $input) {
+mutation SetResourceDependencies($input: SetResourceDependenciesInput!) {
+  setResourceDependencies(input: $input) {
     ...PayloadErrors
     resource {
       id

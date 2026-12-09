@@ -624,7 +624,7 @@ public class DriftCheckTests
             .Handle(new GetWorkflowQuery(group.WorkflowId), CancellationToken.None))!;
 
         Assert.AreEqual(AttemptStatus.Succeeded, read.Status);
-        Assert.AreEqual(new WorkflowAnswerDto(false, "Drifted (1)", Drifted: true), read.Answer);
+        Assert.AreEqual(new WorkflowCheckReportDto(false, "Drifted (1)", Drifted: true), read.Answer);
         Assert.StartsWith("Check ", read.Title);
         Assert.EndsWith(" for drift", read.Title);
     }

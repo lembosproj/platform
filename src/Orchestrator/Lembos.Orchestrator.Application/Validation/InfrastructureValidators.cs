@@ -128,9 +128,9 @@ public sealed class BlueprintArtifactSourceInputValidator : AbstractValidator<Bl
     }
 }
 
-public sealed class ProposeBlueprintDraftSourceCommandValidator : AbstractValidator<ProposeBlueprintDraftSourceCommand>
+public sealed class SetBlueprintDraftSourceCommandValidator : AbstractValidator<SetBlueprintDraftSourceCommand>
 {
-    public ProposeBlueprintDraftSourceCommandValidator()
+    public SetBlueprintDraftSourceCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -138,10 +138,10 @@ public sealed class ProposeBlueprintDraftSourceCommandValidator : AbstractValida
     }
 }
 
-public sealed class SaveBlueprintDraftSourceUncheckedCommandValidator
-    : AbstractValidator<SaveBlueprintDraftSourceUncheckedCommand>
+public sealed class SetBlueprintDraftSourceUncheckedCommandValidator
+    : AbstractValidator<SetBlueprintDraftSourceUncheckedCommand>
 {
-    public SaveBlueprintDraftSourceUncheckedCommandValidator()
+    public SetBlueprintDraftSourceUncheckedCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -657,10 +657,10 @@ public sealed class RotateCredentialCommandValidator : AbstractValidator<RotateC
     }
 }
 
-public sealed class ReplaceCredentialSourceAccessCommandValidator
-    : AbstractValidator<ReplaceCredentialSourceAccessCommand>
+public sealed class SetCredentialSourceAccessCommandValidator
+    : AbstractValidator<SetCredentialSourceAccessCommand>
 {
-    public ReplaceCredentialSourceAccessCommandValidator()
+    public SetCredentialSourceAccessCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.SourceType).NotEmpty().MaximumLength(32);

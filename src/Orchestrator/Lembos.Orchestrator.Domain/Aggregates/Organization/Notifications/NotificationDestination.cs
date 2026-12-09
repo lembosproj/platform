@@ -23,7 +23,7 @@ public class NotificationDestination : AuditableEntity<Principal>, IAggregateRoo
     public Guid OwnerId { get; private set; }
 
     /// <summary>Where it sends. The address decides the channel.</summary>
-    public DestinationAddress Address { get; private set; } = null!;
+    public NotificationAddress Address { get; private set; } = null!;
 
     public NotificationChannel Channel => Address.Channel;
 
@@ -61,7 +61,7 @@ public class NotificationDestination : AuditableEntity<Principal>, IAggregateRoo
     private NotificationDestination(
         DestinationOwner ownerType,
         Guid ownerId,
-        DestinationAddress address,
+        NotificationAddress address,
         IEnumerable<NotificationTopic> topics,
         bool includeSubgroups,
         Guid? createdById)
@@ -108,7 +108,7 @@ public class NotificationDestination : AuditableEntity<Principal>, IAggregateRoo
     /// </summary>
     public static NotificationDestination ForPerson(
         Guid userId,
-        DestinationAddress address,
+        NotificationAddress address,
         IEnumerable<NotificationTopic> topics,
         Guid? createdById)
     {
@@ -121,7 +121,7 @@ public class NotificationDestination : AuditableEntity<Principal>, IAggregateRoo
     /// <summary>A group's address, waiting until somebody enters the code sent to it.</summary>
     public static NotificationDestination ForGroup(
         Guid groupId,
-        DestinationAddress address,
+        NotificationAddress address,
         IEnumerable<NotificationTopic> topics,
         bool includeSubgroups,
         Guid? createdById) =>

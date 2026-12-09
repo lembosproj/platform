@@ -91,7 +91,7 @@ internal sealed class NotificationSettingsReadStore(OrchestratorDbContext contex
         new(
             destination.Id,
             destination.Channel.ToString(),
-            DestinationAddressMapping.ToModel(destination.Address, accountEmail),
+            NotificationAddressMapping.ToModel(destination.Address, accountEmail),
             [.. destination.Topics.Select(topic => topic.ToString())],
             destination.IncludeSubgroups,
             destination.IsPaused,
@@ -125,7 +125,7 @@ internal sealed class NotificationDeliveryReadStore(OrchestratorDbContext contex
         var skip = destination.OwnerType == DestinationOwner.Person && person?.Status != PrincipalStatus.Active
             ? "The recipient's account is no longer active, so nothing was sent."
             : null;
-        var to = DestinationAddressMapping.ToModel(destination.Address, skip is null ? person?.Email : null);
+        var to = NotificationAddressMapping.ToModel(destination.Address, skip is null ? person?.Email : null);
 
         var sentBecause = (destination.OwnerType, destination.Channel) switch
         {

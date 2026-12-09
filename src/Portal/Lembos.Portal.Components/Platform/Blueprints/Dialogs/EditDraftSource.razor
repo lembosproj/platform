@@ -159,15 +159,15 @@
 
         try
         {
-            _outcome = MutationOutcome.From(await Orchestrator.ProposeBlueprintDraftSource.ExecuteAsync(
-                new ProposeBlueprintDraftSourceInput
+            _outcome = MutationOutcome.From(await Orchestrator.SetBlueprintDraftSource.ExecuteAsync(
+                new SetBlueprintDraftSourceInput
                 {
                     Id = BlueprintId,
                     VersionId = VersionId,
                     Level = Level,
                     Source = _draft.ToInput(),
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-                }), data => data.ProposeBlueprintDraftSource);
+                }), data => data.SetBlueprintDraftSource);
         }
         finally
         {
@@ -194,15 +194,15 @@
 
         try
         {
-            _outcome = MutationOutcome.From(await Orchestrator.SaveBlueprintDraftSourceUnchecked.ExecuteAsync(
-                new SaveBlueprintDraftSourceUncheckedInput
+            _outcome = MutationOutcome.From(await Orchestrator.SetBlueprintDraftSourceUnchecked.ExecuteAsync(
+                new SetBlueprintDraftSourceUncheckedInput
                 {
                     Id = BlueprintId,
                     VersionId = VersionId,
                     Level = Level,
                     Source = _draft.ToInput(),
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-                }), data => data.SaveBlueprintDraftSourceUnchecked);
+                }), data => data.SetBlueprintDraftSourceUnchecked);
         }
         finally
         {

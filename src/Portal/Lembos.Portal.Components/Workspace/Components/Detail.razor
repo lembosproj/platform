@@ -806,7 +806,7 @@
         {
             { nameof(Shared.Dialogs.AddDependencyDialog.Id), component.Id },
             { nameof(Shared.Dialogs.AddDependencyDialog.Current), DependencyDrafts(component) },
-            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => ReplaceComponentDependenciesAsync(component, dependencies)) }
+            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => SetComponentDependenciesAsync(component, dependencies)) }
         });
 
     /// <summary>Removes one dependency, after the reader confirms.</summary>
@@ -817,16 +817,16 @@
             consequence: "It leaves the relations graph. No spec version in service reads from it, so nothing deployed changes.",
             confirmLabel: "Remove",
             success: "Dependency removed.",
-            command: () => ReplaceComponentDependenciesAsync(component,
+            command: () => SetComponentDependenciesAsync(component,
             [
                 .. DependencyDrafts(component)
                     .Where(draft => DraftKey(draft) != DependencyKey(entry))
                     .Select(draft => draft.ToInput())
             ]));
 
-    private async Task<MutationOutcome> ReplaceComponentDependenciesAsync(IGetComponent_Component component, List<CatalogDependencyInput> dependencies) =>
-        MutationOutcome.From(await Orchestrator.ReplaceComponentDependencies.ExecuteAsync(
-            new ReplaceComponentDependenciesInput { Id = component.Id, Dependencies = dependencies }), data => data.ReplaceComponentDependencies);
+    private async Task<MutationOutcome> SetComponentDependenciesAsync(IGetComponent_Component component, List<CatalogDependencyInput> dependencies) =>
+        MutationOutcome.From(await Orchestrator.SetComponentDependencies.ExecuteAsync(
+            new SetComponentDependenciesInput { Id = component.Id, Dependencies = dependencies }), data => data.SetComponentDependencies);
 
     /// <summary>
     /// A dependency's key in the address: its relation and its target, since one component may both provide and

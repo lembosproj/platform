@@ -221,22 +221,22 @@ internal sealed class ReleaseReader(
     // ── The release as a whole ──
 
     /// <summary>How the release stands as a whole, in the words a release's outcome uses.</summary>
-    private static ReleaseOutcome OutcomeOf(AttemptStatus status, IReadOnlyList<DestinationStanding> destinations)
+    private static ReleaseProgress OutcomeOf(AttemptStatus status, IReadOnlyList<DestinationStanding> destinations)
     {
         var reachedSome = destinations.Any(destination => destination.State == Standing.Reached);
 
         return status switch
         {
-            AttemptStatus.Succeeded => ReleaseOutcome.Deployed,
-            AttemptStatus.Superseded => ReleaseOutcome.Superseded,
-            AttemptStatus.Cancelled => reachedSome ? ReleaseOutcome.PartlyDeployed : ReleaseOutcome.Abandoned,
-            AttemptStatus.Rejected => reachedSome ? ReleaseOutcome.PartlyDeployed : ReleaseOutcome.Rejected,
-            AttemptStatus.Failed => reachedSome ? ReleaseOutcome.PartlyDeployed : ReleaseOutcome.Failed,
-            _ when destinations.Any(destination => destination.State == Standing.AwaitingApproval) => ReleaseOutcome.AwaitingApproval,
-            _ when destinations.Any(destination => destination.State == Standing.Queued) => ReleaseOutcome.Queued,
-            _ when destinations.Any(destination => destination.State == Standing.InFlight) => ReleaseOutcome.InProgress,
-            _ when destinations.Any(destination => destination.WaitingReason is not null) => ReleaseOutcome.Waiting,
-            _ => ReleaseOutcome.InProgress
+            AttemptStatus.Succeeded => ReleaseProgress.Deployed,
+            AttemptStatus.Superseded => ReleaseProgress.Superseded,
+            AttemptStatus.Cancelled => reachedSome ? ReleaseProgress.PartlyDeployed : ReleaseProgress.Abandoned,
+            AttemptStatus.Rejected => reachedSome ? ReleaseProgress.PartlyDeployed : ReleaseProgress.Rejected,
+            AttemptStatus.Failed => reachedSome ? ReleaseProgress.PartlyDeployed : ReleaseProgress.Failed,
+            _ when destinations.Any(destination => destination.State == Standing.AwaitingApproval) => ReleaseProgress.AwaitingApproval,
+            _ when destinations.Any(destination => destination.State == Standing.Queued) => ReleaseProgress.Queued,
+            _ when destinations.Any(destination => destination.State == Standing.InFlight) => ReleaseProgress.InProgress,
+            _ when destinations.Any(destination => destination.WaitingReason is not null) => ReleaseProgress.Waiting,
+            _ => ReleaseProgress.InProgress
         };
     }
 

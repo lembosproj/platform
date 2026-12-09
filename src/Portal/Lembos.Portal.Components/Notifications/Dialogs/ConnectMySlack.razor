@@ -29,7 +29,7 @@
         var result = await Orchestrator.SetMyNotificationAddress.ExecuteAsync(
             new SetMyNotificationAddressInput
             {
-                Address = new PersonalDestinationAddressInput { SlackMember = new SlackMemberAddressInput { MemberId = _memberId.Trim() } }
+                Address = new PersonalNotificationAddressInput { SlackMember = new SlackMemberAddressInput { MemberId = _memberId.Trim() } }
             });
 
         return MutationOutcome.From(result, data => data.SetMyNotificationAddress);

@@ -100,7 +100,7 @@ public class EnvironmentImpactTests
         var impact = await AnalyseAsync(environmentId, draftId);
 
         Assert.AreEqual(
-            LevelConsequence.Restated, impact.Slots.Single(slot => slot.SlotName == "eu-north").Consequence);
+            LevelConsequence.Reordered, impact.Slots.Single(slot => slot.SlotName == "eu-north").Consequence);
         Assert.DoesNotContain(f => f.Severity != ImpactSeverity.Note
                                                 && f.Headline.Contains("eu-north", StringComparison.Ordinal), impact.Findings);
     }

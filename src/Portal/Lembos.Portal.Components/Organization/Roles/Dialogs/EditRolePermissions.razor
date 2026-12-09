@@ -30,9 +30,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.ReplaceRolePermissions.ExecuteAsync(
-            new ReplaceRolePermissionsInput { Id = Id, Permissions = [.. _permissions] });
+        var result = await Orchestrator.SetRolePermissions.ExecuteAsync(
+            new SetRolePermissionsInput { Id = Id, Permissions = [.. _permissions] });
 
-        return MutationOutcome.From(result, data => data.ReplaceRolePermissions);
+        return MutationOutcome.From(result, data => data.SetRolePermissions);
     }
 }

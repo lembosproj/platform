@@ -23,9 +23,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.ReplaceUserTags.ExecuteAsync(
-            new ReplaceUserTagsInput { Id = Id, Tags = [.. _tags] });
+        var result = await Orchestrator.SetUserTags.ExecuteAsync(
+            new SetUserTagsInput { Id = Id, Tags = [.. _tags] });
 
-        return MutationOutcome.From(result, data => data.ReplaceUserTags);
+        return MutationOutcome.From(result, data => data.SetUserTags);
     }
 }

@@ -44,15 +44,15 @@ public static partial class RoleMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, RolePayload.Of, RolePayload.Refused);
 
-    [Operation<ReplaceRolePermissionsCommand>]
-    public static Task<RolePayload> ReplaceRolePermissionsAsync(
-        ReplaceRolePermissionsCommand input,
+    [Operation<SetRolePermissionsCommand>]
+    public static Task<RolePayload> SetRolePermissionsAsync(
+        SetRolePermissionsCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceRolePermissionsCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetRolePermissionsCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, RolePayload.Of, RolePayload.Refused);
 

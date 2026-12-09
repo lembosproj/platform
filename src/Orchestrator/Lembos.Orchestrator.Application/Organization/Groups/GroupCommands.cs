@@ -98,14 +98,14 @@ internal sealed class UpdateGroupDescriptionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
-public sealed record ReplaceGroupTagsCommand(Guid Id, IReadOnlyList<string> Tags)
-    : ICommand<ReplaceGroupTagsCommand>;
+public sealed record SetGroupTagsCommand(Guid Id, IReadOnlyList<string> Tags)
+    : ICommand<SetGroupTagsCommand>;
 
-internal sealed class ReplaceGroupTagsCommandHandler(
+internal sealed class SetGroupTagsCommandHandler(
     IGroupRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReplaceGroupTagsCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SetGroupTagsCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ReplaceGroupTagsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetGroupTagsCommand request, CancellationToken cancellationToken)
     {
         var group = await GroupHandlers.LoadAsync(repository, request.Id, cancellationToken);
         group.ReplaceTags(request.Tags, principal.PrincipalId);
@@ -115,14 +115,14 @@ internal sealed class ReplaceGroupTagsCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
-public sealed record ReplaceGroupLinksCommand(Guid Id, IReadOnlyList<EntityLinkDto> Links)
-    : ICommand<ReplaceGroupLinksCommand>;
+public sealed record SetGroupLinksCommand(Guid Id, IReadOnlyList<EntityLinkDto> Links)
+    : ICommand<SetGroupLinksCommand>;
 
-internal sealed class ReplaceGroupLinksCommandHandler(
+internal sealed class SetGroupLinksCommandHandler(
     IGroupRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReplaceGroupLinksCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SetGroupLinksCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ReplaceGroupLinksCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetGroupLinksCommand request, CancellationToken cancellationToken)
     {
         var group = await GroupHandlers.LoadAsync(repository, request.Id, cancellationToken);
         group.ReplaceLinks(RequestMapping.ToLinks(request.Links), principal.PrincipalId);

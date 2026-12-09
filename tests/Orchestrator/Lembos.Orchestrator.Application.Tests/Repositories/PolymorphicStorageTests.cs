@@ -65,7 +65,7 @@ public class PolymorphicStorageTests
             new OciSource("ghcr.io", "acme/charts/web", "2.3.0"),
             new OciSource("registry.example.com/team", "modules", "1.0.0", "network", "sha256:def")
         ],
-        [typeof(DestinationAddress)] =
+        [typeof(NotificationAddress)] =
         [
             new AccountEmailAddress(),
             new EmailAddress("runtime-squad@northwind.example"),

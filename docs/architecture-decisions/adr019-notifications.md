@@ -112,7 +112,7 @@ the command, so nothing outside the platform can.
 
 A **destination** (`NotificationDestination`, Organization) is somewhere notifications go besides the inbox: an owner
 — a person or a group — an address, the topics it carries, whether a group's covers what its subgroups own, whether it
-is paused, and its connection. The address is a record per type (`DestinationAddress`, ADR003; the types are listed
+is paused, and its connection. The address is a record per type (`NotificationAddress`, ADR003; the types are listed
 in [the Organization structural model](../domain/organization/structural-model.md)). Each type checks its own value
 as its channel writes it and says which channel it is on and whose it can be, so a rule about a Slack member id or a
 Teams channel is a rule the model can state, and nothing is read from the shape of an id. A person's own email has no

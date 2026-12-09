@@ -301,14 +301,14 @@ internal sealed class ChangeUserEmailCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationUsersManage)]
-public sealed record ReplaceUserTagsCommand(Guid Id, IReadOnlyList<string> Tags)
-    : ICommand<ReplaceUserTagsCommand>;
+public sealed record SetUserTagsCommand(Guid Id, IReadOnlyList<string> Tags)
+    : ICommand<SetUserTagsCommand>;
 
-internal sealed class ReplaceUserTagsCommandHandler(
+internal sealed class SetUserTagsCommandHandler(
     IUserRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReplaceUserTagsCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SetUserTagsCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ReplaceUserTagsCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetUserTagsCommand request, CancellationToken cancellationToken)
     {
         var user = await UserHandlers.LoadAsync(repository, request.Id, cancellationToken);
         user.ReplaceTags(request.Tags, principal.PrincipalId);
@@ -318,14 +318,14 @@ internal sealed class ReplaceUserTagsCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationUsersManage)]
-public sealed record ReplaceUserLinksCommand(Guid Id, IReadOnlyList<EntityLinkDto> Links)
-    : ICommand<ReplaceUserLinksCommand>;
+public sealed record SetUserLinksCommand(Guid Id, IReadOnlyList<EntityLinkDto> Links)
+    : ICommand<SetUserLinksCommand>;
 
-internal sealed class ReplaceUserLinksCommandHandler(
+internal sealed class SetUserLinksCommandHandler(
     IUserRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReplaceUserLinksCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SetUserLinksCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ReplaceUserLinksCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetUserLinksCommand request, CancellationToken cancellationToken)
     {
         var user = await UserHandlers.LoadAsync(repository, request.Id, cancellationToken);
         user.ReplaceLinks(RequestMapping.ToLinks(request.Links), principal.PrincipalId);

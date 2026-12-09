@@ -894,7 +894,7 @@ public abstract record WorkflowDto(
     public bool CanAbandon { get; init; }
 
     /// <summary>What a check or a reading found, once it has ended; null for other work, and while it runs.</summary>
-    public WorkflowAnswerDto? Answer { get; init; }
+    public WorkflowCheckReportDto? Answer { get; init; }
 
     /// <summary>Who gave a release up, when and why; null for any other work, and while nobody has.</summary>
     public AbandonmentDto? Abandoned { get; init; }
@@ -917,7 +917,7 @@ public sealed record AbandonmentDto(DateTimeOffset At, ActorDto? By, string Reas
 /// True for a drift check that found that what stands changed outside Lembos. That is not all well, and not a failure
 /// either: the check did its work, and what it found is drift (ADR005).
 /// </param>
-public sealed record WorkflowAnswerDto(bool Passed, string Text, bool Drifted = false);
+public sealed record WorkflowCheckReportDto(bool Passed, string Text, bool Drifted = false);
 
 public sealed record CheckConnectionWorkflowDto(
     Guid Id,

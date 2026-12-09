@@ -19,9 +19,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.ReplaceUserLinks.ExecuteAsync(
-            new ReplaceUserLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
+        var result = await Orchestrator.SetUserLinks.ExecuteAsync(
+            new SetUserLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
 
-        return MutationOutcome.From(result, data => data.ReplaceUserLinks);
+        return MutationOutcome.From(result, data => data.SetUserLinks);
     }
 }

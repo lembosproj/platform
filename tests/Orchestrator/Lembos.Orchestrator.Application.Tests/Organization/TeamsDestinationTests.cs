@@ -47,7 +47,7 @@ public class TeamsDestinationTests
         await new SetMyNotificationAddressCommandHandler(
                 new NotificationDestinationRepository(writing), Offered(), new NoSlack(), teams ?? new FakeTeams(),
                 new TestPrincipal(_person))
-            .Handle(new SetMyNotificationAddressCommand(new PersonalDestinationAddressInput(TeamsUser: new TeamsUserAddressInput(email))),
+            .Handle(new SetMyNotificationAddressCommand(new PersonalNotificationAddressInput(TeamsUser: new TeamsUserAddressInput(email))),
                 CancellationToken.None);
         await writing.SaveChangesAsync();
     }
@@ -59,7 +59,7 @@ public class TeamsDestinationTests
                 new NotificationDestinationRepository(writing), new GroupRepository(writing), Offered(), new NoSlack(),
                 teams ?? new FakeTeams(), new TestOwnershipGuard(), new TestPrincipal(_person))
             .Handle(new AddGroupNotificationDestinationCommand(
-                    _group, new GroupDestinationAddressInput(TeamsChannel: new TeamsChannelAddressInput(link)), ["InstanceWorkFailed"]),
+                    _group, new GroupNotificationAddressInput(TeamsChannel: new TeamsChannelAddressInput(link)), ["InstanceWorkFailed"]),
                 CancellationToken.None);
         await writing.SaveChangesAsync();
     }
@@ -177,7 +177,7 @@ public class TeamsDestinationTests
 
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(
             () => handler.Handle(
-                new SetMyNotificationAddressCommand(new PersonalDestinationAddressInput(TeamsUser: new TeamsUserAddressInput("ada@example.test"))),
+                new SetMyNotificationAddressCommand(new PersonalNotificationAddressInput(TeamsUser: new TeamsUserAddressInput("ada@example.test"))),
                 CancellationToken.None).AsTask());
 
         Assert.Contains("Teams bot", refused.Message);

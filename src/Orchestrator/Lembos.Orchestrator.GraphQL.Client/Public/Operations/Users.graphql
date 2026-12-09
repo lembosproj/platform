@@ -156,8 +156,8 @@ mutation UpdateUserDescription($input: UpdateUserDescriptionInput!) {
   }
 }
 
-mutation ReplaceUserTags($input: ReplaceUserTagsInput!) {
-  replaceUserTags(input: $input) {
+mutation SetUserTags($input: SetUserTagsInput!) {
+  setUserTags(input: $input) {
     ...PayloadErrors
     user {
       id
@@ -165,8 +165,8 @@ mutation ReplaceUserTags($input: ReplaceUserTagsInput!) {
   }
 }
 
-mutation ReplaceUserLinks($input: ReplaceUserLinksInput!) {
-  replaceUserLinks(input: $input) {
+mutation SetUserLinks($input: SetUserLinksInput!) {
+  setUserLinks(input: $input) {
     ...PayloadErrors
     user {
       id

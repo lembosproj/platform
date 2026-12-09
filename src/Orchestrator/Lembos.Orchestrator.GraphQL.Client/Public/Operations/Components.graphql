@@ -270,8 +270,8 @@ mutation RestoreComponent($input: RestoreComponentInput!) {
 
 # Replaces the whole dependency set. There is no add or remove — an edge is not an aggregate, so the only
 # thing a component can be told is what its edges are now.
-mutation ReplaceComponentDependencies($input: ReplaceComponentDependenciesInput!) {
-  replaceComponentDependencies(input: $input) {
+mutation SetComponentDependencies($input: SetComponentDependenciesInput!) {
+  setComponentDependencies(input: $input) {
     ...PayloadErrors
     component {
       id

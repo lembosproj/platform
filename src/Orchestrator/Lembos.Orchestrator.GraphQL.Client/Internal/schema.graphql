@@ -1433,10 +1433,6 @@ type Mutation {
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  proposeBlueprintDraftSource(input: ProposeBlueprintDraftSourceInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   publishApiSpecDraft(input: PublishApiSpecDraftInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
@@ -1611,10 +1607,6 @@ type Mutation {
     @authorize(policy: "permission:internal:directory:people")
     @tag(name: "organization")
     @cost(weight: "10")
-  releaseArtifactFromQuarantine(input: ReleaseArtifactFromQuarantineInput!): ArtifactPayload!
-    @authorize(policy: "permission:infrastructure:artifacts:quarantine")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   removeAuditEntriesPastRetention(input: RemoveAuditEntriesPastRetentionInput!): CountPayload!
     @authorize(policy: "permission:internal:retention:audit-log")
     @tag(name: "governance")
@@ -1767,44 +1759,6 @@ type Mutation {
     @authorize(policy: "permission:catalog:systems:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  replaceComponentDependencies(input: ReplaceComponentDependenciesInput!): ComponentPayload!
-    @authorize(policy: "permission:catalog:components:write")
-    @tag(name: "catalog")
-    @cost(weight: "10")
-  replaceCredentialSourceAccess(input: ReplaceCredentialSourceAccessInput!): CredentialPayload!
-    @authorize(policy: "permission:infrastructure:credentials:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  replaceExecutionTargetCapabilities(
-    input: ReplaceExecutionTargetCapabilitiesInput!
-  ): ExecutionTargetPayload!
-    @authorize(policy: "permission:infrastructure:execution-targets:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  replaceGroupLinks(input: ReplaceGroupLinksInput!): GroupPayload!
-    @authorize(policy: "permission:organization:groups:write")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  replaceGroupTags(input: ReplaceGroupTagsInput!): GroupPayload!
-    @authorize(policy: "permission:organization:groups:write")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  replaceResourceDependencies(input: ReplaceResourceDependenciesInput!): ResourcePayload!
-    @authorize(policy: "permission:catalog:resources:write")
-    @tag(name: "catalog")
-    @cost(weight: "10")
-  replaceRolePermissions(input: ReplaceRolePermissionsInput!): RolePayload!
-    @authorize(policy: "permission:organization:roles:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  replaceUserLinks(input: ReplaceUserLinksInput!): UserPayload!
-    @authorize(policy: "permission:organization:users:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  replaceUserTags(input: ReplaceUserTagsInput!): UserPayload!
-    @authorize(policy: "permission:organization:users:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
   requestBlueprintVersionCheck(input: RequestBlueprintVersionCheckInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
@@ -1937,12 +1891,6 @@ type Mutation {
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
-  saveBlueprintDraftSourceUnchecked(
-    input: SaveBlueprintDraftSourceUncheckedInput!
-  ): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
   sendWebhookTestEvent(input: SendWebhookTestEventInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
@@ -1975,8 +1923,26 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  setBlueprintDraftSource(input: SetBlueprintDraftSourceInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
+  setBlueprintDraftSourceUnchecked(
+    input: SetBlueprintDraftSourceUncheckedInput!
+  ): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
   setBlueprintDraftTool(input: SetBlueprintDraftToolInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
+  setComponentDependencies(input: SetComponentDependenciesInput!): ComponentPayload!
+    @authorize(policy: "permission:catalog:components:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  setCredentialSourceAccess(input: SetCredentialSourceAccessInput!): CredentialPayload!
+    @authorize(policy: "permission:infrastructure:credentials:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   setEnvironmentDraftBlueprintVersion(
@@ -2012,6 +1978,18 @@ type Mutation {
   setEnvironmentDraftTarget(input: SetEnvironmentDraftTargetInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
+    @cost(weight: "10")
+  setExecutionTargetCapabilities(input: SetExecutionTargetCapabilitiesInput!): ExecutionTargetPayload!
+    @authorize(policy: "permission:infrastructure:execution-targets:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
+  setGroupLinks(input: SetGroupLinksInput!): GroupPayload!
+    @authorize(policy: "permission:organization:groups:write")
+    @tag(name: "organization")
+    @cost(weight: "10")
+  setGroupTags(input: SetGroupTagsInput!): GroupPayload!
+    @authorize(policy: "permission:organization:groups:write")
+    @tag(name: "organization")
     @cost(weight: "10")
   setInstanceSpecDraftBlueprint(input: SetInstanceSpecDraftBlueprintInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
@@ -2069,9 +2047,25 @@ type Mutation {
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
+  setResourceDependencies(input: SetResourceDependenciesInput!): ResourcePayload!
+    @authorize(policy: "permission:catalog:resources:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  setRolePermissions(input: SetRolePermissionsInput!): RolePayload!
+    @authorize(policy: "permission:organization:roles:manage")
+    @tag(name: "organization")
+    @cost(weight: "10")
   settleQuietGroupExecution(input: SettleQuietGroupExecutionInput!): IdPayload!
     @authorize(policy: "permission:internal:execution:workflows")
     @tag(name: "automation")
+    @cost(weight: "10")
+  setUserLinks(input: SetUserLinksInput!): UserPayload!
+    @authorize(policy: "permission:organization:users:manage")
+    @tag(name: "organization")
+    @cost(weight: "10")
+  setUserTags(input: SetUserTagsInput!): UserPayload!
+    @authorize(policy: "permission:organization:users:manage")
+    @tag(name: "organization")
     @cost(weight: "10")
   startApiSpecDraft(input: StartApiSpecDraftInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
@@ -2136,6 +2130,10 @@ type Mutation {
   uncordonSlot(input: UncordonSlotInput!): SlotInstancePayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
+    @cost(weight: "10")
+  unquarantineArtifact(input: UnquarantineArtifactInput!): ArtifactPayload!
+    @authorize(policy: "permission:infrastructure:artifacts:quarantine")
+    @tag(name: "infrastructure")
     @cost(weight: "10")
   updateApiMetadata(input: UpdateApiMetadataInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
@@ -2282,7 +2280,7 @@ type AccessIdentityProbe implements CredentialIdentityProbe {
   issuer: String!
 }
 
-type AccountEmailAddress implements DestinationAddress {
+type AccountEmailAddress implements NotificationAddress {
   address: String
   type: String!
 }
@@ -2982,7 +2980,7 @@ type ChangeDifference {
 
 type CheckConnectionWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -3451,7 +3449,7 @@ type DraftPreview {
 
 type DraftVersionPreviewWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -3489,7 +3487,7 @@ type DrainStepGroup implements StepGroup {
 
 type DrainWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -3538,7 +3536,7 @@ type DriftCheckStepGroup implements InstanceStepGroup & StepGroup {
 
 type DriftCheckWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -3590,7 +3588,7 @@ type EksCluster {
   region: String!
 }
 
-type EmailAddress implements DestinationAddress {
+type EmailAddress implements NotificationAddress {
   email: String!
   type: String!
 }
@@ -4446,7 +4444,7 @@ type InputValue {
 
 type InspectChartWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   blueprintVersionId: UUID!
@@ -4473,7 +4471,7 @@ type InspectChartWorkflow implements Workflow {
 
 type InspectModuleWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   blueprintVersionId: UUID!
@@ -4938,12 +4936,12 @@ type NotificationDelivery {
   status: String!
   summary: String!
   title: String!
-  to: DestinationAddress!
+  to: NotificationAddress!
   topic: String!
 }
 
 type NotificationDestination {
-  address: DestinationAddress!
+  address: NotificationAddress!
   channel: String!
   codeExpiresAt: DateTime
   connectedAt: DateTime
@@ -4958,7 +4956,7 @@ type NotificationDestinationCode {
   code: String!
   destinationId: UUID!
   groupName: String
-  to: DestinationAddress!
+  to: NotificationAddress!
 }
 
 type NotificationDestinationCodePayload implements InternalPayload {
@@ -5160,7 +5158,7 @@ type Permission {
 }
 
 type PersonalChannel {
-  address: DestinationAddress
+  address: NotificationAddress
   channel: String!
   codeExpiresAt: DateTime
   connection: String!
@@ -5470,7 +5468,7 @@ type ProvisionStepGroup implements InstanceStepGroup & StepGroup {
 
 type ProvisionWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   buildsVersionId: UUID
@@ -5579,8 +5577,8 @@ type Release {
   items: [ReleaseItem!]!
   name: String!
   namespace: String!
-  outcome: ReleaseOutcome!
   ownerId: UUID!
+  progress: ReleaseProgress!
   qualifiedName: String!
   readyAt: DateTime
   releasedAt: DateTime
@@ -5648,7 +5646,7 @@ type ReleaseStepGroup implements InstanceStepGroup & StepGroup {
 
 type ReleaseWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   artifactId: UUID
   attempt: Int!
   attempts: [Attempt!]!
@@ -6104,13 +6102,13 @@ type SlackAppCredential implements Credential {
   type: String!
 }
 
-type SlackChannelAddress implements DestinationAddress {
+type SlackChannelAddress implements NotificationAddress {
   channelId: String!
   name: String
   type: String!
 }
 
-type SlackMemberAddress implements DestinationAddress {
+type SlackMemberAddress implements NotificationAddress {
   memberId: String!
   name: String
   type: String!
@@ -6566,13 +6564,13 @@ type TeamsBotCredential implements Credential {
   type: String!
 }
 
-type TeamsChannelAddress implements DestinationAddress {
+type TeamsChannelAddress implements NotificationAddress {
   channelId: String!
   name: String
   type: String!
 }
 
-type TeamsUserAddress implements DestinationAddress {
+type TeamsUserAddress implements NotificationAddress {
   name: String
   objectId: String!
   type: String!
@@ -6599,7 +6597,7 @@ type TeardownStepGroup implements InstanceStepGroup & StepGroup {
 
 type TeardownWorkflow implements Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -6916,7 +6914,7 @@ type WebhookSigningKeyPayload implements Payload {
   webhookSigningKey: WebhookSigningKey
 }
 
-type WorkflowAnswer {
+type WorkflowCheckReport {
   drifted: Boolean!
   passed: Boolean!
   text: String!
@@ -6954,7 +6952,7 @@ type WorkflowPayload implements Payload {
 
 type WorkflowSummary {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   canRetry: Boolean!
   changes: ChangeCounts
@@ -7105,10 +7103,6 @@ interface CredentialOrigin {
   isEditable: Boolean!
 }
 
-interface DestinationAddress {
-  type: String!
-}
-
 interface EnvironmentInstance implements Instance {
   audit: Audit!
   deployment: Deployment
@@ -7221,6 +7215,10 @@ interface ModuleTool implements BlueprintTool {
   version: String
 }
 
+interface NotificationAddress {
+  type: String!
+}
+
 interface OutputSource {
   sensitive: Boolean!
 }
@@ -7288,7 +7286,7 @@ interface ValueReference {
 
 interface Workflow {
   abandoned: Abandonment
-  answer: WorkflowAnswer
+  answer: WorkflowCheckReport
   attempt: Int!
   attempts: [Attempt!]!
   canAbandon: Boolean!
@@ -7394,7 +7392,7 @@ input AddGroupMemberInput {
 }
 
 input AddGroupNotificationDestinationInput {
-  address: GroupDestinationAddressInput!
+  address: GroupNotificationAddressInput!
   groupId: UUID!
   includeSubgroups: Boolean! = true
   topics: [String!]!
@@ -8213,7 +8211,7 @@ input GrantServiceAccountReachInput {
   id: UUID!
 }
 
-input GroupDestinationAddressInput @oneOf {
+input GroupNotificationAddressInput @oneOf {
   email: EmailAddressInput
   slackChannel: SlackChannelAddressInput
   teamsChannel: TeamsChannelAddressInput
@@ -8472,7 +8470,7 @@ input PatternRuleInput {
   pattern: String!
 }
 
-input PersonalDestinationAddressInput @oneOf {
+input PersonalNotificationAddressInput @oneOf {
   slackMember: SlackMemberAddressInput
   teamsUser: TeamsUserAddressInput
 }
@@ -8521,14 +8519,6 @@ input PresenceRuleInput {
 
 input PreviewDraftVersionInput {
   environmentId: UUID!
-  versionId: UUID!
-}
-
-input ProposeBlueprintDraftSourceInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  level: String
-  source: BlueprintArtifactSourceInput!
   versionId: UUID!
 }
 
@@ -8851,10 +8841,6 @@ input RegisterUserInput {
   roles: [String!]
 }
 
-input ReleaseArtifactFromQuarantineInput {
-  id: UUID!
-}
-
 input ReleaseEdgeInput {
   fromKey: String
   toKey: String!
@@ -9088,53 +9074,6 @@ input RenameSoftwareSystemInput {
   name: String!
 }
 
-input ReplaceComponentDependenciesInput {
-  dependencies: [CatalogDependencyInput!]!
-  id: UUID!
-}
-
-input ReplaceCredentialSourceAccessInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  sourceType: String!
-  urlPrefixes: [String!]!
-}
-
-input ReplaceExecutionTargetCapabilitiesInput {
-  capabilities: [String!]!
-  id: UUID!
-}
-
-input ReplaceGroupLinksInput {
-  id: UUID!
-  links: [EntityLinkInput!]!
-}
-
-input ReplaceGroupTagsInput {
-  id: UUID!
-  tags: [String!]!
-}
-
-input ReplaceResourceDependenciesInput {
-  dependencies: [CatalogDependencyInput!]!
-  id: UUID!
-}
-
-input ReplaceRolePermissionsInput {
-  id: UUID!
-  permissions: [String!]!
-}
-
-input ReplaceUserLinksInput {
-  id: UUID!
-  links: [EntityLinkInput!]!
-}
-
-input ReplaceUserTagsInput {
-  id: UUID!
-  tags: [String!]!
-}
-
 input RequestBlueprintVersionCheckInput {
   id: UUID!
   versionId: UUID!
@@ -9282,14 +9221,6 @@ input RotateWebhookSigningKeyInput {
   id: UUID!
 }
 
-input SaveBlueprintDraftSourceUncheckedInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  level: String
-  source: BlueprintArtifactSourceInput!
-  versionId: UUID!
-}
-
 input SecretOutputInput {
   key: String
   name: String!
@@ -9359,11 +9290,39 @@ input SetBlueprintDraftRunsOnInput {
   versionId: UUID!
 }
 
+input SetBlueprintDraftSourceInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  level: String
+  source: BlueprintArtifactSourceInput!
+  versionId: UUID!
+}
+
+input SetBlueprintDraftSourceUncheckedInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  level: String
+  source: BlueprintArtifactSourceInput!
+  versionId: UUID!
+}
+
 input SetBlueprintDraftToolInput {
   expectedConcurrencyToken: Long
   id: UUID!
   tool: ToolChoiceInput
   versionId: UUID!
+}
+
+input SetComponentDependenciesInput {
+  dependencies: [CatalogDependencyInput!]!
+  id: UUID!
+}
+
+input SetCredentialSourceAccessInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  sourceType: String!
+  urlPrefixes: [String!]!
 }
 
 input SetEnvironmentDraftBlueprintVersionInput {
@@ -9426,6 +9385,21 @@ input SetEnvironmentDraftTargetInput {
   versionId: UUID!
 }
 
+input SetExecutionTargetCapabilitiesInput {
+  capabilities: [String!]!
+  id: UUID!
+}
+
+input SetGroupLinksInput {
+  id: UUID!
+  links: [EntityLinkInput!]!
+}
+
+input SetGroupTagsInput {
+  id: UUID!
+  tags: [String!]!
+}
+
 input SetInstanceSpecDraftBlueprintInput {
   blueprintVersionId: UUID!
   expectedConcurrencyToken: Long
@@ -9465,7 +9439,7 @@ input SetInstanceSpecDraftRetentionInput {
 }
 
 input SetMyNotificationAddressInput {
-  address: PersonalDestinationAddressInput!
+  address: PersonalNotificationAddressInput!
 }
 
 input SetMyNotificationTopicsInput {
@@ -9524,9 +9498,29 @@ input SetPolicyDraftRulesInput {
   versionId: UUID!
 }
 
+input SetResourceDependenciesInput {
+  dependencies: [CatalogDependencyInput!]!
+  id: UUID!
+}
+
+input SetRolePermissionsInput {
+  id: UUID!
+  permissions: [String!]!
+}
+
 input SettleQuietGroupExecutionInput {
   expectedConcurrencyToken: Long!
   id: UUID!
+}
+
+input SetUserLinksInput {
+  id: UUID!
+  links: [EntityLinkInput!]!
+}
+
+input SetUserTagsInput {
+  id: UUID!
+  tags: [String!]!
 }
 
 input SlackChannelAddressInput {
@@ -9748,6 +9742,10 @@ input UnchangedResourceInput {
 input UncordonSlotInput {
   id: UUID!
   slotName: String!
+}
+
+input UnquarantineArtifactInput {
+  id: UUID!
 }
 
 input UpdateApiMetadataInput {
@@ -10222,8 +10220,8 @@ enum LevelConsequence {
   UNCHANGED
   CREATED
   RECONFIGURED
-  ORPHANED
-  RESTATED
+  UNDECLARED
+  REORDERED
   DROPPED
 }
 
@@ -10315,7 +10313,7 @@ enum ReadinessStatus {
   BLOCKED
 }
 
-enum ReleaseOutcome {
+enum ReleaseProgress {
   DRAFT
   READY
   IN_PROGRESS

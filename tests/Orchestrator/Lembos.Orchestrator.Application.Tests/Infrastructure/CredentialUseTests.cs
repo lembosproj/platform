@@ -207,11 +207,11 @@ public class CredentialUseTests
         var other = Add(null, ownerId, "other", "other");
         await _database.Context.SaveChangesAsync();
 
-        var handler = new ReplaceCredentialSourceAccessCommandHandler(
+        var handler = new SetCredentialSourceAccessCommandHandler(
             new CredentialRepository(_database.Context), new TestPrincipal(actorId), new TestOwnershipGuard());
 
         var open = () => handler.Handle(
-            new ReplaceCredentialSourceAccessCommand(other.Id, "Git", ["https://github.com/acme/"]), default).AsTask();
+            new SetCredentialSourceAccessCommand(other.Id, "Git", ["https://github.com/acme/"]), default).AsTask();
 
         Assert.Contains("already opens", (await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(open)).Message);
     }

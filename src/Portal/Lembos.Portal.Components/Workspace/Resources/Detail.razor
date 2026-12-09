@@ -650,7 +650,7 @@
             { nameof(Shared.Dialogs.AddDependencyDialog.Id), resource.Id },
             { nameof(Shared.Dialogs.AddDependencyDialog.Restricted), true },
             { nameof(Shared.Dialogs.AddDependencyDialog.Current), DependencyDrafts(resource) },
-            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => ReplaceResourceDependenciesAsync(resource, dependencies)) }
+            { nameof(Shared.Dialogs.AddDependencyDialog.Save), new Func<List<CatalogDependencyInput>, Task<MutationOutcome>>(dependencies => SetResourceDependenciesAsync(resource, dependencies)) }
         });
 
     /// <summary>Removes one dependency, after the reader confirms.</summary>
@@ -661,16 +661,16 @@
             consequence: "It leaves the relations graph. No spec version in service reads from it, so nothing deployed changes.",
             confirmLabel: "Remove",
             success: "Dependency removed.",
-            command: () => ReplaceResourceDependenciesAsync(resource,
+            command: () => SetResourceDependenciesAsync(resource,
             [
                 .. DependencyDrafts(resource)
                     .Where(draft => DraftKey(draft) != DependencyKey(entry))
                     .Select(draft => draft.ToInput())
             ]));
 
-    private async Task<MutationOutcome> ReplaceResourceDependenciesAsync(IGetResource_Resource resource, List<CatalogDependencyInput> dependencies) =>
-        MutationOutcome.From(await Orchestrator.ReplaceResourceDependencies.ExecuteAsync(
-            new ReplaceResourceDependenciesInput { Id = resource.Id, Dependencies = dependencies }), data => data.ReplaceResourceDependencies);
+    private async Task<MutationOutcome> SetResourceDependenciesAsync(IGetResource_Resource resource, List<CatalogDependencyInput> dependencies) =>
+        MutationOutcome.From(await Orchestrator.SetResourceDependencies.ExecuteAsync(
+            new SetResourceDependenciesInput { Id = resource.Id, Dependencies = dependencies }), data => data.SetResourceDependencies);
 
     /// <summary>
     /// A dependency's key in the address: its relation and its target, since one component may both provide and

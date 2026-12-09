@@ -385,8 +385,8 @@ mutation ChangeExecutionTargetOwner($input: ChangeExecutionTargetOwnerInput!) {
   }
 }
 
-mutation ReplaceExecutionTargetCapabilities($input: ReplaceExecutionTargetCapabilitiesInput!) {
-  replaceExecutionTargetCapabilities(input: $input) {
+mutation SetExecutionTargetCapabilities($input: SetExecutionTargetCapabilitiesInput!) {
+  setExecutionTargetCapabilities(input: $input) {
     ...PayloadErrors
     executionTarget {
       id

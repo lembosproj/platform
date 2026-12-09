@@ -194,7 +194,7 @@ Every command on a built-in role is refused, so nobody changes one through the A
 `AddPermission` and `RemovePermission` on a built-in role; only `ReplacePermissions` changes its set, which is what
 startup uses to reconcile it with `BuiltInRoles`.
 
-`CreateRole`, `AddRolePermission` and `ReplaceRolePermissions` refuse an internal permission: a role somebody builds
+`CreateRole`, `AddRolePermission` and `SetRolePermissions` refuse an internal permission: a role somebody builds
 draws on the public catalog alone, which is all `permissions` lists. The platform's own machines hold internal
 permissions through their built-in roles, which nobody edits; a custom role granting one could be given to nobody, and
 re-scoping one people already hold would give every holder an internal permission without assigning anybody anything.

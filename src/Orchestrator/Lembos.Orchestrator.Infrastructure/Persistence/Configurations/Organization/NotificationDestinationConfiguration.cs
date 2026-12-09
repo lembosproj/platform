@@ -18,8 +18,8 @@ internal sealed class NotificationDestinationConfiguration : IEntityTypeConfigur
         builder.Property(destination => destination.OwnerId).IsRequired();
         builder.Property(destination => destination.Address)
             .HasConversion(
-                new ValueObjectConverters.PolymorphicConverter<DestinationAddress>(),
-                new ValueObjectConverters.PolymorphicComparer<DestinationAddress>())
+                new ValueObjectConverters.PolymorphicConverter<NotificationAddress>(),
+                new ValueObjectConverters.PolymorphicComparer<NotificationAddress>())
             .IsRequired();
         builder.Ignore(destination => destination.Channel);
         builder.Property(destination => destination.Connection).HasConversion<string>().HasMaxLength(16).IsRequired();

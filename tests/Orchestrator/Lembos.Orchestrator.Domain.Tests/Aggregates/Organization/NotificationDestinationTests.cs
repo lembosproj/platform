@@ -346,7 +346,7 @@ public class NotificationDestinationTests
         Assert.Contains(expected, Assert.ThrowsExactly<OrchestratorDomainException>(
             () => owner == DestinationOwner.Person ? new TeamsUserAddress(address) : new TeamsChannelAddress(address)).Message);
 
-    private static DestinationAddress Slack(DestinationOwner owner, string id) =>
+    private static NotificationAddress Slack(DestinationOwner owner, string id) =>
         owner == DestinationOwner.Person ? new SlackMemberAddress(id) : new SlackChannelAddress(id);
 }
 

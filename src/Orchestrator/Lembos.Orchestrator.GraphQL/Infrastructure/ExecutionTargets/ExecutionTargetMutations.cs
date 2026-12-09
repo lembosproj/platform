@@ -118,15 +118,15 @@ public static partial class ExecutionTargetMutations
         }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 
     /// <summary>Replaces the whole capability set. The capabilities are the routing key.</summary>
-    [Operation<ReplaceExecutionTargetCapabilitiesCommand>]
-    public static Task<ExecutionTargetPayload> ReplaceExecutionTargetCapabilitiesAsync(
-        ReplaceExecutionTargetCapabilitiesCommand input,
+    [Operation<SetExecutionTargetCapabilitiesCommand>]
+    public static Task<ExecutionTargetPayload> SetExecutionTargetCapabilitiesAsync(
+        SetExecutionTargetCapabilitiesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceExecutionTargetCapabilitiesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetExecutionTargetCapabilitiesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ExecutionTargetPayload.Of, ExecutionTargetPayload.Refused);
 

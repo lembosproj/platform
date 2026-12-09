@@ -253,19 +253,19 @@ internal sealed class ChangeComponentParentCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
-public sealed record ReplaceComponentDependenciesCommand(
+public sealed record SetComponentDependenciesCommand(
     Guid Id,
     IReadOnlyList<CatalogDependencyDto> Dependencies)
-    : ICommand<ReplaceComponentDependenciesCommand>;
+    : ICommand<SetComponentDependenciesCommand>;
 
-internal sealed class ReplaceComponentDependenciesCommandHandler(
+internal sealed class SetComponentDependenciesCommandHandler(
     IComponentRepository repository,
     IInstanceSpecRepository specs,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ReplaceComponentDependenciesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetComponentDependenciesCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        ReplaceComponentDependenciesCommand request,
+        SetComponentDependenciesCommand request,
         CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();

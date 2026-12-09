@@ -38,7 +38,7 @@ public sealed record ReleaseModel(
     DateTimeOffset? ReleasedAt,
     IReadOnlyList<ReleaseItemDto> Items,
     AuditDto Audit,
-    ReleaseOutcome Outcome = ReleaseOutcome.Ready,
+    ReleaseProgress Progress = ReleaseProgress.Ready,
     string? SubjectType = null,
     string? WaitingAtNodeKey = null,
     string? WaitingReason = null,

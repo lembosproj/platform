@@ -195,19 +195,19 @@ internal sealed class ChangeResourceSoftwareSystemCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogResourcesWrite)]
-public sealed record ReplaceResourceDependenciesCommand(
+public sealed record SetResourceDependenciesCommand(
     Guid Id,
     IReadOnlyList<CatalogDependencyDto> Dependencies)
-    : ICommand<ReplaceResourceDependenciesCommand>;
+    : ICommand<SetResourceDependenciesCommand>;
 
-internal sealed class ReplaceResourceDependenciesCommandHandler(
+internal sealed class SetResourceDependenciesCommandHandler(
     IResourceRepository repository,
     IInstanceSpecRepository specs,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ReplaceResourceDependenciesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetResourceDependenciesCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        ReplaceResourceDependenciesCommand request,
+        SetResourceDependenciesCommand request,
         CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();

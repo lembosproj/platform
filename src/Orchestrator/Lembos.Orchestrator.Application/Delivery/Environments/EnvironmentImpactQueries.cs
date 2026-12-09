@@ -46,13 +46,13 @@ public enum LevelConsequence
     /// <summary>
     /// Running, and this version does not declare it. It keeps running with nothing describing it.
     /// </summary>
-    Orphaned = 4,
+    Undeclared = 4,
 
     /// <summary>
     /// Declared as before, except for the slots it depends on. Nothing is rebuilt. Only the order in which it is rolled
     /// out changes.
     /// </summary>
-    Restated = 5,
+    Reordered = 5,
 
     /// <summary>
     /// Declared by the version in force and not by this one. Allowed only once the slot is draining and
@@ -352,7 +352,7 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
                 }
 
                 slots.Add(new SlotImpactModel(
-                    name, LevelConsequence.Orphaned,
+                    name, LevelConsequence.Undeclared,
                     "Running, and this version does not declare it. It keeps running with nothing "
                     + "describing it, and nothing new will be placed there.",
                     IsRealised: true));
@@ -389,7 +389,7 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
                     StringComparison.Ordinal))
             {
                 slots.Add(new SlotImpactModel(
-                    name, LevelConsequence.Restated,
+                    name, LevelConsequence.Reordered,
                     Restatement(before, declared),
                     isRealised));
                 continue;

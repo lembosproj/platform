@@ -150,8 +150,8 @@ mutation QuarantineArtifact($input: QuarantineArtifactInput!) {
   }
 }
 
-mutation ReleaseArtifactFromQuarantine($input: ReleaseArtifactFromQuarantineInput!) {
-  releaseArtifactFromQuarantine(input: $input) {
+mutation UnquarantineArtifact($input: UnquarantineArtifactInput!) {
+  unquarantineArtifact(input: $input) {
     ...PayloadErrors
     artifact {
       id

@@ -20,9 +20,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.ReplaceGroupLinks.ExecuteAsync(
-            new ReplaceGroupLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
+        var result = await Orchestrator.SetGroupLinks.ExecuteAsync(
+            new SetGroupLinksInput { Id = Id, Links = LinkEditor.Complete(_links) });
 
-        return MutationOutcome.From(result, data => data.ReplaceGroupLinks);
+        return MutationOutcome.From(result, data => data.SetGroupLinks);
     }
 }

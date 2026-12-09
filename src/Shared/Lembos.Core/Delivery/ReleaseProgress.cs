@@ -5,7 +5,7 @@ namespace Lembos.Core.Delivery;
 /// (ADR015). Not its <see cref="ReleaseStatus"/>, which says only whether its contents are frozen and whether it
 /// reached production.
 /// </summary>
-public enum ReleaseOutcome
+public enum ReleaseProgress
 {
     Draft = 1,
 

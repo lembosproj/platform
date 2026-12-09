@@ -162,15 +162,15 @@ internal sealed class QuarantineArtifactCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.InfrastructureArtifactsQuarantine)]
-public sealed record ReleaseArtifactFromQuarantineCommand(Guid Id)
-    : ICommand<ReleaseArtifactFromQuarantineCommand>;
+public sealed record UnquarantineArtifactCommand(Guid Id)
+    : ICommand<UnquarantineArtifactCommand>;
 
-internal sealed class ReleaseArtifactFromQuarantineCommandHandler(
+internal sealed class UnquarantineArtifactCommandHandler(
     IArtifactRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<ReleaseArtifactFromQuarantineCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<UnquarantineArtifactCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        ReleaseArtifactFromQuarantineCommand request,
+        UnquarantineArtifactCommand request,
         CancellationToken cancellationToken)
     {
         var artifact = await repository.GetAsync(request.Id, cancellationToken)

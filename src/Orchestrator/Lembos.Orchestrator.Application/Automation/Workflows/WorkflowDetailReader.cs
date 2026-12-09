@@ -163,7 +163,7 @@ public sealed class WorkflowDetailReader(
     /// answers share ("Reachable", "Available", "No drift"), or else "Passed". Otherwise it is the first answer that is
     /// not well, with the part it came from where there are several parts.
     /// </summary>
-    private static WorkflowAnswerDto? AnswerOf(Workflow workflow, int attempt, IReadOnlyList<GroupExecution> ran)
+    private static WorkflowCheckReportDto? AnswerOf(Workflow workflow, int attempt, IReadOnlyList<GroupExecution> ran)
     {
         if (workflow is not (CheckConnectionWorkflow or InspectWorkflow or DriftCheckWorkflow)
             || workflow.FindAttempt(attempt) is not { IsRunning: false })
@@ -179,8 +179,8 @@ public sealed class WorkflowDetailReader(
             return drift switch
             {
                 null => null,
-                { FoundDrift: false } => new WorkflowAnswerDto(true, "No drift"),
-                _ => new WorkflowAnswerDto(false, $"Drifted ({drift.Count})", Drifted: true)
+                { FoundDrift: false } => new WorkflowCheckReportDto(true, "No drift"),
+                _ => new WorkflowCheckReportDto(false, $"Drifted ({drift.Count})", Drifted: true)
             };
         }
 
@@ -217,17 +217,17 @@ public sealed class WorkflowDetailReader(
         if (found.FirstOrDefault(each => !each.Passed) is { Text: not null } failed)
         {
             var parts = found.Select(each => each.Part).Distinct(StringComparer.Ordinal).Count();
-            return new WorkflowAnswerDto(false, parts > 1 ? $"{failed.Text}: {failed.Part}" : failed.Text);
+            return new WorkflowCheckReportDto(false, parts > 1 ? $"{failed.Text}: {failed.Part}" : failed.Text);
         }
 
         // A reading says what it read, and whether it was imported; a check the word its parts share.
         if (workflow is InspectWorkflow)
         {
             var read = found.LastOrDefault(each => each.Text.StartsWith("Read:", StringComparison.Ordinal)).Text ?? found[^1].Text;
-            return new WorkflowAnswerDto(true, found.Any(each => each.Text == "Imported") ? $"{read}, imported" : read);
+            return new WorkflowCheckReportDto(true, found.Any(each => each.Text == "Imported") ? $"{read}, imported" : read);
         }
 
-        return new WorkflowAnswerDto(true, found.Select(each => each.Text).Distinct(StringComparer.Ordinal).Count() == 1
+        return new WorkflowCheckReportDto(true, found.Select(each => each.Text).Distinct(StringComparer.Ordinal).Count() == 1
             ? found[0].Text
             : "Passed");
 

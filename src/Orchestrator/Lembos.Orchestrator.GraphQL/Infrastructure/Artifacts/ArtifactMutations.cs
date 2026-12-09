@@ -59,15 +59,15 @@ public static partial class ArtifactMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, ArtifactPayload.Of, ArtifactPayload.Refused);
 
-    [Operation<ReleaseArtifactFromQuarantineCommand>]
-    public static Task<ArtifactPayload> ReleaseArtifactFromQuarantineAsync(
-        ReleaseArtifactFromQuarantineCommand input,
+    [Operation<UnquarantineArtifactCommand>]
+    public static Task<ArtifactPayload> UnquarantineArtifactAsync(
+        UnquarantineArtifactCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReleaseArtifactFromQuarantineCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<UnquarantineArtifactCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ArtifactPayload.Of, ArtifactPayload.Refused);
 

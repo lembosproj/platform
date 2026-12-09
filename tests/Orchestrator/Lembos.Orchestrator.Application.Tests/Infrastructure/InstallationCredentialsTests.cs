@@ -174,12 +174,12 @@ public class InstallationCredentialsTests
         await StartAsync(new CredentialsConfig { Installation = { ["github"] = Token("https://github.com/acme") } });
         var portal = AddPortalCredential("acme");
         await _database.Context.SaveChangesAsync();
-        var handler = new ReplaceCredentialSourceAccessCommandHandler(
+        var handler = new SetCredentialSourceAccessCommandHandler(
             new CredentialRepository(_database.Context), new TestPrincipal(PlatformPrincipal.Id), new TestOwnershipGuard());
 
         // When
         var open = () => handler.Handle(
-            new ReplaceCredentialSourceAccessCommand(portal.Id, "Git", ["https://github.com/acme"]), default).AsTask();
+            new SetCredentialSourceAccessCommand(portal.Id, "Git", ["https://github.com/acme"]), default).AsTask();
 
         // Then
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(open);

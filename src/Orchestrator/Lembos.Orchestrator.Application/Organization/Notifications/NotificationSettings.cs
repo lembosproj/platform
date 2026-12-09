@@ -86,7 +86,7 @@ public interface ITeamsDirectoryReader
 public sealed record NotificationDestinationModel(
     Guid Id,
     string Channel,
-    DestinationAddressModel Address,
+    NotificationAddressModel Address,
     IReadOnlyList<string> Topics,
     bool IncludeSubgroups,
     bool IsPaused,
@@ -114,7 +114,7 @@ public sealed record PersonalChannelModel(
     string Channel,
     IReadOnlyList<string> Topics,
     bool IsDefault,
-    DestinationAddressModel? Address = null,
+    NotificationAddressModel? Address = null,
     string Connection = PersonalChannelModel.Connected,
     DateTimeOffset? CodeExpiresAt = null)
 {
@@ -262,7 +262,7 @@ internal sealed class SetMyNotificationTopicsCommandHandler(
 /// Exactly one member is set, and its name says the type. The channel must be one that this installation offers.
 /// </param>
 [RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record SetMyNotificationAddressCommand(PersonalDestinationAddressInput Address)
+public sealed record SetMyNotificationAddressCommand(PersonalNotificationAddressInput Address)
     : ICommand<SetMyNotificationAddressCommand>;
 
 internal sealed class SetMyNotificationAddressCommandHandler(
@@ -276,14 +276,14 @@ internal sealed class SetMyNotificationAddressCommandHandler(
     {
         var userId = principal.RequirePrincipalId();
         var channel = NotificationSettingsHandlers.Offered(
-            channels, DestinationAddressMapping.ChannelOf(request.Address));
+            channels, NotificationAddressMapping.ChannelOf(request.Address));
 
         // A person's Teams is opened by their Entra object id, which nobody knows by heart: they give the email Entra
         // knows them by, and Entra is asked whose it is before anything else.
         var person = request.Address.TeamsUser is { } teamsUser
             ? await teams.PersonAsync(EmailAddress.Normalize(teamsUser.Email), cancellationToken)
             : null;
-        DestinationAddress address = person is not null
+        NotificationAddress address = person is not null
             ? new TeamsUserAddress(person.ObjectId, person.DisplayName)
             : new SlackMemberAddress(request.Address.SlackMember!.MemberId);
 
@@ -393,7 +393,7 @@ internal sealed class RemoveMyNotificationChannelCommandHandler(
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
 public sealed record AddGroupNotificationDestinationCommand(
     Guid GroupId,
-    GroupDestinationAddressInput Address,
+    GroupNotificationAddressInput Address,
     IReadOnlyList<string> Topics,
     bool IncludeSubgroups = true) : ICommand<AddGroupNotificationDestinationCommand>;
 
@@ -413,9 +413,9 @@ internal sealed class AddGroupNotificationDestinationCommandHandler(
                     ?? throw new NotFoundException("Group", request.GroupId);
         await ownership.EnsureReachesAsync(group.Id, group.Name, cancellationToken);
 
-        NotificationSettingsHandlers.Offered(channels, DestinationAddressMapping.ChannelOf(request.Address));
+        NotificationSettingsHandlers.Offered(channels, NotificationAddressMapping.ChannelOf(request.Address));
 
-        var address = await DestinationAddressMapping.ToAddressAsync(request.Address, slack, teams, cancellationToken);
+        var address = await NotificationAddressMapping.ToAddressAsync(request.Address, slack, teams, cancellationToken);
         var destination = NotificationDestination.ForGroup(
             group.Id, address, NotificationSettingsHandlers.Topics(request.Topics), request.IncludeSubgroups, actorId);
 
@@ -429,7 +429,7 @@ internal sealed class AddGroupNotificationDestinationCommandHandler(
         return destination.Id;
     }
 
-    private static string? Shown(DestinationAddress address) => address switch
+    private static string? Shown(NotificationAddress address) => address switch
     {
         SlackChannelAddress { Name: { } name } => name,
         TeamsChannelAddress { Name: { } name } => name,

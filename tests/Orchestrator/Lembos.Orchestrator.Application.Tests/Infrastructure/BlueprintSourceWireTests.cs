@@ -65,10 +65,10 @@ public sealed class BlueprintSourceWireTests
     public void AMissingField_IsRefusedUnderItsMember()
     {
         // When
-        var git = new ProposeBlueprintDraftSourceCommandValidator().Validate(new ProposeBlueprintDraftSourceCommand(
+        var git = new SetBlueprintDraftSourceCommandValidator().Validate(new SetBlueprintDraftSourceCommand(
             Guid.CreateVersion7(), Guid.CreateVersion7(), null,
             new BlueprintArtifactSourceInput(Git: new GitSourceInput("https://github.com/acme/infra", ""))));
-        var oci = new ProposeBlueprintDraftSourceCommandValidator().Validate(new ProposeBlueprintDraftSourceCommand(
+        var oci = new SetBlueprintDraftSourceCommandValidator().Validate(new SetBlueprintDraftSourceCommand(
             Guid.CreateVersion7(), Guid.CreateVersion7(), null,
             new BlueprintArtifactSourceInput(Oci: new OciSourceInput("ghcr.io", "", "1.0.0"))));
 

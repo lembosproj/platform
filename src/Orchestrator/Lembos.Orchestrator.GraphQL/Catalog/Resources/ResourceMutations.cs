@@ -81,15 +81,15 @@ public static partial class ResourceMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, ResourcePayload.Of, ResourcePayload.Refused);
 
-    [Operation<ReplaceResourceDependenciesCommand>]
-    public static Task<ResourcePayload> ReplaceResourceDependenciesAsync(
-        ReplaceResourceDependenciesCommand input,
+    [Operation<SetResourceDependenciesCommand>]
+    public static Task<ResourcePayload> SetResourceDependenciesAsync(
+        SetResourceDependenciesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ReplaceResourceDependenciesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetResourceDependenciesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ResourcePayload.Of, ResourcePayload.Refused);
 

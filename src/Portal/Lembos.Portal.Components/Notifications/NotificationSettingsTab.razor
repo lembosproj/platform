@@ -202,9 +202,9 @@
                                             <div class="d-flex flex-column">
                                                 <BrandIcon Brand="@ProviderBrands.Of(destination.Channel)"
                                                            Fallback="@NotificationChannels.Glyph(destination.Channel)"
-                                                           Label="@DestinationAddresses.Shown(destination.Address)" />
+                                                           Label="@NotificationAddresses.Shown(destination.Address)" />
                                                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                                    @NotificationChannels.Label(destination.Channel)@(DestinationAddresses.Behind(destination.Address) is { } id ? $" · {id}" : "")
+                                                    @NotificationChannels.Label(destination.Channel)@(NotificationAddresses.Behind(destination.Address) is { } id ? $" · {id}" : "")
                                                 </MudText>
                                             </div>
                                         </MudTd>

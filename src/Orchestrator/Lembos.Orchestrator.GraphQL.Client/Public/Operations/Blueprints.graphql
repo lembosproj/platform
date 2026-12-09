@@ -310,8 +310,8 @@ mutation SetBlueprintDraftTool($input: SetBlueprintDraftToolInput!) {
 
 # A source is proposed, checked by the fleet that would run it, and becomes the draft's only once the check
 # finds it. The sheet follows the candidate until it is promoted or refused.
-mutation ProposeBlueprintDraftSource($input: ProposeBlueprintDraftSourceInput!) {
-  proposeBlueprintDraftSource(input: $input) {
+mutation SetBlueprintDraftSource($input: SetBlueprintDraftSourceInput!) {
+  setBlueprintDraftSource(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -320,8 +320,8 @@ mutation ProposeBlueprintDraftSource($input: ProposeBlueprintDraftSourceInput!) 
 }
 
 # For a source host that is down, not an artifact that is missing. Publishing still waits for a check.
-mutation SaveBlueprintDraftSourceUnchecked($input: SaveBlueprintDraftSourceUncheckedInput!) {
-  saveBlueprintDraftSourceUnchecked(input: $input) {
+mutation SetBlueprintDraftSourceUnchecked($input: SetBlueprintDraftSourceUncheckedInput!) {
+  setBlueprintDraftSourceUnchecked(input: $input) {
     ...PayloadErrors
     blueprint {
       id

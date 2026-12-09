@@ -57,7 +57,7 @@ mutation IssueNotificationDestinationCode($id: UUID!) {
 
 # Where a message goes, as the Worker sends it: a fragment per type of address, named apart from the Portal's, which
 # share this assembly.
-fragment SendToFields on DestinationAddress {
+fragment SendToFields on NotificationAddress {
   type
   ...SendToAccountEmail
   ...SendToEmail

@@ -65,19 +65,19 @@ public class GroupAddressDraftTests
         var email = Stub.Of<IEmailAddress>(new { Type = "Email", Email = "checkout@example.test" });
 
         // Then
-        Assert.AreEqual(("Platform › Alerts", "19:a1b2@thread.tacv2"), (DestinationAddresses.Shown(channel), DestinationAddresses.Behind(channel)));
-        Assert.AreEqual(("19:a1b2@thread.tacv2", null), (DestinationAddresses.Shown(unnamed), DestinationAddresses.Behind(unnamed)));
-        Assert.AreEqual(("checkout@example.test", null), (DestinationAddresses.Shown(email), DestinationAddresses.Behind(email)));
+        Assert.AreEqual(("Platform › Alerts", "19:a1b2@thread.tacv2"), (NotificationAddresses.Shown(channel), NotificationAddresses.Behind(channel)));
+        Assert.AreEqual(("19:a1b2@thread.tacv2", null), (NotificationAddresses.Shown(unnamed), NotificationAddresses.Behind(unnamed)));
+        Assert.AreEqual(("checkout@example.test", null), (NotificationAddresses.Shown(email), NotificationAddresses.Behind(email)));
     }
 
     /// <summary>An address as a page reads one: what every address has, and its type's own fields.</summary>
     /// <remarks>Declared here: the generated types that join the two are named after whichever operation is read first.</remarks>
-    public interface IChannelAddress : IDestinationAddressFields, ITeamsChannelAddressFields
+    public interface IChannelAddress : INotificationAddressFields, ITeamsChannelAddressFields
     {
     }
 
     /// <inheritdoc cref="IChannelAddress"/>
-    public interface IEmailAddress : IDestinationAddressFields, IEmailAddressFields
+    public interface IEmailAddress : INotificationAddressFields, IEmailAddressFields
     {
     }
 }

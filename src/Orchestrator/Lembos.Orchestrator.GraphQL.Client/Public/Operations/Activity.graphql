@@ -391,7 +391,7 @@ fragment WorkflowStepFields on StepExecution {
 }
 
 # What a check or a reading found: whether all is well, and in a few words. The server works it out from the reports.
-fragment WorkflowAnswerFields on WorkflowAnswer {
+fragment WorkflowAnswerFields on WorkflowCheckReport {
   passed
   drifted
   text

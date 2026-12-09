@@ -889,7 +889,7 @@ public class ResourceReleaseTests
         // Then
         Assert.IsNotNull(release);
         Assert.AreEqual(id, release.Id);
-        Assert.AreEqual(ReleaseOutcome.AwaitingApproval, release.Outcome);
+        Assert.AreEqual(ReleaseProgress.AwaitingApproval, release.Progress);
     }
 
     private async Task FreezeAsync(DeliveryScenario scenario, bool frozen)
