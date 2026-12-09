@@ -52,8 +52,9 @@
                             </MudButton>
                         }
                         @* A POST rather than a link: signing out changes state, so the endpoint takes a form and an
-                           antiforgery token rather than a GET a crafted image tag could trigger. *@
-                        <form action="@LogoutAction" method="post">
+                           antiforgery token rather than a GET a crafted image tag could trigger. Marked, so submitting
+                           it also forgets what pages kept in the browser for the person (PersonStorage). *@
+                        <form action="@LogoutAction" method="post" data-sign-out>
                             <AntiforgeryToken />
                             <MudButton ButtonType="ButtonType.Submit" FullWidth="true" Variant="Variant.Text" Class="button-tint"
                                        Size="Size.Small" StartIcon="@LembosIcons.Ui.Logout">Sign out</MudButton>

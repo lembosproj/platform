@@ -357,7 +357,11 @@ each with the fragments it uses, so an example is a query the client's build has
 **The playground's tabs are kept in the browser, its answers are not.** Each person's open queries and variables are
 in the browser's storage under their own subject, so a half-written query survives a reload. An answer is the
 platform's data, and the browser's storage is readable by whoever uses the browser next, so answers stay in the
-circuit's memory only (pinned by `ApiConsoleTests`). The page shows where a person's own tools reach the API, from
+circuit's memory only (pinned by `ApiConsoleTests`). Signing out forgets the tabs too: every key a page keeps for a
+person starts with `PersonStorage.Prefix`, and the shared sign-out form removes those keys as it submits, so the next
+person on a shared machine finds none of them. A session ended elsewhere leaves them until the next sign-out in that
+browser. A mutation, which the playground refuses, can be copied as a cURL command from the playground or from the
+reference, to run with a token of the person's own. The page shows where a person's own tools reach the API, from
 the Portal's `PlatformServices:OrchestratorPublic`, which the app host and the chart set to the Orchestrator's public
 origin.
 

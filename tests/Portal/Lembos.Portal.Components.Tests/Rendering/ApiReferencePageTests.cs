@@ -63,6 +63,19 @@ public class ApiReferencePageTests : PortalTestContext
         Assert.AreEqual("Getting started", Services.GetRequiredService<BreadcrumbService>().Items.Last().Text);
     }
 
+    // Why: a type's name alone says nothing of where it sits in a reference of eight hundred; the module it is grouped
+    // under does.
+    [TestMethod]
+    public void AType_IsShownUnderItsModule_InTheTrail()
+    {
+        Navigation.NavigateTo("/reference/api?type=ApiSpecVersion");
+
+        Render<ApiReference>();
+
+        var trail = Services.GetRequiredService<BreadcrumbService>().Items.Select(item => item.Text).ToList();
+        CollectionAssert.AreEqual(new[] { "Platform API", "Catalog", "ApiSpecVersion" }, trail);
+    }
+
     // Why: a search that matches nothing must say so, rather than leave a blank list that reads as a broken page.
     [TestMethod]
     public void ASearchThatMatchesNothing_SaysSo()
@@ -97,15 +110,19 @@ public class ApiReferencePageTests : PortalTestContext
     }
 
     // Why: the button is what makes the playground reachable from a query. Shown on a mutation it would open a
-    // playground that refuses what it was opened for.
+    // playground that refuses what it was opened for, so a mutation is offered as a command to run instead.
     [TestMethod]
-    public void TryIt_IsOfferedBesideQueries_AndNotBesideMutations()
+    public void TryIt_IsOfferedUnderQueries_AndCopyAsCurlUnderMutations()
     {
         Navigation.NavigateTo("/reference/api?type=Query");
-        var tryIt = Render<ApiReference>().Find("dt#apis .api-try");
+        var queries = Render<ApiReference>();
+        var tryIt = queries.Find("dt#apis + dd .api-try");
         Assert.AreEqual(ApiReference.PlaygroundHref("apis"), tryIt.GetAttribute("href"));
+        Assert.IsEmpty(queries.FindAll(".api-copy-curl"));
 
         Navigation.NavigateTo("/reference/api?type=Mutation");
-        Assert.IsEmpty(Render<ApiReference>().FindAll(".api-try"));
+        var mutations = Render<ApiReference>();
+        Assert.IsEmpty(mutations.FindAll(".api-try"));
+        Assert.IsNotEmpty(mutations.FindAll("dt#archiveApi + dd .api-copy-curl"));
     }
 }

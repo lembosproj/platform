@@ -145,6 +145,13 @@
     overflow-y: auto;
 }
 
+.api-console-elsewhere {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .75rem;
+}
+
 .api-console-waiting {
     display: flex;
     flex: 1;

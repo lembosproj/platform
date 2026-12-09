@@ -29,13 +29,14 @@ public sealed record ApiSampleQuery(string Document, string Variables)
     /// Only one level deep, except a connection's nodes: deeper selections cost more and say less about the field
     /// being tried. The person adds what they need, with the reference beside them.
     /// </remarks>
-    public static ApiSampleQuery For(ApiField field, ApiSchema schema)
+    /// <param name="mutation">Whether the field is a mutation's: its payload is selected as a client reads one.</param>
+    public static ApiSampleQuery For(ApiField field, ApiSchema schema, bool mutation = false)
     {
         var required = field.Arguments.Where(argument => argument.Type.EndsWith('!')).ToList();
         var pageSize = field.Arguments.FirstOrDefault(argument => argument.Name == "first" && !argument.Type.EndsWith('!'));
 
         var document = new StringBuilder();
-        document.Append("query ").Append(char.ToUpperInvariant(field.Name[0])).Append(field.Name[1..]);
+        document.Append(mutation ? "mutation " : "query ").Append(char.ToUpperInvariant(field.Name[0])).Append(field.Name[1..]);
         if (required.Count > 0)
             document.Append('(').AppendJoin(", ", required.Select(argument => $"${argument.Name}: {argument.Type}")).Append(')');
         document.Append(" {\n  ").Append(field.Name);
@@ -46,13 +47,41 @@ public sealed record ApiSampleQuery(string Document, string Variables)
         if (passed.Count > 0)
             document.Append('(').AppendJoin(", ", passed).Append(')');
 
-        AppendSelection(document, schema.Find(field.TypeName), schema, indent: 2, nodes: true);
+        if (mutation)
+            AppendPayload(document, schema.Find(field.TypeName), schema);
+        else
+            AppendSelection(document, schema.Find(field.TypeName), schema, indent: 2, nodes: true);
         document.Append("\n}\n");
 
         var variables = required.ToDictionary(argument => argument.Name, argument => Placeholder(argument.Type, argument.TypeName, schema));
         return new ApiSampleQuery(
             document.ToString(),
             JsonSerializer.Serialize(variables, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>
+    /// A payload as a client reads one: what the change returned, with its own scalar fields, and the refusals with
+    /// their messages. A payload's only scalar is none, so the one-level selection of a query would select nothing.
+    /// </summary>
+    private static void AppendPayload(StringBuilder document, ApiType? payload, ApiSchema schema)
+    {
+        if (payload is null)
+            return;
+
+        document.Append(" {");
+        foreach (var member in payload.Fields)
+        {
+            if (member.Name == "errors")
+            {
+                document.Append("\n    errors {\n      __typename\n      ... on Error {\n        message\n      }\n    }");
+                continue;
+            }
+
+            document.Append("\n    ").Append(member.Name);
+            AppendSelection(document, schema.Find(member.TypeName), schema, indent: 4, nodes: false);
+        }
+
+        document.Append("\n  }");
     }
 
     private static void AppendSelection(StringBuilder document, ApiType? type, ApiSchema schema, int indent, bool nodes)
@@ -96,7 +125,7 @@ public sealed record ApiSampleQuery(string Document, string Variables)
     /// <summary>A value of the argument's type that parses, for the person to replace.</summary>
     /// <param name="type">How the schema writes the type, such as <c>[UUID!]!</c>.</param>
     /// <param name="typeName">The named type inside it.</param>
-    internal static object? Placeholder(string type, string typeName, ApiSchema schema)
+    internal static object? Placeholder(string type, string typeName, ApiSchema schema, int depth = 0)
     {
         if (type.StartsWith('['))
             return Array.Empty<object>();
@@ -108,8 +137,20 @@ public sealed record ApiSampleQuery(string Document, string Variables)
             "Int" or "Long" or "Float" or "Decimal" => 0,
             "Boolean" => false,
             _ when named?.Kind == ApiTypeKind.Enum => named.Values.FirstOrDefault()?.Name,
-            _ when named?.Kind == ApiTypeKind.Input => new Dictionary<string, object?>(),
+            _ when named?.Kind == ApiTypeKind.Input => RequiredFields(named, schema, depth),
             _ => ""
         };
     }
+
+    /// <summary>
+    /// An input's required fields, each with a placeholder of its type, so the person sees what they must fill in.
+    /// Optional ones are left out, as they are in the variables of a query. Three levels at most: an input that nests
+    /// further is rare, and a sample is a start, not the whole of it.
+    /// </summary>
+    private static Dictionary<string, object?> RequiredFields(ApiType input, ApiSchema schema, int depth) =>
+        depth >= 3
+            ? []
+            : input.Fields
+                .Where(field => field.Type.EndsWith('!'))
+                .ToDictionary(field => field.Name, field => Placeholder(field.Type, field.TypeName, schema, depth + 1));
 }

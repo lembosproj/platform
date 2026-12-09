@@ -28,6 +28,8 @@
             <header class="api-console-head">
                 <span class="api-console-title">Operation</span>
                 <MudSpacer />
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@CopyCurlAsync"
+                           StartIcon="@(_copiedCurl ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)">@(_copiedCurl ? "Copied" : "Copy as cURL")</MudButton>
                 <MudTooltip Text="Lay the query out again">
                     <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@PrettifyAsync" Disabled="@Running">Prettify</MudButton>
                 </MudTooltip>
@@ -85,6 +87,16 @@
                 @if (tab.Result is { Sent: false } refused)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true">@refused.Body</MudAlert>
+                    @if (ApiCurl.RunsElsewhere(tab.Document))
+                    {
+                        @* The same request, for the person to run as themselves from a terminal, with the token Getting
+                           started says how to get. *@
+                        <div class="api-console-elsewhere">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="@CopyCurlAsync"
+                                       StartIcon="@(_copiedCurl ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)">@(_copiedCurl ? "Copied" : "Copy as cURL")</MudButton>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary">Run it with a token of your own.</MudText>
+                        </div>
+                    }
                 }
                 else if (tab.Result is { } result)
                 {

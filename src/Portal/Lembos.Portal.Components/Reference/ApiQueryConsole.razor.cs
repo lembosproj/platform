@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HotChocolate.Language;
+using Lembos.Components;
 using Lembos.Portal.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -16,6 +17,8 @@ public partial class ApiQueryConsole : ComponentBase
     [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
 
     [Inject] private IDialogService Dialogs { get; set; } = null!;
+
+    [Inject] private PlatformApiAddress Address { get; set; } = null!;
 
     /// <summary>The root query field to open a tab for, from the reference's "Try it".</summary>
     [Parameter] public ApiField? Field { get; set; }
@@ -36,6 +39,7 @@ public partial class ApiQueryConsole : ComponentBase
 
     private bool _variablesOpen = true;
     private bool _copied;
+    private bool _copiedCurl;
     private DocumentEditor? _query;
     private DocumentEditor? _variables;
     private string? _storageKey;
@@ -57,7 +61,7 @@ public partial class ApiQueryConsole : ComponentBase
         // people sharing a browser profile do not open each other's queries.
         var user = (await Authentication.GetAuthenticationStateAsync()).User;
         var subject = user.FindFirst("sub")?.Value ?? user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        _storageKey = $"lembos.playground.{subject ?? "anyone"}";
+        _storageKey = PersonStorage.Key("playground", subject);
 
         if (await Interop.ReadStoredAsync(_storageKey) is { Length: > 0 } stored)
         {
@@ -176,6 +180,7 @@ public partial class ApiQueryConsole : ComponentBase
 
         Running = true;
         _copied = false;
+        _copiedCurl = false;
         tab.Result = null;
         try
         {
@@ -195,6 +200,17 @@ public partial class ApiQueryConsole : ComponentBase
         {
             Running = false;
         }
+    }
+
+    /// <summary>Copies what is in the editors now as a command to run from a terminal, with the person's own token.</summary>
+    private async Task CopyCurlAsync()
+    {
+        if (Active is not { } tab)
+            return;
+
+        var document = (_query is null ? null : await _query.CurrentValueAsync()) ?? tab.Document;
+        var variables = _variablesOpen && _variables is not null ? await _variables.CurrentValueAsync() ?? tab.Variables : tab.Variables;
+        _copiedCurl = await Interop.CopyTextAsync(ApiCurl.For(Address.GraphQLUrl, document, variables));
     }
 
     private async Task CopyAsync() =>

@@ -60,8 +60,8 @@ public sealed class ApiConsoleRunner(IHttpClientFactory clients)
         if (operations.Count > 1)
             return "Write one query at a time.";
         if (operations[0].Operation != OperationType.Query)
-            return "Only queries run here. A mutation changes the platform, so make it from its page or from a tool "
-                   + "signed in as you.";
+            return "Only queries run here. A mutation changes the platform, so make it from its page, or copy it as "
+                   + "cURL and run it with a token of your own.";
 
         if (string.IsNullOrWhiteSpace(variables))
             return null;

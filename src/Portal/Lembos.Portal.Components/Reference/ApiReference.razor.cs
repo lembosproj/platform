@@ -42,11 +42,47 @@ public partial class ApiReference : LembosPageBase
     protected override PageDescriptor? Descriptor => null;
 
     /// <summary>The reference, then the type in view, so the trail says which entry a shared link opened.</summary>
-    protected override IReadOnlyList<BreadcrumbItem>? Trail =>
-        (TabIndex switch { 0 => "Getting started", 2 => "Playground", _ => Selected?.Name }) is { } open
-            ? [new BreadcrumbItem("Platform API", href: Path, icon: LembosIcons.ApiReference),
-               new BreadcrumbItem(open, href: null, disabled: true)]
-            : [new BreadcrumbItem("Platform API", href: null, disabled: true, icon: LembosIcons.ApiReference)];
+    /// <remarks>
+    /// A type is shown under the module the list groups it in, so a shared link says where in the reference it is;
+    /// the queries and the mutations belong to no one module.
+    /// </remarks>
+    protected override IReadOnlyList<BreadcrumbItem>? Trail
+    {
+        get
+        {
+            var root = new BreadcrumbItem("Platform API", href: Path, icon: LembosIcons.ApiReference);
+            return (TabIndex, Selected) switch
+            {
+                (0, _) => [root, new BreadcrumbItem("Getting started", href: null, disabled: true)],
+                (2, _) => [root, new BreadcrumbItem("Playground", href: null, disabled: true)],
+                (_, { Kind: ApiTypeKind.Operations } operations) =>
+                    [root, new BreadcrumbItem(TitleOf(operations), href: null, disabled: true)],
+                (_, { } type) =>
+                [
+                    root,
+                    new BreadcrumbItem(ApiSchema.ModuleTitle(type.Module), href: null, disabled: true),
+                    new BreadcrumbItem(type.Name, href: null, disabled: true)
+                ],
+                _ => [new BreadcrumbItem("Platform API", href: null, disabled: true, icon: LembosIcons.ApiReference)]
+            };
+        }
+    }
+
+    [Inject] private PlatformApiAddress Address { get; set; } = null!;
+
+    [Inject] private PortalInterop Interop { get; set; } = null!;
+
+    /// <summary>The mutation whose command was copied last, so only its button says so.</summary>
+    private string? _copiedCurl;
+
+    /// <summary>A mutation as a command: its sample, with each required input field to fill in, and the person's token.</summary>
+    private async Task CopyCurlAsync(ApiField field)
+    {
+        var sample = ApiSampleQuery.For(field, Schema, mutation: true);
+        _copiedCurl = await Interop.CopyTextAsync(ApiCurl.For(Address.GraphQLUrl, sample.Document, sample.Variables))
+            ? field.Name
+            : null;
+    }
 
     protected ApiSchema Schema { get; } = ApiSchema.Current;
 

@@ -193,6 +193,57 @@ public class ApiConsoleTests
         Assert.Contains(reason, ApiConsoleRunner.Refusal("{ __typename }", variables) ?? "");
     }
 
+    // Why: a mutation's sample is copied to be run from a terminal. With an empty input and nothing selected but the
+    // payload's name, the person would have to look up every required field and how refusals are read.
+    [TestMethod]
+    public void AMutationsSample_FillsItsRequiredInputs_AndReadsItsRefusals()
+    {
+        // Given
+        var archive = ApiSchema.Current.Find("Mutation")!.Fields.Single(field => field.Name == "archiveBlueprint");
+
+        // When
+        var sample = ApiSampleQuery.For(archive, ApiSchema.Current, mutation: true);
+
+        // Then
+        Assert.StartsWith("mutation ArchiveBlueprint($input: ArchiveBlueprintInput!)", sample.Document);
+        Assert.Contains("... on Error", sample.Document);
+        var input = JsonDocument.Parse(sample.Variables).RootElement.GetProperty("input");
+        Assert.AreEqual(Guid.Empty.ToString(), input.GetProperty("id").GetString());
+        Assert.AreEqual("", input.GetProperty("reason").GetString());
+        Assert.IsNull(HotChocolate.Language.Utf8GraphQLParser.Parse(sample.Document).Definitions.Count == 1 ? null : "more");
+    }
+
+    // ── Copy as cURL ──
+
+    // Why: the command is pasted into a shell. A query or a variable with a single quote in it would end the quoted
+    // body early, and the shell would run the rest of the text as a command.
+    [TestMethod]
+    public void TheCommandQuotesTheBodyForTheShell_AndLeavesTheTokenToThePerson()
+    {
+        // When
+        var command = ApiCurl.For(
+            "https://api.test/graphql",
+            "mutation { archiveApi(input: { id: \"x\", reason: \"it's done\" }) { api { id } } }",
+            """{ "note": "o'clock" }""");
+
+        // Then
+        Assert.StartsWith("curl -s https://api.test/graphql", command);
+        Assert.Contains("Bearer $TOKEN", command);
+        Assert.Contains("it'\\''s done", command);
+        Assert.Contains("o'\\''clock", command);
+        Assert.IsTrue(ApiCurl.RunsElsewhere("mutation { __typename }"));
+        Assert.IsFalse(ApiCurl.RunsElsewhere("{ __typename }"));
+    }
+
+    // Why: variables the person has not finished are not valid JSON. Sent as they are, the copied command would fail
+    // with an error about the request body rather than about their query.
+    [TestMethod]
+    public void VariablesThatAreNotOneObject_AreLeftOutOfTheCommand()
+    {
+        Assert.DoesNotContain("variables", ApiCurl.For(null, "{ __typename }", "{ \"id\": "));
+        Assert.Contains("<api-address>", ApiCurl.For(null, "{ __typename }", null));
+    }
+
     // ── What it sends ──
 
     // Why: the Orchestrator charges a query to the person only through the console's own client, which carries the

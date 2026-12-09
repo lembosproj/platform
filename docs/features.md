@@ -339,7 +339,8 @@ layer is settled by ADR006.
   permission each root field asks for, grouped by module, searchable and linked. Its playground runs a query as the
   person, in tabs kept in their browser, from a sample for any query or from one of the queries the Portal itself
   runs, with completion and checks against the schema as it is typed; it counts against their API limits like a
-  script of theirs (ADR009).
+  script of theirs, and forgets the tabs when they sign out. A mutation is copied as a cURL command to run with their
+  own token (ADR009).
 - **Callers outside the platform have budgets**: a script or the CLI signed in as somebody, a pipeline on a
   team's service account, an integration — each may spend so much query cost and make so many changes a
   minute, and is told `RATE_LIMITED` and when to retry once it has. Subscriptions are the platform's own: they
