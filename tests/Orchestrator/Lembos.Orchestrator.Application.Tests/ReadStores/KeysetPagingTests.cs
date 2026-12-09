@@ -133,7 +133,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new ApiReadStore(reading).ListPageAsync(new ListApisQuery(), paging),
+            (reading, paging) => new ApiReadStore(reading).ListAsync(new ListApisFilter(), paging),
             () => SaveAsync(TestData.Api(owner.Id, actor.Id, "a-api"), api => api.Id),
             api => api.Id);
     }
@@ -147,7 +147,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new BusinessDomainReadStore(reading).ListPageAsync(new ListBusinessDomainsQuery(), paging),
+            (reading, paging) => new BusinessDomainReadStore(reading).ListAsync(new ListBusinessDomainsFilter(), paging),
             () => SaveAsync(TestData.BusinessDomain(owner.Id, actor.Id, "a-domain"), domain => domain.Id),
             domain => domain.Id);
     }
@@ -161,7 +161,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new SoftwareSystemReadStore(reading).ListPageAsync(new ListSoftwareSystemsQuery(), paging),
+            (reading, paging) => new SoftwareSystemReadStore(reading).ListAsync(new ListSoftwareSystemsFilter(), paging),
             () => SaveAsync(TestData.SoftwareSystem(owner.Id, actor.Id, "a-system"), system => system.Id),
             system => system.Id);
     }
@@ -176,7 +176,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new ComponentReadStore(reading).ListPageAsync(new ListComponentsQuery(), paging),
+            (reading, paging) => new ComponentReadStore(reading).ListAsync(new ListComponentsFilter(), paging),
             () => SaveAsync(TestData.Component(owner.Id, actor.Id, system, "a-component"), component => component.Id),
             component => component.Id);
     }
@@ -191,7 +191,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new ResourceReadStore(reading).ListPageAsync(new ListResourcesQuery(), paging),
+            (reading, paging) => new ResourceReadStore(reading).ListAsync(new ListResourcesFilter(), paging),
             () => SaveAsync(TestData.Resource(owner.Id, actor.Id, system, "a-resource"), resource => resource.Id),
             resource => resource.Id);
     }
@@ -210,7 +210,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new BlueprintReadStore(reading).ListPageAsync(new ListBlueprintsQuery(), paging),
+            (reading, paging) => new BlueprintReadStore(reading).ListAsync(new ListBlueprintsFilter(), paging),
             () => SaveAsync(TestData.Blueprint(owner.Id, actor.Id, "a-blueprint"), blueprint => blueprint.Id),
             blueprint => blueprint.Id);
     }
@@ -228,7 +228,7 @@ public class KeysetPagingTests
         }
 
         await AssertAsync(
-            (reading, paging) => new ArtifactReadStore(reading).ListPageAsync(new ListArtifactsQuery(), paging),
+            (reading, paging) => new ArtifactReadStore(reading).ListAsync(new ListArtifactsFilter(), paging),
             () => SaveAsync(TestData.Artifact(owner.Id, actor.Id, component, Digest(9), tag: "newest"), artifact => artifact.Id),
             artifact => artifact.Id);
 
@@ -244,7 +244,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new ExecutionTargetReadStore(reading).ListPageAsync(new ListExecutionTargetsQuery(), paging),
+            (reading, paging) => new ExecutionTargetReadStore(reading).ListAsync(new ListExecutionTargetsFilter(), paging),
             () => SaveAsync(TestData.ExecutionTarget(owner.Id, actor.Id, "a-target"), target => target.Id),
             target => target.Id);
     }
@@ -258,7 +258,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new CredentialReadStore(reading).ListPageAsync(new ListCredentialsQuery(), null, paging),
+            (reading, paging) => new CredentialReadStore(reading).ListAsync(new ListCredentialsFilter(), null, paging),
             () => SaveAsync(TestData.TargetCredential(owner.Id, actor.Id, name: "a-keys"), credential => credential.Id),
             credential => credential.Id);
     }
@@ -274,7 +274,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new EnvironmentReadStore(reading).ListPageAsync(new ListEnvironmentsQuery(), paging),
+            (reading, paging) => new EnvironmentReadStore(reading).ListAsync(new ListEnvironmentsFilter(), paging),
             () => SaveAsync(Environment(owner.Id, actor.Id, "a-env"), environment => environment.Id),
             environment => environment.Id);
 
@@ -291,7 +291,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new PlacementRuleReadStore(reading).ListPageAsync(new ListPlacementRulesQuery(), paging),
+            (reading, paging) => new PlacementRuleReadStore(reading).ListAsync(new ListPlacementRulesFilter(), paging),
             () => SaveAsync(TestData.PlacementRule(owner.Id, actor.Id, "a-rule"), rule => rule.Id),
             rule => rule.Id);
     }
@@ -310,8 +310,8 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new WorkloadInstanceReadStore(reading).ListPageAsync(
-                new ListWorkloadInstancesQuery(), paging),
+            (reading, paging) => new WorkloadInstanceReadStore(reading).ListAsync(
+                new ListWorkloadInstancesFilter(), paging),
             () => SaveAsync(
                 Placement(scenario, new Guid("00000000-0000-0000-0000-000000000001")), instance => instance.Id),
             instance => instance.Id);
@@ -341,7 +341,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new PolicyReadStore(reading).ListPageAsync(new ListPoliciesQuery(), paging),
+            (reading, paging) => new PolicyReadStore(reading).ListAsync(new ListPoliciesFilter(), paging),
             () => SaveAsync(TestData.Policy(owner.Id, actor.Id, "a-policy"), policy => policy.Id),
             policy => policy.Id);
     }
@@ -358,7 +358,7 @@ public class KeysetPagingTests
         }
 
         await AssertAsync(
-            (reading, paging) => new AuditLogReadStore(reading).ListPageAsync(new ListAuditLogQuery(EntityId: entity), paging),
+            (reading, paging) => new AuditLogReadStore(reading).ListAsync(new ListAuditLogFilter(EntityId: entity), paging),
             () => SaveAsync(Entry(entity, "newest"), entry => entry.Id),
             entry => entry.Id);
 
@@ -376,7 +376,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new RoleReadStore(reading).ListPageAsync(new ListRolesQuery(), paging),
+            (reading, paging) => new RoleReadStore(reading).ListAsync(new ListRolesFilter(), paging),
             () => SaveAsync(TestData.Role("a-role"), role => role.Id),
             role => role.Id);
     }
@@ -389,7 +389,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new GroupReadStore(reading).ListPageAsync(new ListGroupsQuery(), paging),
+            (reading, paging) => new GroupReadStore(reading).ListAsync(new ListGroupsFilter(), paging),
             () => SaveAsync(new Group("a-group"), group => group.Id),
             group => group.Id);
     }
@@ -402,7 +402,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new UserReadStore(reading).ListPageAsync(new ListUsersQuery(), paging),
+            (reading, paging) => new UserReadStore(reading).ListAsync(new ListUsersFilter(), paging),
             () => SaveAsync(new User("a-user", "a@example.test"), user => user.Id),
             user => user.Id);
     }
@@ -416,7 +416,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new ServiceAccountReadStore(reading).ListPageAsync(new ListServiceAccountsQuery(), paging),
+            (reading, paging) => new ServiceAccountReadStore(reading).ListAsync(new ListServiceAccountsFilter(), paging),
             () => SaveAsync(Account("a-bot", owner.Id, actor.Id), account => account.Id),
             account => account.Id);
 
@@ -439,7 +439,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new NotificationReadStore(reading).ListPageAsync(actor.Id, null, null, null, paging),
+            (reading, paging) => new NotificationReadStore(reading).ListAsync(actor.Id, null, null, null, paging),
             () => SaveAsync(Raise(actor.Id, "newest", DateTimeOffset.UtcNow), notification => notification.Id),
             notification => notification.Id);
 
@@ -470,7 +470,7 @@ public class KeysetPagingTests
         await Context.SaveChangesAsync();
 
         await AssertAsync(
-            (reading, paging) => new WebhookReadStore(reading, TimeProvider.System).ListDeliveriesPageAsync(webhook.Id, at.AddDays(-1), paging),
+            (reading, paging) => new WebhookReadStore(reading, TimeProvider.System).ListDeliveriesAsync(webhook.Id, at.AddDays(-1), paging),
             () => SaveAsync(Delivery(webhook.Id, "newest", DateTimeOffset.UtcNow), delivery => delivery.Id),
             delivery => delivery.Id);
 
@@ -519,13 +519,13 @@ public class KeysetPagingTests
 
         // When / Then
         await Assert.ThrowsExactlyAsync<Exceptions.ValidationException>(
-            () => new RoleReadStore(reading).ListPageAsync(
-                new ListRolesQuery(), new PagingArguments(2, after: apis.CreateCursor(apis.Entries[^1]))));
+            () => new RoleReadStore(reading).ListAsync(
+                new ListRolesFilter(), new PagingArguments(2, after: apis.CreateCursor(apis.Entries[^1]))));
     }
 
     private async Task<Page<ApiModel>> ReadApisAsync(PagingArguments paging)
     {
         await using var reading = _database.NewContext();
-        return await new ApiReadStore(reading).ListPageAsync(new ListApisQuery(), paging);
+        return await new ApiReadStore(reading).ListAsync(new ListApisFilter(), paging);
     }
 }

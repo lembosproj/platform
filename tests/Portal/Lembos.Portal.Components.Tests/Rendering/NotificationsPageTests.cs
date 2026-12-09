@@ -71,10 +71,10 @@ public class NotificationsPageTests : PortalTestContext
 
         Answers[typeof(IListNotificationsResult)] = Stub.Of<IListNotificationsResult>(new
         {
-            NotificationsConnection = Stub.For<IListNotificationsResult>(nameof(IListNotificationsResult.NotificationsConnection), new
+            Notifications = Stub.For<IListNotificationsResult>(nameof(IListNotificationsResult.Notifications), new
             {
                 TotalCount = entries.Length,
-                Nodes = Stub.ListFor<IListNotifications_NotificationsConnection>(nameof(IListNotifications_NotificationsConnection.Nodes), entries)
+                Nodes = Stub.ListFor<IListNotifications_Notifications>(nameof(IListNotifications_Notifications.Nodes), entries)
             })
         });
         Answers[typeof(IGetUnreadNotificationCountResult)] = Stub.Of<IGetUnreadNotificationCountResult>(new

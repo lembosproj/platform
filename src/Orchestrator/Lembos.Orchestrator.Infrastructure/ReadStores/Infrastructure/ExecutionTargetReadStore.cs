@@ -42,22 +42,8 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
         return targets.ToDictionary(target => target.Id, target => Map(target)!);
     }
 
-    public async Task<PagedResult<ExecutionTargetModel>> ListAsync(
-        ListExecutionTargetsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-        var items = rows.Select(target => MapIfCapable(target, query)).OfType<ExecutionTargetModel>().ToList();
-
-        return new PagedResult<ExecutionTargetModel>(items, page, pageSize, total);
-    }
-
-    public async Task<Page<ExecutionTargetModel>> ListPageAsync(
-        ListExecutionTargetsQuery filter,
+    public async Task<Page<ExecutionTargetModel>> ListAsync(
+        ListExecutionTargetsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -66,7 +52,7 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<ExecutionTarget> Listed(ListExecutionTargetsQuery query)
+    private IQueryable<ExecutionTarget> Listed(ListExecutionTargetsFilter query)
     {
         var source = context.ExecutionTargets.AsNoTracking();
 
@@ -120,7 +106,7 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
     /// materialisation, and only to the page — filtering before paging would need the whole table in memory, which is
     /// worse than a slightly imprecise page count.
     /// </remarks>
-    private static ExecutionTargetModel? MapIfCapable(ExecutionTarget target, ListExecutionTargetsQuery query) =>
+    private static ExecutionTargetModel? MapIfCapable(ExecutionTarget target, ListExecutionTargetsFilter query) =>
         string.IsNullOrWhiteSpace(query.Capability) || target.HasCapability(query.Capability) ? Map(target) : null;
 
     private IQueryable<ExecutionTarget> Detailed() =>

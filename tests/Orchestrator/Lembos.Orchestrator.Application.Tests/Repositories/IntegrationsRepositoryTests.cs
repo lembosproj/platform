@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
@@ -126,7 +127,7 @@ public class IntegrationsRepositoryTests
 
         await using var reading = _database.NewContext();
         var store = new WebhookReadStore(reading, TimeProvider.System);
-        var page = await store.ListDeliveriesAsync(webhook.Id, now - WebhookDelivery.KeptFor, 1, 10);
+        var page = await store.ListDeliveriesAsync(webhook.Id, now - WebhookDelivery.KeptFor, new PagingArguments(10));
         var due = await store.ListDeliveriesOwedBeforeAsync(now - WebhookDelivery.KeptFor, 10);
 
         Assert.AreSequenceEqual(["later", "earlier"], [.. page.Items.Select(item => item.EventId)]);

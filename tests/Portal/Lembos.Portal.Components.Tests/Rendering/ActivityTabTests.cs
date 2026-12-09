@@ -33,10 +33,10 @@ public sealed class ActivityTabTests : PortalTestContext
                     new { Type = WorkflowType.Provision, Count = 5 },
                     new { Type = WorkflowType.Release, Count = 9 })
             }),
-            ActivityConnection = Stub.For<IGetActivityResult>(nameof(IGetActivityResult.ActivityConnection), new
+            Activity = Stub.For<IGetActivityResult>(nameof(IGetActivityResult.Activity), new
             {
                 TotalCount = 1,
-                Nodes = Stub.ListFor<IGetActivity_ActivityConnection>(nameof(IGetActivity_ActivityConnection.Nodes), new
+                Nodes = Stub.ListFor<IGetActivity_Activity>(nameof(IGetActivity_Activity.Nodes), new
                 {
                     Id = WorkflowId,
                     Type = WorkflowType.Provision,

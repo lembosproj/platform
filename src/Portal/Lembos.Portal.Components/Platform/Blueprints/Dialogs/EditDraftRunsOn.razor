@@ -72,7 +72,7 @@
     /// <summary>The environment blueprints the draft names now.</summary>
     [Parameter] public IReadOnlyList<Guid> Current { get; set; } = [];
 
-    private IReadOnlyList<IListEnvironmentBlueprints_BlueprintsConnection_Nodes> _candidates = [];
+    private IReadOnlyList<IListEnvironmentBlueprints_Blueprints_Nodes> _candidates = [];
     private readonly HashSet<Guid> _chosen = [];
     private bool _loaded;
     private string? _error;
@@ -89,7 +89,7 @@
             return;
         }
 
-        _candidates = [.. (result.Data?.BlueprintsConnection?.Nodes ?? []).OrderBy(candidate => candidate.QualifiedName, StringComparer.Ordinal)];
+        _candidates = [.. (result.Data?.Blueprints?.Nodes ?? []).OrderBy(candidate => candidate.QualifiedName, StringComparer.Ordinal)];
         _loaded = true;
     }
 

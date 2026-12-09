@@ -12,27 +12,16 @@ namespace Lembos.Orchestrator.Application.Common;
 /// </remarks>
 public sealed record EntityLinkDto(string Url, string? Title = null, string? Icon = null, string? Type = null);
 
-/// <summary>
-/// One page of results, with enough context for a caller to request the next.
-/// </summary>
-/// <remarks>
-/// This is the read stores' return shape. The GraphQL layer adapts it to a <c>CollectionSegment</c> instead of
-/// exposing it directly, so <c>Page</c>/<c>PageSize</c> never reach the schema.
-/// </remarks>
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
-{
-    public int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling(TotalCount / (double)PageSize);
-
-    public bool HasNextPage => (long)Page * PageSize < TotalCount;
-
-    public static PagedResult<T> Empty(int page, int pageSize) => new([], page, pageSize, 0);
-}
-
-/// <summary>Paging defaults shared by every list query, so callers see one consistent ceiling.</summary>
+/// <summary>Sizes shared by the lists and by the queries that take a limit.</summary>
 public static class Paging
 {
-    public const int DefaultPage = 1;
+    /// <summary>How many rows a list pages when the caller names no size.</summary>
     public const int DefaultPageSize = 25;
+
+    /// <summary>
+    /// The most rows a query that takes a <c>limit</c> reads. A list's page holds at most
+    /// <see cref="KeysetPages.MaxPageSize"/>.
+    /// </summary>
     public const int MaxPageSize = 200;
 }
 

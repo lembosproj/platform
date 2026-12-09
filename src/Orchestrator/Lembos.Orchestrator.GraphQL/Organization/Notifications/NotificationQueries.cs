@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.Notifications;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Organization.Notifications;
@@ -13,32 +12,8 @@ namespace Lembos.Orchestrator.GraphQL.Organization.Notifications;
 public static partial class NotificationQueries
 {
     [Operation<ListNotificationsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use notificationsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<NotificationModel>> GetNotificationsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        bool? unread = null,
-        string? topic = null,
-        bool? open = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListNotificationsQuery, PagedResult<NotificationModel>>(
-            new ListNotificationsQuery(unread, topic, page, pageSize, open),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>notifications</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListNotificationsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<NotificationModel>> GetNotificationsConnectionAsync(
+    public static async Task<PageConnection<NotificationModel>> GetNotificationsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -46,8 +21,8 @@ public static partial class NotificationQueries
         string? topic = null,
         bool? open = null)
     {
-        var page = await mediator.SendAsync<ListNotificationsPageQuery, Page<NotificationModel>>(
-            new ListNotificationsPageQuery(new ListNotificationsQuery(unread, topic, Open: open), paging),
+        var page = await mediator.SendAsync<ListNotificationsQuery, Page<NotificationModel>>(
+            new ListNotificationsQuery(new ListNotificationsFilter(unread, topic, Open: open), paging),
             cancellationToken);
 
         return new PageConnection<NotificationModel>(page);

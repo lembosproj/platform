@@ -1,6 +1,6 @@
 @page "/platform/instances"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListWorkloadInstances_WorkloadInstancesConnection_Nodes>
+@inherits EntityListPageBase<IListWorkloadInstances_WorkloadInstances_Nodes>
 
 @*
     The drift view, and the closest thing this platform has to a work queue.
@@ -129,7 +129,7 @@
 
     protected override EntityType Type => EntityTypes.WorkloadInstances;
 
-    private static EntityType SubjectType(IListWorkloadInstances_WorkloadInstancesConnection_Nodes instance) =>
+    private static EntityType SubjectType(IListWorkloadInstances_WorkloadInstances_Nodes instance) =>
         InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
 
     protected override IReadOnlyList<string> Facets => [MineFacet, DriftFacet, HealthFacet, LifecycleFacet, TypeFacet];
@@ -142,7 +142,7 @@
                 : "Nothing matches the current filters. Clear them to see every instance."
             : "Nothing is running yet. An instance appears once something is deployed into an environment.";
 
-    protected override async Task<(string?, PagedItems<IListWorkloadInstances_WorkloadInstancesConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListWorkloadInstances_WorkloadInstances_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListWorkloadInstances.ExecuteAsync(
@@ -153,7 +153,7 @@
             Facet(DriftFacet) == DriftedOnly ? true : null,
             First, After, Last, Before, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
-        var workloadInstances = result.Data?.WorkloadInstancesConnection;
+        var workloadInstances = result.Data?.WorkloadInstances;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

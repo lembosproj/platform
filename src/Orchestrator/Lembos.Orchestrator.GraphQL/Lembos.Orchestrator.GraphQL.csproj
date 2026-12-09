@@ -30,7 +30,6 @@
              moment the API runs as more than one replica — and the same instance already carries Identity's
              and the Portal's shared state. -->
         <PackageReference Include="HotChocolate.Subscriptions.Redis" />
-        <PackageReference Include="HotChocolate.Types.OffsetPagination" />
         <PackageReference Include="HotChocolate.Types.Analyzers">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

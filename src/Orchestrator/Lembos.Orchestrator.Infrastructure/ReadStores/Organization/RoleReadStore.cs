@@ -21,21 +21,8 @@ internal sealed class RoleReadStore(OrchestratorDbContext context) : IRoleReadSt
         return roles.ToDictionary(role => role.Id, role => Map(role)!);
     }
 
-    public async Task<PagedResult<RoleModel>> ListAsync(
-        ListRolesQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<RoleModel>([.. rows.Select(role => Map(role)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<RoleModel>> ListPageAsync(
-        ListRolesQuery filter,
+    public async Task<Page<RoleModel>> ListAsync(
+        ListRolesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -44,7 +31,7 @@ internal sealed class RoleReadStore(OrchestratorDbContext context) : IRoleReadSt
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Role> Listed(ListRolesQuery query)
+    private IQueryable<Role> Listed(ListRolesFilter query)
     {
         var source = context.Roles.AsNoTracking();
 

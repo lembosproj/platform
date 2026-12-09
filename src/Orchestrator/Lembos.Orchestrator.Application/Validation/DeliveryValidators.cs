@@ -30,10 +30,6 @@ public sealed class RenameEnvironmentCommandValidator : AbstractValidator<Rename
     }
 }
 
-public sealed class ListEnvironmentsQueryValidator : AbstractValidator<ListEnvironmentsQuery>
-{
-    public ListEnvironmentsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class CreateInstanceSpecCommandValidator : AbstractValidator<CreateInstanceSpecCommand>
 {
@@ -460,10 +456,6 @@ public sealed class RecordWorkloadInstanceHealthCommandValidator : AbstractValid
     }
 }
 
-public sealed class ListWorkloadInstancesQueryValidator : AbstractValidator<ListWorkloadInstancesQuery>
-{
-    public ListWorkloadInstancesQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 // ── Requests ──
 

@@ -1,6 +1,6 @@
 @page "/organization/roles"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListRoles_RolesConnection_Nodes>
+@inherits EntityListPageBase<IListRoles_Roles_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.Roles.Dialogs
 
@@ -138,13 +138,13 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListRoles_RolesConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListRoles_Roles_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListRoles.ExecuteAsync(
             Search, Facet(StatusFacet), BuiltInFilter, First, After, Last, Before, cancellation);
 
-        var roles = result.Data?.RolesConnection;
+        var roles = result.Data?.Roles;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

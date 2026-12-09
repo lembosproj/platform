@@ -534,11 +534,10 @@ public interface IBlueprintReadStore
     /// </remarks>
     Task<BlueprintModel?> GetByVersionIdAsync(Guid versionId, CancellationToken ct = default);
 
-    Task<PagedResult<BlueprintModel>> ListAsync(ListBlueprintsQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<BlueprintModel>> ListPageAsync(
-        ListBlueprintsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<BlueprintModel>> ListAsync(
+        ListBlueprintsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -623,39 +622,25 @@ internal sealed class GetBlueprintByVersionIdQueryHandler(IBlueprintReadStore st
         await store.GetByVersionIdAsync(request.VersionId, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record ListBlueprintsQuery(
+public sealed record ListBlueprintsFilter(
     string? Search = null,
     string? Status = null,
     string? Type = null,
     string? ToolType = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListBlueprintsQuery, PagedResult<BlueprintModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListBlueprintsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
+public sealed record ListBlueprintsQuery(ListBlueprintsFilter Filter, PagingArguments Paging)
+    : IQuery<ListBlueprintsQuery, Page<BlueprintModel>>;
 
 internal sealed class ListBlueprintsQueryHandler(IBlueprintReadStore store)
-    : IRequestHandler<ListBlueprintsQuery, ValueTask<PagedResult<BlueprintModel>>>
-{
-    public async ValueTask<PagedResult<BlueprintModel>> Handle(
-        ListBlueprintsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListBlueprintsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record ListBlueprintsPageQuery(ListBlueprintsQuery Filter, PagingArguments Paging)
-    : IQuery<ListBlueprintsPageQuery, Page<BlueprintModel>>;
-
-internal sealed class ListBlueprintsPageQueryHandler(IBlueprintReadStore store)
-    : IRequestHandler<ListBlueprintsPageQuery, ValueTask<Page<BlueprintModel>>>
+    : IRequestHandler<ListBlueprintsQuery, ValueTask<Page<BlueprintModel>>>
 {
     public async ValueTask<Page<BlueprintModel>> Handle(
-        ListBlueprintsPageQuery request,
+        ListBlueprintsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>One name an input may read, what it reads, and whether work at every instance can answer it.</summary>

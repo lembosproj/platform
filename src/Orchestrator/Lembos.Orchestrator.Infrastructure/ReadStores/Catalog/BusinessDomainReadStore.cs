@@ -26,21 +26,8 @@ internal sealed class BusinessDomainReadStore(OrchestratorDbContext context) : I
         return domains.ToDictionary(domain => domain.Id, domain => Map(domain)!);
     }
 
-    public async Task<PagedResult<BusinessDomainModel>> ListAsync(
-        ListBusinessDomainsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<BusinessDomainModel>([.. items.Select(domain => Map(domain)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<BusinessDomainModel>> ListPageAsync(
-        ListBusinessDomainsQuery filter,
+    public async Task<Page<BusinessDomainModel>> ListAsync(
+        ListBusinessDomainsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -49,7 +36,7 @@ internal sealed class BusinessDomainReadStore(OrchestratorDbContext context) : I
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<BusinessDomain> Listed(ListBusinessDomainsQuery query)
+    private IQueryable<BusinessDomain> Listed(ListBusinessDomainsFilter query)
     {
         var source = context.BusinessDomains.AsNoTracking();
 

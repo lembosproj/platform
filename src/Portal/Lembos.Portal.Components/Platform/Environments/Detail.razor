@@ -280,7 +280,7 @@
             return;
         }
 
-        var targets = (choices.Data?.ExecutionTargetsConnection?.Nodes ?? [])
+        var targets = (choices.Data?.ExecutionTargets?.Nodes ?? [])
             .Select(target => new TargetChoice(target.Id, $"{target.QualifiedName} — {ExecutionTargetTypes.Label(target.Type)}"))
             .ToList();
 
@@ -814,7 +814,7 @@
     ];
 
     /// <summary>The newest build of this environment: a published version's provision, or a slot's Recreate.</summary>
-    private IGetLastBuild_ActivityConnection_Nodes? _lastBuild;
+    private IGetLastBuild_Activity_Nodes? _lastBuild;
 
     /// <summary>How the newest build went, in the words a workflow's status uses.</summary>
     private string LastBuildFigure => _lastBuild is not { } last ? "none yet" : StatusPresentation.Label(last.Status);
@@ -830,7 +830,7 @@
         var result = await Orchestrator.GetLastBuild.ExecuteAsync(Id, ComponentCancellationToken);
 
         if (!result.IsErrorResult())
-            _lastBuild = result.Data?.ActivityConnection?.Nodes?.FirstOrDefault();
+            _lastBuild = result.Data?.Activity?.Nodes?.FirstOrDefault();
     }
 
     // ── Keeping up ──

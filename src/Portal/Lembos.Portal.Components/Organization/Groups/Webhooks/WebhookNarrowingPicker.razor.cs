@@ -89,7 +89,7 @@ public partial class WebhookNarrowingPicker : ComponentBase, IDisposable
 
             _offered =
             [
-                .. (environments.Data?.EnvironmentsConnection?.Nodes ?? [])
+                .. (environments.Data?.Environments?.Nodes ?? [])
                     .Select(environment => new WebhookPick(WebhookPick.Environment, environment.Id, environment.QualifiedName))
             ];
             _owners = owners;

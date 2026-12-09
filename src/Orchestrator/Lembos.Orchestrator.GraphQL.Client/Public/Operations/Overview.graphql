@@ -56,7 +56,7 @@ query GetOverviewHealth($ownerIds: [UUID!]!) {
     isOverdue
     ownerId
   }
-  artifactsConnection(status: "Quarantined", ownerIds: $ownerIds, first: 50) {
+  artifacts(status: "Quarantined", ownerIds: $ownerIds, first: 50) {
     nodes {
       id
       repository
@@ -72,35 +72,35 @@ query GetOverviewHealth($ownerIds: [UUID!]!) {
 # What the reader owns, filtered on the server by their groups: five of each to show, and the true count for
 # "+N more". The groups themselves come from SearchGroups — the same read "mine" uses on every list.
 query GetOverviewOwned($ownerIds: [UUID!]!) {
-  environmentsConnection(ownerIds: $ownerIds, first: 5) {
+  environments(ownerIds: $ownerIds, first: 5) {
     totalCount
     nodes {
       id
       qualifiedName
     }
   }
-  softwareSystemsConnection(ownerIds: $ownerIds, first: 5) {
+  softwareSystems(ownerIds: $ownerIds, first: 5) {
     totalCount
     nodes {
       id
       qualifiedName
     }
   }
-  componentsConnection(ownerIds: $ownerIds, first: 5) {
+  components(ownerIds: $ownerIds, first: 5) {
     totalCount
     nodes {
       id
       qualifiedName
     }
   }
-  resourcesConnection(ownerIds: $ownerIds, first: 5) {
+  resources(ownerIds: $ownerIds, first: 5) {
     totalCount
     nodes {
       id
       qualifiedName
     }
   }
-  blueprintsConnection(ownerIds: $ownerIds, first: 5) {
+  blueprints(ownerIds: $ownerIds, first: 5) {
     totalCount
     nodes {
       id
@@ -116,7 +116,7 @@ query GetOverviewInbox {
     unread
     awaitingDecision
   }
-  notificationsConnection(open: true, first: 6) {
+  notifications(open: true, first: 6) {
     totalCount
     nodes {
       ...NotificationFields

@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.Components;
 using Lembos.Orchestrator.Application.Common;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Components;
@@ -28,37 +27,8 @@ public static partial class ComponentQueries
             new GetComponentByNameQuery(name), cancellationToken);
 
     [Operation<ListComponentsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use componentsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<ComponentModel>> GetComponentsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? status = null,
-        string? lifecycle = null,
-        Guid? softwareSystemId = null,
-        Guid? blueprintId = null,
-        Guid? parentComponentId = null,
-        IReadOnlyList<Guid>? ownerIds = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListComponentsQuery, PagedResult<ComponentModel>>(
-            new ListComponentsQuery(
-                search, status, lifecycle, softwareSystemId, blueprintId, parentComponentId, page, pageSize, ownerIds),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>components</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListComponentsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<ComponentModel>> GetComponentsConnectionAsync(
+    public static async Task<PageConnection<ComponentModel>> GetComponentsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -70,9 +40,9 @@ public static partial class ComponentQueries
         Guid? parentComponentId = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
-        var page = await mediator.SendAsync<ListComponentsPageQuery, Page<ComponentModel>>(
-            new ListComponentsPageQuery(
-                new ListComponentsQuery(
+        var page = await mediator.SendAsync<ListComponentsQuery, Page<ComponentModel>>(
+            new ListComponentsQuery(
+                new ListComponentsFilter(
                     search, status, lifecycle, softwareSystemId, blueprintId, parentComponentId, OwnerIds: ownerIds),
                 paging),
             cancellationToken);

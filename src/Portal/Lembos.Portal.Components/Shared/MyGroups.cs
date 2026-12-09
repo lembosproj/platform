@@ -39,6 +39,6 @@ public static class MyGroups
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.GroupsConnection?.Nodes ?? []).Select(group => group.Id)];
+            : [.. (result.Data?.Groups?.Nodes ?? []).Select(group => group.Id)];
     }
 }

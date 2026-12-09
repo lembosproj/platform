@@ -14,7 +14,7 @@ public partial class WebhookDeliveryLog : LembosComponentBase
 
     [Parameter, EditorRequired] public Guid WebhookId { get; set; }
 
-    private IReadOnlyList<IListWebhookDeliveries_WebhookDeliveriesConnection_Nodes> Deliveries { get; set; } = [];
+    private IReadOnlyList<IListWebhookDeliveries_WebhookDeliveries_Nodes> Deliveries { get; set; } = [];
     private int _total;
     private PageInView _page = PageInView.First;
     private PageLinks _links = PageLinks.None;
@@ -51,7 +51,7 @@ public partial class WebhookDeliveryLog : LembosComponentBase
             }
             else
             {
-                var deliveries = result.Data?.WebhookDeliveriesConnection;
+                var deliveries = result.Data?.WebhookDeliveries;
                 Deliveries = deliveries?.Nodes ?? [];
                 _total = deliveries?.TotalCount ?? Deliveries.Count;
                 _links = PageLinks.From(deliveries?.PageInfo, _total, PageSize);
@@ -72,7 +72,7 @@ public partial class WebhookDeliveryLog : LembosComponentBase
         await Load();
     }
 
-    private async Task SendAgainAsync(IListWebhookDeliveries_WebhookDeliveriesConnection_Nodes delivery)
+    private async Task SendAgainAsync(IListWebhookDeliveries_WebhookDeliveries_Nodes delivery)
     {
         if (_sending is not null)
             return;

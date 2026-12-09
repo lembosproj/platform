@@ -138,9 +138,9 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListComponentsInSystem_ComponentsConnection? _components;
-    private IListApisInSystem_ApisConnection? _apis;
-    private IListResourcesInSystem_ResourcesConnection? _resources;
+    private IListComponentsInSystem_Components? _components;
+    private IListApisInSystem_Apis? _apis;
+    private IListResourcesInSystem_Resources? _resources;
 
     private bool _contentsBusy = true;
     private string? _contentsError;
@@ -181,16 +181,16 @@
         .. (_resources?.Nodes ?? []).Select(ResourceEntry)
     ];
 
-    private static CatalogEntry ComponentEntry(IListComponentsInSystem_ComponentsConnection_Nodes component) =>
+    private static CatalogEntry ComponentEntry(IListComponentsInSystem_Components_Nodes component) =>
         new(component.Id, EntityTypes.Components, component.QualifiedName,
             component.Metadata?.Description, component.Lifecycle, component.Status);
 
-    private static CatalogEntry ApiEntry(IListApisInSystem_ApisConnection_Nodes api) =>
+    private static CatalogEntry ApiEntry(IListApisInSystem_Apis_Nodes api) =>
         new(api.Id, EntityTypes.Apis, api.QualifiedName, null, api.Lifecycle, api.Status,
             // The published version, which is what tells a usable contract from a draft one.
             Detail: api.LatestPublishedVersionTag);
 
-    private static CatalogEntry ResourceEntry(IListResourcesInSystem_ResourcesConnection_Nodes resource) =>
+    private static CatalogEntry ResourceEntry(IListResourcesInSystem_Resources_Nodes resource) =>
         new(resource.Id, EntityTypes.Resources, resource.QualifiedName,
             resource.Metadata?.Description, null, resource.Status);
 
@@ -356,9 +356,9 @@
             // alert says three things went wrong.
             _contentsError = FirstError(await components) ?? FirstError(await apis) ?? FirstError(await resources);
 
-            _components = (await components).Data?.ComponentsConnection;
-            _apis = (await apis).Data?.ApisConnection;
-            _resources = (await resources).Data?.ResourcesConnection;
+            _components = (await components).Data?.Components;
+            _apis = (await apis).Data?.Apis;
+            _resources = (await resources).Data?.Resources;
 
             _contentsRead = new Dictionary<EntityType, KindRows<CatalogEntry>>
             {
@@ -431,7 +431,7 @@
         {
             var result = await Orchestrator.ListComponentsInSystem.ExecuteAsync(
                 Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
-            var components = result.Data?.ComponentsConnection;
+            var components = result.Data?.Components;
             return (FirstError(result), [.. (components?.Nodes ?? []).Select(ComponentEntry)], components?.PageInfo);
         }
 
@@ -439,13 +439,13 @@
         {
             var result = await Orchestrator.ListApisInSystem.ExecuteAsync(
                 Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
-            var apis = result.Data?.ApisConnection;
+            var apis = result.Data?.Apis;
             return (FirstError(result), [.. (apis?.Nodes ?? []).Select(ApiEntry)], apis?.PageInfo);
         }
 
         var read = await Orchestrator.ListResourcesInSystem.ExecuteAsync(
             Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
-        var resources = read.Data?.ResourcesConnection;
+        var resources = read.Data?.Resources;
         return (FirstError(read), [.. (resources?.Nodes ?? []).Select(ResourceEntry)], resources?.PageInfo);
     }
 

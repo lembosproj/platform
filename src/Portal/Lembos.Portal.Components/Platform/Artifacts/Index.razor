@@ -1,6 +1,6 @@
 @page "/platform/artifacts"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListArtifacts_ArtifactsConnection_Nodes>
+@inherits EntityListPageBase<IListArtifacts_Artifacts_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Artifacts.Dialogs
 
@@ -150,7 +150,7 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListArtifacts_ArtifactsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListArtifacts_Artifacts_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var searching = Search is { Length: > 0 };
@@ -163,7 +163,7 @@
         if (result.IsErrorResult())
             return (result.Errors[0].Message, null);
 
-        var artifacts = result.Data?.ArtifactsConnection;
+        var artifacts = result.Data?.Artifacts;
 
         if (!searching)
             return (null, PagedItems.From(artifacts?.TotalCount ?? 0, artifacts?.Nodes, artifacts?.PageInfo, PageSize));
@@ -174,7 +174,7 @@
                                || artifact.Component?.QualifiedName.Contains(Search!, StringComparison.OrdinalIgnoreCase) == true)
             .ToList();
 
-        return (null, new PagedItems<IListArtifacts_ArtifactsConnection_Nodes>(
+        return (null, new PagedItems<IListArtifacts_Artifacts_Nodes>(
             matching.Count, InMemoryPage.Of(matching, InMemoryPageNumber, PageSize)));
     }
 }

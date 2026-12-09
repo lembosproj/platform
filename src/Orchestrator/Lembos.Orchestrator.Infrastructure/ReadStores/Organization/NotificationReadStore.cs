@@ -10,25 +10,7 @@ namespace Lembos.Orchestrator.Infrastructure.ReadStores.Organization;
 
 internal sealed class NotificationReadStore(OrchestratorDbContext context) : INotificationReadStore
 {
-    public async Task<PagedResult<NotificationModel>> ListAsync(
-        Guid recipientId,
-        bool? unread,
-        NotificationTopic? topic,
-        int page,
-        int pageSize,
-        bool? open = null,
-        CancellationToken ct = default)
-    {
-        var (normalizedPage, normalizedSize, skip) = ReadStoreMapping.Normalize(page, pageSize);
-        var source = Listed(recipientId, unread, topic, open);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(normalizedSize).ToListAsync(ct);
-
-        return new PagedResult<NotificationModel>([.. rows.Select(Map)], normalizedPage, normalizedSize, total);
-    }
-
-    public async Task<Page<NotificationModel>> ListPageAsync(
+    public async Task<Page<NotificationModel>> ListAsync(
         Guid recipientId,
         bool? unread,
         NotificationTopic? topic,

@@ -26,21 +26,8 @@ internal sealed class ResourceReadStore(OrchestratorDbContext context) : IResour
         return resources.ToDictionary(resource => resource.Id, resource => Map(resource)!);
     }
 
-    public async Task<PagedResult<ResourceModel>> ListAsync(
-        ListResourcesQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<ResourceModel>([.. items.Select(resource => Map(resource)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<ResourceModel>> ListPageAsync(
-        ListResourcesQuery filter,
+    public async Task<Page<ResourceModel>> ListAsync(
+        ListResourcesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -49,7 +36,7 @@ internal sealed class ResourceReadStore(OrchestratorDbContext context) : IResour
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Resource> Listed(ListResourcesQuery query)
+    private IQueryable<Resource> Listed(ListResourcesFilter query)
     {
         var source = context.Resources.AsNoTracking();
 

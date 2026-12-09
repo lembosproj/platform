@@ -414,7 +414,7 @@
 
         if (!names.IsErrorResult())
         {
-            _environmentNames = (names.Data?.EnvironmentsConnection?.Nodes ?? [])
+            _environmentNames = (names.Data?.Environments?.Nodes ?? [])
                 .ToDictionary(environment => environment.Id, environment => environment.QualifiedName);
         }
     }

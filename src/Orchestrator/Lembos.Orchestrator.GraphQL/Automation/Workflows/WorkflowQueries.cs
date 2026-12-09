@@ -4,7 +4,6 @@ using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Instances;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Automation.Workflows;
@@ -38,32 +37,8 @@ public static partial class WorkflowQueries
         await mediator.SendAsync<GetRemovedWorkflowQuery, RemovedWorkflowDto?>(new GetRemovedWorkflowQuery(id), cancellationToken);
 
     [Operation<ListActivityQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use activityConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<WorkflowSummaryDto>> GetActivityAsync(
-        Guid subjectId,
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        IReadOnlyList<string>? types = null,
-        IReadOnlyList<string>? statuses = null,
-        int? skip = null,
-        int? take = null,
-        string? search = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListActivityQuery, PagedResult<WorkflowSummaryDto>>(
-            new ListActivityQuery(subjectId, types, statuses, page, pageSize, search), cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>activity</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListActivityPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<WorkflowSummaryDto>> GetActivityConnectionAsync(
+    public static async Task<PageConnection<WorkflowSummaryDto>> GetActivityAsync(
         PagingArguments paging,
         Guid subjectId,
         IMediator mediator,
@@ -72,8 +47,8 @@ public static partial class WorkflowQueries
         IReadOnlyList<string>? statuses = null,
         string? search = null)
     {
-        var page = await mediator.SendAsync<ListActivityPageQuery, Page<WorkflowSummaryDto>>(
-            new ListActivityPageQuery(new ListActivityQuery(subjectId, types, statuses, Search: search), paging),
+        var page = await mediator.SendAsync<ListActivityQuery, Page<WorkflowSummaryDto>>(
+            new ListActivityQuery(new ListActivityFilter(subjectId, types, statuses, Search: search), paging),
             cancellationToken);
 
         return new PageConnection<WorkflowSummaryDto>(page);

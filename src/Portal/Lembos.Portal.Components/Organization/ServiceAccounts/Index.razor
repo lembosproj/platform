@@ -1,6 +1,6 @@
 @page "/organization/service-accounts"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListServiceAccounts_ServiceAccountsConnection_Nodes>
+@inherits EntityListPageBase<IListServiceAccounts_ServiceAccounts_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.ServiceAccounts.Dialogs
 
@@ -159,13 +159,13 @@
     /// </summary>
     private bool? DelegationFilter => bool.TryParse(Facet(DelegationFacet), out var value) ? value : null;
 
-    protected override async Task<(string?, PagedItems<IListServiceAccounts_ServiceAccountsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListServiceAccounts_ServiceAccounts_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListServiceAccounts.ExecuteAsync(
             Search, Facet(StatusFacet), DelegationFilter, First, After, Last, Before, cancellation);
 
-        var serviceAccounts = result.Data?.ServiceAccountsConnection;
+        var serviceAccounts = result.Data?.ServiceAccounts;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

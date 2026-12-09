@@ -196,8 +196,7 @@ public static class DependencyInjection
             // ── Paging ──
             //
             // Stated rather than inherited, as the cost limits are. Hot Chocolate pages 10 rows when a caller names no
-            // size; the offset lists page 25, and a connection pages the same. 50 is the most a page holds, which the
-            // cost analysis prices every list at. Relative cursors fill a connection's forwardCursors and
+            // size; a list here pages 25. 50 is the most a page holds, which the cost analysis prices every list at. Relative cursors fill a connection's forwardCursors and
             // backwardCursors, the nearby pages with their numbers, so a pager can offer page 4 from page 2 (ADR009).
             .ModifyPagingOptions(options =>
             {

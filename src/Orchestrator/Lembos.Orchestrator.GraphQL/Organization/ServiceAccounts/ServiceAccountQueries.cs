@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Organization.ServiceAccounts;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Organization.ServiceAccounts;
@@ -40,32 +39,8 @@ public static partial class ServiceAccountQueries
     /// asked in an incident, and an answer that leaves out the most privileged principal is worse than none.
     /// </remarks>
     [Operation<ListServiceAccountsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use serviceAccountsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<ServiceAccountModel>> GetServiceAccountsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? status = null,
-        bool? requiresDelegation = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListServiceAccountsQuery, PagedResult<ServiceAccountModel>>(
-            new ListServiceAccountsQuery(search, status, requiresDelegation, page, pageSize),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>serviceAccounts</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListServiceAccountsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<ServiceAccountModel>> GetServiceAccountsConnectionAsync(
+    public static async Task<PageConnection<ServiceAccountModel>> GetServiceAccountsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -73,8 +48,8 @@ public static partial class ServiceAccountQueries
         string? status = null,
         bool? requiresDelegation = null)
     {
-        var page = await mediator.SendAsync<ListServiceAccountsPageQuery, Page<ServiceAccountModel>>(
-            new ListServiceAccountsPageQuery(new ListServiceAccountsQuery(search, status, requiresDelegation), paging),
+        var page = await mediator.SendAsync<ListServiceAccountsQuery, Page<ServiceAccountModel>>(
+            new ListServiceAccountsQuery(new ListServiceAccountsFilter(search, status, requiresDelegation), paging),
             cancellationToken);
 
         return new PageConnection<ServiceAccountModel>(page);

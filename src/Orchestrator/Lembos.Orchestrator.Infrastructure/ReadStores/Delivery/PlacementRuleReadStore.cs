@@ -13,21 +13,8 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
     public async Task<PlacementRuleDto?> GetAsync(Guid id, CancellationToken ct = default) =>
         Map(await Detailed().FirstOrDefaultAsync(rule => rule.Id == id, ct));
 
-    public async Task<PagedResult<PlacementRuleDto>> ListAsync(
-        ListPlacementRulesQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<PlacementRuleDto>([.. items.Select(item => Map(item)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<PlacementRuleDto>> ListPageAsync(
-        ListPlacementRulesQuery filter,
+    public async Task<Page<PlacementRuleDto>> ListAsync(
+        ListPlacementRulesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -36,7 +23,7 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<PlacementRule> Listed(ListPlacementRulesQuery query)
+    private IQueryable<PlacementRule> Listed(ListPlacementRulesFilter query)
     {
         var source = Detailed();
 

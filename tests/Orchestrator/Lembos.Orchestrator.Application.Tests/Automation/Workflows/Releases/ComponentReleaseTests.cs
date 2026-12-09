@@ -28,6 +28,9 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows.Releases;
 [TestClass]
 public class ComponentReleaseTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -219,7 +222,7 @@ public class ComponentReleaseTests
         var store = new GroupExecutionReadStore(reading);
         var deploy = await GroupAsync(made.Id, Deploying(scenario));
 
-        var deploys = await store.ListCarryingAsync(build, 1, 10);
+        var deploys = await store.ListCarryingAsync(build, new PagingArguments(10));
         Assert.AreEqual(1, deploys.TotalCount);
         Assert.AreEqual(deploy.Id, deploys.Items.Single().Id);
         Assert.AreEqual(scenario.SlotName, deploys.Items.Single().SlotName);
@@ -265,7 +268,7 @@ public class ComponentReleaseTests
     private async Task<Page<GroupExecutionSummaryDto>> DeploysAsync(Guid build, PagingArguments paging)
     {
         await using var reading = _database.NewContext();
-        return await new GroupExecutionReadStore(reading).ListCarryingPageAsync(build, paging);
+        return await new GroupExecutionReadStore(reading).ListCarryingAsync(build, paging);
     }
 
     // Why: quarantine stops a build from shipping. A release whose build was quarantined after it was made must deploy
@@ -421,9 +424,9 @@ public class ComponentReleaseTests
             Permissions = [Permission.Parse(PermissionNames.InfrastructureArtifactsRead)]
         };
         var listed = await new ListActivityQueryHandler(
-                new WorkflowRepository(reading), DeliveryScenario.Details(reading, reader),
+                new WorkflowReadStore(reading), new WorkflowRepository(reading), DeliveryScenario.Details(reading, reader),
                 DeliveryScenario.ActivitySubjects(reading, reader))
-            .Handle(new ListActivityQuery(build), CancellationToken.None);
+            .Handle(new ListActivityQuery(new ListActivityFilter(build), Everything), CancellationToken.None);
         var counted = await new CountActivityQueryHandler(new WorkflowRepository(reading), DeliveryScenario.ActivitySubjects(reading, reader))
             .Handle(new CountActivityQuery(build), CancellationToken.None);
 

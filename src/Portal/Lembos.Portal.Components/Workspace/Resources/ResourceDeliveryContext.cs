@@ -50,7 +50,7 @@ public sealed class ResourceDeliveryContext(IGetResourceDeliveryResult data)
     public IGetResourceDelivery_Resource_Blueprint? Blueprint => data.Resource?.Blueprint;
 
     public string? EnvironmentName(Guid environmentId) =>
-        data.EnvironmentsConnection?.Nodes?.FirstOrDefault(environment => environment.Id == environmentId)?.QualifiedName;
+        data.Environments?.Nodes?.FirstOrDefault(environment => environment.Id == environmentId)?.QualifiedName;
 
     public string? BlueprintVersionTag(Guid? versionId) =>
         versionId is { } id

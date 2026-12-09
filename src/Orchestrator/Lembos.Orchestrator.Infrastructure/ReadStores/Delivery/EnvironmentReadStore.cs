@@ -19,21 +19,8 @@ internal sealed class EnvironmentReadStore(OrchestratorDbContext context) : IEnv
         Map(await Detailed().FirstOrDefaultAsync(
             environment => environment.Name.Namespace == name.Namespace && environment.Name.Name == name.Name, ct));
 
-    public async Task<PagedResult<EnvironmentModel>> ListAsync(
-        ListEnvironmentsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var listed = Listed(query);
-
-        var total = await listed.CountAsync(ct);
-        var items = await listed.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<EnvironmentModel>([.. items.Select(item => Map(item)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<EnvironmentModel>> ListPageAsync(
-        ListEnvironmentsQuery filter,
+    public async Task<Page<EnvironmentModel>> ListAsync(
+        ListEnvironmentsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -42,7 +29,7 @@ internal sealed class EnvironmentReadStore(OrchestratorDbContext context) : IEnv
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<DeliveryEnvironment> Listed(ListEnvironmentsQuery query)
+    private IQueryable<DeliveryEnvironment> Listed(ListEnvironmentsFilter query)
     {
         var filtered = Detailed();
 

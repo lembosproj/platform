@@ -14,7 +14,7 @@ query ListEnvironments(
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  environmentsConnection(
+  environments(
     search: $search
     status: $status
     type: $type
@@ -453,7 +453,7 @@ query GetEnvironmentWorkloads(
   $last: Int
   $before: String
 ) {
-  workloadInstancesConnection(
+  workloadInstances(
     environmentId: $environmentId
     slotName: $slotName
     type: $type
@@ -785,7 +785,7 @@ mutation UnfreezeEnvironmentReleases($input: UnfreezeEnvironmentReleasesInput!) 
 
 # The newest build of an environment, for its band: a published version's provision, or a slot's Recreate.
 query GetLastBuild($environmentId: UUID!) {
-  activityConnection(subjectId: $environmentId, types: ["Provision"], first: 1) {
+  activity(subjectId: $environmentId, types: ["Provision"], first: 1) {
     nodes {
       id
       status

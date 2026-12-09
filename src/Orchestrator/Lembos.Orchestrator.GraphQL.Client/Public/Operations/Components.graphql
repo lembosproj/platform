@@ -13,7 +13,7 @@ query ListComponents(
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  componentsConnection(
+  components(
     search: $search
     lifecycle: $lifecycle
     status: $status

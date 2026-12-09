@@ -1,6 +1,6 @@
 @page "/workspace/software-systems"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListSoftwareSystems_SoftwareSystemsConnection_Nodes>
+@inherits EntityListPageBase<IListSoftwareSystems_SoftwareSystems_Nodes>
 
 @using Forms = Lembos.Portal.Components.Workspace.SoftwareSystems.Dialogs
 
@@ -164,14 +164,14 @@
             ? "Nothing matches the current search."
             : "A software system groups the components, APIs and resources delivered together.";
 
-    protected override async Task<(string?, PagedItems<IListSoftwareSystems_SoftwareSystemsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListSoftwareSystems_SoftwareSystems_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListSoftwareSystems.ExecuteAsync(
             Search, Facet(StatusFacet), DomainFilterId, First, After, Last, Before,
             await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
-        var softwareSystems = result.Data?.SoftwareSystemsConnection;
+        var softwareSystems = result.Data?.SoftwareSystems;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

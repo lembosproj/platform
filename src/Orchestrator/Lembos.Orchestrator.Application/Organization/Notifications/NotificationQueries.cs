@@ -62,20 +62,9 @@ public sealed record InboxSummaryModel(int Unread, int AwaitingDecision);
 /// <summary>Reads one person's inbox, and never anybody else's.</summary>
 public interface INotificationReadStore
 {
-    /// <param name="open">
-    /// True for what still needs them: unread entries, and approvals that nothing has answered. False for the rest.
-    /// </param>
-    Task<PagedResult<NotificationModel>> ListAsync(
-        Guid recipientId,
-        bool? unread,
-        NotificationTopic? topic,
-        int page,
-        int pageSize,
-        bool? open = null,
-        CancellationToken ct = default);
 
-    /// <summary>The same inbox, a keyset page at a time (ADR009).</summary>
-    Task<Page<NotificationModel>> ListPageAsync(
+    /// <summary>One person's inbox, newest first, a keyset page at a time (ADR009).</summary>
+    Task<Page<NotificationModel>> ListAsync(
         Guid recipientId,
         bool? unread,
         NotificationTopic? topic,
@@ -97,44 +86,23 @@ public interface INotificationReadStore
 /// True for what still needs them: unread entries, and approvals that nothing has answered. Reading an approval does
 /// not answer it. False for the rest. The home page shows these first.
 /// </param>
-[RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record ListNotificationsQuery(
+public sealed record ListNotificationsFilter(
     bool? Unread = null,
     string? Topic = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    bool? Open = null)
-    : IQuery<ListNotificationsQuery, PagedResult<NotificationModel>>;
+    bool? Open = null);
+
+/// <summary>The caller's inbox as <see cref="ListNotificationsFilter"/> reads it, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
+public sealed record ListNotificationsQuery(ListNotificationsFilter Filter, PagingArguments Paging)
+    : IQuery<ListNotificationsQuery, Page<NotificationModel>>;
 
 internal sealed class ListNotificationsQueryHandler(INotificationReadStore store, ICurrentPrincipal principal)
-    : IRequestHandler<ListNotificationsQuery, ValueTask<PagedResult<NotificationModel>>>
+    : IRequestHandler<ListNotificationsQuery, ValueTask<Page<NotificationModel>>>
 {
-    public async ValueTask<PagedResult<NotificationModel>> Handle(
+    public async ValueTask<Page<NotificationModel>> Handle(
         ListNotificationsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(
-            principal.RequirePrincipalId(),
-            request.Unread,
-            request.Topic is { Length: > 0 } topic ? RequestMapping.ToEnum<NotificationTopic>(topic, "topic") : null,
-            request.Page,
-            request.PageSize,
-            request.Open,
-            cancellationToken);
-}
-
-/// <summary>The caller's inbox as <see cref="ListNotificationsQuery"/> reads it, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record ListNotificationsPageQuery(ListNotificationsQuery Filter, PagingArguments Paging)
-    : IQuery<ListNotificationsPageQuery, Page<NotificationModel>>;
-
-internal sealed class ListNotificationsPageQueryHandler(INotificationReadStore store, ICurrentPrincipal principal)
-    : IRequestHandler<ListNotificationsPageQuery, ValueTask<Page<NotificationModel>>>
-{
-    public async ValueTask<Page<NotificationModel>> Handle(
-        ListNotificationsPageQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListPageAsync(
             principal.RequirePrincipalId(),
             request.Filter.Unread,
             request.Filter.Topic is { Length: > 0 } topic

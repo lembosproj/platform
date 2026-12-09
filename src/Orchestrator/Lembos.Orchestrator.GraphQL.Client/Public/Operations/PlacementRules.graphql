@@ -8,7 +8,7 @@
 # argument, and the set is small by design: a platform with hundreds of rules has stopped being able to say
 # why anything went where.
 query ListPlacementRules($status: String, $first: Int, $ownerIds: [UUID!]) {
-  placementRulesConnection(status: $status, first: $first, ownerIds: $ownerIds) {
+  placementRules(status: $status, first: $first, ownerIds: $ownerIds) {
     totalCount
     nodes {
       ...PlacementRuleDetail
@@ -68,7 +68,7 @@ fragment PlacementRuleDetail on PlacementRule {
 # Read leniently: each list needs its own read permission, and a reader missing one should lose those names
 # rather than the page. The caller takes whatever came back and ignores the errors.
 query ListPlacementVocabulary {
-  environmentsConnection(first: 50) {
+  environments(first: 50) {
     nodes {
       id
       qualifiedName
@@ -81,31 +81,31 @@ query ListPlacementVocabulary {
       }
     }
   }
-  businessDomainsConnection(first: 50) {
+  businessDomains(first: 50) {
     nodes {
       id
       qualifiedName
     }
   }
-  softwareSystemsConnection(first: 50) {
+  softwareSystems(first: 50) {
     nodes {
       id
       qualifiedName
     }
   }
-  groupsConnection(first: 50) {
+  groups(first: 50) {
     nodes {
       id
       name
     }
   }
-  componentsConnection(first: 50) {
+  components(first: 50) {
     nodes {
       id
       qualifiedName
     }
   }
-  resourcesConnection(first: 50) {
+  resources(first: 50) {
     nodes {
       id
       qualifiedName

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Application.Catalog.Components;
@@ -18,6 +19,9 @@ namespace Lembos.Orchestrator.Application.Tests.ReadStores;
 [TestClass]
 public class CatalogReadStoreTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -147,8 +151,8 @@ public class CatalogReadStoreTests
         Assert.IsNull(await store.GetByNameAsync(QualifiedName.In("logistics", "payments")));
     }
 
-    // Why: TotalCount must describe the filter, not the page. Counting after Skip/Take would make every
-    // paged list claim there was nothing more to fetch.
+    // Why: TotalCount must describe the filter, not the page. Counting the rows read would make every paged list claim
+    // there was nothing more to fetch, and a pager count one page.
     [TestMethod]
     public async Task BusinessDomainReadStore_List_CountsTheFilterNotThePage()
     {
@@ -162,11 +166,11 @@ public class CatalogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
-        var page = await store.ListAsync(new ListBusinessDomainsQuery(Page: 1, PageSize: 3));
+        var page = await store.ListAsync(new ListBusinessDomainsFilter(), new PagingArguments(3));
 
         Assert.HasCount(3, page.Items);
         Assert.AreEqual(7, page.TotalCount);
-        Assert.AreEqual(3, page.TotalPages);
+        Assert.AreEqual(1, page.Index);
         Assert.IsTrue(page.HasNextPage);
     }
 
@@ -183,8 +187,11 @@ public class CatalogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
-        var page = await store.ListAsync(new ListBusinessDomainsQuery(Page: 3, PageSize: 2));
+        var first = await store.ListAsync(new ListBusinessDomainsFilter(), new PagingArguments(2));
+        var page = await store.ListAsync(
+            new ListBusinessDomainsFilter(), new PagingArguments(2, after: first.CreateCursor(first.Entries[^1], 1)));
 
+        Assert.AreEqual(3, page.Index);
         Assert.HasCount(1, page.Items);
         Assert.AreEqual(5, page.TotalCount);
         Assert.IsFalse(page.HasNextPage);
@@ -196,15 +203,16 @@ public class CatalogReadStoreTests
     public async Task BusinessDomainReadStore_List_ClampsAnOversizedPageRequest()
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
-        _database.Context.BusinessDomains.Add(TestData.BusinessDomain(owner.Id, actor.Id));
+        for (var index = 0; index < KeysetPages.MaxPageSize + 5; index++)
+            _database.Context.BusinessDomains.Add(TestData.BusinessDomain(owner.Id, actor.Id, $"domain-{index}"));
         await _database.Context.SaveChangesAsync();
 
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
-        var page = await store.ListAsync(new ListBusinessDomainsQuery(Page: 0, PageSize: 100_000));
+        var page = await store.ListAsync(new ListBusinessDomainsFilter(), new PagingArguments(100_000));
 
-        Assert.AreEqual(Paging.DefaultPage, page.Page);
-        Assert.AreEqual(Paging.MaxPageSize, page.PageSize);
+        Assert.HasCount(KeysetPages.MaxPageSize, page.Items);
+        Assert.IsTrue(page.HasNextPage);
     }
 
     [TestMethod]
@@ -225,15 +233,15 @@ public class CatalogReadStoreTests
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
 
-        var byType = await store.ListAsync(new ListBusinessDomainsQuery(Type: "BusinessArea"));
+        var byType = await store.ListAsync(new ListBusinessDomainsFilter(Type: "BusinessArea"), Everything);
         Assert.AreEqual(1, byType.TotalCount);
         Assert.AreEqual(area.Id, byType.Items.Single().Id);
 
-        var byStatus = await store.ListAsync(new ListBusinessDomainsQuery(Status: "Archived"));
+        var byStatus = await store.ListAsync(new ListBusinessDomainsFilter(Status: "Archived"), Everything);
         Assert.AreEqual(1, byStatus.TotalCount);
         Assert.AreEqual(archived.Id, byStatus.Items.Single().Id);
 
-        var byParent = await store.ListAsync(new ListBusinessDomainsQuery(ParentBusinessDomainId: area.Id));
+        var byParent = await store.ListAsync(new ListBusinessDomainsFilter(ParentBusinessDomainId: area.Id), Everything);
         Assert.AreEqual(1, byParent.TotalCount);
         Assert.AreEqual(capability.Id, byParent.Items.Single().Id);
     }
@@ -249,7 +257,7 @@ public class CatalogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
-        var page = await store.ListAsync(new ListBusinessDomainsQuery(Status: "not-a-status"));
+        var page = await store.ListAsync(new ListBusinessDomainsFilter(Status: "not-a-status"), Everything);
 
         Assert.AreEqual(1, page.TotalCount);
     }
@@ -269,9 +277,9 @@ public class CatalogReadStoreTests
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
 
-        Assert.AreEqual(1, (await store.ListAsync(new ListBusinessDomainsQuery(Search: "paym"))).TotalCount);
-        Assert.AreEqual(1, (await store.ListAsync(new ListBusinessDomainsQuery(Search: "parcels"))).TotalCount);
-        Assert.AreEqual(0, (await store.ListAsync(new ListBusinessDomainsQuery(Search: "nothing"))).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListBusinessDomainsFilter(Search: "paym"), Everything)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListBusinessDomainsFilter(Search: "parcels"), Everything)).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(new ListBusinessDomainsFilter(Search: "nothing"), Everything)).TotalCount);
     }
 
     // Why: the component detail projection carries the dependency graph through a converted JSON column.
@@ -322,13 +330,13 @@ public class CatalogReadStoreTests
         await using var reading = _database.NewContext();
         var store = new ComponentReadStore(reading);
 
-        var mine = await store.ListAsync(new ListComponentsQuery(OwnerIds: [owner.Id]));
+        var mine = await store.ListAsync(new ListComponentsFilter(OwnerIds: [owner.Id]), Everything);
         Assert.AreEqual(1, mine.TotalCount);
         Assert.AreEqual(owner.Id, mine.Items.Single().OwnerId);
 
-        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsQuery(OwnerIds: [owner.Id, otherOwner.Id]))).TotalCount);
-        Assert.AreEqual(0, (await store.ListAsync(new ListComponentsQuery(OwnerIds: []))).TotalCount);
-        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsQuery())).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsFilter(OwnerIds: [owner.Id, otherOwner.Id]), Everything)).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(new ListComponentsFilter(OwnerIds: []), Everything)).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsFilter(), Everything)).TotalCount);
     }
 
     [TestMethod]
@@ -351,10 +359,10 @@ public class CatalogReadStoreTests
         await using var reading = _database.NewContext();
         var store = new ComponentReadStore(reading);
 
-        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsQuery(Lifecycle: "beta"))).TotalCount);
-        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsQuery(SoftwareSystemId: system.Id))).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsFilter(Lifecycle: "beta"), Everything)).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListComponentsFilter(SoftwareSystemId: system.Id), Everything)).TotalCount);
         Assert.AreEqual(1, (await store.ListAsync(
-            new ListComponentsQuery(Lifecycle: "beta", SoftwareSystemId: system.Id))).TotalCount);
+            new ListComponentsFilter(Lifecycle: "beta", SoftwareSystemId: system.Id), Everything)).TotalCount);
     }
 
     // Why: an Api's spec versions are not a column of its row. A list of 25 APIs that loaded all their
@@ -372,7 +380,7 @@ public class CatalogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new ApiReadStore(reading);
-        var page = await store.ListAsync(new Application.Catalog.Apis.ListApisQuery());
+        var page = await store.ListAsync(new Application.Catalog.Apis.ListApisFilter(), Everything);
 
         // ApiModel has no spec-version member to populate — that is the guarantee, and it is enforced by
         // the compiler rather than by this assertion. What is worth checking here is that collapsing the

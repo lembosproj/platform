@@ -18,22 +18,8 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
         Map(await Detailed().FirstOrDefaultAsync(
             policy => policy.Name.Namespace == name.Namespace && policy.Name.Name == name.Name, ct));
 
-    public async Task<PagedResult<PolicyModel>> ListAsync(
-        ListPoliciesQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-        var items = rows.Select(policy => MapIfInPhase(policy, query)).OfType<PolicyModel>().ToList();
-
-        return new PagedResult<PolicyModel>(items, page, pageSize, total);
-    }
-
-    public async Task<Page<PolicyModel>> ListPageAsync(
-        ListPoliciesQuery filter,
+    public async Task<Page<PolicyModel>> ListAsync(
+        ListPoliciesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -42,7 +28,7 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Policy> Listed(ListPoliciesQuery query)
+    private IQueryable<Policy> Listed(ListPoliciesFilter query)
     {
         var source = context.Policies.AsNoTracking();
 
@@ -76,7 +62,7 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
     }
 
     /// <summary>The policy's model, or null when its effective version is not in the phase asked for.</summary>
-    private static PolicyModel? MapIfInPhase(Policy policy, ListPoliciesQuery query) =>
+    private static PolicyModel? MapIfInPhase(Policy policy, ListPoliciesFilter query) =>
         !Enum.TryParse<PolicyEvaluationPhase>(query.EvaluationPhase, ignoreCase: true, out var phase)
         || policy.EffectiveVersion?.EvaluationPhase == phase
             ? Map(policy)

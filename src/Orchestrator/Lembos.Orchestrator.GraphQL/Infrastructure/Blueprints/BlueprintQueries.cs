@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Infrastructure.Blueprints;
@@ -41,34 +40,8 @@ public static partial class BlueprintQueries
             new GetBlueprintByVersionIdQuery(versionId), cancellationToken);
 
     [Operation<ListBlueprintsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use blueprintsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<BlueprintModel>> GetBlueprintsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? status = null,
-        string? type = null,
-        string? toolType = null,
-        IReadOnlyList<Guid>? ownerIds = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListBlueprintsQuery, PagedResult<BlueprintModel>>(
-            new ListBlueprintsQuery(search, status, type, toolType, page, pageSize, ownerIds),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>blueprints</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListBlueprintsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<BlueprintModel>> GetBlueprintsConnectionAsync(
+    public static async Task<PageConnection<BlueprintModel>> GetBlueprintsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -78,9 +51,9 @@ public static partial class BlueprintQueries
         string? toolType = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
-        var page = await mediator.SendAsync<ListBlueprintsPageQuery, Page<BlueprintModel>>(
-            new ListBlueprintsPageQuery(
-                new ListBlueprintsQuery(search, status, type, toolType, OwnerIds: ownerIds),
+        var page = await mediator.SendAsync<ListBlueprintsQuery, Page<BlueprintModel>>(
+            new ListBlueprintsQuery(
+                new ListBlueprintsFilter(search, status, type, toolType, OwnerIds: ownerIds),
                 paging),
             cancellationToken);
 

@@ -35,27 +35,7 @@ internal sealed class WebhookReadStore(OrchestratorDbContext context, TimeProvid
     public async Task<WebhookModel?> GetAsync(Guid id, CancellationToken ct = default) =>
         (await MapAsync(await Webhooks().Where(webhook => webhook.Id == id).ToListAsync(ct), ct)).SingleOrDefault();
 
-    public async Task<PagedResult<WebhookDeliveryModel>> ListDeliveriesAsync(
-        Guid webhookId,
-        DateTimeOffset since,
-        int page,
-        int pageSize,
-        CancellationToken ct = default)
-    {
-        var (safePage, safeSize, skip) = ReadStoreMapping.Normalize(page, pageSize);
-        var query = Deliveries(webhookId, since);
-
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .Skip(skip)
-            .Take(safeSize)
-            .Select(delivery => MapDelivery(delivery))
-            .ToListAsync(ct);
-
-        return new PagedResult<WebhookDeliveryModel>(items, safePage, safeSize, total);
-    }
-
-    public async Task<Page<WebhookDeliveryModel>> ListDeliveriesPageAsync(
+    public async Task<Page<WebhookDeliveryModel>> ListDeliveriesAsync(
         Guid webhookId,
         DateTimeOffset since,
         PagingArguments paging,

@@ -167,13 +167,10 @@ public interface IEnvironmentReadStore
 
     Task<EnvironmentModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
-    Task<PagedResult<EnvironmentModel>> ListAsync(
-        ListEnvironmentsQuery query,
-        CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<EnvironmentModel>> ListPageAsync(
-        ListEnvironmentsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<EnvironmentModel>> ListAsync(
+        ListEnvironmentsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -227,39 +224,25 @@ internal sealed class GetEnvironmentByNameQueryHandler(IEnvironmentReadStore sto
         await store.GetByNameAsync(RequestMapping.ToQualifiedName(request.Name), cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.DeliveryEnvironmentsRead)]
-public sealed record ListEnvironmentsQuery(
+public sealed record ListEnvironmentsFilter(
     string? Search = null,
     string? Status = null,
     string? Type = null,
     string? Stage = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListEnvironmentsQuery, PagedResult<EnvironmentModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListEnvironmentsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.DeliveryEnvironmentsRead)]
+public sealed record ListEnvironmentsQuery(ListEnvironmentsFilter Filter, PagingArguments Paging)
+    : IQuery<ListEnvironmentsQuery, Page<EnvironmentModel>>;
 
 internal sealed class ListEnvironmentsQueryHandler(IEnvironmentReadStore store)
-    : IRequestHandler<ListEnvironmentsQuery, ValueTask<PagedResult<EnvironmentModel>>>
-{
-    public async ValueTask<PagedResult<EnvironmentModel>> Handle(
-        ListEnvironmentsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListEnvironmentsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.DeliveryEnvironmentsRead)]
-public sealed record ListEnvironmentsPageQuery(ListEnvironmentsQuery Filter, PagingArguments Paging)
-    : IQuery<ListEnvironmentsPageQuery, Page<EnvironmentModel>>;
-
-internal sealed class ListEnvironmentsPageQueryHandler(IEnvironmentReadStore store)
-    : IRequestHandler<ListEnvironmentsPageQuery, ValueTask<Page<EnvironmentModel>>>
+    : IRequestHandler<ListEnvironmentsQuery, ValueTask<Page<EnvironmentModel>>>
 {
     public async ValueTask<Page<EnvironmentModel>> Handle(
-        ListEnvironmentsPageQuery request,
+        ListEnvironmentsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

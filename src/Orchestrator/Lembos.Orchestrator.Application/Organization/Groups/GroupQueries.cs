@@ -37,11 +37,10 @@ public interface IGroupReadStore
 {
     Task<GroupModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<PagedResult<GroupModel>> ListAsync(ListGroupsQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<GroupModel>> ListPageAsync(
-        ListGroupsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<GroupModel>> ListAsync(
+        ListGroupsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -74,36 +73,22 @@ internal sealed class GetGroupByIdQueryHandler(IGroupReadStore store)
         await store.GetByIdAsync(request.Id, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
-public sealed record ListGroupsQuery(
+public sealed record ListGroupsFilter(
     string? Search = null,
     string? Status = null,
     Guid? ParentGroupId = null,
-    Guid? MemberUserId = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize)
-    : IQuery<ListGroupsQuery, PagedResult<GroupModel>>;
+    Guid? MemberUserId = null);
+
+/// <summary>The rows of <see cref="ListGroupsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
+public sealed record ListGroupsQuery(ListGroupsFilter Filter, PagingArguments Paging)
+    : IQuery<ListGroupsQuery, Page<GroupModel>>;
 
 internal sealed class ListGroupsQueryHandler(IGroupReadStore store)
-    : IRequestHandler<ListGroupsQuery, ValueTask<PagedResult<GroupModel>>>
-{
-    public async ValueTask<PagedResult<GroupModel>> Handle(
-        ListGroupsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListGroupsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
-public sealed record ListGroupsPageQuery(ListGroupsQuery Filter, PagingArguments Paging)
-    : IQuery<ListGroupsPageQuery, Page<GroupModel>>;
-
-internal sealed class ListGroupsPageQueryHandler(IGroupReadStore store)
-    : IRequestHandler<ListGroupsPageQuery, ValueTask<Page<GroupModel>>>
+    : IRequestHandler<ListGroupsQuery, ValueTask<Page<GroupModel>>>
 {
     public async ValueTask<Page<GroupModel>> Handle(
-        ListGroupsPageQuery request,
+        ListGroupsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }

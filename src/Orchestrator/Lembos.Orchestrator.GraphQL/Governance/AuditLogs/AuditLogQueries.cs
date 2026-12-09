@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Governance.AuditLogs;
@@ -17,40 +16,8 @@ namespace Lembos.Orchestrator.GraphQL.Governance.AuditLogs;
 public static partial class AuditLogQueries
 {
     [Operation<ListAuditLogQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use auditLogConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<AuditLogEntryModel>> GetAuditLogAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        Guid? entityId = null,
-        string? entityType = null,
-        IReadOnlyList<string>? eventNames = null,
-        Guid? actorId = null,
-        ActorType? actorType = null,
-        DateTimeOffset? from = null,
-        DateTimeOffset? to = null,
-        string? subjectType = null,
-        Guid? subjectId = null,
-        string? search = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListAuditLogQuery, PagedResult<AuditLogEntryModel>>(
-            new ListAuditLogQuery(
-                entityId, entityType, eventNames, actorId, actorType, from, to, subjectType, subjectId, page, pageSize, search),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>auditLog</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListAuditLogPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<AuditLogEntryModel>> GetAuditLogConnectionAsync(
+    public static async Task<PageConnection<AuditLogEntryModel>> GetAuditLogAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -65,9 +32,9 @@ public static partial class AuditLogQueries
         Guid? subjectId = null,
         string? search = null)
     {
-        var page = await mediator.SendAsync<ListAuditLogPageQuery, Page<AuditLogEntryModel>>(
-            new ListAuditLogPageQuery(
-                new ListAuditLogQuery(
+        var page = await mediator.SendAsync<ListAuditLogQuery, Page<AuditLogEntryModel>>(
+            new ListAuditLogQuery(
+                new ListAuditLogFilter(
                     entityId, entityType, eventNames, actorId, actorType, from, to, subjectType, subjectId,
                     Search: search),
                 paging),

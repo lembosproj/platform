@@ -83,11 +83,10 @@ public interface IArtifactReadStore
         IReadOnlyList<Guid> ids,
         CancellationToken ct = default);
 
-    Task<PagedResult<ArtifactModel>> ListAsync(ListArtifactsQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ArtifactModel>> ListPageAsync(
-        ListArtifactsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ArtifactModel>> ListAsync(
+        ListArtifactsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -113,39 +112,25 @@ internal sealed class GetArtifactByIdQueryHandler(IArtifactReadStore store)
         await store.GetByIdAsync(request.Id, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.InfrastructureArtifactsRead)]
-public sealed record ListArtifactsQuery(
+public sealed record ListArtifactsFilter(
     Guid? ComponentId = null,
     string? Status = null,
     string? Repository = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
     IReadOnlyList<Guid>? OwnerIds = null,
-    string? Search = null)
-    : IQuery<ListArtifactsQuery, PagedResult<ArtifactModel>>;
+    string? Search = null);
+
+/// <summary>The rows of <see cref="ListArtifactsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.InfrastructureArtifactsRead)]
+public sealed record ListArtifactsQuery(ListArtifactsFilter Filter, PagingArguments Paging)
+    : IQuery<ListArtifactsQuery, Page<ArtifactModel>>;
 
 internal sealed class ListArtifactsQueryHandler(IArtifactReadStore store)
-    : IRequestHandler<ListArtifactsQuery, ValueTask<PagedResult<ArtifactModel>>>
-{
-    public async ValueTask<PagedResult<ArtifactModel>> Handle(
-        ListArtifactsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListArtifactsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.InfrastructureArtifactsRead)]
-public sealed record ListArtifactsPageQuery(ListArtifactsQuery Filter, PagingArguments Paging)
-    : IQuery<ListArtifactsPageQuery, Page<ArtifactModel>>;
-
-internal sealed class ListArtifactsPageQueryHandler(IArtifactReadStore store)
-    : IRequestHandler<ListArtifactsPageQuery, ValueTask<Page<ArtifactModel>>>
+    : IRequestHandler<ListArtifactsQuery, ValueTask<Page<ArtifactModel>>>
 {
     public async ValueTask<Page<ArtifactModel>> Handle(
-        ListArtifactsPageQuery request,
+        ListArtifactsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

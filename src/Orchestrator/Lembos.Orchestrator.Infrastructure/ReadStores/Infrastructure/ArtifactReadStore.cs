@@ -23,21 +23,8 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
         return artifacts.ToDictionary(artifact => artifact.Id, artifact => Map(artifact)!);
     }
 
-    public async Task<PagedResult<ArtifactModel>> ListAsync(
-        ListArtifactsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<ArtifactModel>([.. rows.Select(artifact => Map(artifact)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<ArtifactModel>> ListPageAsync(
-        ListArtifactsQuery filter,
+    public async Task<Page<ArtifactModel>> ListAsync(
+        ListArtifactsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -46,7 +33,7 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Artifact> Listed(ListArtifactsQuery query)
+    private IQueryable<Artifact> Listed(ListArtifactsFilter query)
     {
         var source = context.Artifacts.AsNoTracking();
 

@@ -1,6 +1,6 @@
 @page "/platform/execution-targets"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListExecutionTargets_ExecutionTargetsConnection_Nodes>
+@inherits EntityListPageBase<IListExecutionTargets_ExecutionTargets_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.ExecutionTargets.Dialogs
 
@@ -173,7 +173,7 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListExecutionTargets_ExecutionTargetsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListExecutionTargets_ExecutionTargets_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListExecutionTargets.ExecuteAsync(
@@ -183,7 +183,7 @@
         if (!result.IsErrorResult())
             _providers = [.. (result.Data?.ExecutionTargetTypes ?? []).Select(type => type.Provider).Distinct()];
 
-        var executionTargets = result.Data?.ExecutionTargetsConnection;
+        var executionTargets = result.Data?.ExecutionTargets;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

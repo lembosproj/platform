@@ -1,6 +1,6 @@
 @page "/platform/blueprints"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListBlueprints_BlueprintsConnection_Nodes>
+@inherits EntityListPageBase<IListBlueprints_Blueprints_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Blueprints.Dialogs
 
@@ -138,14 +138,14 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListBlueprints_BlueprintsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListBlueprints_Blueprints_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListBlueprints.ExecuteAsync(
             Search, Facet(ToolFacet), Facet(TypeFacet), Facet(StatusFacet),
             First, After, Last, Before, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
-        var blueprints = result.Data?.BlueprintsConnection;
+        var blueprints = result.Data?.Blueprints;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

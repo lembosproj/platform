@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
 using Lembos.Core.Execution;
@@ -491,8 +492,8 @@ public class NotificationDeliveryTests
         var store = new NotificationReadStore(reading);
 
         // Then
-        Assert.AreEqual(1, (await store.ListAsync(_teamApprover, null, null, 1, 25, open: true)).TotalCount);
-        Assert.AreEqual(0, (await store.ListAsync(_teamApprover, null, null, 1, 25, open: false)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(_teamApprover, null, null, true, new PagingArguments(25))).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(_teamApprover, null, null, false, new PagingArguments(25))).TotalCount);
         Assert.AreEqual(new InboxSummaryModel(Unread: 0, AwaitingDecision: 1), await store.SummarizeAsync(_teamApprover));
     }
 
@@ -509,7 +510,7 @@ public class NotificationDeliveryTests
         var someoneElse = await new MarkNotificationsReadCommandHandler(
                 new NotificationRepository(context), new TestPrincipal(_teamMember), TimeProvider.System)
             .Handle(new MarkNotificationsReadCommand([graces.Id]), CancellationToken.None);
-        var theirs = await new NotificationReadStore(context).ListAsync(_teamMember, null, null, 1, 25);
+        var theirs = await new NotificationReadStore(context).ListAsync(_teamMember, null, null, null, new PagingArguments(25));
         var hers = await new NotificationReadStore(context).CountUnreadAsync(_teamApprover);
 
         // Then

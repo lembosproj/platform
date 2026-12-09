@@ -319,7 +319,7 @@ query GetSpecAuthoring($id: UUID!, $isResource: Boolean!) {
 
   # The environments a version can name: the slots each declares, and which of them stand. A slot declared and not
   # yet built is a legitimate place to want to run; the designer says which stand now. 50 is the schema's page cap.
-  environmentsConnection(first: 50) {
+  environments(first: 50) {
     nodes {
       id
       qualifiedName

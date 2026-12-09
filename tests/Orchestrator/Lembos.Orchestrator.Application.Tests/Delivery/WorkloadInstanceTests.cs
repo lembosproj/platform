@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Delivery.Instances;
@@ -27,6 +28,9 @@ namespace Lembos.Orchestrator.Application.Tests.Delivery;
 [TestClass]
 public class WorkloadInstanceTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -536,11 +540,11 @@ public class WorkloadInstanceTests
         var store = new WorkloadInstanceReadStore(reading);
 
         Assert.AreEqual(1, (await store.ListAsync(
-            new ListWorkloadInstancesQuery(EnvironmentId: instance.EnvironmentRef.Id))).TotalCount);
-        Assert.AreEqual(1, (await store.ListAsync(new ListWorkloadInstancesQuery(Lifecycle: "Live"))).TotalCount);
-        Assert.AreEqual(1, (await store.ListAsync(new ListWorkloadInstancesQuery(Health: "Healthy"))).TotalCount);
-        Assert.AreEqual(0, (await store.ListAsync(new ListWorkloadInstancesQuery(Health: "Unhealthy"))).TotalCount);
-        Assert.IsEmpty((await store.ListAsync(new ListWorkloadInstancesQuery(DriftedOnly: true))).Items);
+            new ListWorkloadInstancesFilter(EnvironmentId: instance.EnvironmentRef.Id), Everything)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListWorkloadInstancesFilter(Lifecycle: "Live"), Everything)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListWorkloadInstancesFilter(Health: "Healthy"), Everything)).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(new ListWorkloadInstancesFilter(Health: "Unhealthy"), Everything)).TotalCount);
+        Assert.IsEmpty((await store.ListAsync(new ListWorkloadInstancesFilter(DriftedOnly: true), Everything)).Items);
     }
 
     // Why: this is the filter the Portal always sends. A component's page asks "where is my service running"
@@ -563,12 +567,12 @@ public class WorkloadInstanceTests
 
         Assert.AreEqual(
             1,
-            (await store.ListAsync(new ListWorkloadInstancesQuery(SubjectId: subjectId))).TotalCount);
+            (await store.ListAsync(new ListWorkloadInstancesFilter(SubjectId: subjectId), Everything)).TotalCount);
 
         // A different subject matches nothing rather than everything: a filter that silently stopped
         // filtering would show one component the whole estate.
         Assert.AreEqual(
             0,
-            (await store.ListAsync(new ListWorkloadInstancesQuery(SubjectId: Guid.CreateVersion7()))).TotalCount);
+            (await store.ListAsync(new ListWorkloadInstancesFilter(SubjectId: Guid.CreateVersion7()), Everything)).TotalCount);
     }
 }

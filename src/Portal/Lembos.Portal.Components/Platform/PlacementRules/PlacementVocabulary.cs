@@ -30,24 +30,24 @@ public sealed class PlacementVocabulary
 
     public PlacementVocabulary(IListPlacementVocabularyResult? data)
     {
-        Environments = [.. data?.EnvironmentsConnection?.Nodes ?? []];
+        Environments = [.. data?.Environments?.Nodes ?? []];
 
         foreach (var environment in Environments)
             _environments[environment.Id] = environment.QualifiedName;
-        foreach (var domain in data?.BusinessDomainsConnection?.Nodes ?? [])
+        foreach (var domain in data?.BusinessDomains?.Nodes ?? [])
             _domains[domain.Id] = domain.QualifiedName;
-        foreach (var system in data?.SoftwareSystemsConnection?.Nodes ?? [])
+        foreach (var system in data?.SoftwareSystems?.Nodes ?? [])
             _systems[system.Id] = system.QualifiedName;
-        foreach (var group in data?.GroupsConnection?.Nodes ?? [])
+        foreach (var group in data?.Groups?.Nodes ?? [])
             _groups[group.Id] = group.Name;
-        foreach (var component in data?.ComponentsConnection?.Nodes ?? [])
+        foreach (var component in data?.Components?.Nodes ?? [])
             _components[component.Id] = component.QualifiedName;
-        foreach (var resource in data?.ResourcesConnection?.Nodes ?? [])
+        foreach (var resource in data?.Resources?.Nodes ?? [])
             _resources[resource.Id] = resource.QualifiedName;
     }
 
     /// <summary>Every environment the reader may see, for pickers.</summary>
-    public IReadOnlyList<IListPlacementVocabulary_EnvironmentsConnection_Nodes> Environments { get; }
+    public IReadOnlyList<IListPlacementVocabulary_Environments_Nodes> Environments { get; }
 
     public string Environment(Guid id) => _environments.GetValueOrDefault(id, "an environment");
 
@@ -75,7 +75,7 @@ public sealed class PlacementVocabulary
     /// <summary>
     /// The workload half, as the clauses that narrow it. Empty means the rule matches every workload.
     /// </summary>
-    public IReadOnlyList<string> Clauses(IListPlacementRules_PlacementRulesConnection_Nodes_WorkloadSelector selector)
+    public IReadOnlyList<string> Clauses(IListPlacementRules_PlacementRules_Nodes_WorkloadSelector selector)
     {
         var clauses = new List<string>();
 
@@ -94,7 +94,7 @@ public sealed class PlacementVocabulary
     }
 
     /// <summary>The environment half, as the clauses that narrow it. Empty means every environment.</summary>
-    public IReadOnlyList<string> Clauses(IListPlacementRules_PlacementRulesConnection_Nodes_EnvironmentSelector selector)
+    public IReadOnlyList<string> Clauses(IListPlacementRules_PlacementRules_Nodes_EnvironmentSelector selector)
     {
         var clauses = new List<string>();
 
@@ -108,10 +108,10 @@ public sealed class PlacementVocabulary
         return clauses;
     }
 
-    public string Workloads(IListPlacementRules_PlacementRulesConnection_Nodes_WorkloadSelector selector) =>
+    public string Workloads(IListPlacementRules_PlacementRules_Nodes_WorkloadSelector selector) =>
         Clauses(selector) is { Count: > 0 } clauses ? string.Join(", ", clauses) : "every workload";
 
-    public string EnvironmentsMatched(IListPlacementRules_PlacementRulesConnection_Nodes_EnvironmentSelector selector) =>
+    public string EnvironmentsMatched(IListPlacementRules_PlacementRules_Nodes_EnvironmentSelector selector) =>
         Clauses(selector) is { Count: > 0 } clauses ? string.Join(", ", clauses) : "every environment";
 
     /// <summary>The whole rule in one line: "Allow checkout/checkout-bff into production".</summary>

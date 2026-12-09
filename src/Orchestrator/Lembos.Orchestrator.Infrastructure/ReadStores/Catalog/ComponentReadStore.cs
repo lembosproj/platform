@@ -27,21 +27,8 @@ internal sealed class ComponentReadStore(OrchestratorDbContext context) : ICompo
         return components.ToDictionary(component => component.Id, component => Map(component)!);
     }
 
-    public async Task<PagedResult<ComponentModel>> ListAsync(
-        ListComponentsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<ComponentModel>([.. items.Select(component => Map(component)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<ComponentModel>> ListPageAsync(
-        ListComponentsQuery filter,
+    public async Task<Page<ComponentModel>> ListAsync(
+        ListComponentsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -50,7 +37,7 @@ internal sealed class ComponentReadStore(OrchestratorDbContext context) : ICompo
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Component> Listed(ListComponentsQuery query)
+    private IQueryable<Component> Listed(ListComponentsFilter query)
     {
         var source = context.Components.AsNoTracking();
 

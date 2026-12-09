@@ -1,6 +1,6 @@
 @page "/workspace/resources"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListResources_ResourcesConnection_Nodes>
+@inherits EntityListPageBase<IListResources_Resources_Nodes>
 
 @using Forms = Lembos.Portal.Components.Workspace.Resources.Dialogs
 
@@ -198,14 +198,14 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListResources_ResourcesConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListResources_Resources_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListResources.ExecuteAsync(
             Search, Facet(StatusFacet), FacetId(SystemFacet), FacetId(BlueprintFacet),
             First, After, Last, Before, await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
-        var resources = result.Data?.ResourcesConnection;
+        var resources = result.Data?.Resources;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

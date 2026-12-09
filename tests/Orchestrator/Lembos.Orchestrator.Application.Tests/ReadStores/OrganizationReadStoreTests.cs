@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Organization.Groups;
 using Lembos.Orchestrator.Application.Organization.Roles;
@@ -12,6 +13,9 @@ namespace Lembos.Orchestrator.Application.Tests.ReadStores;
 [TestClass]
 public class OrganizationReadStoreTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -153,13 +157,13 @@ public class OrganizationReadStoreTests
         await using var reading = _database.NewContext();
         var store = new UserReadStore(reading);
 
-        var byGroup = await store.ListAsync(new ListUsersQuery(GroupId: group.Id));
+        var byGroup = await store.ListAsync(new ListUsersFilter(GroupId: group.Id), Everything);
         Assert.AreEqual(inGroup.Id, byGroup.Items.Single().Id);
 
-        var byRole = await store.ListAsync(new ListUsersQuery(RoleId: role.Id));
+        var byRole = await store.ListAsync(new ListUsersFilter(RoleId: role.Id), Everything);
         Assert.AreEqual(outsider.Id, byRole.Items.Single().Id);
 
-        Assert.AreEqual(2, (await store.ListAsync(new ListUsersQuery())).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListUsersFilter(), Everything)).TotalCount);
     }
 
     // Why: membership is a batched field on the schema's Group type, not a column of the read model. The batch
@@ -212,7 +216,7 @@ public class OrganizationReadStoreTests
         Assert.AreEqual(1, counts[withMember.Id]);
         Assert.AreEqual(0, counts[empty.Id]);
 
-        var byMember = await store.ListAsync(new ListGroupsQuery(MemberUserId: user.Id));
+        var byMember = await store.ListAsync(new ListGroupsFilter(MemberUserId: user.Id), Everything);
         Assert.AreEqual(withMember.Id, byMember.Items.Single().Id);
     }
 
@@ -246,10 +250,10 @@ public class OrganizationReadStoreTests
         await using var reading = _database.NewContext();
         var store = new RoleReadStore(reading);
 
-        var all = await store.ListAsync(new ListRolesQuery());
+        var all = await store.ListAsync(new ListRolesFilter(), Everything);
         Assert.HasCount(1, all.Items.Single().Permissions);
 
-        Assert.AreEqual(0, (await store.ListAsync(new ListRolesQuery(IsBuiltIn: true))).TotalCount);
-        Assert.AreEqual(1, (await store.ListAsync(new ListRolesQuery(IsBuiltIn: false))).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(new ListRolesFilter(IsBuiltIn: true), Everything)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListRolesFilter(IsBuiltIn: false), Everything)).TotalCount);
     }
 }

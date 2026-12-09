@@ -79,7 +79,7 @@
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.ComponentsConnection?.Nodes ?? []).Select(item =>
+            : [.. (result.Data?.Components?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Component))];
     }
 
@@ -91,7 +91,7 @@
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.ApisConnection?.Nodes ?? []).Select(item =>
+            : [.. (result.Data?.Apis?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Api))];
     }
 
@@ -103,7 +103,7 @@
 
         return result.IsErrorResult()
             ? []
-            : [.. (result.Data?.ResourcesConnection?.Nodes ?? []).Select(item =>
+            : [.. (result.Data?.Resources?.Nodes ?? []).Select(item =>
                 new CatalogTargetOption(item.Id, item.QualifiedName, CatalogTargetTypes.Resource))];
     }
 }

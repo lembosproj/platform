@@ -4,7 +4,6 @@ using HotChocolate.Types.Pagination;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 using Lembos.Orchestrator.GraphQL.Organization.Users;
 
@@ -111,38 +110,17 @@ public static partial class GroupExecutionQueries
             new ListStepTranscriptsPastRetentionQuery(take), cancellationToken);
 
     [Operation<ListGroupExecutionsDeployingArtifactQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use groupExecutionsDeployingArtifactConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<GroupExecutionSummaryDto>> GetGroupExecutionsDeployingArtifactAsync(
-        Guid artifactId,
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListGroupExecutionsDeployingArtifactQuery, PagedResult<GroupExecutionSummaryDto>>(
-            new ListGroupExecutionsDeployingArtifactQuery(artifactId, page, pageSize), cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>groupExecutionsDeployingArtifact</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListGroupExecutionsDeployingArtifactPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<GroupExecutionSummaryDto>> GetGroupExecutionsDeployingArtifactConnectionAsync(
+    public static async Task<PageConnection<GroupExecutionSummaryDto>> GetGroupExecutionsDeployingArtifactAsync(
         PagingArguments paging,
         Guid artifactId,
         IMediator mediator,
         CancellationToken cancellationToken)
     {
         var page = await mediator
-            .SendAsync<ListGroupExecutionsDeployingArtifactPageQuery, Page<GroupExecutionSummaryDto>>(
-                new ListGroupExecutionsDeployingArtifactPageQuery(
-                    new ListGroupExecutionsDeployingArtifactQuery(artifactId),
+            .SendAsync<ListGroupExecutionsDeployingArtifactQuery, Page<GroupExecutionSummaryDto>>(
+                new ListGroupExecutionsDeployingArtifactQuery(
+                    new ListGroupExecutionsDeployingArtifactFilter(artifactId),
                     paging),
                 cancellationToken);
 

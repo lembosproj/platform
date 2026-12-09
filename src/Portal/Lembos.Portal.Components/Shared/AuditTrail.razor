@@ -99,7 +99,7 @@ else
     /// </summary>
     private bool _allowed;
 
-    private IListAuditLog_AuditLogConnection? _page;
+    private IListAuditLog_AuditLog? _page;
     private bool _busy = true;
     private string? _error;
 
@@ -316,7 +316,7 @@ else
         if (result.IsErrorResult())
             _error = result.Errors[0].Message;
         else
-            _page = result.Data?.AuditLogConnection;
+            _page = result.Data?.AuditLog;
 
         _busy = false;
         StateHasChanged();

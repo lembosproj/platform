@@ -1,6 +1,6 @@
 @page "/platform/audit-log"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListAuditEntries_AuditLogConnection_Nodes>
+@inherits EntityListPageBase<IListAuditEntries_AuditLog_Nodes>
 
 @*
     Who did what, to which thing, and when — across the whole platform.
@@ -156,7 +156,7 @@
         SetQueryParams(parameters);
     }
 
-    protected override async Task<(string?, PagedItems<IListAuditEntries_AuditLogConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListAuditEntries_AuditLog_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         ActorType? actorType = Facet(ActorTypeFacet) switch
@@ -186,7 +186,7 @@
             null, Facet(EntityTypeFacet), actorType, from, to, null, null, cancellation);
         _eventCounts = counts.IsErrorResult() ? [] : counts.Data?.AuditEventCounts ?? [];
 
-        var entries = result.Data?.AuditLogConnection;
+        var entries = result.Data?.AuditLog;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

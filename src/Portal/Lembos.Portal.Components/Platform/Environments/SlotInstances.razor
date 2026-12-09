@@ -139,7 +139,7 @@
     private const string DriftParam = "drift";
     private const string DriftedOnly = "drifted";
 
-    private IReadOnlyList<IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes> _items = [];
+    private IReadOnlyList<IGetEnvironmentWorkloads_WorkloadInstances_Nodes> _items = [];
     private int _total;
     private PageInView _page = PageInView.First;
     private PageLinks _links = PageLinks.None;
@@ -259,7 +259,7 @@
         }
         else
         {
-            var instances = result.Data?.WorkloadInstancesConnection;
+            var instances = result.Data?.WorkloadInstances;
             _items = instances?.Nodes ?? [];
             _total = instances?.TotalCount ?? _items.Count;
             _links = PageLinks.From(instances?.PageInfo, _total, PageSize);
@@ -268,12 +268,12 @@
         _busy = false;
     }
 
-    private static string SubjectName(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
+    private static string SubjectName(IGetEnvironmentWorkloads_WorkloadInstances_Nodes instance) =>
         WorkloadSubject.Of(instance)?.QualifiedName ?? $"{instance.SubjectType} {EntityRef.ShortId(instance.SubjectId)}";
 
-    private static EntityType SubjectType(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
+    private static EntityType SubjectType(IGetEnvironmentWorkloads_WorkloadInstances_Nodes instance) =>
         WorkloadSubject.Of(instance)?.Type ?? InstanceTypes.SubjectType(instance.SubjectType) ?? EntityTypes.Components;
 
-    private static string? SubjectHref(IGetEnvironmentWorkloads_WorkloadInstancesConnection_Nodes instance) =>
+    private static string? SubjectHref(IGetEnvironmentWorkloads_WorkloadInstances_Nodes instance) =>
         WorkloadSubject.Of(instance)?.Href;
 }

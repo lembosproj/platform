@@ -1,7 +1,7 @@
 # The environment blueprint versions a draft may be built from — what its Built from sheet chooses among. 50 is the
 # server's own per-field maximum; past it a picker needs search.
 query GetEnvironmentBlueprintVersionChoices {
-  blueprintsConnection(type: "Environment", status: "Active", first: 50) {
+  blueprints(type: "Environment", status: "Active", first: 50) {
     nodes {
       id
       qualifiedName
@@ -18,7 +18,7 @@ query GetEnvironmentBlueprintVersionChoices {
 # The targets a draft or one of its slots may run on. Only the ones accepting work: naming a decommissioned target
 # declares a binding that can never be made.
 query GetEnvironmentTargetChoices {
-  executionTargetsConnection(status: "Active", first: 50) {
+  executionTargets(status: "Active", first: 50) {
     nodes {
       id
       qualifiedName

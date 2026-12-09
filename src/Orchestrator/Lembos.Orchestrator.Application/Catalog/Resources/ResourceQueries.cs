@@ -33,11 +33,10 @@ public interface IResourceReadStore
 
     Task<ResourceModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
-    Task<PagedResult<ResourceModel>> ListAsync(ListResourcesQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ResourceModel>> ListPageAsync(
-        ListResourcesQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ResourceModel>> ListAsync(
+        ListResourcesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -76,37 +75,23 @@ internal sealed class GetResourceByNameQueryHandler(IResourceReadStore store)
         await store.GetByNameAsync(RequestMapping.ToQualifiedName(request.Name), cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.CatalogResourcesRead)]
-public sealed record ListResourcesQuery(
+public sealed record ListResourcesFilter(
     string? Search = null,
     string? Status = null,
     Guid? SoftwareSystemId = null,
     Guid? BlueprintId = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListResourcesQuery, PagedResult<ResourceModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListResourcesFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.CatalogResourcesRead)]
+public sealed record ListResourcesQuery(ListResourcesFilter Filter, PagingArguments Paging)
+    : IQuery<ListResourcesQuery, Page<ResourceModel>>;
 
 internal sealed class ListResourcesQueryHandler(IResourceReadStore store)
-    : IRequestHandler<ListResourcesQuery, ValueTask<PagedResult<ResourceModel>>>
-{
-    public async ValueTask<PagedResult<ResourceModel>> Handle(
-        ListResourcesQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListResourcesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.CatalogResourcesRead)]
-public sealed record ListResourcesPageQuery(ListResourcesQuery Filter, PagingArguments Paging)
-    : IQuery<ListResourcesPageQuery, Page<ResourceModel>>;
-
-internal sealed class ListResourcesPageQueryHandler(IResourceReadStore store)
-    : IRequestHandler<ListResourcesPageQuery, ValueTask<Page<ResourceModel>>>
+    : IRequestHandler<ListResourcesQuery, ValueTask<Page<ResourceModel>>>
 {
     public async ValueTask<Page<ResourceModel>> Handle(
-        ListResourcesPageQuery request,
+        ListResourcesQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }

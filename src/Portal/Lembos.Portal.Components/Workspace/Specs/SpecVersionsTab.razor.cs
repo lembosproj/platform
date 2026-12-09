@@ -156,7 +156,7 @@ public partial class SpecVersionsTab : LembosComponentBase
                 _blueprint = IsResource ? data.Resource?.Blueprint : data.Component?.Blueprint;
                 _specId = (IsResource ? data.ResourceSpec?.Id : data.ComponentSpec?.Id) ?? Guid.Empty;
                 _stages = SpecDeliveryView.Stages(data.Stages);
-                _environments = SpecDeliveryView.Environments(data.EnvironmentsConnection?.Nodes ?? [], _stages);
+                _environments = SpecDeliveryView.Environments(data.Environments?.Nodes ?? [], _stages);
                 _targetNames = (data.Targets ?? []).DistinctBy(target => target.TargetId)
                     .ToDictionary(target => target.TargetId, target => target.QualifiedName);
             }

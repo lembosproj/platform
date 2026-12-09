@@ -73,24 +73,4 @@ internal static class ReadStoreMapping
     internal static Application.Governance.Policies.PolicyScopeDto ToScopeDto(
         Domain.Aggregates.Governance.Policies.PolicyScope scope) =>
         new([.. scope.EntityTypes], [.. scope.SpecificEntities.Select(reference => reference.ToString())]);
-
-    /// <summary>
-    /// Clamps paging so a caller cannot ask for an unbounded page. The limit is the contract's own
-    /// <see cref="Paging.MaxPageSize"/>, so the API and the store agree on one number.
-    /// </summary>
-    /// <remarks>
-    /// Every page's order must end on something unique: the id, unless a unique name already does. When two rows can
-    /// tie, the database may put either first on each read, so a row at a page's edge is shown twice or not at all.
-    /// </remarks>
-    internal static (int Page, int PageSize, int Skip) Normalize(int page, int pageSize)
-    {
-        var safePage = page < 1 ? Paging.DefaultPage : page;
-        var safeSize = pageSize switch
-        {
-            < 1 => Paging.DefaultPageSize,
-            > Paging.MaxPageSize => Paging.MaxPageSize,
-            _ => pageSize
-        };
-        return (safePage, safeSize, (safePage - 1) * safeSize);
-    }
 }

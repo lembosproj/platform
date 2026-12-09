@@ -75,7 +75,7 @@
     /// <summary>An environment's name by id. The page holds the names, because its band needs them too.</summary>
     [Parameter, EditorRequired] public Func<Guid, string> EnvironmentName { get; set; } = null!;
 
-    private IReadOnlyList<IListGeneratedTargets_ExecutionTargetsConnection_Nodes> _items = [];
+    private IReadOnlyList<IListGeneratedTargets_ExecutionTargets_Nodes> _items = [];
     private int _total;
     private PageInView _page = PageInView.First;
     private PageLinks _links = PageLinks.None;
@@ -142,7 +142,7 @@
         }
         else
         {
-            var targets = result.Data?.ExecutionTargetsConnection;
+            var targets = result.Data?.ExecutionTargets;
             _items = targets?.Nodes ?? [];
             _total = targets?.TotalCount ?? _items.Count;
             _links = PageLinks.From(targets?.PageInfo, _total, PageSize);

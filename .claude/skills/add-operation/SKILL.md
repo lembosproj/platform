@@ -79,10 +79,9 @@ Rules:
   question, a Domain `I<Aggregate>Reader`. Narrow in SQL, then ask the aggregate — never re-express a
   domain rule as a SQL predicate.
 - Read models are named `…Model` (or `…Dto` for nested shapes), never `…Response`.
-- A new list is a page query: `ListXPageQuery(ListXQuery Filter, PagingArguments Paging)` returning GreenDonut's
-  `Page<T>` (`GreenDonut.Data.Primitives`, allowed in the Application layer). The filter record holds the filters only.
-  The 22 lists that predate 1.0 also keep an offset query (`Page`/`PageSize`, `PagedResult<T>`) for their deprecated
-  offset field; a new list gets no offset twin (ADR009).
+- A list is `ListXQuery(ListXFilter Filter, PagingArguments Paging)` returning GreenDonut's `Page<T>`
+  (`GreenDonut.Data.Primitives`, allowed in the Application layer). `ListXFilter` is a plain record of the filters,
+  with no paging and no `[RequiresPermission]`: the query carries that (ADR009).
 
 ## 3. Validator — shape only
 
@@ -120,9 +119,9 @@ In `src/Orchestrator/Lembos.Orchestrator.GraphQL/<Module>/<Aggregate>/`:
   existing `Reread` helper. A type with no payload yet gets a `<Type>Payload` record beside its mutations, as
   `ApiPayload` is (ADR009); an id is `IdPayload`, a count `CountPayload`.
 - **Query** — a method on `[QueryType] <Aggregate>Queries` with `[Operation<TQuery>]`. A list is a connection,
-  `<list>Connection`: `[UseConnection(IncludeTotalCount = true)]`, a `PagingArguments paging` parameter, and
-  `new PageConnection<TModel>(page)` (see `GetApisConnectionAsync`). The deprecated offset fields beside the old
-  lists (`[UseOffsetPaging]`, `OffsetPaging.ToPage`) are kept until 2.0 and never copied.
+  named for the list (`apis`): `[UseConnection(IncludeTotalCount = true)]`, a `PagingArguments paging` parameter, and
+  `new PageConnection<TModel>(page)` (see `GetApisAsync`). There is no offset paging; a work list the platform's
+  machines sweep takes a `take` size instead (ADR009).
 - **Related entity on a model** — a resolver on `[ObjectType<TModel>] <Aggregate>Node`, with
   `[FieldPermission(PermissionNames.X)]` for the *related* entity's read permission, resolved through a
   `[DataLoader]` (batched by-ids on the read store) — never a per-row query.

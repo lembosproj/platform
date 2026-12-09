@@ -150,54 +150,58 @@ internal sealed class GetWorkflowQueryHandler(
 /// Words in a row's title. A title is worked out as the row is read (<see cref="WorkflowDetailReader"/>), not stored, so
 /// a search reads the newest <see cref="ListActivityQueryHandler.Searched"/> workflows and matches their titles.
 /// </param>
-[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListActivityQuery(
+public sealed record ListActivityFilter(
     Guid SubjectId,
     IReadOnlyList<string>? Types = null,
     IReadOnlyList<string>? Statuses = null,
-    int Page = 1,
-    int PageSize = Paging.DefaultPageSize,
-    string? Search = null) : IQuery<ListActivityQuery, PagedResult<WorkflowSummaryDto>>;
+    string? Search = null);
+
+/// <summary>The work of <see cref="ListActivityFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
+public sealed record ListActivityQuery(ListActivityFilter Filter, PagingArguments Paging)
+    : IQuery<ListActivityQuery, Page<WorkflowSummaryDto>>;
 
 internal sealed class ListActivityQueryHandler(
+    IWorkflowReadStore store,
     IWorkflowReader workflows,
     WorkflowDetailReader details,
-    ActivitySubjectResolver subjects) : IRequestHandler<ListActivityQuery, ValueTask<PagedResult<WorkflowSummaryDto>>>
+    ActivitySubjectResolver subjects) : IRequestHandler<ListActivityQuery, ValueTask<Page<WorkflowSummaryDto>>>
 {
-    public async ValueTask<PagedResult<WorkflowSummaryDto>> Handle(ListActivityQuery request, CancellationToken cancellationToken)
+    public async ValueTask<Page<WorkflowSummaryDto>> Handle(
+        ListActivityQuery request,
+        CancellationToken cancellationToken)
     {
-        var (types, statuses) = Parse(request);
-        var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, Paging.MaxPageSize);
+        var (types, statuses) = Parse(request.Filter);
 
         if (types.Count == 0)
-            return new PagedResult<WorkflowSummaryDto>([], page, pageSize, 0);
+            return Page<WorkflowSummaryDto>.Empty;
 
-        var filter = await subjects.FilterOfAsync(request.SubjectId, types, statuses, cancellationToken);
+        var filter = await subjects.FilterOfAsync(request.Filter.SubjectId, types, statuses, cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(request.Search))
+        // A title is worked out as a row is read, so a search pages the rows it matched, in memory.
+        if (!string.IsNullOrWhiteSpace(request.Filter.Search))
         {
-            var matches = await SearchAsync(workflows, details, filter, request.Search.Trim(), cancellationToken);
+            var matches = await SearchAsync(filter, request.Filter.Search.Trim(), cancellationToken);
 
-            return new PagedResult<WorkflowSummaryDto>(
-                [.. matches.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, matches.Count);
+            return matches.ToKeysetPage(
+                row => new NewestFirst(row.CreatedAt, row.Id), NewestFirst.Order, request.Paging);
         }
 
-        var (found, total) = await workflows.PageAsync(filter, (page - 1) * pageSize, pageSize, cancellationToken);
-        List<WorkflowSummaryDto> rows = [];
+        var page = await store.PageAsync(filter, request.Paging, cancellationToken);
+        Dictionary<Guid, WorkflowSummaryDto> rows = [];
 
-        foreach (var workflow in found)
+        foreach (var workflow in page)
         {
             if (await details.SummarizeAsync(workflow, cancellationToken) is { } row)
-                rows.Add(row);
+                rows[workflow.Id] = row;
         }
 
-        return new PagedResult<WorkflowSummaryDto>(rows, page, pageSize, total);
+        return page.MapItems(request.Paging, workflow => rows.GetValueOrDefault(workflow.Id));
     }
 
     /// <summary>The types and statuses the request names, the types narrowed to those an Activity tab lists.</summary>
-    internal static (IReadOnlyList<WorkflowType> Types, IReadOnlyList<AttemptStatus> Statuses) Parse(
-        ListActivityQuery request)
+    private static (IReadOnlyList<WorkflowType> Types, IReadOnlyList<AttemptStatus> Statuses) Parse(
+        ListActivityFilter request)
     {
         var listed = ActivitySubjectResolver.Listed;
         var asked = (request.Types ?? []).Select(type => RequestMapping.ToEnum<WorkflowType>(type, "types")).ToList();
@@ -215,9 +219,7 @@ internal sealed class ListActivityQueryHandler(
     /// <summary>
     /// The newest <see cref="Searched"/> workflows whose titles hold <paramref name="term"/>, newest first.
     /// </summary>
-    internal static async Task<List<WorkflowSummaryDto>> SearchAsync(
-        IWorkflowReader workflows,
-        WorkflowDetailReader details,
+    private async Task<List<WorkflowSummaryDto>> SearchAsync(
         WorkflowFilter filter,
         string term,
         CancellationToken cancellationToken)
@@ -235,52 +237,6 @@ internal sealed class ListActivityQueryHandler(
         }
 
         return matches;
-    }
-}
-
-/// <summary>The work of <see cref="ListActivityQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListActivityPageQuery(ListActivityQuery Filter, PagingArguments Paging)
-    : IQuery<ListActivityPageQuery, Page<WorkflowSummaryDto>>;
-
-internal sealed class ListActivityPageQueryHandler(
-    IWorkflowReadStore store,
-    IWorkflowReader workflows,
-    WorkflowDetailReader details,
-    ActivitySubjectResolver subjects) : IRequestHandler<ListActivityPageQuery, ValueTask<Page<WorkflowSummaryDto>>>
-{
-    public async ValueTask<Page<WorkflowSummaryDto>> Handle(
-        ListActivityPageQuery request,
-        CancellationToken cancellationToken)
-    {
-        var (types, statuses) = ListActivityQueryHandler.Parse(request.Filter);
-
-        if (types.Count == 0)
-            return Page<WorkflowSummaryDto>.Empty;
-
-        var filter = await subjects.FilterOfAsync(request.Filter.SubjectId, types, statuses, cancellationToken);
-
-        // A title is worked out as a row is read, so a search pages the rows it matched, in memory.
-        if (!string.IsNullOrWhiteSpace(request.Filter.Search))
-        {
-            var matches = await ListActivityQueryHandler.SearchAsync(
-                workflows, details, filter, request.Filter.Search.Trim(), cancellationToken);
-
-            return matches.ToKeysetPage(
-                row => new NewestFirst(row.CreatedAt, row.Id), NewestFirst.Order, request.Paging);
-        }
-
-        var page = await store.PageAsync(filter, request.Paging, cancellationToken);
-        Dictionary<Guid, WorkflowSummaryDto> rows = [];
-
-        foreach (var workflow in page)
-        {
-            if (await details.SummarizeAsync(workflow, cancellationToken) is { } row)
-                rows[workflow.Id] = row;
-        }
-
-        return page.MapItems(request.Paging, workflow => rows.GetValueOrDefault(workflow.Id));
     }
 
     private sealed record NewestFirst(DateTimeOffset CreatedAt, Guid Id)
@@ -303,7 +259,7 @@ public interface IWorkflowReadStore
 
 /// <summary>
 /// How much work about a subject there is, of each type that its Activity lists. It matches work as
-/// <see cref="ListActivityQuery"/> does with no filter: the subject's own work only.
+/// <see cref="ListActivityFilter"/> does with no filter: the subject's own work only.
 /// </summary>
 [RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
 public sealed record CountActivityQuery(Guid SubjectId) : IQuery<CountActivityQuery, ActivityCountsDto>;

@@ -106,13 +106,10 @@ public interface IServiceAccountReadStore
 {
     Task<ServiceAccountModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<PagedResult<ServiceAccountModel>> ListAsync(
-        ListServiceAccountsQuery query,
-        CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ServiceAccountModel>> ListPageAsync(
-        ListServiceAccountsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ServiceAccountModel>> ListAsync(
+        ListServiceAccountsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -165,37 +162,23 @@ internal sealed class GetServiceAccountByIdQueryHandler(IServiceAccountReadStore
 /// Not filtered by default, so it does not hide the platform's own account. "Which machines can act here" is a question
 /// asked during an incident. An answer that silently leaves out the most privileged principal is worse than no answer.
 /// </remarks>
-[RequiresPermission(PermissionNames.OrganizationServiceAccountsRead)]
-public sealed record ListServiceAccountsQuery(
+public sealed record ListServiceAccountsFilter(
     string? Search = null,
     string? Status = null,
-    bool? RequiresDelegation = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize)
-    : IQuery<ListServiceAccountsQuery, PagedResult<ServiceAccountModel>>;
+    bool? RequiresDelegation = null);
+
+/// <summary>The rows of <see cref="ListServiceAccountsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.OrganizationServiceAccountsRead)]
+public sealed record ListServiceAccountsQuery(ListServiceAccountsFilter Filter, PagingArguments Paging)
+    : IQuery<ListServiceAccountsQuery, Page<ServiceAccountModel>>;
 
 internal sealed class ListServiceAccountsQueryHandler(IServiceAccountReadStore store)
-    : IRequestHandler<ListServiceAccountsQuery, ValueTask<PagedResult<ServiceAccountModel>>>
-{
-    public async ValueTask<PagedResult<ServiceAccountModel>> Handle(
-        ListServiceAccountsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListServiceAccountsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationServiceAccountsRead)]
-public sealed record ListServiceAccountsPageQuery(ListServiceAccountsQuery Filter, PagingArguments Paging)
-    : IQuery<ListServiceAccountsPageQuery, Page<ServiceAccountModel>>;
-
-internal sealed class ListServiceAccountsPageQueryHandler(IServiceAccountReadStore store)
-    : IRequestHandler<ListServiceAccountsPageQuery, ValueTask<Page<ServiceAccountModel>>>
+    : IRequestHandler<ListServiceAccountsQuery, ValueTask<Page<ServiceAccountModel>>>
 {
     public async ValueTask<Page<ServiceAccountModel>> Handle(
-        ListServiceAccountsPageQuery request,
+        ListServiceAccountsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

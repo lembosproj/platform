@@ -24,6 +24,9 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 [TestClass]
 public class CheckActivityTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -159,13 +162,13 @@ public class CheckActivityTests
         return await SaveAsync(InspectWorkflow.For(observation, tool, createdById: null), ended: true, [.. found]);
     }
 
-    private async Task<PagedResult<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, ICurrentPrincipal reader, params string[] types)
+    private async Task<Page<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, ICurrentPrincipal reader, params string[] types)
     {
         await using var reading = _database.NewContext();
 
         return await new ListActivityQueryHandler(
-                new WorkflowRepository(reading), DeliveryScenario.Details(reading, reader), DeliveryScenario.ActivitySubjects(reading, reader))
-            .Handle(new ListActivityQuery(subjectId, types), CancellationToken.None);
+                new WorkflowReadStore(reading), new WorkflowRepository(reading), DeliveryScenario.Details(reading, reader), DeliveryScenario.ActivitySubjects(reading, reader))
+            .Handle(new ListActivityQuery(new ListActivityFilter(subjectId, types), Everything), CancellationToken.None);
     }
 
     private async Task<Page<WorkflowSummaryDto>> ActivityPageAsync(
@@ -173,12 +176,12 @@ public class CheckActivityTests
     {
         await using var reading = _database.NewContext();
 
-        return await new ListActivityPageQueryHandler(
+        return await new ListActivityQueryHandler(
                 new WorkflowReadStore(reading),
                 new WorkflowRepository(reading),
                 DeliveryScenario.Details(reading, reader),
                 DeliveryScenario.ActivitySubjects(reading, reader))
-            .Handle(new ListActivityPageQuery(new ListActivityQuery(subjectId, Search: search), paging), CancellationToken.None);
+            .Handle(new ListActivityQuery(new ListActivityFilter(subjectId, Search: search), paging), CancellationToken.None);
     }
 
     private async Task<ActivityCountsDto> CountsAsync(Guid subjectId, ICurrentPrincipal reader)
@@ -341,7 +344,7 @@ public class CheckActivityTests
 
         // When
         Guid[] subjectIds = [subjects.Scenario.ExecutionTarget.Id, subjects.Credential.Id, subjects.Zone.Id];
-        List<PagedResult<WorkflowSummaryDto>> listed = [];
+        List<Page<WorkflowSummaryDto>> listed = [];
         List<ActivityCountsDto> counted = [];
 
         foreach (var subjectId in subjectIds)
@@ -351,7 +354,7 @@ public class CheckActivityTests
         }
 
         // Then
-        Assert.IsTrue(listed.All(page => page.Items.Count == 0 && page.TotalCount == 0));
+        Assert.IsTrue(listed.All(page => page.Items.Length == 0 && page.TotalCount is null or 0));
         Assert.IsTrue(counted.All(counts => counts.Total == 0));
     }
 

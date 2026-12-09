@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
@@ -21,6 +22,9 @@ namespace Lembos.Orchestrator.Application.Tests.ReadStores;
 [TestClass]
 public class AuditLogReadStoreTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -53,7 +57,7 @@ public class AuditLogReadStoreTests
         await using var reading = _database.NewContext();
         var store = new AuditLogReadStore(reading);
 
-        var trail = await store.ListAsync(new ListAuditLogQuery(SubjectType: "component", SubjectId: component.Id));
+        var trail = await store.ListAsync(new ListAuditLogFilter(SubjectType: "component", SubjectId: component.Id), Everything);
         var entities = trail.Items.Select(entry => entry.EntityId).ToHashSet();
 
         Assert.Contains(component.Id, entities, "The subject's own entries are missing from its trail.");
@@ -77,9 +81,9 @@ public class AuditLogReadStoreTests
 
         await using var reading = _database.NewContext();
         var trail = await new AuditLogReadStore(reading)
-            .ListAsync(new ListAuditLogQuery(SubjectType: "component", SubjectId: component.Id));
+            .ListAsync(new ListAuditLogFilter(SubjectType: "component", SubjectId: component.Id), Everything);
 
-        Assert.IsGreaterThan(0, trail.TotalCount, "Creating the component wrote nothing a subject read finds.");
+        Assert.IsGreaterThan(0, trail.TotalCount ?? 0, "Creating the component wrote nothing a subject read finds.");
         Assert.IsTrue(trail.Items.All(entry => entry.EntityId == component.Id));
     }
 
@@ -98,9 +102,9 @@ public class AuditLogReadStoreTests
         await _database.Context.SaveChangesAsync();
 
         await using var reading = _database.NewContext();
-        var trail = await new AuditLogReadStore(reading).ListAsync(new ListAuditLogQuery(EntityId: component.Id));
+        var trail = await new AuditLogReadStore(reading).ListAsync(new ListAuditLogFilter(EntityId: component.Id), Everything);
 
-        Assert.IsGreaterThan(0, trail.TotalCount);
+        Assert.IsGreaterThan(0, trail.TotalCount ?? 0);
         Assert.IsTrue(trail.Items.All(entry => entry.EntityId == component.Id), "The spec's entries came back for the entity alone.");
     }
 
@@ -121,14 +125,14 @@ public class AuditLogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new AuditLogReadStore(reading);
-        var whole = new ListAuditLogQuery(SubjectType: "component", SubjectId: component.Id);
+        var whole = new ListAuditLogFilter(SubjectType: "component", SubjectId: component.Id);
 
         var counts = await store.CountByEventAsync(whole);
         Assert.IsGreaterThan(1, counts.Count, "The trail should hold more than one event for this test to mean anything.");
-        Assert.AreEqual((await store.ListAsync(whole)).TotalCount, counts.Sum(count => count.Count));
+        Assert.AreEqual((await store.ListAsync(whole, Everything)).TotalCount, counts.Sum(count => count.Count));
 
         var picked = counts[0].EventName;
-        var narrowed = await store.ListAsync(whole with { EventNames = [picked] });
+        var narrowed = await store.ListAsync(whole with { EventNames = [picked] }, Everything);
         Assert.AreEqual(counts[0].Count, narrowed.TotalCount);
         Assert.IsTrue(narrowed.Items.All(entry => entry.EventName == picked));
 

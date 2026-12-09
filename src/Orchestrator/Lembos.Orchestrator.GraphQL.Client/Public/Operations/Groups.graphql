@@ -12,7 +12,7 @@
 # can reason about, and the alternative was a list of every group in the organisation of which all but a
 # handful produce a refusal on save.
 query SearchGroups($search: String, $memberUserId: UUID, $first: Int) {
-  groupsConnection(search: $search, memberUserId: $memberUserId, first: $first) {
+  groups(search: $search, memberUserId: $memberUserId, first: $first) {
     totalCount
     nodes {
       id
@@ -23,7 +23,7 @@ query SearchGroups($search: String, $memberUserId: UUID, $first: Int) {
 }
 
 query ListGroups($search: String, $status: String, $parentGroupId: UUID, $first: Int, $after: String, $last: Int, $before: String) {
-  groupsConnection(
+  groups(
     search: $search
     status: $status
     parentGroupId: $parentGroupId
@@ -85,7 +85,7 @@ query GetGroup($id: UUID!) {
 
 # The groups nested directly under this one, a page at a time: "what is under this" is the question that grows.
 query ListChildGroups($parentGroupId: UUID!, $search: String, $first: Int, $after: String, $last: Int, $before: String) {
-  groupsConnection(parentGroupId: $parentGroupId, search: $search, first: $first, after: $after, last: $last, before: $before) {
+  groups(parentGroupId: $parentGroupId, search: $search, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

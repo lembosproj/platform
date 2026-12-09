@@ -204,20 +204,15 @@ public sealed class ArchivePolicyCommandValidator : AbstractValidator<ArchivePol
     }
 }
 
-public sealed class ListPoliciesQueryValidator : AbstractValidator<ListPoliciesQuery>
-{
-    public ListPoliciesQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 
 public sealed class ListAuditLogQueryValidator : AbstractValidator<ListAuditLogQuery>
 {
     public ListAuditLogQueryValidator()
     {
-        this.PagingRules(query => query.Page, query => query.PageSize);
         // An inverted range silently returns nothing, which reads as "no activity" rather than as a bad query.
-        RuleFor(query => query)
-            .Must(query => query.From is null || query.To is null || query.From <= query.To)
+        RuleFor(query => query.Filter)
+            .Must(filter => filter.From is null || filter.To is null || filter.From <= filter.To)
             .WithName("From")
             .WithMessage("'From' must not be later than 'To'.");
     }

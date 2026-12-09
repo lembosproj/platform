@@ -30,12 +30,6 @@ public sealed class RenameBusinessDomainCommandValidator : AbstractValidator<Ren
     }
 }
 
-public sealed class ListBusinessDomainsQueryValidator : AbstractValidator<ListBusinessDomainsQuery>
-{
-    public ListBusinessDomainsQueryValidator() =>
-        this.PagingRules(query => query.Page, query => query.PageSize);
-}
-
 public sealed class CreateSoftwareSystemCommandValidator : AbstractValidator<CreateSoftwareSystemCommand>
 {
     public CreateSoftwareSystemCommandValidator()
@@ -52,12 +46,6 @@ public sealed class RenameSoftwareSystemCommandValidator : AbstractValidator<Ren
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.Name).QualifiedName();
     }
-}
-
-public sealed class ListSoftwareSystemsQueryValidator : AbstractValidator<ListSoftwareSystemsQuery>
-{
-    public ListSoftwareSystemsQueryValidator() =>
-        this.PagingRules(query => query.Page, query => query.PageSize);
 }
 
 public sealed class CreateComponentCommandValidator : AbstractValidator<CreateComponentCommand>
@@ -88,12 +76,6 @@ public sealed class ChangeComponentBlueprintCommandValidator : AbstractValidator
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.BlueprintId).RequiredId();
     }
-}
-
-public sealed class ListComponentsQueryValidator : AbstractValidator<ListComponentsQuery>
-{
-    public ListComponentsQueryValidator() =>
-        this.PagingRules(query => query.Page, query => query.PageSize);
 }
 
 public sealed class CreateApiCommandValidator : AbstractValidator<CreateApiCommand>
@@ -187,10 +169,6 @@ public sealed class DiscardApiSpecDraftCommandValidator : AbstractValidator<Disc
     }
 }
 
-public sealed class ListApisQueryValidator : AbstractValidator<ListApisQuery>
-{
-    public ListApisQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class CreateResourceCommandValidator : AbstractValidator<CreateResourceCommand>
 {
@@ -212,7 +190,3 @@ public sealed class RenameResourceCommandValidator : AbstractValidator<RenameRes
     }
 }
 
-public sealed class ListResourcesQueryValidator : AbstractValidator<ListResourcesQuery>
-{
-    public ListResourcesQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}

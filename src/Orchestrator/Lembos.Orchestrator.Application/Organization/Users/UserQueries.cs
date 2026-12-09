@@ -43,11 +43,10 @@ public interface IUserReadStore
 {
     Task<UserModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<PagedResult<UserModel>> ListAsync(ListUsersQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<UserModel>> ListPageAsync(
-        ListUsersQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<UserModel>> ListAsync(
+        ListUsersFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -87,38 +86,24 @@ internal sealed class GetUserByIdQueryHandler(IUserReadStore store)
         await store.GetByIdAsync(request.Id, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.OrganizationUsersRead)]
-public sealed record ListUsersQuery(
+public sealed record ListUsersFilter(
     string? Search = null,
     string? Status = null,
     Guid? GroupId = null,
-    Guid? RoleId = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize)
-    : IQuery<ListUsersQuery, PagedResult<UserModel>>;
+    Guid? RoleId = null);
+
+/// <summary>The rows of <see cref="ListUsersFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.OrganizationUsersRead)]
+public sealed record ListUsersQuery(ListUsersFilter Filter, PagingArguments Paging)
+    : IQuery<ListUsersQuery, Page<UserModel>>;
 
 internal sealed class ListUsersQueryHandler(IUserReadStore store)
-    : IRequestHandler<ListUsersQuery, ValueTask<PagedResult<UserModel>>>
-{
-    public async ValueTask<PagedResult<UserModel>> Handle(
-        ListUsersQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListUsersQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationUsersRead)]
-public sealed record ListUsersPageQuery(ListUsersQuery Filter, PagingArguments Paging)
-    : IQuery<ListUsersPageQuery, Page<UserModel>>;
-
-internal sealed class ListUsersPageQueryHandler(IUserReadStore store)
-    : IRequestHandler<ListUsersPageQuery, ValueTask<Page<UserModel>>>
+    : IRequestHandler<ListUsersQuery, ValueTask<Page<UserModel>>>
 {
     public async ValueTask<Page<UserModel>> Handle(
-        ListUsersPageQuery request,
+        ListUsersQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Infrastructure;
 using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Application.Infrastructure.Artifacts;
@@ -14,6 +15,9 @@ namespace Lembos.Orchestrator.Application.Tests.ReadStores;
 [TestClass]
 public class InfrastructureReadStoreTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -250,7 +254,7 @@ public class InfrastructureReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new BlueprintReadStore(reading);
-        var page = await store.ListAsync(new ListBlueprintsQuery());
+        var page = await store.ListAsync(new ListBlueprintsFilter(), Everything);
 
         Assert.AreEqual(2, page.TotalCount);
 
@@ -272,10 +276,10 @@ public class InfrastructureReadStoreTests
         await using var reading = _database.NewContext();
         var store = new BlueprintReadStore(reading);
 
-        Assert.AreEqual(1, (await store.ListAsync(new ListBlueprintsQuery(Type: "Component"))).TotalCount);
-        Assert.AreEqual(2, (await store.ListAsync(new ListBlueprintsQuery(ToolType: "Terraform"))).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListBlueprintsFilter(Type: "Component"), Everything)).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListBlueprintsFilter(ToolType: "Terraform"), Everything)).TotalCount);
         Assert.AreEqual(1, (await store.ListAsync(
-            new ListBlueprintsQuery(Type: "Environment", ToolType: "Terraform"))).TotalCount);
+            new ListBlueprintsFilter(Type: "Environment", ToolType: "Terraform"), Everything)).TotalCount);
     }
 
     [TestMethod]
@@ -348,9 +352,9 @@ public class InfrastructureReadStoreTests
         await using var reading = _database.NewContext();
         var store = new ArtifactReadStore(reading);
 
-        Assert.AreEqual(2, (await store.ListAsync(new ListArtifactsQuery(ComponentId: componentId))).TotalCount);
-        Assert.AreEqual(1, (await store.ListAsync(new ListArtifactsQuery(Status: "Quarantined"))).TotalCount);
-        Assert.AreEqual(0, (await store.ListAsync(new ListArtifactsQuery(ComponentId: Guid.CreateVersion7()))).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListArtifactsFilter(ComponentId: componentId), Everything)).TotalCount);
+        Assert.AreEqual(1, (await store.ListAsync(new ListArtifactsFilter(Status: "Quarantined"), Everything)).TotalCount);
+        Assert.AreEqual(0, (await store.ListAsync(new ListArtifactsFilter(ComponentId: Guid.CreateVersion7()), Everything)).TotalCount);
     }
 
     [TestMethod]
@@ -390,13 +394,13 @@ public class InfrastructureReadStoreTests
 
         // Provider is derived from the target's type rather than stored, so filtering by it has to
         // resolve to the types that yield it.
-        Assert.AreEqual(2, (await store.ListAsync(new ListExecutionTargetsQuery(Provider: "aws"))).TotalCount);
+        Assert.AreEqual(2, (await store.ListAsync(new ListExecutionTargetsFilter(Provider: "aws"), Everything)).TotalCount);
         Assert.AreEqual(
             1,
-            (await store.ListAsync(new ListExecutionTargetsQuery(Type: "KubernetesCluster"))).TotalCount);
+            (await store.ListAsync(new ListExecutionTargetsFilter(Type: "KubernetesCluster"), Everything)).TotalCount);
         // Capability is filtered after materialisation because it lives in a converted JSON column, so it
         // narrows the page rather than the count.
-        var byCapability = await store.ListAsync(new ListExecutionTargetsQuery(Capability: "gpu"));
+        var byCapability = await store.ListAsync(new ListExecutionTargetsFilter(Capability: "gpu"), Everything);
         Assert.HasCount(1, byCapability.Items);
         Assert.AreEqual("default/aws-us", byCapability.Items.Single().QualifiedName);
     }
@@ -418,8 +422,8 @@ public class InfrastructureReadStoreTests
         var store = new ExecutionTargetReadStore(reading);
 
         // When
-        var children = await store.ListAsync(new ListExecutionTargetsQuery(ParentId: parent.Id));
-        var none = await store.ListAsync(new ListExecutionTargetsQuery(ParentId: unrelated.Id));
+        var children = await store.ListAsync(new ListExecutionTargetsFilter(ParentId: parent.Id), Everything);
+        var none = await store.ListAsync(new ListExecutionTargetsFilter(ParentId: unrelated.Id), Everything);
 
         // Then
         Assert.AreEqual(2, children.TotalCount);

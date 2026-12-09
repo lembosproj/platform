@@ -39,11 +39,10 @@ public interface IRoleReadStore
 {
     Task<RoleModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<PagedResult<RoleModel>> ListAsync(ListRolesQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<RoleModel>> ListPageAsync(
-        ListRolesQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<RoleModel>> ListAsync(
+        ListRolesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -65,37 +64,23 @@ internal sealed class GetRoleByIdQueryHandler(IRoleReadStore store)
         await store.GetByIdAsync(request.Id, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.OrganizationRolesRead)]
-public sealed record ListRolesQuery(
+public sealed record ListRolesFilter(
     string? Search = null,
     string? Status = null,
-    bool? IsBuiltIn = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize)
-    : IQuery<ListRolesQuery, PagedResult<RoleModel>>;
+    bool? IsBuiltIn = null);
+
+/// <summary>The rows of <see cref="ListRolesFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.OrganizationRolesRead)]
+public sealed record ListRolesQuery(ListRolesFilter Filter, PagingArguments Paging)
+    : IQuery<ListRolesQuery, Page<RoleModel>>;
 
 internal sealed class ListRolesQueryHandler(IRoleReadStore store)
-    : IRequestHandler<ListRolesQuery, ValueTask<PagedResult<RoleModel>>>
-{
-    public async ValueTask<PagedResult<RoleModel>> Handle(
-        ListRolesQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListRolesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationRolesRead)]
-public sealed record ListRolesPageQuery(ListRolesQuery Filter, PagingArguments Paging)
-    : IQuery<ListRolesPageQuery, Page<RoleModel>>;
-
-internal sealed class ListRolesPageQueryHandler(IRoleReadStore store)
-    : IRequestHandler<ListRolesPageQuery, ValueTask<Page<RoleModel>>>
+    : IRequestHandler<ListRolesQuery, ValueTask<Page<RoleModel>>>
 {
     public async ValueTask<Page<RoleModel>> Handle(
-        ListRolesPageQuery request,
+        ListRolesQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

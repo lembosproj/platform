@@ -84,7 +84,7 @@ public partial class ActivityTab : LembosComponentBase
 
     private bool Narrows => _type is not null || _status is not null || _search is not null;
 
-    /// <summary>Words in a row's title. The server reads the newest work for it (<c>ListActivityQuery.Search</c>).</summary>
+    /// <summary>Words in a row's title. The server reads the newest work for it (<c>ListActivityFilter.Search</c>).</summary>
     private string? _search;
 
     /// <summary>A new search starts at the first page, as a filter does.</summary>
@@ -202,7 +202,7 @@ public partial class ActivityTab : LembosComponentBase
             return;
         }
 
-        var activity = result.Data?.ActivityConnection;
+        var activity = result.Data?.Activity;
         IReadOnlyList<IActivityRowFields> rows = [.. (activity?.Nodes ?? []).Cast<IActivityRowFields>()];
         var compared = await ComparedAsync(rows);
 

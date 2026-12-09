@@ -53,21 +53,8 @@ internal sealed class UserReadStore(OrchestratorDbContext context) : IUserReadSt
             .ToLookup(row => row.Id, row => new UserGroupDto(row.Group.Id, row.Group.Name));
     }
 
-    public async Task<PagedResult<UserModel>> ListAsync(
-        ListUsersQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<UserModel>([.. items.Select(user => Map(user)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<UserModel>> ListPageAsync(
-        ListUsersQuery filter,
+    public async Task<Page<UserModel>> ListAsync(
+        ListUsersFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -76,7 +63,7 @@ internal sealed class UserReadStore(OrchestratorDbContext context) : IUserReadSt
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<User> Listed(ListUsersQuery query)
+    private IQueryable<User> Listed(ListUsersFilter query)
     {
         var source = context.Users.AsNoTracking();
 

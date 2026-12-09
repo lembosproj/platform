@@ -62,21 +62,8 @@ internal sealed class BlueprintReadStore(OrchestratorDbContext context) : IBluep
         return blueprintId == Guid.Empty ? null : await GetByIdAsync(blueprintId, ct);
     }
 
-    public async Task<PagedResult<BlueprintModel>> ListAsync(
-        ListBlueprintsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var rows = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<BlueprintModel>([.. rows.Select(blueprint => Map(blueprint)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<BlueprintModel>> ListPageAsync(
-        ListBlueprintsQuery filter,
+    public async Task<Page<BlueprintModel>> ListAsync(
+        ListBlueprintsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -85,7 +72,7 @@ internal sealed class BlueprintReadStore(OrchestratorDbContext context) : IBluep
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Blueprint> Listed(ListBlueprintsQuery query)
+    private IQueryable<Blueprint> Listed(ListBlueprintsFilter query)
     {
         var source = context.Blueprints.AsNoTracking();
 

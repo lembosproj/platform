@@ -16,7 +16,7 @@ internal sealed class WorkflowReadStore(OrchestratorDbContext context) : IWorkfl
         CancellationToken ct = default)
     {
         // The page's rows first, then each whole: paging a query that brings its groups and attempts would page their
-        // rows. The same reason as the repository's offset page.
+        // rows.
         var page = await WorkflowRepository.Matching(context, filter)
             .AsNoTracking()
             .OrderByDescending(workflow => workflow.CreatedAt)

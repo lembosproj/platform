@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
@@ -302,7 +303,7 @@ public class DriftCheckTests
         var entries = (await new ListAuditLogQueryHandler(
                 new AuditLogReadStore(reading),
                 new AuditedWorkflows(new GroupExecutionReadStore(reading), new BlueprintRepository(reading)))
-            .Handle(new ListAuditLogQuery(PageSize: 50), CancellationToken.None)).Items;
+            .Handle(new ListAuditLogQuery(new ListAuditLogFilter(), new PagingArguments(50)), CancellationToken.None)).Items;
 
         // Then
         var made = entries.Single(entry => entry.EventName == "workflow-created" && entry.EntityId == group.WorkflowId);

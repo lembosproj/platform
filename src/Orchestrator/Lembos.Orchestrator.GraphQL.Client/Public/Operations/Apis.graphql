@@ -15,7 +15,7 @@ query ListApis(
   $before: String
   $ownerIds: [UUID!]
 ) {
-  apisConnection(
+  apis(
     search: $search
     type: $type
     lifecycle: $lifecycle

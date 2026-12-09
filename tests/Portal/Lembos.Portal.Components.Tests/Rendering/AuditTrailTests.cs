@@ -30,10 +30,10 @@ public class AuditTrailTests : PortalTestContext
 
         Answers[typeof(IListAuditLogResult)] = Stub.Of<IListAuditLogResult>(new
         {
-            AuditLogConnection = Stub.For<IListAuditLogResult>(nameof(IListAuditLogResult.AuditLogConnection), new
+            AuditLog = Stub.For<IListAuditLogResult>(nameof(IListAuditLogResult.AuditLog), new
             {
                 TotalCount = entries.Length,
-                Nodes = Stub.ListFor<IListAuditLog_AuditLogConnection>(nameof(IListAuditLog_AuditLogConnection.Nodes), entries)
+                Nodes = Stub.ListFor<IListAuditLog_AuditLog>(nameof(IListAuditLog_AuditLog.Nodes), entries)
             })
         });
         Answers[typeof(IGetAuditRetentionResult)] = Stub.Of<IGetAuditRetentionResult>(new

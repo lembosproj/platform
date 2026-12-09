@@ -58,7 +58,7 @@
 
     [Parameter, EditorRequired] public Guid ComponentId { get; set; }
 
-    private IReadOnlyList<IListComponentArtifacts_ArtifactsConnection_Nodes> _items = [];
+    private IReadOnlyList<IListComponentArtifacts_Artifacts_Nodes> _items = [];
     private int _total;
     private PageInView _page = PageInView.First;
     private PageLinks _links = PageLinks.None;
@@ -128,7 +128,7 @@
         }
         else
         {
-            var artifacts = result.Data?.ArtifactsConnection;
+            var artifacts = result.Data?.Artifacts;
             _items = artifacts?.Nodes ?? [];
             _total = artifacts?.TotalCount ?? _items.Count;
             _links = PageLinks.From(artifacts?.PageInfo, _total, PageSize);

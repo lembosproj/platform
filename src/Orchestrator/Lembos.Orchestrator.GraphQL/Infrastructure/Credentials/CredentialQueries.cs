@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Credentials;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Infrastructure.Credentials;
@@ -26,34 +25,8 @@ public static partial class CredentialQueries
     /// Only the credentials that something this group owns may use: the group's own and its ancestors'.
     /// </param>
     [Operation<ListCredentialsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use credentialsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<CredentialModel>> GetCredentialsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? type = null,
-        string? purpose = null,
-        string? provider = null,
-        Guid? usableByOwnerId = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListCredentialsQuery, PagedResult<CredentialModel>>(
-            new ListCredentialsQuery(search, type, purpose, page, pageSize, provider, usableByOwnerId),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>credentials</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListCredentialsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<CredentialModel>> GetCredentialsConnectionAsync(
+    public static async Task<PageConnection<CredentialModel>> GetCredentialsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -63,9 +36,9 @@ public static partial class CredentialQueries
         string? provider = null,
         Guid? usableByOwnerId = null)
     {
-        var page = await mediator.SendAsync<ListCredentialsPageQuery, Page<CredentialModel>>(
-            new ListCredentialsPageQuery(
-                new ListCredentialsQuery(search, type, purpose, Provider: provider, UsableByOwnerId: usableByOwnerId),
+        var page = await mediator.SendAsync<ListCredentialsQuery, Page<CredentialModel>>(
+            new ListCredentialsQuery(
+                new ListCredentialsFilter(search, type, purpose, Provider: provider, UsableByOwnerId: usableByOwnerId),
                 paging),
             cancellationToken);
 

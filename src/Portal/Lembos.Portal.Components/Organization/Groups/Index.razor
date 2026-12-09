@@ -1,6 +1,6 @@
 @page "/organization/groups"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListGroups_GroupsConnection_Nodes>
+@inherits EntityListPageBase<IListGroups_Groups_Nodes>
 
 @using Forms = Lembos.Portal.Components.Organization.Groups.Dialogs
 
@@ -160,13 +160,13 @@
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListGroups_GroupsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListGroups_Groups_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListGroups.ExecuteAsync(
             Search, Facet(StatusFacet), FacetId(ParentFacet), First, After, Last, Before, cancellation);
 
-        var groups = result.Data?.GroupsConnection;
+        var groups = result.Data?.Groups;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)

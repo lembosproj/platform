@@ -406,10 +406,6 @@ public sealed class RecordBlueprintVersionAvailabilityCommandValidator
     }
 }
 
-public sealed class ListBlueprintsQueryValidator : AbstractValidator<ListBlueprintsQuery>
-{
-    public ListBlueprintsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class ListToolReleasesQueryValidator : AbstractValidator<ListToolReleasesQuery>
 {
@@ -445,10 +441,6 @@ public sealed class QuarantineArtifactCommandValidator : AbstractValidator<Quara
     }
 }
 
-public sealed class ListArtifactsQueryValidator : AbstractValidator<ListArtifactsQuery>
-{
-    public ListArtifactsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class ListDeployableArtifactsQueryValidator : AbstractValidator<ListDeployableArtifactsQuery>
 {
@@ -546,10 +538,6 @@ public sealed class RenameExecutionTargetCommandValidator : AbstractValidator<Re
     }
 }
 
-public sealed class ListExecutionTargetsQueryValidator : AbstractValidator<ListExecutionTargetsQuery>
-{
-    public ListExecutionTargetsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class RequestExecutionTargetCheckCommandValidator : AbstractValidator<RequestExecutionTargetCheckCommand>
 {
@@ -751,10 +739,6 @@ public sealed class IssueCredentialForCheckCommandValidator : AbstractValidator<
     }
 }
 
-public sealed class ListCredentialsQueryValidator : AbstractValidator<ListCredentialsQuery>
-{
-    public ListCredentialsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class GetValueVocabularyQueryValidator : AbstractValidator<GetValueVocabularyQuery>
 {

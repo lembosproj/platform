@@ -86,7 +86,7 @@ query GetGroupWebhooks($groupId: UUID!) {
 }
 
 query ListWebhookDeliveries($webhookId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  webhookDeliveriesConnection(webhookId: $webhookId, first: $first, after: $after, last: $last, before: $before) {
+  webhookDeliveries(webhookId: $webhookId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

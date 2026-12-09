@@ -89,7 +89,7 @@
         if (result.IsErrorResult())
             return [];
 
-        return (result.Data?.BusinessDomainsConnection?.Nodes ?? [])
+        return (result.Data?.BusinessDomains?.Nodes ?? [])
             .Where(domain => domain.Id != Exclude)
             .Select(domain => new BusinessDomainOption(domain.Id, domain.QualifiedName, domain.Type));
     }

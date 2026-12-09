@@ -66,10 +66,9 @@ public interface IApiReadStore
 
     Task<ApiModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
-    Task<PagedResult<ApiModel>> ListAsync(ListApisQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ApiModel>> ListPageAsync(ListApisQuery filter, PagingArguments paging, CancellationToken ct = default);
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ApiModel>> ListAsync(ListApisFilter filter, PagingArguments paging, CancellationToken ct = default);
 
     /// <summary>Batched by-id lookup, so a field resolving an Api per parent costs one query rather than N.</summary>
     Task<IReadOnlyDictionary<Guid, ApiModel>> GetByIdsAsync(
@@ -107,38 +106,24 @@ internal sealed class GetApiByNameQueryHandler(IApiReadStore store)
         await store.GetByNameAsync(RequestMapping.ToQualifiedName(request.Name), cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.CatalogApisRead)]
-public sealed record ListApisQuery(
+public sealed record ListApisFilter(
     string? Search = null,
     string? Status = null,
     string? Type = null,
     string? Lifecycle = null,
     Guid? SoftwareSystemId = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListApisQuery, PagedResult<ApiModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListApisFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.CatalogApisRead)]
+public sealed record ListApisQuery(ListApisFilter Filter, PagingArguments Paging)
+    : IQuery<ListApisQuery, Page<ApiModel>>;
 
 internal sealed class ListApisQueryHandler(IApiReadStore store)
-    : IRequestHandler<ListApisQuery, ValueTask<PagedResult<ApiModel>>>
-{
-    public async ValueTask<PagedResult<ApiModel>> Handle(
-        ListApisQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListApisQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.CatalogApisRead)]
-public sealed record ListApisPageQuery(ListApisQuery Filter, PagingArguments Paging)
-    : IQuery<ListApisPageQuery, Page<ApiModel>>;
-
-internal sealed class ListApisPageQueryHandler(IApiReadStore store)
-    : IRequestHandler<ListApisPageQuery, ValueTask<Page<ApiModel>>>
+    : IRequestHandler<ListApisQuery, ValueTask<Page<ApiModel>>>
 {
     public async ValueTask<Page<ApiModel>> Handle(
-        ListApisPageQuery request,
+        ListApisQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }

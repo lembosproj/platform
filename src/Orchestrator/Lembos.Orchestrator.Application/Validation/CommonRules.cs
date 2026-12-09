@@ -24,12 +24,4 @@ public static class CommonRules
 
     public static IRuleBuilderOptions<T, string> PlainName<T>(this IRuleBuilder<T, string> rule) =>
         rule.NotEmpty().MaximumLength(200);
-
-    public static void PagingRules<T>(this AbstractValidator<T> validator, Func<T, int> page, Func<T, int> pageSize)
-    {
-        validator.RuleFor(request => page(request))
-            .GreaterThanOrEqualTo(1).WithName("Page");
-        validator.RuleFor(request => pageSize(request))
-            .InclusiveBetween(1, Paging.MaxPageSize).WithName("PageSize");
-    }
 }

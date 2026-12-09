@@ -15,7 +15,7 @@ query ListResources(
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  resourcesConnection(
+  resources(
     search: $search
     status: $status
     softwareSystemId: $softwareSystemId
@@ -242,7 +242,7 @@ mutation ReplaceResourceDependencies($input: ReplaceResourceDependenciesInput!) 
 
 # The newest build of a resource, for its band: its latest release or apply, wherever it went.
 query GetResourceLastBuild($resourceId: UUID!) {
-  activityConnection(subjectId: $resourceId, types: ["Release", "Provision"], first: 1) {
+  activity(subjectId: $resourceId, types: ["Release", "Provision"], first: 1) {
     nodes {
       id
       status

@@ -49,21 +49,8 @@ internal sealed class ApiReadStore(OrchestratorDbContext context) : IApiReadStor
             .ToLookup(row => row.Id, row => ToSpecVersion(row.Revision, row.IsLatest));
     }
 
-    public async Task<PagedResult<ApiModel>> ListAsync(
-        ListApisQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<ApiModel>([.. items.Select(api => Map(api)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<ApiModel>> ListPageAsync(
-        ListApisQuery filter,
+    public async Task<Page<ApiModel>> ListAsync(
+        ListApisFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -72,7 +59,7 @@ internal sealed class ApiReadStore(OrchestratorDbContext context) : IApiReadStor
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Api> Listed(ListApisQuery query)
+    private IQueryable<Api> Listed(ListApisFilter query)
     {
         var source = context.Apis.AsNoTracking();
 

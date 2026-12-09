@@ -112,16 +112,11 @@ public interface IWebhookReadStore
 
     Task<WebhookModel?> GetAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>A webhook's deliveries owed since <paramref name="since"/>, newest first.</summary>
-    Task<PagedResult<WebhookDeliveryModel>> ListDeliveriesAsync(
-        Guid webhookId,
-        DateTimeOffset since,
-        int page,
-        int pageSize,
-        CancellationToken ct = default);
 
-    /// <summary>The same deliveries, a keyset page at a time (ADR009).</summary>
-    Task<Page<WebhookDeliveryModel>> ListDeliveriesPageAsync(
+    /// <summary>
+    /// A webhook's deliveries owed since <paramref name="since"/>, newest first, a keyset page at a time (ADR009).
+    /// </summary>
+    Task<Page<WebhookDeliveryModel>> ListDeliveriesAsync(
         Guid webhookId,
         DateTimeOffset since,
         PagingArguments paging,
@@ -236,49 +231,28 @@ internal sealed class GetWebhookByIdQueryHandler(IWebhookReadStore store, IOwner
 }
 
 /// <summary>What a webhook was owed in the last <see cref="WebhookDelivery.KeptFor"/>, newest first.</summary>
+public sealed record ListWebhookDeliveriesFilter(
+    Guid WebhookId);
+
+/// <summary>The deliveries of <see cref="ListWebhookDeliveriesFilter"/>, a keyset page at a time.</summary>
 [RequiresPermission(PermissionNames.OrganizationGroupsRead)]
-public sealed record ListWebhookDeliveriesQuery(
-    Guid WebhookId,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize) : IQuery<ListWebhookDeliveriesQuery, PagedResult<WebhookDeliveryModel>>;
+public sealed record ListWebhookDeliveriesQuery(ListWebhookDeliveriesFilter Filter, PagingArguments Paging)
+    : IQuery<ListWebhookDeliveriesQuery, Page<WebhookDeliveryModel>>;
 
-internal sealed class ListWebhookDeliveriesQueryHandler(IWebhookReadStore store, IOwnershipGuard ownership, TimeProvider clock)
-    : IRequestHandler<ListWebhookDeliveriesQuery, ValueTask<PagedResult<WebhookDeliveryModel>>>
-{
-    public async ValueTask<PagedResult<WebhookDeliveryModel>> Handle(
-        ListWebhookDeliveriesQuery request,
-        CancellationToken cancellationToken)
-    {
-        var webhook = await store.GetAsync(request.WebhookId, cancellationToken)
-                      ?? throw new NotFoundException("Webhook", request.WebhookId);
-        await ownership.EnsureReachesAsync(webhook.GroupId, webhook.Name, cancellationToken);
-
-        // What the sweep has not reached yet is past the log's age all the same, so it is not shown.
-        return await store.ListDeliveriesAsync(
-            webhook.Id, clock.GetUtcNow() - WebhookDelivery.KeptFor, request.Page, request.PageSize, cancellationToken);
-    }
-}
-
-/// <summary>The deliveries of <see cref="ListWebhookDeliveriesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.OrganizationGroupsRead)]
-public sealed record ListWebhookDeliveriesPageQuery(ListWebhookDeliveriesQuery Filter, PagingArguments Paging)
-    : IQuery<ListWebhookDeliveriesPageQuery, Page<WebhookDeliveryModel>>;
-
-internal sealed class ListWebhookDeliveriesPageQueryHandler(
+internal sealed class ListWebhookDeliveriesQueryHandler(
     IWebhookReadStore store,
     IOwnershipGuard ownership,
-    TimeProvider clock) : IRequestHandler<ListWebhookDeliveriesPageQuery, ValueTask<Page<WebhookDeliveryModel>>>
+    TimeProvider clock) : IRequestHandler<ListWebhookDeliveriesQuery, ValueTask<Page<WebhookDeliveryModel>>>
 {
     public async ValueTask<Page<WebhookDeliveryModel>> Handle(
-        ListWebhookDeliveriesPageQuery request,
+        ListWebhookDeliveriesQuery request,
         CancellationToken cancellationToken)
     {
         var webhook = await store.GetAsync(request.Filter.WebhookId, cancellationToken)
                       ?? throw new NotFoundException("Webhook", request.Filter.WebhookId);
         await ownership.EnsureReachesAsync(webhook.GroupId, webhook.Name, cancellationToken);
 
-        return await store.ListDeliveriesPageAsync(
+        return await store.ListDeliveriesAsync(
             webhook.Id, clock.GetUtcNow() - WebhookDelivery.KeptFor, request.Paging, cancellationToken);
     }
 }

@@ -23,7 +23,7 @@ public class AuditLogWindowTests
 
     private const string AuditLog = """
         query AuditLog($entityId: UUID, $from: DateTime, $to: DateTime) {
-          auditLog(entityId: $entityId, from: $from, to: $to, take: 10) { totalCount }
+          auditLog(entityId: $entityId, from: $from, to: $to, first: 10) { totalCount }
         }
         """;
 

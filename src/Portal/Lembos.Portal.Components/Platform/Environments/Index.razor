@@ -1,6 +1,6 @@
 @page "/platform/environments"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListEnvironments_EnvironmentsConnection_Nodes>
+@inherits EntityListPageBase<IListEnvironments_Environments_Nodes>
 
 @using Forms = Lembos.Portal.Components.Platform.Environments.Dialogs
 
@@ -153,7 +153,7 @@
     /// and rules that name both a workload and an environment answer it. So a "shared" or "dedicated" column on the
     /// environment would be a second answer that could disagree with those rules.
     /// </summary>
-    protected override async Task<(string? Error, PagedItems<IListEnvironments_EnvironmentsConnection_Nodes>? Results)> FetchAsync(
+    protected override async Task<(string? Error, PagedItems<IListEnvironments_Environments_Nodes>? Results)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListEnvironments.ExecuteAsync(
@@ -163,7 +163,7 @@
         if (result.IsErrorResult())
             return (result.Errors[0].Message, null);
 
-        var environments = result.Data?.EnvironmentsConnection;
+        var environments = result.Data?.Environments;
 
         return (null, PagedItems.From(
             environments?.TotalCount ?? 0, environments?.Nodes, environments?.PageInfo, PageSize));

@@ -87,12 +87,9 @@ public sealed record PlacementDto(
 [RequiresPermission(PermissionNames.DeliveryPlacementRulesRead)]
 public sealed record GetPlacementRuleQuery(Guid Id) : IQuery<GetPlacementRuleQuery, PlacementRuleDto?>;
 
-[RequiresPermission(PermissionNames.DeliveryPlacementRulesRead)]
-public sealed record ListPlacementRulesQuery(
+public sealed record ListPlacementRulesFilter(
     string? Status = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null) : IQuery<ListPlacementRulesQuery, PagedResult<PlacementRuleDto>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
 
 /// <summary>
 /// Where one workload may be placed, across every active environment.
@@ -112,11 +109,10 @@ public sealed record ResolvePlacementQuery(
 public interface IPlacementRuleReadStore
 {
     Task<PlacementRuleDto?> GetAsync(Guid id, CancellationToken ct = default);
-    Task<PagedResult<PlacementRuleDto>> ListAsync(ListPlacementRulesQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<PlacementRuleDto>> ListPageAsync(
-        ListPlacementRulesQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<PlacementRuleDto>> ListAsync(
+        ListPlacementRulesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 }
@@ -132,28 +128,18 @@ internal sealed class GetPlacementRuleQueryHandler(IPlacementRuleReadStore store
         await store.GetAsync(request.Id, cancellationToken);
 }
 
-internal sealed class ListPlacementRulesQueryHandler(IPlacementRuleReadStore store)
-    : IRequestHandler<ListPlacementRulesQuery, ValueTask<PagedResult<PlacementRuleDto>>>
-{
-    public async ValueTask<PagedResult<PlacementRuleDto>> Handle(
-        ListPlacementRulesQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListPlacementRulesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
+/// <summary>The rows of <see cref="ListPlacementRulesFilter"/>, a keyset page at a time.</summary>
 [RequiresPermission(PermissionNames.DeliveryPlacementRulesRead)]
-public sealed record ListPlacementRulesPageQuery(ListPlacementRulesQuery Filter, PagingArguments Paging)
-    : IQuery<ListPlacementRulesPageQuery, Page<PlacementRuleDto>>;
+public sealed record ListPlacementRulesQuery(ListPlacementRulesFilter Filter, PagingArguments Paging)
+    : IQuery<ListPlacementRulesQuery, Page<PlacementRuleDto>>;
 
-internal sealed class ListPlacementRulesPageQueryHandler(IPlacementRuleReadStore store)
-    : IRequestHandler<ListPlacementRulesPageQuery, ValueTask<Page<PlacementRuleDto>>>
+internal sealed class ListPlacementRulesQueryHandler(IPlacementRuleReadStore store)
+    : IRequestHandler<ListPlacementRulesQuery, ValueTask<Page<PlacementRuleDto>>>
 {
     public async ValueTask<Page<PlacementRuleDto>> Handle(
-        ListPlacementRulesPageQuery request,
+        ListPlacementRulesQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

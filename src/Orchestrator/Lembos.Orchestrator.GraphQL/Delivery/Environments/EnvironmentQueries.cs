@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Environments;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Delivery.Environments;
@@ -80,33 +79,8 @@ public static partial class EnvironmentQueries
             new GetEnvironmentByNameQuery(name), cancellationToken);
 
     [Operation<ListEnvironmentsQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use environmentsConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<EnvironmentModel>> GetEnvironmentsAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? status = null,
-        string? type = null,
-        string? stage = null,
-        IReadOnlyList<Guid>? ownerIds = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListEnvironmentsQuery, PagedResult<EnvironmentModel>>(
-            new ListEnvironmentsQuery(search, status, type, stage, page, pageSize, ownerIds), cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>environments</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListEnvironmentsPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<EnvironmentModel>> GetEnvironmentsConnectionAsync(
+    public static async Task<PageConnection<EnvironmentModel>> GetEnvironmentsAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -116,9 +90,9 @@ public static partial class EnvironmentQueries
         string? stage = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
-        var page = await mediator.SendAsync<ListEnvironmentsPageQuery, Page<EnvironmentModel>>(
-            new ListEnvironmentsPageQuery(
-                new ListEnvironmentsQuery(search, status, type, stage, OwnerIds: ownerIds),
+        var page = await mediator.SendAsync<ListEnvironmentsQuery, Page<EnvironmentModel>>(
+            new ListEnvironmentsQuery(
+                new ListEnvironmentsFilter(search, status, type, stage, OwnerIds: ownerIds),
                 paging),
             cancellationToken);
 

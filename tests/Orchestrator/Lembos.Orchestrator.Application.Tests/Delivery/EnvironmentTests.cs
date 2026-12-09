@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Delivery.Environments;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
@@ -25,6 +26,9 @@ namespace Lembos.Orchestrator.Application.Tests.Delivery;
 [TestClass]
 public class EnvironmentTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     /// <summary>
@@ -542,10 +546,10 @@ public class EnvironmentTests
         await using var reading = _database.NewContext();
         var store = new EnvironmentReadStore(reading);
 
-        var production = await store.ListAsync(new ListEnvironmentsQuery(Stage: "prod"));
+        var production = await store.ListAsync(new ListEnvironmentsFilter(Stage: "prod"), Everything);
         Assert.AreEqual("prod", production.Items.Single().Name);
 
-        var shared = await store.ListAsync(new ListEnvironmentsQuery(Type: "Shared"));
+        var shared = await store.ListAsync(new ListEnvironmentsFilter(Type: "Shared"), Everything);
         Assert.HasCount(2, shared.Items);
     }
 

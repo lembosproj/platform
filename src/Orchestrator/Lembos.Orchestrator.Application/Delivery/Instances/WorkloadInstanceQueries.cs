@@ -227,13 +227,10 @@ public interface IWorkloadInstanceReadStore
 
     Task<WorkloadInstanceModel?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    Task<PagedResult<WorkloadInstanceModel>> ListAsync(
-        ListWorkloadInstancesQuery query,
-        CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<WorkloadInstanceModel>> ListPageAsync(
-        ListWorkloadInstancesQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<WorkloadInstanceModel>> ListAsync(
+        ListWorkloadInstancesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -290,43 +287,29 @@ internal sealed class ListPlacementsRunningArtifactQueryHandler(IWorkloadInstanc
         await store.ListRunningAsync(request.ArtifactId, cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListWorkloadInstancesQuery(
+public sealed record ListWorkloadInstancesFilter(
     string? Type = null,
     Guid? SubjectId = null,
     Guid? EnvironmentId = null,
     string? Lifecycle = null,
     string? Health = null,
     bool? DriftedOnly = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
     string? SlotName = null,
     IReadOnlyList<Guid>? OwnerIds = null,
-    string? Search = null)
-    : IQuery<ListWorkloadInstancesQuery, PagedResult<WorkloadInstanceModel>>;
+    string? Search = null);
+
+/// <summary>The rows of <see cref="ListWorkloadInstancesFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
+public sealed record ListWorkloadInstancesQuery(ListWorkloadInstancesFilter Filter, PagingArguments Paging)
+    : IQuery<ListWorkloadInstancesQuery, Page<WorkloadInstanceModel>>;
 
 internal sealed class ListWorkloadInstancesQueryHandler(IWorkloadInstanceReadStore store)
-    : IRequestHandler<ListWorkloadInstancesQuery, ValueTask<PagedResult<WorkloadInstanceModel>>>
-{
-    public async ValueTask<PagedResult<WorkloadInstanceModel>> Handle(
-        ListWorkloadInstancesQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListWorkloadInstancesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListWorkloadInstancesPageQuery(ListWorkloadInstancesQuery Filter, PagingArguments Paging)
-    : IQuery<ListWorkloadInstancesPageQuery, Page<WorkloadInstanceModel>>;
-
-internal sealed class ListWorkloadInstancesPageQueryHandler(IWorkloadInstanceReadStore store)
-    : IRequestHandler<ListWorkloadInstancesPageQuery, ValueTask<Page<WorkloadInstanceModel>>>
+    : IRequestHandler<ListWorkloadInstancesQuery, ValueTask<Page<WorkloadInstanceModel>>>
 {
     public async ValueTask<Page<WorkloadInstanceModel>> Handle(
-        ListWorkloadInstancesPageQuery request,
+        ListWorkloadInstancesQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

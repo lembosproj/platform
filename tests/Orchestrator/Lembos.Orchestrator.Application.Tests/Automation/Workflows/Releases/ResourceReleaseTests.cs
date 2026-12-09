@@ -1,4 +1,5 @@
 using System.Reflection;
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
@@ -21,6 +22,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Organization.ServiceAccount;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Catalog;
 using Lembos.Orchestrator.Infrastructure.Repositories.Delivery;
@@ -39,6 +41,9 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows.Releases;
 [TestClass]
 public class ResourceReleaseTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -612,12 +617,12 @@ public class ResourceReleaseTests
             .Handle(new GetWorkflowQuery(id), CancellationToken.None))!;
     }
 
-    private async Task<PagedResult<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, params string[] types)
+    private async Task<Page<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, params string[] types)
     {
         await using var reading = _database.NewContext();
 
-        return await new ListActivityQueryHandler(new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading))
-            .Handle(new ListActivityQuery(subjectId, types), CancellationToken.None);
+        return await new ListActivityQueryHandler(new WorkflowReadStore(reading), new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading))
+            .Handle(new ListActivityQuery(new ListActivityFilter(subjectId, types), Everything), CancellationToken.None);
     }
 
     // Why: an environment's slots go in the order the environment gives them. A slot depending on another is deployed

@@ -20,7 +20,7 @@ query ListWorkloadInstances(
   $before: String
   $ownerIds: [UUID!]
 ) {
-  workloadInstancesConnection(
+  workloadInstances(
     type: $type
     lifecycle: $lifecycle
     health: $health

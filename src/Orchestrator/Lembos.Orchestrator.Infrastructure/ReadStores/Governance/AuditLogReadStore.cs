@@ -31,24 +31,8 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
             .Select(entry => entry.Payload!)
             .ToListAsync(ct);
 
-    public async Task<PagedResult<AuditLogEntryModel>> ListAsync(
-        ListAuditLogQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source
-            .Skip(skip).Take(pageSize)
-            .Select(entry => Project(entry))
-            .ToListAsync(ct);
-
-        return new PagedResult<AuditLogEntryModel>(items, page, pageSize, total);
-    }
-
-    public async Task<Page<AuditLogEntryModel>> ListPageAsync(
-        ListAuditLogQuery filter,
+    public async Task<Page<AuditLogEntryModel>> ListAsync(
+        ListAuditLogFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -59,14 +43,14 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
     }
 
     /// <summary>The entries <paramref name="query"/> asks for: newest first, ending on the id.</summary>
-    private IQueryable<AuditLog> Listed(ListAuditLogQuery query) =>
+    private IQueryable<AuditLog> Listed(ListAuditLogFilter query) =>
         Filtered(query)
             .Include(entry => entry.Actor)
             .OrderByDescending(entry => entry.Timestamp)
             .ThenByDescending(entry => entry.Id);
 
     public async Task<IReadOnlyList<AuditEventCountDto>> CountByEventAsync(
-        ListAuditLogQuery query,
+        ListAuditLogFilter query,
         CancellationToken ct = default)
     {
         var counts = await Filtered(query with { EventNames = null })
@@ -79,7 +63,7 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
     }
 
     /// <summary>The entries a query's filters leave, unordered and unpaged: what the list pages and the counts group.</summary>
-    private IQueryable<AuditLog> Filtered(ListAuditLogQuery query)
+    private IQueryable<AuditLog> Filtered(ListAuditLogFilter query)
     {
         var source = context.AuditLog.AsNoTracking();
 

@@ -51,21 +51,8 @@ internal sealed class GroupReadStore(OrchestratorDbContext context) : IGroupRead
         return counts.ToDictionary(row => row.Id, row => row.Count);
     }
 
-    public async Task<PagedResult<GroupModel>> ListAsync(
-        ListGroupsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<GroupModel>([.. items.Select(group => Map(group)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<GroupModel>> ListPageAsync(
-        ListGroupsQuery filter,
+    public async Task<Page<GroupModel>> ListAsync(
+        ListGroupsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -74,7 +61,7 @@ internal sealed class GroupReadStore(OrchestratorDbContext context) : IGroupRead
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<Group> Listed(ListGroupsQuery query)
+    private IQueryable<Group> Listed(ListGroupsFilter query)
     {
         var source = context.Groups.AsNoTracking();
 

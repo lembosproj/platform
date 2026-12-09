@@ -11,7 +11,7 @@ public partial class EditEnvironmentSlot : EnvironmentDraftSheet
     /// <summary>The slot that is open. Null for a slot being added.</summary>
     [Parameter] public string? SlotName { get; set; }
 
-    private IReadOnlyList<IGetEnvironmentTargetChoices_ExecutionTargetsConnection_Nodes> _targets = [];
+    private IReadOnlyList<IGetEnvironmentTargetChoices_ExecutionTargets_Nodes> _targets = [];
     private string _name = string.Empty;
 
     /// <summary>The dimensions as a JSON object of strings, as the map editor writes it.</summary>
@@ -48,7 +48,7 @@ public partial class EditEnvironmentSlot : EnvironmentDraftSheet
             if (choices.IsErrorResult())
                 Refusal = choices.Errors[0].Message;
             else
-                _targets = choices.Data?.ExecutionTargetsConnection?.Nodes ?? [];
+                _targets = choices.Data?.ExecutionTargets?.Nodes ?? [];
         }
 
         if (_prepared)

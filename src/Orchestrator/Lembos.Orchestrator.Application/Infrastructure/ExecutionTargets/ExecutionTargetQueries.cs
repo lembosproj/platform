@@ -335,13 +335,10 @@ public interface IExecutionTargetReadStore
         IReadOnlyList<Guid> ids,
         CancellationToken ct = default);
 
-    Task<PagedResult<ExecutionTargetModel>> ListAsync(
-        ListExecutionTargetsQuery query,
-        CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ExecutionTargetModel>> ListPageAsync(
-        ListExecutionTargetsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ExecutionTargetModel>> ListAsync(
+        ListExecutionTargetsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 }
@@ -448,40 +445,26 @@ internal sealed class GetExecutionTargetByNameQueryHandler(IExecutionTargetReadS
 
 /// <param name="ParentId">Only the targets generated through this registered target.</param>
 /// <param name="CredentialId">Only the targets that authenticate with this credential.</param>
-[RequiresPermission(PermissionNames.InfrastructureExecutionTargetsRead)]
-public sealed record ListExecutionTargetsQuery(
+public sealed record ListExecutionTargetsFilter(
     string? Search = null,
     string? Status = null,
     string? Provider = null,
     string? Type = null,
     string? Capability = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
     IReadOnlyList<Guid>? OwnerIds = null,
     Guid? ParentId = null,
-    Guid? CredentialId = null)
-    : IQuery<ListExecutionTargetsQuery, PagedResult<ExecutionTargetModel>>;
+    Guid? CredentialId = null);
+
+/// <summary>The rows of <see cref="ListExecutionTargetsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.InfrastructureExecutionTargetsRead)]
+public sealed record ListExecutionTargetsQuery(ListExecutionTargetsFilter Filter, PagingArguments Paging)
+    : IQuery<ListExecutionTargetsQuery, Page<ExecutionTargetModel>>;
 
 internal sealed class ListExecutionTargetsQueryHandler(IExecutionTargetReadStore store)
-    : IRequestHandler<ListExecutionTargetsQuery, ValueTask<PagedResult<ExecutionTargetModel>>>
-{
-    public async ValueTask<PagedResult<ExecutionTargetModel>> Handle(
-        ListExecutionTargetsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListExecutionTargetsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.InfrastructureExecutionTargetsRead)]
-public sealed record ListExecutionTargetsPageQuery(ListExecutionTargetsQuery Filter, PagingArguments Paging)
-    : IQuery<ListExecutionTargetsPageQuery, Page<ExecutionTargetModel>>;
-
-internal sealed class ListExecutionTargetsPageQueryHandler(IExecutionTargetReadStore store)
-    : IRequestHandler<ListExecutionTargetsPageQuery, ValueTask<Page<ExecutionTargetModel>>>
+    : IRequestHandler<ListExecutionTargetsQuery, ValueTask<Page<ExecutionTargetModel>>>
 {
     public async ValueTask<Page<ExecutionTargetModel>> Handle(
-        ListExecutionTargetsPageQuery request,
+        ListExecutionTargetsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }

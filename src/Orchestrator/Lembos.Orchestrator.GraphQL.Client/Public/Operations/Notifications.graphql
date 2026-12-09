@@ -26,7 +26,7 @@ fragment NotificationPageFields on NotificationPage {
 }
 
 query ListNotifications($unread: Boolean, $open: Boolean, $topic: String, $first: Int, $after: String, $last: Int, $before: String) {
-  notificationsConnection(unread: $unread, open: $open, topic: $topic, first: $first, after: $after, last: $last, before: $before) {
+  notifications(unread: $unread, open: $open, topic: $topic, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

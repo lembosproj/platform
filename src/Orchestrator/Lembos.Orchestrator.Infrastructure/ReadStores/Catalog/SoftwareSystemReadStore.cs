@@ -26,21 +26,8 @@ internal sealed class SoftwareSystemReadStore(OrchestratorDbContext context) : I
         return systems.ToDictionary(system => system.Id, system => Map(system)!);
     }
 
-    public async Task<PagedResult<SoftwareSystemModel>> ListAsync(
-        ListSoftwareSystemsQuery query,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var source = Listed(query);
-
-        var total = await source.CountAsync(ct);
-        var items = await source.Skip(skip).Take(pageSize).ToListAsync(ct);
-
-        return new PagedResult<SoftwareSystemModel>([.. items.Select(system => Map(system)!)], page, pageSize, total);
-    }
-
-    public async Task<Page<SoftwareSystemModel>> ListPageAsync(
-        ListSoftwareSystemsQuery filter,
+    public async Task<Page<SoftwareSystemModel>> ListAsync(
+        ListSoftwareSystemsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -49,7 +36,7 @@ internal sealed class SoftwareSystemReadStore(OrchestratorDbContext context) : I
     }
 
     /// <summary>The rows <paramref name="query"/> asks for, ordered as both reads page them.</summary>
-    private IQueryable<SoftwareSystem> Listed(ListSoftwareSystemsQuery query)
+    private IQueryable<SoftwareSystem> Listed(ListSoftwareSystemsFilter query)
     {
         var source = context.SoftwareSystems.AsNoTracking();
 

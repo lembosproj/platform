@@ -778,16 +778,11 @@ public interface ICredentialReadStore
     /// </summary>
     Task<IReadOnlyDictionary<Guid, CredentialModel>> GetByIdsAsync(IReadOnlyList<Guid> ids, CancellationToken ct = default);
 
-    /// <param name="owners">When set, only the credentials owned by one of these groups.</param>
-    Task<PagedResult<CredentialModel>> ListAsync(
-        ListCredentialsQuery query,
-        IReadOnlyCollection<Guid>? owners = null,
-        CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
     /// <param name="owners">When set, only the credentials owned by one of these groups.</param>
-    Task<Page<CredentialModel>> ListPageAsync(
-        ListCredentialsQuery filter,
+    Task<Page<CredentialModel>> ListAsync(
+        ListCredentialsFilter filter,
         IReadOnlyCollection<Guid>? owners,
         PagingArguments paging,
         CancellationToken ct = default);
@@ -810,42 +805,25 @@ internal sealed class GetCredentialByIdQueryHandler(ICredentialReadStore store)
 /// <param name="UsableByOwnerId">
 /// A group, to narrow to the credentials something it owns may use: those owned by it or an ancestor (ADR011).
 /// </param>
-[RequiresPermission(PermissionNames.InfrastructureCredentialsRead)]
-public sealed record ListCredentialsQuery(
+public sealed record ListCredentialsFilter(
     string? Search = null,
     string? Type = null,
     string? Purpose = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
     string? Provider = null,
-    Guid? UsableByOwnerId = null)
-    : IQuery<ListCredentialsQuery, PagedResult<CredentialModel>>;
+    Guid? UsableByOwnerId = null);
+
+/// <summary>The credentials of <see cref="ListCredentialsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.InfrastructureCredentialsRead)]
+public sealed record ListCredentialsQuery(ListCredentialsFilter Filter, PagingArguments Paging)
+    : IQuery<ListCredentialsQuery, Page<CredentialModel>>;
 
 internal sealed class ListCredentialsQueryHandler(ICredentialReadStore store, IGroupReader groups)
-    : IRequestHandler<ListCredentialsQuery, ValueTask<PagedResult<CredentialModel>>>
+    : IRequestHandler<ListCredentialsQuery, ValueTask<Page<CredentialModel>>>
 {
-    public async ValueTask<PagedResult<CredentialModel>> Handle(
+    public async ValueTask<Page<CredentialModel>> Handle(
         ListCredentialsQuery request,
         CancellationToken cancellationToken) =>
         await store.ListAsync(
-            request,
-            request.UsableByOwnerId is { } ownerId ? await groups.GetAncestorIdsAsync(ownerId, cancellationToken) : null,
-            cancellationToken);
-}
-
-/// <summary>The credentials of <see cref="ListCredentialsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.InfrastructureCredentialsRead)]
-public sealed record ListCredentialsPageQuery(ListCredentialsQuery Filter, PagingArguments Paging)
-    : IQuery<ListCredentialsPageQuery, Page<CredentialModel>>;
-
-internal sealed class ListCredentialsPageQueryHandler(ICredentialReadStore store, IGroupReader groups)
-    : IRequestHandler<ListCredentialsPageQuery, ValueTask<Page<CredentialModel>>>
-{
-    public async ValueTask<Page<CredentialModel>> Handle(
-        ListCredentialsPageQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListPageAsync(
             request.Filter,
             request.Filter.UsableByOwnerId is { } ownerId
                 ? await groups.GetAncestorIdsAsync(ownerId, cancellationToken)

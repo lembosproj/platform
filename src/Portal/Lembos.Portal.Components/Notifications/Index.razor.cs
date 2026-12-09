@@ -145,7 +145,7 @@ public partial class Index : LembosPageBase, IDisposable
             return;
         }
 
-        var notifications = result.Data?.NotificationsConnection;
+        var notifications = result.Data?.Notifications;
         Items = notifications?.Nodes ?? [];
         Total = notifications?.TotalCount ?? 0;
         Links = PageLinks.From(notifications?.PageInfo, Total, PageSize);

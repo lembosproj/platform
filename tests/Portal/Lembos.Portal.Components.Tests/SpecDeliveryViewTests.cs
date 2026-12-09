@@ -17,28 +17,28 @@ public class SpecDeliveryViewTests
     public void ASlotsState_IsReadFromItsInstance()
     {
         // Given
-        var environment = Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes>(new
+        var environment = Stub.Of<IGetSpecAuthoring_Environments_Nodes>(new
         {
             Id = Guid.CreateVersion7(),
             QualifiedName = "prod",
             Stage = "prod",
             StageOrder = 40,
-            EffectiveVersion = Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_EffectiveVersion>(new
+            EffectiveVersion = Stub.Of<IGetSpecAuthoring_Environments_Nodes_EffectiveVersion>(new
             {
-                Slots = (IReadOnlyList<IGetSpecAuthoring_EnvironmentsConnection_Nodes_EffectiveVersion_Slots>)
+                Slots = (IReadOnlyList<IGetSpecAuthoring_Environments_Nodes_EffectiveVersion_Slots>)
                 [
-                    Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_EffectiveVersion_Slots>(new { Name = "eu-west" }),
-                    Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_EffectiveVersion_Slots>(new { Name = "eu-north" }),
-                    Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_EffectiveVersion_Slots>(new { Name = "us-east" })
+                    Stub.Of<IGetSpecAuthoring_Environments_Nodes_EffectiveVersion_Slots>(new { Name = "eu-west" }),
+                    Stub.Of<IGetSpecAuthoring_Environments_Nodes_EffectiveVersion_Slots>(new { Name = "eu-north" }),
+                    Stub.Of<IGetSpecAuthoring_Environments_Nodes_EffectiveVersion_Slots>(new { Name = "us-east" })
                 ]
             }),
-            Instances = (IReadOnlyList<IGetSpecAuthoring_EnvironmentsConnection_Nodes_Instances>)
+            Instances = (IReadOnlyList<IGetSpecAuthoring_Environments_Nodes_Instances>)
             [
-                Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_Instances>(new
+                Stub.Of<IGetSpecAuthoring_Environments_Nodes_Instances>(new
                 {
                     SlotName = "eu-west", SlotState = (SlotState?)SlotState.Draining, DrainingUntil = (DateTimeOffset?)Deadline
                 }),
-                Stub.Of<IGetSpecAuthoring_EnvironmentsConnection_Nodes_Instances>(new
+                Stub.Of<IGetSpecAuthoring_Environments_Nodes_Instances>(new
                 {
                     SlotName = "eu-north", SlotState = (SlotState?)SlotState.Schedulable
                 })

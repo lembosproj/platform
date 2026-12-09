@@ -143,8 +143,8 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListChildBusinessDomains_BusinessDomainsConnection? _children;
-    private IListSystemsInBusinessDomain_SoftwareSystemsConnection? _systems;
+    private IListChildBusinessDomains_BusinessDomains? _children;
+    private IListSystemsInBusinessDomain_SoftwareSystems? _systems;
 
     private bool _contentsBusy = true;
     private string? _contentsError;
@@ -199,13 +199,13 @@
         .. (_systems?.Nodes ?? []).Select(SystemEntry)
     ];
 
-    private static CatalogEntry ChildEntry(IListChildBusinessDomains_BusinessDomainsConnection_Nodes child) =>
+    private static CatalogEntry ChildEntry(IListChildBusinessDomains_BusinessDomains_Nodes child) =>
         new(child.Id, EntityTypes.BusinessDomains, child.QualifiedName,
             child.Metadata?.Description, null, child.Status,
             // Business area or capability — which decides what can ever go under it.
             Detail: StatusPresentation.Label(child.Type));
 
-    private static CatalogEntry SystemEntry(IListSystemsInBusinessDomain_SoftwareSystemsConnection_Nodes system) =>
+    private static CatalogEntry SystemEntry(IListSystemsInBusinessDomain_SoftwareSystems_Nodes system) =>
         new(system.Id, EntityTypes.SoftwareSystems, system.QualifiedName,
             system.Metadata?.Description, null, system.Status);
 
@@ -343,8 +343,8 @@
             // alert says two things went wrong.
             _contentsError = FirstError(await children) ?? FirstError(await systems);
 
-            _children = (await children).Data?.BusinessDomainsConnection;
-            _systems = (await systems).Data?.SoftwareSystemsConnection;
+            _children = (await children).Data?.BusinessDomains;
+            _systems = (await systems).Data?.SoftwareSystems;
 
             _contentsRead = new Dictionary<EntityType, KindRows<CatalogEntry>>
             {
@@ -416,13 +416,13 @@
         {
             var result = await Orchestrator.ListChildBusinessDomains.ExecuteAsync(
                 Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
-            var children = result.Data?.BusinessDomainsConnection;
+            var children = result.Data?.BusinessDomains;
             return (FirstError(result), [.. (children?.Nodes ?? []).Select(ChildEntry)], children?.PageInfo);
         }
 
         var read = await Orchestrator.ListSystemsInBusinessDomain.ExecuteAsync(
             Id, ContentsLimit, cursor, null, null, ComponentCancellationToken);
-        var systems = read.Data?.SoftwareSystemsConnection;
+        var systems = read.Data?.SoftwareSystems;
         return (FirstError(read), [.. (systems?.Nodes ?? []).Select(SystemEntry)], systems?.PageInfo);
     }
 

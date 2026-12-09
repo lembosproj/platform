@@ -25,7 +25,7 @@ public static class KeysetPages
     /// The paging a caller asked for, with a size of at most <see cref="MaxPageSize"/>, and with relative cursors.
     /// </summary>
     /// <remarks>
-    /// Asking for no size reads <see cref="Paging.DefaultPageSize"/> rows, as the offset lists do. Relative cursors are
+    /// Asking for no size reads <see cref="Paging.DefaultPageSize"/> rows. Relative cursors are
     /// turned on here as well as in the schema's paging options, so a page always has a number and a connection always
     /// fills <c>forwardCursors</c> and <c>backwardCursors</c>, whoever built the arguments.
     /// </remarks>
@@ -51,7 +51,7 @@ public static class KeysetPages
     /// <param name="map">The item for one row, or null to leave the row out.</param>
     /// <remarks>
     /// A row left out still moves the cursors past it. A filter that only the aggregate can answer is applied to the
-    /// page after it is read, so such a page can hold fewer rows than were asked for, as the offset lists do.
+    /// page after it is read, so such a page can hold fewer rows than were asked for.
     /// </remarks>
     public static Page<TTarget> MapItems<TSource, TTarget>(
         this Page<TSource> page,

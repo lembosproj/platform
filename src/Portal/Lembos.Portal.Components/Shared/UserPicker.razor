@@ -77,7 +77,7 @@
 
         var excluded = Exclude ?? [];
 
-        return (result.Data?.UsersConnection?.Nodes ?? [])
+        return (result.Data?.Users?.Nodes ?? [])
             .Where(user => !excluded.Contains(user.Id))
             .Select(user => new UserOption(user.Id, user.Name, user.Email));
     }

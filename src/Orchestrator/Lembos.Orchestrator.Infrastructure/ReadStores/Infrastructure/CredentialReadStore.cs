@@ -19,32 +19,13 @@ internal sealed class CredentialReadStore(OrchestratorDbContext context) : ICred
         (await Detailed().Where(credential => ids.Contains(credential.Id)).ToListAsync(ct))
             .ToDictionary(credential => credential.Id, credential => Map(credential)!);
 
-    /// <remarks>
-    /// Filtered and paged in memory, because SQL cannot search inside the converted prefixes column. There is one row
-    /// per account somebody holds, so the set is small.
-    /// </remarks>
-    public async Task<PagedResult<CredentialModel>> ListAsync(
-        ListCredentialsQuery query,
-        IReadOnlyCollection<Guid>? owners = null,
-        CancellationToken ct = default)
-    {
-        var (page, pageSize, skip) = ReadStoreMapping.Normalize(query.Page, query.PageSize);
-        var matching = (await MatchingAsync(query, owners, ct)).OrderBy(KeyOf, Order).ToList();
-
-        return new PagedResult<CredentialModel>(
-            [.. matching.Skip(skip).Take(pageSize).Select(credential => Map(credential)!)],
-            page,
-            pageSize,
-            matching.Count);
-    }
-
-    public async Task<Page<CredentialModel>> ListPageAsync(
-        ListCredentialsQuery filter,
+    public async Task<Page<CredentialModel>> ListAsync(
+        ListCredentialsFilter filter,
         IReadOnlyCollection<Guid>? owners,
         PagingArguments paging,
         CancellationToken ct = default)
     {
-        // Paged in memory, as the offset list is: what a credential allows and what it opens are its own rules.
+        // Paged in memory: what a credential allows and what it opens are its own rules.
         var page = (await MatchingAsync(filter, owners, ct)).ToKeysetPage(KeyOf, Order, paging);
         return page.MapItems(paging, Map);
     }
@@ -54,14 +35,14 @@ internal sealed class CredentialReadStore(OrchestratorDbContext context) : ICred
     private static NameKey KeyOf(Credential credential) =>
         new(credential.Name.Namespace, credential.Name.Name, credential.Id);
 
-    /// <summary>By namespace and then name, compared by character code, as the offset list orders.</summary>
+    /// <summary>By namespace and then name, compared by character code.</summary>
     private static readonly IComparer<NameKey> Order = Comparer<NameKey>.Create((left, right) =>
         string.CompareOrdinal(left.Namespace, right.Namespace) is var byNamespace and not 0 ? byNamespace
         : string.CompareOrdinal(left.Name, right.Name) is var byName and not 0 ? byName
         : left.Id.CompareTo(right.Id));
 
     private async Task<List<Credential>> MatchingAsync(
-        ListCredentialsQuery query,
+        ListCredentialsFilter query,
         IReadOnlyCollection<Guid>? owners,
         CancellationToken ct)
     {

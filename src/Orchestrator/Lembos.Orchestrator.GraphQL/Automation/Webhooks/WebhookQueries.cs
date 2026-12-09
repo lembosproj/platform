@@ -3,7 +3,6 @@ using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Automation.Webhooks;
 using Lembos.Orchestrator.Application.Common;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Automation.Webhooks;
@@ -25,36 +24,15 @@ public static partial class WebhookQueries
         await mediator.SendAsync<GetWebhookByIdQuery, WebhookModel?>(new GetWebhookByIdQuery(id), cancellationToken);
 
     [Operation<ListWebhookDeliveriesQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use webhookDeliveriesConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<WebhookDeliveryModel>> GetWebhookDeliveriesAsync(
-        Guid webhookId,
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListWebhookDeliveriesQuery, PagedResult<WebhookDeliveryModel>>(
-            new ListWebhookDeliveriesQuery(webhookId, page, pageSize), cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>webhookDeliveries</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListWebhookDeliveriesPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<WebhookDeliveryModel>> GetWebhookDeliveriesConnectionAsync(
+    public static async Task<PageConnection<WebhookDeliveryModel>> GetWebhookDeliveriesAsync(
         PagingArguments paging,
         Guid webhookId,
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var page = await mediator.SendAsync<ListWebhookDeliveriesPageQuery, Page<WebhookDeliveryModel>>(
-            new ListWebhookDeliveriesPageQuery(new ListWebhookDeliveriesQuery(webhookId), paging),
+        var page = await mediator.SendAsync<ListWebhookDeliveriesQuery, Page<WebhookDeliveryModel>>(
+            new ListWebhookDeliveriesQuery(new ListWebhookDeliveriesFilter(webhookId), paging),
             cancellationToken);
 
         return new PageConnection<WebhookDeliveryModel>(page);

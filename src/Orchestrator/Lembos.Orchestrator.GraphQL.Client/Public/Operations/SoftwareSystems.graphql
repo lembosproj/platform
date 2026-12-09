@@ -14,7 +14,7 @@ query ListSoftwareSystems(
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  softwareSystemsConnection(
+  softwareSystems(
     search: $search
     status: $status
     businessDomainId: $businessDomainId
@@ -89,7 +89,7 @@ query GetSoftwareSystem($id: UUID!) {
 # What the system contains, one operation per kind so each keeps its own paging and each tab fetches only
 # when it is opened.
 query ListComponentsInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  componentsConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
+  components(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks
@@ -107,7 +107,7 @@ query ListComponentsInSystem($softwareSystemId: UUID!, $first: Int, $after: Stri
 }
 
 query ListApisInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  apisConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
+  apis(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks
@@ -124,7 +124,7 @@ query ListApisInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $l
 }
 
 query ListResourcesInSystem($softwareSystemId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  resourcesConnection(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
+  resources(softwareSystemId: $softwareSystemId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

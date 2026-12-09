@@ -13,7 +13,7 @@ query ListBlueprints(
   # Owned by any of these groups — the reader's own, for "mine". Omitted, everything.
   $ownerIds: [UUID!]
 ) {
-  blueprintsConnection(
+  blueprints(
     search: $search
     toolType: $toolType
     type: $type
@@ -456,7 +456,7 @@ mutation RemoveBlueprintDraftDimension($input: RemoveBlueprintDraftDimensionInpu
 
 # The environment blueprints a draft may be designed against, for the sheet that names them.
 query ListEnvironmentBlueprints {
-  blueprintsConnection(type: "Environment", status: "Active", first: 50) {
+  blueprints(type: "Environment", status: "Active", first: 50) {
     nodes {
       id
       qualifiedName

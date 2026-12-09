@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
 using Lembos.Core.Governance;
@@ -14,6 +15,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Delivery;
 using Lembos.Orchestrator.Infrastructure.Repositories.Infrastructure;
@@ -29,6 +31,9 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 [TestClass]
 public class DraftVersionPreviewTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
     private TranscriptFolder _transcripts = null!;
 
@@ -411,12 +416,12 @@ public class DraftVersionPreviewTests
             .Handle(new ListPreviewComparisonsQuery(ids), CancellationToken.None);
     }
 
-    private async Task<PagedResult<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, params string[] types)
+    private async Task<Page<WorkflowSummaryDto>> ActivityAsync(Guid subjectId, params string[] types)
     {
         await using var reading = _database.NewContext();
 
-        return await new ListActivityQueryHandler(new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading))
-            .Handle(new ListActivityQuery(subjectId, types), CancellationToken.None);
+        return await new ListActivityQueryHandler(new WorkflowReadStore(reading), new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading))
+            .Handle(new ListActivityQuery(new ListActivityFilter(subjectId, types), Everything), CancellationToken.None);
     }
 
     // ── Fixture ──

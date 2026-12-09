@@ -6,27 +6,6 @@ schema {
 
 type Query {
   activity(
-    search: String
-    skip: Int
-    statuses: [String!]
-    subjectId: UUID!
-    take: Int
-    types: [String!]
-  ): ActivityCollectionSegment
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "automation")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use activityConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  activityConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -64,29 +43,6 @@ type Query {
     @tag(name: "catalog")
     @cost(weight: "10")
   apis(
-    lifecycle: String
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    softwareSystemId: UUID
-    status: String
-    take: Int
-    type: String
-  ): ApisCollectionSegment
-    @authorize(policy: "permission:catalog:apis:read")
-    @tag(name: "catalog")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use apisConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  apisConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -117,28 +73,6 @@ type Query {
     @tag(name: "infrastructure")
     @cost(weight: "10")
   artifacts(
-    componentId: UUID
-    ownerIds: [UUID!]
-    repository: String
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): ArtifactsCollectionSegment
-    @authorize(policy: "permission:infrastructure:artifacts:read")
-    @tag(name: "infrastructure")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use artifactsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  artifactsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -182,33 +116,6 @@ type Query {
     @tag(name: "governance")
     @cost(weight: "10")
   auditLog(
-    actorId: UUID
-    actorType: ActorType
-    entityId: UUID
-    entityType: String
-    eventNames: [String!]
-    from: DateTime
-    search: String
-    skip: Int
-    subjectId: UUID
-    subjectType: String
-    take: Int
-    to: DateTime
-  ): AuditLogCollectionSegment
-    @authorize(policy: "permission:governance:audit-log:read")
-    @tag(name: "governance")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use auditLogConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  auditLogConnection(
     actorId: UUID
     actorType: ActorType
     "Returns the elements in the list that come after the specified cursor."
@@ -255,28 +162,6 @@ type Query {
     @tag(name: "infrastructure")
     @cost(weight: "10")
   blueprints(
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    status: String
-    take: Int
-    toolType: String
-    type: String
-  ): BlueprintsCollectionSegment
-    @authorize(policy: "permission:infrastructure:blueprints:read")
-    @tag(name: "infrastructure")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use blueprintsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  blueprintsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -310,28 +195,6 @@ type Query {
     @tag(name: "catalog")
     @cost(weight: "10")
   businessDomains(
-    ownerIds: [UUID!]
-    parentBusinessDomainId: UUID
-    search: String
-    skip: Int
-    status: String
-    take: Int
-    type: String
-  ): BusinessDomainsCollectionSegment
-    @authorize(policy: "permission:catalog:domains:read")
-    @tag(name: "catalog")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use businessDomainsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  businessDomainsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -370,30 +233,6 @@ type Query {
     @tag(name: "delivery")
     @cost(weight: "10")
   components(
-    blueprintId: UUID
-    lifecycle: String
-    ownerIds: [UUID!]
-    parentComponentId: UUID
-    search: String
-    skip: Int
-    softwareSystemId: UUID
-    status: String
-    take: Int
-  ): ComponentsCollectionSegment
-    @authorize(policy: "permission:catalog:components:read")
-    @tag(name: "catalog")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use componentsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  componentsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -425,28 +264,6 @@ type Query {
     @tag(name: "infrastructure")
     @cost(weight: "10")
   credentials(
-    provider: String
-    purpose: String
-    search: String
-    skip: Int
-    take: Int
-    type: String
-    usableByOwnerId: UUID
-  ): CredentialsCollectionSegment
-    @authorize(policy: "permission:infrastructure:credentials:read")
-    @tag(name: "infrastructure")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use credentialsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  credentialsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -505,28 +322,6 @@ type Query {
     @tag(name: "delivery")
     @cost(weight: "10")
   environments(
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    stage: String
-    status: String
-    take: Int
-    type: String
-  ): EnvironmentsCollectionSegment
-    @authorize(policy: "permission:delivery:environments:read")
-    @tag(name: "delivery")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use environmentsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  environmentsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -572,31 +367,6 @@ type Query {
     @tag(name: "infrastructure")
     @cost(weight: "10")
   executionTargets(
-    capability: String
-    credentialId: UUID
-    ownerIds: [UUID!]
-    parentId: UUID
-    provider: String
-    search: String
-    skip: Int
-    status: String
-    take: Int
-    type: String
-  ): ExecutionTargetsCollectionSegment
-    @authorize(policy: "permission:infrastructure:execution-targets:read")
-    @tag(name: "infrastructure")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use executionTargetsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  executionTargetsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -644,21 +414,7 @@ type Query {
     @authorize(policy: "permission:organization:groups:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  groupExecutionsDeployingArtifact(artifactId: UUID!, skip: Int, take: Int): GroupExecutionsDeployingArtifactCollectionSegment
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "automation")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use groupExecutionsDeployingArtifactConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  groupExecutionsDeployingArtifactConnection(
+  groupExecutionsDeployingArtifact(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     artifactId: UUID!
@@ -680,27 +436,6 @@ type Query {
     )
     @cost(weight: "10")
   groups(
-    memberUserId: UUID
-    parentGroupId: UUID
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): GroupsCollectionSegment
-    @authorize(policy: "permission:organization:groups:read")
-    @tag(name: "organization")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use groupsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  groupsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -771,26 +506,6 @@ type Query {
     @tag(name: "organization")
     @cost(weight: "10")
   notifications(
-    open: Boolean
-    skip: Int
-    take: Int
-    topic: String
-    unread: Boolean
-  ): NotificationsCollectionSegment
-    @authorize(policy: "permission:organization:notifications:read")
-    @tag(name: "organization")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use notificationsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  notificationsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -829,21 +544,7 @@ type Query {
     @authorize(policy: "permission:delivery:placement-rules:read")
     @tag(name: "delivery")
     @cost(weight: "10")
-  placementRules(ownerIds: [UUID!], skip: Int, status: String, take: Int): PlacementRulesCollectionSegment
-    @authorize(policy: "permission:delivery:placement-rules:read")
-    @tag(name: "delivery")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use placementRulesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  placementRulesConnection(
+  placementRules(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -874,28 +575,6 @@ type Query {
     @tag(name: "delivery")
     @cost(weight: "10")
   policies(
-    category: String
-    evaluationPhase: String
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): PoliciesCollectionSegment
-    @authorize(policy: "permission:governance:policies:read")
-    @tag(name: "governance")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use policiesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  policiesConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -967,28 +646,6 @@ type Query {
     @tag(name: "catalog")
     @cost(weight: "10")
   resources(
-    blueprintId: UUID
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    softwareSystemId: UUID
-    status: String
-    take: Int
-  ): ResourcesCollectionSegment
-    @authorize(policy: "permission:catalog:resources:read")
-    @tag(name: "catalog")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use resourcesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  resourcesConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1018,26 +675,6 @@ type Query {
     @tag(name: "organization")
     @cost(weight: "10")
   roles(
-    isBuiltIn: Boolean
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): RolesCollectionSegment
-    @authorize(policy: "permission:organization:roles:read")
-    @tag(name: "organization")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use rolesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  rolesConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1069,26 +706,6 @@ type Query {
     @tag(name: "organization")
     @cost(weight: "10")
   serviceAccounts(
-    requiresDelegation: Boolean
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): ServiceAccountsCollectionSegment
-    @authorize(policy: "permission:organization:service-accounts:read")
-    @tag(name: "organization")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use serviceAccountsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  serviceAccountsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1128,27 +745,6 @@ type Query {
     @tag(name: "catalog")
     @cost(weight: "10")
   softwareSystems(
-    businessDomainId: UUID
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): SoftwareSystemsCollectionSegment
-    @authorize(policy: "permission:catalog:systems:read")
-    @tag(name: "catalog")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use softwareSystemsConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  softwareSystemsConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1208,27 +804,6 @@ type Query {
     @tag(name: "organization")
     @cost(weight: "10")
   users(
-    groupId: UUID
-    roleId: UUID
-    search: String
-    skip: Int
-    status: String
-    take: Int
-  ): UsersCollectionSegment
-    @authorize(policy: "permission:organization:users:read")
-    @tag(name: "organization")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use usersConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  usersConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1266,21 +841,7 @@ type Query {
     @authorize(policy: "permission:organization:groups:read")
     @tag(name: "automation")
     @cost(weight: "10")
-  webhookDeliveries(skip: Int, take: Int, webhookId: UUID!): WebhookDeliveriesCollectionSegment
-    @authorize(policy: "permission:organization:groups:read")
-    @tag(name: "automation")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use webhookDeliveriesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  webhookDeliveriesConnection(
+  webhookDeliveries(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -1334,32 +895,6 @@ type Query {
     @tag(name: "delivery")
     @cost(weight: "10")
   workloadInstances(
-    driftedOnly: Boolean
-    environmentId: UUID
-    health: String
-    lifecycle: String
-    ownerIds: [UUID!]
-    search: String
-    skip: Int
-    slotName: String
-    subjectId: UUID
-    take: Int
-    type: String
-  ): WorkloadInstancesCollectionSegment
-    @authorize(policy: "permission:automation:workflows:read")
-    @tag(name: "delivery")
-    @listSize(
-      assumedSize: 50
-      slicingArguments: ["take"]
-      slicingArgumentDefaultValue: 25
-      sizedFields: ["items"]
-      requireOneSlicingArgument: false
-    )
-    @cost(weight: "10")
-    @deprecated(
-      reason: "Use workloadInstancesConnection. An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0."
-    )
-  workloadInstancesConnection(
     "Returns the elements in the list that come after the specified cursor."
     after: String
     "Returns the elements in the list that come before the specified cursor."
@@ -2756,15 +2291,6 @@ type AccountEmailAddress implements DestinationAddress {
   type: String!
 }
 
-"A segment of a collection."
-type ActivityCollectionSegment {
-  "A flattened list of the items."
-  items: [WorkflowSummary!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type ActivityCount {
   count: Int!
   type: WorkflowType!
@@ -2850,15 +2376,6 @@ type ApiEdge {
 type ApiPayload implements Payload {
   api: Api
   errors: [MutationError!]!
-}
-
-"A segment of a collection."
-type ApisCollectionSegment {
-  "A flattened list of the items."
-  items: [Api!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type ApiSpecVersion {
@@ -2988,15 +2505,6 @@ type ArtifactReference implements ValueReference {
   written: String!
 }
 
-"A segment of a collection."
-type ArtifactsCollectionSegment {
-  "A flattened list of the items."
-  items: [Artifact!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type Attempt {
   createdAt: DateTime!
   createdById: UUID
@@ -3025,15 +2533,6 @@ type AuditedWorkflow {
 type AuditEventCount {
   count: Int!
   eventName: String!
-}
-
-"A segment of a collection."
-type AuditLogCollectionSegment {
-  "A flattened list of the items."
-  items: [AuditLogEntry!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type AuditLogEntry {
@@ -3399,15 +2898,6 @@ type BlueprintPayload implements Payload {
   errors: [MutationError!]!
 }
 
-"A segment of a collection."
-type BlueprintsCollectionSegment {
-  "A flattened list of the items."
-  items: [Blueprint!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type BusinessDomain {
   audit: Audit!
   id: UUID!
@@ -3449,15 +2939,6 @@ type BusinessDomainEdge {
 type BusinessDomainPayload implements Payload {
   businessDomain: BusinessDomain
   errors: [MutationError!]!
-}
-
-"A segment of a collection."
-type BusinessDomainsCollectionSegment {
-  "A flattened list of the items."
-  items: [BusinessDomain!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type CatalogDependency {
@@ -3590,14 +3071,6 @@ type CloudflareApiTokenCredential implements Credential {
 type CloudflareSession implements ExecutionTargetSession {
   expiresAt: DateTime!
   token: String!
-}
-
-"Information about the offset pagination."
-type CollectionSegmentInfo {
-  "Indicates whether more items exist following the set defined by the clients arguments."
-  hasNextPage: Boolean!
-  "Indicates whether more items exist prior the set defined by the clients arguments."
-  hasPreviousPage: Boolean!
 }
 
 type ComparisonRule implements PolicyRule {
@@ -3758,15 +3231,6 @@ type ComponentPayload implements Payload {
   errors: [MutationError!]!
 }
 
-"A segment of a collection."
-type ComponentsCollectionSegment {
-  "A flattened list of the items."
-  items: [Component!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type ConcurrencyError implements Error {
   message: String!
 }
@@ -3849,15 +3313,6 @@ type CredentialMethodRules {
 type CredentialPayload implements Payload {
   credential: Credential
   errors: [MutationError!]!
-}
-
-"A segment of a collection."
-type CredentialsCollectionSegment {
-  "A flattened list of the items."
-  items: [Credential!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type CredentialSourceAccess {
@@ -4354,15 +3809,6 @@ type EnvironmentPayload implements Payload {
   errors: [MutationError!]!
 }
 
-"A segment of a collection."
-type EnvironmentsCollectionSegment {
-  "A flattened list of the items."
-  items: [Environment!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type EnvironmentSelector {
   environmentId: UUID
   environmentType: String
@@ -4475,15 +3921,6 @@ type ExecutionTargetEdge {
 type ExecutionTargetPayload implements Payload {
   errors: [MutationError!]!
   executionTarget: ExecutionTarget
-}
-
-"A segment of a collection."
-type ExecutionTargetsCollectionSegment {
-  "A flattened list of the items."
-  items: [ExecutionTarget!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type ExecutionTargetSessionPayload implements InternalPayload {
@@ -4854,15 +4291,6 @@ type GroupExecution {
   waitingOn: String
 }
 
-"A segment of a collection."
-type GroupExecutionsDeployingArtifactCollectionSegment {
-  "A flattened list of the items."
-  items: [GroupExecutionSummary!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type GroupExecutionSummary {
   attempt: Int!
   endedAt: DateTime
@@ -4913,15 +4341,6 @@ type GroupNotificationSettings {
 type GroupPayload implements Payload {
   errors: [MutationError!]!
   group: Group
-}
-
-"A segment of a collection."
-type GroupsCollectionSegment {
-  "A flattened list of the items."
-  items: [Group!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type HelmContext implements ToolContext {
@@ -5569,15 +4988,6 @@ type NotificationPage {
   workflowId: UUID
 }
 
-"A segment of a collection."
-type NotificationsCollectionSegment {
-  "A flattened list of the items."
-  items: [Notification!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type NotificationSettings {
   channels: [String!]!
   groups: [GroupNotificationSettings!]!
@@ -5824,15 +5234,6 @@ type PlacementRulePayload implements Payload {
   placementRule: PlacementRule
 }
 
-"A segment of a collection."
-type PlacementRulesCollectionSegment {
-  "A flattened list of the items."
-  items: [PlacementRule!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type PlannedChange {
   action: ChangeAction!
   address: String!
@@ -5851,15 +5252,6 @@ type PlanReport implements StepReport {
 
 type PlatformState implements TerraformState {
   type: TerraformStateType!
-}
-
-"A segment of a collection."
-type PoliciesCollectionSegment {
-  "A flattened list of the items."
-  items: [Policy!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type Policy {
@@ -6469,15 +5861,6 @@ type ResourcePayload implements Payload {
   resource: Resource
 }
 
-"A segment of a collection."
-type ResourcesCollectionSegment {
-  "A flattened list of the items."
-  items: [Resource!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type RetentionPolicy {
   deletionProtected: Boolean!
   orphanGrace: Duration
@@ -6519,15 +5902,6 @@ type RoleEdge {
 type RolePayload implements Payload {
   errors: [MutationError!]!
   role: Role
-}
-
-"A segment of a collection."
-type RolesCollectionSegment {
-  "A flattened list of the items."
-  items: [Role!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type RuleViolationError implements Error {
@@ -6632,15 +6006,6 @@ type ServiceAccountKey {
 type ServiceAccountPayload implements Payload {
   errors: [MutationError!]!
   serviceAccount: ServiceAccount
-}
-
-"A segment of a collection."
-type ServiceAccountsCollectionSegment {
-  "A flattened list of the items."
-  items: [ServiceAccount!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type ServiceAccountScope {
@@ -6941,15 +6306,6 @@ type SoftwareSystemEdge {
 type SoftwareSystemPayload implements Payload {
   errors: [MutationError!]!
   softwareSystem: SoftwareSystem
-}
-
-"A segment of a collection."
-type SoftwareSystemsCollectionSegment {
-  "A flattened list of the items."
-  items: [SoftwareSystem!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type SourceInterface {
@@ -7441,15 +6797,6 @@ type UserPayload implements Payload {
   user: User
 }
 
-"A segment of a collection."
-type UsersCollectionSegment {
-  "A flattened list of the items."
-  items: [User!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
-}
-
 type ValidationError implements Error {
   fieldErrors: [FieldError!]!
   message: String!
@@ -7502,15 +6849,6 @@ type Webhook {
   signingKeyRotatedAt: DateTime
   subjects: [WebhookNarrowing!]!
   url: String!
-}
-
-"A segment of a collection."
-type WebhookDeliveriesCollectionSegment {
-  "A flattened list of the items."
-  items: [WebhookDelivery!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type WebhookDelivery {
@@ -7682,15 +7020,6 @@ type WorkloadInstanceEdge {
 type WorkloadInstancePayload implements InternalPayload {
   errors: [MutationError!]!
   workloadInstance: WorkloadInstance
-}
-
-"A segment of a collection."
-type WorkloadInstancesCollectionSegment {
-  "A flattened list of the items."
-  items: [WorkloadInstance!]
-  "Information to aid in pagination."
-  pageInfo: CollectionSegmentInfo!
-  totalCount: Int! @cost(weight: "10")
 }
 
 type WorkloadSelector {

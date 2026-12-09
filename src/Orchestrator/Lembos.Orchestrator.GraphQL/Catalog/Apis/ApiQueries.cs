@@ -2,7 +2,6 @@ using DispatchR;
 using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.Apis;
-using Lembos.Orchestrator.GraphQL.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Apis;
@@ -34,35 +33,8 @@ public static partial class ApiQueries
 
     /// <summary>Every Api matching the filters, ordered by namespace and then name.</summary>
     [Operation<ListApisQuery>]
-    [UseOffsetPaging(IncludeTotalCount = true)]
-    [GraphQLDeprecated(
-        "Use apisConnection. "
-        + "An offset page shows a row twice, or skips one, when rows are added before it. Removed in 2.0.")]
-    public static async Task<CollectionSegment<ApiModel>> GetApisAsync(
-        IMediator mediator,
-        CancellationToken cancellationToken,
-        int? skip = null,
-        int? take = null,
-        string? search = null,
-        string? status = null,
-        string? type = null,
-        string? lifecycle = null,
-        Guid? softwareSystemId = null,
-        IReadOnlyList<Guid>? ownerIds = null)
-    {
-        var (page, pageSize) = OffsetPaging.ToPage(skip, take);
-
-        var result = await mediator.SendAsync<ListApisQuery, Application.Common.PagedResult<ApiModel>>(
-            new ListApisQuery(search, status, type, lifecycle, softwareSystemId, page, pageSize, OwnerIds: ownerIds),
-            cancellationToken);
-
-        return result.ToSegment();
-    }
-
-    /// <summary>The same rows as <c>apis</c>, a keyset page at a time (ADR009).</summary>
-    [Operation<ListApisPageQuery>]
     [UseConnection(IncludeTotalCount = true)]
-    public static async Task<PageConnection<ApiModel>> GetApisConnectionAsync(
+    public static async Task<PageConnection<ApiModel>> GetApisAsync(
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
@@ -73,9 +45,9 @@ public static partial class ApiQueries
         Guid? softwareSystemId = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
-        var page = await mediator.SendAsync<ListApisPageQuery, Page<ApiModel>>(
-            new ListApisPageQuery(
-                new ListApisQuery(search, status, type, lifecycle, softwareSystemId, OwnerIds: ownerIds),
+        var page = await mediator.SendAsync<ListApisQuery, Page<ApiModel>>(
+            new ListApisQuery(
+                new ListApisFilter(search, status, type, lifecycle, softwareSystemId, OwnerIds: ownerIds),
                 paging),
             cancellationToken);
 

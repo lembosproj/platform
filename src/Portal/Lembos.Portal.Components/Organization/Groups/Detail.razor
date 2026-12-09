@@ -225,7 +225,7 @@
 
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
-    private IListChildGroups_GroupsConnection? _children;
+    private IListChildGroups_Groups? _children;
     private int? _webhooksRead;
     private IReadOnlyList<IListGroupMembers_Group_Members> _members = [];
 
@@ -244,7 +244,7 @@
 
     private IReadOnlyList<IListGroupMembers_Group_Members> Members => _members;
 
-    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes> Children => _children?.Nodes ?? [];
+    private IReadOnlyList<IListChildGroups_Groups_Nodes> Children => _children?.Nodes ?? [];
 
     // ── Searching the lists ──
     //
@@ -255,7 +255,7 @@
 
     private string? _childSearch;
 
-    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes>? _childMatches;
+    private IReadOnlyList<IListChildGroups_Groups_Nodes>? _childMatches;
 
     private static string? Searched(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
@@ -265,7 +265,7 @@
             : [.. Members.Where(member => member.Name.Contains(text, StringComparison.OrdinalIgnoreCase)
                                          || member.Email.Contains(text, StringComparison.OrdinalIgnoreCase))];
 
-    private IReadOnlyList<IListChildGroups_GroupsConnection_Nodes> ShownChildren =>
+    private IReadOnlyList<IListChildGroups_Groups_Nodes> ShownChildren =>
         _childSearch is null ? Children : _childMatches ?? [];
 
     private async Task SearchChildren(string? text)
@@ -282,7 +282,7 @@
             cancellationToken: ComponentCancellationToken);
 
         if (search == _childSearch)
-            _childMatches = result.Data?.GroupsConnection?.Nodes ?? [];
+            _childMatches = result.Data?.Groups?.Nodes ?? [];
     }
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
@@ -375,7 +375,7 @@
                 cancellationToken: ComponentCancellationToken);
 
             _childrenError = result.IsErrorResult() ? result.Errors[0].Message : null;
-            _children = result.Data?.GroupsConnection;
+            _children = result.Data?.Groups;
         }
         catch (OperationCanceledException)
         {

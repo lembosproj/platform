@@ -5,7 +5,7 @@
 # would be wrong the moment somebody re-scoped it.
 
 query ListRoles($search: String, $status: String, $isBuiltIn: Boolean, $first: Int, $after: String, $last: Int, $before: String) {
-  rolesConnection(search: $search, status: $status, isBuiltIn: $isBuiltIn, first: $first, after: $after, last: $last, before: $before) {
+  roles(search: $search, status: $status, isBuiltIn: $isBuiltIn, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

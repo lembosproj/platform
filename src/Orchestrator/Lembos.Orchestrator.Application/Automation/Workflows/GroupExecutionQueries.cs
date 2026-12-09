@@ -77,15 +77,11 @@ public interface IGroupExecutionReadStore
         int take,
         CancellationToken ct = default);
 
-    /// <summary>The deploys that carried the build <paramref name="artifactId"/>, newest first.</summary>
-    Task<PagedResult<GroupExecutionSummaryDto>> ListCarryingAsync(
-        Guid artifactId,
-        int page,
-        int pageSize,
-        CancellationToken ct = default);
 
-    /// <summary>The same deploys, a keyset page at a time (ADR009).</summary>
-    Task<Page<GroupExecutionSummaryDto>> ListCarryingPageAsync(
+    /// <summary>
+    /// The deploys that carried the build <paramref name="artifactId"/>, newest first, a keyset page at a time (ADR009).
+    /// </summary>
+    Task<Page<GroupExecutionSummaryDto>> ListCarryingAsync(
         Guid artifactId,
         PagingArguments paging,
         CancellationToken ct = default);
@@ -168,36 +164,22 @@ internal sealed class ListFailingGroupExecutionsQueryHandler(IGroupExecutionRead
 }
 
 /// <summary>The deploys that carried a build, newest first — a build's Rollouts tab.</summary>
+public sealed record ListGroupExecutionsDeployingArtifactFilter(Guid ArtifactId);
+
+/// <summary>The deploys of <see cref="ListGroupExecutionsDeployingArtifactFilter"/>, a keyset page at a time.</summary>
 [RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListGroupExecutionsDeployingArtifactQuery(Guid ArtifactId, int Page = 1, int PageSize = Paging.DefaultPageSize)
-    : IQuery<ListGroupExecutionsDeployingArtifactQuery, PagedResult<GroupExecutionSummaryDto>>;
+public sealed record ListGroupExecutionsDeployingArtifactQuery(
+    ListGroupExecutionsDeployingArtifactFilter Filter,
+    PagingArguments Paging)
+    : IQuery<ListGroupExecutionsDeployingArtifactQuery, Page<GroupExecutionSummaryDto>>;
 
 internal sealed class ListGroupExecutionsDeployingArtifactQueryHandler(IGroupExecutionReadStore store)
-    : IRequestHandler<ListGroupExecutionsDeployingArtifactQuery, ValueTask<PagedResult<GroupExecutionSummaryDto>>>
-{
-    public async ValueTask<PagedResult<GroupExecutionSummaryDto>> Handle(
-        ListGroupExecutionsDeployingArtifactQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListCarryingAsync(
-            request.ArtifactId, Math.Max(request.Page, 1), Math.Clamp(request.PageSize, 1, Paging.DefaultPageSize),
-            cancellationToken);
-}
-
-/// <summary>The deploys of <see cref="ListGroupExecutionsDeployingArtifactQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.AutomationWorkflowsRead)]
-public sealed record ListGroupExecutionsDeployingArtifactPageQuery(
-    ListGroupExecutionsDeployingArtifactQuery Filter,
-    PagingArguments Paging)
-    : IQuery<ListGroupExecutionsDeployingArtifactPageQuery, Page<GroupExecutionSummaryDto>>;
-
-internal sealed class ListGroupExecutionsDeployingArtifactPageQueryHandler(IGroupExecutionReadStore store)
-    : IRequestHandler<ListGroupExecutionsDeployingArtifactPageQuery, ValueTask<Page<GroupExecutionSummaryDto>>>
+    : IRequestHandler<ListGroupExecutionsDeployingArtifactQuery, ValueTask<Page<GroupExecutionSummaryDto>>>
 {
     public async ValueTask<Page<GroupExecutionSummaryDto>> Handle(
-        ListGroupExecutionsDeployingArtifactPageQuery request,
+        ListGroupExecutionsDeployingArtifactQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListCarryingPageAsync(request.Filter.ArtifactId, request.Paging, cancellationToken);
+        await store.ListCarryingAsync(request.Filter.ArtifactId, request.Paging, cancellationToken);
 }
 
 /// <summary>A group execution that has gone quiet while a step of it runs.</summary>

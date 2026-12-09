@@ -8,7 +8,7 @@ using StrawberryShake;
 
 namespace Lembos.Portal.Components.Workspace.Components;
 
-public partial class Index : EntityListPageBase<IListComponents_ComponentsConnection_Nodes>
+public partial class Index : EntityListPageBase<IListComponents_Components_Nodes>
 {
     /// <summary>
     /// Short because it is user-visible. <c>?q=api&amp;lifecycle=beta</c> is something a person can read,
@@ -104,7 +104,7 @@ public partial class Index : EntityListPageBase<IListComponents_ComponentsConnec
             await Load();
     }
 
-    protected override async Task<(string?, PagedItems<IListComponents_ComponentsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListComponents_Components_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListComponents.ExecuteAsync(
@@ -112,7 +112,7 @@ public partial class Index : EntityListPageBase<IListComponents_ComponentsConnec
             blueprintId: null, first: First, after: After, last: Last, before: Before,
             ownerIds: await OwnerFilterAsync(Orchestrator, cancellation), cancellationToken: cancellation);
 
-        var components = result.Data?.ComponentsConnection;
+        var components = result.Data?.Components;
 
         // The server's message, not a generic one: it is written for a caller and usually says what to do.
         // The Orchestrator's error filter guarantees what arrives here is safe to show.

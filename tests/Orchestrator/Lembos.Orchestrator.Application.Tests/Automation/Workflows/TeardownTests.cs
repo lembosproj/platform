@@ -1,3 +1,4 @@
+using GreenDonut.Data;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
 using Lembos.Core.Governance;
@@ -16,6 +17,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Automation;
 using Lembos.Orchestrator.Infrastructure.Repositories.Catalog;
 using Lembos.Orchestrator.Infrastructure.Repositories.Delivery;
@@ -31,6 +33,9 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 [TestClass]
 public class TeardownTests
 {
+    /// <summary>One page that holds every row these tests make.</summary>
+    private static readonly PagingArguments Everything = new(50);
+
     private OrchestratorDatabase _database = null!;
 
     [TestInitialize]
@@ -161,9 +166,9 @@ public class TeardownTests
 
         // When
         await using var reading = _database.NewContext();
-        var handler = new ListActivityQueryHandler(new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading));
-        var ofTheComponent = await handler.Handle(new ListActivityQuery(scenario.Component.Id, ["teardown"]), CancellationToken.None);
-        var inTheEnvironment = await handler.Handle(new ListActivityQuery(scenario.Environment.Id, ["teardown"]), CancellationToken.None);
+        var handler = new ListActivityQueryHandler(new WorkflowReadStore(reading), new WorkflowRepository(reading), DeliveryScenario.Details(reading), DeliveryScenario.ActivitySubjects(reading));
+        var ofTheComponent = await handler.Handle(new ListActivityQuery(new ListActivityFilter(scenario.Component.Id, ["teardown"]), Everything), CancellationToken.None);
+        var inTheEnvironment = await handler.Handle(new ListActivityQuery(new ListActivityFilter(scenario.Environment.Id, ["teardown"]), Everything), CancellationToken.None);
 
         // Then
         Assert.AreSequenceEqual([id], [.. ofTheComponent.Items.Select(row => row.Id)]);

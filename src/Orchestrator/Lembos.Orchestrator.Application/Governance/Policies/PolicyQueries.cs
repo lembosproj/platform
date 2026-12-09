@@ -86,11 +86,10 @@ public interface IPolicyReadStore
 
     Task<PolicyModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
-    Task<PagedResult<PolicyModel>> ListAsync(ListPoliciesQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<PolicyModel>> ListPageAsync(
-        ListPoliciesQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<PolicyModel>> ListAsync(
+        ListPoliciesFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -132,39 +131,25 @@ internal sealed class GetPolicyByNameQueryHandler(IPolicyReadStore store)
         await store.GetByNameAsync(RequestMapping.ToQualifiedName(request.Name), cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.GovernancePoliciesRead)]
-public sealed record ListPoliciesQuery(
+public sealed record ListPoliciesFilter(
     string? Search = null,
     string? Status = null,
     string? Category = null,
     string? EvaluationPhase = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListPoliciesQuery, PagedResult<PolicyModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListPoliciesFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.GovernancePoliciesRead)]
+public sealed record ListPoliciesQuery(ListPoliciesFilter Filter, PagingArguments Paging)
+    : IQuery<ListPoliciesQuery, Page<PolicyModel>>;
 
 internal sealed class ListPoliciesQueryHandler(IPolicyReadStore store)
-    : IRequestHandler<ListPoliciesQuery, ValueTask<PagedResult<PolicyModel>>>
-{
-    public async ValueTask<PagedResult<PolicyModel>> Handle(
-        ListPoliciesQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListPoliciesQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.GovernancePoliciesRead)]
-public sealed record ListPoliciesPageQuery(ListPoliciesQuery Filter, PagingArguments Paging)
-    : IQuery<ListPoliciesPageQuery, Page<PolicyModel>>;
-
-internal sealed class ListPoliciesPageQueryHandler(IPolicyReadStore store)
-    : IRequestHandler<ListPoliciesPageQuery, ValueTask<Page<PolicyModel>>>
+    : IRequestHandler<ListPoliciesQuery, ValueTask<Page<PolicyModel>>>
 {
     public async ValueTask<Page<PolicyModel>> Handle(
-        ListPoliciesPageQuery request,
+        ListPoliciesQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }
 
 /// <summary>

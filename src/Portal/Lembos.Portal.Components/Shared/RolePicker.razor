@@ -86,7 +86,7 @@
 
         var excluded = Exclude ?? [];
 
-        return (result.Data?.RolesConnection?.Nodes ?? [])
+        return (result.Data?.Roles?.Nodes ?? [])
             .Where(role => !excluded.Contains(role.Id))
             .Where(role => !ForPerson || !role.MachineOnly)
             .Select(role => new RoleOption(role.Id, role.Name, role.Description, role.PermissionCount));

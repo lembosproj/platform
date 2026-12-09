@@ -76,25 +76,12 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         ];
     }
 
-    public async Task<PagedResult<GroupExecutionSummaryDto>> ListCarryingAsync(
-        Guid artifactId,
-        int page,
-        int pageSize,
-        CancellationToken ct = default)
-    {
-        var latest = (await CarryingAsync(artifactId, ct)).OrderBy(CarryingKeyOf, CarryingOrder).ToList();
-        var summaries = await SummariesAsync(latest, ct);
-
-        return new PagedResult<GroupExecutionSummaryDto>(
-            [.. summaries.Skip((page - 1) * pageSize).Take(pageSize)], page, pageSize, summaries.Count);
-    }
-
-    public async Task<Page<GroupExecutionSummaryDto>> ListCarryingPageAsync(
+    public async Task<Page<GroupExecutionSummaryDto>> ListCarryingAsync(
         Guid artifactId,
         PagingArguments paging,
         CancellationToken ct = default)
     {
-        // Paged in memory, as the offset list is: which attempt is a workflow's latest is read across its rows.
+        // Paged in memory: which attempt is a workflow's latest is read across its rows.
         var page = (await CarryingAsync(artifactId, ct)).ToKeysetPage(CarryingKeyOf, CarryingOrder, paging);
         var summaries = (await SummariesAsync(page.Items, ct)).ToDictionary(summary => summary.Id);
 

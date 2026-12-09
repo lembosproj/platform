@@ -44,10 +44,6 @@ public sealed class AssignRoleToUserCommandValidator : AbstractValidator<AssignR
     }
 }
 
-public sealed class ListUsersQueryValidator : AbstractValidator<ListUsersQuery>
-{
-    public ListUsersQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class CreateGroupCommandValidator : AbstractValidator<CreateGroupCommand>
 {
@@ -85,10 +81,6 @@ public sealed class ChangeGroupParentCommandValidator : AbstractValidator<Change
     }
 }
 
-public sealed class ListGroupsQueryValidator : AbstractValidator<ListGroupsQuery>
-{
-    public ListGroupsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class CreateRoleCommandValidator : AbstractValidator<CreateRoleCommand>
 {
@@ -113,10 +105,6 @@ public sealed class AddRolePermissionCommandValidator : AbstractValidator<AddRol
     }
 }
 
-public sealed class ListRolesQueryValidator : AbstractValidator<ListRolesQuery>
-{
-    public ListRolesQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 // ── Service accounts ──
 
@@ -179,10 +167,6 @@ public sealed class RevokeServiceAccountOrganizationReachCommandValidator
         RuleFor(command => command.Id).RequiredId();
 }
 
-public sealed class ListNotificationsQueryValidator : AbstractValidator<ListNotificationsQuery>
-{
-    public ListNotificationsQueryValidator() => this.PagingRules(query => query.Page, query => query.PageSize);
-}
 
 public sealed class MarkNotificationsReadCommandValidator : AbstractValidator<MarkNotificationsReadCommand>
 {

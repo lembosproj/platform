@@ -14,7 +14,7 @@ query ListBusinessDomains(
   $before: String
   $ownerIds: [UUID!]
 ) {
-  businessDomainsConnection(
+  businessDomains(
     search: $search
     type: $type
     status: $status
@@ -92,7 +92,7 @@ query GetBusinessDomain($id: UUID!) {
 # separate question with its own paging — and a detail page that fetched every descendant to render a count
 # would grow slower the more successful the domain was.
 query ListSystemsInBusinessDomain($businessDomainId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  softwareSystemsConnection(businessDomainId: $businessDomainId, first: $first, after: $after, last: $last, before: $before) {
+  softwareSystems(businessDomainId: $businessDomainId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks
@@ -114,7 +114,7 @@ query ListSystemsInBusinessDomain($businessDomainId: UUID!, $first: Int, $after:
 # The children of a domain. Separate from the systems under it, because a domain parents both and they are
 # different questions — "what capabilities make up this area" and "what software delivers them".
 query ListChildBusinessDomains($parentBusinessDomainId: UUID!, $first: Int, $after: String, $last: Int, $before: String) {
-  businessDomainsConnection(parentBusinessDomainId: $parentBusinessDomainId, first: $first, after: $after, last: $last, before: $before) {
+  businessDomains(parentBusinessDomainId: $parentBusinessDomainId, first: $first, after: $after, last: $last, before: $before) {
     totalCount
     pageInfo {
       ...PageLinks

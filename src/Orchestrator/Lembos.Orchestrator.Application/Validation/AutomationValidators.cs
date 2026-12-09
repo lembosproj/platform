@@ -81,11 +81,7 @@ public sealed class ListWebhookCoveredGroupsQueryValidator : AbstractValidator<L
 
 public sealed class ListWebhookDeliveriesQueryValidator : AbstractValidator<ListWebhookDeliveriesQuery>
 {
-    public ListWebhookDeliveriesQueryValidator()
-    {
-        RuleFor(query => query.WebhookId).RequiredId();
-        this.PagingRules(query => query.Page, query => query.PageSize);
-    }
+    public ListWebhookDeliveriesQueryValidator() => RuleFor(query => query.Filter.WebhookId).RequiredId();
 }
 
 public sealed class RecordWebhookDeliveryCommandValidator : AbstractValidator<RecordWebhookDeliveryCommand>

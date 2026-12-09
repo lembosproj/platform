@@ -41,11 +41,10 @@ public interface IComponentReadStore
 
     Task<ComponentModel?> GetByNameAsync(QualifiedName name, CancellationToken ct = default);
 
-    Task<PagedResult<ComponentModel>> ListAsync(ListComponentsQuery query, CancellationToken ct = default);
 
-    /// <summary>The same list, a keyset page at a time (ADR009).</summary>
-    Task<Page<ComponentModel>> ListPageAsync(
-        ListComponentsQuery filter,
+    /// <summary>The rows <paramref name="filter"/> matches, a keyset page at a time (ADR009).</summary>
+    Task<Page<ComponentModel>> ListAsync(
+        ListComponentsFilter filter,
         PagingArguments paging,
         CancellationToken ct = default);
 
@@ -85,39 +84,25 @@ internal sealed class GetComponentByNameQueryHandler(IComponentReadStore store)
         await store.GetByNameAsync(RequestMapping.ToQualifiedName(request.Name), cancellationToken);
 }
 
-[RequiresPermission(PermissionNames.CatalogComponentsRead)]
-public sealed record ListComponentsQuery(
+public sealed record ListComponentsFilter(
     string? Search = null,
     string? Status = null,
     string? Lifecycle = null,
     Guid? SoftwareSystemId = null,
     Guid? BlueprintId = null,
     Guid? ParentComponentId = null,
-    int Page = Paging.DefaultPage,
-    int PageSize = Paging.DefaultPageSize,
-    IReadOnlyList<Guid>? OwnerIds = null)
-    : IQuery<ListComponentsQuery, PagedResult<ComponentModel>>;
+    IReadOnlyList<Guid>? OwnerIds = null);
+
+/// <summary>The rows of <see cref="ListComponentsFilter"/>, a keyset page at a time.</summary>
+[RequiresPermission(PermissionNames.CatalogComponentsRead)]
+public sealed record ListComponentsQuery(ListComponentsFilter Filter, PagingArguments Paging)
+    : IQuery<ListComponentsQuery, Page<ComponentModel>>;
 
 internal sealed class ListComponentsQueryHandler(IComponentReadStore store)
-    : IRequestHandler<ListComponentsQuery, ValueTask<PagedResult<ComponentModel>>>
-{
-    public async ValueTask<PagedResult<ComponentModel>> Handle(
-        ListComponentsQuery request,
-        CancellationToken cancellationToken) =>
-        await store.ListAsync(request, cancellationToken);
-}
-
-/// <summary>The rows of <see cref="ListComponentsQuery"/>, a keyset page at a time.</summary>
-/// <remarks>The filter's <c>Page</c> and <c>PageSize</c> are not read. <c>Paging</c> says which rows.</remarks>
-[RequiresPermission(PermissionNames.CatalogComponentsRead)]
-public sealed record ListComponentsPageQuery(ListComponentsQuery Filter, PagingArguments Paging)
-    : IQuery<ListComponentsPageQuery, Page<ComponentModel>>;
-
-internal sealed class ListComponentsPageQueryHandler(IComponentReadStore store)
-    : IRequestHandler<ListComponentsPageQuery, ValueTask<Page<ComponentModel>>>
+    : IRequestHandler<ListComponentsQuery, ValueTask<Page<ComponentModel>>>
 {
     public async ValueTask<Page<ComponentModel>> Handle(
-        ListComponentsPageQuery request,
+        ListComponentsQuery request,
         CancellationToken cancellationToken) =>
-        await store.ListPageAsync(request.Filter, request.Paging, cancellationToken);
+        await store.ListAsync(request.Filter, request.Paging, cancellationToken);
 }

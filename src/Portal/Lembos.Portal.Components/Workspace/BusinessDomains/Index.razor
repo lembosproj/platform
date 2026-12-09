@@ -1,6 +1,6 @@
 @page "/workspace/business-domains"
 @attribute [Authorize]
-@inherits EntityListPageBase<IListBusinessDomains_BusinessDomainsConnection_Nodes>
+@inherits EntityListPageBase<IListBusinessDomains_BusinessDomains_Nodes>
 
 @using Forms = Lembos.Portal.Components.Workspace.BusinessDomains.Dialogs
 
@@ -169,14 +169,14 @@
             ? "Nothing matches the current filters. Clear them to see the whole hierarchy."
             : "Business domains are the hierarchy every software system hangs from.";
 
-    protected override async Task<(string?, PagedItems<IListBusinessDomains_BusinessDomainsConnection_Nodes>?)> FetchAsync(
+    protected override async Task<(string?, PagedItems<IListBusinessDomains_BusinessDomains_Nodes>?)> FetchAsync(
         CancellationToken cancellation)
     {
         var result = await Orchestrator.ListBusinessDomains.ExecuteAsync(
             Search, Facet(TypeFacet), Facet(StatusFacet), ParentFilterId, First, After, Last, Before,
             await OwnerFilterAsync(Orchestrator, cancellation), cancellation);
 
-        var businessDomains = result.Data?.BusinessDomainsConnection;
+        var businessDomains = result.Data?.BusinessDomains;
 
         return result.IsErrorResult()
             ? (result.Errors[0].Message, null)
