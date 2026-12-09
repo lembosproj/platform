@@ -19,12 +19,6 @@ not again on `main` — and [semantic release](../release.config.mjs) decides fr
 whether there is a release and what number it gets: `feat` is a minor, `fix` and `perf` a patch,
 `BREAKING CHANGE` a major, and a `main` with none of those since the last tag releases nothing.
 
-Until `1.0.0` has passed its install test, `main` releases candidates: `1.0.0-rc.1`, then `1.0.0-rc.2` for
-each fix, marked as pre-releases on GitHub and never tagged `latest`. semantic-release needs one ordinary
-release branch beside a pre-release channel, so a `release` branch stands at the first commit meanwhile and
-never moves. Once the test passes, the configuration names `main` alone and the `release` branch is deleted;
-the next push releases `1.0.0` from what the candidates tested.
-
 The workflow publishes in the order a consumer needs: the images and the schema artifact first, tagged with
 the version, then the tag and the GitHub release with the generated notes and the schema file as an asset.
 A release therefore never names an image that is not there, which is what the chart's own release relies on.
