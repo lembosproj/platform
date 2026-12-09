@@ -286,8 +286,9 @@ jobs:
   # After `publish`, so the tag every package names exists before any marketplace offers it.
 
   # lembosproj/lembos-action holds only what the build writes, one commit per release: the release's tag, vX.Y.Z,
-  # and the major tag, vX, moved to it, as GitHub recommends for an action. The first release is listed in the
-  # Marketplace by hand, in the release's page, which is where GitHub asks for the terms and the categories.
+  # and the major tag, vX, moved to it, as GitHub recommends for an action. A release is listed in the Marketplace by
+  # hand, in its page, which is where GitHub asks for the terms and the categories; the listing shows the last release
+  # listed, and @vX finds the newest whether it is listed or not.
   marketplace-github:
     name: GitHub Marketplace
     needs: [version, publish]

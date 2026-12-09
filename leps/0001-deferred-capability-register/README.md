@@ -139,10 +139,13 @@ covers as Indeterminate, so each of these joins `PolicyFact` only with its suppl
 state asked for, which suffices while one workflow writes a given aggregate. *Trigger:* two writers of one
 aggregate, or an operation whose target state is not derivable from the command.
 
-**Cancel proved mid-apply against real targets.** The execution plane's cancel path — interrupt, wait the grace period,
+**A test that cancels mid-apply, for each tool.** The execution plane's cancel path — interrupt, wait the grace period,
 kill ([ADR012](../../docs/architecture-decisions/adr012-workflows.md)) — is tested against real processes and captured
-output, never mid-apply against an emulated account and a kind cluster for each tool. *Trigger:* relying on cancel
-for a production apply.
+output. Mid-apply it was proved by hand before 1.0.0, against a real AKS cluster and Azure subscription. Helm was
+interrupted and rolled back with `--atomic`; a Worker killed during that rollback left it pending, and the retry
+finished it. Terraform was interrupted rather than killed, and the retry took the state lock and planned no changes.
+No test repeats either, so a change to the cancel path or a tool's runner is checked by unit tests alone. *Trigger:*
+a change to the cancel path, or relying on cancel for a production apply.
 
 **Superseding a pending trigger.** A trigger made irrelevant by a later change still runs; workflows converge
 on current state, and the one irreversible effect (an invitation email) re-reads before sending.
