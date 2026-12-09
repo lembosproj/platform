@@ -5,6 +5,7 @@ using Lembos.Components.Services;
 using Lembos.Core.Authorization;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.GraphQL.Client;
+using Lembos.Portal.Components.Reference;
 using Lembos.Portal.Components.Shared;
 using Lembos.Portal.Components.Shared.Notifications;
 using Microsoft.AspNetCore.Components;
@@ -66,6 +67,8 @@ public abstract class PortalTestContext : BunitContext
         Services.AddSingleton(Inert.Of<IExecutionLogStream>());
         Services.AddScoped<InboxFeed>();
         Services.AddSingleton(Inert.Of<ISpecDocumentFetcher>());
+        Services.AddScoped(_ => new ApiConsoleRunner(Inert.Of<IHttpClientFactory>()));
+        Services.AddSingleton(new PlatformApiAddress("https://orchestrator.test/graphql"));
 
         Authorization = AddAuthorization();
         Authorization.SetAuthorized("reader@lembos.test");

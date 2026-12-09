@@ -169,6 +169,11 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
     /// both are null, the editor is exactly as tall as its document, however tall that is.
     /// </para>
     /// </remarks>
+    /// <param name="graphqlSchemaUrl">
+    /// A GraphQL schema to complete and check a query against as it is typed. The editor fetches it itself, and the
+    /// browser keeps it, so it is not sent down the circuit.
+    /// </param>
+    /// <param name="runs">Whether Ctrl/Cmd+Enter calls the owner's <c>OnEditorRun</c>.</param>
     public async Task<bool> CreateEditorAsync(
         string containerId,
         string? value,
@@ -178,7 +183,9 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
         string? minHeight = null,
         string? maxHeight = null,
         object? schema = null,
-        DotNetObjectReference<object>? owner = null)
+        DotNetObjectReference<object>? owner = null,
+        string? graphqlSchemaUrl = null,
+        bool runs = false)
     {
         var module = await Module;
         return await module.InvokeAsync<bool>("createEditor", containerId, new
@@ -190,6 +197,8 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
             minHeight,
             maxHeight,
             schema,
+            graphqlSchemaUrl,
+            runs,
             dotNet = owner
         });
     }
@@ -296,6 +305,24 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
     {
         var module = await Module;
         return await module.InvokeAsync<FetchTextResult>("fetchText", url, maxBytes);
+    }
+
+    /// <summary>What a page keeps in this browser under <paramref name="key"/>, or null.</summary>
+    /// <remarks>
+    /// The browser's own storage, so it stays on this machine and survives a sign-out. Keep nothing there that the
+    /// platform would not show to whoever uses the browser next: what a person wrote, never what the API answered.
+    /// </remarks>
+    public async Task<string?> ReadStoredAsync(string key)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<string?>("readStored", key);
+    }
+
+    /// <summary>Keeps <paramref name="value"/> in this browser, reporting whether the browser accepted it.</summary>
+    public async Task<bool> WriteStoredAsync(string key, string value)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<bool>("writeStored", key, value);
     }
 
     /// <summary>Copies text, reporting whether the browser actually accepted it.</summary>

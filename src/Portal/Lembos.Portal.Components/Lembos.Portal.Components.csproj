@@ -80,6 +80,23 @@
         <EmbeddedResource Include="..\..\..\integrations\teams\outline.png" LogicalName="Lembos.Portal.Components.TeamsApp.outline.png" Link="TeamsApp\outline.png" />
     </ItemGroup>
 
+    <!--
+    The published API contract, read by the API reference page. The contract rather than the client's public schema,
+    because it is what a client may build on: no field that only the Portal's screens use (ADR009). Exported by
+    scripts/export-schema.sh and checked fresh in CI, so it is the schema of the release this Portal ships in.
+    -->
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\..\contracts\orchestrator.schema.graphql" LogicalName="Lembos.Portal.Components.Reference.orchestrator.schema.graphql" Link="Reference\orchestrator.schema.graphql" />
+    </ItemGroup>
+
+    <!--
+        The queries the Portal itself runs, which the API playground offers as examples: real queries that work, kept
+        in step with the contract by the client's own build.
+    -->
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Public\Operations\*.graphql" LogicalName="Lembos.Portal.Components.Reference.Operations.%(Filename)%(Extension)" Link="Reference\Operations\%(Filename)%(Extension)" />
+    </ItemGroup>
+
     <ItemGroup>
         <!--
         The two subscription documents are hand-written text rather than generated, because Strawberry

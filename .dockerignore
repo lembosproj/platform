@@ -11,7 +11,9 @@
 **/TestResults/
 
 .git/
-contracts/
+contracts/*
+# Except the published API contract, which the Portal embeds for its API reference page.
+!contracts/orchestrator.schema.graphql
 .github/
 .claude/
 .lembos/

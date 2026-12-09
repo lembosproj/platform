@@ -122,11 +122,48 @@
             remembers it, and asking a reader to find it anywhere else is asking them to already know where
             it is.
         *@
-        @* One chip, the drawer open or a rail: the release, with the whole version, pre-release part and all, on its
-           title. Written out as a line it was a second form, and on the rail the line was clipped to "Vers". *@
+        @* One chip, the drawer open or a rail: the release. Written out as a line it was a second form, and on the rail
+           the line was clipped to "Vers". It opens what is known about the build, and what the app keeps about itself
+           rather than any part of it, such as the Portal's API reference. *@
         <div class="page-drawer-version">
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip"
-                     title="@($"Version {AppVersion}")">@AppRelease</MudChip>
+            <MudMenu AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomLeft" PopoverClass="mud-elevation-1">
+                <ActivatorContent>
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip"
+                             OnClick="@context.ToggleAsync"
+                             UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = $"Version {AppVersion}" })">@AppRelease</MudChip>
+                </ActivatorContent>
+                <ChildContent>
+                    @* Laid out as the account menu is: who or what, its details, then its actions as buttons. *@
+                    <MudCard Elevation="0" Class="page-build-details">
+                        <MudCardHeader>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.subtitle2">Lembos @AppVersion</MudText>
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                                    @(IsPreRelease ? "A pre-release, serving this page" : "The release serving this page")
+                                </MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudCardContent Class="pt-0">
+                            <dl>
+                                @if (AppCommit is { } commit)
+                                {
+                                    <dt>Commit</dt>
+                                    <dd><code>@commit</code></dd>
+                                }
+                                <dt>Runtime</dt>
+                                <dd>@Runtime</dd>
+                            </dl>
+                        </MudCardContent>
+                        <MudCardActions Class="d-flex flex-column align-stretch gap-2">
+                            @* The documentation of every version, not this one's: the site is versioned by its own pages. *@
+                            <MudButton Href="@DocumentationUrl" Target="_blank" FullWidth="true" Variant="Variant.Filled"
+                                       Size="Size.Small" Color="Color.Primary" StartIcon="@LembosIcons.Documentation"
+                                       EndIcon="@LembosIcons.Ui.OpenInNew">Documentation</MudButton>
+                            @VersionMenu
+                        </MudCardActions>
+                    </MudCard>
+                </ChildContent>
+            </MudMenu>
         </div>
     </MudDrawer>
 

@@ -1,0 +1,260 @@
+/*
+    The inbox's shape: one card, the types down the side and the open one beside them, each side scrolling inside a
+    `page-fill` column that reaches the bottom of the window. Stacked below the drawer's breakpoint.
+*/
+.api-reference {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+.api-types {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--mud-palette-lines-default);
+}
+
+.api-group {
+    padding: .25rem 0 .5rem;
+}
+
+.api-group-title {
+    margin: .5rem 1rem .25rem;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-group ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.api-type-link {
+    display: block;
+    padding: .25rem 1rem;
+    color: var(--mud-palette-text-primary);
+    font-family: var(--mud-typography-default-family);
+    font-size: .875rem;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.api-type-link:hover,
+.api-type-link:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.api-type-link.selected {
+    background: var(--mud-palette-primary-hover);
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+}
+
+.api-type {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.5rem 2rem;
+}
+
+.api-type-head {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.api-type-head h2 {
+    margin: 0;
+    font-size: 1.25rem;
+}
+
+.api-description {
+    margin: .5rem 0 0;
+    max-width: 48rem;
+}
+
+.api-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: .75rem 0 0;
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-section-title {
+    margin: 1.5rem 0 .5rem;
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-fields {
+    margin: 0;
+}
+
+.api-fields dt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.api-fields dd {
+    margin: .25rem 0 .75rem;
+    max-width: 48rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-fields dd p {
+    margin: .25rem 0;
+}
+
+.api-deprecation {
+    color: var(--mud-palette-warning);
+}
+
+.api-argument-note code {
+    color: var(--mud-palette-text-primary);
+}
+
+@media (max-width: 959.98px) {
+    .api-reference {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 40vh) minmax(0, 1fr);
+    }
+
+    .api-types {
+        border-right: 0;
+        border-bottom: 1px solid var(--mud-palette-lines-default);
+    }
+}
+
+.api-fields ::deep .api-try {
+    margin-left: 4px;
+}
+
+/* A module's group in the list, closed until it is wanted: a summary row with its count. */
+.api-group summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    list-style: none;
+}
+
+.api-group summary::-webkit-details-marker {
+    display: none;
+}
+
+.api-group summary::before {
+    content: "›";
+    margin-right: .5rem;
+    transition: transform .15s;
+}
+
+.api-group[open] summary::before {
+    transform: rotate(90deg);
+}
+
+.api-group summary span:first-child {
+    flex: 1;
+}
+
+.api-group-count {
+    font-weight: 400;
+}
+
+.api-type-link {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+}
+
+.api-type-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* What sets a type apart from the objects around it. Quiet, because the name is what a reader scans for. */
+.api-type-kind {
+    margin-left: auto;
+    font-size: .6875rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* The modules of the queries or the mutations, to jump between. */
+.api-module-jumps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin: 1rem 0 .5rem;
+}
+
+.api-module-jumps a {
+    padding: .125rem .625rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 999px;
+    color: var(--mud-palette-text-primary);
+    font-size: .8125rem;
+    text-decoration: none;
+}
+
+.api-module-jumps a:hover {
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+}
+
+.api-module-jumps span {
+    margin-left: .25rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-module-title {
+    margin: 1.75rem 0 0;
+    padding-bottom: .375rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    font-size: 1rem;
+    font-weight: 600;
+    scroll-margin-top: 1rem;
+}
+
+/* Where the API is and how to reach it, as one quiet line of label and value pairs under the page's head. */
+.api-access {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1.5rem;
+    margin: -.5rem 0 1rem;
+    font-size: .875rem;
+}
+
+.api-access-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.api-access-label {
+    color: var(--mud-palette-text-secondary);
+}
+
+.api-access a {
+    color: var(--mud-palette-primary);
+    text-decoration: none;
+}
+
+.api-access a:hover {
+    text-decoration: underline;
+}

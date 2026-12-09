@@ -1,10 +1,12 @@
 using System.Security.Claims;
 using Lembos.Components;
 using Lembos.Core.Authorization;
+using Lembos.Core.Http;
 using Lembos.Identity.Client;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Authorization;
 using Lembos.Portal.Components.Configuration;
+using Lembos.Portal.Components.Reference;
 using Lembos.Portal.Components.Shared;
 using Lembos.Portal.Components.Shared.Notifications;
 using Lembos.Portal.WebApp;
@@ -306,6 +308,18 @@ builder.Services.AddOrchestratorGraphQLClient(
     // real principal. Without this the Portal would be an unauthenticated caller and every request would 401.
     client => client.AddHttpMessageHandler<BearerTokenHandler>());
 
+// The API reference's console, which sends what a person typed as that person. Its own client, so every request it
+// sends carries the console's mark, and the Orchestrator charges it to the person rather than to the Portal (ADR009).
+builder.Services.AddScoped<ApiConsoleRunner>();
+builder.Services.AddSingleton(new PlatformApiAddress(
+    config.Services.OrchestratorPublic is { Length: > 0 } origin ? $"{origin.TrimEnd('/')}/graphql" : null));
+builder.Services.AddHttpClient(ApiConsoleRunner.ClientName, client =>
+    {
+        client.BaseAddress = new Uri($"{config.Services.Orchestrator.TrimEnd('/')}/graphql");
+        client.DefaultRequestHeaders.Add(ApiConsole.Header, "true");
+    })
+    .AddHttpMessageHandler<BearerTokenHandler>();
+
 
 // The person's unread count, kept current through the hub below: every inbox on one stream the watcher holds, each
 // circuit answering to its own person's id (ADR019).
@@ -428,6 +442,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapDefaultEndpoints();
+app.MapApiContract();
 // AddAdditionalAssemblies as well as the Router's own parameter, and both are load-bearing. The Router's
 // covers navigation *within* an established circuit; this one covers endpoint discovery for the first
 // request, which is how a page is reached by URL. With only the former, every module page renders correctly

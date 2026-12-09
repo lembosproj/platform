@@ -6,6 +6,7 @@ using System.Text.Json;
 using HotChocolate.Language;
 using Lembos.Core.Authorization;
 using Lembos.Core.Configuration;
+using Lembos.Core.Http;
 using Lembos.Orchestrator.Application;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.GraphQL;
@@ -271,6 +272,21 @@ public class RateLimitTests
         }
     }
 
+    // Why: the console sends what a person typed through the Portal's own token. Left exempt like the Portal's pages,
+    // it would let anybody signed in run unlimited queries from a browser tab.
+    [TestMethod]
+    public async Task AQueryFromThePortalsConsoleIsChargedToThePerson()
+    {
+        await using var api = await Api.StartAsync(Config(queryCost: OperationCost.MinimumCharge), RateLimitConfig.PortalClientId, TestContext.CancellationToken);
+        const string json = "application/graphql-response+json";
+
+        using var first = await api.QueryAsync("{ __typename }", json, TestContext.CancellationToken, fromConsole: true);
+        using var second = await api.QueryAsync("{ __typename }", json, TestContext.CancellationToken, fromConsole: true);
+
+        Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
+        Assert.AreEqual(HttpStatusCode.TooManyRequests, second.StatusCode);
+    }
+
     // ── Unauthenticated, per address ──
 
     // Why: only a refusal for want of a principal spends. Counting a fault would leave every Portal pod — one
@@ -407,13 +423,15 @@ public class RateLimitTests
             return new Api(app, app.GetTestClient());
         }
 
-        public Task<HttpResponseMessage> QueryAsync(string query, string accept, CancellationToken ct)
+        public Task<HttpResponseMessage> QueryAsync(string query, string accept, CancellationToken ct, bool fromConsole = false)
         {
             var request = new HttpRequestMessage(HttpMethod.Post, "/graphql")
             {
                 Content = new StringContent(JsonSerializer.Serialize(new { query }), Encoding.UTF8, "application/json")
             };
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
+            if (fromConsole)
+                request.Headers.Add(ApiConsole.Header, "true");
 
             return client.SendAsync(request, ct);
         }

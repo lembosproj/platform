@@ -362,6 +362,11 @@ var portal = platform.AddService<Projects.Lembos_Portal_WebApp>("portal")
             identitySection.Add("WatcherPrivateKey", PrivateKeyOf(BuiltInServiceAccounts.PortalWatcher));
         });
 
+        // Where a person's own tools reach the API, which the API page shows them. The Portal itself calls the
+        // Orchestrator by service discovery; this is the address a script outside the platform uses.
+        settings.AddSection("PlatformServices", services =>
+            services.Add("OrchestratorPublic", platform.Gateway.OriginOf("orchestrator", orchestrator)));
+
         // Its own certificate, not Identity's. The two key rings protect different things in different
         // stores and there is no operation that needs one to read the other — sharing one would only mean a
         // single loss taking both down, and a single leak opening both.

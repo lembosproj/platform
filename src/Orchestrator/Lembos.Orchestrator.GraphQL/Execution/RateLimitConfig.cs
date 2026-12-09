@@ -18,6 +18,12 @@ public sealed class RateLimitConfig : IValidatableConfig
     public const string PortalClientId = "portal";
 
     /// <summary>
+    /// What a request from the Portal's query console is charged as. It is not exempt, so a query a person types
+    /// there spends their windows like any script of theirs. An operator may still exempt it by this name.
+    /// </summary>
+    public const string PortalConsoleClientId = "portal-console";
+
+    /// <summary>
     /// What a caller's queries may cost in a window: a sum of field cost, each query charged at least
     /// <see cref="OperationCost.MinimumCharge"/>.
     /// </summary>

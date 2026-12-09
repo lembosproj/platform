@@ -4,6 +4,7 @@ using HotChocolate.Diagnostics;
 using HotChocolate.Execution;
 using HotChocolate.Execution.Configuration;
 using HotChocolate.Types.Descriptors;
+using Lembos.Core.Http;
 using Lembos.Orchestrator.Application.Announcements;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
@@ -160,6 +161,12 @@ public static class DependencyInjection
             //
             // The cost limits below price one request; this prices a caller, over a window. After the operation is
             // resolved, so the charge can be the cost the analysis computed and the window the operation's own.
+            .AddHttpRequestInterceptor((http, _, request, _) =>
+            {
+                if (http.Request.Headers.ContainsKey(ApiConsole.Header))
+                    request.SetGlobalState(RateLimitRequestMiddleware.FromConsole, true);
+                return ValueTask.CompletedTask;
+            })
             .UseRequest(
                 RateLimitRequestMiddleware.Create,
                 key: RateLimitRequestMiddleware.Key,

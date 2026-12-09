@@ -1658,3 +1658,30 @@ button.filter-pill:not(:has(.filter-pill-label)) {
         animation: none;
     }
 }
+
+/* What the version chip opens, laid out as the account menu: which release serves the page, then the build's details
+   as label and value pairs, then the links about the app rather than a part of it. */
+.page-build-details {
+  min-width: 260px;
+}
+
+.page-build-details dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: .8125rem;
+}
+
+.page-build-details dt {
+  color: var(--mud-palette-text-secondary);
+}
+
+.page-build-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-drawer-version-chip {
+  cursor: pointer;
+}

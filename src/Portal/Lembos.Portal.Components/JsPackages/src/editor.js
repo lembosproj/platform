@@ -4,7 +4,7 @@
 // differs per editor, and doing it here keeps every CodeMirror import on this side of the bundle. portal.js
 // then calls five functions and knows nothing about compartments or state effects.
 
-import { EditorState, Compartment } from "@codemirror/state";
+import { EditorState, Compartment, Prec } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, highlightActiveLine } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { StreamLanguage, foldGutter, bracketMatching, indentOnInput, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
@@ -93,13 +93,22 @@ const unlessBlank = source => view =>
  * @param {string}      options.minHeight    CSS length; never shorter than this, however short the document
  * @param {string}      options.maxHeight    CSS length; grows to the document, scrolls past this
  * @param {object}      options.schema       JSON Schema to validate against, editable JSON only
+ * @param {string}      options.graphqlSchemaUrl  a GraphQL schema to complete and check a query against, editable only
+ * @param {function}    options.onRun        called on Ctrl/Cmd+Enter, editable only
  * @param {function}    options.onChange     debounced, editable only
  */
-export function create(id, host, options) {
+export async function create(id, host, options) {
+  const readOnly = options.readOnly !== false;
+
+  // Fetched before the old editor is taken down, so the host never shows nothing while the chunk and the schema
+  // arrive. A separate chunk, so pages without a query editor never download the GraphQL language service.
+  const queryLanguage = !readOnly && options.graphqlSchemaUrl
+    ? await import("./graphql-support.js").then(module => module.graphqlSupport(options.graphqlSchemaUrl))
+    : null;
+
   destroy(id);
   host.innerHTML = "";
 
-  const readOnly = options.readOnly !== false;
   const extensions = [
     history(),
     keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -110,7 +119,7 @@ export function create(id, host, options) {
     lineNumbers(),
     foldGutter(),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
-    languageFor(options.contentType),
+    queryLanguage ?? languageFor(options.contentType),
     EditorView.lineWrapping,
     EditorState.readOnly.of(readOnly),
     // Editable is separate from readOnly on purpose: an editable:false view takes no caret and cannot be
@@ -126,7 +135,13 @@ export function create(id, host, options) {
       lintGutter()
     );
 
-    const schemaDriven = isJson(options.contentType) && options.schema;
+    // Run from the keyboard, as every query console does. Highest, so it wins over the default keymap's
+    // Mod-Enter, which inserts a blank line.
+    if (options.onRun) {
+      extensions.push(Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { options.onRun(); return true; } }])));
+    }
+
+    const jsonSchemaDriven = isJson(options.contentType) && options.schema;
 
     if (isJson(options.contentType)) {
       // Well-formedness first, then the schema. Two linters rather than one because a document that is not
@@ -134,7 +149,7 @@ export function create(id, host, options) {
       extensions.push(linter(unlessBlank(jsonParseLinter())));
     }
 
-    if (schemaDriven) {
+    if (jsonSchemaDriven) {
       extensions.push(
         stateExtensions(options.schema),
         linter(unlessBlank(jsonSchemaLinter()), { needsRefresh: handleRefresh }),

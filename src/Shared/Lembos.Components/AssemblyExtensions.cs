@@ -31,4 +31,21 @@ public static class AssemblyExtensions
 
         return version ?? string.Empty;
     }
+
+    /// <summary>The commit the build was made from, shortened, or null when the build was not given one.</summary>
+    /// <remarks>
+    /// A build from a clone carries it after the '+' of the informational version. An image is built without the
+    /// repository's history, so its version, a tag, is what names the commit.
+    /// </remarks>
+    public static string? GetCommit(this Assembly assembly)
+    {
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var plusIndex = version?.IndexOf('+') ?? -1;
+
+        if (plusIndex < 0)
+            return null;
+
+        var commit = version![(plusIndex + 1)..];
+        return commit.Length > 12 ? commit[..12] : commit;
+    }
 }

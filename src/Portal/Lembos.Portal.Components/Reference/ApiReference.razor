@@ -1,0 +1,219 @@
+@page "/reference/api"
+@attribute [Authorize]
+@inherits LembosPageBase
+
+@*
+    The platform's own GraphQL API: the published contract with its descriptions, as a client may build on it
+    (ADR009), and a playground that runs a query as the person reading. Two tabs, because a reader goes back and forth
+    between them: the reference to find a field, the playground to see what it answers.
+
+    The types down the side and the open one beside them, as the inbox and a version list are laid out. The tab, the
+    open type, the search and the query the playground starts from are in the address, so a link names exactly what
+    it points at.
+*@
+
+<PageTitle>Platform API · Lembos</PageTitle>
+
+<PageHeader Title="Platform API"
+            Description="Every query, mutation and type of the platform's GraphQL API, and a playground to run queries as you."
+            Icon="@LembosIcons.ApiReference" IconColor="Color.Primary" />
+
+@* What a script outside the Portal needs to call the same API: where it is, its schema, and how to get a token. *@
+<div class="api-access">
+    <div class="api-access-item">
+        <span class="api-access-label">Endpoint</span>
+        @if (Address.GraphQLUrl is { } url)
+        {
+            <code>@url</code>
+            <MudTooltip Text="@(_copiedUrl ? "Copied" : "Copy the address")">
+                <MudIconButton Icon="@(_copiedUrl ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
+                               OnClick="@CopyUrlAsync"
+                               UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Copy the address" })" />
+            </MudTooltip>
+        }
+        else
+        {
+            <span class="mud-text-secondary">/graphql on the platform's API address, which your operator can give you</span>
+        }
+    </div>
+    <div class="api-access-item">
+        <span class="api-access-label">Schema</span>
+        <a href="@ApiSchema.ContractUrl" download="orchestrator.schema.graphql">Download</a>
+    </div>
+    <div class="api-access-item">
+        <span class="api-access-label">Token</span>
+        <a href="@PlatformApiAddress.SignInAsYourselfDocs" target="_blank" rel="noopener">As yourself, from a tool</a>
+        <span class="mud-text-secondary">·</span>
+        <a href="@PlatformApiAddress.ServiceAccountDocs" target="_blank" rel="noopener">As a service account</a>
+    </div>
+    <div class="api-access-item">
+        <a href="@PlatformApiAddress.ApiDocs" target="_blank" rel="noopener">Limits, errors and what a release promises</a>
+    </div>
+</div>
+
+<DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
+    <MudTabPanel Text="Reference" Icon="@LembosIcons.ApiReference">
+<div class="api-reference page-fill">
+    <nav class="api-types" aria-label="Types">
+        <PanelHead Title="Types" Count="@Shown.Count" Search="@Search" SearchChanged="@OnSearchChanged" />
+
+        @if (Shown.Count == 0)
+        {
+            <InlineEmpty Text="@($"Nothing in the API mentions “{Search}”.")" />
+        }
+
+        @* Grouped by module, as the platform is: a module's types together, so a reader finds what belongs to the
+           part of the platform they work with. Each closed but the one in view, or every one while searching. *@
+        @foreach (var group in Groups)
+        {
+            <details class="api-group" open="@group.Open">
+                <summary class="api-group-title">
+                    <span>@group.Title</span>
+                    <span class="api-group-count">@group.Types.Count</span>
+                </summary>
+                <ul>
+                    @foreach (var type in group.Types)
+                    {
+                        <li>
+                            <a href="@HrefFor(type.Name)" class="@(IsOpen(type) ? "api-type-link selected" : "api-type-link")"
+                               aria-current="@(IsOpen(type) ? "page" : null)">
+                                <span class="api-type-name">@TitleOf(type)</span>
+                                @if (KindMark(type.Kind) is { } mark)
+                                {
+                                    <span class="api-type-kind">@mark</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </details>
+        }
+    </nav>
+
+    <section class="api-type" aria-label="@Selected?.Name">
+        @if (Selected is not null)
+        {
+            <header class="api-type-head">
+                @if (Selected.Kind == ApiTypeKind.Operations)
+                {
+                    <h2>@TitleOf(Selected)</h2>
+                }
+                else
+                {
+                    <h2><code>@Selected.Name</code></h2>
+                }
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@KindLabel(Selected.Kind)</MudChip>
+            </header>
+
+            @if (Selected.Description is { Length: > 0 } description)
+            {
+                <p class="api-description">@Plain(description)</p>
+            }
+
+            @if (Selected.Members.Count > 0)
+            {
+                <p class="api-members">
+                    @(Selected.Kind == ApiTypeKind.Union ? "One of:" : "Implements:")
+                    @foreach (var member in Selected.Members)
+                    {
+                        <a href="@HrefFor(member)"><code>@member</code></a>
+                    }
+                </p>
+            }
+
+            @if (Selected.Fields.Count > 0)
+            {
+                @if (Selected.Kind != ApiTypeKind.Operations)
+                {
+                    <h3 class="api-section-title">@FieldsTitle(Selected)</h3>
+                }
+                @if (Selected.Kind == ApiTypeKind.Operations)
+                {
+                    <nav class="api-module-jumps" aria-label="Modules">
+                        @foreach (var module in ByModule(Selected))
+                        {
+                            <a href="@($"{HrefFor(Selected.Name)}#{module.Anchor}")">@module.Title <span>@module.Fields.Count</span></a>
+                        }
+                    </nav>
+                    @foreach (var module in ByModule(Selected))
+                    {
+                        <h3 class="api-module-title" id="@module.Anchor">@module.Title</h3>
+                        @FieldList(module.Fields)
+                    }
+                }
+                else
+                {
+                    @FieldList(Selected.Fields)
+                }
+            }
+
+            @if (Selected.Values.Count > 0)
+            {
+                <h3 class="api-section-title">Values</h3>
+                <dl class="api-fields">
+                    @foreach (var value in Selected.Values)
+                    {
+                        <dt><code>@value.Name</code></dt>
+                        <dd>
+                            @if (value.Description is { Length: > 0 } text)
+                            {
+                                <p>@Plain(text)</p>
+                            }
+                            @if (value.Deprecation is { } why)
+                            {
+                                <p class="api-deprecation">@why</p>
+                            }
+                        </dd>
+                    }
+                </dl>
+            }
+        }
+    </section>
+</div>
+    </MudTabPanel>
+
+    <MudTabPanel Text="Playground" Icon="@LembosIcons.Ui.Run">
+        <ApiQueryConsole Field="@TryField" Example="@Example" ExampleChanged="@OnExampleChanged" Schema="@Schema"
+                         State="@_console" />
+    </MudTabPanel>
+</DetailTabs>
+
+
+@code {
+    private RenderFragment FieldList(IReadOnlyList<ApiField> fields) =>
+        @<dl class="api-fields">
+                    @foreach (var field in fields)
+                    {
+                        <dt id="@field.Name">
+                            <ApiFieldSignature Field="@field" Schema="@Schema" Href="@HrefFor" />
+                            @if (field.Permission is { } permission)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="api-permission">@permission</MudChip>
+                            }
+                            @if (field.Deprecation is { } reason)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">Deprecated</MudChip>
+                            }
+                            @if (Selected?.Name == "Query")
+                            {
+                                <MudButton Href="@PlaygroundHref(field.Name)" Size="Size.Small" Variant="Variant.Text"
+                                           Color="Color.Primary" StartIcon="@LembosIcons.Ui.Run" Class="api-try">Try it</MudButton>
+                            }
+                        </dt>
+                        <dd>
+                            @if (field.Description is { Length: > 0 } text)
+                            {
+                                <p>@Plain(text)</p>
+                            }
+                            @if (field.Deprecation is { } why)
+                            {
+                                <p class="api-deprecation">@why</p>
+                            }
+                            @foreach (var argument in field.Arguments.Where(argument => argument.Description is { Length: > 0 }))
+                            {
+                                <p class="api-argument-note"><code>@argument.Name</code> — @Plain(argument.Description)</p>
+                            }
+                        </dd>
+                    }
+                </dl>;
+}

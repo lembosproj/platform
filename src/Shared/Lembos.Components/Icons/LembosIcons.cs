@@ -21,6 +21,13 @@ public static class LembosIcons
     public static readonly string Platform = PhosphorGlyphs.Duotone.Stack;
     public static readonly string Organization = PhosphorGlyphs.Duotone.Buildings;
 
+    /// <summary>The platform's documentation, at lembos.dev.</summary>
+    public static readonly string Documentation = PhosphorGlyphs.Duotone.BookOpenText;
+
+    // ── The platform's own API ──
+    // Braces, the mark an API's schema is drawn with. The plug is taken: it is an API in the catalog.
+    public static readonly string ApiReference = PhosphorGlyphs.Duotone.BracketsCurly;
+
     // ── Catalog ──
     public static readonly string BusinessDomain = PhosphorGlyphs.Duotone.MapTrifold;
     public static readonly string SoftwareSystem = PhosphorGlyphs.Duotone.TreeStructure;

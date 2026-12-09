@@ -16,6 +16,12 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     [Parameter, EditorRequired] public RenderFragment AccountMenu { get; set; } = null!;
 
     /// <summary>
+    /// Buttons under the documentation link that the version chip opens: what is about the app rather than a part of
+    /// it, such as the Portal's API reference. Each a full-width small button, as the account menu's are.
+    /// </summary>
+    [Parameter] public RenderFragment? VersionMenu { get; set; }
+
+    /// <summary>
     /// What a host puts in the bar beside the account menu, such as the Portal's inbox bell. It is a slot because what
     /// it shows depends on permissions, so it belongs to the host and not to this library (ADR017).
     /// </summary>
@@ -32,6 +38,14 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     /// would be cut. The chip's title gives the whole of it.
     /// </summary>
     private static readonly string AppRelease = AppVersion.Split('-')[0];
+
+    private static readonly string? AppCommit = (Assembly.GetEntryAssembly() ?? typeof(AppChrome).Assembly).GetCommit();
+
+    private static readonly bool IsPreRelease = AppVersion.Contains('-');
+
+    private const string DocumentationUrl = "https://lembos.dev/docs";
+
+    private static readonly string Runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
 
     /// <summary>Whether the drawer is expanded. On a desktop it never is; on a phone this is the overlay.</summary>
     private bool _drawerOpen;

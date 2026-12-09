@@ -1,0 +1,190 @@
+/*
+    Laid out as GraphQL consoles are, in one card as the reference is: the open queries as tabs across the top, the
+    operation with its variables under it on the left, the response on the right. Each pane scrolls inside a
+    `page-fill` column that reaches the bottom of the window. Stacked below the drawer's breakpoint.
+*/
+.api-console {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    overflow: hidden;
+}
+
+/* ── The open queries ── */
+
+.api-console-tabs {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 3rem;
+    padding: .25rem .5rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    overflow-x: auto;
+}
+
+.api-console-tab {
+    display: flex;
+    align-items: center;
+    border-bottom: 2px solid transparent;
+}
+
+.api-console-tab.active {
+    border-bottom-color: var(--mud-palette-primary);
+}
+
+.api-console-tab button {
+    border: 0;
+    background: none;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.api-console-tab-name {
+    max-width: 14rem;
+    padding: .375rem .25rem .375rem .625rem;
+    overflow: hidden;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace !important;
+    font-size: .8125rem !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.api-console-tab.active .api-console-tab-name {
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+}
+
+.api-console-tab-close {
+    padding: .25rem .5rem;
+    border-radius: 4px;
+    font-size: 1rem !important;
+    line-height: 1;
+}
+
+.api-console-tab-close:hover {
+    background: var(--mud-palette-action-default-hover);
+    color: var(--mud-palette-text-primary);
+}
+
+.api-console-examples {
+    flex: 0 0 18rem;
+}
+
+.api-console-examples ::deep .mud-input-control {
+    margin: 0;
+}
+
+::deep .api-example-name {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: .8125rem;
+}
+
+::deep .api-example-area {
+    margin-left: .5rem;
+    font-size: .75rem;
+    color: var(--mud-palette-text-secondary);
+}
+
+/* ── The two panes ── */
+
+.api-console-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.api-console-pane + .api-console-pane {
+    border-left: 1px solid var(--mud-palette-lines-default);
+}
+
+.api-console-head {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .375rem 1rem;
+}
+
+.api-console-title {
+    font-weight: 600;
+}
+
+.api-console-operation {
+    flex: 1;
+    min-height: 0;
+    padding: 0 1rem;
+    overflow-y: auto;
+}
+
+.api-console-variables {
+    padding: 0 1rem .75rem;
+    border-top: 1px solid var(--mud-palette-lines-default);
+}
+
+.api-console-strip {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: left;
+    gap: .5rem;
+    width: 100%;
+    padding: .625rem 0;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.api-console-chevron {
+    display: inline-block;
+    transition: transform .15s;
+}
+
+.api-console-chevron.open {
+    transform: rotate(90deg);
+}
+
+.api-console-answer {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0 1rem 1rem;
+    overflow-y: auto;
+}
+
+.api-console-waiting {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    max-width: 26rem;
+    margin: 0 auto;
+    text-align: center;
+}
+
+@media (max-width: 959.98px) {
+    .api-console {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+    }
+
+    .api-console-pane + .api-console-pane {
+        border-top: 1px solid var(--mud-palette-lines-default);
+        border-left: 0;
+    }
+
+    .api-console-examples {
+        flex-basis: 100%;
+    }
+}

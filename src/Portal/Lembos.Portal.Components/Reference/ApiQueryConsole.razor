@@ -1,0 +1,116 @@
+@*
+    The playground: queries a person writes, each in a tab, run against the platform's API as that person, with their
+    permissions and their reach, counted against their API limits as a script of theirs would be (ADR009). Queries
+    only; ApiConsoleRunner says why. Laid out as GraphQL consoles are: the operation with its variables under it, the
+    answer beside it. The tabs are kept in this browser; the answers are not.
+*@
+
+<div class="api-console page-fill">
+    <nav class="api-console-tabs" aria-label="Open queries">
+        @foreach (var open in State.Tabs)
+        {
+            <div class="@(open.Id == Active?.Id ? "api-console-tab active" : "api-console-tab")">
+                <button type="button" class="api-console-tab-name" @onclick="@(() => Activate(open))"
+                        aria-current="@(open.Id == Active?.Id ? "page" : null)">@(open.OperationName ?? "Untitled")</button>
+                <button type="button" class="api-console-tab-close" @onclick="@(() => CloseAsync(open))"
+                        aria-label="@($"Close {open.OperationName ?? "Untitled"}")">×</button>
+            </div>
+        }
+        <MudTooltip Text="New query">
+            <MudIconButton Icon="@LembosIcons.Ui.Add" Size="Size.Small" OnClick="@NewTabAsync"
+                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "New query" })" />
+        </MudTooltip>
+        <MudSpacer />
+        @* The queries the Portal itself runs, to start from: found by their name or what they are about. *@
+        <div class="api-console-examples">
+            <MudAutocomplete T="ApiExample" Value="@null" ValueChanged="@ExampleChanged" SearchFunc="@SearchExamples"
+                             ToStringFunc="@(example => example?.Name)" Variant="Variant.Outlined"
+                             Margin="Margin.Dense" Dense="true" MaxItems="null" MaxHeight="420"
+                             Placeholder="Open a query the Portal runs" ResetValueOnEmptyText="true"
+                             RelativeWidth="DropdownWidth.Adaptive" aria-label="Examples">
+                <ItemTemplate Context="example">
+                    <span class="api-example-name">@example.Name</span>
+                    <span class="api-example-area">@example.Area</span>
+                </ItemTemplate>
+            </MudAutocomplete>
+        </div>
+    </nav>
+
+    @if (Active is { } tab)
+    {
+        <section class="api-console-pane" aria-label="Operation">
+            <header class="api-console-head">
+                <span class="api-console-title">Operation</span>
+                <MudSpacer />
+                <MudTooltip Text="Lay the query out again">
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@PrettifyAsync" Disabled="@Running">Prettify</MudButton>
+                </MudTooltip>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@RunAsync"
+                           Disabled="@Running" StartIcon="@LembosIcons.Ui.Run">@(tab.OperationName is { } name ? $"Run {name}" : "Run")</MudButton>
+            </header>
+            <div class="api-console-operation">
+                @* Completed and checked against the published contract as it is typed. The editor fetches the
+                   contract itself, and only here: the language service it needs is a chunk no other editor loads.
+                   One editor per tab, so undo never reaches into another tab's query. *@
+                <DocumentEditor @key="@($"query-{tab.Id}")" @ref="_query" Value="@tab.Document"
+                                ValueChanged="@DocumentChanged" ContentType="application/graphql"
+                                GraphQLSchemaUrl="@ApiSchema.ContractUrl" OnRun="@RunAsync"
+                                MinHeight="max(14rem, calc(100dvh - 30rem))" MaxHeight="none"
+                                HelperText="Ctrl+Space suggests what fits where the cursor is. Ctrl+Enter or ⌘+Enter runs it." />
+            </div>
+            <div class="api-console-variables">
+                <button type="button" class="api-console-strip" @onclick="@(() => _variablesOpen = !_variablesOpen)"
+                        aria-expanded="@(_variablesOpen ? "true" : "false")">
+                    <span class="@(_variablesOpen ? "api-console-chevron open" : "api-console-chevron")">›</span>
+                    Variables
+                </button>
+                @if (_variablesOpen)
+                {
+                    <DocumentEditor @key="@($"variables-{tab.Id}")" @ref="_variables" Value="@tab.Variables"
+                                    ValueChanged="@VariablesChanged" ContentType="application/json"
+                                    OnRun="@RunAsync" MinHeight="5rem" MaxHeight="12rem" />
+                }
+            </div>
+        </section>
+
+        <section class="api-console-pane" aria-label="Response">
+            <header class="api-console-head">
+                <span class="api-console-title">Response</span>
+                <MudSpacer />
+                @if (tab.Result is { Sent: true } sent)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Color="@(sent.Status is >= 200 and < 300 ? Color.Success : Color.Error)">@sent.Status</MudChip>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@($"{sent.Elapsed.TotalMilliseconds:N0} ms")</MudText>
+                }
+            </header>
+
+            @if (Running)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+
+            <div class="api-console-answer">
+                @if (tab.Result is { Sent: false } refused)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true">@refused.Body</MudAlert>
+                }
+                else if (tab.Result is { } result)
+                {
+                    <CodeViewer @key="@($"answer-{tab.Id}-{result.GetHashCode()}")" Content="@result.Body"
+                                ContentType="application/json" Fill="true" />
+                }
+                else if (!Running)
+                {
+                    <div class="api-console-waiting">
+                        <MudIcon Icon="@LembosIcons.Ui.Run" Class="mud-text-secondary" />
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Run the query to see what the API answers. It runs as you, with your permissions, and counts
+                            against your API limits. Queries only.
+                        </MudText>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>

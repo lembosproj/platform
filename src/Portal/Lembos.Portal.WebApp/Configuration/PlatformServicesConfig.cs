@@ -26,6 +26,15 @@ public sealed class PlatformServicesConfig : IValidatableConfig
     /// </remarks>
     public string OrchestratorInternal { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The Orchestrator's public origin, where a person's own tools reach the API. The Platform API page shows it.
+    /// </summary>
+    /// <remarks>
+    /// Not what the Portal calls, which is <see cref="Orchestrator"/> inside the cluster. Optional: without it the page
+    /// says where to find it instead.
+    /// </remarks>
+    public string? OrchestratorPublic { get; set; }
+
     public IEnumerable<string> Validate()
     {
         if (string.IsNullOrWhiteSpace(Orchestrator))

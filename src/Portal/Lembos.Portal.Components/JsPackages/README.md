@@ -8,7 +8,8 @@ npm install && npm run build
 
 | Output | Version | From | Built how |
 | --- | --- | --- | --- |
-| `codemirror.min.js` | content hash | this directory's `src/` | bundled with esbuild |
+| `codemirror.min.js` | content hash | this directory's `src/` | bundled with esbuild, an ES module |
+| `editor-chunks/*.js` | in the name | split from `codemirror.min.js` | bundled with esbuild |
 | `rapidoc-min.js` | 15.0.0 | `rapidoc` | copied |
 | `rapidoc-min.js.LICENSE.txt` | 15.0.0 | `rapidoc` | copied: the notices of the code RapiDoc bundles |
 
@@ -17,6 +18,16 @@ somebody else's published build is a way to break it and gains nothing. What thi
 version is *declared* — in `package.json`, reviewable in a diff — rather than being whatever was dropped into
 `wwwroot` by hand and thereafter unknowable. The relations map needs no library: it is drawn as a workflow's graph
 is, in Razor and a few lines of `portal.js` (ADR017).
+
+**The editor is split.** `codemirror.min.js` is an ES module that `portal.js` imports when a page first shows an
+editor. What only some editors need is a chunk it imports when one of them opens: the GraphQL language service, for
+the API playground, is fetched by no other page. Each chunk is named by a hash of its content, so it is cached until
+it changes, and `npm run build` removes the chunks of the build before. Published builds also carry Brotli and gzip
+copies of every file, which `MapStaticAssets` serves; a development build's copies are not compressed.
+
+**codemirror-json-schema's markdown renderer is replaced** by `src/plain-markdown.js` at build time. The library
+imports markdown-it and Shiki for every validation message, and Shiki starts loading themes and a grammar as soon as
+the bundle loads: about 600 KB, for a few words of text.
 
 **The outputs are committed.** That keeps `dotnet build` the whole build and CI free of node. The price is
 running `npm run build` after changing `src/` or bumping a dependency.

@@ -220,8 +220,15 @@ of a caller's queries, and one counts their changes. The defaults are in
   script, and so is everything else: a script or the CLI signed in as somebody, a pipeline on a team's service account,
   an integration somebody built. An operator exempts a client they have sized by its id in `RateLimit:ExemptClients`,
   read from the token's `client_id`.
-- **A principal's window is its own** whichever client it calls through, and what it does through the
-  Portal spends none of it.
+- **A principal's window is its own** whichever client it calls through, and what the Portal's pages do for it
+  spends none of it.
+- **The Portal's API playground is the person's, not the Portal's.** A query typed there is sent through a client of
+  its own that marks each request with the `Lembos-Api-Console` header, and the Orchestrator charges a marked request
+  from the Portal's client to the person's windows, under the client id `portal-console`. Without the mark the
+  playground would be an unlimited way to run any query from a browser tab. Only the Portal holds tokens issued to its
+  client, so nobody else can send a request as it without the mark. The playground sends queries only: it refuses a
+  mutation, a subscription or more than one operation before anything is sent. Pinned by `RateLimitTests` and
+  `ApiConsoleTests`.
 
 A refusal is the error `RATE_LIMITED`, written for a caller and saying when to retry, with `retryAfter` in
 seconds as an extension. Over `application/graphql-response+json` and Server-Sent Events it is also a `429`
@@ -337,6 +344,22 @@ documentation files, and `OrchestratorNaming` reads them through Hot Chocolate's
 description is written for a client: no handler, aggregate or C# type name, and an ADR citation such as "(ADR013)" is
 taken out as the schema is built (`SchemaDescriptions`). `SchemaSurfaceTests` pins both: a type from the Application
 layer carries its description, and the contract cites no ADR.
+
+**The Portal reads the contract it ships with.** Its Platform API page, with a reference tab and a playground tab,
+uses the copy of `orchestrator.schema.graphql` embedded in the Portal at build time, not an introspection of the
+running API: it is what a client may build on, it needs no token, and a release ships both together. The reference
+groups the types by module. The tags are on root fields only, so each type is placed in the module whose operations
+reach it in the fewest steps, and a type that several reach as closely is shared. The playground's editor completes
+and checks a query against the same copy, which the Portal serves at `/reference/api/schema.graphql` with its digest
+in the address. Its examples are the queries the Portal itself runs, embedded from the client's `Public/Operations`,
+each with the fragments it uses, so an example is a query the client's build has already checked against the contract.
+
+**The playground's tabs are kept in the browser, its answers are not.** Each person's open queries and variables are
+in the browser's storage under their own subject, so a half-written query survives a reload. An answer is the
+platform's data, and the browser's storage is readable by whoever uses the browser next, so answers stay in the
+circuit's memory only (pinned by `ApiConsoleTests`). The page shows where a person's own tools reach the API, from
+the Portal's `PlatformServices:OrchestratorPublic`, which the app host and the chart set to the Orchestrator's public
+origin.
 
 ### What the contract promises
 

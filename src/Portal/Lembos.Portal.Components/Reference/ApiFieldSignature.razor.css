@@ -1,0 +1,18 @@
+/* A signature wraps at its argument list, never inside a name or a type. */
+.api-signature {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.api-signature ::deep .api-name {
+    font-weight: 600;
+}
+
+.api-signature ::deep a {
+    color: var(--mud-palette-primary);
+    text-decoration: none;
+}
+
+.api-signature ::deep a:hover {
+    text-decoration: underline;
+}

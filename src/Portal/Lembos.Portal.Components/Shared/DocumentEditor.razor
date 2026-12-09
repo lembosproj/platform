@@ -94,6 +94,15 @@
     /// </summary>
     [Parameter] public System.Text.Json.Nodes.JsonNode? Schema { get; set; }
 
+    /// <summary>
+    /// The address of a GraphQL schema to complete and check a query against while it is typed, for a GraphQL
+    /// document only.
+    /// </summary>
+    [Parameter] public string? GraphQLSchemaUrl { get; set; }
+
+    /// <summary>Called on Ctrl/Cmd+Enter, which a query console uses to run what is written.</summary>
+    [Parameter] public EventCallback OnRun { get; set; }
+
     /// <summary>The minimum height. An editor shorter than this looks like a text field, not a document.</summary>
     [Parameter] public string MinHeight { get; set; } = "16rem";
 
@@ -222,7 +231,8 @@
                 if (!await Interop.CreateEditorAsync(_editorId, _pushed ?? Value, ContentType,
                         readOnly: false, dark: Layout.IsDarkMode,
                         minHeight: MinHeight, maxHeight: MaxHeight,
-                        schema: Schema, owner: _self))
+                        schema: Schema, owner: _self,
+                        graphqlSchemaUrl: GraphQLSchemaUrl, runs: OnRun.HasDelegate))
                 {
                     // Tried again at the next render, which shows the field meanwhile.
                     if (!_unavailable)
@@ -277,6 +287,16 @@
     /// </remarks>
     public async Task<IReadOnlyList<string>> ProblemsAsync() =>
         _editorReady ? await Interop.EditorProblemsAsync(_editorId) : [];
+
+    /// <summary>
+    /// What the editor holds now. <see cref="Value"/> follows it on a debounce, so an action that reads the document,
+    /// such as running a query, reads it here.
+    /// </summary>
+    public async Task<string?> CurrentValueAsync() =>
+        _editorReady ? await Interop.EditorValueAsync(_editorId) ?? Value : Value;
+
+    [JSInvokable]
+    public Task OnEditorRun() => OnRun.InvokeAsync();
 
     /// <summary>Called from the editor, debounced, with what it currently holds.</summary>
     [JSInvokable]

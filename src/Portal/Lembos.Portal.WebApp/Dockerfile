@@ -24,6 +24,8 @@ WORKDIR /repo
 COPY global.json nuget.config Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 # The Teams app's manifest and icons, which the Portal embeds to build its package from.
 COPY integrations/teams/ integrations/teams/
+# The published API contract, which the Portal embeds for its API reference page.
+COPY contracts/orchestrator.schema.graphql contracts/
 COPY src/ src/
 
 # Locked, because the amd64 and arm64 stages restore in parallel into this one cache, and two restores

@@ -23,6 +23,9 @@ internal static class RateLimitRequestMiddleware
 {
     public const string Key = "Lembos.RateLimit";
 
+    /// <summary>Set on a request the Portal's query console sent, for a person.</summary>
+    public const string FromConsole = "Lembos.RateLimit.FromConsole";
+
     public static RequestDelegate Create(RequestDelegate next) => context =>
     {
         if (!context.IsWarmupRequest()
@@ -30,11 +33,24 @@ internal static class RateLimitRequestMiddleware
             && context.RequestServices.GetService<ICurrentPrincipal>()?.PrincipalId is { } principal)
         {
             context.RequestServices.GetRequiredService<PrincipalRateLimits>()
-                .Admit(principal, ClientOf(context.Features.Get<UserState>()?.User), operation.Kind, Charge(context, operation));
+                .Admit(principal, ChargedClient(context), operation.Kind, Charge(context, operation));
         }
 
         return next(context);
     };
+
+    /// <summary>
+    /// The client a request is charged as. A query a person typed into the Portal's console is theirs, not the
+    /// Portal's, so it is charged like their own script would be.
+    /// </summary>
+    private static string? ChargedClient(RequestContext context)
+    {
+        var client = ClientOf(context.Features.Get<UserState>()?.User);
+
+        return client == RateLimitConfig.PortalClientId && context.ContextData.ContainsKey(FromConsole)
+            ? RateLimitConfig.PortalConsoleClientId
+            : client;
+    }
 
     /// <summary>
     /// The client the token was issued to: <c>client_id</c> as RFC 9068 names it, or <c>azp</c> where only that is

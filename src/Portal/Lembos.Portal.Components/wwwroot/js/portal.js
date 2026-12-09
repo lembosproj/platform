@@ -294,6 +294,28 @@ export function disposeOpenApi(containerId) {
  * caller shows that rather than a success it did not verify: a copy button that reports success and copied
  * nothing sends someone to paste a digest they do not have.
  */
+/**
+ * Reads what a page keeps in this browser, such as the API playground's open queries. Null when there is nothing, or
+ * when the browser refuses storage (a private window that allows none).
+ */
+export function readStored(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps text in this browser for the page. False when the browser refuses it, full or private. */
+export function writeStored(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -348,8 +370,27 @@ export async function fetchText(url, maxBytes) {
 
 // ── The code editor ───────────────────────────────────────────────────────────────────────────────────
 
-const loadEditor = () =>
-  loadVendor("codemirror.min.js", () => !!window.LembosEditor, "Could not load the editor.");
+// An ES module, imported rather than added as a script tag, so the chunks it splits off (the GraphQL language service,
+// for the query console) are fetched only by an editor that asks for them. Kept on window so the calls below, and a
+// failed load's retry, read one place.
+let editorLoad = null;
+
+const loadEditor = () => {
+  if (window.LembosEditor) return Promise.resolve();
+
+  if (!editorLoad) {
+    const version = VENDOR_VERSIONS["codemirror.min.js"];
+    editorLoad = import(`/_content/Lembos.Portal.Components/js/codemirror.min.js${version ? `?v=${version}` : ""}`)
+      .then(module => { window.LembosEditor = module; })
+      .catch(() => {
+        // Dropped so a later attempt can retry, as a vendor script's failed load is.
+        editorLoad = null;
+        throw new Error("Could not load the editor.");
+      });
+  }
+
+  return editorLoad;
+};
 
 /**
  * Renders a document in an editor, replacing whatever the container held.
@@ -375,16 +416,27 @@ export async function createEditor(containerId, options) {
       })
     : null;
 
-  return window.LembosEditor.create(containerId, host, {
-    value: options.value,
-    contentType: options.contentType,
-    readOnly: options.readOnly,
-    dark: options.dark,
-    minHeight: options.minHeight,
-    maxHeight: options.maxHeight,
-    schema: options.schema,
-    onChange
-  });
+  const onRun = options.dotNet && options.runs
+    ? () => options.dotNet.invokeMethodAsync("OnEditorRun").catch(() => { })
+    : null;
+
+  try {
+    return await window.LembosEditor.create(containerId, host, {
+      value: options.value,
+      contentType: options.contentType,
+      readOnly: options.readOnly,
+      dark: options.dark,
+      minHeight: options.minHeight,
+      maxHeight: options.maxHeight,
+      schema: options.schema,
+      graphqlSchemaUrl: options.graphqlSchemaUrl,
+      onChange,
+      onRun
+    });
+  } catch {
+    // A chunk that did not load. The caller keeps its plain field, as when the bundle itself does not load.
+    return false;
+  }
 }
 
 /**

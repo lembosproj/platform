@@ -12,6 +12,15 @@
             <NotificationBell />
         </PermissionView>
     </Actions>
+    <VersionMenu>
+        @* The platform's own API, read and tried: not a part of the platform but how a script or a tool reaches all of
+           it. Not gated: the reference shows the published contract, which is no secret, and the playground runs
+           queries as the person, with their permissions. *@
+        <MudButton Href="/reference/api" FullWidth="true" Variant="Variant.Text" Class="button-tint" Size="Size.Small"
+                   StartIcon="@LembosIcons.ApiReference">API reference</MudButton>
+        <MudButton Href="/reference/api?tab=playground" FullWidth="true" Variant="Variant.Text" Class="button-tint"
+                   Size="Size.Small" StartIcon="@LembosIcons.Ui.Run">API playground</MudButton>
+    </VersionMenu>
     <AccountMenu>
         <ProfileMenu SignInHref="/account/login" ManageAccountHref="@ManageAccountHref" />
     </AccountMenu>
