@@ -21,13 +21,12 @@ internal static class ComponentHandlers
 /// <param name="BlueprintId">
 /// Required. The blueprint is the component's type (ADR004), so it must be a component blueprint.
 /// </param>
-/// <param name="Lifecycle">A <c>LifecycleStage</c> value: experimental, beta, production, deprecated, retired.</param>
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
 public sealed record CreateComponentCommand(
     string Name,
     Guid OwnerId,
     Guid BlueprintId,
-    string Lifecycle,
+    [property: AcceptedValues(typeof(LifecycleStage))] string Lifecycle,
     Guid SoftwareSystemId,
     Guid? ParentComponentId = null,
     IReadOnlyList<CatalogDependencyDto>? Dependencies = null,
@@ -176,7 +175,7 @@ internal sealed class ChangeComponentBlueprintCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
-public sealed record ChangeComponentLifecycleCommand(Guid Id, string Lifecycle)
+public sealed record ChangeComponentLifecycleCommand(Guid Id, [property: AcceptedValues(typeof(LifecycleStage))] string Lifecycle)
     : ICommand<ChangeComponentLifecycleCommand>;
 
 internal sealed class ChangeComponentLifecycleCommandHandler(

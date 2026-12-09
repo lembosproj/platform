@@ -3,6 +3,7 @@ using Lembos.Core;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -85,11 +86,11 @@ internal sealed class BlueprintReadStore(OrchestratorDbContext context) : IBluep
                 (blueprint.Description != null && blueprint.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<BlueprintStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<BlueprintStatus>(query.Status, "status") is { } status)
             source = source.Where(blueprint => blueprint.Status == status);
-        if (Enum.TryParse<BlueprintType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<BlueprintType>(query.Type, "type") is { } type)
             source = source.Where(blueprint => blueprint.Type == type);
-        if (Enum.TryParse<BlueprintToolType>(query.ToolType, ignoreCase: true, out var tool))
+        if (RequestMapping.ToFilter<BlueprintToolType>(query.ToolType, "toolType") is { } tool)
             source = source.Where(blueprint => blueprint.ToolType == tool);
         // Owned by any of these groups. An empty list matches nothing rather than everything: "mine" for
         // somebody in no group is nothing, and reading it as no filter would hand them the whole platform.

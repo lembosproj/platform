@@ -24,7 +24,6 @@ public sealed record EnvironmentOutputValueDto(string Name, string? Json, bool S
 /// <summary>
 /// The values of one level of an environment version's blueprint, resolved as a provision would resolve them.
 /// </summary>
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 /// <param name="SlotName">
 /// The slot it was resolved for. A slot level's values and dimensions are read from this slot.
 /// </param>

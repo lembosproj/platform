@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Instances;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
@@ -73,11 +74,11 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
     {
         var source = Detailed();
 
-        if (Enum.TryParse<InstanceType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<InstanceType>(query.Type, "type") is { } type)
             source = source.Where(instance => instance.Type == type);
-        if (Enum.TryParse<InstanceLifecycle>(query.Lifecycle, ignoreCase: true, out var lifecycle))
+        if (RequestMapping.ToFilter<InstanceLifecycle>(query.Lifecycle, "lifecycle") is { } lifecycle)
             source = source.Where(instance => instance.Lifecycle == lifecycle);
-        if (Enum.TryParse<HealthStatus>(query.Health, ignoreCase: true, out var health))
+        if (RequestMapping.ToFilter<HealthStatus>(query.Health, "health") is { } health)
             source = source.Where(instance => instance.Observed.Health == health);
         if (query.EnvironmentId is { } environmentId)
         {

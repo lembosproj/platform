@@ -447,9 +447,9 @@ internal sealed class GetExecutionTargetByNameQueryHandler(IExecutionTargetReadS
 /// <param name="CredentialId">Only the targets that authenticate with this credential.</param>
 public sealed record ListExecutionTargetsFilter(
     string? Search = null,
-    string? Status = null,
-    string? Provider = null,
-    string? Type = null,
+    [property: AcceptedValues(typeof(ExecutionTargetStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(ExecutionTargetTypeRules), nameof(ExecutionTargetTypeRules.Providers))] string? Provider = null,
+    [property: AcceptedValues(typeof(ExecutionTargetType))] string? Type = null,
     string? Capability = null,
     IReadOnlyList<Guid>? OwnerIds = null,
     Guid? ParentId = null,

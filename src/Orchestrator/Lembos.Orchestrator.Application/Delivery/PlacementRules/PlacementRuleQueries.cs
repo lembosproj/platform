@@ -2,6 +2,7 @@ using DispatchR.Abstractions.Send;
 using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Core.Delivery;
+using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources;
@@ -32,7 +33,7 @@ public sealed record WorkloadSelectorDto(
     string? SubjectType = null,
     Guid? SubjectId = null,
     Guid? OwnerGroupId = null,
-    string? BlueprintType = null);
+    [property: AcceptedValues(typeof(BlueprintType))] string? BlueprintType = null);
 
 /// <summary>
 /// Which environments a rule covers. It selects <b>environments, never slots</b>. The topology decides which slots of
@@ -41,7 +42,7 @@ public sealed record WorkloadSelectorDto(
 /// </summary>
 public sealed record EnvironmentSelectorDto(
     Guid? EnvironmentId = null,
-    string? EnvironmentType = null,
+    [property: AcceptedValues(typeof(EnvironmentType))] string? EnvironmentType = null,
     string? Stage = null);
 
 public sealed record PlacementRuleDto(
@@ -88,7 +89,7 @@ public sealed record PlacementDto(
 public sealed record GetPlacementRuleQuery(Guid Id) : IQuery<GetPlacementRuleQuery, PlacementRuleDto?>;
 
 public sealed record ListPlacementRulesFilter(
-    string? Status = null,
+    [property: AcceptedValues(typeof(PlacementRuleStatus))] string? Status = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 
 /// <summary>

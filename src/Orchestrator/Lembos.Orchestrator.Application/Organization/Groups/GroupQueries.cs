@@ -75,7 +75,7 @@ internal sealed class GetGroupByIdQueryHandler(IGroupReadStore store)
 
 public sealed record ListGroupsFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(GroupStatus))] string? Status = null,
     Guid? ParentGroupId = null,
     Guid? MemberUserId = null);
 

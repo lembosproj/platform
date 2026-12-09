@@ -33,8 +33,8 @@ public static partial class BusinessDomainQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
-        string? type = null,
+        [AcceptedValues(typeof(ListBusinessDomainsFilter), nameof(ListBusinessDomainsFilter.Status))] string? status = null,
+        [AcceptedValues(typeof(ListBusinessDomainsFilter), nameof(ListBusinessDomainsFilter.Type))] string? type = null,
         Guid? parentBusinessDomainId = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {

@@ -88,7 +88,7 @@ public interface INotificationReadStore
 /// </param>
 public sealed record ListNotificationsFilter(
     bool? Unread = null,
-    string? Topic = null,
+    [property: AcceptedValues(typeof(NotificationTopic))] string? Topic = null,
     bool? Open = null);
 
 /// <summary>The caller's inbox as <see cref="ListNotificationsFilter"/> reads it, a keyset page at a time.</summary>

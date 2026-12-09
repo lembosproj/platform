@@ -6,6 +6,7 @@ using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Mapping;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 
@@ -32,15 +33,12 @@ internal static class ApiHandlers
     }
 }
 
-/// <param name="Type">
-/// An <c>ApiType</c> value, for example <c>OpenApi</c>, <c>GraphQL</c>, <c>Grpc</c> or <c>AsyncApi</c>.
-/// </param>
 [RequiresPermission(PermissionNames.CatalogApisWrite)]
 public sealed record CreateApiCommand(
     string Name,
     Guid OwnerId,
-    string Type,
-    string Lifecycle,
+    [property: AcceptedValues(typeof(ApiType))] string Type,
+    [property: AcceptedValues(typeof(LifecycleStage))] string Lifecycle,
     Guid? SoftwareSystemId = null,
     string? Description = null,
     IReadOnlyList<string>? Tags = null,
@@ -155,7 +153,7 @@ internal sealed class ChangeApiOwnerCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogApisWrite)]
-public sealed record ChangeApiTypeCommand(Guid Id, string Type) : ICommand<ChangeApiTypeCommand>;
+public sealed record ChangeApiTypeCommand(Guid Id, [property: AcceptedValues(typeof(ApiType))] string Type) : ICommand<ChangeApiTypeCommand>;
 
 internal sealed class ChangeApiTypeCommandHandler(
     IApiRepository repository,
@@ -175,7 +173,7 @@ internal sealed class ChangeApiTypeCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogApisWrite)]
-public sealed record ChangeApiLifecycleCommand(Guid Id, string Lifecycle)
+public sealed record ChangeApiLifecycleCommand(Guid Id, [property: AcceptedValues(typeof(LifecycleStage))] string Lifecycle)
     : ICommand<ChangeApiLifecycleCommand>;
 
 internal sealed class ChangeApiLifecycleCommandHandler(

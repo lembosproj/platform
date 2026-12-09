@@ -144,7 +144,15 @@
 /* A field's action, on its own line under what the field does: aligned with the text, not indented by the button's
    own padding. */
 .api-field-actions {
-    margin: .25rem 0 0 -.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .375rem;
+}
+
+.api-field-actions ::deep .mud-chip {
+    margin: 0;
 }
 
 /* A module's group in the list, closed until it is wanted: a summary row with its count. */

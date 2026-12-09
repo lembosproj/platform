@@ -25,7 +25,7 @@ public static partial class ArtifactQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         Guid? componentId = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListArtifactsFilter), nameof(ListArtifactsFilter.Status))] string? status = null,
         string? repository = null,
         IReadOnlyList<Guid>? ownerIds = null,
         string? search = null)

@@ -60,7 +60,7 @@ public sealed record ObservedProviderDto(string LocalName, string Source, string
 /// The inspect's group execution. Its workflow says what the inspect reads, and for whom.
 /// </param>
 /// <param name="ReadFrom">The coordinate fetched, as the level's source names it.</param>
-/// <param name="FetchStatus">A <c>BlueprintVersionAvailability</c>: what fetching the source found.</param>
+/// <param name="FetchStatus">What fetching the source found.</param>
 /// <param name="Digest">What the coordinate resolved to, when it was fetched.</param>
 /// <param name="Unreadable">Why the fetched source's interface could not be read, in place of any rows.</param>
 /// <param name="PublishesOutputs">
@@ -77,7 +77,7 @@ public sealed record ObservedProviderDto(string LocalName, string Source, string
 public sealed record RecordSourceInterfaceCommand(
     Guid GroupExecutionId,
     BlueprintArtifactSourceInput ReadFrom,
-    string FetchStatus,
+    [property: AcceptedValues(typeof(BlueprintVersionAvailability))] string FetchStatus,
     string? Digest = null,
     string? FetchMessage = null,
     string? Unreadable = null,
@@ -279,12 +279,11 @@ internal sealed class InspectStepContext(GroupExecution execution, InspectWorkfl
 /// batch imports it. Rows are added, changed and removed to match. Who provides each place is kept where the row still
 /// has that place.
 /// </summary>
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record ImportBlueprintDraftInterfaceCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     bool Inputs = false,
     bool Outputs = false) : ICommand<ImportBlueprintDraftInterfaceCommand>;
 
@@ -435,9 +434,8 @@ public sealed record SourceInterfaceDto(
     DateTimeOffset? LastImportAt);
 
 /// <summary>The status of reading one level of a draft's module. Null when a reading was never asked for.</summary>
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record GetSourceInterfaceQuery(Guid VersionId, string? Level = null)
+public sealed record GetSourceInterfaceQuery(Guid VersionId, [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level = null)
     : IQuery<GetSourceInterfaceQuery, SourceInterfaceDto?>;
 
 internal sealed class GetSourceInterfaceQueryHandler(

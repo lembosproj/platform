@@ -19,7 +19,7 @@ public sealed record RecordEnvironmentInstanceObservedStateCommand(
     Guid? EnvironmentVersionId = null,
     Guid? BlueprintVersionId = null,
     string? InputsJson = null,
-    string Health = "Unknown",
+    [property: AcceptedValues(typeof(HealthStatus))] string Health = "Unknown",
     string? ReportedBy = null) : ICommand<RecordEnvironmentInstanceObservedStateCommand>;
 
 internal sealed class RecordEnvironmentInstanceObservedStateCommandHandler(
@@ -63,7 +63,7 @@ internal sealed class RecordEnvironmentInstanceObservedStateCommandHandler(
 [RequiresPermission(InternalPermissionNames.Reconciliation.Observe)]
 public sealed record RecordEnvironmentInstanceHealthCommand(
     Guid Id,
-    string Health,
+    [property: AcceptedValues(typeof(HealthStatus))] string Health,
     DateTimeOffset CheckedAt,
     string? ReportedBy = null) : ICommand<RecordEnvironmentInstanceHealthCommand>;
 

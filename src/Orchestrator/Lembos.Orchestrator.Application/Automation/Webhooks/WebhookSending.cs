@@ -35,13 +35,12 @@ internal sealed class GetWebhookDeliveryRequestQueryHandler(IWebhookReadStore st
 }
 
 /// <summary>How sending a delivery went. Once it is sent, reporting again changes nothing.</summary>
-/// <param name="Outcome">A <c>WebhookDeliveryStatus</c>: <c>Sent</c> or <c>Failed</c>.</param>
 /// <param name="StatusCode">What the endpoint answered with; null where it never answered.</param>
 /// <param name="Error">Why it failed, in words a person can act on.</param>
 [RequiresPermission(InternalPermissionNames.Webhooks.Send)]
 public sealed record RecordWebhookDeliveryCommand(
     Guid Id,
-    string Outcome,
+    [property: AcceptedValues(typeof(WebhookDeliveryStatus))] string Outcome,
     int? StatusCode = null,
     string? Error = null) : ICommand<RecordWebhookDeliveryCommand>;
 

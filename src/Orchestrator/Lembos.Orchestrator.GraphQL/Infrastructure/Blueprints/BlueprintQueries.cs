@@ -46,9 +46,9 @@ public static partial class BlueprintQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
-        string? type = null,
-        string? toolType = null,
+        [AcceptedValues(typeof(ListBlueprintsFilter), nameof(ListBlueprintsFilter.Status))] string? status = null,
+        [AcceptedValues(typeof(ListBlueprintsFilter), nameof(ListBlueprintsFilter.Type))] string? type = null,
+        [AcceptedValues(typeof(ListBlueprintsFilter), nameof(ListBlueprintsFilter.ToolType))] string? toolType = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
         var page = await mediator.SendAsync<ListBlueprintsQuery, Page<BlueprintModel>>(
@@ -68,7 +68,7 @@ public static partial class BlueprintQueries
     /// </remarks>
     [Operation<ListToolReleasesQuery>]
     public static async Task<IReadOnlyList<ToolReleaseModel>> GetToolReleasesAsync(
-        string tool,
+        [AcceptedValues(typeof(ListToolReleasesQuery), nameof(ListToolReleasesQuery.Tool))] string tool,
         IMediator mediator,
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<ListToolReleasesQuery, IReadOnlyList<ToolReleaseModel>>(
@@ -82,10 +82,10 @@ public static partial class BlueprintQueries
     [PortalOnly]
     [Operation<GetValueVocabularyQuery>]
     public static async Task<IReadOnlyList<VocabularyEntryDto>> GetValueVocabularyAsync(
-        string blueprintType,
+        [AcceptedValues(typeof(GetValueVocabularyQuery), nameof(GetValueVocabularyQuery.BlueprintType))] string blueprintType,
         IMediator mediator,
         CancellationToken cancellationToken,
-        string? level = null,
+        [AcceptedValues(typeof(GetValueVocabularyQuery), nameof(GetValueVocabularyQuery.Level))] string? level = null,
         Guid? versionId = null) =>
         await mediator.SendAsync<GetValueVocabularyQuery, IReadOnlyList<VocabularyEntryDto>>(
             new GetValueVocabularyQuery(blueprintType, level, versionId), cancellationToken);
@@ -98,7 +98,7 @@ public static partial class BlueprintQueries
     [Operation<GetTargetGenerationVocabularyQuery>]
     public static async Task<IReadOnlyList<VocabularyEntryDto>> GetTargetGenerationVocabularyAsync(
         Guid versionId,
-        string level,
+        [AcceptedValues(typeof(GetTargetGenerationVocabularyQuery), nameof(GetTargetGenerationVocabularyQuery.Level))] string level,
         IMediator mediator,
         CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetTargetGenerationVocabularyQuery, IReadOnlyList<VocabularyEntryDto>>(
@@ -114,7 +114,7 @@ public static partial class BlueprintQueries
         Guid versionId,
         IMediator mediator,
         CancellationToken cancellationToken,
-        string? level = null) =>
+        [AcceptedValues(typeof(GetSourceInterfaceQuery), nameof(GetSourceInterfaceQuery.Level))] string? level = null) =>
         await mediator.SendAsync<GetSourceInterfaceQuery, SourceInterfaceDto?>(
             new GetSourceInterfaceQuery(versionId, level), cancellationToken);
 }

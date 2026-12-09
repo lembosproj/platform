@@ -74,7 +74,7 @@ internal sealed class GetSoftwareSystemByNameQueryHandler(ISoftwareSystemReadSto
 
 public sealed record ListSoftwareSystemsFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(SoftwareSystemStatus))] string? Status = null,
     Guid? BusinessDomainId = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 

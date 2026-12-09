@@ -2,6 +2,7 @@ using DispatchR;
 using GreenDonut.Data;
 using HotChocolate.Types.Pagination;
 using Lembos.Orchestrator.Application.Catalog.Apis;
+using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Apis;
@@ -39,9 +40,9 @@ public static partial class ApiQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
-        string? type = null,
-        string? lifecycle = null,
+        [AcceptedValues(typeof(ListApisFilter), nameof(ListApisFilter.Status))] string? status = null,
+        [AcceptedValues(typeof(ListApisFilter), nameof(ListApisFilter.Type))] string? type = null,
+        [AcceptedValues(typeof(ListApisFilter), nameof(ListApisFilter.Lifecycle))] string? lifecycle = null,
         Guid? softwareSystemId = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {

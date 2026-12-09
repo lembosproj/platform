@@ -1,6 +1,7 @@
 using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Application.Organization.Users;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Users;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -73,7 +74,7 @@ internal sealed class UserReadStore(OrchestratorDbContext context) : IUserReadSt
             source = source.Where(user => user.Name.Contains(term) || user.Email.Contains(term));
         }
 
-        if (Enum.TryParse<PrincipalStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<PrincipalStatus>(query.Status, "status") is { } status)
             source = source.Where(user => user.Status == status);
         if (query.GroupId is { } groupId)
             source = source.Where(user => user.Groups.Any(group => group.Id == groupId));

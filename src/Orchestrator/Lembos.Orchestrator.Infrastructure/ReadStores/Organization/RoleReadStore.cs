@@ -1,6 +1,7 @@
 using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Application.Organization.Roles;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Roles;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -42,7 +43,7 @@ internal sealed class RoleReadStore(OrchestratorDbContext context) : IRoleReadSt
                 role.Name.Contains(term) || (role.Description != null && role.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<RoleStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<RoleStatus>(query.Status, "status") is { } status)
             source = source.Where(role => role.Status == status);
         if (query.IsBuiltIn is { } isBuiltIn)
             source = source.Where(role => role.IsBuiltIn == isBuiltIn);

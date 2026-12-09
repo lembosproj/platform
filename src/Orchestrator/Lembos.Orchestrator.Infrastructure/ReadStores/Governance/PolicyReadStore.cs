@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Governance;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Governance.Policies;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -41,9 +42,9 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
                 (policy.Description != null && policy.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<PolicyStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<PolicyStatus>(query.Status, "status") is { } status)
             source = source.Where(policy => policy.Status == status);
-        if (Enum.TryParse<PolicyCategory>(query.Category, ignoreCase: true, out var category))
+        if (RequestMapping.ToFilter<PolicyCategory>(query.Category, "category") is { } category)
             source = source.Where(policy => policy.Category == category);
 
         // Owned by any of these groups. An empty list matches nothing rather than everything: "mine" for
@@ -63,7 +64,7 @@ internal sealed class PolicyReadStore(OrchestratorDbContext context) : IPolicyRe
 
     /// <summary>The policy's model, or null when its effective version is not in the phase asked for.</summary>
     private static PolicyModel? MapIfInPhase(Policy policy, ListPoliciesFilter query) =>
-        !Enum.TryParse<PolicyEvaluationPhase>(query.EvaluationPhase, ignoreCase: true, out var phase)
+        RequestMapping.ToFilter<PolicyEvaluationPhase>(query.EvaluationPhase, "evaluationPhase") is not { } phase
         || policy.EffectiveVersion?.EvaluationPhase == phase
             ? Map(policy)
             : null;

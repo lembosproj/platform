@@ -21,14 +21,11 @@ namespace Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 /// <param name="State">
 /// Where a Terraform level keeps its state. Null means the platform keeps it. Refused for a chart.
 /// </param>
-public sealed record ToolChoiceDto(string Type, string? Version = null, TerraformStateDto? State = null);
+public sealed record ToolChoiceDto([property: AcceptedValues(typeof(BlueprintToolType))] string Type, string? Version = null, TerraformStateDto? State = null);
 
 /// <summary>
 /// Where a Terraform level keeps its state, as an author writes it. Each type takes only its own fields.
 /// </summary>
-/// <param name="Type">
-/// A <c>TerraformStateType</c> value: <c>Platform</c>, <c>S3</c>, <c>Kubernetes</c>, <c>AzureRm</c> or <c>Gcs</c>.
-/// </param>
 /// <param name="Key">
 /// The key of the target that keeps it — <c>aws</c>, <c>kubernetes.ops</c>. Null for the platform.
 /// </param>
@@ -39,7 +36,7 @@ public sealed record ToolChoiceDto(string Type, string? Version = null, Terrafor
 /// <param name="Lockfile">S3 only: locked by the bucket's own conditional writes rather than by a table.</param>
 /// <param name="Namespace">Kubernetes only: the namespace its Secret is kept in.</param>
 public sealed record TerraformStateDto(
-    string Type,
+    [property: AcceptedValues(typeof(TerraformStateType))] string Type,
     string? Key = null,
     string? Prefix = null,
     string? LockTable = null,
@@ -56,7 +53,7 @@ public sealed record TerraformStateDto(
 /// answer is a default that this side may change. Without an answer, this side must give a value.
 /// </param>
 /// <param name="Expression">What the blueprint answers. Null when a side alone supplies it.</param>
-public sealed record InputBindingDto(string Path, string? Provider, ValueExpressionModel? Expression);
+public sealed record InputBindingDto(string Path, [property: AcceptedValues(typeof(InputProvider))] string? Provider, ValueExpressionModel? Expression);
 
 /// <summary>
 /// One input a level of a blueprint version takes, as an editor reads it — named by its tool, which says the level.
@@ -102,7 +99,7 @@ public sealed record InputDefinitionDto(
 /// <param name="Keyword">A <c>LimitKeyword</c>: <c>MaxLength</c>, <c>Enum</c>…</param>
 /// <param name="Word">The keyword as JSON Schema writes it: <c>maxLength</c>.</param>
 /// <param name="Value">Its value as JSON.</param>
-public sealed record InputLimitDto(string Path, string Keyword, string Word, string Value);
+public sealed record InputLimitDto(string Path, [property: AcceptedValues(typeof(LimitKeyword))] string Keyword, string Word, string Value);
 
 /// <summary>
 /// One member path a spec author must not write a literal into, and what the blueprint reads there
@@ -623,9 +620,9 @@ internal sealed class GetBlueprintByVersionIdQueryHandler(IBlueprintReadStore st
 
 public sealed record ListBlueprintsFilter(
     string? Search = null,
-    string? Status = null,
-    string? Type = null,
-    string? ToolType = null,
+    [property: AcceptedValues(typeof(BlueprintStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(BlueprintType))] string? Type = null,
+    [property: AcceptedValues(typeof(BlueprintToolType))] string? ToolType = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 
 /// <summary>The rows of <see cref="ListBlueprintsFilter"/>, a keyset page at a time.</summary>
@@ -663,7 +660,7 @@ public sealed record VocabularyEntryDto(string Name, string Description, bool Al
 /// contract.
 /// </param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record GetValueVocabularyQuery(string BlueprintType, string? Level = null, Guid? VersionId = null)
+public sealed record GetValueVocabularyQuery([property: AcceptedValues(typeof(BlueprintType))] string BlueprintType, [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level = null, Guid? VersionId = null)
     : IQuery<GetValueVocabularyQuery, IReadOnlyList<VocabularyEntryDto>>;
 
 internal sealed class GetValueVocabularyQueryHandler(IBlueprintReader blueprints)
@@ -695,7 +692,7 @@ internal sealed class GetValueVocabularyQueryHandler(IBlueprintReader blueprints
 /// </summary>
 /// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c>, or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record GetTargetGenerationVocabularyQuery(Guid VersionId, string Level)
+public sealed record GetTargetGenerationVocabularyQuery(Guid VersionId, [property: AcceptedValues(typeof(EnvironmentLevel))] string Level)
     : IQuery<GetTargetGenerationVocabularyQuery, IReadOnlyList<VocabularyEntryDto>>;
 
 internal sealed class GetTargetGenerationVocabularyQueryHandler(IBlueprintReader blueprints)
@@ -752,7 +749,7 @@ public sealed class ToolReleaseIndexUnavailableException(string message, Excepti
 /// <summary>The releases a standard tool's publisher lists, newest first.</summary>
 /// <param name="Tool">A <c>BlueprintToolType</c>, such as <c>Terraform</c> or <c>Helm</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsRead)]
-public sealed record ListToolReleasesQuery(string Tool)
+public sealed record ListToolReleasesQuery([property: AcceptedValues(typeof(BlueprintToolType))] string Tool)
     : IQuery<ListToolReleasesQuery, IReadOnlyList<ToolReleaseModel>>;
 
 internal sealed class ListToolReleasesQueryHandler(IToolReleaseCatalog catalog)

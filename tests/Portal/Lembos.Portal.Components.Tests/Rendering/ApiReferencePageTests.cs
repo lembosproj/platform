@@ -24,7 +24,7 @@ public class ApiReferencePageTests : PortalTestContext
         Assert.AreEqual("Queries", cut.Find(".api-type-head h2").TextContent);
         var apis = cut.Find("dt#apis");
         Assert.IsTrue(apis.QuerySelectorAll("a").Any(link => link.GetAttribute("href")!.Contains("type=ApiConnection")));
-        Assert.Contains("catalog:apis:read", apis.TextContent);
+        Assert.Contains("catalog:apis:read", cut.Find("dt#apis + dd .api-field-actions").TextContent);
         Assert.AreEqual("page", cut.Find(".api-type-link.selected").GetAttribute("aria-current"));
     }
 

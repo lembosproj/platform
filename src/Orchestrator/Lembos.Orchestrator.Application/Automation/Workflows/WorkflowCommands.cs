@@ -204,7 +204,7 @@ internal sealed record StepGroupActContext(GroupExecution Execution, Workflow Wo
 /// each policy counts the people in its scope — the owning group, or it and the groups above it. A release's plan is
 /// not agreed to while a freeze or a suspension holds it (ADR015).
 /// </remarks>
-/// <param name="Decisions">Each policy decided: <c>Approve</c> or <c>Reject</c>.</param>
+/// <param name="Decisions">What was decided for each policy.</param>
 /// <param name="Comment">Recorded with each agreement.</param>
 /// <param name="Reason">Why the step is refused; required where any decision is <c>Reject</c>.</param>
 [RequiresPermission(PermissionNames.AutomationWorkflowsApprove)]
@@ -216,8 +216,7 @@ public sealed record DecideWorkflowStepCommand(
     string? Reason = null) : ICommand<DecideWorkflowStepCommand>;
 
 /// <summary>What a person decided for one policy.</summary>
-/// <param name="Decision"><c>Approve</c> or <c>Reject</c>.</param>
-public sealed record PolicyDecisionInput(Guid PolicyId, string Decision);
+public sealed record PolicyDecisionInput(Guid PolicyId, [property: AcceptedValues(typeof(Lembos.Core.Automation.PolicyDecision))] string Decision);
 
 internal sealed class DecideWorkflowStepCommandHandler(
     IGroupExecutionRepository executions,

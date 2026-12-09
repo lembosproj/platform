@@ -225,8 +225,8 @@ internal sealed class GetEnvironmentByNameQueryHandler(IEnvironmentReadStore sto
 
 public sealed record ListEnvironmentsFilter(
     string? Search = null,
-    string? Status = null,
-    string? Type = null,
+    [property: AcceptedValues(typeof(EnvironmentStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(EnvironmentType))] string? Type = null,
     string? Stage = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 

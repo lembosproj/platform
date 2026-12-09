@@ -1,4 +1,5 @@
 using Lembos.Core;
+using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 using Lembos.Orchestrator.Domain.Exceptions;
@@ -66,7 +67,7 @@ public sealed record PresenceRuleInput(string Fact, bool Present = true, string?
 /// <c>Equals</c> or <c>NotEquals</c>, or for a number fact <c>GreaterThan</c>, <c>GreaterThanOrEqual</c>,
 /// <c>LessThan</c> or <c>LessThanOrEqual</c>.
 /// </param>
-public sealed record ComparisonRuleInput(string Fact, string Comparison, string Value, string? Message = null);
+public sealed record ComparisonRuleInput(string Fact, [property: AcceptedValues(typeof(PolicyComparison))] string Comparison, string Value, string? Message = null);
 
 /// <param name="Excluded">True where the fact must be none of the values; false where it must be one of them.</param>
 public sealed record MembershipRuleInput(

@@ -24,7 +24,7 @@ public static partial class UserQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListUsersFilter), nameof(ListUsersFilter.Status))] string? status = null,
         Guid? groupId = null,
         Guid? roleId = null)
     {

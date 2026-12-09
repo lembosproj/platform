@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -49,9 +50,9 @@ internal sealed class BusinessDomainReadStore(OrchestratorDbContext context) : I
                 (domain.Metadata.Description != null && domain.Metadata.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<BusinessDomainStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<BusinessDomainStatus>(query.Status, "status") is { } status)
             source = source.Where(domain => domain.Status == status);
-        if (Enum.TryParse<BusinessDomainType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<BusinessDomainType>(query.Type, "type") is { } type)
             source = source.Where(domain => domain.Type == type);
         if (query.ParentBusinessDomainId is { } parentId)
             source = source.Where(domain => domain.ParentBusinessDomainId == parentId);

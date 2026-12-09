@@ -800,16 +800,16 @@ internal sealed class GetCredentialByIdQueryHandler(ICredentialReadStore store)
 
 /// <param name="Search">Matched against the name and every prefix — "does anything open github.com/acme?".</param>
 /// <param name="Type">A <c>CredentialType</c>, to narrow to one type of credential.</param>
-/// <param name="Purpose">A <c>CredentialPurpose</c>, to narrow to the credentials that allow it.</param>
-/// <param name="Provider">A <c>CredentialProvider</c>, to narrow to the types it groups.</param>
+/// <param name="Purpose">A purpose, to narrow to the credentials that allow it.</param>
+/// <param name="Provider">A provider, to narrow to the types it groups.</param>
 /// <param name="UsableByOwnerId">
 /// A group, to narrow to the credentials something it owns may use: those owned by it or an ancestor (ADR011).
 /// </param>
 public sealed record ListCredentialsFilter(
     string? Search = null,
-    string? Type = null,
-    string? Purpose = null,
-    string? Provider = null,
+    [property: AcceptedValues(typeof(CredentialType))] string? Type = null,
+    [property: AcceptedValues(typeof(CredentialPurpose))] string? Purpose = null,
+    [property: AcceptedValues(typeof(CredentialProvider))] string? Provider = null,
     Guid? UsableByOwnerId = null);
 
 /// <summary>The credentials of <see cref="ListCredentialsFilter"/>, a keyset page at a time.</summary>

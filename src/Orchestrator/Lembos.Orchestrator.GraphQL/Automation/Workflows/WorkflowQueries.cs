@@ -43,8 +43,8 @@ public static partial class WorkflowQueries
         Guid subjectId,
         IMediator mediator,
         CancellationToken cancellationToken,
-        IReadOnlyList<string>? types = null,
-        IReadOnlyList<string>? statuses = null,
+        [AcceptedValues(typeof(ListActivityFilter), nameof(ListActivityFilter.Types))] IReadOnlyList<string>? types = null,
+        [AcceptedValues(typeof(ListActivityFilter), nameof(ListActivityFilter.Statuses))] IReadOnlyList<string>? statuses = null,
         string? search = null)
     {
         var page = await mediator.SendAsync<ListActivityQuery, Page<WorkflowSummaryDto>>(

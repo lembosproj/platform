@@ -77,7 +77,7 @@ internal sealed class GetResourceByNameQueryHandler(IResourceReadStore store)
 
 public sealed record ListResourcesFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(ResourceStatus))] string? Status = null,
     Guid? SoftwareSystemId = null,
     Guid? BlueprintId = null,
     IReadOnlyList<Guid>? OwnerIds = null);

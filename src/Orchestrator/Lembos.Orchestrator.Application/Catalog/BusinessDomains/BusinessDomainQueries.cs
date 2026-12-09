@@ -82,8 +82,8 @@ internal sealed class GetBusinessDomainByNameQueryHandler(IBusinessDomainReadSto
 
 public sealed record ListBusinessDomainsFilter(
     string? Search = null,
-    string? Status = null,
-    string? Type = null,
+    [property: AcceptedValues(typeof(BusinessDomainStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(BusinessDomainType))] string? Type = null,
     Guid? ParentBusinessDomainId = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 

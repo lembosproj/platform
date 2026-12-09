@@ -5,6 +5,7 @@ using Lembos.Core.Catalog;
 using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Mapping;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.SeedWork;
 
 namespace Lembos.Orchestrator.Application.Catalog.Apis;
@@ -108,9 +109,9 @@ internal sealed class GetApiByNameQueryHandler(IApiReadStore store)
 
 public sealed record ListApisFilter(
     string? Search = null,
-    string? Status = null,
-    string? Type = null,
-    string? Lifecycle = null,
+    [property: AcceptedValues(typeof(ApiStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(ApiType))] string? Type = null,
+    [property: AcceptedValues(typeof(LifecycleStage))] string? Lifecycle = null,
     Guid? SoftwareSystemId = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 

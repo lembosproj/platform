@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Lembos.Portal.Components.Reference;
 
 /// <summary>A query to start from for one root field: the document and the variables it declares.</summary>
-public sealed record ApiSampleQuery(string Document, string Variables)
+public sealed partial record ApiSampleQuery(string Document, string Variables)
 {
     /// <summary>What the console shows before anybody has chosen a field.</summary>
     public static readonly ApiSampleQuery Blank = new(
@@ -53,7 +53,9 @@ public sealed record ApiSampleQuery(string Document, string Variables)
             AppendSelection(document, schema.Find(field.TypeName), schema, indent: 2, nodes: true);
         document.Append("\n}\n");
 
-        var variables = required.ToDictionary(argument => argument.Name, argument => Placeholder(argument.Type, argument.TypeName, schema));
+        var variables = required.ToDictionary(
+            argument => argument.Name,
+            argument => Placeholder(argument.Type, argument.TypeName, schema, description: argument.Description));
         return new ApiSampleQuery(
             document.ToString(),
             JsonSerializer.Serialize(variables, new JsonSerializerOptions { WriteIndented = true }));
@@ -125,10 +127,17 @@ public sealed record ApiSampleQuery(string Document, string Variables)
     /// <summary>A value of the argument's type that parses, for the person to replace.</summary>
     /// <param name="type">How the schema writes the type, such as <c>[UUID!]!</c>.</param>
     /// <param name="typeName">The named type inside it.</param>
-    internal static object? Placeholder(string type, string typeName, ApiSchema schema, int depth = 0)
+    /// <param name="description">
+    /// The field's description, whose "One of:" list, where it has one, gives a value that is accepted rather than an
+    /// empty string the API would refuse.
+    /// </param>
+    internal static object? Placeholder(string type, string typeName, ApiSchema schema, int depth = 0, string? description = null)
     {
+        var accepted = FirstAccepted(description);
         if (type.StartsWith('['))
-            return Array.Empty<object>();
+            return accepted is null ? Array.Empty<object>() : new object[] { accepted };
+        if (accepted is not null)
+            return accepted;
 
         var named = schema.Find(typeName);
         return typeName switch
@@ -152,5 +161,12 @@ public sealed record ApiSampleQuery(string Document, string Variables)
             ? []
             : input.Fields
                 .Where(field => field.Type.EndsWith('!'))
-                .ToDictionary(field => field.Name, field => Placeholder(field.Type, field.TypeName, schema, depth + 1));
+                .ToDictionary(field => field.Name, field => Placeholder(field.Type, field.TypeName, schema, depth + 1, field.Description));
+
+    /// <summary>The first value a description's "One of:" or "Each one of:" list names, or null when it has none.</summary>
+    private static string? FirstAccepted(string? description) =>
+        description is null ? null : AcceptedList().Match(description) is { Success: true } match ? match.Groups[1].Value : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:^|\s)(?:One|Each one) of: ([^,.\s]+)")]
+    private static partial System.Text.RegularExpressions.Regex AcceptedList();
 }

@@ -65,7 +65,7 @@ public sealed record PolicyVersionDto(
 /// <c>OwningGroupAndAbove</c> (the default, where none is given): members of the group that owns the work or of a group
 /// above it. <c>OwningGroup</c>: members of the owning group only. Either way, people holding the approve permission.
 /// </param>
-public sealed record PolicyApprovalRequirementDto(int Approvers, string? Scope = null);
+public sealed record PolicyApprovalRequirementDto(int Approvers, [property: AcceptedValues(typeof(ApproverScope))] string? Scope = null);
 
 public sealed record PolicyModel(
     Guid Id,
@@ -133,9 +133,9 @@ internal sealed class GetPolicyByNameQueryHandler(IPolicyReadStore store)
 
 public sealed record ListPoliciesFilter(
     string? Search = null,
-    string? Status = null,
-    string? Category = null,
-    string? EvaluationPhase = null,
+    [property: AcceptedValues(typeof(PolicyStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(PolicyCategory))] string? Category = null,
+    [property: AcceptedValues(typeof(PolicyEvaluationPhase))] string? EvaluationPhase = null,
     IReadOnlyList<Guid>? OwnerIds = null);
 
 /// <summary>The rows of <see cref="ListPoliciesFilter"/>, a keyset page at a time.</summary>

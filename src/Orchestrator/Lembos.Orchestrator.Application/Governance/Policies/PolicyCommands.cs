@@ -63,14 +63,11 @@ internal static class PolicyHandlers
     }
 }
 
-/// <param name="Category">
-/// A <c>PolicyCategory</c> value, for example <c>ReleaseGuard</c> or <c>ChangeWindow</c>.
-/// </param>
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
 public sealed record CreatePolicyCommand(
     string Name,
     Guid OwnerId,
-    string Category,
+    [property: AcceptedValues(typeof(PolicyCategory))] string Category,
     PolicyScopeDto? Scope = null,
     string? Description = null) : ICommand<CreatePolicyCommand>;
 
@@ -141,7 +138,7 @@ internal sealed class UpdatePolicyDescriptionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
-public sealed record ChangePolicyCategoryCommand(Guid Id, string Category)
+public sealed record ChangePolicyCategoryCommand(Guid Id, [property: AcceptedValues(typeof(PolicyCategory))] string Category)
     : ICommand<ChangePolicyCategoryCommand>;
 
 internal sealed class ChangePolicyCategoryCommandHandler(
@@ -236,9 +233,7 @@ internal sealed class StartPolicyDraftCommandHandler(
 /// <c>Enforce</c> blocks, <c>Warn</c> and <c>Audit</c> record and let the intent through. Introducing a
 /// rule in Warn first is how a guardrail gets adopted without an outage.
 /// </param>
-/// <param name="EvaluationPhase">
-/// When the rules run: <c>OnPlan</c>, <c>BeforeDeploy</c>, <c>OnRelease</c> or <c>BeforeTeardown</c>.
-/// </param>
+/// <param name="EvaluationPhase">When the rules run.</param>
 /// <param name="Conditions">
 /// Which intents the version applies to, for example <c>environment.stage = prod</c>, as distinct from what it
 /// requires of them. This version does not govern at all an intent for which a condition does not hold.
@@ -258,14 +253,14 @@ internal sealed class StartPolicyDraftCommandHandler(
 public sealed record PublishPolicyVersionCommand(
     Guid Id,
     string VersionTag,
-    string Enforcement,
-    string EvaluationPhase,
+    [property: AcceptedValues(typeof(PolicyEnforcement))] string Enforcement,
+    [property: AcceptedValues(typeof(PolicyEvaluationPhase))] string EvaluationPhase,
     IReadOnlyList<PolicyRuleInput>? Rules = null,
     string? ExternalEvaluatorRef = null,
     string? Description = null,
     IReadOnlyList<PolicyRuleInput>? Conditions = null,
     PolicyApprovalRequirementDto? ApprovalRequirement = null,
-    string? ReleaseQueue = null) : ICommand<PublishPolicyVersionCommand>;
+    [property: AcceptedValues(typeof(ReleaseQueueDiscipline))] string? ReleaseQueue = null) : ICommand<PublishPolicyVersionCommand>;
 
 internal sealed class PublishPolicyVersionCommandHandler(
     IPolicyRepository repository,
@@ -295,16 +290,13 @@ internal sealed class PublishPolicyVersionCommandHandler(
 
 // ── A draft, section by section (ADR017) ──
 
-/// <param name="Enforcement"><c>Enforce</c>, <c>Warn</c> or <c>Audit</c>.</param>
-/// <param name="EvaluationPhase">
-/// <c>OnPlan</c>, <c>BeforeDeploy</c>, <c>OnRelease</c> or <c>BeforeTeardown</c>.
-/// </param>
+/// <param name="EvaluationPhase">When the rules run.</param>
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
 public sealed record SetPolicyDraftEnforcementCommand(
     Guid Id,
     Guid VersionId,
-    string Enforcement,
-    string EvaluationPhase,
+    [property: AcceptedValues(typeof(PolicyEnforcement))] string Enforcement,
+    [property: AcceptedValues(typeof(PolicyEvaluationPhase))] string EvaluationPhase,
     long? ExpectedConcurrencyToken = null) : ICommand<SetPolicyDraftEnforcementCommand>, IExpectsConcurrencyToken;
 
 internal sealed class SetPolicyDraftEnforcementCommandHandler(
@@ -410,7 +402,7 @@ internal sealed class SetPolicyDraftApprovalCommandHandler(
 public sealed record SetPolicyDraftReleaseQueueCommand(
     Guid Id,
     Guid VersionId,
-    string? ReleaseQueue,
+    [property: AcceptedValues(typeof(ReleaseQueueDiscipline))] string? ReleaseQueue,
     long? ExpectedConcurrencyToken = null) : ICommand<SetPolicyDraftReleaseQueueCommand>, IExpectsConcurrencyToken;
 
 internal sealed class SetPolicyDraftReleaseQueueCommandHandler(

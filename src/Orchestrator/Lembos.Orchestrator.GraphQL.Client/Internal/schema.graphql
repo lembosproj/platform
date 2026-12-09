@@ -15,8 +15,10 @@ type Query {
     "Returns the last _n_ elements from the list."
     last: Int
     search: String
+    "Each one of: RUNNING, SUCCEEDED, FAILED, REJECTED, CANCELLED, SUPERSEDED."
     statuses: [String!]
     subjectId: UUID!
+    "Each one of: PROVISION, RELEASE, TEARDOWN, DRAIN, DRIFT_CHECK, DRAFT_VERSION_PREVIEW, CHECK_CONNECTION, INSPECT_MODULE, INSPECT_CHART."
     types: [String!]
   ): WorkflowSummaryConnection!
     @authorize(policy: "permission:automation:workflows:read")
@@ -53,11 +55,14 @@ type Query {
     first: Int
     "Returns the last _n_ elements from the list."
     last: Int
+    "One of: experimental, beta, production, deprecated, retired."
     lifecycle: String
     ownerIds: [UUID!]
     search: String
     softwareSystemId: UUID
+    "One of: ACTIVE, ARCHIVED."
     status: String
+    "One of: OPEN_API, ASYNC_API, GRAPH_QL, GRPC, SOAP."
     type: String
   ): ApiConnection!
     @authorize(policy: "permission:catalog:apis:read")
@@ -87,6 +92,7 @@ type Query {
     ownerIds: [UUID!]
     repository: String
     search: String
+    "One of: AVAILABLE, QUARANTINED, UNAVAILABLE."
     status: String
   ): ArtifactConnection!
     @authorize(policy: "permission:infrastructure:artifacts:read")
@@ -175,8 +181,11 @@ type Query {
     last: Int
     ownerIds: [UUID!]
     search: String
+    "One of: ACTIVE, DEPRECATED, ARCHIVED."
     status: String
+    "One of: TERRAFORM, OPEN_TOFU, HELM."
     toolType: String
+    "One of: COMPONENT, RESOURCE, ENVIRONMENT."
     type: String
   ): BlueprintConnection!
     @authorize(policy: "permission:infrastructure:blueprints:read")
@@ -209,7 +218,9 @@ type Query {
     ownerIds: [UUID!]
     parentBusinessDomainId: UUID
     search: String
+    "One of: ACTIVE, ARCHIVED."
     status: String
+    "One of: BUSINESS_AREA, CAPABILITY."
     type: String
   ): BusinessDomainConnection!
     @authorize(policy: "permission:catalog:domains:read")
@@ -249,11 +260,13 @@ type Query {
     first: Int
     "Returns the last _n_ elements from the list."
     last: Int
+    "One of: experimental, beta, production, deprecated, retired."
     lifecycle: String
     ownerIds: [UUID!]
     parentComponentId: UUID
     search: String
     softwareSystemId: UUID
+    "One of: ACTIVE, ARCHIVED."
     status: String
   ): ComponentConnection!
     @authorize(policy: "permission:catalog:components:read")
@@ -280,10 +293,12 @@ type Query {
     first: Int
     "Returns the last _n_ elements from the list."
     last: Int
-    "A CredentialProvider, to narrow to the types it groups."
+    "A provider, to narrow to the types it groups. One of: GIT, GIT_HUB, GIT_LAB, MICROSOFT, OKTA, AWS, GOOGLE, KUBERNETES, CLOUDFLARE, SLACK, MAIL, WEBHOOK."
     provider: String
+    "One of: SOURCE_ACCESS, DIRECTORY, EXECUTION_TARGET, NOTIFICATIONS, MAIL, WEBHOOK."
     purpose: String
     search: String
+    "One of: HTTPS_TOKEN, SSH_KEY, GIT_HUB_APP, GIT_LAB_TOKEN, ENTRA_APP, OKTA_TOKEN, AWS_ACCESS_KEY, AWS_ROLE, AWS_AMBIENT, AZURE_SERVICE_PRINCIPAL, AZURE_AMBIENT, GCP_SERVICE_ACCOUNT_KEY, GCP_IMPERSONATION, GCP_AMBIENT, KUBE_CONFIG, KUBE_TOKEN, KUBE_CLIENT_CERTIFICATE, CLOUDFLARE_API_TOKEN, SLACK_APP, TEAMS_BOT, SMTP_RELAY, SIGNING_KEY."
     type: String
     "Only the credentials that something this group owns may use: the group's own and its ancestors'."
     usableByOwnerId: UUID
@@ -348,7 +363,9 @@ type Query {
     ownerIds: [UUID!]
     search: String
     stage: String
+    "One of: ACTIVE, ARCHIVED."
     status: String
+    "One of: SHARED, DEDICATED."
     type: String
   ): EnvironmentConnection!
     @authorize(policy: "permission:delivery:environments:read")
@@ -406,9 +423,12 @@ type Query {
     ownerIds: [UUID!]
     "Only the targets generated through this registered target."
     parentId: UUID
+    "One of: aws, azure, gcp, kubernetes, cloudflare."
     provider: String
     search: String
+    "One of: ACTIVE, DRAINING, DECOMMISSIONED."
     status: String
+    "One of: AWS_ACCOUNT, AZURE_SUBSCRIPTION, GCP_PROJECT, KUBERNETES_CLUSTER, CLOUDFLARE_ACCOUNT."
     type: String
   ): ExecutionTargetConnection!
     @authorize(policy: "permission:infrastructure:execution-targets:read")
@@ -480,6 +500,7 @@ type Query {
     memberUserId: UUID
     parentGroupId: UUID
     search: String
+    "One of: ACTIVE, ARCHIVED."
     status: String
   ): GroupConnection!
     @authorize(policy: "permission:organization:groups:read")
@@ -554,6 +575,7 @@ type Query {
     "Returns the last _n_ elements from the list."
     last: Int
     open: Boolean
+    "One of: RELEASE_APPROVAL_NEEDED, PLAN_APPROVAL_NEEDED, RELEASE_FAILED, INSTANCE_WORK_FAILED, CHECK_FAILED, RELEASE_AWAITS_DEPENDENCY, DRAIN_OVERDUE, INSTANCE_DRIFTED."
     topic: String
     unread: Boolean
   ): NotificationConnection!
@@ -594,6 +616,7 @@ type Query {
     "Returns the last _n_ elements from the list."
     last: Int
     ownerIds: [UUID!]
+    "One of: ACTIVE, SUSPENDED, ARCHIVED."
     status: String
   ): PlacementRuleConnection!
     @authorize(policy: "permission:delivery:placement-rules:read")
@@ -632,7 +655,9 @@ type Query {
     after: String
     "Returns the elements in the list that come before the specified cursor."
     before: String
+    "One of: GENERIC, RELEASE_GUARD, CHANGE_WINDOW, DEPENDENCY_RISK, ROLLBACK_AND_RECOVERY, ENVIRONMENT_LIFECYCLE, EXECUTION_TARGET_ELIGIBILITY, RESOURCE_QUOTA_AND_COST, DRIFT_RECONCILIATION, SECRET_AND_CONFIG_COMPLIANCE, DATA_GOVERNANCE, RUNTIME_SECURITY_POSTURE."
     category: String
+    "One of: ON_PLAN, BEFORE_DEPLOY, ON_RELEASE, BEFORE_TEARDOWN."
     evaluationPhase: String
     "Returns the first _n_ elements from the list."
     first: Int
@@ -640,6 +665,7 @@ type Query {
     last: Int
     ownerIds: [UUID!]
     search: String
+    "One of: ACTIVE, SUSPENDED, ARCHIVED."
     status: String
   ): PolicyConnection!
     @authorize(policy: "permission:governance:policies:read")
@@ -714,6 +740,7 @@ type Query {
     ownerIds: [UUID!]
     search: String
     softwareSystemId: UUID
+    "One of: ACTIVE, ARCHIVED."
     status: String
   ): ResourceConnection!
     @authorize(policy: "permission:catalog:resources:read")
@@ -741,6 +768,7 @@ type Query {
     "Returns the last _n_ elements from the list."
     last: Int
     search: String
+    "One of: ACTIVE, ARCHIVED."
     status: String
   ): RoleConnection!
     @authorize(policy: "permission:organization:roles:read")
@@ -774,6 +802,7 @@ type Query {
     last: Int
     requiresDelegation: Boolean
     search: String
+    "One of: INVITED, ACTIVE, ARCHIVED."
     status: String
   ): ServiceAccountConnection!
     @authorize(policy: "permission:organization:service-accounts:read")
@@ -819,6 +848,7 @@ type Query {
     last: Int
     ownerIds: [UUID!]
     search: String
+    "One of: ACTIVE, ARCHIVED."
     status: String
   ): SoftwareSystemConnection!
     @authorize(policy: "permission:catalog:systems:read")
@@ -835,7 +865,7 @@ type Query {
   The status of an import from a draft's module (one level's, for an environment blueprint): waiting for its
   reading, or what the last import did. Null when no import was ever asked for.
   """
-  sourceInterface(level: String, versionId: UUID!): SourceInterface
+  sourceInterface("One of: FOUNDATION, SLOT." level: String, versionId: UUID!): SourceInterface
     @tag(name: "portal")
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
@@ -864,13 +894,17 @@ type Query {
   The names an environment blueprint version's target generation may read at a level, each with what it reads.
   A form offers exactly what the server accepts.
   """
-  targetGenerationVocabulary(level: String!, versionId: UUID!): [VocabularyEntry!]!
+  targetGenerationVocabulary(
+    "One of: FOUNDATION, SLOT."
+    level: String!
+    versionId: UUID!
+  ): [VocabularyEntry!]!
     @tag(name: "portal")
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
     @cost(weight: "10")
   "The releases a standard tool's publisher lists, newest first. A version pin may name one of these."
-  toolReleases(tool: String!): [ToolRelease!]!
+  toolReleases("One of: TERRAFORM, OPEN_TOFU, HELM." tool: String!): [ToolRelease!]!
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
     @cost(weight: "10")
@@ -895,6 +929,7 @@ type Query {
     last: Int
     roleId: UUID
     search: String
+    "One of: INVITED, ACTIVE, ARCHIVED."
     status: String
   ): UserConnection!
     @authorize(policy: "permission:organization:users:read")
@@ -912,7 +947,13 @@ type Query {
   instance can answer it. This is the closed vocabulary an editor offers. With a version, the version's
   environment contract adds the environment outputs it may read by name.
   """
-  valueVocabulary(blueprintType: String!, level: String, versionId: UUID): [VocabularyEntry!]!
+  valueVocabulary(
+    "One of: COMPONENT, RESOURCE, ENVIRONMENT."
+    blueprintType: String!
+    "One of: FOUNDATION, SLOT."
+    level: String
+    versionId: UUID
+  ): [VocabularyEntry!]!
     @tag(name: "portal")
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
@@ -992,14 +1033,17 @@ type Query {
     environmentId: UUID
     "Returns the first _n_ elements from the list."
     first: Int
+    "One of: UNKNOWN, HEALTHY, DEGRADED, UNHEALTHY."
     health: String
     "Returns the last _n_ elements from the list."
     last: Int
+    "One of: PENDING, LIVE, TEARING_DOWN, TORN_DOWN."
     lifecycle: String
     ownerIds: [UUID!]
     search: String
     slotName: String
     subjectId: UUID
+    "One of: COMPONENT, RESOURCE, SLOT, FOUNDATION."
     type: String
   ): WorkloadInstanceConnection!
     @authorize(policy: "permission:automation:workflows:read")
@@ -5031,7 +5075,6 @@ type EnvironmentVersionUse {
 type EnvironmentVersionValues {
   "Every input the level takes, as one JSON object. Parts that nothing answers are left out."
   inputsJson: String!
-  "An EnvironmentLevel: Foundation or Slot."
   level: String!
   outputs: [EnvironmentOutputValue!]!
   "The slot it was resolved for. A slot level's values and dimensions are read from this slot."
@@ -5934,7 +5977,6 @@ type InputLimit {
 type InputMergeRule {
   inputName: String!
   key: String
-  "Merge or Override."
   mode: String!
 }
 
@@ -6869,7 +6911,7 @@ type NotificationDelivery {
 type NotificationDestination {
   "Where it goes. A caller reads it with one fragment per type of address."
   address: NotificationAddress!
-  "The NotificationChannel that its address is on: Email, Slack or Teams."
+  "The channel its address is on."
   channel: String!
   "For a pending destination, when the code last sent to it stops working."
   codeExpiresAt: DateTime
@@ -6879,7 +6921,7 @@ type NotificationDestination {
   id: UUID!
   includeSubgroups: Boolean!
   isPaused: Boolean!
-  "Each a NotificationTopic sent there."
+  "The topics sent there."
   topics: [String!]!
 }
 
@@ -6933,7 +6975,7 @@ type NotificationPage {
 
 "Where the reader's notifications go, and their groups'."
 type NotificationSettings {
-  "Each a NotificationChannel this installation offers."
+  "Each a channel this installation offers."
   channels: [String!]!
   "Every group the reader is a member of, with its destinations."
   groups: [GroupNotificationSettings!]!
@@ -7194,7 +7236,6 @@ type PersonalChannel {
   address.
   """
   address: NotificationAddress
-  "A NotificationChannel: Email, Slack or Teams."
   channel: String!
   "For a pending channel, when the code last sent to it stops working."
   codeExpiresAt: DateTime
@@ -7208,7 +7249,7 @@ type PersonalChannel {
   for their decision.
   """
   isDefault: Boolean!
-  "Each a NotificationTopic sent there."
+  "The topics sent there."
   topics: [String!]!
 }
 
@@ -9222,11 +9263,9 @@ type TargetEntry {
 
 type TargetGeneration {
   connection: [TargetConnectionField!]!
-  "An EnvironmentLevel: Foundation or Slot."
   level: String!
-  "A CredentialMethod that exchanges its parent's credential, such as EksIamTokenExchange."
+  "A method that exchanges its parent's credential, such as EKS_IAM_TOKEN_EXCHANGE."
   method: String!
-  "An ExecutionTargetType, such as KubernetesCluster."
   type: String!
 }
 
@@ -10655,7 +10694,7 @@ input AddGroupNotificationDestinationInput {
   groupId: UUID!
   "Whether notifications about what the group's subgroups own also go to it."
   includeSubgroups: Boolean! = true
-  "Each a NotificationTopic."
+  "Each one of: RELEASE_APPROVAL_NEEDED, PLAN_APPROVAL_NEEDED, RELEASE_FAILED, INSTANCE_WORK_FAILED, CHECK_FAILED, RELEASE_AWAITS_DEPENDENCY, DRAIN_OVERDUE, INSTANCE_DRIFTED."
   topics: [String!]!
 }
 
@@ -10688,10 +10727,7 @@ input AddInputDefinitionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-  """
-  An EnvironmentLevel — Foundation or Slot — that names the tool that takes it. Null for a
-  component's or a resource's blueprint, which has one tool.
-  """
+  "The level whose tool takes it. Null for a component's or a resource's blueprint, which has one tool. One of: FOUNDATION, SLOT."
   level: String
   "The limits the blueprint puts on it beyond its type. Without limits, it takes every value the type takes."
   limits: [InputLimitInput!]
@@ -10706,10 +10742,7 @@ input AddOutputDefinitionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-  """
-  An EnvironmentLevel — Foundation or Slot — that names the tool that returns it. Null for a
-  component's or a resource's blueprint, which has one tool.
-  """
+  "The level whose tool returns it. Null for a component's or a resource's blueprint, which has one tool. One of: FOUNDATION, SLOT."
   level: String
   name: String!
   """
@@ -10754,7 +10787,7 @@ input AppendExecutionLogInput {
 
 "What the step that changes an instance did to one resource or object."
 input AppliedChangeInput {
-  "A ChangeAction: Create, Update, Delete or Replace."
+  "One of: CREATE, UPDATE, DELETE, REPLACE, IMPORT."
   action: String!
   address: String!
   "What went wrong with it, where the tool tied an error to it."
@@ -10763,7 +10796,7 @@ input AppliedChangeInput {
   existingId: String
   "For a Kubernetes object, what names it."
   kubernetes: KubernetesObjectInput
-  "A ChangeOutcome: Done, Failed, Unfinished or NotReached."
+  "One of: DONE, FAILED, UNFINISHED, NOT_REACHED."
   outcome: String!
   "How long the tool took over it, where it said."
   seconds: Int
@@ -10957,11 +10990,13 @@ input CancelGroupExecutionInput {
 input CatalogDependencyInput {
   targetId: UUID!
   targetType: String!
+  "One of: PROVIDES, CONSUMES, DEPENDS_ON."
   type: String!
 }
 
 input ChangeApiLifecycleInput {
   id: UUID!
+  "One of: experimental, beta, production, deprecated, retired."
   lifecycle: String!
 }
 
@@ -10978,6 +11013,7 @@ input ChangeApiSoftwareSystemInput {
 
 input ChangeApiTypeInput {
   id: UUID!
+  "One of: OPEN_API, ASYNC_API, GRAPH_QL, GRPC, SOAP."
   type: String!
 }
 
@@ -10989,6 +11025,7 @@ input ChangeBlueprintOwnerInput {
 
 input ChangeBlueprintToolTypeInput {
   id: UUID!
+  "One of: TERRAFORM, OPEN_TOFU, HELM."
   toolType: String!
 }
 
@@ -11005,6 +11042,7 @@ input ChangeBusinessDomainParentInput {
 
 input ChangeBusinessDomainTypeInput {
   id: UUID!
+  "One of: BUSINESS_AREA, CAPABILITY."
   type: String!
 }
 
@@ -11015,6 +11053,7 @@ input ChangeComponentBlueprintInput {
 
 input ChangeComponentLifecycleInput {
   id: UUID!
+  "One of: experimental, beta, production, deprecated, retired."
   lifecycle: String!
 }
 
@@ -11079,6 +11118,7 @@ input ChangeInstanceSpecOwnerInput {
 
 input ChangePlacementRuleModeInput {
   id: UUID!
+  "One of: ALLOW, DENY."
   mode: String!
 }
 
@@ -11088,6 +11128,7 @@ input ChangePlacementRulePriorityInput {
 }
 
 input ChangePolicyCategoryInput {
+  "One of: GENERIC, RELEASE_GUARD, CHANGE_WINDOW, DEPENDENCY_RISK, ROLLBACK_AND_RECOVERY, ENVIRONMENT_LIFECYCLE, EXECUTION_TARGET_ELIGIBILITY, RESOURCE_QUOTA_AND_COST, DRIFT_RECONCILIATION, SECRET_AND_CONFIG_COMPLIANCE, DATA_GOVERNANCE, RUNTIME_SECURITY_POSTURE."
   category: String!
   id: UUID!
 }
@@ -11145,7 +11186,7 @@ input CloudflareApiTokenInput {
 input ComparisonRuleInput {
   """
   Equals or NotEquals, or for a number fact GreaterThan, GreaterThanOrEqual,
-  LessThan or LessThanOrEqual.
+  LessThan or LessThanOrEqual. One of: EQUALS, NOT_EQUALS, GREATER_THAN, GREATER_THAN_OR_EQUAL, LESS_THAN, LESS_THAN_OR_EQUAL.
   """
   comparison: String!
   fact: String!
@@ -11187,6 +11228,7 @@ input ConfirmUserAccessSyncedInput {
 
 "Connects the caller's own Channel with the code sent there."
 input ConnectMyNotificationChannelInput {
+  "One of: EMAIL, SLACK, TEAMS."
   channel: String!
   code: String!
 }
@@ -11216,13 +11258,14 @@ input CordonSlotInput {
 
 input CreateApiInput {
   description: String
+  "One of: experimental, beta, production, deprecated, retired."
   lifecycle: String!
   links: [EntityLinkInput!]
   name: String!
   ownerId: UUID!
   softwareSystemId: UUID
   tags: [String!]
-  "An ApiType value, for example OpenApi, GraphQL, Grpc or AsyncApi."
+  "One of: OPEN_API, ASYNC_API, GRAPH_QL, GRPC, SOAP."
   type: String!
 }
 
@@ -11230,9 +11273,9 @@ input CreateBlueprintInput {
   description: String
   name: String!
   ownerId: UUID!
-  "A BlueprintToolType value, such as Terraform or Helm."
+  "One of: TERRAFORM, OPEN_TOFU, HELM."
   toolType: String!
-  "A BlueprintType value: Resource, Component, or Environment."
+  "One of: COMPONENT, RESOURCE, ENVIRONMENT."
   type: String!
 }
 
@@ -11248,7 +11291,7 @@ input CreateBusinessDomainInput {
   """
   parentBusinessDomainId: UUID
   tags: [String!]
-  "A BusinessDomainType value: BusinessArea or Capability."
+  "One of: BUSINESS_AREA, CAPABILITY."
   type: String!
 }
 
@@ -11257,7 +11300,7 @@ input CreateComponentInput {
   blueprintId: UUID!
   dependencies: [CatalogDependencyInput!]
   description: String
-  "A LifecycleStage value: experimental, beta, production, deprecated, retired."
+  "One of: experimental, beta, production, deprecated, retired."
   lifecycle: String!
   links: [EntityLinkInput!]
   name: String!
@@ -11293,7 +11336,7 @@ input CreateEnvironmentInput {
   how it is shared.
   """
   stage: String!
-  "An EnvironmentType value: Shared or Dedicated."
+  "One of: SHARED, DEDICATED."
   type: String!
 }
 
@@ -11312,7 +11355,7 @@ ambiguous, and an instance would have no basis for choosing between them.
 input CreateInstanceSpecInput {
   ownerId: UUID!
   subjectId: UUID!
-  "An InstanceSpecType value: Component or Resource."
+  "One of: COMPONENT, RESOURCE."
   type: String!
 }
 
@@ -11327,7 +11370,7 @@ input CreatePlacementRuleInput {
   environmentSelector: EnvironmentSelectorInput
   """
   Allow or Deny. A deny wins only by being more specific, never because it is a deny. If a broad deny
-  always beat a narrow allow, nobody could write the narrow rule.
+  always beat a narrow allow, nobody could write the narrow rule. One of: ALLOW, DENY.
   """
   mode: String!
   name: String!
@@ -11341,7 +11384,7 @@ input CreatePlacementRuleInput {
 }
 
 input CreatePolicyInput {
-  "A PolicyCategory value, for example ReleaseGuard or ChangeWindow."
+  "One of: GENERIC, RELEASE_GUARD, CHANGE_WINDOW, DEPENDENCY_RISK, ROLLBACK_AND_RECOVERY, ENVIRONMENT_LIFECYCLE, EXECUTION_TARGET_ELIGIBILITY, RESOURCE_QUOTA_AND_COST, DRIFT_RECONCILIATION, SECRET_AND_CONFIG_COMPLIANCE, DATA_GOVERNANCE, RUNTIME_SECURITY_POSTURE."
   category: String!
   description: String
   name: String!
@@ -11425,7 +11468,7 @@ the release was made as never decides it: the person who asked for it, or who pu
 input DecideDestinationInput {
   "Recorded with each approval."
   comment: String
-  "Each policy decided: Approve or Reject."
+  "What was decided for each policy."
   decisions: [PolicyDecisionInput!]!
   groupExecutionId: UUID!
   "Why the release goes no further; required where any decision is Reject."
@@ -11440,7 +11483,7 @@ name someone else, and the step asks for a second person.
 input DecideWorkflowStepInput {
   "Recorded with each agreement."
   comment: String
-  "Each policy decided: Approve or Reject."
+  "What was decided for each policy."
   decisions: [PolicyDecisionInput!]!
   groupExecutionId: UUID!
   "Why the step is refused; required where any decision is Reject."
@@ -11570,7 +11613,7 @@ input DriftedResourceInput {
   where the whole would be too long. Left out where it is longer than MaxValues.
   """
   before: String
-  "A DriftChange: Changed, Gone or Extra."
+  "One of: CHANGED, GONE, EXTRA."
   change: String!
   "For an object a chart's release installed, what names it."
   kubernetes: KubernetesObjectInput
@@ -11634,6 +11677,7 @@ thing.
 """
 input EnvironmentSelectorInput {
   environmentId: UUID
+  "One of: SHARED, DEDICATED."
   environmentType: String
   stage: String
 }
@@ -11685,7 +11729,7 @@ input FailWorkflowStepInput {
 input FetchedArtifactInput {
   digest: String
   message: String
-  "A BlueprintVersionAvailability value."
+  "One of: UNKNOWN, AVAILABLE, UNAUTHORIZED, NOT_FOUND, UNREACHABLE, DIGEST_MISMATCH, ERROR."
   status: String!
   step: WorkflowStepRefInput!
 }
@@ -11815,7 +11859,7 @@ has that place.
 input ImportBlueprintDraftInterfaceInput {
   id: UUID!
   inputs: Boolean! = false
-  "An EnvironmentLevel: Foundation or Slot."
+  "One of: FOUNDATION, SLOT."
   level: String
   outputs: Boolean! = false
   versionId: UUID!
@@ -11828,14 +11872,14 @@ input InputBindingInput {
   path: String!
   """
   An InputProvider: Spec or Environment, or null when nobody may supply it. With an answer, the
-  answer is a default that this side may change. Without an answer, this side must give a value.
+  answer is a default that this side may change. Without an answer, this side must give a value. One of: SPEC, ENVIRONMENT.
   """
   provider: String
 }
 
 "One limit as a client writes it (InputLimit)."
 input InputLimitInput {
-  "A LimitKeyword: MaxLength, Minimum, Enum…"
+  "One of: MIN_LENGTH, MAX_LENGTH, PATTERN, MINIMUM, MAXIMUM, EXCLUSIVE_MINIMUM, EXCLUSIVE_MAXIMUM, MULTIPLE_OF, MIN_ITEMS, MAX_ITEMS, UNIQUE_ITEMS, MIN_PROPERTIES, MAX_PROPERTIES, ENUM."
   keyword: String!
   "Relative to the input: empty for the input itself, cpu for a member, or [] for a list's items."
   path: String!
@@ -11848,7 +11892,7 @@ input InputMergeRuleInput {
   inputName: String!
   "For a list of objects merged, the member an item is matched on."
   key: String
-  "Merge or Override."
+  "One of: MERGE, OVERRIDE."
   mode: String!
 }
 
@@ -11883,7 +11927,7 @@ The Slack app's bot token or a token for the Teams bot, for a post that the Work
 that posts to the named channel.
 """
 input IssueChatCredentialInput {
-  "The NotificationChannel posted to: Slack or Teams."
+  "The channel posted to. One of: SLACK, TEAMS."
   channel: String!
   reason: String
 }
@@ -11894,7 +11938,7 @@ only for the check.
 """
 input IssueCredentialForCheckInput {
   id: UUID!
-  "A CredentialPurpose: SourceAccess or Directory."
+  "One of: SOURCE_ACCESS, DIRECTORY, EXECUTION_TARGET, NOTIFICATIONS, MAIL, WEBHOOK."
   purpose: String!
   reason: String
 }
@@ -12201,7 +12245,7 @@ input PlacementIntentEntryInput {
 
 "One thing on which a plan or a diff would take an action."
 input PlannedChangeInput {
-  "A ChangeAction: Create, Update, Delete or Replace."
+  "One of: CREATE, UPDATE, DELETE, REPLACE, IMPORT."
   action: String!
   address: String!
   "For a Kubernetes object, what names it."
@@ -12216,14 +12260,14 @@ input PolicyApprovalRequirementInput {
   approvers: Int!
   """
   OwningGroupAndAbove (the default, where none is given): members of the group that owns the work or of a group
-  above it. OwningGroup: members of the owning group only. Either way, people holding the approve permission.
+  above it. OwningGroup: members of the owning group only. Either way, people holding the approve permission. One of: OWNING_GROUP_AND_ABOVE, OWNING_GROUP.
   """
   scope: String
 }
 
 "What a person decided for one policy."
 input PolicyDecisionInput {
-  "Approve or Reject."
+  "One of: APPROVE, REJECT."
   decision: String!
   policyId: UUID!
 }
@@ -12363,10 +12407,10 @@ input PublishPolicyVersionInput {
   description: String
   """
   Enforce blocks, Warn and Audit record and let the intent through. Introducing a
-  rule in Warn first is how a guardrail gets adopted without an outage.
+  rule in Warn first is how a guardrail gets adopted without an outage. One of: ENFORCE, WARN, AUDIT.
   """
   enforcement: String!
-  "When the rules run: OnPlan, BeforeDeploy, OnRelease or BeforeTeardown."
+  "When the rules run. One of: ON_PLAN, BEFORE_DEPLOY, ON_RELEASE, BEFORE_TEARDOWN."
   evaluationPhase: String!
   """
   For a condition that the declarative form cannot express (OPA, CEL). A version that delegates to an external
@@ -12376,7 +12420,7 @@ input PublishPolicyVersionInput {
   id: UUID!
   """
   How a destination that the version covers takes releases that arrive while another release deploys there:
-  NewestWins, InOrder or Alongside. Only for on-release versions.
+  NewestWins, InOrder or Alongside. Only for on-release versions. One of: NEWEST_WINS, IN_ORDER, ALONGSIDE.
   """
   releaseQueue: String
   rules: [PolicyRuleInput!]
@@ -12445,7 +12489,7 @@ input RecordBlueprintDraftSourceCheckInput {
   message: String
   resolvedDigest: String
   source: BlueprintArtifactSourceInput!
-  "A BlueprintVersionAvailability value, such as Available or NotFound."
+  "What the check found. One of: UNKNOWN, AVAILABLE, UNAUTHORIZED, NOT_FOUND, UNREACHABLE, DIGEST_MISMATCH, ERROR."
   status: String!
   "The check step this answers."
   step: WorkflowStepRefInput
@@ -12459,7 +12503,7 @@ input RecordBlueprintVersionAvailabilityInput {
   id: UUID!
   message: String
   resolvedDigest: String
-  "A BlueprintVersionAvailability value, such as Available or NotFound."
+  "What the check found. One of: UNKNOWN, AVAILABLE, UNAUTHORIZED, NOT_FOUND, UNREACHABLE, DIGEST_MISMATCH, ERROR."
   status: String!
   versionId: UUID!
 }
@@ -12475,7 +12519,7 @@ input RecordCredentialIdentityCheckInput {
   expiresAt: DateTime
   id: UUID!
   message: String
-  "A VerificationStatus value, such as Reachable or Unauthorized."
+  "One of: UNKNOWN, REACHABLE, UNAUTHORIZED, UNREACHABLE, MISCONFIGURED."
   status: String!
   "The check step this answers."
   step: WorkflowStepRefInput
@@ -12488,11 +12532,11 @@ the credential.
 input RecordCredentialVerificationInput {
   id: UUID!
   message: String
-  "The CredentialPurpose the check was for."
+  "The purpose the check was for. One of: SOURCE_ACCESS, DIRECTORY, EXECUTION_TARGET, NOTIFICATIONS, MAIL, WEBHOOK."
   purpose: String!
-  "For source access, the BlueprintArtifactSourceType checked."
+  "For source access, the type of source checked. One of: GIT, OCI."
   sourceType: String
-  "A VerificationStatus value, such as Reachable or Unauthorized."
+  "One of: UNKNOWN, REACHABLE, UNAUTHORIZED, UNREACHABLE, MISCONFIGURED."
   status: String!
   "The check step this answers. Null when other work found the result."
   step: WorkflowStepRefInput
@@ -12533,7 +12577,7 @@ input RecordDirectoryReadInput {
   message: String
   "How many people a whole read listed."
   rosterSize: Int
-  "A VerificationStatus value: Reachable, Unauthorized or Unreachable."
+  "One of: UNKNOWN, REACHABLE, UNAUTHORIZED, UNREACHABLE, MISCONFIGURED."
   status: String!
   "The check step this answers. Null for a sync's read."
   step: WorkflowStepRefInput
@@ -12560,6 +12604,7 @@ input RecordDriftInput {
 
 input RecordEnvironmentInstanceHealthInput {
   checkedAt: DateTime!
+  "One of: UNKNOWN, HEALTHY, DEGRADED, UNHEALTHY."
   health: String!
   id: UUID!
   reportedBy: String
@@ -12568,6 +12613,7 @@ input RecordEnvironmentInstanceHealthInput {
 input RecordEnvironmentInstanceObservedStateInput {
   blueprintVersionId: UUID
   environmentVersionId: UUID
+  "One of: UNKNOWN, HEALTHY, DEGRADED, UNHEALTHY."
   health: String! = "Unknown"
   id: UUID!
   inputsJson: String
@@ -12579,6 +12625,7 @@ input RecordEnvironmentInstanceObservedStateInput {
 input RecordExecutionTargetVerificationInput {
   id: UUID!
   message: String
+  "One of: UNKNOWN, REACHABLE, UNAUTHORIZED, UNREACHABLE, MISCONFIGURED."
   status: String!
   "The check step this answers. Null when other work found the result."
   step: WorkflowStepRefInput
@@ -12592,7 +12639,7 @@ input RecordFirstSignInInput {
 "How sending a delivery went. Once it is sent or skipped, reporting again changes nothing."
 input RecordNotificationDeliveryInput {
   id: UUID!
-  "A DeliveryStatus: Sent, Failed or Skipped."
+  "One of: PENDING, SENT, FAILED, SKIPPED."
   outcome: String!
   "That message's id there: Slack's timestamp, Teams' activity id."
   postedAs: String
@@ -12681,7 +12728,7 @@ input RecordSourceInterfaceInput {
   "How many outputs the reading found. The last part is checked against this count."
   expectedOutputs: Int! = 0
   fetchMessage: String
-  "A BlueprintVersionAvailability: what fetching the source found."
+  "What fetching the source found. One of: UNKNOWN, AVAILABLE, UNAUTHORIZED, NOT_FOUND, UNREACHABLE, DIGEST_MISMATCH, ERROR."
   fetchStatus: String!
   "The inspect's group execution. Its workflow says what the inspect reads, and for whom."
   groupExecutionId: UUID!
@@ -12702,7 +12749,7 @@ input RecordWebhookDeliveryInput {
   "Why it failed, in words a person can act on."
   error: String
   id: UUID!
-  "A WebhookDeliveryStatus: Sent or Failed."
+  "One of: PENDING, SENT, FAILED."
   outcome: String!
   "What the endpoint answered with; null where it never answered."
   statusCode: Int
@@ -12717,7 +12764,7 @@ input RecordWebhookVerificationFailureInput {
 }
 
 input RecordWorkloadInstanceHealthInput {
-  "A HealthStatus value: Unknown, Healthy, Degraded or Unhealthy."
+  "One of: UNKNOWN, HEALTHY, DEGRADED, UNHEALTHY."
   health: String!
   id: UUID!
   reportedBy: String
@@ -12746,7 +12793,7 @@ input RegisterCredentialInput {
   description: String
   name: String!
   ownerId: UUID!
-  "A BlueprintArtifactSourceType that it opens, given together with UrlPrefixes."
+  "The type of source it opens, given together with UrlPrefixes. One of: GIT, OCI."
   sourceType: String
   """
   Every source whose address starts with one of these, at a path boundary, is fetched with this credential. When
@@ -12884,13 +12931,14 @@ input RemoveInputDefinitionsInput {
   expectedConcurrencyToken: Long
   id: UUID!
   inputNames: [String!]!
-  "An EnvironmentLevel — Foundation or Slot — or null, as on add."
+  "The level, or null, as on add. One of: FOUNDATION, SLOT."
   level: String
   versionId: UUID!
 }
 
 "Stops the caller's own Channel, their Slack or their Teams, and forgets the address it sent to."
 input RemoveMyNotificationChannelInput {
+  "One of: EMAIL, SLACK, TEAMS."
   channel: String!
 }
 
@@ -12898,7 +12946,7 @@ input RemoveMyNotificationChannelInput {
 input RemoveOutputDefinitionInput {
   expectedConcurrencyToken: Long
   id: UUID!
-  "An EnvironmentLevel — Foundation or Slot — or null, as on add."
+  "The level, or null, as on add. One of: FOUNDATION, SLOT."
   level: String
   outputName: String!
   versionId: UUID!
@@ -13095,6 +13143,7 @@ input RequestExecutionTargetCheckInput {
 
 "Sends the caller's own pending channel another code — for one that expired, or never arrived."
 input RequestMyNotificationCodeInput {
+  "One of: EMAIL, SLACK, TEAMS."
   channel: String!
 }
 
@@ -13379,7 +13428,7 @@ once the check finds the artifact.
 input SetBlueprintDraftSourceInput {
   expectedConcurrencyToken: Long
   id: UUID!
-  "An EnvironmentLevel: Foundation, or Slot for what each slot builds."
+  "Which level: the foundation, or what each slot builds. One of: FOUNDATION, SLOT."
   level: String
   source: BlueprintArtifactSourceInput!
   versionId: UUID!
@@ -13392,7 +13441,7 @@ missing. Publishing still waits for a check that finds the artifact.
 input SetBlueprintDraftSourceUncheckedInput {
   expectedConcurrencyToken: Long
   id: UUID!
-  "An EnvironmentLevel: Foundation or Slot."
+  "One of: FOUNDATION, SLOT."
   level: String
   source: BlueprintArtifactSourceInput!
   versionId: UUID!
@@ -13418,7 +13467,7 @@ credential stops opening that type at all.
 input SetCredentialSourceAccessInput {
   expectedConcurrencyToken: Long
   id: UUID!
-  "A BlueprintArtifactSourceType: Git or Oci."
+  "One of: GIT, OCI."
   sourceType: String!
   urlPrefixes: [String!]!
 }
@@ -13587,9 +13636,9 @@ Sets which topics the caller's own Channel carries. The first time, this turns t
 them, but Slack and Teams need an address first. An empty list sends them nothing there.
 """
 input SetMyNotificationTopicsInput {
-  "A NotificationChannel this installation offers."
+  "A channel this installation offers. One of: EMAIL, SLACK, TEAMS."
   channel: String!
-  "Each a NotificationTopic."
+  "Each one of: RELEASE_APPROVAL_NEEDED, PLAN_APPROVAL_NEEDED, RELEASE_FAILED, INSTANCE_WORK_FAILED, CHECK_FAILED, RELEASE_AWAITS_DEPENDENCY, DRAIN_OVERDUE, INSTANCE_DRIFTED."
   topics: [String!]!
 }
 
@@ -13623,9 +13672,9 @@ input SetPolicyDraftConditionsInput {
 }
 
 input SetPolicyDraftEnforcementInput {
-  "Enforce, Warn or Audit."
+  "One of: ENFORCE, WARN, AUDIT."
   enforcement: String!
-  "OnPlan, BeforeDeploy, OnRelease or BeforeTeardown."
+  "When the rules run. One of: ON_PLAN, BEFORE_DEPLOY, ON_RELEASE, BEFORE_TEARDOWN."
   evaluationPhase: String!
   expectedConcurrencyToken: Long
   id: UUID!
@@ -13644,7 +13693,7 @@ input SetPolicyDraftReleaseQueueInput {
   id: UUID!
   """
   NewestWins, InOrder or Alongside. When none is given, the draft says nothing about the release
-  queue.
+  queue. One of: NEWEST_WINS, IN_ORDER, ALONGSIDE.
   """
   releaseQueue: String
   versionId: UUID!
@@ -13968,11 +14017,11 @@ input TargetEntryInput {
 
 input TargetGenerationInput {
   connection: [TargetConnectionFieldInput!]!
-  "An EnvironmentLevel: Foundation or Slot."
+  "One of: FOUNDATION, SLOT."
   level: String!
-  "A CredentialMethod that exchanges its parent's credential, such as EksIamTokenExchange."
+  "A method that exchanges its parent's credential, such as EKS_IAM_TOKEN_EXCHANGE. One of: AWS_STATIC_KEYS, AWS_ASSUME_ROLE, AWS_AMBIENT, AZURE_SERVICE_PRINCIPAL, AZURE_AMBIENT, GCP_SERVICE_ACCOUNT_KEY, GCP_IMPERSONATION, GCP_AMBIENT, KUBE_CONFIG, KUBE_SERVICE_ACCOUNT_TOKEN, KUBE_CLIENT_CERTIFICATE, EKS_IAM_TOKEN_EXCHANGE, CLOUDFLARE_API_TOKEN, AKS_ENTRA_TOKEN_EXCHANGE, AKS_ADMIN_CREDENTIAL_EXCHANGE."
   method: String!
-  "An ExecutionTargetType, such as KubernetesCluster."
+  "One of: AWS_ACCOUNT, AZURE_SUBSCRIPTION, GCP_PROJECT, KUBERNETES_CLUSTER, CLOUDFLARE_ACCOUNT."
   type: String!
 }
 
@@ -14025,7 +14074,7 @@ input TerraformStateInput {
   namespace: String
   "S3, AzureRm and Gcs only: where in the bucket or container the level's state sits."
   prefix: String
-  "A TerraformStateType value: Platform, S3, Kubernetes, AzureRm or Gcs."
+  "One of: PLATFORM, S3, KUBERNETES, AZURE_RM, GCS."
   type: String!
 }
 
@@ -14036,6 +14085,7 @@ reader gets one shape per tool instead (BlueprintTool), which also carries what 
 input ToolChoiceInput {
   "Where a Terraform level keeps its state. Null means the platform keeps it. Refused for a chart."
   state: TerraformStateInput
+  "One of: TERRAFORM, OPEN_TOFU, HELM."
   type: String!
   version: String
 }
@@ -14134,7 +14184,7 @@ input UpdateGroupNotificationDestinationInput {
   id: UUID!
   includeSubgroups: Boolean!
   paused: Boolean!
-  "Each a NotificationTopic."
+  "Each one of: RELEASE_APPROVAL_NEEDED, PLAN_APPROVAL_NEEDED, RELEASE_FAILED, INSTANCE_WORK_FAILED, CHECK_FAILED, RELEASE_AWAITS_DEPENDENCY, DRAIN_OVERDUE, INSTANCE_DRIFTED."
   topics: [String!]!
 }
 
@@ -14166,7 +14216,7 @@ input UpdateInputDefinitionInput {
   id: UUID!
   "The input to replace, by the name it has now."
   inputName: String!
-  "An EnvironmentLevel — Foundation or Slot — or null, as on add."
+  "The level, or null, as on add. One of: FOUNDATION, SLOT."
   level: String
   """
   The limits the blueprint puts on it. When this is left out, the input keeps the limits it has that its
@@ -14186,7 +14236,7 @@ input UpdateOutputDefinitionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-  "An EnvironmentLevel — Foundation or Slot — or null, as on add."
+  "The level, or null, as on add. One of: FOUNDATION, SLOT."
   level: String
   "Its name after the update. Send the same name to keep it."
   name: String!
@@ -14317,7 +14367,7 @@ input WebhookCueInput {
 "A component or resource a webhook is narrowed to."
 input WebhookSubjectInput {
   id: UUID!
-  "component or resource."
+  "One of: component, resource."
   type: String!
 }
 
@@ -14356,6 +14406,7 @@ Which workloads a rule covers. Every field is optional and unset means "any", so
 everything. That is how a platform-wide default is written.
 """
 input WorkloadSelectorInput {
+  "One of: COMPONENT, RESOURCE, ENVIRONMENT."
   blueprintType: String
   businessDomainId: UUID
   ownerGroupId: UUID

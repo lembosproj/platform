@@ -99,7 +99,7 @@ internal static class PlacementRuleHandlers
 public sealed record CreatePlacementRuleCommand(
     string Name,
     Guid OwnerId,
-    string Mode,
+    [property: AcceptedValues(typeof(PlacementMode))] string Mode,
     WorkloadSelectorDto? WorkloadSelector = null,
     EnvironmentSelectorDto? EnvironmentSelector = null,
     IReadOnlyList<SlotReferenceDto>? AllowedSlots = null,
@@ -214,7 +214,7 @@ internal sealed class UpdatePlacementRuleAllowedSlotsCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.DeliveryPlacementRulesWrite)]
-public sealed record ChangePlacementRuleModeCommand(Guid Id, string Mode)
+public sealed record ChangePlacementRuleModeCommand(Guid Id, [property: AcceptedValues(typeof(PlacementMode))] string Mode)
     : ICommand<ChangePlacementRuleModeCommand>;
 
 internal sealed class ChangePlacementRuleModeCommandHandler(

@@ -248,7 +248,7 @@ public class PolicyDraftHandlerTests
             () => SetDraftApprovalAsync(actorId, policy.Id, draftId, unknown));
 
         // Then
-        const string refused = "'Everybody' is not a valid approver scope. Accepted values: OwningGroupAndAbove, OwningGroup.";
+        const string refused = "'Everybody' is not a valid approver scope. Accepted values: OWNING_GROUP_AND_ABOVE, OWNING_GROUP.";
         Assert.AreEqual(refused, publishing.Message);
         Assert.AreEqual(refused, drafting.Message);
     }

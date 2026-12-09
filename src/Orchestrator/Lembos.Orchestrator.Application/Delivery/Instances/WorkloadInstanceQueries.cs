@@ -32,7 +32,7 @@ public sealed record DesiredStateDto(
 /// </para>
 /// </summary>
 public sealed record ObservedStateDto(
-    string Health,
+    [property: AcceptedValues(typeof(HealthStatus))] string Health,
     string? InputsJson = null,
     Guid? BlueprintVersionId = null,
     Guid? ArtifactId = null,
@@ -288,11 +288,11 @@ internal sealed class ListPlacementsRunningArtifactQueryHandler(IWorkloadInstanc
 }
 
 public sealed record ListWorkloadInstancesFilter(
-    string? Type = null,
+    [property: AcceptedValues(typeof(InstanceType))] string? Type = null,
     Guid? SubjectId = null,
     Guid? EnvironmentId = null,
-    string? Lifecycle = null,
-    string? Health = null,
+    [property: AcceptedValues(typeof(InstanceLifecycle))] string? Lifecycle = null,
+    [property: AcceptedValues(typeof(HealthStatus))] string? Health = null,
     bool? DriftedOnly = null,
     string? SlotName = null,
     IReadOnlyList<Guid>? OwnerIds = null,

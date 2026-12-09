@@ -114,7 +114,7 @@ internal sealed class GetArtifactByIdQueryHandler(IArtifactReadStore store)
 
 public sealed record ListArtifactsFilter(
     Guid? ComponentId = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(ArtifactStatus))] string? Status = null,
     string? Repository = null,
     IReadOnlyList<Guid>? OwnerIds = null,
     string? Search = null);

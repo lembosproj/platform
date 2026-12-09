@@ -164,7 +164,7 @@ internal sealed class GetServiceAccountByIdQueryHandler(IServiceAccountReadStore
 /// </remarks>
 public sealed record ListServiceAccountsFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(PrincipalStatus))] string? Status = null,
     bool? RequiresDelegation = null);
 
 /// <summary>The rows of <see cref="ListServiceAccountsFilter"/>, a keyset page at a time.</summary>

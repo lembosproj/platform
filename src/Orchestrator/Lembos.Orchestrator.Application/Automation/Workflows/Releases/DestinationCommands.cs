@@ -586,7 +586,7 @@ internal sealed class PassReleaseDestinationsCommandHandler(
 /// environment is frozen or the subject's releases are suspended there (ADR015). Deciding a release takes the same
 /// approve permission as a plan's approval: one permission for every approval (ADR006).
 /// </remarks>
-/// <param name="Decisions">Each policy decided: <c>Approve</c> or <c>Reject</c>.</param>
+/// <param name="Decisions">What was decided for each policy.</param>
 /// <param name="Comment">Recorded with each approval.</param>
 /// <param name="Reason">Why the release goes no further; required where any decision is <c>Reject</c>.</param>
 [RequiresPermission(PermissionNames.AutomationWorkflowsApprove)]

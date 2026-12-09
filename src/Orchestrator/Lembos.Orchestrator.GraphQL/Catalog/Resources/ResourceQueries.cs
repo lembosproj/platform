@@ -33,7 +33,7 @@ public static partial class ResourceQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListResourcesFilter), nameof(ListResourcesFilter.Status))] string? status = null,
         Guid? softwareSystemId = null,
         Guid? blueprintId = null,
         IReadOnlyList<Guid>? ownerIds = null)

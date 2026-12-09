@@ -6,6 +6,7 @@ using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
+using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.ReadStores.Catalog;
 
@@ -246,10 +247,10 @@ public class CatalogReadStoreTests
         Assert.AreEqual(capability.Id, byParent.Items.Single().Id);
     }
 
-    // Why: an unrecognised filter value must not be treated as "match nothing" or silently ignored in a
-    // way that changes the result set. Here it is ignored by design, which the test pins down.
+    // Why: a filter that skipped a value it could not read returned every row, so a client that sent a value the API
+    // returns elsewhere, or a typo, was told everything matched. The value is refused, naming the accepted ones.
     [TestMethod]
-    public async Task BusinessDomainReadStore_List_IgnoresAnUnparseableStatusFilter()
+    public async Task BusinessDomainReadStore_List_RefusesAnUnknownStatusFilter_AndAcceptsTheApisOwnName()
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
         _database.Context.BusinessDomains.Add(TestData.BusinessDomain(owner.Id, actor.Id));
@@ -257,9 +258,12 @@ public class CatalogReadStoreTests
 
         await using var reading = _database.NewContext();
         var store = new BusinessDomainReadStore(reading);
-        var page = await store.ListAsync(new ListBusinessDomainsFilter(Status: "not-a-status"), Everything);
+        var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(
+            () => store.ListAsync(new ListBusinessDomainsFilter(Status: "not-a-status"), Everything));
+        var active = await store.ListAsync(new ListBusinessDomainsFilter(Status: "ACTIVE"), Everything);
 
-        Assert.AreEqual(1, page.TotalCount);
+        Assert.Contains("ACTIVE", refused.Message);
+        Assert.AreEqual(1, active.TotalCount);
     }
 
     [TestMethod]

@@ -1,3 +1,4 @@
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Versioning;
 
 namespace Lembos.Orchestrator.Application.Common;
@@ -76,7 +77,7 @@ public sealed record CatalogMetadataDto(
 public sealed record SlotDimensionDto(string Key, string Value);
 
 /// <summary>One edge of the catalog graph: what an entity provides, consumes, or depends on.</summary>
-public sealed record CatalogDependencyDto(string Type, string TargetType, Guid TargetId);
+public sealed record CatalogDependencyDto([property: AcceptedValues(typeof(CatalogDependencyType))] string Type, string TargetType, Guid TargetId);
 
 /// <summary>One section of a draft's readiness, as the version page's band shows it (ADR017).</summary>
 /// <param name="Section">The section's title, as the version page titles its card.</param>

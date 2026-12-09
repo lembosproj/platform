@@ -18,7 +18,7 @@ public static partial class NotificationQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         bool? unread = null,
-        string? topic = null,
+        [AcceptedValues(typeof(ListNotificationsFilter), nameof(ListNotificationsFilter.Topic))] string? topic = null,
         bool? open = null)
     {
         var page = await mediator.SendAsync<ListNotificationsQuery, Page<NotificationModel>>(

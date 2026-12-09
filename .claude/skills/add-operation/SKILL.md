@@ -71,7 +71,10 @@ Rules:
 - **Ownership reach** (ADR006 layer 2) is checked in the handler after load — `LoadReachableAsync` or
   `ownership.EnsureReachesAsync`. Skip it only for recording observations from the Worker.
 - **Closed sets arrive as strings**; parse with `RequestMapping` (`ToEnum<T>(value, "field name")`,
-  `ToQualifiedName`, `ToLifecycleStage`…). Never `Enum.Parse` in a handler.
+  `ToFilter<T>` for a list filter, `ToQualifiedName`, `ToLifecycleStage`…). Never `Enum.Parse` in a handler or a read
+  store. Mark the property, or the filter's property, `[property: AcceptedValues(typeof(T))]`, and a query's argument
+  `[AcceptedValues(typeof(TheFilter), nameof(TheFilter.Prop))]`; `SchemaSurfaceTests` fails a parse whose field lists
+  no values.
 - **No `SaveChanges`** — `UnitOfWorkBehavior` commits commands. Call `repository.Add/Update/Remove`.
 - **Idempotent when an activity calls it**: if the aggregate is already in exactly the requested
   state, return without touching it. Counters use compare-and-set. Never key on `ConcurrencyToken`.

@@ -1,4 +1,5 @@
 using Lembos.Core.Infrastructure;
+using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
@@ -12,15 +13,13 @@ namespace Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 /// </param>
 public sealed record TargetConnectionFieldDto(string Field, string Reference);
 
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
-/// <param name="Type">An <c>ExecutionTargetType</c>, such as <c>KubernetesCluster</c>.</param>
 /// <param name="Method">
-/// A <c>CredentialMethod</c> that exchanges its parent's credential, such as <c>EksIamTokenExchange</c>.
+/// A method that exchanges its parent's credential, such as <c>EKS_IAM_TOKEN_EXCHANGE</c>.
 /// </param>
 public sealed record TargetGenerationDto(
-    string Level,
-    string Type,
-    string Method,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string Level,
+    [property: AcceptedValues(typeof(ExecutionTargetType))] string Type,
+    [property: AcceptedValues(typeof(CredentialMethod))] string Method,
     IReadOnlyList<TargetConnectionFieldDto> Connection);
 
 public static class BlueprintCompositions

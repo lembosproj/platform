@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Artifacts;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Artifacts;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -43,7 +44,7 @@ internal sealed class ArtifactReadStore(OrchestratorDbContext context) : IArtifa
             source = source.Where(artifact => artifact.ComponentRef == componentRef);
         }
 
-        if (Enum.TryParse<ArtifactStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<ArtifactStatus>(query.Status, "status") is { } status)
             source = source.Where(artifact => artifact.Status == status);
         if (!string.IsNullOrWhiteSpace(query.Repository))
             source = source.Where(artifact => artifact.Repository == query.Repository);

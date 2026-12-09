@@ -401,6 +401,180 @@ public class SchemaSurfaceTests
         Assert.IsEmpty(citations, $"ADR citations in the contract's descriptions: {string.Join(", ", citations)}");
     }
 
+    // Why: a closed set crosses the wire as a string, so the schema says only "String". Its accepted values were in
+    // the refusal and nowhere else, and a client learned them by getting one wrong. Every value the code parses into a
+    // closed set has to say which values it takes: a field whose name a parse reads, with none listed, fails here.
+    [TestMethod]
+    public async Task EveryClosedSetString_SaysWhichValuesItTakes()
+    {
+        var parsed = ParsedClosedSetNames();
+        var schema = await BuildSchemaAsync(PublicSurface.InternalSchema);
+
+        var declared = schema.Types.OfType<IInputObjectTypeDefinition>()
+            .SelectMany(type => type.Fields.Select(field => (Where: $"{type.Name}.{field.Name}", field.Name, field.Type, field.Description)))
+            .Concat(new[] { schema.QueryType, schema.MutationType! }
+                .SelectMany(root => root.Fields.SelectMany(field => field.Arguments.Select(argument =>
+                    (Where: $"{root.Name}.{field.Name}({argument.Name})", argument.Name, argument.Type, argument.Description)))));
+
+        var silent = declared
+            .Where(value => value.Type.NamedType().Name == "String" && parsed.Contains(value.Name))
+            .Where(value => value.Description?.Contains(" of: ", StringComparison.Ordinal) != true
+                            && value.Description?.StartsWith("One of: ", StringComparison.Ordinal) != true
+                            && value.Description?.StartsWith("Each one of: ", StringComparison.Ordinal) != true)
+            .Where(value => !FreeStrings.Contains(value.Where))
+            .Select(value => value.Where)
+            .Distinct()
+            .Order()
+            .ToList();
+
+        Assert.IsNotEmpty(parsed);
+        Assert.IsEmpty(silent,
+            "These strings share a name with one the code parses into a closed set but list no values. Mark where each "
+            + "is declared with [AcceptedValues], or add it to FreeStrings if it is free text:\n" + string.Join("\n", silent));
+    }
+
+    // Why: the description is a marker on the field, the parse is a call in a handler, and nothing ties the two. A
+    // marker naming the wrong enum would publish values the API refuses. Each listed set has to be the set of an enum
+    // the code parses under that name.
+    [TestMethod]
+    public async Task EachListedSet_IsTheSetTheCodeParses()
+    {
+        var parsedEnums = ParsedEnumsByName();
+        var schema = await BuildSchemaAsync(PublicSurface.InternalSchema);
+        var listed = new Regex(@"(?:One|Each one) of: (.+)\.$");
+
+        var declared = schema.Types.OfType<IInputObjectTypeDefinition>()
+            .SelectMany(type => type.Fields.Select(field => (Where: $"{type.Name}.{field.Name}", field.Name, field.Description)))
+            .Concat(new[] { schema.QueryType, schema.MutationType! }
+                .SelectMany(root => root.Fields.SelectMany(field => field.Arguments.Select(argument =>
+                    (Where: $"{root.Name}.{field.Name}({argument.Name})", argument.Name, argument.Description)))));
+
+        var wrong = declared
+            .Where(value => parsedEnums.ContainsKey(value.Name) && value.Description is not null)
+            .Select(value => (value.Where, Match: listed.Match(value.Description!), Sets: parsedEnums[value.Name]))
+            .Where(value => value.Match.Success)
+            .Where(value => !value.Sets.Any(set => set.SetEquals(value.Match.Groups[1].Value.Split(", "))))
+            .Select(value => $"{value.Where}: {value.Match.Groups[1].Value}")
+            .ToList();
+
+        Assert.IsNotEmpty(parsedEnums);
+        Assert.IsEmpty(wrong, "Listed values that match no enum the code parses under that name:\n" + string.Join("\n", wrong));
+    }
+
+    /// <summary>For each name the code parses an enum from, the value sets of those enums, as the API names them.</summary>
+    private static Dictionary<string, List<HashSet<string>>> ParsedEnumsByName()
+    {
+        var enums = typeof(Lembos.Orchestrator.Domain.SeedWork.ValueObject).Assembly.GetTypes()
+            .Concat(typeof(Lembos.Core.Catalog.ApiType).Assembly.GetTypes())
+            .Where(type => type.IsEnum)
+            .GroupBy(type => type.Name)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        HashSet<string> Named(Type type) =>
+            [.. Enum.GetNames(type).Select(Lembos.Orchestrator.Application.Mapping.RequestMapping.WireName)];
+
+        // The helpers that hand a value to a parser, each with the set it ends up in.
+        var helpers = new Dictionary<string, HashSet<string>>
+        {
+            ["ToLifecycleStage"] = [.. Lembos.Orchestrator.Domain.Aggregates.Catalog.LifecycleStage.GetAll().Select(stage => stage.Value)],
+            ["ToLifecycleFilter"] = [.. Lembos.Orchestrator.Domain.Aggregates.Catalog.LifecycleStage.GetAll().Select(stage => stage.Value)],
+            ["ToPostingChannel"] = ["SLACK", "TEAMS"],
+            ["ToLevel"] = Named(enums["EnvironmentLevel"].Single()),
+            ["ToProvider"] = Named(enums["InputProvider"].Single()),
+            ["ToReleaseQueue"] = Named(enums["ReleaseQueueDiscipline"].Single()),
+            ["Topics"] = Named(enums["NotificationTopic"].Single()),
+            ["Offered"] = Named(enums["NotificationChannel"].Single()),
+            ["RequireOwnAsync"] = Named(enums["NotificationChannel"].Single()),
+            // RequestMapping.ToWebhookSubjects checks the same two constants the marker names.
+            ["ToWebhookSubjects"] = ["component", "resource"]
+        };
+        var parse = new Regex(
+            @"(?:ToEnum|ToFilter)<(?<enum>\w+)>\(\w+\.(?<name>\w+)"
+            + @"|(?<helper>ToLifecycleStage|ToLifecycleFilter|ToPostingChannel|ToLevel|ToProvider|ToReleaseQueue|Topics)\(\w+\.(?<name>\w+)"
+            + @"|(?<helper>Offered)\(\w+, \w+\.(?<name>\w+)|(?<helper>RequireOwnAsync)\([^)]*?, \w+\.(?<name>\w+)");
+
+        var found = SourceFiles()
+            .SelectMany(path => parse.Matches(File.ReadAllText(path)))
+            .Select(match => (
+                Name: char.ToLowerInvariant(match.Groups["name"].Value[0]) + match.Groups["name"].Value[1..],
+                Sets: match.Groups["enum"].Success
+                    ? enums.GetValueOrDefault(match.Groups["enum"].Value, []).Select(Named).ToList()
+                    : new List<HashSet<string>> { helpers[match.Groups["helper"].Value] }))
+            .Append((Name: "type", Sets: new List<HashSet<string>> { helpers["ToWebhookSubjects"] }))
+            // The execution targets' provider filter, matched against the providers the target types belong to.
+            .Append((Name: "provider", Sets: new List<HashSet<string>>
+            {
+                new(Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets.ExecutionTargetTypeRules.Providers)
+            }));
+
+        return found
+            .GroupBy(entry => entry.Name)
+            .ToDictionary(group => group.Key, group => group.SelectMany(entry => entry.Sets).ToList());
+    }
+
+    /// <summary>The Application's and the Infrastructure's source files, where closed sets are parsed.</summary>
+    private static IEnumerable<string> SourceFiles()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Lembos.slnx")))
+            root = root.Parent;
+        Assert.IsNotNull(root, "Lembos.slnx was not found above the test directory.");
+
+        return new[] { "Lembos.Orchestrator.Application", "Lembos.Orchestrator.Infrastructure" }
+            .SelectMany(project => Directory.EnumerateFiles(
+                Path.Combine(root.FullName, "src", "Orchestrator", project), "*.cs", SearchOption.AllDirectories))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+    }
+
+    // Why: the description lists the values as the API names them, and the API's own enums are named by Hot Chocolate.
+    // Two namings would have a client read OPEN_API and be told to send OpenAPI.
+    [TestMethod]
+    public void TheValuesAreNamedAsTheApiNamesItsEnums()
+    {
+        var naming = new HotChocolate.Types.Descriptors.DefaultNamingConventions();
+        var enums = typeof(Lembos.Orchestrator.Domain.SeedWork.ValueObject).Assembly.GetTypes()
+            .Concat(typeof(Lembos.Core.Catalog.ApiType).Assembly.GetTypes())
+            .Where(type => type.IsEnum && type.IsPublic);
+
+        var differing = enums
+            .SelectMany(type => Enum.GetValues(type).Cast<object>())
+            .Where(value => naming.GetEnumValueName(value) != Lembos.Orchestrator.Application.Mapping.RequestMapping.WireName(value.ToString()!))
+            .Select(value => $"{value.GetType().Name}.{value}: {naming.GetEnumValueName(value)} / {Lembos.Orchestrator.Application.Mapping.RequestMapping.WireName(value.ToString()!)}")
+            .ToList();
+
+        Assert.IsEmpty(differing, string.Join("\n", differing));
+    }
+
+    /// <summary>Strings that share a parsed name but are free text, so list no values.</summary>
+    private static readonly HashSet<string> FreeStrings =
+    [
+        // What a link is, in the author's words: "runbook", "dashboard".
+        "EntityLinkInput.type",
+        // A resource type of the tool's own, such as aws_s3_bucket.
+        "ResourceDriftIgnoreInput.type",
+        // A cue the Worker passes on as it was raised: its event type, and the check's own scope and status words.
+        "WebhookCueInput.type",
+        "WebhookCueInput.scope",
+        "WebhookCueInput.status"
+    ];
+
+    /// <summary>
+    /// The names of the values the code parses into closed sets, read from the source: every value given to
+    /// <c>RequestMapping</c>'s parsers or to a helper that hands it to them.
+    /// </summary>
+    private static HashSet<string> ParsedClosedSetNames()
+    {
+        var parse = new Regex(
+            @"(?:ToEnum<\w+>|ToFilter<\w+>|ToLifecycleStage|ToLifecycleFilter|ToPostingChannel|ToLevel|ToProvider|ToReleaseQueue|Topics)\(\w+\.(\w+)"
+            + @"|(?:Offered\(\w+, |RequireOwnAsync\([^)]*?, )\w+\.(\w+)");
+        return
+        [
+            .. SourceFiles()
+                .SelectMany(path => parse.Matches(File.ReadAllText(path)))
+                .Select(match => match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value)
+                .Select(name => char.ToLowerInvariant(name[0]) + name[1..])
+        ];
+    }
+
     // Why: the other half. The internal schema is everything the platform's machines may be served, the public
     // operations included — a Worker reading a run reads it through the same query a person does.
     [TestMethod]

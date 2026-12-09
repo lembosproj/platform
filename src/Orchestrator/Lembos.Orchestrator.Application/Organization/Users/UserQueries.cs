@@ -88,7 +88,7 @@ internal sealed class GetUserByIdQueryHandler(IUserReadStore store)
 
 public sealed record ListUsersFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(PrincipalStatus))] string? Status = null,
     Guid? GroupId = null,
     Guid? RoleId = null);
 

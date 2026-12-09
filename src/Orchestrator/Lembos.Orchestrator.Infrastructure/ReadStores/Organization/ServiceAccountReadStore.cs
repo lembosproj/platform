@@ -1,6 +1,7 @@
 using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Application.Organization.ServiceAccounts;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.ServiceAccount;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -110,7 +111,7 @@ internal sealed class ServiceAccountReadStore(OrchestratorDbContext context) : I
             source = source.Where(account => account.Name.Contains(term));
         }
 
-        if (Enum.TryParse<PrincipalStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<PrincipalStatus>(query.Status, "status") is { } status)
             source = source.Where(account => account.Status == status);
 
         if (query.RequiresDelegation is { } requiresDelegation)

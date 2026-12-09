@@ -75,10 +75,10 @@ public interface ITeamsDirectoryReader
 
 /// <summary>Somewhere notifications are sent besides the inbox.</summary>
 /// <param name="Channel">
-/// The <c>NotificationChannel</c> that its address is on: <c>Email</c>, <c>Slack</c> or <c>Teams</c>.
+/// The channel its address is on.
 /// </param>
 /// <param name="Address">Where it goes. A caller reads it with one fragment per type of address.</param>
-/// <param name="Topics">Each a <c>NotificationTopic</c> sent there.</param>
+/// <param name="Topics">The topics sent there.</param>
 /// <param name="Connection">
 /// A <c>DestinationConnection</c>: <c>Pending</c> until its code is entered, then <c>Connected</c>.
 /// </param>
@@ -95,8 +95,7 @@ public sealed record NotificationDestinationModel(
     DateTimeOffset? CodeExpiresAt);
 
 /// <summary>What one of the reader's own channels carries, and where it goes.</summary>
-/// <param name="Channel">A <c>NotificationChannel</c>: <c>Email</c>, <c>Slack</c> or <c>Teams</c>.</param>
-/// <param name="Topics">Each a <c>NotificationTopic</c> sent there.</param>
+/// <param name="Topics">The topics sent there.</param>
 /// <param name="IsDefault">
 /// True while the reader has never chosen topics. Then <paramref name="Topics"/> are the platform's default: what waits
 /// for their decision.
@@ -140,7 +139,7 @@ public sealed record GroupNotificationSettingsModel(
     IReadOnlyList<string> Ancestors);
 
 /// <summary>Where the reader's notifications go, and their groups'.</summary>
-/// <param name="Channels">Each a <c>NotificationChannel</c> this installation offers.</param>
+/// <param name="Channels">Each a channel this installation offers.</param>
 /// <param name="Personal">Each offered channel as it reaches the reader: their own choice, or the default.</param>
 /// <param name="Groups">Every group the reader is a member of, with its destinations.</param>
 public sealed record NotificationSettingsModel(
@@ -214,10 +213,11 @@ internal sealed class GetMyNotificationSettingsQueryHandler(
 /// Sets which topics the caller's own <paramref name="Channel"/> carries. The first time, this turns the channel on for
 /// them, but Slack and Teams need an address first. An empty list sends them nothing there.
 /// </summary>
-/// <param name="Channel">A <c>NotificationChannel</c> this installation offers.</param>
-/// <param name="Topics">Each a <c>NotificationTopic</c>.</param>
+/// <param name="Channel">A channel this installation offers.</param>
 [RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record SetMyNotificationTopicsCommand(string Channel, IReadOnlyList<string> Topics)
+public sealed record SetMyNotificationTopicsCommand(
+    [property: AcceptedValues(typeof(NotificationChannel))] string Channel,
+    [property: AcceptedValues(typeof(NotificationTopic))] IReadOnlyList<string> Topics)
     : ICommand<SetMyNotificationTopicsCommand>;
 
 internal sealed class SetMyNotificationTopicsCommandHandler(
@@ -322,7 +322,7 @@ internal sealed class SetMyNotificationAddressCommandHandler(
 
 /// <summary>Connects the caller's own <paramref name="Channel"/> with the code sent there.</summary>
 [RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record ConnectMyNotificationChannelCommand(string Channel, string Code) : ICommand<ConnectMyNotificationChannelCommand>;
+public sealed record ConnectMyNotificationChannelCommand([property: AcceptedValues(typeof(NotificationChannel))] string Channel, string Code) : ICommand<ConnectMyNotificationChannelCommand>;
 
 internal sealed class ConnectMyNotificationChannelCommandHandler(
     INotificationDestinationRepository repository,
@@ -341,7 +341,7 @@ internal sealed class ConnectMyNotificationChannelCommandHandler(
 
 /// <summary>Sends the caller's own pending channel another code — for one that expired, or never arrived.</summary>
 [RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record RequestMyNotificationCodeCommand(string Channel) : ICommand<RequestMyNotificationCodeCommand>;
+public sealed record RequestMyNotificationCodeCommand([property: AcceptedValues(typeof(NotificationChannel))] string Channel) : ICommand<RequestMyNotificationCodeCommand>;
 
 internal sealed class RequestMyNotificationCodeCommandHandler(
     INotificationDestinationRepository repository,
@@ -362,7 +362,7 @@ internal sealed class RequestMyNotificationCodeCommandHandler(
 /// </summary>
 /// <remarks>Not for email, which uses the account's address. To turn email off, choose no topics.</remarks>
 [RequiresPermission(PermissionNames.OrganizationNotificationsRead)]
-public sealed record RemoveMyNotificationChannelCommand(string Channel) : ICommand<RemoveMyNotificationChannelCommand>;
+public sealed record RemoveMyNotificationChannelCommand([property: AcceptedValues(typeof(NotificationChannel))] string Channel) : ICommand<RemoveMyNotificationChannelCommand>;
 
 internal sealed class RemoveMyNotificationChannelCommandHandler(
     INotificationDestinationRepository repository,
@@ -388,13 +388,12 @@ internal sealed class RemoveMyNotificationChannelCommandHandler(
 /// Exactly one member is set, and its name says the type: an email address, a Slack channel's id, or a Teams channel's
 /// link. The channel must be one that this installation offers.
 /// </param>
-/// <param name="Topics">Each a <c>NotificationTopic</c>.</param>
 /// <param name="IncludeSubgroups">Whether notifications about what the group's subgroups own also go to it.</param>
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
 public sealed record AddGroupNotificationDestinationCommand(
     Guid GroupId,
     GroupNotificationAddressInput Address,
-    IReadOnlyList<string> Topics,
+    [property: AcceptedValues(typeof(NotificationTopic))] IReadOnlyList<string> Topics,
     bool IncludeSubgroups = true) : ICommand<AddGroupNotificationDestinationCommand>;
 
 internal sealed class AddGroupNotificationDestinationCommandHandler(
@@ -440,11 +439,10 @@ internal sealed class AddGroupNotificationDestinationCommandHandler(
 /// <summary>
 /// Sets which topics a group's destination carries, whether it covers subgroups, and whether it is paused.
 /// </summary>
-/// <param name="Topics">Each a <c>NotificationTopic</c>.</param>
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
 public sealed record UpdateGroupNotificationDestinationCommand(
     Guid Id,
-    IReadOnlyList<string> Topics,
+    [property: AcceptedValues(typeof(NotificationTopic))] IReadOnlyList<string> Topics,
     bool IncludeSubgroups,
     bool Paused) : ICommand<UpdateGroupNotificationDestinationCommand>;
 

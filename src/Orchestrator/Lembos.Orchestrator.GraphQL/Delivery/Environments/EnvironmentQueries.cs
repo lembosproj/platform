@@ -85,8 +85,8 @@ public static partial class EnvironmentQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
-        string? type = null,
+        [AcceptedValues(typeof(ListEnvironmentsFilter), nameof(ListEnvironmentsFilter.Status))] string? status = null,
+        [AcceptedValues(typeof(ListEnvironmentsFilter), nameof(ListEnvironmentsFilter.Type))] string? type = null,
         string? stage = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {

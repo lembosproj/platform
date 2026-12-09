@@ -75,11 +75,8 @@ internal static class WorkloadInstanceHandlers
     }
 }
 
-/// <param name="Health">
-/// A <c>HealthStatus</c> value: <c>Unknown</c>, <c>Healthy</c>, <c>Degraded</c> or <c>Unhealthy</c>.
-/// </param>
 [RequiresPermission(InternalPermissionNames.Reconciliation.Observe)]
-public sealed record RecordWorkloadInstanceHealthCommand(Guid Id, string Health, string? ReportedBy = null)
+public sealed record RecordWorkloadInstanceHealthCommand(Guid Id, [property: AcceptedValues(typeof(HealthStatus))] string Health, string? ReportedBy = null)
     : ICommand<RecordWorkloadInstanceHealthCommand>;
 
 internal sealed class RecordWorkloadInstanceHealthCommandHandler(IWorkloadInstanceRepository repository)

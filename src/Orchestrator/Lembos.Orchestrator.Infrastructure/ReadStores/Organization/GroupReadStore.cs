@@ -1,6 +1,7 @@
 using GreenDonut.Data;
 using Lembos.Core.Organization;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Application.Organization.Groups;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Groups;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -72,7 +73,7 @@ internal sealed class GroupReadStore(OrchestratorDbContext context) : IGroupRead
                 group.Name.Contains(term) || (group.Description != null && group.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<GroupStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<GroupStatus>(query.Status, "status") is { } status)
             source = source.Where(group => group.Status == status);
         if (query.ParentGroupId is { } parentId)
             source = source.Where(group => group.ParentGroupId == parentId);

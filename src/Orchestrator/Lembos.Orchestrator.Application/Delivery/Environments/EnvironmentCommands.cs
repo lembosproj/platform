@@ -10,7 +10,6 @@ using Environment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments.
 
 namespace Lembos.Orchestrator.Application.Delivery.Environments;
 
-/// <param name="Type">An <c>EnvironmentType</c> value: <c>Shared</c> or <c>Dedicated</c>.</param>
 /// <param name="Stage">
 /// An <c>EnvironmentStage</c> value: <c>development</c>, <c>test</c>, <c>staging</c>, <c>production</c>.
 /// It is not the same as Type. The stage says how far along the path to production the environment is. The type says
@@ -23,7 +22,7 @@ namespace Lembos.Orchestrator.Application.Delivery.Environments;
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
 public sealed record CreateEnvironmentCommand(
     string Name,
-    string Type,
+    [property: AcceptedValues(typeof(EnvironmentType))] string Type,
     string Stage,
     Guid OwnerId,
     string? Description = null) : ICommand<CreateEnvironmentCommand>;

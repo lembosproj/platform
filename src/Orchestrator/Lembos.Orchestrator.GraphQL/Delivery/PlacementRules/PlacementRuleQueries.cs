@@ -30,7 +30,7 @@ public static partial class PlacementRuleQueries
         PagingArguments paging,
         IMediator mediator,
         CancellationToken cancellationToken,
-        string? status = null,
+        [AcceptedValues(typeof(ListPlacementRulesFilter), nameof(ListPlacementRulesFilter.Status))] string? status = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
         var page = await mediator.SendAsync<ListPlacementRulesQuery, Page<PlacementRuleDto>>(

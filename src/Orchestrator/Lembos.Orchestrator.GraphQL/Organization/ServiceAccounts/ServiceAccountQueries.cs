@@ -45,7 +45,7 @@ public static partial class ServiceAccountQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListServiceAccountsFilter), nameof(ListServiceAccountsFilter.Status))] string? status = null,
         bool? requiresDelegation = null)
     {
         var page = await mediator.SendAsync<ListServiceAccountsQuery, Page<ServiceAccountModel>>(

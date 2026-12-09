@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Credentials;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Credentials;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -48,21 +49,17 @@ internal sealed class CredentialReadStore(OrchestratorDbContext context) : ICred
     {
         var source = Detailed();
 
-        if (Enum.TryParse<CredentialType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<CredentialType>(query.Type, "type") is { } type)
             source = source.Where(credential => credential.Type == type);
 
         if (owners is not null)
             source = source.Where(credential => owners.Contains(credential.OwnerId));
 
-        var provider = Enum.TryParse<CredentialProvider>(query.Provider, ignoreCase: true, out var parsedProvider)
-            ? parsedProvider
-            : (CredentialProvider?)null;
+        var provider = RequestMapping.ToFilter<CredentialProvider>(query.Provider, "provider");
 
         var rows = await source.ToListAsync(ct);
         var term = query.Search?.Trim();
-        var purpose = Enum.TryParse<CredentialPurpose>(query.Purpose, ignoreCase: true, out var parsed)
-            ? parsed
-            : (CredentialPurpose?)null;
+        var purpose = RequestMapping.ToFilter<CredentialPurpose>(query.Purpose, "purpose");
 
         var matching = rows
             .Where(credential => purpose is not { } wanted || credential.Allows(wanted))

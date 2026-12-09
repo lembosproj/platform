@@ -33,7 +33,7 @@ public static partial class SoftwareSystemQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListSoftwareSystemsFilter), nameof(ListSoftwareSystemsFilter.Status))] string? status = null,
         Guid? businessDomainId = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {

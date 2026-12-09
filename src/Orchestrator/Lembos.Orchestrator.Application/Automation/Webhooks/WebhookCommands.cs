@@ -28,8 +28,9 @@ namespace Lembos.Orchestrator.Application.Automation.Webhooks;
 public sealed record WebhookSigningKeyModel(Guid WebhookId, string SigningKey);
 
 /// <summary>A component or resource a webhook is narrowed to.</summary>
-/// <param name="Type"><c>component</c> or <c>resource</c>.</param>
-public sealed record WebhookSubjectDto(string Type, Guid Id);
+public sealed record WebhookSubjectDto(
+    [property: AcceptedValues(CatalogEntityTypes.Component, CatalogEntityTypes.Resource)] string Type,
+    Guid Id);
 
 /// <summary>
 /// Adds a webhook to a group, with a signing key of its own. The key is returned this once. Nothing is sent to the

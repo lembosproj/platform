@@ -4,6 +4,7 @@ using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Mapping;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.SeedWork;
 
 namespace Lembos.Orchestrator.Application.Catalog.Components;
@@ -86,8 +87,8 @@ internal sealed class GetComponentByNameQueryHandler(IComponentReadStore store)
 
 public sealed record ListComponentsFilter(
     string? Search = null,
-    string? Status = null,
-    string? Lifecycle = null,
+    [property: AcceptedValues(typeof(ComponentStatus))] string? Status = null,
+    [property: AcceptedValues(typeof(LifecycleStage))] string? Lifecycle = null,
     Guid? SoftwareSystemId = null,
     Guid? BlueprintId = null,
     Guid? ParentComponentId = null,

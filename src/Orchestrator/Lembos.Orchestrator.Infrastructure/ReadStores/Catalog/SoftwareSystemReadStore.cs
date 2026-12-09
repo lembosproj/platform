@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -49,7 +50,7 @@ internal sealed class SoftwareSystemReadStore(OrchestratorDbContext context) : I
                 (system.Metadata.Description != null && system.Metadata.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<SoftwareSystemStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<SoftwareSystemStatus>(query.Status, "status") is { } status)
             source = source.Where(system => system.Status == status);
         if (query.BusinessDomainId is { } domainId)
             source = source.Where(system => system.BusinessDomainId == domainId);

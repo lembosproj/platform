@@ -152,8 +152,8 @@ internal sealed class GetWorkflowQueryHandler(
 /// </param>
 public sealed record ListActivityFilter(
     Guid SubjectId,
-    IReadOnlyList<string>? Types = null,
-    IReadOnlyList<string>? Statuses = null,
+    [property: AcceptedValues(typeof(WorkflowType))] IReadOnlyList<string>? Types = null,
+    [property: AcceptedValues(typeof(AttemptStatus))] IReadOnlyList<string>? Statuses = null,
     string? Search = null);
 
 /// <summary>The work of <see cref="ListActivityFilter"/>, a keyset page at a time.</summary>

@@ -75,7 +75,6 @@ internal sealed class GetNotificationDeliveryQueryHandler(INotificationDeliveryR
 }
 
 /// <summary>How sending a delivery went. Once it is sent or skipped, reporting again changes nothing.</summary>
-/// <param name="Outcome">A <c>DeliveryStatus</c>: <c>Sent</c>, <c>Failed</c> or <c>Skipped</c>.</param>
 /// <param name="Reason">Why it failed, or why it was skipped.</param>
 /// <param name="PostedIn">
 /// Where a channel that edits its messages posted it: Slack's conversation, or Teams'. An answer can then edit the
@@ -85,7 +84,7 @@ internal sealed class GetNotificationDeliveryQueryHandler(INotificationDeliveryR
 [RequiresPermission(InternalPermissionNames.Notifications.Send)]
 public sealed record RecordNotificationDeliveryCommand(
     Guid Id,
-    string Outcome,
+    [property: AcceptedValues(typeof(DeliveryStatus))] string Outcome,
     string? Reason = null,
     string? PostedIn = null,
     string? PostedAs = null) : ICommand<RecordNotificationDeliveryCommand>;

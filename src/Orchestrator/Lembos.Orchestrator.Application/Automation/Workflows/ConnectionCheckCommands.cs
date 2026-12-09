@@ -39,7 +39,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// A <c>ConnectionCheckSubject</c>: <c>ExecutionTarget</c>, <c>Credential</c> or <c>BlueprintVersion</c>.
 /// </param>
 [RequiresPermission(InternalPermissionNames.Execution.Workflows)]
-internal sealed record StartConnectionCheckCommand(string Subject, Guid SubjectId)
+internal sealed record StartConnectionCheckCommand([property: AcceptedValues(typeof(ConnectionCheckSubject))] string Subject, Guid SubjectId)
     : ICommand<StartConnectionCheckCommand, Guid?>;
 
 internal sealed class StartConnectionCheckCommandHandler(

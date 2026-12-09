@@ -5,6 +5,7 @@ using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 
 namespace Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
@@ -85,9 +86,8 @@ public sealed record SlotInputOverridesInput(
     IReadOnlyList<InputMergeRuleInput>? Rules = null);
 
 /// <summary>How a layer's value for one input lies over the layers above it.</summary>
-/// <param name="Mode"><c>Merge</c> or <c>Override</c>.</param>
 /// <param name="Key">For a list of objects merged, the member an item is matched on.</param>
-public sealed record InputMergeRuleInput(string InputName, string Mode, string? Key = null);
+public sealed record InputMergeRuleInput(string InputName, [property: AcceptedValues(typeof(InputMergeMode))] string Mode, string? Key = null);
 
 public sealed record RetentionPolicyInput(
     bool DeletionProtected,
@@ -139,8 +139,7 @@ public sealed record SlotValuesDto(
     IReadOnlyList<InputMergeRuleDto>? Rules = null);
 
 /// <summary>How a layer's value for one input lies over the layers above it.</summary>
-/// <param name="Mode"><c>Merge</c> or <c>Override</c>.</param>
-public sealed record InputMergeRuleDto(string InputName, string Mode, string? Key);
+public sealed record InputMergeRuleDto(string InputName, [property: AcceptedValues(typeof(InputMergeMode))] string Mode, string? Key);
 
 /// <summary>What may be done to a resource's instance once intent stops naming it.</summary>
 public sealed record RetentionPolicyDto(

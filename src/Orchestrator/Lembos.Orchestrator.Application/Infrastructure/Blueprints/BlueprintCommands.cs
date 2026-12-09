@@ -96,14 +96,12 @@ internal static class BlueprintHandlers
     }
 }
 
-/// <param name="Type">A <c>BlueprintType</c> value: <c>Resource</c>, <c>Component</c>, or <c>Environment</c>.</param>
-/// <param name="ToolType">A <c>BlueprintToolType</c> value, such as <c>Terraform</c> or <c>Helm</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record CreateBlueprintCommand(
     string Name,
     Guid OwnerId,
-    string Type,
-    string ToolType,
+    [property: AcceptedValues(typeof(BlueprintType))] string Type,
+    [property: AcceptedValues(typeof(BlueprintToolType))] string ToolType,
     string? Description = null) : ICommand<CreateBlueprintCommand>;
 
 internal sealed class CreateBlueprintCommandHandler(
@@ -178,7 +176,7 @@ internal sealed class UpdateBlueprintDescriptionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record ChangeBlueprintToolTypeCommand(Guid Id, string ToolType)
+public sealed record ChangeBlueprintToolTypeCommand(Guid Id, [property: AcceptedValues(typeof(BlueprintToolType))] string ToolType)
     : ICommand<ChangeBlueprintToolTypeCommand>;
 
 internal sealed class ChangeBlueprintToolTypeCommandHandler(
@@ -364,22 +362,19 @@ internal sealed class ReactivateBlueprintVersionCommandHandler(
 /// cannot be fetched must stop being offered <em>before</em> an instance pins it, rather than fail during a
 /// deployment.
 /// </remarks>
-/// <param name="Status">
-/// A <c>BlueprintVersionAvailability</c> value, such as <c>Available</c> or <c>NotFound</c>.
-/// </param>
+/// <param name="Status">What the check found.</param>
 /// <param name="Fetched">What each fetch step of the check found. <paramref name="Status"/> is made from these.</param>
 [RequiresPermission(InternalPermissionNames.Checks.Record)]
 public sealed record RecordBlueprintVersionAvailabilityCommand(
     Guid Id,
     Guid VersionId,
-    string Status,
+    [property: AcceptedValues(typeof(BlueprintVersionAvailability))] string Status,
     string? Message = null,
     string? ResolvedDigest = null,
     IReadOnlyList<FetchedArtifactDto>? Fetched = null) : ICommand<RecordBlueprintVersionAvailabilityCommand>;
 
 /// <summary>What one fetch step of a version's check found.</summary>
-/// <param name="Status">A <c>BlueprintVersionAvailability</c> value.</param>
-public sealed record FetchedArtifactDto(WorkflowStepRef Step, string Status, string? Message = null, string? Digest = null);
+public sealed record FetchedArtifactDto(WorkflowStepRef Step, [property: AcceptedValues(typeof(BlueprintVersionAvailability))] string Status, string? Message = null, string? Digest = null);
 
 internal sealed class RecordBlueprintVersionAvailabilityCommandHandler(
     IBlueprintRepository repository,

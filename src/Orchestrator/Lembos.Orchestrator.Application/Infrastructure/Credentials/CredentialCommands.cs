@@ -150,7 +150,7 @@ internal static class CredentialHandlers
 /// it arrives, and it can never be read through the API.
 /// </param>
 /// <param name="SourceType">
-/// A <c>BlueprintArtifactSourceType</c> that it opens, given together with <paramref name="UrlPrefixes"/>.
+/// The type of source it opens, given together with <paramref name="UrlPrefixes"/>.
 /// </param>
 /// <param name="UrlPrefixes">
 /// Every source whose address starts with one of these, at a path boundary, is fetched with this credential. When
@@ -162,7 +162,7 @@ public sealed record RegisterCredentialCommand(
     Guid OwnerId,
     CredentialInput Credential,
     string? Description = null,
-    string? SourceType = null,
+    [property: AcceptedValues(typeof(BlueprintArtifactSourceType))] string? SourceType = null,
     IReadOnlyList<string>? UrlPrefixes = null) : ICommand<RegisterCredentialCommand>;
 
 internal sealed class RegisterCredentialCommandHandler(
@@ -291,11 +291,10 @@ internal sealed class RotateCredentialCommandHandler(
 /// Sets where the credential opens one type of source, and leaves its secret as it is. With no prefixes, the
 /// credential stops opening that type at all.
 /// </summary>
-/// <param name="SourceType">A <c>BlueprintArtifactSourceType</c>: <c>Git</c> or <c>Oci</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureCredentialsWrite)]
 public sealed record SetCredentialSourceAccessCommand(
     Guid Id,
-    string SourceType,
+    [property: AcceptedValues(typeof(BlueprintArtifactSourceType))] string SourceType,
     IReadOnlyList<string> UrlPrefixes,
     long? ExpectedConcurrencyToken = null) : ICommand<SetCredentialSourceAccessCommand>, IExpectsConcurrencyToken;
 
@@ -507,9 +506,9 @@ internal sealed class IssueDirectoryCredentialCommandHandler(
 /// that posts to the named channel.
 /// </summary>
 /// <remarks>Refused when none is named, as the directory's credential is. Nothing can be posted anonymously.</remarks>
-/// <param name="Channel">The <c>NotificationChannel</c> posted to: <c>Slack</c> or <c>Teams</c>.</param>
+/// <param name="Channel">The channel posted to.</param>
 [RequiresPermission(InternalPermissionNames.Notifications.ChatCredential)]
-public sealed record IssueChatCredentialCommand(string Channel, string? Reason = null)
+public sealed record IssueChatCredentialCommand([property: AcceptedValues("SLACK", "TEAMS")] string Channel, string? Reason = null)
     : ICommand<IssueChatCredentialCommand, CredentialAccess?>;
 
 internal sealed class IssueChatCredentialCommandHandler(
@@ -637,16 +636,15 @@ internal sealed class RequestCredentialCheckCommandHandler(
 /// Records whether a credential was accepted where it is used. It is an observation, so it is accepted whoever owns
 /// the credential.
 /// </summary>
-/// <param name="Purpose">The <c>CredentialPurpose</c> the check was for.</param>
-/// <param name="SourceType">For source access, the <c>BlueprintArtifactSourceType</c> checked.</param>
-/// <param name="Status">A <c>VerificationStatus</c> value, such as <c>Reachable</c> or <c>Unauthorized</c>.</param>
+/// <param name="Purpose">The purpose the check was for.</param>
+/// <param name="SourceType">For source access, the type of source checked.</param>
 /// <param name="Step">The check step this answers. Null when other work found the result.</param>
 [RequiresPermission(InternalPermissionNames.Checks.Record)]
 public sealed record RecordCredentialVerificationCommand(
     Guid Id,
-    string Purpose,
-    string Status,
-    string? SourceType = null,
+    [property: AcceptedValues(typeof(CredentialPurpose))] string Purpose,
+    [property: AcceptedValues(typeof(VerificationStatus))] string Status,
+    [property: AcceptedValues(typeof(BlueprintArtifactSourceType))] string? SourceType = null,
     string? Message = null,
     WorkflowStepRef? Step = null) : ICommand<RecordCredentialVerificationCommand>;
 
@@ -695,15 +693,12 @@ internal sealed class RecordCredentialVerificationCommandHandler(
 /// token, because the broker refused the credential, records that too, against whichever credential the directory is
 /// read with. Where no credential reads the directory, nothing is recorded.
 /// </remarks>
-/// <param name="Status">
-/// A <c>VerificationStatus</c> value: <c>Reachable</c>, <c>Unauthorized</c> or <c>Unreachable</c>.
-/// </param>
 /// <param name="RosterSize">How many people a whole read listed.</param>
 /// <param name="Step">The check step this answers. Null for a sync's read.</param>
 /// <returns>The credential's id, or null when no credential reads the directory.</returns>
 [RequiresPermission(InternalPermissionNames.Directory.Reads)]
 public sealed record RecordDirectoryReadCommand(
-    string Status,
+    [property: AcceptedValues(typeof(VerificationStatus))] string Status,
     string? Message = null,
     int? RosterSize = null,
     WorkflowStepRef? Step = null) : ICommand<RecordDirectoryReadCommand, Guid?>;
@@ -742,9 +737,8 @@ internal sealed class RecordDirectoryReadCommandHandler(
 /// a fetch. The host may refuse to issue anything, for example when a GitHub App is not installed for that owner. That
 /// refusal is the check's answer. It is returned rather than thrown, so it is recorded like any other answer.
 /// </remarks>
-/// <param name="Purpose">A <c>CredentialPurpose</c>: <c>SourceAccess</c> or <c>Directory</c>.</param>
 [RequiresPermission(InternalPermissionNames.Checks.Material)]
-public sealed record IssueCredentialForCheckCommand(Guid Id, string Purpose, string? Reason = null)
+public sealed record IssueCredentialForCheckCommand(Guid Id, [property: AcceptedValues(typeof(CredentialPurpose))] string Purpose, string? Reason = null)
     : ICommand<IssueCredentialForCheckCommand, IReadOnlyList<CredentialCheckRequest>?>;
 
 internal sealed class IssueCredentialForCheckCommandHandler(
@@ -901,14 +895,13 @@ internal sealed class IssueCredentialForIdentityCheckCommandHandler(
 /// Records what asking a credential's issuer found. It is an observation, so it is accepted whoever owns the
 /// credential.
 /// </summary>
-/// <param name="Status">A <c>VerificationStatus</c> value, such as <c>Reachable</c> or <c>Unauthorized</c>.</param>
 /// <param name="AuthenticatedAs">Who the issuer said the credential is, when it accepted it.</param>
 /// <param name="ExpiresAt">When the issuer stops accepting the credential, if the issuer said.</param>
 /// <param name="Step">The check step this answers.</param>
 [RequiresPermission(InternalPermissionNames.Checks.Record)]
 public sealed record RecordCredentialIdentityCheckCommand(
     Guid Id,
-    string Status,
+    [property: AcceptedValues(typeof(VerificationStatus))] string Status,
     string? Message = null,
     string? AuthenticatedAs = null,
     WorkflowStepRef? Step = null,

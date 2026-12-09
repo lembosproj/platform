@@ -24,7 +24,7 @@ public static partial class RoleQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListRolesFilter), nameof(ListRolesFilter.Status))] string? status = null,
         bool? isBuiltIn = null)
     {
         var page = await mediator.SendAsync<ListRolesQuery, Page<RoleModel>>(

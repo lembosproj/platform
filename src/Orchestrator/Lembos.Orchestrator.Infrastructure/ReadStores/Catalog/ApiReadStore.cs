@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Apis;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -72,11 +73,11 @@ internal sealed class ApiReadStore(OrchestratorDbContext context) : IApiReadStor
                 (api.Metadata.Description != null && api.Metadata.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<ApiStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<ApiStatus>(query.Status, "status") is { } status)
             source = source.Where(api => api.Status == status);
-        if (Enum.TryParse<ApiType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<ApiType>(query.Type, "type") is { } type)
             source = source.Where(api => api.Type == type);
-        if (LifecycleStage.TryParse(query.Lifecycle, out var lifecycle))
+        if (RequestMapping.ToLifecycleFilter(query.Lifecycle) is { } lifecycle)
             source = source.Where(api => api.Lifecycle == lifecycle);
         if (query.SoftwareSystemId is { } systemId)
             source = source.Where(api => api.SoftwareSystemId == systemId);

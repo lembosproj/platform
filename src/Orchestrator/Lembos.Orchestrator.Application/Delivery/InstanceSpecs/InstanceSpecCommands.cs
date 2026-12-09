@@ -50,9 +50,8 @@ internal static class InstanceSpecHandlers
 /// Creates the spec for a catalogue entry. One spec per entry: two would make "what does this need"
 /// ambiguous, and an instance would have no basis for choosing between them.
 /// </summary>
-/// <param name="Type">An <c>InstanceSpecType</c> value: <c>Component</c> or <c>Resource</c>.</param>
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
-public sealed record CreateInstanceSpecCommand(string Type, Guid SubjectId, Guid OwnerId)
+public sealed record CreateInstanceSpecCommand([property: AcceptedValues(typeof(InstanceSpecType))] string Type, Guid SubjectId, Guid OwnerId)
     : ICommand<CreateInstanceSpecCommand>;
 
 internal sealed class CreateInstanceSpecCommandHandler(

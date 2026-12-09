@@ -30,13 +30,51 @@ public static class RequestMapping
         return name;
     }
 
-    public static TEnum ToEnum<TEnum>(string value, string field) where TEnum : struct, Enum
+    /// <remarks>
+    /// The API returns these sets as GraphQL enums, named <c>OPEN_API</c> where the code says <c>OpenApi</c>. Both are
+    /// accepted, in any case, so a client can send back a value it read. The refusal names them as the API does.
+    /// </remarks>
+    public static TEnum ToEnum<TEnum>(string value, string field) where TEnum : struct, Enum =>
+        TryEnum<TEnum>(value, out var parsed)
+            ? parsed
+            : throw new OrchestratorDomainException(
+                $"'{value}' is not a valid {field}. Accepted values: {string.Join(", ", Enum.GetNames<TEnum>().Select(WireName))}.");
+
+    /// <summary>A list filter's value: null when none was given, refused when it is not one of the set.</summary>
+    /// <remarks>
+    /// Refused rather than ignored. A filter that skipped a value it could not read returned every row, so a client
+    /// that sent <c>OPEN_API</c>, as the API names it, was told every type was one.
+    /// </remarks>
+    public static TEnum? ToFilter<TEnum>(string? value, string field) where TEnum : struct, Enum =>
+        string.IsNullOrWhiteSpace(value) ? null : ToEnum<TEnum>(value, field);
+
+    /// <summary>A lifecycle filter's value, as <see cref="ToFilter{TEnum}"/> does for an enum.</summary>
+    public static LifecycleStage? ToLifecycleFilter(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : ToLifecycleStage(value);
+
+    /// <summary>
+    /// An enum value as the API names it: words in capitals, joined by underscores, as Hot Chocolate names a GraphQL
+    /// enum's values. <c>SchemaSurfaceTests</c> holds the two to the same names.
+    /// </summary>
+    public static string WireName(string name)
     {
-        if (!Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
-            throw new OrchestratorDomainException(
-                $"'{value}' is not a valid {field}. Accepted values: {string.Join(", ", Enum.GetNames<TEnum>())}.");
-        return parsed;
+        var words = new System.Text.StringBuilder(name.Length + 4);
+        for (var index = 0; index < name.Length; index++)
+        {
+            var current = name[index];
+            var startsWord = index > 0 && char.IsUpper(current)
+                             && (char.IsLower(name[index - 1]) || char.IsDigit(name[index - 1])
+                                 || (index + 1 < name.Length && char.IsLower(name[index + 1]) && char.IsUpper(name[index - 1])));
+            if (startsWord)
+                words.Append('_');
+            words.Append(char.ToUpperInvariant(current));
+        }
+
+        return words.ToString();
     }
+
+    private static bool TryEnum<TEnum>(string value, out TEnum parsed) where TEnum : struct, Enum =>
+        Enum.TryParse(value.Replace("_", "", StringComparison.Ordinal), ignoreCase: true, out parsed) && Enum.IsDefined(parsed);
 
     /// <summary>
     /// What a person decided for each policy at a step that waits for approvals: whether they agree to it.
@@ -56,10 +94,10 @@ public static class RequestMapping
     {
         NotificationChannel[] posting = [NotificationChannel.Slack, NotificationChannel.Teams];
 
-        return Enum.TryParse<NotificationChannel>(value, ignoreCase: true, out var parsed) && posting.Contains(parsed)
+        return TryEnum<NotificationChannel>(value, out var parsed) && posting.Contains(parsed)
             ? parsed
             : throw new OrchestratorDomainException(
-                $"'{value}' is not a valid {field}. Accepted values: {string.Join(", ", posting)}.");
+                $"'{value}' is not a valid {field}. Accepted values: {string.Join(", ", posting.Select(channel => WireName(channel.ToString())))}.");
     }
 
     public static LifecycleStage ToLifecycleStage(string value)

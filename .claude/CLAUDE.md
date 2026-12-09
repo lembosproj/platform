@@ -47,7 +47,8 @@ The `ci-check` skill runs the same gates as `.github/workflows/pr-validation.yml
 - **Writes go through repositories, reads through read stores** (or a Domain `I…Reader` when the query
   must ask the aggregate). A query handler that touches a repository fails `QueryLayeringTests`.
 - **Closed sets cross the wire as strings** and are parsed in `RequestMapping`, whose errors name the
-  accepted values. Validators check shape only.
+  accepted values; filters too (`ToFilter`), refusing what is not in the set. Where the string is declared it carries
+  `[AcceptedValues(typeof(TheSet))]`, which the schema lists. Validators check shape only.
 - **A rule with one definition is never re-implemented as SQL.** Narrow in SQL, then ask the aggregate.
 - **Commands an activity calls are idempotent** by state comparison — not by the concurrency token.
 - **Events that imply cross-service work** are mapped in `WorkflowTriggerMap.For`, never a handler.

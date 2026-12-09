@@ -263,7 +263,7 @@ internal sealed class ChangeExecutionTargetCredentialCommandHandler(
 [RequiresPermission(InternalPermissionNames.Checks.Record)]
 public sealed record RecordExecutionTargetVerificationCommand(
     Guid Id,
-    string Status,
+    [property: AcceptedValues(typeof(VerificationStatus))] string Status,
     string? Message = null,
     WorkflowStepRef? Step = null) : ICommand<RecordExecutionTargetVerificationCommand>;
 

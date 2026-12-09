@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.PlacementRules;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.PlacementRules;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,7 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
     {
         var source = Detailed();
 
-        if (Enum.TryParse<PlacementRuleStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<PlacementRuleStatus>(query.Status, "status") is { } status)
             source = source.Where(rule => rule.Status == status);
 
         // Owned by any of these groups. An empty list matches nothing rather than everything: "mine" for

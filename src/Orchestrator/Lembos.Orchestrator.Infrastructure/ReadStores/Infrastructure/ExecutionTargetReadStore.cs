@@ -3,6 +3,7 @@ using Lembos.Core;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Infrastructure.ExecutionTargets;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -65,7 +66,7 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
                 (target.Description != null && target.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<ExecutionTargetStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<ExecutionTargetStatus>(query.Status, "status") is { } status)
             source = source.Where(target => target.Status == status);
         // Provider is derived from Type rather than stored, so filtering by it filters by the types
         // that yield it — which keeps the filter honest without a column that could disagree.
@@ -79,7 +80,7 @@ internal sealed class ExecutionTargetReadStore(OrchestratorDbContext context) : 
             source = source.Where(target => types.Contains(target.Type));
         }
 
-        if (Enum.TryParse<ExecutionTargetType>(query.Type, ignoreCase: true, out var targetType))
+        if (RequestMapping.ToFilter<ExecutionTargetType>(query.Type, "type") is { } targetType)
             source = source.Where(target => target.Type == targetType);
 
         // Owned by any of these groups. An empty list matches nothing rather than everything: "mine" for

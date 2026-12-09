@@ -537,9 +537,8 @@ public sealed record RecordPlanCommand(
     int Omitted = 0) : ICommand<RecordPlanCommand>;
 
 /// <summary>One thing on which a plan or a diff would take an action.</summary>
-/// <param name="Action">A <c>ChangeAction</c>: <c>Create</c>, <c>Update</c>, <c>Delete</c> or <c>Replace</c>.</param>
 /// <param name="Kubernetes">For a Kubernetes object, what names it.</param>
-public sealed record PlannedChangeInput(string Address, string Action, KubernetesObjectInput? Kubernetes = null);
+public sealed record PlannedChangeInput(string Address, [property: AcceptedValues(typeof(ChangeAction))] string Action, KubernetesObjectInput? Kubernetes = null);
 
 /// <summary>What names a Kubernetes object: its API version, kind, namespace and name.</summary>
 public sealed record KubernetesObjectInput(string? ApiVersion, string Kind, string? Namespace, string Name);
@@ -636,10 +635,6 @@ public sealed record RecordApplyCommand(
     string? Output = null) : ICommand<RecordApplyCommand>;
 
 /// <summary>What the step that changes an instance did to one resource or object.</summary>
-/// <param name="Action">A <c>ChangeAction</c>: <c>Create</c>, <c>Update</c>, <c>Delete</c> or <c>Replace</c>.</param>
-/// <param name="Outcome">
-/// A <c>ChangeOutcome</c>: <c>Done</c>, <c>Failed</c>, <c>Unfinished</c> or <c>NotReached</c>.
-/// </param>
 /// <param name="Seconds">How long the tool took over it, where it said.</param>
 /// <param name="Kubernetes">For a Kubernetes object, what names it.</param>
 /// <param name="Error">What went wrong with it, where the tool tied an error to it.</param>
@@ -648,8 +643,8 @@ public sealed record RecordApplyCommand(
 /// </param>
 public sealed record AppliedChangeInput(
     string Address,
-    string Action,
-    string Outcome,
+    [property: AcceptedValues(typeof(ChangeAction))] string Action,
+    [property: AcceptedValues(typeof(ChangeOutcome))] string Outcome,
     int? Seconds = null,
     KubernetesObjectInput? Kubernetes = null,
     string? Error = null,

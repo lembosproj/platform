@@ -393,8 +393,8 @@ public class CredentialUseTests
     // Why: Slack's app and Teams' bot are two credentials; issued without saying which, a post could be handed the
     // other's token. Email is no post: it is sent as the platform's mail.
     [TestMethod]
-    [DataRow("", "Slack, Teams")]
-    [DataRow("Email", "Slack, Teams")]
+    [DataRow("", "SLACK, TEAMS")]
+    [DataRow("Email", "SLACK, TEAMS")]
     public async Task Issue_ForNotifications_NamesTheChannelPostedTo(string channel, string expected)
     {
         var (actorId, ownerId, _) = await SeedVersionAsync("https://github.com/acme/infra");

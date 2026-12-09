@@ -91,6 +91,16 @@ name the field **and the accepted values**. A caller who sent `"buisness-area"` 
 expected. Validators check shape only — required, length, range — and do not re-list closed-set
 members, which would leave two places to update when a set grows.
 
+The values are named as the API names its enums, `OPEN_API` where the code says `OpenApi`, and both forms are
+accepted in any case, so a client can send back a value it read. A list filter is parsed the same way
+(`RequestMapping.ToFilter`) and refuses a value outside the set: a filter that skipped what it could not read returned
+every row. Where a closed-set string is declared, a command's property or a filter's, it carries
+`[AcceptedValues(typeof(TheSet))]`, and the schema says "One of: …" from it, so a client learns the values before a
+refusal does. A query's argument in the GraphQL layer names the filter's property instead of the set, because that
+layer may not name a Domain type. The attribute documents; the parse enforces. `SchemaSurfaceTests` finds every parse
+in the source and fails when the field it reads lists no values, or lists the values of a set the code does not parse
+it into.
+
 ### DispatchR in process; durability belongs to Temporal
 
 The mediator is [DispatchR](https://github.com/hasanxdev/DispatchR): in-process, no broker, no

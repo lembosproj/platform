@@ -66,7 +66,7 @@ internal sealed class GetRoleByIdQueryHandler(IRoleReadStore store)
 
 public sealed record ListRolesFilter(
     string? Search = null,
-    string? Status = null,
+    [property: AcceptedValues(typeof(RoleStatus))] string? Status = null,
     bool? IsBuiltIn = null);
 
 /// <summary>The rows of <see cref="ListRolesFilter"/>, a keyset page at a time.</summary>

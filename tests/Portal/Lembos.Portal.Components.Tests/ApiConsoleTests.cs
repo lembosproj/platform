@@ -210,6 +210,11 @@ public class ApiConsoleTests
         var input = JsonDocument.Parse(sample.Variables).RootElement.GetProperty("input");
         Assert.AreEqual(Guid.Empty.ToString(), input.GetProperty("id").GetString());
         Assert.AreEqual("", input.GetProperty("reason").GetString());
+
+        // A closed set's placeholder is a value the API accepts, from the "One of:" list in its description.
+        var lifecycle = ApiSchema.Current.Find("Mutation")!.Fields.Single(field => field.Name == "changeApiLifecycle");
+        var change = JsonDocument.Parse(ApiSampleQuery.For(lifecycle, ApiSchema.Current, mutation: true).Variables).RootElement;
+        Assert.AreEqual("experimental", change.GetProperty("input").GetProperty("lifecycle").GetString());
         Assert.IsNull(HotChocolate.Language.Utf8GraphQLParser.Parse(sample.Document).Definitions.Count == 1 ? null : "more");
     }
 

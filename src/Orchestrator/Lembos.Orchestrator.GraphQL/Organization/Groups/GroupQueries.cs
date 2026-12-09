@@ -24,7 +24,7 @@ public static partial class GroupQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
+        [AcceptedValues(typeof(ListGroupsFilter), nameof(ListGroupsFilter.Status))] string? status = null,
         Guid? parentGroupId = null,
         Guid? memberUserId = null)
     {

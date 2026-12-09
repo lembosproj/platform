@@ -20,7 +20,7 @@ public static partial class CredentialQueries
             new GetCredentialByIdQuery(id), cancellationToken);
 
     /// <summary>Every credential matching the filters, ordered by name.</summary>
-    /// <param name="provider">A <c>CredentialProvider</c>, to narrow to the types it groups.</param>
+    /// <param name="provider">A provider, to narrow to the types it groups.</param>
     /// <param name="usableByOwnerId">
     /// Only the credentials that something this group owns may use: the group's own and its ancestors'.
     /// </param>
@@ -31,9 +31,9 @@ public static partial class CredentialQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? type = null,
-        string? purpose = null,
-        string? provider = null,
+        [AcceptedValues(typeof(ListCredentialsFilter), nameof(ListCredentialsFilter.Type))] string? type = null,
+        [AcceptedValues(typeof(ListCredentialsFilter), nameof(ListCredentialsFilter.Purpose))] string? purpose = null,
+        [AcceptedValues(typeof(ListCredentialsFilter), nameof(ListCredentialsFilter.Provider))] string? provider = null,
         Guid? usableByOwnerId = null)
     {
         var page = await mediator.SendAsync<ListCredentialsQuery, Page<CredentialModel>>(

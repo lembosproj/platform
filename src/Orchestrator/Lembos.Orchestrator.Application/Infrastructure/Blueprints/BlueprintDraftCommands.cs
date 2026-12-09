@@ -220,12 +220,12 @@ internal sealed class SetBlueprintDraftDriftIgnoresCommandHandler(
 /// Proposes a source for one level of a draft and asks for it to be checked. The draft's source changes only
 /// once the check finds the artifact (ADR018).
 /// </summary>
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c>, or <c>Slot</c> for what each slot builds.</param>
+/// <param name="Level">Which level: the foundation, or what each slot builds.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record SetBlueprintDraftSourceCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     BlueprintArtifactSourceInput Source,
     long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftSourceCommand>, IExpectsConcurrencyToken;
 
@@ -254,12 +254,11 @@ internal sealed class SetBlueprintDraftSourceCommandHandler(
 /// Saves a source without waiting for a check. It is for a source host that is down, not for an artifact that is
 /// missing. Publishing still waits for a check that finds the artifact.
 /// </summary>
-/// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record SetBlueprintDraftSourceUncheckedCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     BlueprintArtifactSourceInput Source,
     long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftSourceUncheckedCommand>, IExpectsConcurrencyToken;
 
@@ -295,16 +294,14 @@ internal sealed class SetBlueprintDraftSourceUncheckedCommandHandler(
 /// does. It is idempotent by state: a retried activity finds the candidate already promoted or replaced, and changes
 /// nothing.
 /// </remarks>
-/// <param name="Status">
-/// A <c>BlueprintVersionAvailability</c> value, such as <c>Available</c> or <c>NotFound</c>.
-/// </param>
+/// <param name="Status">What the check found.</param>
 /// <param name="Step">The check step this answers.</param>
 [RequiresPermission(InternalPermissionNames.Checks.Record)]
 public sealed record RecordBlueprintDraftSourceCheckCommand(
     Guid Id,
     Guid VersionId,
     BlueprintArtifactSourceInput Source,
-    string Status,
+    [property: AcceptedValues(typeof(BlueprintVersionAvailability))] string Status,
     string? Message = null,
     string? ResolvedDigest = null,
     WorkflowStepRef? Step = null) : ICommand<RecordBlueprintDraftSourceCheckCommand>;
@@ -394,8 +391,7 @@ internal sealed class SetBlueprintDraftCompositionCommandHandler(
 
 /// <summary>Adds an input to one level of a draft, after the inputs it already takes.</summary>
 /// <param name="Level">
-/// An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — that names the tool that takes it. Null for a
-/// component's or a resource's blueprint, which has one tool.
+/// The level whose tool takes it. Null for a component's or a resource's blueprint, which has one tool.
 /// </param>
 /// <param name="Bindings">
 /// Where it comes from: one binding at the empty path, or one per member. Each is a provider, an answer, or both.
@@ -407,7 +403,7 @@ internal sealed class SetBlueprintDraftCompositionCommandHandler(
 public sealed record AddInputDefinitionCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     string Name,
     string? TypeSchema = null,
     bool Required = false,
@@ -421,9 +417,8 @@ public sealed record AddInputDefinitionCommand(
 /// <param name="Path">
 /// Relative to the input: empty for the input itself, <c>cpu</c> for a member, or <c>[]</c> for a list's items.
 /// </param>
-/// <param name="Keyword">A <c>LimitKeyword</c>: <c>MaxLength</c>, <c>Minimum</c>, <c>Enum</c>…</param>
 /// <param name="Value">The keyword's value as JSON: <c>20</c>, <c>["small","medium"]</c>.</param>
-public sealed record InputLimitInput(string Path, string Keyword, string Value);
+public sealed record InputLimitInput(string Path, [property: AcceptedValues(typeof(LimitKeyword))] string Keyword, string Value);
 
 internal sealed class AddInputDefinitionCommandHandler(
     IBlueprintRepository repository,
@@ -453,7 +448,7 @@ internal sealed class AddInputDefinitionCommandHandler(
 }
 
 /// <summary>Replaces one whole input of a draft, at the place where it is listed. It stays at its level.</summary>
-/// <param name="Level">An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — or null, as on add.</param>
+/// <param name="Level">The level, or null, as on add.</param>
 /// <param name="InputName">The input to replace, by the name it has now.</param>
 /// <param name="Name">Its name after the update. Send the same name to keep it.</param>
 /// <param name="Limits">
@@ -465,7 +460,7 @@ internal sealed class AddInputDefinitionCommandHandler(
 public sealed record UpdateInputDefinitionCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     string InputName,
     string Name,
     string? TypeSchema = null,
@@ -517,12 +512,12 @@ internal sealed class UpdateInputDefinitionCommandHandler(
 /// Removes inputs from one level of a draft: all of them, or none if one name matches no input. After that, the
 /// module answers each with its own default.
 /// </summary>
-/// <param name="Level">An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — or null, as on add.</param>
+/// <param name="Level">The level, or null, as on add.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record RemoveInputDefinitionsCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     IReadOnlyList<string> InputNames,
     long? ExpectedConcurrencyToken = null) : ICommand<RemoveInputDefinitionsCommand>, IExpectsConcurrencyToken;
 
@@ -547,8 +542,7 @@ internal sealed class RemoveInputDefinitionsCommandHandler(
 
 /// <summary>Adds an output to one level of a draft, after the outputs it already returns.</summary>
 /// <param name="Level">
-/// An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — that names the tool that returns it. Null for a
-/// component's or a resource's blueprint, which has one tool.
+/// The level whose tool returns it. Null for a component's or a resource's blueprint, which has one tool.
 /// </param>
 /// <param name="Source">
 /// Where it comes from. A chart's output is read after the apply, a module's output is its own, and an environment
@@ -559,7 +553,7 @@ internal sealed class RemoveInputDefinitionsCommandHandler(
 public sealed record AddOutputDefinitionCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     string Name,
     string? TypeSchema = null,
     string? Description = null,
@@ -588,7 +582,7 @@ internal sealed class AddOutputDefinitionCommandHandler(
 }
 
 /// <summary>Replaces one whole output of a draft, at the place where it is listed. It stays at its level.</summary>
-/// <param name="Level">An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — or null, as on add.</param>
+/// <param name="Level">The level, or null, as on add.</param>
 /// <param name="OutputName">The output to replace, by the name it has now.</param>
 /// <param name="Name">Its name after the update. Send the same name to keep it.</param>
 /// <param name="Source">Where it comes from, as on add.</param>
@@ -596,7 +590,7 @@ internal sealed class AddOutputDefinitionCommandHandler(
 public sealed record UpdateOutputDefinitionCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     string OutputName,
     string Name,
     string? TypeSchema = null,
@@ -627,12 +621,12 @@ internal sealed class UpdateOutputDefinitionCommandHandler(
 }
 
 /// <summary>Removes one output from one level of a draft.</summary>
-/// <param name="Level">An <c>EnvironmentLevel</c> — <c>Foundation</c> or <c>Slot</c> — or null, as on add.</param>
+/// <param name="Level">The level, or null, as on add.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record RemoveOutputDefinitionCommand(
     Guid Id,
     Guid VersionId,
-    string? Level,
+    [property: AcceptedValues(typeof(EnvironmentLevel))] string? Level,
     string OutputName,
     long? ExpectedConcurrencyToken = null)
     : ICommand<RemoveOutputDefinitionCommand>, IExpectsConcurrencyToken;

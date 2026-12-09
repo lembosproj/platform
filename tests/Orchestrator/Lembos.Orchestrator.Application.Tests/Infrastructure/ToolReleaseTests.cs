@@ -33,8 +33,8 @@ public class ToolReleaseTests
         var refusal = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(async () =>
             await new ListToolReleasesQueryHandler(catalog).Handle(new ListToolReleasesQuery("tf"), CancellationToken.None));
 
-        Assert.Contains("Terraform", refusal.Message);
-        Assert.Contains("Helm", refusal.Message);
+        Assert.Contains("TERRAFORM", refusal.Message);
+        Assert.Contains("HELM", refusal.Message);
         Assert.IsEmpty(catalog.Asked);
     }
 

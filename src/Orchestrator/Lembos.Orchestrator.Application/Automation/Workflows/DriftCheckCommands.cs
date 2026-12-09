@@ -238,7 +238,6 @@ public sealed record UnchangedResourceInput(
 public sealed record LeftOutChangeInput(string Path, string Rule, bool ReadOnly = false);
 
 /// <summary>One resource a drift check found changed outside Lembos, as the tool reported it.</summary>
-/// <param name="Change">A <c>DriftChange</c>: <c>Changed</c>, <c>Gone</c> or <c>Extra</c>.</param>
 /// <param name="Attributes">The names of the attributes that are not what the tool left.</param>
 /// <param name="Before">
 /// What the tool's state held, as one JSON object by name: every attribute of the resource, or only those that changed
@@ -252,7 +251,7 @@ public sealed record LeftOutChangeInput(string Path, string Rule, bool ReadOnly 
 /// </param>
 public sealed record DriftedResourceInput(
     string Address,
-    string Change,
+    [property: AcceptedValues(typeof(DriftChange))] string Change,
     IReadOnlyList<string>? Attributes = null,
     string? Before = null,
     string? After = null,

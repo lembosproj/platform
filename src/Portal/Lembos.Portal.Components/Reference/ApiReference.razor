@@ -157,10 +157,6 @@
                     {
                         <dt id="@field.Name">
                             <ApiFieldSignature Field="@field" Schema="@Schema" Href="@HrefFor" />
-                            @if (field.Permission is { } permission)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="api-permission">@permission</MudChip>
-                            }
                             @if (field.Deprecation is { } reason)
                             {
                                 <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">Deprecated</MudChip>
@@ -179,22 +175,27 @@
                             {
                                 <p class="api-argument-note"><code>@argument.Name</code> — @Plain(argument.Description)</p>
                             }
-                            @* Under what the field does, on a line of its own: a query is tried in the playground, a
-                               mutation is copied as a command to run with the person's own token, since the playground
-                               runs queries only. *@
-                            @if (Selected?.Name == "Query")
+                            @* Under what the field does, on a line of its own: the permission it asks for beside what can
+                               be done with it. A query is tried in the playground; a mutation is copied as a command to
+                               run with the person's own token, since the playground runs queries only. *@
+                            @if (field.Permission is not null || Selected?.Kind == ApiTypeKind.Operations)
                             {
                                 <div class="api-field-actions">
-                                    <MudButton Href="@PlaygroundHref(field.Name)" Size="Size.Small" Variant="Variant.Text"
-                                               Color="Color.Primary" StartIcon="@LembosIcons.Ui.Run" Class="api-try">Try it</MudButton>
-                                </div>
-                            }
-                            else if (Selected?.Name == "Mutation")
-                            {
-                                <div class="api-field-actions">
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="api-copy-curl"
-                                               OnClick="@(() => CopyCurlAsync(field))"
-                                               StartIcon="@(_copiedCurl == field.Name ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)">@(_copiedCurl == field.Name ? "Copied" : "Copy as cURL")</MudButton>
+                                    @if (field.Permission is { } permission)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Class="api-permission">@permission</MudChip>
+                                    }
+                                    @if (Selected?.Name == "Query")
+                                    {
+                                        <MudButton Href="@PlaygroundHref(field.Name)" Size="Size.Small" Variant="Variant.Text"
+                                                   Color="Color.Primary" StartIcon="@LembosIcons.Ui.Run" Class="api-try">Try it</MudButton>
+                                    }
+                                    else if (Selected?.Name == "Mutation")
+                                    {
+                                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Class="api-copy-curl"
+                                                   OnClick="@(() => CopyCurlAsync(field))"
+                                                   StartIcon="@(_copiedCurl == field.Name ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)">@(_copiedCurl == field.Name ? "Copied" : "Copy as cURL")</MudButton>
+                                    }
                                 </div>
                             }
                         </dd>

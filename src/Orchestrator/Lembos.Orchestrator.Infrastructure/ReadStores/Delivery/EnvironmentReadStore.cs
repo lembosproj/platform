@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.Environments;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Persistence;
@@ -42,9 +43,9 @@ internal sealed class EnvironmentReadStore(OrchestratorDbContext context) : IEnv
                 (environment.Description != null && environment.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<EnvironmentStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<EnvironmentStatus>(query.Status, "status") is { } status)
             filtered = filtered.Where(environment => environment.Status == status);
-        if (Enum.TryParse<EnvironmentType>(query.Type, ignoreCase: true, out var type))
+        if (RequestMapping.ToFilter<EnvironmentType>(query.Type, "type") is { } type)
             filtered = filtered.Where(environment => environment.Type == type);
         if (EnvironmentStage.TryParse(query.Stage, out var stage))
             filtered = filtered.Where(environment => environment.Stage == stage);

@@ -34,9 +34,9 @@ public static partial class PolicyQueries
         IMediator mediator,
         CancellationToken cancellationToken,
         string? search = null,
-        string? status = null,
-        string? category = null,
-        string? evaluationPhase = null,
+        [AcceptedValues(typeof(ListPoliciesFilter), nameof(ListPoliciesFilter.Status))] string? status = null,
+        [AcceptedValues(typeof(ListPoliciesFilter), nameof(ListPoliciesFilter.Category))] string? category = null,
+        [AcceptedValues(typeof(ListPoliciesFilter), nameof(ListPoliciesFilter.EvaluationPhase))] string? evaluationPhase = null,
         IReadOnlyList<Guid>? ownerIds = null)
     {
         var page = await mediator.SendAsync<ListPoliciesQuery, Page<PolicyModel>>(

@@ -1,3 +1,4 @@
+using Lembos.Orchestrator.Application.Common;
 using Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
@@ -56,7 +57,7 @@ public sealed record InputValueInput(string Name, ValueExpressionInput Expressio
 /// An <c>InputProvider</c>: <c>Spec</c> or <c>Environment</c>, or null when nobody may supply it. With an answer, the
 /// answer is a default that this side may change. Without an answer, this side must give a value.
 /// </param>
-public sealed record InputBindingInput(string Path, string? Provider = null, ValueExpressionInput? Expression = null);
+public sealed record InputBindingInput(string Path, [property: AcceptedValues(typeof(InputProvider))] string? Provider = null, ValueExpressionInput? Expression = null);
 
 /// <summary>
 /// Maps an expression from the wire into the domain, through its holder's own factories. So a value refused here is

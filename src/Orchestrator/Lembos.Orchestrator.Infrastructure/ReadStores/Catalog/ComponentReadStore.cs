@@ -2,6 +2,7 @@ using GreenDonut.Data;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Components;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -50,11 +51,11 @@ internal sealed class ComponentReadStore(OrchestratorDbContext context) : ICompo
                 (component.Metadata.Description != null && component.Metadata.Description.Contains(term)));
         }
 
-        if (Enum.TryParse<ComponentStatus>(query.Status, ignoreCase: true, out var status))
+        if (RequestMapping.ToFilter<ComponentStatus>(query.Status, "status") is { } status)
             source = source.Where(component => component.Status == status);
         // Compared as the value object, not as its string: Lifecycle is one converted column, so EF
         // translates equality against a LifecycleStage but has nothing to translate `.Value` into.
-        if (LifecycleStage.TryParse(query.Lifecycle, out var lifecycle))
+        if (RequestMapping.ToLifecycleFilter(query.Lifecycle) is { } lifecycle)
             source = source.Where(component => component.Lifecycle == lifecycle);
         if (query.SoftwareSystemId is { } systemId)
             source = source.Where(component => component.SoftwareSystemId == systemId);
