@@ -1,7 +1,6 @@
 name: Lembos CI
 description: >-
-  Runs a Lembos platform command from a workflow. publish-artifact registers a pushed build with the platform against
-  the component it builds, recording this workflow's repository, commit, ref and run as its provenance.
+  Registers a build with the Lembos platform from a workflow, with the repository, commit and run as its provenance.
 author: Lembos
 branding:
   icon: package

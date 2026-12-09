@@ -39,6 +39,19 @@ public sealed class MarketplacePackageTests
         Assert.Contains("\n  command:\n", action);
     }
 
+    // Why: the Marketplace refuses to list an action whose description is 125 characters or longer, and it says so
+    // only on the release page, after the release is published.
+    [TestMethod]
+    public void TheActionsDescription_IsShortEnoughToList()
+    {
+        var lines = File.ReadAllLines(Path.Combine(Package("github"), "action.yml"));
+        var start = Array.IndexOf(lines, "description: >-") + 1;
+        var description = string.Join(' ', lines.Skip(start).TakeWhile(line => line.StartsWith("  ")).Select(line => line.Trim()));
+
+        Assert.IsGreaterThan(0, start, "The description is a folded block, as this test reads it.");
+        Assert.IsLessThan(125, description.Length, description);
+    }
+
     [TestMethod]
     public void TheActionsRepository_HoldsOneActionAtItsRoot()
     {
