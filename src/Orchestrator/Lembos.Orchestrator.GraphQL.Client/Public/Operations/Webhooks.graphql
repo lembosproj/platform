@@ -125,8 +125,8 @@ mutation UpdateGroupWebhook($input: UpdateGroupWebhookInput!) {
   }
 }
 
-mutation PauseGroupWebhook($id: UUID!) {
-  pauseGroupWebhook(input: { id: $id }) {
+mutation SuspendGroupWebhook($id: UUID!) {
+  suspendGroupWebhook(input: { id: $id }) {
     ...PayloadErrors
     webhook {
       ...WebhookFields

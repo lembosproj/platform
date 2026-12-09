@@ -28,9 +28,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.UpdateGroupName.ExecuteAsync(
-            new UpdateGroupNameInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
+        var result = await Orchestrator.RenameGroup.ExecuteAsync(
+            new RenameGroupInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
 
-        return MutationOutcome.From(result, data => data.UpdateGroupName);
+        return MutationOutcome.From(result, data => data.RenameGroup);
     }
 }

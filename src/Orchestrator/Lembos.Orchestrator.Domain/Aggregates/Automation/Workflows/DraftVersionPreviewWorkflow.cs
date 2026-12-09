@@ -30,7 +30,7 @@ public sealed class DraftVersionPreviewWorkflow : InstanceWorkflow
     /// What an apply of the draft would be judged by besides plan time. The policy step of each of its groups records
     /// it, and never fails or waits on it.
     /// </summary>
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.PreDeploy;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeDeploy;
 
     /// <summary>The draft version it previews: the one each of its groups is pinned to.</summary>
     public EntityRef DraftVersionRef => InstanceStepGroups[0].EnvironmentVersionRef!;

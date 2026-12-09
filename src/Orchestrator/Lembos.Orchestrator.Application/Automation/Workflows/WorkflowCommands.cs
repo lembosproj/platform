@@ -398,7 +398,7 @@ internal sealed class RetryWorkflowCommandHandler(
         {
             foreach (var group in workflow.InstanceStepGroups)
             {
-                if (await workloadInstances.GetAsync(group.RequireInstance().Id, cancellationToken) is { Lifecycle: not InstanceLifecycle.Terminating } kept)
+                if (await workloadInstances.GetAsync(group.RequireInstance().Id, cancellationToken) is { Lifecycle: not InstanceLifecycle.TearingDown } kept)
                 {
                     throw new OrchestratorDomainException(
                         $"The placement in slot '{group.SlotName}' is {kept.Lifecycle.ToString().ToLowerInvariant()}, not being "

@@ -78,16 +78,16 @@ public sealed class KeptStateTests : PortalTestContext
                     Id = Guid.CreateVersion7(),
                     Address = "0198a0e4000070008000000000000e01/default/slot",
                     Versions = Stub.ListFor<IStateFileFields>(nameof(IStateFileFields.Versions)),
-                    Keeps = Stub.For<IStateFileFields>(nameof(IStateFileFields.Keeps),
-                        new { Level = InstanceType.Slot, SlotName = "default" })
+                    Instance = Stub.For<IStateFileFields>(nameof(IStateFileFields.Instance),
+                        new { InstanceType = InstanceType.Slot, SlotName = "default" })
                 },
                 new
                 {
                     Id = Guid.CreateVersion7(),
                     Address = "0198a0e4000070008000000000000e01/default/0198a0e4000070008000000000000c1",
                     Versions = Stub.ListFor<IStateFileFields>(nameof(IStateFileFields.Versions)),
-                    Keeps = Stub.For<IStateFileFields>(nameof(IStateFileFields.Keeps),
-                        new { Level = InstanceType.Resource, SlotName = "default", SubjectName = "ordering/orders-db" })
+                    Instance = Stub.For<IStateFileFields>(nameof(IStateFileFields.Instance),
+                        new { InstanceType = InstanceType.Resource, SlotName = "default", SubjectName = "ordering/orders-db" })
                 })
         });
 
@@ -131,8 +131,8 @@ public sealed class KeptStateTests : PortalTestContext
                     Address = "0198a0e4000070008000000000000e01/default/slot",
                     Versions = Stub.ListFor<IStateFileFields>(nameof(IStateFileFields.Versions),
                         new { Serial = serial, WrittenAt = DateTimeOffset.UtcNow }),
-                    Keeps = Stub.For<IStateFileFields>(nameof(IStateFileFields.Keeps),
-                        new { Level = InstanceType.Slot, SlotName = "default" })
+                    Instance = Stub.For<IStateFileFields>(nameof(IStateFileFields.Instance),
+                        new { InstanceType = InstanceType.Slot, SlotName = "default" })
                 })
         });
 }

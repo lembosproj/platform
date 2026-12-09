@@ -56,11 +56,11 @@ public class SourceInterfaceHandlerTests
         await writing.SaveChangesAsync();
     }
 
-    private async Task ImportAsync(Guid actorId, ImportFromSourceCommand command)
+    private async Task ImportAsync(Guid actorId, ImportBlueprintDraftInterfaceCommand command)
     {
         await using var writing = _database.NewContext();
 
-        await new ImportFromSourceCommandHandler(
+        await new ImportBlueprintDraftInterfaceCommandHandler(
                 new BlueprintRepository(writing), new SourceInterfaceRepository(writing),
                 new TestPrincipal(actorId), new TestOwnershipGuard())
             .Handle(command, CancellationToken.None);
@@ -140,7 +140,7 @@ public class SourceInterfaceHandlerTests
     {
         // Given
         var (actorId, blueprint, draft) = await SeedAsync();
-        await ImportAsync(actorId, new ImportFromSourceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
+        await ImportAsync(actorId, new ImportBlueprintDraftInterfaceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
         var asked = await StandingAsync(draft.Id);
         var (inspectId, executionId) = await InspectAsync(draft.Id);
 
@@ -248,7 +248,7 @@ public class SourceInterfaceHandlerTests
     {
         // Given
         var (actorId, blueprint, draft) = await SeedAsync();
-        await ImportAsync(actorId, new ImportFromSourceCommand(blueprint.Id, draft.Id, Level: null, Outputs: true));
+        await ImportAsync(actorId, new ImportBlueprintDraftInterfaceCommand(blueprint.Id, draft.Id, Level: null, Outputs: true));
         var (inspectId, executionId) = await InspectAsync(draft.Id);
 
         // When
@@ -271,12 +271,12 @@ public class SourceInterfaceHandlerTests
     {
         // Given
         var (actorId, blueprint, draft) = await SeedAsync();
-        await ImportAsync(actorId, new ImportFromSourceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
+        await ImportAsync(actorId, new ImportBlueprintDraftInterfaceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
         var (first, firstExecution) = await InspectAsync(draft.Id);
         await RecordAsync(actorId, Part(firstExecution!.Value));
         await AdvanceAsync(first!.Value);
 
-        await ImportAsync(actorId, new ImportFromSourceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
+        await ImportAsync(actorId, new ImportBlueprintDraftInterfaceCommand(blueprint.Id, draft.Id, Level: null, Inputs: true));
         var (_, secondExecution) = await InspectAsync(draft.Id);
 
         // When
@@ -380,7 +380,7 @@ public class SourceInterfaceHandlerTests
             await writing.SaveChangesAsync();
         }
 
-        await ImportAsync(scenario.ActorId, new ImportFromSourceCommand(scenario.Blueprint.Id, draft.Id, Level: null, Outputs: true));
+        await ImportAsync(scenario.ActorId, new ImportBlueprintDraftInterfaceCommand(scenario.Blueprint.Id, draft.Id, Level: null, Outputs: true));
         var (inspectId, executionId) = await InspectAsync(draft.Id);
 
         // When

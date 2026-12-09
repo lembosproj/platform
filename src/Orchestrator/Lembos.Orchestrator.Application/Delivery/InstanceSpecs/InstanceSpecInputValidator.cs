@@ -189,7 +189,7 @@ internal sealed class InstanceSpecInputValidator(
     }
 
     private static IEnumerable<ReadinessItem> Blocked(string section, IEnumerable<string> problems) =>
-        problems.Select(problem => new ReadinessItem(section, ReadinessState.Blocked, problem));
+        problems.Select(problem => new ReadinessItem(section, ReadinessStatus.Blocked, problem));
 
     /// <summary>
     /// That every node of the release graph promotes into an environment that the intent names.
@@ -333,7 +333,7 @@ internal sealed class InstanceSpecInputValidator(
             // release, in the words the refusal would use.
             var realisations = await environmentInstances.GetForEnvironmentAsync(environment.Id, ct);
 
-            foreach (var slot in realisations.Where(slot => declared.Contains(slot.SlotName) && slot.State == SlotState.Draining))
+            foreach (var slot in realisations.Where(slot => declared.Contains(slot.SlotName) && slot.State == SlotStatus.Draining))
             {
                 problems.Add(
                     $"slot '{slot.SlotName}' of '{environment.Name}' is draining"

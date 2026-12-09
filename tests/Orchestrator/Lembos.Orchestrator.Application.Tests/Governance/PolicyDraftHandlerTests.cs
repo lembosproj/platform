@@ -60,14 +60,14 @@ public class PolicyDraftHandlerTests
     {
         // Given
         var (actorId, policy) = await SeedAsync();
-        policy.PublishNewVersion("1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy, [], null, null, actorId,
+        policy.PublishNewVersion("1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy, [], null, null, actorId,
             approvalRequirement: new PolicyApprovalRequirement(1));
         await _database.Context.SaveChangesAsync();
         var published = policy.Versions.Single();
 
         // When
-        var draftId = await SendAsync(actorId, new DraftPolicyVersionCommand(policy.Id, "1.1.0", published.Id),
-            (policies, principal, ownership) => new DraftPolicyVersionCommandHandler(policies, principal, ownership).Handle);
+        var draftId = await SendAsync(actorId, new StartPolicyDraftCommand(policy.Id, "1.1.0", published.Id),
+            (policies, principal, ownership) => new StartPolicyDraftCommandHandler(policies, principal, ownership).Handle);
 
         // Then
         await using var reading = _database.NewContext();
@@ -82,8 +82,8 @@ public class PolicyDraftHandlerTests
     {
         // Given
         var (actorId, policy) = await SeedAsync();
-        var draftId = await SendAsync(actorId, new DraftPolicyVersionCommand(policy.Id, "1.0.0"),
-            (policies, principal, ownership) => new DraftPolicyVersionCommandHandler(policies, principal, ownership).Handle);
+        var draftId = await SendAsync(actorId, new StartPolicyDraftCommand(policy.Id, "1.0.0"),
+            (policies, principal, ownership) => new StartPolicyDraftCommandHandler(policies, principal, ownership).Handle);
         var empty = await ReadinessAsync(policy.Id, draftId);
 
         // When
@@ -103,8 +103,8 @@ public class PolicyDraftHandlerTests
         Assert.HasCount(1, draft.Rules);
         Assert.AreEqual(2, draft.ApprovalRequirement!.Approvers);
 
-        Assert.AreEqual(ReadinessState.Blocked, empty!.Single(section => section.Section == PolicySections.Rules).State);
-        Assert.IsTrue((await ReadinessAsync(policy.Id, draftId))!.All(section => section.State == ReadinessState.Ready));
+        Assert.AreEqual(ReadinessStatus.Blocked, empty!.Single(section => section.Section == PolicySections.Rules).Status);
+        Assert.IsTrue((await ReadinessAsync(policy.Id, draftId))!.All(section => section.Status == ReadinessStatus.Ready));
     }
 
     private static readonly IReadOnlyList<PolicyRuleInput> Signed =
@@ -195,12 +195,12 @@ public class PolicyDraftHandlerTests
 
     private Task<Guid> PublishAsync(Guid actorId, Guid policyId, PolicyApprovalRequirementDto approval) =>
         SendAsync(actorId,
-            new PublishPolicyVersionCommand(policyId, "1.0.0", "Enforce", "PreDeploy", Signed, ApprovalRequirement: approval),
+            new PublishPolicyVersionCommand(policyId, "1.0.0", "Enforce", "BeforeDeploy", Signed, ApprovalRequirement: approval),
             (policies, principal, ownership) => new PublishPolicyVersionCommandHandler(policies, principal, ownership).Handle);
 
     private Task<Guid> DraftAsync(Guid actorId, Guid policyId) =>
-        SendAsync(actorId, new DraftPolicyVersionCommand(policyId, "1.1.0"),
-            (policies, principal, ownership) => new DraftPolicyVersionCommandHandler(policies, principal, ownership).Handle);
+        SendAsync(actorId, new StartPolicyDraftCommand(policyId, "1.1.0"),
+            (policies, principal, ownership) => new StartPolicyDraftCommandHandler(policies, principal, ownership).Handle);
 
     private Task<Guid> SetDraftApprovalAsync(Guid actorId, Guid policyId, Guid draftId, PolicyApprovalRequirementDto approval) =>
         SendAsync(actorId, new SetPolicyDraftApprovalCommand(policyId, draftId, approval),

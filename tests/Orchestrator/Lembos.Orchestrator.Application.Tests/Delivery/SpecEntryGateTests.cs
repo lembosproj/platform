@@ -13,7 +13,7 @@ using DeliveryEnvironment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Envir
 namespace Lembos.Orchestrator.Application.Tests.Delivery;
 
 /// <summary>
-/// What a version's path says each entry gate asks, before any release is made (ADR015): the gate's own promotion-time
+/// What a version's path says each entry gate asks, before any release is made (ADR015): the gate's own on-release
 /// evaluation, with the build a release brings left as a check, and the freeze and the suspension a release waits on.
 /// </summary>
 [TestClass]
@@ -84,7 +84,7 @@ public class SpecEntryGateTests
         var (scenario, spec) = await SeedAsync();
         var policy = TestData.Policy(scenario.OwnerId, scenario.ActorId, "into-production", scope: PolicyScope.Everything);
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Warn, PolicyEvaluationPhase.PromotionTime,
+            "1", PolicyEnforcement.Warn, PolicyEvaluationPhase.OnRelease,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, scenario.ActorId,
             approvalRequirement: new PolicyApprovalRequirement(1));
         _database.Context.Policies.Add(policy);
@@ -120,7 +120,7 @@ public class SpecEntryGateTests
         var (scenario, spec) = await SeedAsync();
         var policy = TestData.Policy(scenario.OwnerId, scenario.ActorId, "helm-only", scope: PolicyScope.Everything);
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "Helm")], null, null, scenario.ActorId);
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();

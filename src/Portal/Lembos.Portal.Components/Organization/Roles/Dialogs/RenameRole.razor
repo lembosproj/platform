@@ -25,9 +25,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.UpdateRoleName.ExecuteAsync(
-            new UpdateRoleNameInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
+        var result = await Orchestrator.RenameRole.ExecuteAsync(
+            new RenameRoleInput { Id = Id, Name = _name, ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id) });
 
-        return MutationOutcome.From(result, data => data.UpdateRoleName);
+        return MutationOutcome.From(result, data => data.RenameRole);
     }
 }

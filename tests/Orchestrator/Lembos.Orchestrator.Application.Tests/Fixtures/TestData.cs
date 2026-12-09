@@ -196,7 +196,7 @@ internal static class TestData
         WorkloadSelector? workload = null,
         EnvironmentSelector? environment = null,
         PlacementMode mode = PlacementMode.Allow,
-        IEnumerable<SlotRef>? allowedSlots = null,
+        IEnumerable<SlotReference>? allowedSlots = null,
         int priority = 100) =>
         new(QualifiedName.Default(name), ownerId,
             workload ?? WorkloadSelector.Any,

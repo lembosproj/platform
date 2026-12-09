@@ -196,8 +196,8 @@ mutation RestoreUser($input: RestoreUserInput!) {
   }
 }
 
-mutation AssignRoleToUser($input: AssignRoleToUserInput!) {
-  assignRoleToUser(input: $input) {
+mutation AssignUserRole($input: AssignUserRoleInput!) {
+  assignUserRole(input: $input) {
     ...PayloadErrors
     user {
       id
@@ -205,8 +205,8 @@ mutation AssignRoleToUser($input: AssignRoleToUserInput!) {
   }
 }
 
-mutation RemoveRoleFromUser($input: RemoveRoleFromUserInput!) {
-  removeRoleFromUser(input: $input) {
+mutation RemoveUserRole($input: RemoveUserRoleInput!) {
+  removeUserRole(input: $input) {
     ...PayloadErrors
     user {
       id

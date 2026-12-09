@@ -104,18 +104,18 @@ public sealed class PublishApiSpecVersionCommandValidator : AbstractValidator<Pu
     }
 }
 
-public sealed class PublishApiSpecDraftVersionCommandValidator : AbstractValidator<PublishApiSpecDraftVersionCommand>
+public sealed class PublishApiSpecDraftCommandValidator : AbstractValidator<PublishApiSpecDraftCommand>
 {
-    public PublishApiSpecDraftVersionCommandValidator()
+    public PublishApiSpecDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionTag).NotEmpty().MaximumLength(64);
     }
 }
 
-public sealed class DraftApiSpecVersionCommandValidator : AbstractValidator<DraftApiSpecVersionCommand>
+public sealed class StartApiSpecDraftCommandValidator : AbstractValidator<StartApiSpecDraftCommand>
 {
-    public DraftApiSpecVersionCommandValidator()
+    public StartApiSpecDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionTag).NotEmpty().MaximumLength(64);

@@ -33,7 +33,7 @@ internal static class ReleaseDepartureResolver
             return [];
 
         var standing = (await workloadInstances.GetBySubjectAsync(spec.SubjectRef, ct))
-            .Where(instance => instance.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+            .Where(instance => instance.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown))
             .Where(instance => intent.EntryFor(instance.EnvironmentRef)?.Occupies(instance.SlotName) != true)
             .OrderBy(instance => instance.EnvironmentRef.Id)
             .ThenBy(instance => instance.SlotName, StringComparer.Ordinal)

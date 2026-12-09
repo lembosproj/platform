@@ -1,6 +1,6 @@
 @*
     What a release is asked on its way into one environment, as things stand now (ADR015): a freeze or a suspension
-    that holds every release, and each promotion-time policy that applies there with what it asks — in the server's
+    that holds every release, and each on-release policy that applies there with what it asks — in the server's
     words, worked out by the gate's own evaluation, so nothing here decides what a policy asks. A release asks again
     when it reaches the gate, so this says what holds now rather than promising what a release will meet.
 *@
@@ -20,7 +20,7 @@
         {
             <MudText Typo="Typo.subtitle2">Policies asked on the way in</MudText>
             <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">
-                Promotion-time policies that apply to this @Subject in @EnvironmentName.
+                On-release policies that apply to this @Subject in @EnvironmentName.
             </MudText>
 
             @foreach (var policy in Policies)

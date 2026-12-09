@@ -207,8 +207,8 @@ mutation RestoreBlueprint($input: RestoreBlueprintInput!) {
 # Drafting is the only way in: a version is published once a check has found its artifact, and only a stored
 # draft has been checked.
 
-mutation DraftBlueprintVersion($input: DraftBlueprintVersionInput!) {
-  draftBlueprintVersion(input: $input) {
+mutation StartBlueprintDraft($input: StartBlueprintDraftInput!) {
+  startBlueprintDraft(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -217,8 +217,8 @@ mutation DraftBlueprintVersion($input: DraftBlueprintVersionInput!) {
 }
 
 # Removed outright, freeing its tag: nothing can have pinned a draft.
-mutation DiscardBlueprintDraftVersion($input: DiscardBlueprintDraftVersionInput!) {
-  discardBlueprintDraftVersion(input: $input) {
+mutation DiscardBlueprintDraft($input: DiscardBlueprintDraftInput!) {
+  discardBlueprintDraft(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -226,8 +226,8 @@ mutation DiscardBlueprintDraftVersion($input: DiscardBlueprintDraftVersionInput!
   }
 }
 
-mutation PublishExistingBlueprintVersion($input: PublishExistingBlueprintVersionInput!) {
-  publishExistingBlueprintVersion(input: $input) {
+mutation PublishBlueprintDraft($input: PublishBlueprintDraftInput!) {
+  publishBlueprintDraft(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -281,8 +281,8 @@ mutation ReactivateBlueprintVersion($input: ReactivateBlueprintVersionInput!) {
 # One mutation per sheet: each saves its own section, so two people editing different parts of a draft do not
 # overwrite each other. Each answers with the blueprint; the page re-reads what it shows.
 
-mutation RenameBlueprintDraftVersion($input: RenameBlueprintDraftVersionInput!) {
-  renameBlueprintDraftVersion(input: $input) {
+mutation RenameBlueprintDraft($input: RenameBlueprintDraftInput!) {
+  renameBlueprintDraft(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -290,8 +290,8 @@ mutation RenameBlueprintDraftVersion($input: RenameBlueprintDraftVersionInput!) 
   }
 }
 
-mutation UpdateBlueprintDraftNotes($input: UpdateBlueprintDraftNotesInput!) {
-  updateBlueprintDraftNotes(input: $input) {
+mutation SetBlueprintDraftNotes($input: SetBlueprintDraftNotesInput!) {
+  setBlueprintDraftNotes(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -299,8 +299,8 @@ mutation UpdateBlueprintDraftNotes($input: UpdateBlueprintDraftNotesInput!) {
   }
 }
 
-mutation UpdateBlueprintDraftTool($input: UpdateBlueprintDraftToolInput!) {
-  updateBlueprintDraftTool(input: $input) {
+mutation SetBlueprintDraftTool($input: SetBlueprintDraftToolInput!) {
+  setBlueprintDraftTool(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -329,8 +329,8 @@ mutation SaveBlueprintDraftSourceUnchecked($input: SaveBlueprintDraftSourceUnche
   }
 }
 
-mutation UpdateBlueprintDraftComposition($input: UpdateBlueprintDraftCompositionInput!) {
-  updateBlueprintDraftComposition(input: $input) {
+mutation SetBlueprintDraftComposition($input: SetBlueprintDraftCompositionInput!) {
+  setBlueprintDraftComposition(input: $input) {
     ...PayloadErrors
     blueprint {
       id
@@ -967,8 +967,8 @@ fragment OutputFallbackFields on OutputFallback {
 }
 
 # Importing from a draft level's source: asked for, then followed until the reading it waits on lands.
-mutation ImportFromSource($input: ImportFromSourceInput!) {
-  importFromSource(input: $input) {
+mutation ImportBlueprintDraftInterface($input: ImportBlueprintDraftInterfaceInput!) {
+  importBlueprintDraftInterface(input: $input) {
     ...PayloadErrors
     blueprint {
       id

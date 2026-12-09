@@ -13,7 +13,7 @@ public static class EnvironmentTeardown
     /// <param name="slots">Each slot's lifecycle. A terminated slot no longer stands.</param>
     /// <param name="foundationStands">Whether the foundation has a deployment that stands.</param>
     public static string? Refusal(string environmentName, IEnumerable<InstanceLifecycle> slots, bool foundationStands) =>
-        foundationStands || slots.Any(lifecycle => lifecycle is not InstanceLifecycle.Terminated)
+        foundationStands || slots.Any(lifecycle => lifecycle is not InstanceLifecycle.TornDown)
             ? null
             : $"Nothing stands in '{environmentName}' to tear down.";
 }

@@ -45,7 +45,7 @@ internal static class DependencyBindingResolver
         CancellationToken ct)
     {
         var placed = (await workloadInstances.GetBySubjectAsync(dependency, ct))
-            .Where(instance => instance.EnvironmentRef.Id == environmentId && instance.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(instance => instance.EnvironmentRef.Id == environmentId && instance.Lifecycle != InstanceLifecycle.TornDown)
             .ToList();
 
         if (placed.FirstOrDefault(instance => instance.SlotName == slotName) is { } own)

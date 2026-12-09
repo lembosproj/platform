@@ -161,7 +161,7 @@ public class WebhookPublishingTests
         if (next.Type == WorkflowStepType.EvaluatePolicy)
         {
             group.CompletePolicyStep(
-                next.StepKey, new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], []),
+                next.StepKey, new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], []),
                 null);
             next = Next(group);
         }
@@ -220,11 +220,11 @@ public class WebhookPublishingTests
         return (release, new GroupExecution(release, release.LatestAttempt!, entering, _scenario.ActorId));
     }
 
-    /// <summary>The promotion-time policy an entry gate asks: one person agrees for it.</summary>
+    /// <summary>The on-release policy an entry gate asks: one person agrees for it.</summary>
     private static readonly Guid PromotionReview = Guid.CreateVersion7();
 
     /// <summary>
-    /// <see cref="EntryReached"/>, its policy step asking promotion-time policy, which asks one person from the group that
+    /// <see cref="EntryReached"/>, its policy step asking on-release policy, which asks one person from the group that
     /// owns the work or a group above it to agree. What that commit owed is published.
     /// </summary>
     private async Task<(Guid WorkflowId, GroupExecution Entry)> EntryAwaitingApprovalAsync()
@@ -236,10 +236,10 @@ public class WebhookPublishingTests
             entry.AskApprovals(
                 InstanceWorkflow.Keys.Policy,
                 new EvaluatePolicyReport(
-                    [PolicyEvaluationPhase.PromotionTime],
+                    [PolicyEvaluationPhase.OnRelease],
                     [
                         new PolicyEvaluation(
-                            PromotionReview, Guid.CreateVersion7(), "promotion-review", PolicyEvaluationPhase.PromotionTime,
+                            PromotionReview, Guid.CreateVersion7(), "promotion-review", PolicyEvaluationPhase.OnRelease,
                             PolicyEnforcement.Enforce, "a second person agrees", PolicyOutcome.Pass, null, requiredApprovals: 1,
                             approverScope: ApproverScope.OwningGroupAndAbove)
                     ]),
@@ -473,7 +473,7 @@ public class WebhookPublishingTests
 
     // ── A release going into an environment ──
 
-    // Why: promotion-time policy asks people to agree at the entry gate's policy step, before any plan exists. A receiver
+    // Why: on-release policy asks people to agree at the entry gate's policy step, before any plan exists. A receiver
     // that hears of an instance's approvals and never of a release's would leave a release waiting on people nobody
     // told. The gate is in no slot, and says which environment the release goes into.
     [TestMethod]

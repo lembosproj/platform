@@ -24,7 +24,7 @@ fragment TeardownWorkflowFields on TeardownWorkflow {
 
 # What an instance step group works on, fixed when its workflow was made.
 fragment InstanceStepGroupFields on InstanceStepGroup {
-  level
+  instanceType
   instanceId
   environmentId
   slotName
@@ -228,7 +228,7 @@ mutation DecideWorkflowStep($input: DecideWorkflowStepInput!) {
   }
 }
 
-# Decides whether a release goes into a destination its promotion-time policies ask people to agree to, for every policy
+# Decides whether a release goes into a destination its on-release policies ask people to agree to, for every policy
 # at once: a no for any stops the release there. The server refuses the person who published the version, anyone outside
 # a policy's scope, and anyone who agreed already.
 mutation DecideDestination($input: DecideDestinationInput!) {

@@ -785,29 +785,29 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
 
         // Publishing freezes the content, and a candidate still being fetched would be dropped by it unseen.
         if (version.IsCandidateCheckPending)
-            return new ReadinessItem(section, ReadinessState.Pending, "A proposed source is still being checked. Publish once its check has answered.");
+            return new ReadinessItem(section, ReadinessStatus.Pending, "A proposed source is still being checked. Publish once its check has answered.");
 
         if (version.Tool.Source is not { } source)
-            return new ReadinessItem(section, ReadinessState.Blocked, "No source yet. Save one, and its check, first.");
+            return new ReadinessItem(section, ReadinessStatus.Blocked, "No source yet. Save one, and its check, first.");
 
         if (version.IsCheckPending && version.AvailabilityStatus != BlueprintVersionAvailability.Available)
-            return new ReadinessItem(section, ReadinessState.Pending, "Its artifact is still being checked. It can be published once the check finds it.");
+            return new ReadinessItem(section, ReadinessStatus.Pending, "Its artifact is still being checked. It can be published once the check finds it.");
 
         if (version.HasDigestMismatch)
         {
-            return new ReadinessItem(section, ReadinessState.Blocked,
+            return new ReadinessItem(section, ReadinessStatus.Blocked,
                 $"It pins digest {source.Digest}, but its reference now resolves to {version.ResolvedDigest}. Pin the "
                 + "digest it resolves to, or point it at the one it pinned.");
         }
 
         return version.AvailabilityStatus switch
         {
-            BlueprintVersionAvailability.Available => new ReadinessItem(section, ReadinessState.Ready, "Found by the platform."),
+            BlueprintVersionAvailability.Available => new ReadinessItem(section, ReadinessStatus.Ready, "Found by the platform."),
 
-            BlueprintVersionAvailability.Unknown => new ReadinessItem(section, ReadinessState.Blocked,
+            BlueprintVersionAvailability.Unknown => new ReadinessItem(section, ReadinessStatus.Blocked,
                 "Not checked yet. It can be published once a check finds its artifact."),
 
-            _ => new ReadinessItem(section, ReadinessState.Blocked,
+            _ => new ReadinessItem(section, ReadinessStatus.Blocked,
                 $"The last check of its artifact found it {version.AvailabilityStatus}"
                 + (version.AvailabilityMessage is { Length: > 0 } message ? $" — {message}" : ".")
                 + (version.AvailabilityStatus == BlueprintVersionAvailability.Unauthorized
@@ -828,18 +828,18 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
             // it, and nothing would say what stands.
             ModuleTool { State: KubernetesState { Key: var key } } when key == TargetKey.Cluster
                                                                                  && BuildsCluster(version)
-                => new ReadinessItem(applying, ReadinessState.Blocked,
+                => new ReadinessItem(applying, ReadinessStatus.Blocked,
                     $"Keeps its state in the {key} this blueprint builds, so taking it down would take the record of "
                     + "what it built with it. Keep it with the platform, or in a cluster registered beside it."),
-            { IsPinned: false } => new ReadinessItem(applying, ReadinessState.Caution,
+            { IsPinned: false } => new ReadinessItem(applying, ReadinessStatus.Caution,
                 $"No {tool} version pinned: applied with the one the platform runs by default."),
-            _ => new ReadinessItem(applying, ReadinessState.Ready, applied.Applied)
+            _ => new ReadinessItem(applying, ReadinessStatus.Ready, applied.Applied)
         });
 
         var inputsSection = slot ? BlueprintSections.SlotInputs : BlueprintSections.Inputs;
         var inputs = version.InputsAt(level).ToList();
 
-        items.Add(new ReadinessItem(inputsSection, ReadinessState.Ready, Counted(inputs.Count, "Takes nothing.", "input")
+        items.Add(new ReadinessItem(inputsSection, ReadinessStatus.Ready, Counted(inputs.Count, "Takes nothing.", "input")
                                                                          + InputsNote(inputs)));
 
         foreach (var input in inputs)
@@ -854,7 +854,7 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
         var outputsSection = slot ? BlueprintSections.SlotOutputs : BlueprintSections.Outputs;
         var outputs = version.OutputsAt(level).ToList();
 
-        items.Add(new ReadinessItem(outputsSection, ReadinessState.Ready, Counted(outputs.Count, "Returns nothing.", "output")));
+        items.Add(new ReadinessItem(outputsSection, ReadinessStatus.Ready, Counted(outputs.Count, "Returns nothing.", "output")));
         items.AddRange(Blocked(outputsSection, outputs.SelectMany(output => OutputProblems(output.Name, output.Source))));
 
         items.AddRange(Blocked(outputsSection, ToolProblems(outputs, tool)));
@@ -878,33 +878,33 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
 
         if (version.ProvidersAt(level) is not { } reading)
         {
-            yield return new ReadinessItem(section, ReadinessState.Caution,
+            yield return new ReadinessItem(section, ReadinessStatus.Caution,
                 "Not read yet. The next check of its artifact reads what its module needs.");
             yield break;
         }
 
         if (!reading.Describes(version.ToolAt(level)?.Source))
         {
-            yield return new ReadinessItem(section, ReadinessState.Pending,
+            yield return new ReadinessItem(section, ReadinessStatus.Pending,
                 "Read from a source it no longer names. The check of its source reads them again.");
             yield break;
         }
 
         if (reading is ProvidersUnreadable { Reason: var why })
         {
-            yield return new ReadinessItem(section, ReadinessState.Caution, $"Its module could not be read: {why}");
+            yield return new ReadinessItem(section, ReadinessStatus.Caution, $"Its module could not be read: {why}");
             yield break;
         }
 
         var read = (ProvidersRead)reading;
 
-        yield return new ReadinessItem(section, ReadinessState.Ready, read.Requirements.Count == 0
+        yield return new ReadinessItem(section, ReadinessStatus.Ready, read.Requirements.Count == 0
             ? "Needs no provider."
             : $"Needs {string.Join(", ", read.Requirements)}.");
 
         foreach (var unsupported in read.Requirements.OfType<UnsupportedProviderRequirement>())
         {
-            yield return new ReadinessItem(section, ReadinessState.Blocked,
+            yield return new ReadinessItem(section, ReadinessStatus.Blocked,
                 $"'{unsupported}' is {unsupported.Source}, which nothing the platform reaches configures. It configures "
                 + $"{TerraformProviderSources.ConfiguredSources}, and providers that need no credential.");
         }
@@ -916,7 +916,7 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
                 is { } untagged
             && !version.ReadsInstanceMarksAt(level))
         {
-            yield return new ReadinessItem(section, ReadinessState.Caution,
+            yield return new ReadinessItem(section, ReadinessStatus.Caution,
                 $"What it makes with '{untagged}' will not carry the instance's marks: {untagged.Source} has no tags for "
                 + $"every resource. Read {BlueprintVersion.InstanceMarks} in the input its module merges into each "
                 + "resource's tags.");
@@ -937,7 +937,7 @@ public abstract class Blueprint : PublishableEntity<Principal, Group, BlueprintV
     };
 
     private protected static IEnumerable<ReadinessItem> Blocked(string section, IEnumerable<string> problems) =>
-        problems.Select(problem => new ReadinessItem(section, ReadinessState.Blocked, problem));
+        problems.Select(problem => new ReadinessItem(section, ReadinessStatus.Blocked, problem));
 
     private static IEnumerable<string> ToolProblems(IEnumerable<OutputDefinition> outputs, BlueprintToolType tool) =>
         outputs.Select(output => ToolProblem(output, tool)).OfType<string>();

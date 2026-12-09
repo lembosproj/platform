@@ -93,8 +93,8 @@ public class ExpectedConcurrencyTokenTests
     public async Task ADraftEdit_ExpectsTheRootsVersion()
     {
         // Given — a draft at version 2, then somebody else's notes move the root to 3.
-        var draftId = await _services.SendAsync<DraftApiSpecVersionCommand, Guid>(
-            new DraftApiSpecVersionCommand(_apiId, "2.0.0"));
+        var draftId = await _services.SendAsync<StartApiSpecDraftCommand, Guid>(
+            new StartApiSpecDraftCommand(_apiId, "2.0.0"));
         await _services.SendAsync<SetApiSpecDraftNotesCommand, Guid>(
             new SetApiSpecDraftNotesCommand(_apiId, draftId, "theirs"));
 

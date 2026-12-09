@@ -315,7 +315,7 @@ internal sealed class DeliveryScenario
         await context.SaveChangesAsync();
     }
 
-    /// <summary>What a walk into a stop evaluates promotion-time policy with, over one context.</summary>
+    /// <summary>What a walk into a stop evaluates on-release policy with, over one context.</summary>
     internal static PromotionPolicyCheck PromotionPolicy(OrchestratorDbContext context) =>
         new(new PolicyEvaluator(new PolicyRepository(context), NullLogger<PolicyEvaluator>.Instance),
             new ComponentRepository(context),
@@ -346,7 +346,7 @@ internal sealed class DeliveryScenario
     }
 
     /// <summary>
-    /// A promotion-time policy over everything asking for approvers from <paramref name="scope"/> before a release is
+    /// A on-release policy over everything asking for approvers from <paramref name="scope"/> before a release is
     /// walked anywhere — the only way a promotion waits for a person (ADR015). Returns the policy, which an approval
     /// names.
     /// </summary>
@@ -358,7 +358,7 @@ internal sealed class DeliveryScenario
     {
         var policy = TestData.Policy(OwnerId, ActorId, name, scope: PolicyScope.Everything);
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime, null, null, null, ActorId,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease, null, null, null, ActorId,
             approvalRequirement: new PolicyApprovalRequirement(approvers, scope));
 
         database.Context.Policies.Add(policy);
@@ -377,7 +377,7 @@ internal sealed class DeliveryScenario
     {
         var policy = TestData.Policy(OwnerId, ActorId, name, PolicyCategory.ReleaseGuard);
         var version = policy.PublishNewVersion(
-            "1", enforcement, PolicyEvaluationPhase.PreDeploy,
+            "1", enforcement, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true", "Artifacts must be signed.")],
             null, null, ActorId);
 

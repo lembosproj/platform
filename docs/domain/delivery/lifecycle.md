@@ -23,10 +23,10 @@ Draining is a slot's state on its `SlotInstance`, one slot at a time — see bel
 stateDiagram-v2
     [*] --> Pending: intent recorded
     Pending --> Live: first non-absent observation
-    Live --> Terminating: StartTerminating
-    Pending --> Terminating: StartTerminating
-    Terminating --> Terminated: CompleteTermination
-    Terminated --> Pending: Reinstate
+    Live --> TearingDown: StartTerminating
+    Pending --> TearingDown: StartTerminating
+    TearingDown --> TornDown: CompleteTermination
+    TornDown --> Pending: Reinstate
 ```
 
 A slot ends at the end of its **drain** or of its **environment's teardown** (ADR012). Both workflows wait for the slot
@@ -59,10 +59,10 @@ environment's band counts. A slot built once and asked for a newer version stand
 stateDiagram-v2
     [*] --> Pending: environment first realised
     Pending --> Live: foundation built
-    Live --> Terminating: environment teardown starts
-    Pending --> Terminating: environment teardown starts
-    Terminating --> Terminated: its destroy completes
-    Terminated --> Pending: Reinstate
+    Live --> TearingDown: environment teardown starts
+    Pending --> TearingDown: environment teardown starts
+    TearingDown --> TornDown: its destroy completes
+    TornDown --> Pending: Reinstate
 ```
 
 The landing zone every slot of an environment stands on, one per environment. It is made when the environment is
@@ -109,12 +109,12 @@ Health is a separate axis, as it is for `WorkloadInstance`.
 stateDiagram-v2
     [*] --> Pending: intent recorded
     Pending --> Live: first non-absent observation
-    Live --> Terminating: StartTerminating
-    Pending --> Terminating: StartTerminating
-    Terminating --> Live: Keep
-    Terminating --> Pending: Keep
-    Terminating --> Terminated: CompleteTermination
-    Terminated --> Pending: Reinstate
+    Live --> TearingDown: StartTerminating
+    Pending --> TearingDown: StartTerminating
+    TearingDown --> Live: Keep
+    TearingDown --> Pending: Keep
+    TearingDown --> TornDown: CompleteTermination
+    TornDown --> Pending: Reinstate
 ```
 
 `StartTerminating` is a teardown somebody asked for — a teardown workflow — or one the release of a version that no

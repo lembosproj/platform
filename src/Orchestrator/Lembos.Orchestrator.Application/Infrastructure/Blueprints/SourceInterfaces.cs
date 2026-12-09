@@ -281,20 +281,20 @@ internal sealed class InspectStepContext(GroupExecution execution, InspectWorkfl
 /// </summary>
 /// <param name="Level">An <c>EnvironmentLevel</c>: <c>Foundation</c> or <c>Slot</c>.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record ImportFromSourceCommand(
+public sealed record ImportBlueprintDraftInterfaceCommand(
     Guid Id,
     Guid VersionId,
     string? Level,
     bool Inputs = false,
-    bool Outputs = false) : ICommand<ImportFromSourceCommand>;
+    bool Outputs = false) : ICommand<ImportBlueprintDraftInterfaceCommand>;
 
-internal sealed class ImportFromSourceCommandHandler(
+internal sealed class ImportBlueprintDraftInterfaceCommandHandler(
     IBlueprintRepository repository,
     ISourceInterfaceRepository observations,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ImportFromSourceCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<ImportBlueprintDraftInterfaceCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ImportFromSourceCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(ImportBlueprintDraftInterfaceCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);

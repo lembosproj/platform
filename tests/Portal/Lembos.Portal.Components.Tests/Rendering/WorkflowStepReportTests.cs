@@ -328,7 +328,7 @@ public sealed class WorkflowStepReportTests : PortalTestContext
             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
             {
                 Type = WorkflowStepType.EvaluatePolicy,
-                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime],
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan],
                 Blocks = false
             })
         });
@@ -339,7 +339,7 @@ public sealed class WorkflowStepReportTests : PortalTestContext
 
         // Then
         Assert.DoesNotContain("No policy applies here.", cut.Markup);
-        Assert.Contains("Asks the plan-time rules that apply here.", cut.Markup);
+        Assert.Contains("Asks the on-plan rules that apply here.", cut.Markup);
     }
 
     /// <summary>A policy step waiting for two policies' people; the reader may decide the second only where it says so.</summary>
@@ -354,7 +354,7 @@ public sealed class WorkflowStepReportTests : PortalTestContext
             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
             {
                 Type = WorkflowStepType.EvaluatePolicy,
-                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
                 Blocks = false,
                 Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
                     new { PolicyId = guard, PolicyName = "Production guard", Outcome = PolicyOutcome.Pass, RequiresApproval = true, RequiredApprovals = 2 },
@@ -408,7 +408,7 @@ public sealed class WorkflowStepReportTests : PortalTestContext
             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
             {
                 Type = WorkflowStepType.EvaluatePolicy,
-                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime],
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan],
                 Blocks = false,
                 Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
                     new { PolicyId = guard, PolicyName = "Production guard", Outcome = PolicyOutcome.Pass, RequiresApproval = true, RequiredApprovals = 1 }),
@@ -560,7 +560,7 @@ public sealed class WorkflowStepReportTests : PortalTestContext
             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
             {
                 Type = WorkflowStepType.EvaluatePolicy,
-                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
                 Blocks = false,
                 Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
                     new { PolicyId = Guid.CreateVersion7(), PolicyName = "Production guard", Outcome = PolicyOutcome.Pass, RequiresApproval = true, RequiredApprovals = 1 }),

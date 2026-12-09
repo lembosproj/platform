@@ -34,7 +34,7 @@ public static class BuiltInPolicies
             PolicyCategory.ReleaseGuard,
             // Work at every instance, whatever it realises: a component, a resource, an environment or a slot level.
             PolicyScope.Everything,
-            PolicyEvaluationPhase.PreDeploy,
+            PolicyEvaluationPhase.BeforeDeploy,
             PolicyEnforcement.Enforce,
             Rules: [],
             Conditions:
@@ -53,7 +53,7 @@ public static class BuiltInPolicies
             ownerId,
             PolicyCategory.EnvironmentLifecycle,
             PolicyScope.Everything,
-            PolicyEvaluationPhase.DecommissionTime,
+            PolicyEvaluationPhase.BeforeTeardown,
             PolicyEnforcement.Enforce,
             Rules: [],
             Conditions: [PolicyRule.Equals(PolicyFact.EnvironmentStage, EnvironmentStage.Production.Value)],
@@ -69,7 +69,7 @@ public static class BuiltInPolicies
             ownerId,
             PolicyCategory.EnvironmentLifecycle,
             PolicyScope.ForTypes(CatalogEntityTypes.Resource),
-            PolicyEvaluationPhase.DecommissionTime,
+            PolicyEvaluationPhase.BeforeTeardown,
             PolicyEnforcement.Enforce,
             Rules: [],
             Conditions: [PolicyRule.Equals(PolicyFact.InstanceType, PolicyFact.ValueOf(InstanceType.Resource))],
@@ -82,7 +82,7 @@ public static class BuiltInPolicies
             ownerId,
             PolicyCategory.RuntimeSecurityPosture,
             PolicyScope.ForTypes(CatalogEntityTypes.Component),
-            PolicyEvaluationPhase.PreDeploy,
+            PolicyEvaluationPhase.BeforeDeploy,
             // Seeded as Warn rather than Enforce: signing is a capability an organization
             // adopts over time, and a brand-new platform that hard-blocked every unsigned
             // artifact would be unusable on day one. Tightening it to Enforce is then a

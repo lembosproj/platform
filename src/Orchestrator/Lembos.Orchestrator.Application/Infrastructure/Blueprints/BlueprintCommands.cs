@@ -233,16 +233,16 @@ internal sealed class ChangeBlueprintOwnerCommandHandler(
 /// </para>
 /// </remarks>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsArchive)]
-public sealed record DiscardBlueprintDraftVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<DiscardBlueprintDraftVersionCommand>;
+public sealed record DiscardBlueprintDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<DiscardBlueprintDraftCommand>;
 
-internal sealed class DiscardBlueprintDraftVersionCommandHandler(
+internal sealed class DiscardBlueprintDraftCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DiscardBlueprintDraftVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<DiscardBlueprintDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        DiscardBlueprintDraftVersionCommand request,
+        DiscardBlueprintDraftCommand request,
         CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();
@@ -263,16 +263,16 @@ internal sealed class DiscardBlueprintDraftVersionCommandHandler(
 /// version's artifact, and only a stored draft has been checked.
 /// </summary>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record PublishExistingBlueprintVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<PublishExistingBlueprintVersionCommand>;
+public sealed record PublishBlueprintDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<PublishBlueprintDraftCommand>;
 
-internal sealed class PublishExistingBlueprintVersionCommandHandler(
+internal sealed class PublishBlueprintDraftCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<PublishExistingBlueprintVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<PublishBlueprintDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        PublishExistingBlueprintVersionCommand request,
+        PublishBlueprintDraftCommand request,
         CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();

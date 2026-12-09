@@ -31,10 +31,10 @@ public sealed class FoundationInstance : EnvironmentInstance
     /// <summary>Starts taking the foundation down: the last level an environment teardown destroys.</summary>
     public void StartTerminating(Guid? modifiedByUserId)
     {
-        if (Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             return;
 
-        Lifecycle = InstanceLifecycle.Terminating;
+        Lifecycle = InstanceLifecycle.TearingDown;
         Touch(modifiedByUserId);
 
         RaiseDomainEvent(new EnvironmentInstanceTerminatingDomainEvent(Id, EnvironmentRef.Id, null));
@@ -42,10 +42,10 @@ public sealed class FoundationInstance : EnvironmentInstance
 
     public void CompleteTermination(Guid? modifiedByUserId)
     {
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             return;
 
-        Lifecycle = InstanceLifecycle.Terminated;
+        Lifecycle = InstanceLifecycle.TornDown;
         Observed = EnvironmentObservedState.Nothing;
         Touch(modifiedByUserId);
 
@@ -61,7 +61,7 @@ public sealed class FoundationInstance : EnvironmentInstance
     {
         ArgumentNullException.ThrowIfNull(desired);
 
-        if (Lifecycle != InstanceLifecycle.Terminated)
+        if (Lifecycle != InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException($"The foundation is {Lifecycle}. Only a torn-down one is reinstated.");
 
         ResetTo(desired);

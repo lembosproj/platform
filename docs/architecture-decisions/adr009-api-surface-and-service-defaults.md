@@ -132,8 +132,8 @@ type that implements an interface it reaches, however the type was found. An int
 into the contract. `SchemaSurfaceTests` asserts every payload in the public schema is one a public mutation returns.
 
 **The id it re-reads is the input's, not the command's return value.** Most commands return the
-affected aggregate's id and the two match, but drafting commands — `DraftApiSpecVersion`,
-`DraftBlueprintVersion`, `PublishEnvironmentVersion` — return the *child's*
+affected aggregate's id and the two match, but drafting commands — `StartApiSpecDraft`,
+`StartBlueprintDraft`, `PublishEnvironmentVersion` — return the *child's*
 id, which is the one thing the caller cannot derive. Re-reading that would answer null.
 
 **The payload is there from the first release** because it cannot be added later without changing every mutation's

@@ -364,8 +364,8 @@
             consequence: "Nothing can have realised a draft, so nothing breaks — and nothing of it can be recovered.",
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
-            command: async () => MutationOutcome.From(await Orchestrator.DiscardEnvironmentDraftVersion.ExecuteAsync(
-                new DiscardEnvironmentDraftVersionInput { Id = Id, VersionId = version.Id }), data => data.DiscardEnvironmentDraftVersion),
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardEnvironmentDraft.ExecuteAsync(
+                new DiscardEnvironmentDraftInput { Id = Id, VersionId = version.Id }), data => data.DiscardEnvironmentDraft),
             confirmColor: Color.Error);
 
     private Task EditBlueprintVersion(IGetEnvironment_Environment_Versions version) =>
@@ -583,8 +583,8 @@
             consequence: "Not a cordon: a cordoned slot still takes updates to what runs there, and a freeze holds those too.",
             confirmLabel: "Freeze",
             success: "Releases frozen.",
-            command: async reason => MutationOutcome.From(await Orchestrator.FreezeEnvironmentReleases
-                .ExecuteAsync(new FreezeEnvironmentReleasesInput { Id = environment.Id, Reason = reason }), data => data.FreezeEnvironmentReleases));
+            command: async reason => MutationOutcome.From(await Orchestrator.SuspendEnvironmentReleases
+                .ExecuteAsync(new SuspendEnvironmentReleasesInput { Id = environment.Id, Reason = reason }), data => data.SuspendEnvironmentReleases));
 
     private Task UnfreezeReleases(IGetEnvironment_Environment environment) =>
         ConfirmAsync(
@@ -593,8 +593,8 @@
             consequence: environment.ReleaseFreezeReason is { Length: > 0 } why ? $"It was frozen: {why}" : null,
             confirmLabel: "Lift freeze",
             success: "Release freeze lifted.",
-            command: async () => MutationOutcome.From(await Orchestrator.UnfreezeEnvironmentReleases
-                .ExecuteAsync(new UnfreezeEnvironmentReleasesInput { Id = environment.Id }), data => data.UnfreezeEnvironmentReleases));
+            command: async () => MutationOutcome.From(await Orchestrator.ResumeEnvironmentReleases
+                .ExecuteAsync(new ResumeEnvironmentReleasesInput { Id = environment.Id }), data => data.ResumeEnvironmentReleases));
 
     // ── Tearing a slot down ──
 
@@ -616,7 +616,7 @@
                 { nameof(Forms.DrainSlotDialog.TearsDown), true },
                 { nameof(Forms.DrainSlotDialog.IsProduction), EnvironmentStages.IsProduction(environment.Stage) },
                 { nameof(Forms.DrainSlotDialog.Current), slot.DrainingUntil },
-                { nameof(Forms.DrainSlotDialog.CurrentReason), slot.SlotState == SlotState.Draining ? slot.StateReason : null },
+                { nameof(Forms.DrainSlotDialog.CurrentReason), slot.SlotStatus == SlotStatus.Draining ? slot.StateReason : null },
                 { nameof(Forms.DrainSlotDialog.OnMade), (Action<Guid>)(id => made = id) }
             });
 
@@ -631,7 +631,7 @@
     private static IReadOnlyList<string> SlotsToTearDown(IGetEnvironment_Environment environment) =>
     [
         .. environment.Instances
-            .Where(slot => slot.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+            .Where(slot => slot.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown))
             .Select(slot => slot.SlotName)
     ];
 
@@ -662,8 +662,8 @@
             title: $"Recreate '{slot.SlotName}'?",
             message: $"The slot is built again from {environment.EffectiveVersion?.VersionTag ?? "the version in force"} — "
                      + "as it is declared now, on the target it names now."
-                     + (slot.SlotState is SlotState.Cordoned or SlotState.Draining
-                         ? $" It was {slot.SlotState.Value.ToString().ToLowerInvariant()} before the teardown, and comes back schedulable."
+                     + (slot.SlotStatus is SlotStatus.Cordoned or SlotStatus.Draining
+                         ? $" It was {slot.SlotStatus.Value.ToString().ToLowerInvariant()} before the teardown, and comes back schedulable."
                          : string.Empty),
             consequence: EnvironmentStages.IsProduction(environment.Stage)
                 ? "Each level is planned first and waits for somebody to approve it, as any production build does."
@@ -687,7 +687,7 @@
                 (IReadOnlyList<string>)
                 [
                     .. environment.Instances
-                        .Where(instance => instance.Lifecycle is not InstanceLifecycle.Terminated)
+                        .Where(instance => instance.Lifecycle is not InstanceLifecycle.TornDown)
                         .Select(instance => instance.SlotName)
                         .Order(StringComparer.Ordinal)
                 ]

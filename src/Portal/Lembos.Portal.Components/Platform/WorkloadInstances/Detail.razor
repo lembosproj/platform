@@ -510,10 +510,10 @@
     private IReadOnlyList<EntityAction> ActionsFor(IGetWorkloadInstance_WorkloadInstance instance) =>
         instance.Lifecycle switch
         {
-            InstanceLifecycle.Terminating =>
+            InstanceLifecycle.TearingDown =>
             [
                 // Straight from the instance: a teardown that stopped short used to need Keep, then a new teardown.
-                .. instance.Standing is { State: StandingState.TeardownStopped, Work: { } stopped }
+                .. instance.Standing is { Status: StandingStatus.TeardownStopped, Work: { } stopped }
                     ?
                     [
                         new EntityAction("Tear down again", LembosIcons.Ui.Delete, PermissionNames.AutomationWorkflowsWrite,
@@ -522,7 +522,7 @@
                     : Array.Empty<EntityAction>(),
                 new EntityAction("Keep", LembosIcons.Ui.Restore, PermissionNames.AutomationWorkflowsWrite, Opens(KeepDialog))
             ],
-            InstanceLifecycle.Terminated => [],
+            InstanceLifecycle.TornDown => [],
             _ =>
             [
                 .. instance is { Lifecycle: InstanceLifecycle.Live, Drift: { } drift }
@@ -716,7 +716,7 @@
     /// Terminated chip.
     /// </remarks>
     private static string AppliedFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
-        instance.Standing.State is StandingState.TornDown or StandingState.NotBuilt ? "nothing stands"
+        instance.Standing.Status is StandingStatus.TornDown or StandingStatus.NotBuilt ? "nothing stands"
         : OutOfDate(instance) ? "out of date"
         : "up to date";
 

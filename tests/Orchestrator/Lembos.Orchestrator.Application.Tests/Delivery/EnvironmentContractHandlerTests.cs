@@ -147,7 +147,7 @@ public class EnvironmentContractHandlerTests
 
         // Then
         var inputs = readiness!.Single(section => section.Section == BlueprintSections.Inputs);
-        Assert.AreEqual(ReadinessState.Blocked, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, inputs.Status);
         Assert.Contains("cluster_name", inputs.Note);
     }
 
@@ -217,8 +217,8 @@ public class EnvironmentContractHandlerTests
 
         // When
         var composition = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() =>
-            new UpdateBlueprintDraftCompositionCommandHandler(repository, principal, ownership)
-                .Handle(new UpdateBlueprintDraftCompositionCommand(seeded.Web.Id, seeded.Draft.Id, KeepSlotLevel: true), CancellationToken.None)
+            new SetBlueprintDraftCompositionCommandHandler(repository, principal, ownership)
+                .Handle(new SetBlueprintDraftCompositionCommand(seeded.Web.Id, seeded.Draft.Id, KeepSlotLevel: true), CancellationToken.None)
                 .AsTask());
         var fallback = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() =>
             new SetOutputFallbackCommandHandler(repository, principal, ownership)

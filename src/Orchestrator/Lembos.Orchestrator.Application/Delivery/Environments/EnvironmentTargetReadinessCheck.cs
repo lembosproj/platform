@@ -43,7 +43,7 @@ internal static class EnvironmentTargetReadinessCheck
             else if (target.Status == ExecutionTargetStatus.Decommissioned)
                 items.Add(Blocked($"'{target.Name}' is decommissioned, so nothing could be built there."));
             else if (!target.IsAcceptingWork)
-                items.Add(new ReadinessItem(EnvironmentSections.RunsOn, ReadinessState.Caution,
+                items.Add(new ReadinessItem(EnvironmentSections.RunsOn, ReadinessStatus.Caution,
                     $"'{target.Name}' is {target.Status} and takes no new work until it is active again."));
         }
 
@@ -92,5 +92,5 @@ internal static class EnvironmentTargetReadinessCheck
             yield return ("slot level", slot);
     }
 
-    private static ReadinessItem Blocked(string note) => new(EnvironmentSections.RunsOn, ReadinessState.Blocked, note);
+    private static ReadinessItem Blocked(string note) => new(EnvironmentSections.RunsOn, ReadinessStatus.Blocked, note);
 }

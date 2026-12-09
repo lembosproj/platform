@@ -29,13 +29,13 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
 
     public PlacementMode Mode { get; private set; }
 
-    private readonly List<SlotRef> _allowedSlots = [];
+    private readonly List<SlotReference> _allowedSlots = [];
 
     /// <summary>
     /// The concrete slots an admitted workload may occupy: a ceiling, not a decision. Empty, the ordinary case, permits
     /// any slot. Always empty on a <see cref="PlacementMode.Deny"/> rule.
     /// </summary>
-    public IReadOnlyList<SlotRef> AllowedSlots => _allowedSlots.AsReadOnly();
+    public IReadOnlyList<SlotReference> AllowedSlots => _allowedSlots.AsReadOnly();
 
     public bool RestrictsSlots => _allowedSlots.Count > 0;
 
@@ -54,7 +54,7 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
         WorkloadSelector workloadSelector,
         EnvironmentSelector environmentSelector,
         PlacementMode mode,
-        IEnumerable<SlotRef>? allowedSlots,
+        IEnumerable<SlotReference>? allowedSlots,
         int priority,
         string? description,
         Guid? createdById)
@@ -99,7 +99,7 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
         WorkloadSelector workloadSelector,
         EnvironmentSelector environmentSelector,
         PlacementMode mode,
-        IEnumerable<SlotRef>? allowedSlots,
+        IEnumerable<SlotReference>? allowedSlots,
         int priority,
         string? description,
         Guid? createdById)
@@ -139,7 +139,7 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
 
         return _allowedSlots.Count == 0
             ? wanted
-            : [.. wanted.Where(slot => _allowedSlots.Contains(new SlotRef(environmentRef, slot.Name)))];
+            : [.. wanted.Where(slot => _allowedSlots.Contains(new SlotReference(environmentRef, slot.Name)))];
     }
 
     // ── Mutations ──
@@ -169,7 +169,7 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
     }
 
     /// <summary>Sets or lifts the slot restriction. Empty lifts it.</summary>
-    public void UpdateAllowedSlots(IEnumerable<SlotRef>? allowedSlots, Guid? modifiedByUserId)
+    public void UpdateAllowedSlots(IEnumerable<SlotReference>? allowedSlots, Guid? modifiedByUserId)
     {
         var slots = NormaliseSlots(allowedSlots);
 
@@ -291,6 +291,6 @@ public class PlacementRule : OwnedEntity<Principal, Group>, IAggregateRoot, IHas
 
     // De-duplicated and sorted, so two rules listing the same slots in a different order are the same
     // rule and an unchanged edit is recognised as one.
-    private static List<SlotRef> NormaliseSlots(IEnumerable<SlotRef>? slots) =>
+    private static List<SlotReference> NormaliseSlots(IEnumerable<SlotReference>? slots) =>
         [.. (slots ?? []).Distinct().OrderBy(slot => slot.ToString(), StringComparer.Ordinal)];
 }

@@ -6,7 +6,7 @@ namespace Lembos.Orchestrator.GraphQL.Catalog.Apis;
 
 /// <remarks>
 /// Every mutation's payload holds the Api, re-read by the input's id rather than the command's return value (see
-/// ADR009). <c>DraftApiSpecVersion</c> and <c>PublishApiSpecVersion</c> return the version's id, so re-reading that
+/// ADR009). <c>StartApiSpecDraft</c> and <c>PublishApiSpecVersion</c> return the version's id, so re-reading that
 /// would return null. Only <c>createApi</c> uses the returned id.
 /// </remarks>
 [MutationType]
@@ -100,16 +100,16 @@ public static partial class ApiMutations
         }, ApiPayload.Of, ApiPayload.Refused);
 
     /// <summary>Starts a spec version as a draft — empty, or from another version's document.</summary>
-    [Operation<DraftApiSpecVersionCommand>]
-    public static Task<ApiPayload> DraftApiSpecVersionAsync(
-        DraftApiSpecVersionCommand input,
+    [Operation<StartApiSpecDraftCommand>]
+    public static Task<ApiPayload> StartApiSpecDraftAsync(
+        StartApiSpecDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
             // Returns the new version's id, not the Api's — see the note on this class.
-            await mediator.SendAsync<DraftApiSpecVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<StartApiSpecDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ApiPayload.Of, ApiPayload.Refused);
 
@@ -176,15 +176,15 @@ public static partial class ApiMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, ApiPayload.Of, ApiPayload.Refused);
 
-    [Operation<PublishApiSpecDraftVersionCommand>]
-    public static Task<ApiPayload> PublishApiSpecDraftVersionAsync(
-        PublishApiSpecDraftVersionCommand input,
+    [Operation<PublishApiSpecDraftCommand>]
+    public static Task<ApiPayload> PublishApiSpecDraftAsync(
+        PublishApiSpecDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PublishApiSpecDraftVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<PublishApiSpecDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ApiPayload.Of, ApiPayload.Refused);
 

@@ -21,7 +21,7 @@ public sealed class ReleaseWorkflow : InstanceWorkflow
     {
     }
 
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.PreDeploy;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeDeploy;
 
     /// <summary>When it first deployed in a production environment; null until it has.</summary>
     public DateTimeOffset? ReachedProductionAt { get; private set; }

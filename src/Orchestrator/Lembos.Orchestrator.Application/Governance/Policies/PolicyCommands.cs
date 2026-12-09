@@ -204,18 +204,18 @@ internal sealed class ChangePolicyOwnerCommandHandler(
 /// </summary>
 /// <remarks>Returns the new version's id, because the caller cannot work it out.</remarks>
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
-public sealed record DraftPolicyVersionCommand(
+public sealed record StartPolicyDraftCommand(
     Guid Id,
     string VersionTag,
     Guid? CopyFromVersionId = null,
-    string? Description = null) : ICommand<DraftPolicyVersionCommand>;
+    string? Description = null) : ICommand<StartPolicyDraftCommand>;
 
-internal sealed class DraftPolicyVersionCommandHandler(
+internal sealed class StartPolicyDraftCommandHandler(
     IPolicyRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DraftPolicyVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<StartPolicyDraftCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(DraftPolicyVersionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(StartPolicyDraftCommand request, CancellationToken cancellationToken)
     {
         var policy = await PolicyHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 
@@ -237,7 +237,7 @@ internal sealed class DraftPolicyVersionCommandHandler(
 /// rule in Warn first is how a guardrail gets adopted without an outage.
 /// </param>
 /// <param name="EvaluationPhase">
-/// When the rules run: <c>PlanTime</c>, <c>PreDeploy</c>, <c>PromotionTime</c> or <c>DecommissionTime</c>.
+/// When the rules run: <c>OnPlan</c>, <c>BeforeDeploy</c>, <c>OnRelease</c> or <c>BeforeTeardown</c>.
 /// </param>
 /// <param name="Conditions">
 /// Which intents the version applies to, for example <c>environment.stage = prod</c>, as distinct from what it
@@ -248,7 +248,7 @@ internal sealed class DraftPolicyVersionCommandHandler(
 /// </param>
 /// <param name="ReleaseQueue">
 /// How a destination that the version covers takes releases that arrive while another release deploys there:
-/// <c>NewestWins</c>, <c>InOrder</c> or <c>Alongside</c>. Only for promotion-time versions (ADR015).
+/// <c>NewestWins</c>, <c>InOrder</c> or <c>Alongside</c>. Only for on-release versions (ADR015).
 /// </param>
 /// <param name="ExternalEvaluatorRef">
 /// For a condition that the declarative form cannot express (OPA, CEL). A version that delegates to an external
@@ -297,7 +297,7 @@ internal sealed class PublishPolicyVersionCommandHandler(
 
 /// <param name="Enforcement"><c>Enforce</c>, <c>Warn</c> or <c>Audit</c>.</param>
 /// <param name="EvaluationPhase">
-/// <c>PlanTime</c>, <c>PreDeploy</c>, <c>PromotionTime</c> or <c>DecommissionTime</c>.
+/// <c>OnPlan</c>, <c>BeforeDeploy</c>, <c>OnRelease</c> or <c>BeforeTeardown</c>.
 /// </param>
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
 public sealed record SetPolicyDraftEnforcementCommand(
@@ -493,16 +493,16 @@ internal sealed class DiscardPolicyDraftCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.GovernancePoliciesWrite)]
-public sealed record PublishExistingPolicyVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<PublishExistingPolicyVersionCommand>;
+public sealed record PublishPolicyDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<PublishPolicyDraftCommand>;
 
-internal sealed class PublishExistingPolicyVersionCommandHandler(
+internal sealed class PublishPolicyDraftCommandHandler(
     IPolicyRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<PublishExistingPolicyVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<PublishPolicyDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        PublishExistingPolicyVersionCommand request,
+        PublishPolicyDraftCommand request,
         CancellationToken cancellationToken)
     {
         var policy = await PolicyHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);

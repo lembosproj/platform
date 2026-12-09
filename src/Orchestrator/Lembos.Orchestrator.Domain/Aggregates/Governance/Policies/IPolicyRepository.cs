@@ -12,7 +12,7 @@ public interface IPolicyRepository : IRepository<Policy>, IPolicyReader
 
 /// <summary>Reading <see cref="Policy"/> without the means to change it.</summary>
 /// <remarks>
-/// Evaluation takes this, including the evaluation a walk preview runs for promotion-time policy. That is a query and
+/// Evaluation takes this, including the evaluation a walk preview runs for on-release policy. That is a query and
 /// must not be able to write (ADR008).
 /// </remarks>
 public interface IPolicyReader

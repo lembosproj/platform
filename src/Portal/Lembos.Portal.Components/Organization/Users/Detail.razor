@@ -552,8 +552,8 @@
             consequence: "Unless another role they hold grants the same permissions. It takes effect once Identity holds it, usually within seconds; their page says so until then.",
             confirmLabel: "Remove",
             success: "Role removed.",
-            command: async () => MutationOutcome.From(await Orchestrator.RemoveRoleFromUser
-                .ExecuteAsync(new RemoveRoleFromUserInput { Id = Id, RoleId = role.Id }), data => data.RemoveRoleFromUser));
+            command: async () => MutationOutcome.From(await Orchestrator.RemoveUserRole
+                .ExecuteAsync(new RemoveUserRoleInput { Id = Id, RoleId = role.Id }), data => data.RemoveUserRole));
 
     private Task ResendInvitation(IGetUser_User user) =>
         ConfirmAsync(

@@ -32,18 +32,18 @@ internal static class BlueprintReadinessCheck
         var outsideContract = version.EveryInput.SelectMany(at =>
             contract.Problems(at.Input).Select(problem => new ReadinessItem(
                 at.Level == EnvironmentLevel.Slot ? BlueprintSections.SlotInputs : BlueprintSections.Inputs,
-                ReadinessState.Blocked,
+                ReadinessStatus.Blocked,
                 problem)));
 
         List<ReadinessItem> generates = version is not EnvironmentBlueprintVersion { GeneratesTargets.Count: > 0 } environment
             ? []
             :
             [
-                new ReadinessItem(BlueprintSections.Generates, ReadinessState.Ready, environment.GeneratesTargets.Count == 1
+                new ReadinessItem(BlueprintSections.Generates, ReadinessStatus.Ready, environment.GeneratesTargets.Count == 1
                     ? "1 target."
                     : $"{environment.GeneratesTargets.Count} targets."),
                 .. BlueprintCompositions.PublishProblems(environment)
-                    .Select(problem => new ReadinessItem(BlueprintSections.Generates, ReadinessState.Blocked, problem))
+                    .Select(problem => new ReadinessItem(BlueprintSections.Generates, ReadinessStatus.Blocked, problem))
             ];
 
         return blueprint.ReadinessOf(version).With([.. outsideContract, .. generates]);

@@ -26,9 +26,9 @@ discarded.
 What spans sections is `ReadinessOf`'s. Publishing refuses from it, and the version's `readiness` field shows it:
 
 - A version asking for nothing — no rule, approval, queue or evaluator — would always pass, so it is blocked.
-- A release queue means something only at promotion.
+- A release queue means something only on release.
 - A row the phase decides before anything is asked never holds there. Decommission is asked only of work that destroys,
-  and promotion only ever applies (`PolicyPhaseFacts`). So a decommission-time condition `instance.operation is apply`
+  and a release only ever applies (`PolicyPhaseFacts`). So a before-teardown condition `instance.operation is apply`
   would apply the version to nothing, and the same row as a rule would fail everything.
 - A version naming an external evaluator gets a caution: the evaluator is never consulted.
 
@@ -147,12 +147,12 @@ so a seeder cannot leave behind a policy that exists, looks configured, and deci
 written once rather than reconciled on every start, because tightening a built-in guardrail is meant
 to be a versioned act an operator performs.
 
-| Seeded                             | Phase            | Enforcement | Why                                                                                                                                                                                               |
-|------------------------------------|------------------|-------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `lembos/production-release-guard`  | PreDeploy        | Enforce     | A production build or deploy needs a second person to agree to its plan                                                                                                                           |
-| `lembos/production-teardown-guard` | DecommissionTime | Enforce     | Tearing down production needs two approvals                                                                                                                                                       |
-| `lembos/resource-teardown-guard`   | DecommissionTime | Enforce     | Tearing down a resource takes its data with it, wherever it is, so a second person agrees to every one                                                                                            |
-| `lembos/signed-artifact-guard`     | PreDeploy        | **Warn**    | Signing is a capability an organization adopts over time; a new platform that hard-blocked every unsigned artifact would be unusable on day one, so tightening this is a deliberate versioned act |
+| Seeded                             | Phase          | Enforcement | Why                                                                                                                                                                                               |
+|------------------------------------|----------------|-------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `lembos/production-release-guard`  | BeforeDeploy   | Enforce     | A production build or deploy needs a second person to agree to its plan                                                                                                                           |
+| `lembos/production-teardown-guard` | BeforeTeardown | Enforce     | Tearing down production needs two approvals                                                                                                                                                       |
+| `lembos/resource-teardown-guard`   | BeforeTeardown | Enforce     | Tearing down a resource takes its data with it, wherever it is, so a second person agrees to every one                                                                                            |
+| `lembos/signed-artifact-guard`     | BeforeDeploy   | **Warn**    | Signing is a capability an organization adopts over time; a new platform that hard-blocked every unsigned artifact would be unusable on day one, so tightening this is a deliberate versioned act |
 
 The three guards that ask for people take the default scope, and so does the signed-artifact guard's warning, which
 asks for one person: members of the group that owns the work, or of a group above it, who hold

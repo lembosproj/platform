@@ -54,9 +54,9 @@ internal static class PolicyVersionRules
     }
 }
 
-public sealed class DraftPolicyVersionCommandValidator : AbstractValidator<DraftPolicyVersionCommand>
+public sealed class StartPolicyDraftCommandValidator : AbstractValidator<StartPolicyDraftCommand>
 {
-    public DraftPolicyVersionCommandValidator()
+    public StartPolicyDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionTag).NotEmpty().MaximumLength(64);

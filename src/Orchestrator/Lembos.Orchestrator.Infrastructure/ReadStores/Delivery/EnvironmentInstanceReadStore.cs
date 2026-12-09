@@ -27,10 +27,10 @@ internal sealed class EnvironmentInstanceReadStore(OrchestratorDbContext context
         var refs = environments.Select(id => EntityRef.To(DeliveryEntityTypes.Environment, id)).ToList();
 
         var foundations = await context.FoundationInstances.AsNoTracking()
-            .Where(level => refs.Contains(level.EnvironmentRef) && level.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(level => refs.Contains(level.EnvironmentRef) && level.Lifecycle != InstanceLifecycle.TornDown)
             .ToListAsync(ct);
         var slots = await context.SlotInstances.AsNoTracking()
-            .Where(level => refs.Contains(level.EnvironmentRef) && level.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(level => refs.Contains(level.EnvironmentRef) && level.Lifecycle != InstanceLifecycle.TornDown)
             .ToListAsync(ct);
 
         var builtFoundations = foundations
@@ -165,15 +165,15 @@ internal sealed class EnvironmentInstanceReadStore(OrchestratorDbContext context
         IReadOnlyDictionary<Guid, InstanceEnvironment> environments)
     {
         var environment = environments.GetValueOrDefault(instance.EnvironmentRef.Id);
-        SlotState? slotState = environment?.DeclaredSlots.Contains(instance.SlotName) == true ? instance.State : null;
+        SlotStatus? slotStatus = environment?.DeclaredSlots.Contains(instance.SlotName) == true ? instance.State : null;
 
-        return Map(instance, environment?.Name ?? instance.EnvironmentRef.Id.ToString(), slotState);
+        return Map(instance, environment?.Name ?? instance.EnvironmentRef.Id.ToString(), slotStatus);
     }
 
     private static SlotInstanceModel Map(
         SlotInstance instance,
         string environmentName,
-        SlotState? slotState) => new(
+        SlotStatus? slotStatus) => new(
         instance.Id,
         instance.EnvironmentRef.Id,
         environmentName,
@@ -187,8 +187,8 @@ internal sealed class EnvironmentInstanceReadStore(OrchestratorDbContext context
         instance.IsOutOfDate,
         instance.IsLive,
         instance.IsStanding,
-        slotState,
-        instance.IsStanding && slotState == SlotState.Schedulable,
+        slotStatus,
+        instance.IsStanding && slotStatus == SlotStatus.Schedulable,
         instance.DesiredSetAt,
         instance.ObservedAt,
         instance.LastHealthyAt,

@@ -7,15 +7,15 @@ namespace Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 /// The facts that every intent asked at a phase is supplied with, and the one value each always has there.
 /// </summary>
 /// <remarks>
-/// Decommission is asked only of work that destroys, and a promotion only ever applies (ADR015). Written once, so the
+/// Before teardown is asked only of work that destroys, and a release only ever applies (ADR015). Written once, so the
 /// evaluation that supplies these facts and a draft's readiness that reads them cannot disagree.
 /// </remarks>
 public static class PolicyPhaseFacts
 {
     public static IReadOnlyList<(PolicyFact Fact, string Value)> FixedAt(PolicyEvaluationPhase phase) => phase switch
     {
-        PolicyEvaluationPhase.DecommissionTime => [(PolicyFact.InstanceOperation, PolicyFact.ValueOf(InstanceOperation.Destroy))],
-        PolicyEvaluationPhase.PromotionTime => [(PolicyFact.InstanceOperation, PolicyFact.ValueOf(InstanceOperation.Apply))],
+        PolicyEvaluationPhase.BeforeTeardown => [(PolicyFact.InstanceOperation, PolicyFact.ValueOf(InstanceOperation.Destroy))],
+        PolicyEvaluationPhase.OnRelease => [(PolicyFact.InstanceOperation, PolicyFact.ValueOf(InstanceOperation.Apply))],
         _ => []
     };
 

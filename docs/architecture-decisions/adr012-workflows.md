@@ -159,7 +159,7 @@ for one would make it. Each group runs its tool's plan half (the table below), a
 changes nothing:
 
 - its state access can read and lock, and never write;
-- its `policy` step asks the plan-time and pre-deploy rules and waits for nobody; a verdict that would block an apply is
+- its `policy` step asks the on-plan and before-deploy rules and waits for nobody; a verdict that would block an apply is
   recorded on the step and does not fail the preview;
 - a chart's `init` puts nothing right: a release left pending is said, and left for the next apply;
 - it is never a build: the checks that wait for an environment or a dependency to be built pass it over, it is never
@@ -177,7 +177,7 @@ published meanwhile would be one nobody saw planned. It is held only while it pl
 is what the person is waiting to read.
 
 **An apply** has no gate. A person's request — a recreation, a rollback, a teardown, a drain — is refused at
-once where a rule of its `InstanceWorkflow.GatePhase` blocks the work at any of its instances: pre-deploy for an
+once where a rule of its `InstanceWorkflow.GatePhase` blocks the work at any of its instances: before-deploy for an
 apply, decommission for a teardown. The rules are asked once for all its instances, and a refused request records
 nothing. A published version's provision waits for its turn in a gate of one step instead (below). Each instance step
 group's steps, each after the one before:
@@ -187,7 +187,7 @@ group's steps, each after the one before:
 | Terraform | `resolve`, `init`, `plan`, `policy`           | `apply`, `outputs`  |
 | Helm      | `resolve`, `init`, `render`, `diff`, `policy` | `upgrade`, `status` |
 
-- **The `policy` step judges the plan and holds its approvals.** After the plan, it asks the plan-time and pre-deploy
+- **The `policy` step judges the plan and holds its approvals.** After the plan, it asks the on-plan and before-deploy
   rules that apply to the instance. Its report keeps each verdict and the approvals they ask for: owed, given, and a
   rejection. The Orchestrator decides how it ends:
   - a verdict that blocks fails the step, which keeps the verdicts;
@@ -258,7 +258,7 @@ so they never approve its plans. It is laid out from the slots as they are when 
 - **When its turn comes**, in one save: the foundation and the slots are asked to be what the version declares; a slot
   emptied or torn down since is passed over, marked inactive with why; the foundation is passed over as unchanged
   where it already stands as the version asks and slots stand on it, and its outputs reach the slots; and the first
-  levels are reached, which takes them. Each level's `policy` step asks pre-deploy policy of its own plan. With no slot
+  levels are reached, which takes them. Each level's `policy` step asks before-deploy policy of its own plan. With no slot
   level the foundation is the whole build, and is planned even when it stands, so a publish still checks the account;
   its plan finds no changes and its apply is skipped.
 - **The queue is looked at** when a provision's gate is reached and whenever an attempt of any work on the environment
@@ -302,7 +302,7 @@ the request. Its steps, each after the one before:
   it starts the plan half; nothing runs and nothing is held open while it waits, and a cancel ends it at once.
 - **It destroys what stands.** `resolve` reports the target and the tool's state the placement was deployed with, not
   ones worked out again. The plan is a destroy plan, approved as an apply's plan is: its `policy` step asks the
-  plan-time and decommission rules, and holds the approvals they ask for. The destroy half plans again and destroys
+  on-plan and before-teardown rules, and holds the approvals they ask for. The destroy half plans again and destroys
   only the plan that was approved.
 - **No snapshot step.** A module takes its own snapshot inside its destroy when it is handed
   `retention.snapshotBeforeDestroy`, so no step claims the platform took one.
@@ -459,7 +459,7 @@ transcript recorded. The policy step passing starts the apply half through the t
 reached: a group marked inactive whole before it was reached starts nothing. Nothing is held open for a decision.
 
 **One approval rule, and it is policy's.** A `policy` step waits when a policy that applies asks for approvals
-([ADR006](./adr006-three-layer-authorization.md)): its plan-time verdicts and its pre-deploy or decommission verdicts,
+([ADR006](./adr006-three-layer-authorization.md)): its on-plan verdicts and its before-deploy or before-teardown verdicts,
 asked of the same plan. It owes one requirement per policy that asks for people, and passes only once each has that many
 distinct people from the policy's scope, holding `automation:workflows:approve`, who agreed to it. Nothing is held
 because of its stage except by a policy saying so — the built-in guards hold production applies, production teardowns
@@ -468,11 +468,11 @@ release may go before any plan existed, and each group owes its policies' approv
 person who asked for the work can never approve it. A step that asks nobody passes, and the apply half starts once the
 plan is made.
 
-**Approvals are given on the plan they agree to.** Pre-deploy and decommission rules are asked beside plan time, by each
+**Approvals are given on the plan they agree to.** Before-deploy and before-teardown rules are asked beside plan time, by each
 group's `policy` step, rather than once at a gate before any plan exists. So a person agrees to a plan they can read,
 and one step shows the rules it asked, what they said and who agreed.
 
-**Policy is judged when the work is asked for and at planning, for every group.** What a pre-deploy or decommission
+**Policy is judged when the work is asked for and at planning, for every group.** What a before-deploy or decommission
 rule would block refuses a person's request before the workflow is made, and nothing is recorded. The `policy` step
 judges each plan again on the server and records the verdicts and the approvals owed; the caller supplies no verdicts.
 A warn-mode violation asks for one approval unless its policy asks for more. An enforcing violation, or a policy that

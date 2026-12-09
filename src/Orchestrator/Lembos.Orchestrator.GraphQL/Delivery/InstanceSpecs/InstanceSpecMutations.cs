@@ -39,28 +39,28 @@ public static partial class InstanceSpecMutations
     /// Stops the subject's releases at the stops that the scope covers: every stop, or only those into the named
     /// environments and stages. They stay stopped until they are resumed. A deployment already going finishes.
     /// </summary>
-    [Operation<SuspendReleasesCommand>]
-    public static Task<InstanceSpecPayload> SuspendReleasesAsync(
-        SuspendReleasesCommand input,
+    [Operation<SuspendInstanceSpecReleasesCommand>]
+    public static Task<InstanceSpecPayload> SuspendInstanceSpecReleasesAsync(
+        SuspendInstanceSpecReleasesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<SuspendReleasesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SuspendInstanceSpecReleasesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 
     /// <summary>Lets the subject's releases continue, each from where it stopped.</summary>
-    [Operation<ResumeReleasesCommand>]
-    public static Task<InstanceSpecPayload> ResumeReleasesAsync(
-        ResumeReleasesCommand input,
+    [Operation<ResumeInstanceSpecReleasesCommand>]
+    public static Task<InstanceSpecPayload> ResumeInstanceSpecReleasesAsync(
+        ResumeInstanceSpecReleasesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ResumeReleasesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<ResumeInstanceSpecReleasesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 
@@ -164,15 +164,15 @@ public static partial class InstanceSpecMutations
     /// Removal rather than withdrawal: a tag is unique within its owner whatever the version's status, so a withdrawn
     /// draft would keep its tag for ever. Nothing can pin a draft, so removing one breaks nothing.
     /// </remarks>
-    [Operation<DiscardInstanceSpecDraftVersionCommand>]
-    public static Task<InstanceSpecPayload> DiscardInstanceSpecDraftVersionAsync(
-        DiscardInstanceSpecDraftVersionCommand input,
+    [Operation<DiscardInstanceSpecDraftCommand>]
+    public static Task<InstanceSpecPayload> DiscardInstanceSpecDraftAsync(
+        DiscardInstanceSpecDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<DiscardInstanceSpecDraftVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<DiscardInstanceSpecDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 
@@ -189,15 +189,15 @@ public static partial class InstanceSpecMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 
-    [Operation<PublishExistingInstanceSpecVersionCommand>]
-    public static Task<InstanceSpecPayload> PublishExistingInstanceSpecVersionAsync(
-        PublishExistingInstanceSpecVersionCommand input,
+    [Operation<PublishInstanceSpecDraftCommand>]
+    public static Task<InstanceSpecPayload> PublishInstanceSpecDraftAsync(
+        PublishInstanceSpecDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PublishExistingInstanceSpecVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<PublishInstanceSpecDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 

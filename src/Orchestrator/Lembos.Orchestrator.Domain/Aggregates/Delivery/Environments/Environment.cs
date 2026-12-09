@@ -438,7 +438,7 @@ public class Environment : PublishableEntity<Principal, Group, EnvironmentVersio
         return new DraftReadiness(subdividing
             ?
             [
-                new ReadinessItem(EnvironmentSections.Slots, ReadinessState.Blocked,
+                new ReadinessItem(EnvironmentSections.Slots, ReadinessStatus.Blocked,
                     $"It declares named slots beside '{SlotDefinition.DefaultSlotName}', which the version in force "
                     + "does not have. The default slot exists only for an environment that is not subdivided; it stays "
                     + "beside named slots only while an environment that had it is subdivided.")

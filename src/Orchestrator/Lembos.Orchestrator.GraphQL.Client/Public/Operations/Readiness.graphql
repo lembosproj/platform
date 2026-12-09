@@ -2,6 +2,6 @@
 # page draws its band from one generated type.
 fragment ReadinessSectionFields on ReadinessSection {
   section
-  state
+  status
   note
 }

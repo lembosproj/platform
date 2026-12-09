@@ -139,7 +139,7 @@ the same rules — and makes one provision workflow for every new, repointed or 
 work ([ADR012](./adr012-workflows.md)). The blueprint version a placement takes is the one its spec version names;
 walking the spec version's graph takes the same one. That work is governed as any other: planned, and held wherever
 policy holds an apply. A version that declares a path is provisioned stop by stop along it instead — applying it only
-places it — so what each stop's promotion-time policies ask is not walked past.
+places it — so what each stop's on-release policies ask is not walked past.
 
 ### An Environment is versioned intent, divided into slots
 
@@ -362,10 +362,10 @@ drain waiting on one would never end.
 
 A component's placement is taken away by a teardown that uninstalls it, and a resource's by one that destroys it as
 its retention allows. A person asks for it, or a release whose version no longer names the place makes a teardown step
-group for it ([ADR015](./adr015-releases.md)). Each placement reads `Terminating` from the request, and
-`Terminated`, with what it built decommissioned and any target it generated removed, once the teardown's
+group for it ([ADR015](./adr015-releases.md)). Each placement reads `TearingDown` from the request, and
+`TornDown`, with what it built decommissioned and any target it generated removed, once the teardown's
 `decommission` step ends it ([ADR012](./adr012-workflows.md)). A teardown cancelled or rejected before its destroy
-starts keeps the placement; after that, it stays `Terminating` and a retry goes on.
+starts keeps the placement; after that, it stays `TearingDown` and a retry goes on.
 
 **A slot is emptied by a drain**, a workflow that waits for what stands there to leave and then, unless the slot is
 kept, destroys the slot level and ends the slot. Nothing cascades: workloads are their owners' to move, from the slot's

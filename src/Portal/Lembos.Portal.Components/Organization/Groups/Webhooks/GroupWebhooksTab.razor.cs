@@ -229,8 +229,8 @@ public partial class GroupWebhooksTab : LembosComponentBase
     private async Task PauseAsync(IWebhookFields webhook, bool paused)
     {
         var (outcome, changed) = paused
-            ? Read(await Orchestrator.PauseGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken),
-                data => data.PauseGroupWebhook, data => data.PauseGroupWebhook?.Webhook)
+            ? Read(await Orchestrator.SuspendGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken),
+                data => data.SuspendGroupWebhook, data => data.SuspendGroupWebhook?.Webhook)
             : Read(await Orchestrator.ResumeGroupWebhook.ExecuteAsync(webhook.Id, ComponentCancellationToken),
                 data => data.ResumeGroupWebhook, data => data.ResumeGroupWebhook?.Webhook);
 

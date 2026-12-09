@@ -23,7 +23,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
     private IRenderedComponent<MudDialogProvider> _dialogs = null!;
 
     private IRenderedComponent<SlotStatePanel> OpenPanel(
-        SlotState? state = SlotState.Schedulable,
+        SlotStatus? state = SlotStatus.Schedulable,
         string? reason = null,
         DateTimeOffset? changedAt = null,
         Action<Guid>? onOpenWorkflow = null)
@@ -52,7 +52,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
             SlotDrainPlan = Stub.Of<IGetSlotDrainPlan_SlotDrainPlan>(new
             {
                 SlotName = "eu-west",
-                SlotState = (SlotState?)SlotState.Draining,
+                SlotStatus = (SlotStatus?)SlotStatus.Draining,
                 IsEmpty = true,
                 DrainWorkflowId = holder
             })
@@ -122,7 +122,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
     [TestMethod]
     public void ACordonedSlot_SaysWhy()
     {
-        var cut = OpenPanel(SlotState.Cordoned, "Node pool upgrade in progress.", DateTimeOffset.UtcNow.AddHours(-2));
+        var cut = OpenPanel(SlotStatus.Cordoned, "Node pool upgrade in progress.", DateTimeOffset.UtcNow.AddHours(-2));
 
         Assert.Contains("cordoned", cut.Markup);
         Assert.Contains("Node pool upgrade in progress.", cut.Markup);
@@ -140,7 +140,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
         AnswerDrainPlan(DrainId, keepsSlot: true);
         Guid? opened = null;
 
-        var cut = OpenPanel(SlotState.Draining, onOpenWorkflow: id => opened = id);
+        var cut = OpenPanel(SlotStatus.Draining, onOpenWorkflow: id => opened = id);
 
         cut.WaitForAssertion(() => Assert.Contains(button => button.TextContent.Trim() == "Open the drain", cut.FindAll("button")));
         IReadOnlyList<string> buttons = [.. cut.FindAll("button").Select(button => button.TextContent.Trim())];
@@ -164,7 +164,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
     {
         AnswerDrainPlan(holder: null);
 
-        var cut = OpenPanel(SlotState.Draining);
+        var cut = OpenPanel(SlotStatus.Draining);
 
         cut.WaitForAssertion(() => Assert.Contains(button => button.TextContent.Trim() == "Uncordon", cut.FindAll("button")));
         Assert.IsEmpty(cut.FindAll(".slot-drain-holder"));
@@ -280,7 +280,7 @@ public sealed class SlotStatePanelTests : PortalTestContext
             SlotDrainPlan = Stub.Of<IGetSlotDrainPlan_SlotDrainPlan>(new
             {
                 SlotName = "eu-west",
-                SlotState = (SlotState?)SlotState.Schedulable,
+                SlotStatus = (SlotStatus?)SlotStatus.Schedulable,
                 IsBlocked = true,
                 Occupants = Stub.ListFor<IGetSlotDrainPlan_SlotDrainPlan>(
                     nameof(IGetSlotDrainPlan_SlotDrainPlan.Occupants), new { WorkloadInstanceId = standing })

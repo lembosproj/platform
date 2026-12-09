@@ -73,54 +73,54 @@ public static partial class BlueprintMutations
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
     /// <summary>Starts a version as a draft: a tag, and the content of the version it copies, or nothing.</summary>
-    [Operation<DraftBlueprintVersionCommand>]
-    public static Task<BlueprintPayload> DraftBlueprintVersionAsync(
-        DraftBlueprintVersionCommand input,
+    [Operation<StartBlueprintDraftCommand>]
+    public static Task<BlueprintPayload> StartBlueprintDraftAsync(
+        StartBlueprintDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<DraftBlueprintVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<StartBlueprintDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
     /// <summary>Renames a draft. A published tag is what something pins to, and is never renamed.</summary>
-    [Operation<RenameBlueprintDraftVersionCommand>]
-    public static Task<BlueprintPayload> RenameBlueprintDraftVersionAsync(
-        RenameBlueprintDraftVersionCommand input,
+    [Operation<RenameBlueprintDraftCommand>]
+    public static Task<BlueprintPayload> RenameBlueprintDraftAsync(
+        RenameBlueprintDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<RenameBlueprintDraftVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<RenameBlueprintDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
     /// <summary>Changes a draft's notes on what changed in it.</summary>
-    [Operation<UpdateBlueprintDraftNotesCommand>]
-    public static Task<BlueprintPayload> UpdateBlueprintDraftNotesAsync(
-        UpdateBlueprintDraftNotesCommand input,
+    [Operation<SetBlueprintDraftNotesCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDraftNotesAsync(
+        SetBlueprintDraftNotesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UpdateBlueprintDraftNotesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetBlueprintDraftNotesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
     /// <summary>Changes the tool a draft is applied with, and which build of it.</summary>
-    [Operation<UpdateBlueprintDraftToolCommand>]
-    public static Task<BlueprintPayload> UpdateBlueprintDraftToolAsync(
-        UpdateBlueprintDraftToolCommand input,
+    [Operation<SetBlueprintDraftToolCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDraftToolAsync(
+        SetBlueprintDraftToolCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UpdateBlueprintDraftToolCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetBlueprintDraftToolCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
@@ -192,15 +192,15 @@ public static partial class BlueprintMutations
     /// Changes what a draft builds beyond its own module: whether each slot builds something, its tool, and the
     /// targets.
     /// </summary>
-    [Operation<UpdateBlueprintDraftCompositionCommand>]
-    public static Task<BlueprintPayload> UpdateBlueprintDraftCompositionAsync(
-        UpdateBlueprintDraftCompositionCommand input,
+    [Operation<SetBlueprintDraftCompositionCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDraftCompositionAsync(
+        SetBlueprintDraftCompositionCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UpdateBlueprintDraftCompositionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SetBlueprintDraftCompositionCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
@@ -352,28 +352,28 @@ public static partial class BlueprintMutations
     /// Removal rather than withdrawal: a tag is unique within its owner whatever the version's status, so a
     /// withdrawn draft would keep its tag for ever. Nothing can pin a draft, so removing one breaks nothing.
     /// </remarks>
-    [Operation<DiscardBlueprintDraftVersionCommand>]
-    public static Task<BlueprintPayload> DiscardBlueprintDraftVersionAsync(
-        DiscardBlueprintDraftVersionCommand input,
+    [Operation<DiscardBlueprintDraftCommand>]
+    public static Task<BlueprintPayload> DiscardBlueprintDraftAsync(
+        DiscardBlueprintDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<DiscardBlueprintDraftVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<DiscardBlueprintDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
     /// <summary>Publishes a drafted version. It is refused until a check has found its artifact.</summary>
-    [Operation<PublishExistingBlueprintVersionCommand>]
-    public static Task<BlueprintPayload> PublishExistingBlueprintVersionAsync(
-        PublishExistingBlueprintVersionCommand input,
+    [Operation<PublishBlueprintDraftCommand>]
+    public static Task<BlueprintPayload> PublishBlueprintDraftAsync(
+        PublishBlueprintDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PublishExistingBlueprintVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<PublishBlueprintDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
@@ -456,15 +456,15 @@ public static partial class BlueprintMutations
     /// Asks for a draft level's inputs, outputs or both to be brought to what its module declares, once a check has
     /// read it — follow <c>sourceInterface</c> for the outcome.
     /// </summary>
-    [Operation<ImportFromSourceCommand>]
-    public static Task<BlueprintPayload> ImportFromSourceAsync(
-        ImportFromSourceCommand input,
+    [Operation<ImportBlueprintDraftInterfaceCommand>]
+    public static Task<BlueprintPayload> ImportBlueprintDraftInterfaceAsync(
+        ImportBlueprintDraftInterfaceCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<ImportFromSourceCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<ImportBlueprintDraftInterfaceCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 

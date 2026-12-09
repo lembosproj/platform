@@ -29,7 +29,7 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 /// builds the foundation, where what stands there is not what the version asks for, and then the slot's own level
 /// (ADR012). A slot that builds nothing of its own on a standing foundation stands at once.
 /// <para>
-/// Refused where the version in force no longer declares the slot, where pre-deploy policy blocks the build, and
+/// Refused where the version in force no longer declares the slot, where before-deploy policy blocks the build, and
 /// where other work is building the slot or the foundation.
 /// </para>
 /// </remarks>

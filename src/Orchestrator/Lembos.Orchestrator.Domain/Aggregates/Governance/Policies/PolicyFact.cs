@@ -34,7 +34,7 @@ public sealed class PolicyFact : ValueObject
     public static readonly PolicyFact InstanceIsRollback = new("instance.is-rollback", PolicyFactValueType.Boolean);
 
     /// <summary>
-    /// <c>apply</c> or <c>destroy</c>. Work at every instance is evaluated at PreDeploy, teardowns included, so this is
+    /// <c>apply</c> or <c>destroy</c>. Work at every instance is evaluated at BeforeDeploy, teardowns included, so this is
     /// how a rule tells work that builds something from work that takes it away.
     /// </summary>
     public static readonly PolicyFact InstanceOperation = new("instance.operation", PolicyFactValueType.Text);

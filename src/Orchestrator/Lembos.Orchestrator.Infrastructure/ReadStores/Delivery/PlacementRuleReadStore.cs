@@ -66,7 +66,7 @@ internal sealed class PlacementRuleReadStore(OrchestratorDbContext context) : IP
                 rule.EnvironmentSelector.EnvironmentRef?.Id,
                 rule.EnvironmentSelector.EnvironmentType?.ToString(),
                 rule.EnvironmentSelector.Stage?.Value),
-            AllowedSlots: [.. rule.AllowedSlots.Select(slot => new SlotRefDto(slot.EnvironmentRef.Id, slot.SlotName))],
+            AllowedSlots: [.. rule.AllowedSlots.Select(slot => new SlotReferenceDto(slot.EnvironmentRef.Id, slot.SlotName))],
             rule.Priority,
             rule.Specificity,
             rule.OwnerId,

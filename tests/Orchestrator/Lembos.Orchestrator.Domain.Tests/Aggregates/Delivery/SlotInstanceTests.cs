@@ -493,7 +493,7 @@ public class SlotInstanceTests
 
         // Then
         Assert.ThrowsExactly<OrchestratorDomainException>(cordon);
-        Assert.AreEqual(SlotState.Draining, instance.State);
+        Assert.AreEqual(SlotStatus.Draining, instance.State);
     }
 
     [TestMethod]
@@ -507,7 +507,7 @@ public class SlotInstanceTests
         instance.CompleteTermination(null);
 
         // Then
-        Assert.AreEqual(InstanceLifecycle.Terminated, instance.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TornDown, instance.Lifecycle);
         Assert.IsTrue(instance.Observed.IsAbsent);
         Assert.IsFalse(instance.IsOutOfDate);
     }
@@ -576,7 +576,7 @@ public class SlotInstanceTests
         instance.Cordon("  Paging storm in eu-west.  ", null);
 
         // Then
-        Assert.AreEqual(SlotState.Cordoned, instance.State);
+        Assert.AreEqual(SlotStatus.Cordoned, instance.State);
         Assert.IsFalse(instance.IsSchedulable);
         Assert.AreEqual("Paging storm in eu-west.", instance.StateReason);
         Assert.IsNotNull(instance.StateChangedAt);
@@ -619,11 +619,11 @@ public class SlotInstanceTests
         instance.Drain(later, null, null);
 
         // Then
-        Assert.AreEqual(SlotState.Draining, instance.State);
+        Assert.AreEqual(SlotStatus.Draining, instance.State);
         Assert.AreEqual(later, instance.DrainingUntil);
 
         instance.Uncordon(null);
-        Assert.AreEqual(SlotState.Schedulable, instance.State);
+        Assert.AreEqual(SlotStatus.Schedulable, instance.State);
         Assert.IsNull(instance.DrainingUntil);
         Assert.IsNull(instance.StateReason);
     }
@@ -658,7 +658,7 @@ public class SlotInstanceTests
         instance.Reinstate(Desired(), Hosting.On(Target()), null);
 
         // Then
-        Assert.AreEqual(SlotState.Schedulable, instance.State);
+        Assert.AreEqual(SlotStatus.Schedulable, instance.State);
         Assert.IsNull(instance.StateReason);
     }
 

@@ -98,7 +98,7 @@ internal static class SlotTeardown
     internal static async ValueTask<int> StandingInAsync(
         SlotInstance slot, IWorkloadInstanceReader workloadInstances, CancellationToken ct) =>
         (await workloadInstances.GetByEnvironmentInstanceAsync(slot.Id, ct))
-        .Count(placement => placement.Lifecycle is not InstanceLifecycle.Terminated);
+        .Count(placement => placement.Lifecycle is not InstanceLifecycle.TornDown);
 
     /// <summary>
     /// The group emptying a slot, or tearing it down after it was emptied. Null where no group does.
@@ -246,7 +246,7 @@ internal sealed class MarkDrainOverdueCommandHandler(
     public async ValueTask<Guid> Handle(MarkDrainOverdueCommand request, CancellationToken cancellationToken)
     {
         if (await instances.GetAsync(request.SlotInstanceId, cancellationToken) is not
-            { State: SlotState.Draining, DrainingUntil: { } deadline } slot
+            { State: SlotStatus.Draining, DrainingUntil: { } deadline } slot
             || deadline != request.Deadline
             || clock.GetUtcNow() < deadline)
         {
@@ -254,7 +254,7 @@ internal sealed class MarkDrainOverdueCommandHandler(
         }
 
         foreach (var placement in (await workloadInstances.GetByEnvironmentInstanceAsync(slot.Id, cancellationToken))
-                     .Where(placement => placement.Lifecycle is not InstanceLifecycle.Terminated))
+                     .Where(placement => placement.Lifecycle is not InstanceLifecycle.TornDown))
         {
             placement.MarkDrainOverdue(deadline);
             workloadInstances.Update(placement);
@@ -309,7 +309,7 @@ internal sealed class TearDownEnvironmentCommandHandler(
         var environment = await EnvironmentHandlers.LoadAsync(environments, ownership, request.Id, cancellationToken);
 
         var slots = (await instances.GetForEnvironmentAsync(environment.Id, cancellationToken))
-            .Where(slot => slot.Lifecycle is not InstanceLifecycle.Terminated)
+            .Where(slot => slot.Lifecycle is not InstanceLifecycle.TornDown)
             .ToList();
         var foundation = await instances.GetFoundationAsync(environment.Id, cancellationToken);
 
@@ -360,7 +360,7 @@ internal sealed class TearDownEnvironmentCommandHandler(
         var workflow = await starter.MakeApplyAsync(
             TeardownWorkflow.For(environment.ToRef(), groups, request.Reason, actorId), actorId, cancellationToken);
 
-        foreach (var slot in slots.Where(slot => slot.State != SlotState.Draining))
+        foreach (var slot in slots.Where(slot => slot.State != SlotStatus.Draining))
         {
             slot.Drain(until: null, workflow.Reason, actorId);
             instances.Update(slot);

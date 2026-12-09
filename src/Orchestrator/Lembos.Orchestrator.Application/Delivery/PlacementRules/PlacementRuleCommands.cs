@@ -78,8 +78,8 @@ internal static class PlacementRuleHandlers
     }
 
     /// <summary>A rule's slot restriction, as the caller sent it. Null or an empty list restricts nothing.</summary>
-    internal static IReadOnlyList<SlotRef> ToSlotRefs(IReadOnlyList<SlotRefDto>? slots) =>
-        [.. (slots ?? []).Select(slot => SlotRef.In(slot.EnvironmentId, slot.SlotName))];
+    internal static IReadOnlyList<SlotReference> ToSlotReferences(IReadOnlyList<SlotReferenceDto>? slots) =>
+        [.. (slots ?? []).Select(slot => SlotReference.In(slot.EnvironmentId, slot.SlotName))];
 }
 
 /// <param name="Mode">
@@ -102,7 +102,7 @@ public sealed record CreatePlacementRuleCommand(
     string Mode,
     WorkloadSelectorDto? WorkloadSelector = null,
     EnvironmentSelectorDto? EnvironmentSelector = null,
-    IReadOnlyList<SlotRefDto>? AllowedSlots = null,
+    IReadOnlyList<SlotReferenceDto>? AllowedSlots = null,
     int Priority = 0,
     string? Description = null) : ICommand<CreatePlacementRuleCommand>;
 
@@ -126,7 +126,7 @@ internal sealed class CreatePlacementRuleCommandHandler(
             PlacementRuleHandlers.ToWorkloadSelector(request.WorkloadSelector),
             PlacementRuleHandlers.ToEnvironmentSelector(request.EnvironmentSelector),
             RequestMapping.ToEnum<PlacementMode>(request.Mode, "placement mode"),
-            PlacementRuleHandlers.ToSlotRefs(request.AllowedSlots),
+            PlacementRuleHandlers.ToSlotReferences(request.AllowedSlots),
             request.Priority,
             request.Description,
             principal.PrincipalId);
@@ -189,7 +189,7 @@ internal sealed class UpdatePlacementRuleEnvironmentSelectorCommandHandler(
 [RequiresPermission(PermissionNames.DeliveryPlacementRulesWrite)]
 public sealed record UpdatePlacementRuleAllowedSlotsCommand(
     Guid Id,
-    IReadOnlyList<SlotRefDto> AllowedSlots) : ICommand<UpdatePlacementRuleAllowedSlotsCommand>;
+    IReadOnlyList<SlotReferenceDto> AllowedSlots) : ICommand<UpdatePlacementRuleAllowedSlotsCommand>;
 
 internal sealed class UpdatePlacementRuleAllowedSlotsCommandHandler(
     IPlacementRuleRepository repository,
@@ -205,7 +205,7 @@ internal sealed class UpdatePlacementRuleAllowedSlotsCommandHandler(
         // Empty lifts the restriction, which is a decision a platform team makes as deliberately as
         // setting one.
         rule.UpdateAllowedSlots(
-            PlacementRuleHandlers.ToSlotRefs(request.AllowedSlots),
+            PlacementRuleHandlers.ToSlotReferences(request.AllowedSlots),
             principal.PrincipalId);
 
         repository.Update(rule);

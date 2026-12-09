@@ -89,7 +89,7 @@ internal static class EnvironmentHandlers
         if (version.Slots.Count > 1
             && version.Slots.FirstOrDefault(slot => slot.IsDefault) is { } subdivided
             && existing.FirstOrDefault(instance => instance.SlotName == subdivided.Name) is
-            { State: not SlotState.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live } replaced)
+            { State: not SlotStatus.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live } replaced)
         {
             replaced.Drain(until: null, "The environment is subdivided into named slots.", actorId);
             instances.Update(replaced);
@@ -149,7 +149,7 @@ internal static class EnvironmentHandlers
         CancellationToken ct)
     {
         var standing = (await workloadInstances.GetByEnvironmentAsync(environment.Id, ct))
-            .Where(instance => instance.Lifecycle != InstanceLifecycle.Terminated
+            .Where(instance => instance.Lifecycle != InstanceLifecycle.TornDown
                                && version.FindSlot(instance.SlotName) is not null)
             .GroupBy(instance => instance.Desired.BlueprintVersionRef.Id)
             .ToList();
@@ -228,7 +228,7 @@ internal static class EnvironmentHandlers
         foreach (var dropped in current.Slots.Where(slot => !kept.Contains(slot.Name)))
         {
             if (await environmentInstances.GetForSlotAsync(environment.Id, dropped.Name, ct) is
-                { State: not SlotState.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live })
+                { State: not SlotStatus.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live })
             {
                 undrained.Add($"'{dropped.Name}'");
             }

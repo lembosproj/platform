@@ -31,7 +31,7 @@ internal static class ApiReadinessCheck
         var readiness = api.ReadinessOf(version);
 
         return version.Content is { Length: > 0 } content && ParseProblem(content, version.ContentType) is { } problem
-            ? readiness.With([new ReadinessItem(ApiSections.Document, ReadinessState.Blocked, problem)])
+            ? readiness.With([new ReadinessItem(ApiSections.Document, ReadinessStatus.Blocked, problem)])
             : readiness;
     }
 

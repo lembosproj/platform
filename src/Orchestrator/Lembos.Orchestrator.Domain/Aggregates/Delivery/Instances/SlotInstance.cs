@@ -49,7 +49,7 @@ public sealed class SlotInstance : EnvironmentInstance
 
     /// <remarks>A slot also stands on every target it is bound to, under any key, until it is torn down.</remarks>
     public override bool StandsOn(EntityRef targetRef) =>
-        base.StandsOn(targetRef) || (Lifecycle != InstanceLifecycle.Terminated && IsBoundTo(targetRef));
+        base.StandsOn(targetRef) || (Lifecycle != InstanceLifecycle.TornDown && IsBoundTo(targetRef));
 
     private readonly List<EnvironmentOutput> _realizationOutputs = [];
 
@@ -177,9 +177,9 @@ public sealed class SlotInstance : EnvironmentInstance
     public const int MaxStateReasonLength = 500;
 
     /// <summary>Whether new work may land in this slot, and whether what stands here may stay.</summary>
-    public SlotState State { get; private set; } = SlotState.Schedulable;
+    public SlotStatus State { get; private set; } = SlotStatus.Schedulable;
 
-    public bool IsSchedulable => State == SlotState.Schedulable;
+    public bool IsSchedulable => State == SlotStatus.Schedulable;
 
     /// <summary>
     /// When a draining slot is meant to be empty; null for a drain without a date. It is a note to the owners of what
@@ -199,14 +199,14 @@ public sealed class SlotInstance : EnvironmentInstance
     /// </summary>
     public void Cordon(string? reason, Guid? modifiedByUserId)
     {
-        if (State == SlotState.Draining)
+        if (State == SlotStatus.Draining)
         {
             throw new OrchestratorDomainException(
                 $"Slot '{SlotName}' is draining, so it cannot be cordoned: what stands there has to leave. Make it "
                 + "schedulable again first if it should stay.");
         }
 
-        ChangeState(SlotState.Cordoned, drainingUntil: null, reason, modifiedByUserId);
+        ChangeState(SlotStatus.Cordoned, drainingUntil: null, reason, modifiedByUserId);
     }
 
     /// <summary>
@@ -214,17 +214,17 @@ public sealed class SlotInstance : EnvironmentInstance
     /// Draining moves nothing by itself. Asked again, it sets or moves the deadline.
     /// </summary>
     public void Drain(DateTimeOffset? until, string? reason, Guid? modifiedByUserId) =>
-        ChangeState(SlotState.Draining, until, reason, modifiedByUserId);
+        ChangeState(SlotStatus.Draining, until, reason, modifiedByUserId);
 
     /// <summary>Returns a cordoned or draining slot to schedulable: new placements may land again.</summary>
     public void Uncordon(Guid? modifiedByUserId) =>
-        ChangeState(SlotState.Schedulable, drainingUntil: null, reason: null, modifiedByUserId);
+        ChangeState(SlotStatus.Schedulable, drainingUntil: null, reason: null, modifiedByUserId);
 
-    private void ChangeState(SlotState state, DateTimeOffset? drainingUntil, string? reason, Guid? modifiedByUserId)
+    private void ChangeState(SlotStatus state, DateTimeOffset? drainingUntil, string? reason, Guid? modifiedByUserId)
     {
         // A slot going away, or gone, takes nothing whatever it is marked; marking it would read as a decision that
         // still mattered.
-        if (Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
         {
             throw new OrchestratorDomainException(
                 $"Slot '{SlotName}' is {Lifecycle.ToString().ToLowerInvariant()}, so whether work may land on it no "
@@ -258,14 +258,14 @@ public sealed class SlotInstance : EnvironmentInstance
     /// <summary>Starts ending the slot: what it built is gone or going. Asked again, it changes nothing.</summary>
     public void StartTerminating(Guid? modifiedByUserId)
     {
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException(
                 $"Environment instance '{SlotName}' is already terminated.");
 
-        if (Lifecycle == InstanceLifecycle.Terminating)
+        if (Lifecycle == InstanceLifecycle.TearingDown)
             return;
 
-        Lifecycle = InstanceLifecycle.Terminating;
+        Lifecycle = InstanceLifecycle.TearingDown;
         Touch(modifiedByUserId);
 
         RaiseDomainEvent(new EnvironmentInstanceTerminatingDomainEvent(Id, EnvironmentRef.Id, SlotName));
@@ -273,13 +273,13 @@ public sealed class SlotInstance : EnvironmentInstance
 
     public void CompleteTermination(Guid? modifiedByUserId)
     {
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             return;
-        if (Lifecycle != InstanceLifecycle.Terminating)
+        if (Lifecycle != InstanceLifecycle.TearingDown)
             throw new OrchestratorDomainException(
                 $"Environment instance '{SlotName}' cannot complete termination from {Lifecycle}.");
 
-        Lifecycle = InstanceLifecycle.Terminated;
+        Lifecycle = InstanceLifecycle.TornDown;
         Observed = EnvironmentObservedState.Nothing;
 
         // What the levels published went with them. Left in place, the slot would go on offering a cluster
@@ -309,7 +309,7 @@ public sealed class SlotInstance : EnvironmentInstance
         if (targets.Count == 0)
             throw new OrchestratorDomainException($"Environment instance '{SlotName}' is bound to at least one target.");
 
-        if (Lifecycle != InstanceLifecycle.Terminated)
+        if (Lifecycle != InstanceLifecycle.TornDown)
         {
             throw new OrchestratorDomainException(
                 $"Slot '{SlotName}' is {Lifecycle}. Only a slot that has been torn down can be recreated.");
@@ -317,7 +317,7 @@ public sealed class SlotInstance : EnvironmentInstance
 
         ResetTo(desired);
         _realizationOutputs.Clear();
-        State = SlotState.Schedulable;
+        State = SlotStatus.Schedulable;
         DrainingUntil = null;
         StateReason = null;
         StateChangedAt = null;

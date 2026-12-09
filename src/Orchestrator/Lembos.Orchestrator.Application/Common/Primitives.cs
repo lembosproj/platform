@@ -82,8 +82,8 @@ public sealed record CatalogDependencyDto(string Type, string TargetType, Guid T
 /// <param name="Section">The section's title, as the version page titles its card.</param>
 /// <param name="State">The worst state that any of its rules reached.</param>
 /// <param name="Note">What those rules say. When there are several, they are joined.</param>
-public sealed record ReadinessSectionDto(string Section, ReadinessState State, string Note)
+public sealed record ReadinessSectionDto(string Section, ReadinessStatus Status, string Note)
 {
     public static IReadOnlyList<ReadinessSectionDto> From(DraftReadiness readiness) =>
-        [.. readiness.Sections.Select(section => new ReadinessSectionDto(section.Section, section.State, section.Note))];
+        [.. readiness.Sections.Select(section => new ReadinessSectionDto(section.Section, section.Status, section.Note))];
 }

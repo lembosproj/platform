@@ -136,8 +136,8 @@ mutation CreateGroup($input: CreateGroupInput!) {
   }
 }
 
-mutation UpdateGroupName($input: UpdateGroupNameInput!) {
-  updateGroupName(input: $input) {
+mutation RenameGroup($input: RenameGroupInput!) {
+  renameGroup(input: $input) {
     ...PayloadErrors
     group {
       id

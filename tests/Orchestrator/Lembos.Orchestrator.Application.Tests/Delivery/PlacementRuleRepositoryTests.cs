@@ -54,8 +54,8 @@ public class PlacementRuleRepositoryTests
                 EnvironmentStage.Production),
             allowedSlots:
             [
-                SlotRef.In(environmentId, "de-north"),
-                SlotRef.In(environmentId, "de-south")
+                SlotReference.In(environmentId, "de-north"),
+                SlotReference.In(environmentId, "de-south")
             ]);
 
         _database.Context.PlacementRules.Add(rule);
@@ -73,7 +73,7 @@ public class PlacementRuleRepositoryTests
         Assert.AreEqual(EnvironmentStage.Production, stored.EnvironmentSelector.Stage);
 
         Assert.AreSequenceEqual(
-            [SlotRef.In(environmentId, "de-north"), SlotRef.In(environmentId, "de-south")],
+            [SlotReference.In(environmentId, "de-north"), SlotReference.In(environmentId, "de-south")],
             [.. stored.AllowedSlots]);
     }
 

@@ -520,7 +520,7 @@ public class WorkloadInstanceTests
         instance.CompleteTermination(null);
 
         // Then
-        Assert.AreEqual(InstanceLifecycle.Terminated, instance.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TornDown, instance.Lifecycle);
         Assert.IsTrue(instance.Observed.IsAbsent);
         Assert.IsFalse(instance.HasDrifted);
     }

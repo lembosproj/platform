@@ -64,17 +64,17 @@ internal sealed class ListEnvironmentExecutionTargetsQueryHandler(
 /// </remarks>
 [RequiresPermission(PermissionNames.InfrastructureExecutionTargetsRead)]
 public sealed record ListEnvironmentTargetGenerationsQuery(Guid EnvironmentId)
-    : IQuery<ListEnvironmentTargetGenerationsQuery, IReadOnlyList<TargetGenerationStatusModel>>;
+    : IQuery<ListEnvironmentTargetGenerationsQuery, IReadOnlyList<TargetGenerationReportModel>>;
 
 /// <param name="SlotName">Null for a foundation target, which every slot shares.</param>
 /// <param name="TargetId">The target made for it, if one exists — in service or not.</param>
 /// <param name="Unresolved">Each field no level produced, as <c>field ← reference</c>.</param>
-public sealed record TargetGenerationStatusModel(
+public sealed record TargetGenerationReportModel(
     string? SlotName,
     EnvironmentLevel Level,
     ExecutionTargetType Type,
     CredentialMethod Method,
-    Instances.TargetGenerationState State,
+    Instances.TargetGenerationStatus Status,
     Guid? TargetId,
     IReadOnlyList<string> Unresolved);
 
@@ -83,9 +83,9 @@ internal sealed class ListEnvironmentTargetGenerationsQueryHandler(
     Domain.Aggregates.Delivery.Instances.IEnvironmentInstanceReader instances,
     Domain.Aggregates.Infrastructure.Blueprints.IBlueprintReader blueprints,
     Domain.Aggregates.Infrastructure.ExecutionTargets.IExecutionTargetReader targets)
-    : IRequestHandler<ListEnvironmentTargetGenerationsQuery, ValueTask<IReadOnlyList<TargetGenerationStatusModel>>>
+    : IRequestHandler<ListEnvironmentTargetGenerationsQuery, ValueTask<IReadOnlyList<TargetGenerationReportModel>>>
 {
-    public async ValueTask<IReadOnlyList<TargetGenerationStatusModel>> Handle(
+    public async ValueTask<IReadOnlyList<TargetGenerationReportModel>> Handle(
         ListEnvironmentTargetGenerationsQuery request,
         CancellationToken cancellationToken)
     {
@@ -100,12 +100,12 @@ internal sealed class ListEnvironmentTargetGenerationsQueryHandler(
 
         return
         [
-            .. diagnoses.Select(diagnosis => new TargetGenerationStatusModel(
+            .. diagnoses.Select(diagnosis => new TargetGenerationReportModel(
                 diagnosis.SlotName,
                 diagnosis.Generation.Level,
                 diagnosis.Generation.Type,
                 diagnosis.Generation.Method,
-                diagnosis.State,
+                diagnosis.Status,
                 diagnosis.Target?.Id,
                 diagnosis.Unresolved))
         ];

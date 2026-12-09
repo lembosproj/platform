@@ -213,10 +213,10 @@ public sealed class GetInstanceSpecVersionDeparturesQueryValidator
         this.SpecDraftRules(query => query.Id, query => query.VersionId);
 }
 
-public sealed class DiscardInstanceSpecDraftVersionCommandValidator
-    : AbstractValidator<DiscardInstanceSpecDraftVersionCommand>
+public sealed class DiscardInstanceSpecDraftCommandValidator
+    : AbstractValidator<DiscardInstanceSpecDraftCommand>
 {
-    public DiscardInstanceSpecDraftVersionCommandValidator()
+    public DiscardInstanceSpecDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -225,10 +225,10 @@ public sealed class DiscardInstanceSpecDraftVersionCommandValidator
     }
 }
 
-public sealed class DiscardEnvironmentDraftVersionCommandValidator
-    : AbstractValidator<DiscardEnvironmentDraftVersionCommand>
+public sealed class DiscardEnvironmentDraftCommandValidator
+    : AbstractValidator<DiscardEnvironmentDraftCommand>
 {
-    public DiscardEnvironmentDraftVersionCommandValidator()
+    public DiscardEnvironmentDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();

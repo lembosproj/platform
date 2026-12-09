@@ -172,8 +172,8 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
         || (_previewId is not null && (_preview is null || _preview.Status == AttemptStatus.Running));
 
     private async Task<MutationOutcome> PublishAsync() =>
-        MutationOutcome.From(await Orchestrator.PublishExistingEnvironmentVersion.ExecuteAsync(
-            new PublishExistingEnvironmentVersionInput { Id = EnvironmentId, VersionId = VersionId }), data => data.PublishExistingEnvironmentVersion);
+        MutationOutcome.From(await Orchestrator.PublishEnvironmentDraft.ExecuteAsync(
+            new PublishEnvironmentDraftInput { Id = EnvironmentId, VersionId = VersionId }), data => data.PublishEnvironmentDraft);
 
     // ── The levels ──
 
@@ -196,8 +196,8 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
             return null;
 
         var group = preview.Groups.OfType<IInstanceStepGroupFields>().FirstOrDefault(group => row.SlotName is null
-            ? group.Level == InstanceType.Foundation
-            : group.Level == InstanceType.Slot && group.SlotName == row.SlotName);
+            ? group.InstanceType == InstanceType.Foundation
+            : group.InstanceType == InstanceType.Slot && group.SlotName == row.SlotName);
 
         return group is IWorkflowGroupFields { Key: var key }
             ? preview.Executions.Cast<IWorkflowExecutionFields>().FirstOrDefault(execution => execution.GroupKey == key)

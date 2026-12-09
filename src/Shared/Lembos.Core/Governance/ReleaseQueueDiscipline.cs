@@ -1,7 +1,7 @@
 namespace Lembos.Core.Governance;
 
 /// <summary>
-/// How a destination takes releases of one subject that arrive while another is deploying there. A promotion-time
+/// How a destination takes releases of one subject that arrive while another is deploying there. An on-release
 /// policy sets it (ADR015).
 /// </summary>
 public enum ReleaseQueueDiscipline

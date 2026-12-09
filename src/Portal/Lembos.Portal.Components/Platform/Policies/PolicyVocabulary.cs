@@ -89,10 +89,10 @@ public static partial class PolicyVocabulary
 
     public static string ExplainPhase(PolicyEvaluationPhase? phase) => phase switch
     {
-        PolicyEvaluationPhase.PlanTime => "Checked of each plan once it is made.",
-        PolicyEvaluationPhase.PreDeploy => "Checked when a rollout is asked for, and again of each plan before it applies.",
-        PolicyEvaluationPhase.PromotionTime => "Checked when a release goes into an environment.",
-        PolicyEvaluationPhase.DecommissionTime => "Checked when a teardown is asked for, and again of its plan before it destroys.",
+        PolicyEvaluationPhase.OnPlan => "Checked of each plan once it is made.",
+        PolicyEvaluationPhase.BeforeDeploy => "Checked when a rollout is asked for, and again of each plan before it applies.",
+        PolicyEvaluationPhase.OnRelease => "Checked when a release goes into an environment.",
+        PolicyEvaluationPhase.BeforeTeardown => "Checked when a teardown is asked for, and again of its plan before it destroys.",
         null => string.Empty
     };
 

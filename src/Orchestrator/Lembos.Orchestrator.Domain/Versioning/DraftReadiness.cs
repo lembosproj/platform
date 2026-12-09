@@ -5,7 +5,7 @@ namespace Lembos.Orchestrator.Domain.Versioning;
 /// <summary>
 /// The status of one section of a draft. Declared in order of severity, so the worst state of a section's items wins.
 /// </summary>
-public enum ReadinessState
+public enum ReadinessStatus
 {
     Ready,
 
@@ -22,15 +22,15 @@ public enum ReadinessState
 }
 
 /// <param name="Section">What the item is about, as the version's section is titled.</param>
-public sealed record ReadinessItem(string Section, ReadinessState State, string Note);
+public sealed record ReadinessItem(string Section, ReadinessStatus Status, string Note);
 
 /// <summary>
 /// Whether a draft can be published, section by section. Publishing refuses on this reading, and every reader is shown
 /// the same one (ADR017).
 /// </summary>
 /// <remarks>
-/// <see cref="EnsurePublishable"/> refuses exactly when an item is <see cref="ReadinessState.Blocked"/> or
-/// <see cref="ReadinessState.Pending"/>, so a band that says ready and a publish that refuses cannot both happen.
+/// <see cref="EnsurePublishable"/> refuses exactly when an item is <see cref="ReadinessStatus.Blocked"/> or
+/// <see cref="ReadinessStatus.Pending"/>, so a band that says ready and a publish that refuses cannot both happen.
 /// </remarks>
 public sealed class DraftReadiness
 {
@@ -52,9 +52,9 @@ public sealed class DraftReadiness
     [
         .. _items.GroupBy(item => item.Section, StringComparer.Ordinal).Select(section =>
         {
-            var worst = section.Max(item => item.State);
+            var worst = section.Max(item => item.Status);
             return new ReadinessItem(section.Key, worst,
-                string.Join(" ", section.Where(item => item.State == worst).Select(item => item.Note)));
+                string.Join(" ", section.Where(item => item.Status == worst).Select(item => item.Note)));
         })
     ];
 
@@ -72,7 +72,7 @@ public sealed class DraftReadiness
     /// <param name="describe">The draft as a refusal names it — "Version '1.2.0' of blueprint 'x'".</param>
     public void EnsurePublishable(string describe)
     {
-        var withholding = _items.Where(Withholding).OrderByDescending(item => item.State).ToList();
+        var withholding = _items.Where(Withholding).OrderByDescending(item => item.Status).ToList();
 
         if (withholding.Count == 0)
             return;
@@ -85,5 +85,5 @@ public sealed class DraftReadiness
     }
 
     private static bool Withholding(ReadinessItem item) =>
-        item.State is ReadinessState.Blocked or ReadinessState.Pending;
+        item.Status is ReadinessStatus.Blocked or ReadinessStatus.Pending;
 }

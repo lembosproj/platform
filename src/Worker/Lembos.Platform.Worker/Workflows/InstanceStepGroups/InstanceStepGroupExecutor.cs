@@ -267,13 +267,13 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             resolved.ToolContext,
             resolved.ExecutionTargetId,
             fields.BlueprintVersionId,
-            SlotLevel: fields.Level == InstanceType.Slot,
+            SlotLevel: fields.InstanceType == InstanceType.Slot,
             fields.EnvironmentId,
             fields.EnvironmentVersionId,
             fields.SlotName,
             IsPreview: group.IsPreview || group.IsDriftCheck,
             Destroy: group.IsTeardown,
-            InstanceMark.Of(fields.InstanceId.Value, fields.Level),
+            InstanceMark.Of(fields.InstanceId.Value, fields.InstanceType),
             group.Imports ?? []);
     }
 }

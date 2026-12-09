@@ -50,7 +50,7 @@ public sealed record PlacementRuleSeedDefinition(
     WorkloadSelector WorkloadSelector,
     EnvironmentSelector EnvironmentSelector,
     PlacementMode Mode,
-    IReadOnlyList<SlotRef> AllowedSlots,
+    IReadOnlyList<SlotReference> AllowedSlots,
     int Priority)
 {
     public PlacementRule Materialize(Guid? createdById = null) =>

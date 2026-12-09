@@ -93,7 +93,7 @@ internal static class VersionProvisions
             execution.CompleteStep(group.PlanningStep, plan ?? new PlanReport(true, 1, 0, 0), null);
             execution.CompletePolicyStep(
                 InstanceWorkflow.Keys.Policy,
-                new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], []),
+                new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], []),
                 null);
             execution.CompleteStep(
                 group.ChangingStep, StepReport.EmptyFor(group.Steps.Single(step => step.Key == group.ChangingStep).Type)!, null);

@@ -33,7 +33,7 @@ public class PolicyAsksTests
             QualifiedName.Default("into-production"), Guid.CreateVersion7(),
             PolicyCategory.ReleaseGuard, null, null, Guid.CreateVersion7());
         policy.PublishNewVersion(
-            "1", enforcement, PolicyEvaluationPhase.PromotionTime, rules, null, null, Guid.CreateVersion7(),
+            "1", enforcement, PolicyEvaluationPhase.OnRelease, rules, null, null, Guid.CreateVersion7(),
             conditions, approval);
         return policy;
     }
@@ -47,7 +47,7 @@ public class PolicyAsksTests
         var policy = Promotion(PolicyEnforcement.Warn, [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         // When
-        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
+        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
 
         // Then
         Assert.IsNotNull(asks);
@@ -66,8 +66,8 @@ public class PolicyAsksTests
         var warned = Promotion(PolicyEnforcement.Warn, [signed], approval: new PolicyApprovalRequirement(2, ApproverScope.OwningGroup));
 
         // When
-        var refused = enforced.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
-        var asked = warned.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
+        var refused = enforced.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
+        var asked = warned.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
 
         // Then
         Assert.IsNull(refused?.IfCheckFails);
@@ -87,7 +87,7 @@ public class PolicyAsksTests
             approval: new PolicyApprovalRequirement(1));
 
         // When
-        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
+        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
 
         // Then
         Assert.IsNotNull(asks);
@@ -105,7 +105,7 @@ public class PolicyAsksTests
             PolicyEnforcement.Enforce, [new PresenceRule(PolicyFact.ArtifactSourceRepository, true)]);
 
         // When
-        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
+        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
 
         // Then
         Assert.AreEqual(PolicyDecisionOutcome.Allowed, asks?.Decision.Outcome);
@@ -120,7 +120,7 @@ public class PolicyAsksTests
         var policy = Promotion(PolicyEnforcement.Enforce, [PolicyRule.Equals(PolicyFact.InstanceTool, "Helm")]);
 
         // When
-        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, TheBuild);
+        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, TheBuild);
 
         // Then
         Assert.AreEqual(PolicyDecisionOutcome.Undecided, asks?.Decision.Outcome);
@@ -135,8 +135,8 @@ public class PolicyAsksTests
         var policy = Promotion(PolicyEnforcement.Enforce, [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         // When
-        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction, PolicyVersion.NoFactsLater);
-        var decision = policy.Evaluate(AComponent, PolicyEvaluationPhase.PromotionTime, InProduction);
+        var asks = policy.AsksOf(AComponent, PolicyEvaluationPhase.OnRelease, InProduction, PolicyVersion.NoFactsLater);
+        var decision = policy.Evaluate(AComponent, PolicyEvaluationPhase.OnRelease, InProduction);
 
         // Then
         Assert.AreEqual(decision?.Outcome, asks?.Decision.Outcome);

@@ -154,7 +154,7 @@ internal sealed class InstanceWorkflowStarter(
         }
 
         // A queued provision and a release along a path are not refused here: they wait for their turn, and each level's
-        // policy step asks the pre-deploy rules of its plan once it gets there.
+        // policy step asks the before-deploy rules of its plan once it gets there.
         if (workflow is not (DraftVersionPreviewWorkflow or DriftCheckWorkflow) && !workflow.IsQueued && !workflow.WalksPath)
             await RefuseWhereBlockedAsync(workflow, ct);
 
@@ -696,7 +696,7 @@ internal sealed class RecordApplyCommandHandler(
 
 /// <summary>
 /// Evaluates the policies that apply at an instance step group's policy step against the group's plan. These are the
-/// plan-time policies, and the pre-deploy or decommission ones. It records each verdict on the step, and waits there
+/// on-plan policies, and the before-deploy or before-teardown ones. It records each verdict on the step, and waits there
 /// for the people the verdicts ask to agree (ADR006).
 /// </summary>
 /// <remarks>

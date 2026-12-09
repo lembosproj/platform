@@ -44,15 +44,15 @@ public static partial class EnvironmentMutations
     /// Removal rather than withdrawal: a tag is unique within its environment whatever the version's status, so a
     /// withdrawn draft would keep its tag for ever. Nothing can pin a draft, so removing one breaks nothing.
     /// </remarks>
-    [Operation<DiscardEnvironmentDraftVersionCommand>]
-    public static Task<EnvironmentPayload> DiscardEnvironmentDraftVersionAsync(
-        DiscardEnvironmentDraftVersionCommand input,
+    [Operation<DiscardEnvironmentDraftCommand>]
+    public static Task<EnvironmentPayload> DiscardEnvironmentDraftAsync(
+        DiscardEnvironmentDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<DiscardEnvironmentDraftVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<DiscardEnvironmentDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
@@ -241,15 +241,15 @@ public static partial class EnvironmentMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
-    [Operation<PublishExistingEnvironmentVersionCommand>]
-    public static Task<EnvironmentPayload> PublishExistingEnvironmentVersionAsync(
-        PublishExistingEnvironmentVersionCommand input,
+    [Operation<PublishEnvironmentDraftCommand>]
+    public static Task<EnvironmentPayload> PublishEnvironmentDraftAsync(
+        PublishEnvironmentDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PublishExistingEnvironmentVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<PublishEnvironmentDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
@@ -352,28 +352,28 @@ public static partial class EnvironmentMutations
     /// Stops every release from entering the environment until the freeze is lifted. A deployment already going
     /// finishes. Unlike cordoning a slot, it also holds updates to what already runs.
     /// </summary>
-    [Operation<FreezeEnvironmentReleasesCommand>]
-    public static Task<EnvironmentPayload> FreezeEnvironmentReleasesAsync(
-        FreezeEnvironmentReleasesCommand input,
+    [Operation<SuspendEnvironmentReleasesCommand>]
+    public static Task<EnvironmentPayload> SuspendEnvironmentReleasesAsync(
+        SuspendEnvironmentReleasesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<FreezeEnvironmentReleasesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SuspendEnvironmentReleasesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
     /// <summary>Lets releases enter the environment again. Releases that waited for the freeze continue.</summary>
-    [Operation<UnfreezeEnvironmentReleasesCommand>]
-    public static Task<EnvironmentPayload> UnfreezeEnvironmentReleasesAsync(
-        UnfreezeEnvironmentReleasesCommand input,
+    [Operation<ResumeEnvironmentReleasesCommand>]
+    public static Task<EnvironmentPayload> ResumeEnvironmentReleasesAsync(
+        ResumeEnvironmentReleasesCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UnfreezeEnvironmentReleasesCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<ResumeEnvironmentReleasesCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 

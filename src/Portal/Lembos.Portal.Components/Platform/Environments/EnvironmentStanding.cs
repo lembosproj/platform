@@ -105,7 +105,7 @@ public sealed class EnvironmentStanding(IGetEnvironment_Environment environment)
     /// its last observation, shown beside it, would describe a slot that no longer exists.
     /// </remarks>
     public static bool IsTornDown(InstanceLifecycle lifecycle) =>
-        lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated;
+        lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown;
 
     /// <summary>
     /// Whether this instance wants somebody to look at it.

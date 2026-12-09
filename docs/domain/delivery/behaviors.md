@@ -23,7 +23,7 @@ sequenceDiagram
     end
 
     Environment-->>Provision: ForVersion — the foundation's group, then a group per slot level (ADR012)
-    Note over Provision: the gate waits for its turn#59; each level's policy step asks pre-deploy policy of its plan
+    Note over Provision: the gate waits for its turn#59; each level's policy step asks before-deploy policy of its plan
     Provision->>Foundation: RecordOutputs — RecordDeployment(made by the group execution), RecordObservedState — Pending → Live
     Provision->>Instance: RecordRealizationOutputs — the foundation's outputs, merged onto every slot
     loop each slot's group, once the foundation's passed
@@ -141,9 +141,9 @@ sequenceDiagram
     else se has a slot level
         Drain->>Worker: plan -destroy, policy and its approvals, destroy (the slot level's teardown group)
         Worker->>Orchestrator: decommission
-        Orchestrator-->>Instance: Terminated, generated targets removed
+        Orchestrator-->>Instance: TornDown, generated targets removed
     else se has no level of its own
-        Orchestrator-->>Instance: Terminated by the drain group's own decommission
+        Orchestrator-->>Instance: TornDown by the drain group's own decommission
     end
 ```
 
@@ -151,10 +151,10 @@ sequenceDiagram
 instance, so no other work acts there while it waits. The Orchestrator looks when the group is reached and whenever a
 placement leaves the slot (`WorkloadInstanceTerminatedDomainEvent`), and passes the `empty` step once the slot is
 empty. Then, unless the person kept the slot, the slot level's teardown group destroys what the level built, once its
-`policy` step has asked decommission policy of the destroy plan.
+`policy` step has asked before-teardown policy of the destroy plan.
 
 A slot's teardown stops at its slot level, even from the last slot: the foundation every slot shares is taken only by
-`tearDownEnvironment`. That is one `TeardownWorkflow` of the environment, refused at once where decommission policy
+`tearDownEnvironment`. That is one `TeardownWorkflow` of the environment, refused at once where before-teardown policy
 blocks it. Every slot drains and has its level torn down as above, in parallel, and the foundation's group comes after
 all of them. A drain or an environment teardown cancelled or rejected before a destroy starts makes each drained slot
 schedulable again, since nothing was taken away. With no slot standing and no foundation deployment, it is refused,
@@ -231,7 +231,7 @@ sequenceDiagram
     Destination->>Placement: entered — placed, and moved to the release's build
     Destination-->>Group: bound to the placement, then reached — takes it and starts its plan half
     Note over Group: tool from the blueprint version (Helm), target by that tool
-    Worker->>Group: resolve, init, render, diff (fingerprint), policy — plan time and pre-deploy
+    Worker->>Group: resolve, init, render, diff (fingerprint), policy — on-plan and before-deploy
     alt blocked by an enforcing policy
         Group-->>Group: policy fails, and nothing after it runs
     else approval asked for by policy
@@ -423,12 +423,12 @@ sequenceDiagram
     Developer->>Ask: build, and the spec version in force or one named
     Ask->>Release: AlongPath — per environment an entry gate, a deploy per slot carrying the build, departures, an exit gate
     Release-->>Pass: the first entry gate reached
-    Pass->>Pass: policy — promotion-time policy reads the subject and the build
-    Pass->>Approver: policy — waits for the people each promotion-time policy asks for, from its scope
+    Pass->>Pass: policy — on-release policy reads the subject and the build
+    Pass->>Approver: policy — waits for the people each on-release policy asks for, from its scope
     Approver->>Pass: DecideDestination, every policy at once
     Pass->>Pass: destination — waits for a freeze, a suspension, a build, other work, the queue
     Pass->>Placement: placed, and moved to the release's build
-    Pass->>Release: the deploys behind it are reached — each asks pre-deploy policy of its own plan
+    Pass->>Release: the deploys behind it are reached — each asks before-deploy policy of its own plan
 ```
 
 A component's release is made from one build and walks the path of its spec version, an environment at a time: each is
@@ -437,10 +437,10 @@ artifacts verified in staging are the artifacts that reached production" holds f
 as well as the build. A build quarantined after the release was made fails the next entry gate, saying why.
 
 **A version's path says what each entry gate asks, before a release is made.** The spec's `entryGates` give, per
-environment a version that is not withdrawn runs in, what the gate's promotion-time evaluation asks of the subject
+environment a version that is not withdrawn runs in, what the gate's on-release evaluation asks of the subject
 there, and the freeze and the suspension a release would wait on (ADR015).
 
-**The stage is read from the environment, never supplied by the caller.** Promotion-time policy and the path decide
+**The stage is read from the environment, never supplied by the caller.** On-release policy and the path decide
 where a release may go; nothing a caller sends says what stage an environment is. Publishing refuses a path that
 enters production straight after release while it also deploys below production, so production is reached from below.
 
@@ -459,8 +459,8 @@ sequenceDiagram
     Developer->>Spec: PublishVersion(1.4.0)
     Developer->>Release: CreateComponentRelease(build, 1.4.0)
     Release->>Release: enter prod — deploy eu-north, then an uninstall group for eu-west, then exit prod
-    Pass->>Placement: entering prod — StartTerminating#59; its teardown group asks decommission policy of its plan
-    Release->>Placement: after eu-north is deployed — uninstall, then decommission — Terminated
+    Pass->>Placement: entering prod — StartTerminating#59; its teardown group asks before-teardown policy of its plan
+    Release->>Placement: after eu-north is deployed — uninstall, then decommission — TornDown
 ```
 
 A version that stops naming a place ends the placement there, through the release that carries it. When and in what
@@ -488,7 +488,7 @@ sequenceDiagram
     Operator->>Ask: rollBackToDeployment(instance, made by)
     Ask->>Ask: the deployment can be returned to#59; its build is not quarantined#59; the slot takes rollouts#59; the place is free
     Ask->>Instance: desired build and spec version are the deployment's
-    Ask->>Rollback: RollBack(component, place: build, returns to) — refused at once where pre-deploy policy blocks it
+    Ask->>Rollback: RollBack(component, place: build, returns to) — refused at once where before-deploy policy blocks it
     Rollback->>Worker: plan, policy with instance.is-rollback and the approvals it asks for, upgrade, status
     Worker->>Instance: RecordDeployment(rollsBack: true) — what stood ends as rolled back
 ```

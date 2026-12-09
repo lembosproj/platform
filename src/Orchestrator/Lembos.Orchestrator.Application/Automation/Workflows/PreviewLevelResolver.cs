@@ -59,8 +59,8 @@ internal static class PreviewLevelResolver
         }
 
         var built = (await instances.GetForEnvironmentAsync(environment.Id, ct))
-            .Where(slot => slot.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
-                           && slot.State != SlotState.Draining)
+            .Where(slot => slot.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
+                           && slot.State != SlotStatus.Draining)
             .ToDictionary(slot => slot.SlotName, StringComparer.Ordinal);
 
         // The draft's slots that stand, in the order they depend on one another: the first gives the foundation its

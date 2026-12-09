@@ -5,7 +5,7 @@ namespace Lembos.Core.Delivery;
 /// A placement decision, not a description of infrastructure. So it lives on the slot that the version declares, not
 /// on the realisation, and changing it rebuilds nothing.
 /// </remarks>
-public enum SlotState
+public enum SlotStatus
 {
     /// <summary>New placements may land here — Kubernetes' word for a node that takes new pods.</summary>
     Schedulable = 1,

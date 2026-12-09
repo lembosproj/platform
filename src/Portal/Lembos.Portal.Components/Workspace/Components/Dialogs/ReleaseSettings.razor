@@ -6,7 +6,7 @@
 
     A setting of the component's releases rather than an act on one release: an issue being troubleshot holds every
     release of the component, the one in view and the next one cut alike. What is already deploying finishes, and
-    nothing waiting is agreed to until they are resumed. How releases queue at a destination is a promotion-time
+    nothing waiting is agreed to until they are resumed. How releases queue at a destination is a on-release
     policy's, said here so the reader knows where it is set.
 *@
 
@@ -56,7 +56,7 @@
 
         <MudText Typo="Typo.caption" Class="mud-text-secondary mt-4 d-block">
             How releases wait for each other at a destination — the newest wins, in order, or alongside — is set by
-            promotion-time policies; the newest wins where none says otherwise.
+            on-release policies; the newest wins where none says otherwise.
         </MudText>
     </ChildContent>
 </EntityFormDialog>
@@ -121,16 +121,16 @@
         if (!_suspend)
         {
             return Suspended
-                ? MutationOutcome.From(await Orchestrator.ResumeReleases.ExecuteAsync(new ResumeReleasesInput { Id = SpecId }), data => data.ResumeReleases)
+                ? MutationOutcome.From(await Orchestrator.ResumeInstanceSpecReleases.ExecuteAsync(new ResumeInstanceSpecReleasesInput { Id = SpecId }), data => data.ResumeInstanceSpecReleases)
                 : MutationOutcome.Ok;
         }
 
-        return MutationOutcome.From(await Orchestrator.SuspendReleases.ExecuteAsync(new SuspendReleasesInput
+        return MutationOutcome.From(await Orchestrator.SuspendInstanceSpecReleases.ExecuteAsync(new SuspendInstanceSpecReleasesInput
         {
             Id = SpecId,
             Reason = _reason ?? string.Empty,
             EnvironmentIds = [.. _environments],
             Stages = [.. _stages]
-        }), data => data.SuspendReleases);
+        }), data => data.SuspendInstanceSpecReleases);
     }
 }

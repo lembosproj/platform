@@ -28,7 +28,7 @@ public sealed class DrainingSlots
         ArgumentNullException.ThrowIfNull(instances);
 
         return new(instances
-            .Where(instance => instance.State == SlotState.Draining)
+            .Where(instance => instance.State == SlotStatus.Draining)
             .Select(instance => (instance.EnvironmentRef.Id, instance.SlotName)));
     }
 

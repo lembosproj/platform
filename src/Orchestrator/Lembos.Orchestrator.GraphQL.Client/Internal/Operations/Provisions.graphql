@@ -50,7 +50,7 @@ query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
 
 # Fixed when the workflow was made: what the group applies or plans, where, and with which versions.
 fragment InstanceStepGroupFields on InstanceStepGroup {
-  level
+  instanceType
   instanceId
   environmentId
   slotName

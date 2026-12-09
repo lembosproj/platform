@@ -33,7 +33,7 @@ public static class OverviewResolver
         var slot = work.SlotName ?? string.Empty;
         var teardown = work.WorkflowType is WorkflowType.Teardown or WorkflowType.Drain;
 
-        var (what, detail, href, icon) = work.Level switch
+        var (what, detail, href, icon) = work.InstanceType switch
         {
             InstanceType.Component => (
                 $"{(teardown ? "uninstall" : "roll out")} {work.SubjectName ?? "a component"}",

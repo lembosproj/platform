@@ -33,13 +33,13 @@ public class InstancePolicyCheckTests
         PolicyRule rule)
     {
         var policy = TestData.Policy(scenario.OwnerId, scenario.ActorId, "guard", PolicyCategory.ReleaseGuard, scope);
-        policy.PublishNewVersion("1", enforcement, PolicyEvaluationPhase.PreDeploy, [rule], null, null, scenario.ActorId);
+        policy.PublishNewVersion("1", enforcement, PolicyEvaluationPhase.BeforeDeploy, [rule], null, null, scenario.ActorId);
 
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();
     }
 
-    /// <summary>What a group's gate and its plan-time policy step record for <paramref name="work"/>.</summary>
+    /// <summary>What a group's gate and its on-plan policy step record for <paramref name="work"/>.</summary>
     private async Task<List<PolicyEvaluation>> EvaluateAsync(InstanceFacts work)
     {
         await using var reading = _database.NewContext();
@@ -47,8 +47,8 @@ public class InstancePolicyCheckTests
 
         return
         [
-            .. await policy.EvaluateAtAsync(work, PolicyEvaluationPhase.PlanTime, CancellationToken.None),
-            .. await policy.EvaluateAtAsync(work, PolicyEvaluationPhase.PreDeploy, CancellationToken.None)
+            .. await policy.EvaluateAtAsync(work, PolicyEvaluationPhase.OnPlan, CancellationToken.None),
+            .. await policy.EvaluateAtAsync(work, PolicyEvaluationPhase.BeforeDeploy, CancellationToken.None)
         ];
     }
 

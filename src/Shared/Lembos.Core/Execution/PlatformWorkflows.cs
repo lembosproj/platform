@@ -150,7 +150,7 @@ public static class PlatformWorkflows
 
     /// <summary>
     /// Runs the plan half of one instance step group: works out the configuration, prepares the workspace, plans, and
-    /// asks for the plan-time policy verdicts. The tool's work is sent to the fleet that has the tool (ADR012).
+    /// asks for the on-plan policy verdicts. The tool's work is sent to the fleet that has the tool (ADR012).
     /// </summary>
     public const string InstanceStepGroupPlan = "InstanceStepGroupPlanWorkflow";
 

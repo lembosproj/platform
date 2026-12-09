@@ -106,7 +106,7 @@ query GetEnvironment($id: UUID!) {
       slotName
       level
       type
-      state
+      status
       targetId
       unresolved
     }
@@ -132,7 +132,7 @@ query GetEnvironment($id: UUID!) {
       isStanding
       # The slot's state is kept on its instance, not on the version: cordoning or draining a slot builds nothing,
       # so it publishes nothing. Null where the version in force no longer declares the slot.
-      slotState
+      slotStatus
       isSchedulable
       # The day a drain asked the slot to be empty by, why it was cordoned or drained, and when its state last
       # changed — what the slot's panel says beside the state.
@@ -399,7 +399,7 @@ query GetSlotDrainPlan($environmentId: UUID!, $slotName: String!) {
     environmentId
     environmentName
     slotName
-    slotState
+    slotStatus
     # The drain's deadline and whether it has passed with something still here — the server's reading, since
     # "overdue" is a claim about the occupants as much as the date. Past it nothing is removed.
     deadline
@@ -763,8 +763,8 @@ mutation SetEnvironmentDraftInput($input: SetEnvironmentDraftInputInput!) {
 }
 
 # Holding every release at this environment's stops, and letting them in again.
-mutation FreezeEnvironmentReleases($input: FreezeEnvironmentReleasesInput!) {
-  freezeEnvironmentReleases(input: $input) {
+mutation SuspendEnvironmentReleases($input: SuspendEnvironmentReleasesInput!) {
+  suspendEnvironmentReleases(input: $input) {
     ...PayloadErrors
     environment {
       id
@@ -773,8 +773,8 @@ mutation FreezeEnvironmentReleases($input: FreezeEnvironmentReleasesInput!) {
   }
 }
 
-mutation UnfreezeEnvironmentReleases($input: UnfreezeEnvironmentReleasesInput!) {
-  unfreezeEnvironmentReleases(input: $input) {
+mutation ResumeEnvironmentReleases($input: ResumeEnvironmentReleasesInput!) {
+  resumeEnvironmentReleases(input: $input) {
     ...PayloadErrors
     environment {
       id

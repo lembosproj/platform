@@ -12,7 +12,7 @@
     <MudIcon Icon="@LembosIcons.Slot" Size="Size.Small" Class="mud-text-secondary" />
     <span class="slot-head-name">@Slot.Name</span>
 
-    @if (Slot.Instance is { SlotState: { } state } && state != SlotState.Schedulable)
+    @if (Slot.Instance is { SlotStatus: { } state } && state != SlotStatus.Schedulable)
     {
         <MudTooltip Text="@SlotStates.Describe(state)">
             <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@SlotStates.ColourOf(state)">

@@ -837,7 +837,7 @@ public class InstanceSpecInputTests
         // Then
         var problem = problems.Single(candidate => candidate.Note.Contains("draining"));
         Assert.AreEqual(InstanceSpecSections.DestinationsAndReleasePath, problem.Section);
-        Assert.AreEqual(ReadinessState.Blocked, problem.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, problem.Status);
         Assert.Contains("'eu-west'", problem.Note);
         Assert.Contains("Remove it from this version", problem.Note);
     }
@@ -897,9 +897,9 @@ public class InstanceSpecInputTests
 
         // When
         var error = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(async () =>
-            await new PublishExistingInstanceSpecVersionCommandHandler(
+            await new PublishInstanceSpecDraftCommandHandler(
                     new InstanceSpecRepository(_database.Context), new TestPrincipal(null), new TestOwnershipGuard(), Validator())
-                .Handle(new PublishExistingInstanceSpecVersionCommand(spec.Id, draft.Id), default));
+                .Handle(new PublishInstanceSpecDraftCommand(spec.Id, draft.Id), default));
 
         // Then
         Assert.Contains("override for", error.Message);
@@ -989,9 +989,9 @@ public class InstanceSpecInputTests
     private async Task PublishAsync(Guid specId, Guid versionId)
     {
         await using var writing = _database.NewContext();
-        await new PublishExistingInstanceSpecVersionCommandHandler(
+        await new PublishInstanceSpecDraftCommandHandler(
                 new InstanceSpecRepository(writing), new TestPrincipal(null), new TestOwnershipGuard(), Validator())
-            .Handle(new PublishExistingInstanceSpecVersionCommand(specId, versionId), CancellationToken.None);
+            .Handle(new PublishInstanceSpecDraftCommand(specId, versionId), CancellationToken.None);
         await writing.SaveChangesAsync();
     }
 
@@ -1012,10 +1012,10 @@ public class InstanceSpecInputTests
         var readiness = await ReadinessAsync(spec.Id, draftId);
 
         // Then
-        Assert.AreEqual(ReadinessState.Ready, Section(readiness, InstanceSpecSections.BuiltAgainst).State);
-        Assert.AreEqual(ReadinessState.Caution, Section(readiness, InstanceSpecSections.DestinationsAndReleasePath).State);
+        Assert.AreEqual(ReadinessStatus.Ready, Section(readiness, InstanceSpecSections.BuiltAgainst).Status);
+        Assert.AreEqual(ReadinessStatus.Caution, Section(readiness, InstanceSpecSections.DestinationsAndReleasePath).Status);
         var inputs = Section(readiness, InstanceSpecSections.Inputs);
-        Assert.AreEqual(ReadinessState.Blocked, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, inputs.Status);
         Assert.Contains("'replicas'", inputs.Note);
     }
 
@@ -1035,7 +1035,7 @@ public class InstanceSpecInputTests
         {
             // When
             var withholds = (await ReadinessAsync(spec.Id, draftId))
-                .Any(section => section.State is ReadinessState.Blocked or ReadinessState.Pending);
+                .Any(section => section.Status is ReadinessStatus.Blocked or ReadinessStatus.Pending);
             Exception? refusal = null;
             try
             {
@@ -1076,7 +1076,7 @@ public class InstanceSpecInputTests
         Assert.AreEqual(newer.Id, draft.BlueprintVersionRef.Id);
         Assert.IsNotNull(draft.FindValue("endpoint"));
         var inputs = Section(await ReadinessAsync(spec.Id, draftId), InstanceSpecSections.Inputs);
-        Assert.AreEqual(ReadinessState.Blocked, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, inputs.Status);
         Assert.Contains("'endpoint'", inputs.Note);
     }
 
@@ -1138,9 +1138,9 @@ public class InstanceSpecInputTests
         var commonsList = Section(await ReadinessAsync(spec.Id, draftId), InstanceSpecSections.Inputs);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, nothingAbove.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, nothingAbove.Status);
         Assert.Contains("nothing above", nothingAbove.Note);
-        Assert.AreEqual(ReadinessState.Ready, commonsList.State, commonsList.Note);
+        Assert.AreEqual(ReadinessStatus.Ready, commonsList.Status, commonsList.Note);
 
         await using var reading = _database.NewContext();
         var draft = (await new InstanceSpecRepository(reading).GetAsync(spec.Id))!.FindVersion(draftId)!;
@@ -1181,7 +1181,7 @@ public class InstanceSpecInputTests
         var inputs = Section(await ReadinessAsync(spec.Id, draftId), InstanceSpecSections.Inputs);
 
         // Then
-        Assert.AreEqual(ReadinessState.Ready, inputs.State, inputs.Note);
+        Assert.AreEqual(ReadinessStatus.Ready, inputs.Status, inputs.Note);
     }
 
     // Why: a layer is stored as what differs from what it reads — whoever writes it, the Portal or a CLI — so a value it
@@ -1275,7 +1275,7 @@ public class InstanceSpecInputTests
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => PublishAsync(spec.Id, draftId));
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, retention.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, retention.Status);
         Assert.Contains("retention.snapshotBeforeDestroy", retention.Note);
         Assert.Contains("retention.snapshotBeforeDestroy", refused.Message);
     }

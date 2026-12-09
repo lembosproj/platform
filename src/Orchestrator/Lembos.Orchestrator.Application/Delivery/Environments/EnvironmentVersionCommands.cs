@@ -28,17 +28,17 @@ namespace Lembos.Orchestrator.Application.Delivery.Environments;
 /// </para>
 /// </remarks>
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsArchive)]
-public sealed record DiscardEnvironmentDraftVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<DiscardEnvironmentDraftVersionCommand>;
+public sealed record DiscardEnvironmentDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<DiscardEnvironmentDraftCommand>;
 
-internal sealed class DiscardEnvironmentDraftVersionCommandHandler(
+internal sealed class DiscardEnvironmentDraftCommandHandler(
     IEnvironmentRepository repository,
     IWorkflowReader workflows,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DiscardEnvironmentDraftVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<DiscardEnvironmentDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        DiscardEnvironmentDraftVersionCommand request,
+        DiscardEnvironmentDraftCommand request,
         CancellationToken cancellationToken)
     {
         var environment = await EnvironmentHandlers.LoadAsync(
@@ -130,10 +130,10 @@ internal sealed class PublishEnvironmentVersionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record PublishExistingEnvironmentVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<PublishExistingEnvironmentVersionCommand>;
+public sealed record PublishEnvironmentDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<PublishEnvironmentDraftCommand>;
 
-internal sealed class PublishExistingEnvironmentVersionCommandHandler(
+internal sealed class PublishEnvironmentDraftCommandHandler(
     IEnvironmentRepository repository,
     IWorkflowReader workflows,
     IWorkloadInstanceRepository workloadInstances,
@@ -142,10 +142,10 @@ internal sealed class PublishExistingEnvironmentVersionCommandHandler(
     IExecutionTargetReader targets,
     ICurrentPrincipal principal,
     IOwnershipGuard ownership)
-    : IRequestHandler<PublishExistingEnvironmentVersionCommand, ValueTask<Guid>>
+    : IRequestHandler<PublishEnvironmentDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        PublishExistingEnvironmentVersionCommand request,
+        PublishEnvironmentDraftCommand request,
         CancellationToken cancellationToken)
     {
         var environment = await EnvironmentHandlers.LoadAsync(

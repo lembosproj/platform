@@ -84,7 +84,7 @@ public class PolicyTests
 
         // When
         policy.DraftNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
 
         // Then
@@ -100,7 +100,7 @@ public class PolicyTests
 
         // When
         var version = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease,
             [ProdStageRule(), PolicyRule.Equals(PolicyFact.InstanceTool, "helm")],
             null, null, Guid.CreateVersion7());
 
@@ -108,7 +108,7 @@ public class PolicyTests
         Assert.AreEqual(version, policy.EffectiveVersion);
         var raised = policy.DomainEvents!.OfType<PolicyVersionPublishedDomainEvent>().Single();
         Assert.AreEqual("Enforce", raised.Enforcement);
-        Assert.AreEqual("PromotionTime", raised.EvaluationPhase);
+        Assert.AreEqual("OnRelease", raised.EvaluationPhase);
         Assert.HasCount(2, raised.Rules);
     }
 
@@ -122,7 +122,7 @@ public class PolicyTests
 
         // When
         var publish = () => policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             rules: null, externalEvaluatorRef: null, description: null, publishedByUserId: null);
 
         // Then
@@ -139,7 +139,7 @@ public class PolicyTests
 
         // When
         var version = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Audit, PolicyEvaluationPhase.PlanTime,
+            "1.0.0", PolicyEnforcement.Audit, PolicyEvaluationPhase.OnPlan,
             rules: null, externalEvaluatorRef: "opa://bundles/cost-controls",
             description: null, publishedByUserId: null);
 
@@ -158,10 +158,10 @@ public class PolicyTests
 
         // When
         policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease,
             rules: null, externalEvaluatorRef: null, description: null, publishedByUserId: null,
             releaseQueue: ReleaseQueueDiscipline.InOrder);
-        var decision = policy.Evaluate(component, PolicyEvaluationPhase.PromotionTime, PolicyFacts.Create().Build());
+        var decision = policy.Evaluate(component, PolicyEvaluationPhase.OnRelease, PolicyFacts.Create().Build());
 
         // Then
         Assert.AreEqual(PolicyDecisionOutcome.Allowed, decision?.Outcome);
@@ -169,7 +169,7 @@ public class PolicyTests
         Assert.AreEqual(2, decision?.ScopeSpecificity);
     }
 
-    // Why: only a promotion asks about a queue; the setting on a plan-time version would look configured and never
+    // Why: only a promotion asks about a queue; the setting on a on-plan version would look configured and never
     // be read.
     [TestMethod]
     public void AReleaseQueue_OnAVersionNotAskedAtPromotion_IsRefused()
@@ -179,7 +179,7 @@ public class PolicyTests
 
         // When
         var publish = () => policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PlanTime,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnPlan,
             rules: [ProdStageRule()], externalEvaluatorRef: null, description: null, publishedByUserId: null,
             releaseQueue: ReleaseQueueDiscipline.InOrder);
 
@@ -196,12 +196,12 @@ public class PolicyTests
         // Given
         var policy = CreatePolicy();
         var strict = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
 
         // When
         var relaxed = policy.PublishNewVersion(
-            "1.1.0", PolicyEnforcement.Warn, PolicyEvaluationPhase.PreDeploy,
+            "1.1.0", PolicyEnforcement.Warn, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, "relaxed during migration", null);
 
         // Then
@@ -218,7 +218,7 @@ public class PolicyTests
         // Given
         var policy = CreatePolicy();
         var version = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
 
         // When
@@ -231,23 +231,23 @@ public class PolicyTests
     // ── AppliesTo ──
 
     // Why: both halves have to hold. A policy scoped to environments must not fire on a
-    // component, and a policy for PreDeploy must not fire at PromotionTime.
+    // component, and a policy for BeforeDeploy must not fire at OnRelease.
     [TestMethod]
     public void AppliesTo_RequiresBothScopeAndPhaseToMatch()
     {
         // Given
         var policy = CreatePolicy(scope: PolicyScope.ForTypes("component"));
         policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
 
         var component = EntityRef.To("component", Guid.CreateVersion7());
         var environment = EntityRef.To(DeliveryEntityTypes.Environment, Guid.CreateVersion7());
 
         // Then
-        Assert.IsTrue(policy.AppliesTo(component, PolicyEvaluationPhase.PreDeploy));
-        Assert.IsFalse(policy.AppliesTo(component, PolicyEvaluationPhase.PromotionTime));
-        Assert.IsFalse(policy.AppliesTo(environment, PolicyEvaluationPhase.PreDeploy));
+        Assert.IsTrue(policy.AppliesTo(component, PolicyEvaluationPhase.BeforeDeploy));
+        Assert.IsFalse(policy.AppliesTo(component, PolicyEvaluationPhase.OnRelease));
+        Assert.IsFalse(policy.AppliesTo(environment, PolicyEvaluationPhase.BeforeDeploy));
     }
 
     // Why: suspension has to actually stop evaluation. If a suspended policy still applied,
@@ -258,7 +258,7 @@ public class PolicyTests
         // Given
         var policy = CreatePolicy();
         policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
         var component = EntityRef.To("component", Guid.CreateVersion7());
 
@@ -266,7 +266,7 @@ public class PolicyTests
         policy.Suspend("noisy during incident", null);
 
         // Then
-        Assert.IsFalse(policy.AppliesTo(component, PolicyEvaluationPhase.PreDeploy));
+        Assert.IsFalse(policy.AppliesTo(component, PolicyEvaluationPhase.BeforeDeploy));
         Assert.IsNull(policy.EffectiveVersion);
     }
 
@@ -314,7 +314,7 @@ public class PolicyTests
         // Given
         var policy = CreatePolicy();
         var version = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
         policy.Suspend("incident", null);
 
@@ -348,10 +348,10 @@ public class PolicyTests
         // Given
         var policy = CreatePolicy();
         var first = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
         var second = policy.PublishNewVersion(
-            "2.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "2.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "helm")], null, null, null);
 
         // When
@@ -372,7 +372,7 @@ public class PolicyTests
 
         // When
         var publish = () => policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [ProdStageRule()], null, null, null);
 
         // Then

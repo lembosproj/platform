@@ -447,7 +447,7 @@ public class WorkloadInstanceTests
 
         Assert.AreEqual(scenario.Placement.Id, mustLeave.Single().Id);
         Assert.IsTrue(placement.MustLeave);
-        Assert.AreEqual("Draining", placement.SlotState);
+        Assert.AreEqual("Draining", placement.SlotStatus);
         Assert.AreEqual(deadline, placement.SlotDrainingUntil);
     }
 
@@ -480,7 +480,7 @@ public class WorkloadInstanceTests
         await using (var reading = _database.NewContext())
         {
             var placement = (await new WorkloadInstanceReadStore(reading).GetByIdAsync(scenario.Placement.Id))!;
-            Assert.AreEqual("Schedulable", placement.SlotState);
+            Assert.AreEqual("Schedulable", placement.SlotStatus);
             Assert.IsFalse(placement.MustLeave);
         }
 

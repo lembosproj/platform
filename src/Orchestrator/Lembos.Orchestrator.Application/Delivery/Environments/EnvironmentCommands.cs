@@ -187,15 +187,15 @@ internal sealed class RestoreEnvironmentCommandHandler(
 /// included.
 /// </summary>
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record FreezeEnvironmentReleasesCommand(Guid Id, string Reason)
-    : ICommand<FreezeEnvironmentReleasesCommand>;
+public sealed record SuspendEnvironmentReleasesCommand(Guid Id, string Reason)
+    : ICommand<SuspendEnvironmentReleasesCommand>;
 
-internal sealed class FreezeEnvironmentReleasesCommandHandler(
+internal sealed class SuspendEnvironmentReleasesCommandHandler(
     IEnvironmentRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<FreezeEnvironmentReleasesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SuspendEnvironmentReleasesCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(FreezeEnvironmentReleasesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SuspendEnvironmentReleasesCommand request, CancellationToken cancellationToken)
     {
         var environment = await EnvironmentHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 
@@ -208,14 +208,14 @@ internal sealed class FreezeEnvironmentReleasesCommandHandler(
 
 /// <summary>Lets releases enter the environment again. Every release that waits on the freeze continues.</summary>
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record UnfreezeEnvironmentReleasesCommand(Guid Id) : ICommand<UnfreezeEnvironmentReleasesCommand>;
+public sealed record ResumeEnvironmentReleasesCommand(Guid Id) : ICommand<ResumeEnvironmentReleasesCommand>;
 
-internal sealed class UnfreezeEnvironmentReleasesCommandHandler(
+internal sealed class ResumeEnvironmentReleasesCommandHandler(
     IEnvironmentRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<UnfreezeEnvironmentReleasesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<ResumeEnvironmentReleasesCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UnfreezeEnvironmentReleasesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(ResumeEnvironmentReleasesCommand request, CancellationToken cancellationToken)
     {
         var environment = await EnvironmentHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 

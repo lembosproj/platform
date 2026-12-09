@@ -196,12 +196,12 @@ public class Api : VersionedCatalogEntity<ApiSpecVersion>, IArchivable
         return new DraftReadiness(
         [
             !version.HasDocument
-                ? new ReadinessItem(ApiSections.Document, ReadinessState.Blocked,
+                ? new ReadinessItem(ApiSections.Document, ReadinessStatus.Blocked,
                     "No document yet. Paste it, or link to where it lives.")
                 : !string.IsNullOrWhiteSpace(version.Content)
-                    ? new ReadinessItem(ApiSections.Document, ReadinessState.Ready,
+                    ? new ReadinessItem(ApiSections.Document, ReadinessStatus.Ready,
                         $"Held inline{(version.ContentType is { } type ? $" as {type}" : string.Empty)}.")
-                    : new ReadinessItem(ApiSections.Document, ReadinessState.Ready,
+                    : new ReadinessItem(ApiSections.Document, ReadinessStatus.Ready,
                         "Linked. Read from where it lives each time it is shown.")
         ]);
     }

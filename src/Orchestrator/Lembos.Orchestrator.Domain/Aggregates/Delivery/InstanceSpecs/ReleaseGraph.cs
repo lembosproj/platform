@@ -42,7 +42,7 @@ public sealed class ReleaseNode : ValueObject
 
 /// <summary>
 /// One step of the path: a node entered once the one before it is reached, or an entry point. An edge holds only the
-/// order. Who has to agree is promotion-time policy's (ADR006, ADR015).
+/// order. Who has to agree is on-release policy's (ADR006, ADR015).
 /// </summary>
 public sealed class ReleaseEdge : ValueObject
 {

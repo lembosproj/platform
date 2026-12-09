@@ -90,7 +90,7 @@
         .. Standing.SlotRows.Select(slot =>
         {
             var declared = EnvironmentStanding.DeclaredSlot(Standing.Environment.EffectiveVersion, slot.Name);
-            var state = slot.Instance?.SlotState is { } named && named != SlotState.Schedulable ? named.ToString().ToLowerInvariant() : null;
+            var state = slot.Instance?.SlotStatus is { } named && named != SlotStatus.Schedulable ? named.ToString().ToLowerInvariant() : null;
             var hosted = _hosted.TryGetValue(slot.Name, out var count)
                 ? count == 1 ? "1 instance" : $"{count} instances"
                 : null;

@@ -36,8 +36,8 @@ fragment StateFileFields on StateFile {
   address
   lastWrittenAt
   # What it is the state of, worked out by the server from its address: a level, or a workload named.
-  keeps {
-    level
+  instance {
+    instanceType
     slotName
     subjectName
   }

@@ -169,7 +169,7 @@ internal sealed class DeliveryPlacementResolver(
             subjectRef, planned.EnvironmentId, planned.SlotName, cancellationToken);
 
         // One being torn down finishes going first; the next rollout places it again.
-        if (existing is { Lifecycle: InstanceLifecycle.Terminating })
+        if (existing is { Lifecycle: InstanceLifecycle.TearingDown })
         {
             return new PlacementOutcome(
                 PlacementChange.Skipped,
@@ -178,7 +178,7 @@ internal sealed class DeliveryPlacementResolver(
         }
 
         // One torn down is placed again, as the spec version still asks (the same record, so its history reads as one).
-        var tornDown = existing is { Lifecycle: InstanceLifecycle.Terminated };
+        var tornDown = existing is { Lifecycle: InstanceLifecycle.TornDown };
 
         // A cordoned or draining slot takes nothing new, a placement torn down there included. Reported, because the
         // version asks for an instance here and the author should see why it has none.

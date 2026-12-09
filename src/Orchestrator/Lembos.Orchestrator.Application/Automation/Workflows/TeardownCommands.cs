@@ -121,7 +121,7 @@ internal sealed class TeardownRequestCheck(
         string name,
         CancellationToken ct)
     {
-        if (instance.Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (instance.Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             return ($"'{name}' in slot '{instance.SlotName}' is already {instance.Lifecycle.ToString().ToLowerInvariant()}.", null);
 
         var retention = instance.Type == InstanceType.Resource
@@ -231,7 +231,7 @@ internal static class TeardownCheck
         var standing = (await workloadInstances.GetByEnvironmentAsync(instance.EnvironmentRef.Id, ct))
             .Where(candidate => candidate.Type == InstanceType.Component
                                 && string.Equals(candidate.SlotName, instance.SlotName, StringComparison.Ordinal)
-                                && candidate.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+                                && candidate.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown))
             .Select(candidate => candidate.SubjectRef.Id)
             .ToList();
 
@@ -272,7 +272,7 @@ internal static class TeardownCheck
 
             if (!destroyed
                 && await environmentInstances.GetAsync(drain.SlotRef.Id, ct) is
-                { State: SlotState.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live } slot)
+                { State: SlotStatus.Draining, Lifecycle: InstanceLifecycle.Pending or InstanceLifecycle.Live } slot)
             {
                 slot.Uncordon(byId);
                 environmentInstances.Update(slot);
@@ -290,7 +290,7 @@ internal static class TeardownCheck
             }
 
             if (group is TeardownStepGroup { Level: InstanceType.Component or InstanceType.Resource, InstanceRef: { } placed }
-                && await workloadInstances.GetAsync(placed.Id, ct) is { Lifecycle: InstanceLifecycle.Terminating } placement)
+                && await workloadInstances.GetAsync(placed.Id, ct) is { Lifecycle: InstanceLifecycle.TearingDown } placement)
             {
                 placement.Keep(byId);
                 workloadInstances.Update(placement);

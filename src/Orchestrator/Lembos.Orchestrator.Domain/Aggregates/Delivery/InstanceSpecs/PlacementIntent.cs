@@ -221,7 +221,7 @@ public sealed class PlacementIntentEntry : ValueObject
         return kept;
     }
 
-    public IEnumerable<SlotRef> Slots => _slotNames.Select(name => new SlotRef(EnvironmentRef, name));
+    public IEnumerable<SlotReference> Slots => _slotNames.Select(name => new SlotReference(EnvironmentRef, name));
 
     public bool Occupies(string slotName) =>
         _slotNames.Contains(SlotDefinition.NormaliseName(slotName), StringComparer.Ordinal);
@@ -328,7 +328,7 @@ public sealed class PlacementIntent : ValueObject
     public PlacementIntentEntry? EntryFor(EntityRef environmentRef) =>
         _entries.FirstOrDefault(entry => entry.EnvironmentRef == environmentRef);
 
-    public IEnumerable<SlotRef> Slots => _entries.SelectMany(entry => entry.Slots);
+    public IEnumerable<SlotReference> Slots => _entries.SelectMany(entry => entry.Slots);
 
     public override string ToString() => string.Join("; ", _entries.Select(entry => entry.ToString()));
 

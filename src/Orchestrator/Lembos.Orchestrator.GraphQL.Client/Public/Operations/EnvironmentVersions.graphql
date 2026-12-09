@@ -2,8 +2,8 @@
 # publishing it would change. Drafts are started and edited section by section (Environments.graphql, ADR017).
 
 # Publishes a draft that already exists, under the tag it was saved with.
-mutation PublishExistingEnvironmentVersion($input: PublishExistingEnvironmentVersionInput!) {
-  publishExistingEnvironmentVersion(input: $input) {
+mutation PublishEnvironmentDraft($input: PublishEnvironmentDraftInput!) {
+  publishEnvironmentDraft(input: $input) {
     ...PayloadErrors
     environment {
       id
@@ -11,8 +11,8 @@ mutation PublishExistingEnvironmentVersion($input: PublishExistingEnvironmentVer
   }
 }
 
-mutation DiscardEnvironmentDraftVersion($input: DiscardEnvironmentDraftVersionInput!) {
-  discardEnvironmentDraftVersion(input: $input) {
+mutation DiscardEnvironmentDraft($input: DiscardEnvironmentDraftInput!) {
+  discardEnvironmentDraft(input: $input) {
     ...PayloadErrors
     environment {
       id

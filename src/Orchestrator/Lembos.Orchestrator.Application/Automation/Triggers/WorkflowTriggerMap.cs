@@ -184,7 +184,7 @@ public static class WorkflowTriggerMap
 
         // A drain's deadline: once it passes, the owners of what still stands there are told. Moved, the deadline sends
         // its own, and this one finds nothing to say. Due later, it has a partition of its own (DelayedPartition).
-        EnvironmentInstanceSlotStateChangedDomainEvent { State: nameof(SlotState.Draining), DrainingUntil: { } deadline } drained =>
+        EnvironmentInstanceSlotStateChangedDomainEvent { State: nameof(SlotStatus.Draining), DrainingUntil: { } deadline } drained =>
             Trigger(
                 partitionKey: DelayedPartition("drain-overdue", drained.EntityId, deadline),
                 workflowType: PlatformWorkflows.DrainOverdue,

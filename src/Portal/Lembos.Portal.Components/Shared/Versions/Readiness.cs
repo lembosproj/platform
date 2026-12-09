@@ -17,9 +17,9 @@ public static class Readiness
     {
         var all = sections?.ToList() ?? [];
 
-        return all.FirstOrDefault(section => section.State == ReadinessState.Blocked) is { } blocked
+        return all.FirstOrDefault(section => section.Status == ReadinessStatus.Blocked) is { } blocked
             ? $"{blocked.Section}: {blocked.Note}"
-            : all.FirstOrDefault(section => section.State == ReadinessState.Pending) is { } pending
+            : all.FirstOrDefault(section => section.Status == ReadinessStatus.Pending) is { } pending
                 ? $"Waiting: {pending.Section}: {pending.Note}"
                 : null;
     }

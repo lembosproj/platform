@@ -164,7 +164,7 @@ public class GeneratedTargetTests
 
         var diagnosis = (await DiagnoseAsync(scenario)).Single();
 
-        Assert.AreEqual(TargetGenerationState.AwaitingBuild, diagnosis.State);
+        Assert.AreEqual(TargetGenerationStatus.AwaitingBuild, diagnosis.Status);
         Assert.AreEqual(scenario.Scenario.SlotName, diagnosis.SlotName);
     }
 
@@ -179,7 +179,7 @@ public class GeneratedTargetTests
 
         var diagnosis = (await DiagnoseAsync(scenario)).Single();
 
-        Assert.AreEqual(TargetGenerationState.Unresolved, diagnosis.State);
+        Assert.AreEqual(TargetGenerationStatus.Unresolved, diagnosis.Status);
         Assert.Contains(field => field.Contains("environment.outputs.cluster_endpoint"), diagnosis.Unresolved);
         Assert.IsNull(diagnosis.Target);
     }
@@ -193,7 +193,7 @@ public class GeneratedTargetTests
 
         var diagnosis = (await DiagnoseAsync(scenario)).Single();
 
-        Assert.AreEqual(TargetGenerationState.Generated, diagnosis.State);
+        Assert.AreEqual(TargetGenerationStatus.Generated, diagnosis.Status);
         Assert.IsNotNull(diagnosis.Target);
     }
 

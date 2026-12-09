@@ -26,15 +26,15 @@ public class InstanceStandingTests
     [TestMethod]
     public void ATornDownPlacement_IsTornDown_NotCurrent()
     {
-        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.Terminated), Work(WorkflowType.Teardown, ended: true));
+        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.TornDown), Work(WorkflowType.Teardown, ended: true));
 
-        Assert.AreEqual(StandingState.TornDown, standing.State);
+        Assert.AreEqual(StandingStatus.TornDown, standing.Status);
         Assert.IsNull(standing.Work);
     }
 
     // Why: while a release built orders-db again, its placement still read as torn down, and nothing led to the run.
     [TestMethod]
-    [DataRow(InstanceLifecycle.Terminated)]
+    [DataRow(InstanceLifecycle.TornDown)]
     [DataRow(InstanceLifecycle.Pending)]
     public void APlacementBeingBuilt_WhereNothingStands_IsCreating_WithItsRun(InstanceLifecycle lifecycle)
     {
@@ -42,15 +42,15 @@ public class InstanceStandingTests
 
         var standing = InstanceStandings.Of(Instance(lifecycle), release);
 
-        Assert.AreEqual(StandingState.Creating, standing.State);
+        Assert.AreEqual(StandingStatus.Creating, standing.Status);
         Assert.AreEqual(release.WorkflowId, standing.Work?.WorkflowId);
     }
 
     [TestMethod]
     public void APlacementThatStands_IsUpdating_ByARelease_AndCheckedByADriftCheck()
     {
-        Assert.AreEqual(StandingState.Updating, InstanceStandings.Of(Instance(InstanceLifecycle.Live), Work(WorkflowType.Release)).State);
-        Assert.AreEqual(StandingState.Checking, InstanceStandings.Of(Instance(InstanceLifecycle.Live), Work(WorkflowType.DriftCheck)).State);
+        Assert.AreEqual(StandingStatus.Updating, InstanceStandings.Of(Instance(InstanceLifecycle.Live), Work(WorkflowType.Release)).Status);
+        Assert.AreEqual(StandingStatus.Checking, InstanceStandings.Of(Instance(InstanceLifecycle.Live), Work(WorkflowType.DriftCheck)).Status);
     }
 
     [TestMethod]
@@ -58,9 +58,9 @@ public class InstanceStandingTests
     {
         var waiting = Work(WorkflowType.Teardown, reached: false);
 
-        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.Terminating), waiting);
+        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.TearingDown), waiting);
 
-        Assert.AreEqual(StandingState.TearingDown, standing.State);
+        Assert.AreEqual(StandingStatus.TearingDown, standing.Status);
         Assert.AreEqual(waiting.Id, standing.Work?.Id);
     }
 
@@ -71,9 +71,9 @@ public class InstanceStandingTests
     {
         var failed = Work(WorkflowType.Teardown, ended: true);
 
-        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.Terminating), failed);
+        var standing = InstanceStandings.Of(Instance(InstanceLifecycle.TearingDown), failed);
 
-        Assert.AreEqual(StandingState.TeardownStopped, standing.State);
+        Assert.AreEqual(StandingStatus.TeardownStopped, standing.Status);
         Assert.AreEqual(failed.WorkflowId, standing.Work?.WorkflowId);
     }
 
@@ -83,20 +83,20 @@ public class InstanceStandingTests
     {
         var standing = InstanceStandings.Of(Instance(InstanceLifecycle.Live), Work(WorkflowType.Release, reached: false));
 
-        Assert.AreEqual(StandingState.Current, standing.State);
+        Assert.AreEqual(StandingStatus.Current, standing.Status);
         Assert.IsNull(standing.Work);
     }
 
     [TestMethod]
     public void APlacementThatStands_IsDrifted_OutOfDate_Unobserved_OrCurrent_InThatOrder()
     {
-        Assert.AreEqual(StandingState.Drifted,
-            InstanceStandings.Of(Instance(InstanceLifecycle.Live, drifted: true, outOfDate: true), null).State);
-        Assert.AreEqual(StandingState.OutOfDate,
-            InstanceStandings.Of(Instance(InstanceLifecycle.Live, outOfDate: true, unobserved: true), null).State);
-        Assert.AreEqual(StandingState.Unobserved,
-            InstanceStandings.Of(Instance(InstanceLifecycle.Live, unobserved: true), null).State);
-        Assert.AreEqual(StandingState.Current, InstanceStandings.Of(Instance(InstanceLifecycle.Live), null).State);
-        Assert.AreEqual(StandingState.NotBuilt, InstanceStandings.Of(Instance(InstanceLifecycle.Pending, unobserved: true), null).State);
+        Assert.AreEqual(StandingStatus.Drifted,
+            InstanceStandings.Of(Instance(InstanceLifecycle.Live, drifted: true, outOfDate: true), null).Status);
+        Assert.AreEqual(StandingStatus.OutOfDate,
+            InstanceStandings.Of(Instance(InstanceLifecycle.Live, outOfDate: true, unobserved: true), null).Status);
+        Assert.AreEqual(StandingStatus.Unobserved,
+            InstanceStandings.Of(Instance(InstanceLifecycle.Live, unobserved: true), null).Status);
+        Assert.AreEqual(StandingStatus.Current, InstanceStandings.Of(Instance(InstanceLifecycle.Live), null).Status);
+        Assert.AreEqual(StandingStatus.NotBuilt, InstanceStandings.Of(Instance(InstanceLifecycle.Pending, unobserved: true), null).Status);
     }
 }

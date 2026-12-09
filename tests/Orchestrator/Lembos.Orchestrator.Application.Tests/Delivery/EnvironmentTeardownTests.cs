@@ -13,7 +13,7 @@ public class EnvironmentTeardownTests
     public void NothingStanding_IsRefused()
     {
         Assert.AreEqual("Nothing stands in 'platform/non-prod' to tear down.",
-            EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.Terminated], foundationStands: false));
+            EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.TornDown], foundationStands: false));
         Assert.IsNotNull(EnvironmentTeardown.Refusal("platform/non-prod", [], foundationStands: false), "nothing was built");
     }
 
@@ -22,8 +22,8 @@ public class EnvironmentTeardownTests
     [TestMethod]
     public void ASlotOrTheFoundationStanding_IsNotRefused()
     {
-        Assert.IsNull(EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.Terminated], foundationStands: true));
-        Assert.IsNull(EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.Terminating], foundationStands: false));
+        Assert.IsNull(EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.TornDown], foundationStands: true));
+        Assert.IsNull(EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.TearingDown], foundationStands: false));
         Assert.IsNull(EnvironmentTeardown.Refusal("platform/non-prod", [InstanceLifecycle.Live], foundationStands: false));
     }
 }

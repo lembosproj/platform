@@ -150,7 +150,7 @@ one fragment (`ActivityRowFields`), and the server's count of each workflow type
   drawn by `GraphDrawing`), and the group open with its steps, each step in one frame (`WorkflowStepFrame`). A spec
   version's release path is drawn by the same view (`DeliveryDesigner` hands it a `GraphShape`), so the path an
   author designs and the release that walks it have one shape. An environment's entry gate shows what a release is
-  asked there, as the server works it out ([ADR015](./adr015-releases.md)): the info colour where promotion-time
+  asked there, as the server works it out ([ADR015](./adr015-releases.md)): the info colour where on-release
   policy applies, the warning colour where every release stops (frozen, suspended, or refused by a policy).
 - **Approvals are chosen one policy at a time**, because each policy is agreed to on its own
   ([ADR006](./adr006-three-layer-authorization.md)). Each row offers Approve or Reject where the server says the

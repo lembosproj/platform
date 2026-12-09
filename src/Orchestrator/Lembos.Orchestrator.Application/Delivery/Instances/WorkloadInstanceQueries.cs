@@ -88,7 +88,7 @@ public sealed record DeploymentDto(
     bool CanBeReturnedTo = false);
 
 /// <summary>One workload in one slot of one environment: what it should run, and what it runs.</summary>
-/// <param name="SlotState">
+/// <param name="SlotStatus">
 /// The state of the slot it is placed in — schedulable, cordoned or draining. Null where the environment's version in
 /// force no longer declares the slot.
 /// </param>
@@ -127,7 +127,7 @@ public abstract record WorkloadInstanceModel(
     AuditDto Audit,
     DeploymentDto? Deployment,
     IReadOnlyList<DeploymentDto> Deployments,
-    string? SlotState = null,
+    string? SlotStatus = null,
     DateTimeOffset? SlotDrainingUntil = null,
     bool MustLeave = false,
     bool IsOverdue = false,
@@ -167,7 +167,7 @@ public sealed record ComponentInstanceModel(
     AuditDto Audit,
     DeploymentDto? Deployment,
     IReadOnlyList<DeploymentDto> Deployments,
-    string? SlotState = null,
+    string? SlotStatus = null,
     DateTimeOffset? SlotDrainingUntil = null,
     bool MustLeave = false,
     bool IsOverdue = false,
@@ -175,7 +175,7 @@ public sealed record ComponentInstanceModel(
     : WorkloadInstanceModel(
         Id, InstanceType.Component, SubjectType, SubjectId, EnvironmentId, SlotName, Lifecycle, Desired, Observed, HasDrifted,
         AwaitingFirstObservation, IsHealthy, DesiredSetAt, ObservedAt, LastHealthyAt, OwnerId, Audit, Deployment,
-        Deployments, SlotState, SlotDrainingUntil, MustLeave, IsOverdue, IsOutOfDate);
+        Deployments, SlotStatus, SlotDrainingUntil, MustLeave, IsOverdue, IsOutOfDate);
 
 /// <summary>A resource in one slot of one environment.</summary>
 public sealed record ResourceInstanceModel(
@@ -197,7 +197,7 @@ public sealed record ResourceInstanceModel(
     AuditDto Audit,
     DeploymentDto? Deployment,
     IReadOnlyList<DeploymentDto> Deployments,
-    string? SlotState = null,
+    string? SlotStatus = null,
     DateTimeOffset? SlotDrainingUntil = null,
     bool MustLeave = false,
     bool IsOverdue = false,
@@ -205,7 +205,7 @@ public sealed record ResourceInstanceModel(
     : WorkloadInstanceModel(
         Id, InstanceType.Resource, SubjectType, SubjectId, EnvironmentId, SlotName, Lifecycle, Desired, Observed, HasDrifted,
         AwaitingFirstObservation, IsHealthy, DesiredSetAt, ObservedAt, LastHealthyAt, OwnerId, Audit, Deployment,
-        Deployments, SlotState, SlotDrainingUntil, MustLeave, IsOverdue, IsOutOfDate);
+        Deployments, SlotStatus, SlotDrainingUntil, MustLeave, IsOverdue, IsOutOfDate);
 
 /// <summary>
 /// The values <see cref="WorkloadInstanceModel.SubjectType"/> takes, for a caller of this layer that must not

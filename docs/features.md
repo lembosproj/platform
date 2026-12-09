@@ -55,7 +55,7 @@ Lembos keeps application configuration in the declaration it ships with, consist
 making every environment difference a developer's problem.
 
 - **Released with the code**: a component's settings are its spec version's values, so the release that names the
-  version pins them, its promotion-time policies review them, and a rollback takes them back — "which
+  version pins them, its on-release policies review them, and a rollback takes them back — "which
   configuration is running in production" has an exact answer.
 - **Layered overrides**: Common → environment → slot, each input merged or overridden by its own rule. A payment
   provider that differs per country is a slot-layer override, not a reason to fork the component or duplicate the
@@ -156,7 +156,7 @@ environment hold more than one instance of the same workload.
 - **A published version is built at once, in order**: publishing an environment version makes a provision of the
   environment that builds its foundation, then its slots — in parallel unless one depends on another — after the
   versions published before it. A foundation that already stands as asked is not built again. Each level asks
-  pre-deploy policy of its own plan. A release freeze does not hold the build, and releases into the environment wait
+  before-deploy policy of its own plan. A release freeze does not hold the build, and releases into the environment wait
   for it.
 - **A draft previewed against the live account**: before a draft environment version is published, a preview plans
   each built level the draft changes, against the real state. The preview changes nothing: nobody approves it and
@@ -197,13 +197,13 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   gates a forward deployment must pass. It is asked for from the deployment to return to, and the platform works
   out the build, the spec version and the rollout it reverses.
 - **A release is one workflow**: releasing a component's build, or publishing a resource's spec version, lays out the
-  whole path at once. Each environment has an entry gate, which asks promotion-time policy and waits for approvals and
+  whole path at once. Each environment has an entry gate, which asks on-release policy and waits for approvals and
   for the environment to be free; then a deploy per slot; then an exit gate the next environment waits for. Its
   contents are fixed when it is made, so *"in which environments was this build tested before production?"* has an
   exact answer. A newer release replaces an older one waiting at the same environment, a quarantined build goes no
   further, and a person may give a release up until it reaches production.
 - **A version's path says what each gate asks**: before any release, an environment's entry gate on the path is
-  marked where something gates a release there, and opens a sheet saying what: each promotion-time policy and who it
+  marked where something gates a release there, and opens a sheet saying what: each on-release policy and who it
   asks to agree, what each build is checked for, and a freeze or a suspension with its reason. A gate that asks
   nothing stays plain.
 - **A release waits for what it reads**: an environment is not entered while a component or resource whose outputs the

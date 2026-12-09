@@ -226,18 +226,18 @@ internal sealed class ChangeApiSoftwareSystemCommandHandler(
 /// </summary>
 /// <remarks>Returns the new spec version's id. Unlike with other commands, the caller cannot work it out.</remarks>
 [RequiresPermission(PermissionNames.CatalogApisWrite)]
-public sealed record DraftApiSpecVersionCommand(
+public sealed record StartApiSpecDraftCommand(
     Guid Id,
     string VersionTag,
     Guid? CopyFromVersionId = null,
-    string? Description = null) : ICommand<DraftApiSpecVersionCommand>;
+    string? Description = null) : ICommand<StartApiSpecDraftCommand>;
 
-internal sealed class DraftApiSpecVersionCommandHandler(
+internal sealed class StartApiSpecDraftCommandHandler(
     IApiRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DraftApiSpecVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<StartApiSpecDraftCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(DraftApiSpecVersionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(StartApiSpecDraftCommand request, CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();
         var api = await CatalogHandlerSupport.LoadReachableAsync(
@@ -299,15 +299,15 @@ internal sealed class PublishApiSpecVersionCommandHandler(
 /// </para>
 /// </remarks>
 [RequiresPermission(PermissionNames.CatalogApisWrite)]
-public sealed record PublishApiSpecDraftVersionCommand(Guid Id, string VersionTag)
-    : ICommand<PublishApiSpecDraftVersionCommand>;
+public sealed record PublishApiSpecDraftCommand(Guid Id, string VersionTag)
+    : ICommand<PublishApiSpecDraftCommand>;
 
-internal sealed class PublishApiSpecDraftVersionCommandHandler(
+internal sealed class PublishApiSpecDraftCommandHandler(
     IApiRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<PublishApiSpecDraftVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<PublishApiSpecDraftCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(PublishApiSpecDraftVersionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(PublishApiSpecDraftCommand request, CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();
         var api = await CatalogHandlerSupport.LoadReachableAsync(

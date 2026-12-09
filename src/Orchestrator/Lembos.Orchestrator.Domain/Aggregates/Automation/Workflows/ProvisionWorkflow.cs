@@ -26,7 +26,7 @@ public sealed class ProvisionWorkflow : InstanceWorkflow
     {
     }
 
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.PreDeploy;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeDeploy;
 
     public static ProvisionWorkflow For(EntityRef subject, IReadOnlyList<ProvisionStepGroup> groups, Guid? createdById) =>
         new(subject, groups, createdById, queued: false);

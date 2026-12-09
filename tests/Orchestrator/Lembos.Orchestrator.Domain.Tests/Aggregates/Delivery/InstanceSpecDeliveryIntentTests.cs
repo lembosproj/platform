@@ -53,7 +53,7 @@ public class InstanceSpecDeliveryIntentTests
         Assert.AreEqual(Production, entry.EnvironmentRef);
         Assert.AreSequenceEqual(["eu-north", "eu-west"], [.. entry.SlotNames]);
         Assert.AreSequenceEqual(
-            [SlotRef.In(Production.Id, "eu-north"), SlotRef.In(Production.Id, "eu-west")],
+            [SlotReference.In(Production.Id, "eu-north"), SlotReference.In(Production.Id, "eu-west")],
             [.. entry.Slots]);
     }
 

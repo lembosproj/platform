@@ -333,7 +333,7 @@
         <ChangesTable Rows="@rows" Omitted="@omitted" Frame="@frame" />
     };
 
-    /// <summary>Which rules the step asks: "Asks the plan-time and pre-deploy rules that apply here."</summary>
+    /// <summary>Which rules the step asks: "Asks the on-plan and before-deploy rules that apply here."</summary>
     private static string Checkpoints(IReadOnlyList<PolicyEvaluationPhase> phases) =>
         phases.Count == 0
             ? "Asks no rules here."
@@ -341,10 +341,10 @@
 
     private static string Rules(PolicyEvaluationPhase phase) => phase switch
     {
-        PolicyEvaluationPhase.PlanTime => "plan-time",
-        PolicyEvaluationPhase.PreDeploy => "pre-deploy",
-        PolicyEvaluationPhase.PromotionTime => "promotion-time",
-        _ => "decommission"
+        PolicyEvaluationPhase.OnPlan => "on-plan",
+        PolicyEvaluationPhase.BeforeDeploy => "before-deploy",
+        PolicyEvaluationPhase.OnRelease => "on-release",
+        _ => "before-teardown"
     };
 
     private static string Joined(IReadOnlyList<string> words) =>

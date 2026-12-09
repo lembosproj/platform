@@ -101,7 +101,7 @@ public sealed record PreviewComparisonDto(Guid PreviewId, Guid UpdateId, bool? M
 /// compared by their counts, which can agree where the resources do not. False while either still has to plan there.
 /// </param>
 public sealed record LevelComparisonDto(
-    InstanceType Level,
+    InstanceType InstanceType,
     string? SlotName,
     ChangeCountsDto? Preview,
     ChangeCountsDto? Update,

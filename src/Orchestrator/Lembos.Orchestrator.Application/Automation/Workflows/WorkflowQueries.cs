@@ -111,7 +111,7 @@ public abstract record InstanceStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -128,7 +128,7 @@ public sealed record ProvisionStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -137,7 +137,7 @@ public sealed record ProvisionStepGroupDto(
     Guid? EnvironmentVersionId,
     Guid? SpecVersionId)
     : InstanceStepGroupDto(
-        StepGroupType.Provision, Key, Label, Order, DependsOn, Steps, Level, InstanceId, EnvironmentId, SlotName, Tool,
+        StepGroupType.Provision, Key, Label, Order, DependsOn, Steps, InstanceType, InstanceId, EnvironmentId, SlotName, Tool,
         BlueprintVersionId, EnvironmentVersionId, SpecVersionId);
 
 /// <summary>Plans what a draft version would change at one built instance, and changes nothing.</summary>
@@ -148,7 +148,7 @@ public sealed record PreviewStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -156,7 +156,7 @@ public sealed record PreviewStepGroupDto(
     Guid BlueprintVersionId,
     Guid? EnvironmentVersionId)
     : InstanceStepGroupDto(
-        StepGroupType.Preview, Key, Label, Order, DependsOn, Steps, Level, InstanceId, EnvironmentId, SlotName, Tool,
+        StepGroupType.Preview, Key, Label, Order, DependsOn, Steps, InstanceType, InstanceId, EnvironmentId, SlotName, Tool,
         BlueprintVersionId, EnvironmentVersionId, SpecVersionId: null);
 
 /// <summary>
@@ -172,7 +172,7 @@ public sealed record ReleaseStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -183,7 +183,7 @@ public sealed record ReleaseStepGroupDto(
     Guid? ArtifactId,
     Guid? RollbackToId)
     : InstanceStepGroupDto(
-        StepGroupType.Release, Key, Label, Order, DependsOn, Steps, Level, InstanceId, EnvironmentId, SlotName, Tool,
+        StepGroupType.Release, Key, Label, Order, DependsOn, Steps, InstanceType, InstanceId, EnvironmentId, SlotName, Tool,
         BlueprintVersionId, EnvironmentVersionId, SpecVersionId);
 
 /// <summary>Destroys what stands at one instance with its tool, and ends the instance.</summary>
@@ -195,7 +195,7 @@ public sealed record TeardownStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -206,7 +206,7 @@ public sealed record TeardownStepGroupDto(
     TimeSpan? Grace,
     bool SnapshotBeforeDestroy)
     : InstanceStepGroupDto(
-        StepGroupType.Teardown, Key, Label, Order, DependsOn, Steps, Level, InstanceId, EnvironmentId, SlotName, Tool,
+        StepGroupType.Teardown, Key, Label, Order, DependsOn, Steps, InstanceType, InstanceId, EnvironmentId, SlotName, Tool,
         BlueprintVersionId, EnvironmentVersionId, SpecVersionId);
 
 /// <summary>
@@ -219,7 +219,7 @@ public sealed record DriftCheckStepGroupDto(
     int Order,
     IReadOnlyList<string> DependsOn,
     IReadOnlyList<StepDto> Steps,
-    InstanceType Level,
+    InstanceType InstanceType,
     Guid? InstanceId,
     Guid EnvironmentId,
     string SlotName,
@@ -228,7 +228,7 @@ public sealed record DriftCheckStepGroupDto(
     Guid? EnvironmentVersionId,
     Guid? SpecVersionId)
     : InstanceStepGroupDto(
-        StepGroupType.DriftCheck, Key, Label, Order, DependsOn, Steps, Level, InstanceId, EnvironmentId, SlotName, Tool,
+        StepGroupType.DriftCheck, Key, Label, Order, DependsOn, Steps, InstanceType, InstanceId, EnvironmentId, SlotName, Tool,
         BlueprintVersionId, EnvironmentVersionId, SpecVersionId);
 
 /// <summary>Waits for one slot to empty, holding it meanwhile.</summary>

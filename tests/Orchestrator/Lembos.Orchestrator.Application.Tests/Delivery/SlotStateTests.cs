@@ -55,7 +55,7 @@ public class SlotStateTests
         return scenario;
     }
 
-    private async Task ChangeStateAsync(DeliveryScenario scenario, SlotState state, string? slotName = null, string? reason = null)
+    private async Task ChangeStateAsync(DeliveryScenario scenario, SlotStatus state, string? slotName = null, string? reason = null)
     {
         await using var writing = _database.NewContext();
         var environments = new EnvironmentRepository(writing);
@@ -65,9 +65,9 @@ public class SlotStateTests
 
         _ = state switch
         {
-            SlotState.Cordoned => await new CordonSlotCommandHandler(environments, instances, principal, new TestOwnershipGuard())
+            SlotStatus.Cordoned => await new CordonSlotCommandHandler(environments, instances, principal, new TestOwnershipGuard())
                 .Handle(new CordonSlotCommand(scenario.Environment.Id, slot, reason), CancellationToken.None),
-            SlotState.Draining => await Drain(writing, scenario, TimeProvider.System)
+            SlotStatus.Draining => await Drain(writing, scenario, TimeProvider.System)
                 .Handle(new DrainSlotCommand(scenario.Environment.Id, slot, Reason: reason), CancellationToken.None),
             _ => await new UncordonSlotCommandHandler(
                     environments, instances, new GroupExecutionRepository(writing), principal, new TestOwnershipGuard())
@@ -177,7 +177,7 @@ public class SlotStateTests
         await DrainAsync(scenario, deadline, new ClockAt(new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero)));
 
         var slot = await SlotAsync(scenario);
-        Assert.AreEqual(SlotState.Draining, slot.State);
+        Assert.AreEqual(SlotStatus.Draining, slot.State);
         Assert.AreEqual(deadline, slot.DrainingUntil);
 
         var plan = await DrainPlanAsync(scenario, new ClockAt(new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero)));
@@ -299,10 +299,10 @@ public class SlotStateTests
     {
         var scenario = await SeedWithSecondSlotAsync();
 
-        await ChangeStateAsync(scenario, SlotState.Cordoned, reason: "Paging storm.");
+        await ChangeStateAsync(scenario, SlotStatus.Cordoned, reason: "Paging storm.");
 
         var slot = await SlotAsync(scenario);
-        Assert.AreEqual(SlotState.Cordoned, slot.State);
+        Assert.AreEqual(SlotStatus.Cordoned, slot.State);
         Assert.AreEqual("Paging storm.", slot.StateReason);
 
         await using var reading = _database.NewContext();
@@ -316,10 +316,10 @@ public class SlotStateTests
     public async Task CordoningTheLastSchedulableSlot_IsRefused()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Cordoned, slotName: "eu");
+        await ChangeStateAsync(scenario, SlotStatus.Cordoned, slotName: "eu");
 
         var error = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(
-            () => ChangeStateAsync(scenario, SlotState.Draining));
+            () => ChangeStateAsync(scenario, SlotStatus.Draining));
 
         Assert.Contains("at least one slot schedulable", error.Message);
     }
@@ -330,7 +330,7 @@ public class SlotStateTests
     public async Task ACordonedSlot_TakesRolloutsAndRefusesNewWork()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Cordoned);
+        await ChangeStateAsync(scenario, SlotStatus.Cordoned);
 
         await using var reading = _database.NewContext();
         var environment = (await new EnvironmentRepository(reading).GetAsync(scenario.Environment.Id))!;
@@ -347,7 +347,7 @@ public class SlotStateTests
     public async Task ADrainingSlot_TakesNoRollouts()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Draining);
+        await ChangeStateAsync(scenario, SlotStatus.Draining);
 
         await using var reading = _database.NewContext();
         var environment = (await new EnvironmentRepository(reading).GetAsync(scenario.Environment.Id))!;
@@ -363,11 +363,11 @@ public class SlotStateTests
     public async Task TheDrainPlan_NamesAHandPlacedComponent_AsBlocking()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Draining);
+        await ChangeStateAsync(scenario, SlotStatus.Draining);
 
         var plan = await DrainPlanAsync(scenario);
 
-        Assert.AreEqual(SlotState.Draining, plan.SlotState);
+        Assert.AreEqual(SlotStatus.Draining, plan.SlotStatus);
         Assert.IsFalse(plan.IsEmpty);
         Assert.IsTrue(plan.IsBlocked);
 
@@ -393,7 +393,7 @@ public class SlotStateTests
     public async Task DroppingADrainingSlotSomethingStandsIn_IsRefused()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Draining);
+        await ChangeStateAsync(scenario, SlotStatus.Draining);
 
         var error = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => PublishOnlyEuAsync(scenario));
 
@@ -404,7 +404,7 @@ public class SlotStateTests
     public async Task DroppingADrainedAndEmptySlot_IsAllowed()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Draining);
+        await ChangeStateAsync(scenario, SlotStatus.Draining);
 
         scenario.Placement.StartTerminating("moved to eu", scenario.ActorId);
         scenario.Placement.CompleteTermination(scenario.ActorId);
@@ -428,7 +428,7 @@ public class SlotStateTests
     public async Task PublishingAVersion_RealisesTheSlotsItAdds_BoundToTheirTarget()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Draining);
+        await ChangeStateAsync(scenario, SlotStatus.Draining);
 
         scenario.Placement.StartTerminating("moved to eu", scenario.ActorId);
         scenario.Placement.CompleteTermination(scenario.ActorId);
@@ -448,10 +448,10 @@ public class SlotStateTests
     public async Task UncordoningACordonedSlot_ReturnsItToSchedulable()
     {
         var scenario = await SeedWithSecondSlotAsync();
-        await ChangeStateAsync(scenario, SlotState.Cordoned);
-        await ChangeStateAsync(scenario, SlotState.Schedulable);
+        await ChangeStateAsync(scenario, SlotStatus.Cordoned);
+        await ChangeStateAsync(scenario, SlotStatus.Schedulable);
 
-        Assert.AreEqual(SlotState.Schedulable, (await SlotAsync(scenario)).State);
+        Assert.AreEqual(SlotStatus.Schedulable, (await SlotAsync(scenario)).State);
     }
 
     // Why: subdividing an environment is the named slots arriving beside the default. Publishing drains the default's
@@ -466,7 +466,7 @@ public class SlotStateTests
         await PublishSlotsAsync(scenario, SlotDefinition.DefaultSlotName, "eu", "us");
 
         var slot = await SlotAsync(scenario);
-        Assert.AreEqual(SlotState.Draining, slot.State);
+        Assert.AreEqual(SlotStatus.Draining, slot.State);
         Assert.IsTrue((await SlotAsync(scenario, "eu")).IsSchedulable);
     }
 }

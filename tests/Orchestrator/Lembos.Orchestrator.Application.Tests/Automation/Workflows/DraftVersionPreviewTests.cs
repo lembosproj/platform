@@ -134,7 +134,7 @@ public class DraftVersionPreviewTests
     {
         // Given
         var built = await SeedBuiltAsync();
-        await SeedPlanTimePolicyAsync(built.Scenario);
+        await SeedOnPlanPolicyAsync(built.Scenario);
         var id = await PreviewAsync(built, await DraftAsync(built, region: "eu-west-2"));
         var executionId = (await VersionProvisions.GroupsAsync(_database, id)).Single().Id;
 
@@ -164,7 +164,7 @@ public class DraftVersionPreviewTests
         var policy = judged.FindStep(Keys.Policy)!;
         Assert.AreEqual(StepStatus.Succeeded, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], report.Checkpoints);
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], report.Checkpoints);
         Assert.IsNull(report.Approvals);
         Assert.IsTrue(report.Blocks);
         Assert.IsTrue(judged.IsEnded);
@@ -190,9 +190,9 @@ public class DraftVersionPreviewTests
         Assert.AreEqual(updateId, comparison.UpdateId);
         Assert.IsTrue(comparison.Matches);
         Assert.AreSequenceEqual(
-            [InstanceType.Foundation, InstanceType.Slot], [.. comparison.Levels.Select(level => level.Level)],
+            [InstanceType.Foundation, InstanceType.Slot], [.. comparison.Levels.Select(level => level.InstanceType)],
             "In the order they build.");
-        var slot = comparison.Levels.Single(level => level.Level == InstanceType.Slot);
+        var slot = comparison.Levels.Single(level => level.InstanceType == InstanceType.Slot);
         Assert.AreEqual(new ChangeCountsDto(1, 0, 0, true), slot.Preview);
         Assert.AreEqual(new ChangeCountsDto(1, 0, 0, true), slot.Update);
         var fromThePreview = compared[previewId];
@@ -210,7 +210,7 @@ public class DraftVersionPreviewTests
 
         // Then
         Assert.IsFalse(comparison.Matches);
-        var slot = comparison.Levels.Single(level => level.Level == InstanceType.Slot);
+        var slot = comparison.Levels.Single(level => level.InstanceType == InstanceType.Slot);
         Assert.IsFalse(slot.Matches);
         Assert.AreEqual(new ChangeCountsDto(0, 2, 0, true), slot.Preview);
         Assert.IsFalse(slot.ByResource, "Neither plan named its changes, so only their counts could be compared.");
@@ -236,7 +236,7 @@ public class DraftVersionPreviewTests
         // Then
         Assert.AreEqual(previewId, comparison.PreviewId);
         Assert.IsFalse(comparison.Matches);
-        var slot = comparison.Levels.Single(level => level.Level == InstanceType.Slot);
+        var slot = comparison.Levels.Single(level => level.InstanceType == InstanceType.Slot);
         Assert.AreEqual(new ChangeDifferenceDto("aws_iam_role.legacy", null, ChangeAction.Delete), slot.Differences.Single());
         Assert.IsTrue(slot.ByResource);
     }
@@ -385,7 +385,7 @@ public class DraftVersionPreviewTests
             execution.CompleteStep(Keys.Init, new InitReport(), null);
             execution.CompleteStep(Keys.Plan, previewPlan, null);
             execution.CompleteStep(
-                Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], []), null);
+                Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], []), null);
             await writing.SaveChangesAsync();
         }
 
@@ -556,7 +556,7 @@ public class DraftVersionPreviewTests
             execution.CompleteStep(Keys.Init, new InitReport(), null);
             execution.CompleteStep(Keys.Plan, plan, null);
             execution.CompleteStep(
-                Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], []), null);
+                Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], []), null);
             await writing.SaveChangesAsync();
         }
 
@@ -601,22 +601,22 @@ public class DraftVersionPreviewTests
     {
         await using var writing = _database.NewContext();
 
-        await new PublishExistingEnvironmentVersionCommandHandler(
+        await new PublishEnvironmentDraftCommandHandler(
                 new EnvironmentRepository(writing), new WorkflowRepository(writing), new WorkloadInstanceRepository(writing),
                 new EnvironmentInstanceRepository(writing), new BlueprintRepository(writing),
                 new ExecutionTargetRepository(writing),
                 new TestPrincipal(built.Scenario.ActorId), new TestOwnershipGuard())
-            .Handle(new PublishExistingEnvironmentVersionCommand(built.EnvironmentId, draftId), CancellationToken.None);
+            .Handle(new PublishEnvironmentDraftCommand(built.EnvironmentId, draftId), CancellationToken.None);
     }
 
     private async Task DiscardThroughCommandAsync(Built built, Guid draftId)
     {
         await using var writing = _database.NewContext();
 
-        await new DiscardEnvironmentDraftVersionCommandHandler(
+        await new DiscardEnvironmentDraftCommandHandler(
                 new EnvironmentRepository(writing), new WorkflowRepository(writing),
                 new TestPrincipal(built.Scenario.ActorId), new TestOwnershipGuard())
-            .Handle(new DiscardEnvironmentDraftVersionCommand(built.EnvironmentId, draftId), CancellationToken.None);
+            .Handle(new DiscardEnvironmentDraftCommand(built.EnvironmentId, draftId), CancellationToken.None);
     }
 
     private async Task CancelAsync(Built built, Guid previewId)
@@ -661,12 +661,12 @@ public class DraftVersionPreviewTests
         return (await new EnvironmentInstanceRepository(reading).GetAsync(built.Scenario.SlotInstance.Id))!;
     }
 
-    /// <summary>A plan-time policy that blocks every Terraform plan.</summary>
-    private async Task SeedPlanTimePolicyAsync(DeliveryScenario scenario)
+    /// <summary>A on-plan policy that blocks every Terraform plan.</summary>
+    private async Task SeedOnPlanPolicyAsync(DeliveryScenario scenario)
     {
         var policy = TestData.Policy(scenario.OwnerId, scenario.ActorId, "charts-only", PolicyCategory.ReleaseGuard);
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PlanTime,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnPlan,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "helm", "Only charts are applied here.")],
             null, null, scenario.ActorId);
 

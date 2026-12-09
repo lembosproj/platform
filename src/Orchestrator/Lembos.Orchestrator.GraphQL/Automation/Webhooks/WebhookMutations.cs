@@ -35,15 +35,15 @@ public static partial class WebhookMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, WebhookPayload.Of, WebhookPayload.Refused);
 
-    [Operation<PauseGroupWebhookCommand>]
-    public static Task<WebhookPayload> PauseGroupWebhookAsync(
-        PauseGroupWebhookCommand input,
+    [Operation<SuspendGroupWebhookCommand>]
+    public static Task<WebhookPayload> SuspendGroupWebhookAsync(
+        SuspendGroupWebhookCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PauseGroupWebhookCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<SuspendGroupWebhookCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, WebhookPayload.Of, WebhookPayload.Refused);
 

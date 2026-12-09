@@ -226,7 +226,7 @@ public class ComponentReleaseTests
         Assert.AreEqual(1, deploys.TotalCount);
         Assert.AreEqual(deploy.Id, deploys.Items.Single().Id);
         Assert.AreEqual(scenario.SlotName, deploys.Items.Single().SlotName);
-        Assert.AreEqual(InstanceType.Component, deploys.Items.Single().Level);
+        Assert.AreEqual(InstanceType.Component, deploys.Items.Single().InstanceType);
 
         var latest = await store.GetLatestAtAsync([scenario.Placement.Id]);
         Assert.AreEqual(deploy.Id, latest[scenario.Placement.Id].Id);

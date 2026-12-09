@@ -51,7 +51,7 @@ internal static class EnvironmentReadinessCheck
         List<ReadinessItem> items =
         [
             builtFrom,
-            new(EnvironmentSections.RunsOn, ReadinessState.Ready, EnvironmentTargetReadinessCheck.Summary(version))
+            new(EnvironmentSections.RunsOn, ReadinessStatus.Ready, EnvironmentTargetReadinessCheck.Summary(version))
         ];
 
         // Sections first, in the order the page reads them; what is wrong with each is added under it after.
@@ -61,7 +61,7 @@ internal static class EnvironmentReadinessCheck
             items.Add(DeclaredOutputs(blueprintVersion));
         }
 
-        items.Add(new ReadinessItem(EnvironmentSections.Slots, ReadinessState.Ready, version.Slots.Count == 1
+        items.Add(new ReadinessItem(EnvironmentSections.Slots, ReadinessStatus.Ready, version.Slots.Count == 1
             ? $"One slot, '{version.Slots[0].Name}'."
             : $"{version.Slots.Count} slots."));
 
@@ -72,7 +72,7 @@ internal static class EnvironmentReadinessCheck
         {
             if (!blueprintVersion.HasSlotLevel && version.Slots.FirstOrDefault(slot => slot.InputValues.Count > 0) is { } valued)
             {
-                items.Add(new ReadinessItem(EnvironmentSections.Slots, ReadinessState.Blocked,
+                items.Add(new ReadinessItem(EnvironmentSections.Slots, ReadinessStatus.Blocked,
                     $"'{valued.Name}' supplies values for a slot level, and the blueprint version has none — its slots "
                     + "are served by the foundation alone, so nothing would read them."));
             }
@@ -86,7 +86,7 @@ internal static class EnvironmentReadinessCheck
         items.AddRange(await EnvironmentTargetReadinessCheck.ProblemsAsync(version, blueprintVersion, targets, ct));
 
         items.AddRange((await EnvironmentHandlers.StrandingProblemsAsync(environment, version, blueprints, workloadInstances, ct))
-            .Select(problem => new ReadinessItem(EnvironmentSections.BuiltFrom, ReadinessState.Blocked,
+            .Select(problem => new ReadinessItem(EnvironmentSections.BuiltFrom, ReadinessStatus.Blocked,
                 $"It would strand what is placed here: {problem} Keep publishing the name, or give the blueprint "
                 + "version a fallback for it.")));
 
@@ -95,7 +95,7 @@ internal static class EnvironmentReadinessCheck
         {
             items.AddRange((await EnvironmentHandlers.DroppedSlotProblemsAsync(
                     environment, [.. version.Slots.Select(slot => slot.Name)], environmentInstances, workloadInstances, ct))
-                .Select(problem => new ReadinessItem(EnvironmentSections.Slots, ReadinessState.Blocked, problem)));
+                .Select(problem => new ReadinessItem(EnvironmentSections.Slots, ReadinessStatus.Blocked, problem)));
         }
 
         return environment.ReadinessOf(version).With(items);
@@ -118,12 +118,12 @@ internal static class EnvironmentReadinessCheck
         if (await blueprints.GetVersionByIdAsync(reference.Id, ct) is not { } blueprintVersion
             || await blueprints.GetAsync(blueprintVersion.BlueprintId, ct) is not { } blueprint)
         {
-            return (new ReadinessItem(section, ReadinessState.Blocked, "The blueprint version it names no longer exists."), null);
+            return (new ReadinessItem(section, ReadinessStatus.Blocked, "The blueprint version it names no longer exists."), null);
         }
 
         if (blueprintVersion is not EnvironmentBlueprintVersion environmentBlueprintVersion)
         {
-            return (new ReadinessItem(section, ReadinessState.Blocked,
+            return (new ReadinessItem(section, ReadinessStatus.Blocked,
                 $"'{blueprint.Name}' is {Article.Before(blueprint.Type)} blueprint, and an environment is built from an environment "
                 + "blueprint."), null);
         }
@@ -131,16 +131,16 @@ internal static class EnvironmentReadinessCheck
         var named = $"'{blueprint.Name}@{environmentBlueprintVersion.VersionTag}'";
 
         return (environmentBlueprintVersion.IsResolvable
-            ? new ReadinessItem(section, ReadinessState.Ready, environmentBlueprintVersion.HasSlotLevel
+            ? new ReadinessItem(section, ReadinessStatus.Ready, environmentBlueprintVersion.HasSlotLevel
                 ? $"{named}. Each slot builds its slot level on top."
                 : $"{named}. Slots are served by its foundation alone.")
-            : new ReadinessItem(section, ReadinessState.Blocked,
+            : new ReadinessItem(section, ReadinessStatus.Blocked,
                 $"{named} is {environmentBlueprintVersion.Status}. An environment version may only be built from a published "
                 + "blueprint version."), environmentBlueprintVersion);
     }
 
     private static ReadinessItem Inputs(string section, int count, string none) =>
-        new(section, ReadinessState.Ready, count switch
+        new(section, ReadinessStatus.Ready, count switch
         {
             0 => none,
             1 => "1 input, answered.",
@@ -151,7 +151,7 @@ internal static class EnvironmentReadinessCheck
     {
         var owed = blueprintVersion.EveryOutput.Count(at => at.Output.Source is DeclaredOutput);
 
-        return new ReadinessItem(EnvironmentSections.DeclaredOutputs, ReadinessState.Ready, owed == 0
+        return new ReadinessItem(EnvironmentSections.DeclaredOutputs, ReadinessStatus.Ready, owed == 0
             ? "The blueprint publishes everything itself."
             : $"{owed} declared, as the blueprint asks.");
     }
@@ -167,7 +167,7 @@ internal static class EnvironmentReadinessCheck
     private static IEnumerable<ReadinessItem> Unresolved(EnvironmentVersionResolutionDto resolution, EnvironmentBlueprintVersion blueprintVersion)
     {
         if (resolution.Foundation.Unresolved.Count > 0)
-            yield return new ReadinessItem(EnvironmentSections.Inputs, ReadinessState.Caution, NotProducedYet(resolution.Foundation.Unresolved));
+            yield return new ReadinessItem(EnvironmentSections.Inputs, ReadinessStatus.Caution, NotProducedYet(resolution.Foundation.Unresolved));
 
         if (!blueprintVersion.HasSlotLevel)
             yield break;
@@ -179,7 +179,7 @@ internal static class EnvironmentReadinessCheck
         foreach (var slot in resolution.Slots)
         {
             if (slot.Unresolved.Where(reference => !producedBefore.Contains(reference)).ToList() is { Count: > 0 } unresolved)
-                yield return new ReadinessItem(EnvironmentSections.SlotInputs, ReadinessState.Caution, $"'{slot.SlotName}': {NotProducedYet(unresolved)}");
+                yield return new ReadinessItem(EnvironmentSections.SlotInputs, ReadinessStatus.Caution, $"'{slot.SlotName}': {NotProducedYet(unresolved)}");
         }
     }
 

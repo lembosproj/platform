@@ -95,14 +95,14 @@ internal sealed class CreateRoleCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationRolesManage)]
-public sealed record UpdateRoleNameCommand(Guid Id, string Name, long? ExpectedConcurrencyToken = null)
-    : ICommand<UpdateRoleNameCommand>, IExpectsConcurrencyToken;
+public sealed record RenameRoleCommand(Guid Id, string Name, long? ExpectedConcurrencyToken = null)
+    : ICommand<RenameRoleCommand>, IExpectsConcurrencyToken;
 
-internal sealed class UpdateRoleNameCommandHandler(
+internal sealed class RenameRoleCommandHandler(
     IRoleRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<UpdateRoleNameCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<RenameRoleCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UpdateRoleNameCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(RenameRoleCommand request, CancellationToken cancellationToken)
     {
         var role = await repository.GetAsync(request.Id, cancellationToken)
             ?? throw new NotFoundException(RoleHandlers.EntityType, request.Id);

@@ -120,7 +120,7 @@ public class UserManagementModeTests
         services.Context.Roles.Add(role);
         await services.Context.SaveChangesAsync(TestContext.CancellationToken);
 
-        await services.SendAsync<AssignRoleToUserCommand, Guid>(new AssignRoleToUserCommand(id, role.Id));
+        await services.SendAsync<AssignUserRoleCommand, Guid>(new AssignUserRoleCommand(id, role.Id));
 
         var user = await services.Context.Users
             .Include(candidate => candidate.Roles)
@@ -145,12 +145,12 @@ public class UserManagementModeTests
         await services.Context.SaveChangesAsync(TestContext.CancellationToken);
 
         var refused = await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
-            services.SendAsync<AssignRoleToUserCommand, Guid>(new AssignRoleToUserCommand(id, role.Id)));
+            services.SendAsync<AssignUserRoleCommand, Guid>(new AssignUserRoleCommand(id, role.Id)));
 
         Assert.Contains("roles", refused.Message);
 
         await Assert.ThrowsExactlyAsync<ForbiddenException>(() =>
-            services.SendAsync<RemoveRoleFromUserCommand, Guid>(new RemoveRoleFromUserCommand(id, role.Id)));
+            services.SendAsync<RemoveUserRoleCommand, Guid>(new RemoveUserRoleCommand(id, role.Id)));
     }
 
     // Why: the sync's own path must stay open in exactly the mode that closes the others, roles included —

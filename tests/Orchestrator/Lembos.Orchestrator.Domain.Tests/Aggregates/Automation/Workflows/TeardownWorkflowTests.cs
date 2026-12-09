@@ -12,7 +12,7 @@ using Lembos.Orchestrator.Domain.SeedWork;
 namespace Lembos.Orchestrator.Domain.Tests.Aggregates.Automation.Workflows;
 
 /// <summary>
-/// A teardown: a group per placement that waits out its grace, plans the destroy, asks plan-time and decommission policy
+/// A teardown: a group per placement that waits out its grace, plans the destroy, asks on-plan and decommission policy
 /// of it and waits there for the approvals policy asks for, destroys and ends the placement (ADR012).
 /// </summary>
 [TestClass]
@@ -42,20 +42,20 @@ public class TeardownWorkflowTests
         TeardownWorkflow.For(Resource, [group], "  Moving to the shared account.  ", Requester);
 
     // Why: a destroy is judged by decommission policy, on the plan of what it destroys, so the approvals it asks for are
-    // given on that plan. A policy step that asked pre-deploy policy would hold a teardown to the rules for shipping
+    // given on that plan. A policy step that asked before-deploy policy would hold a teardown to the rules for shipping
     // something.
     [TestMethod]
-    public void ATeardown_HasNoGate_AndEachGroupsPolicyStepAsksPlanTimeAndDecommissionPolicy()
+    public void ATeardown_HasNoGate_AndEachGroupsPolicyStepAsksOnPlanAndBeforeTeardownPolicy()
     {
         // Given / When
         var teardown = Teardown(Group());
 
         // Then
         Assert.AreEqual(WorkflowType.Teardown, teardown.Type);
-        Assert.AreEqual(PolicyEvaluationPhase.DecommissionTime, teardown.GatePhase);
+        Assert.AreEqual(PolicyEvaluationPhase.BeforeTeardown, teardown.GatePhase);
         Assert.IsNull(teardown.FindGroup(InstanceWorkflow.Keys.Gate));
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             teardown.PolicyCheckpointsOf(teardown.InstanceStepGroups.Single().Key, InstanceWorkflow.Keys.Policy));
         Assert.AreEqual("Moving to the shared account.", teardown.Reason);
     }

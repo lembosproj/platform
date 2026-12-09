@@ -173,7 +173,7 @@ public class ExpectedConcurrencyTokenTests : PortalTestContext
         Assert.AreEqual(7L, Sent.OfType<SetInstanceSpecDraftBlueprintInput>().Single().ExpectedConcurrencyToken);
     }
 
-    private async Task<UpdateGroupNameInput> RenameGroupOpenedOn(Guid pageId, long version, Guid sheetFor)
+    private async Task<RenameGroupInput> RenameGroupOpenedOn(Guid pageId, long version, Guid sheetFor)
     {
         RenderProviders();
         using var editing = Services.GetRequiredService<EditedEntity>().Open(pageId, version);
@@ -188,6 +188,6 @@ public class ExpectedConcurrencyTokenTests : PortalTestContext
 
         await Click("Rename");
 
-        return Sent.OfType<UpdateGroupNameInput>().Single();
+        return Sent.OfType<RenameGroupInput>().Single();
     }
 }

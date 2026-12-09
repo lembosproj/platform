@@ -203,7 +203,7 @@ public sealed class ProvisionStepGroup : InstanceStepGroup
 
 /// <summary>
 /// Plans what a draft version would change at one built instance, and changes nothing (ADR012): its steps end at
-/// plan-time policy.
+/// on-plan policy.
 /// </summary>
 /// <remarks>A chart is previewed too: rendering it and comparing it with what is installed changes nothing.</remarks>
 public sealed class PreviewStepGroup : InstanceStepGroup

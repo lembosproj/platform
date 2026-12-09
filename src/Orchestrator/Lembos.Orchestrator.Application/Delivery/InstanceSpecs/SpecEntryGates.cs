@@ -17,7 +17,7 @@ namespace Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 
 /// <summary>
 /// What the entry gate of one environment asks now of a release of a spec's subject (ADR015). It holds the
-/// promotion-time policies that apply there, a freeze, and a suspension of the subject's releases there. A gate with
+/// on-release policies that apply there, a freeze, and a suspension of the subject's releases there. A gate with
 /// none of these asks nothing.
 /// </summary>
 /// <param name="Frozen">
@@ -45,7 +45,7 @@ public sealed record EntryGateDto(
     public bool Holds => Frozen is not null || Suspended is not null || Policies.Any(policy => policy.Refuses);
 }
 
-/// <summary>One promotion-time policy that applies at an entry gate, and what it asks of a release there.</summary>
+/// <summary>One on-release policy that applies at an entry gate, and what it asks of a release there.</summary>
 /// <param name="Refuses">Whether it refuses every release there now, whatever build it carries.</param>
 /// <param name="Asks">
 /// What it asks, one sentence for each ask, written for a person to read: who has to agree, and what it checks.

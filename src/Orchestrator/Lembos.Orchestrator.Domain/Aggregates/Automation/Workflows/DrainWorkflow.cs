@@ -24,7 +24,7 @@ public sealed class DrainWorkflow : InstanceWorkflow
     {
     }
 
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.DecommissionTime;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeTeardown;
 
     public DrainStepGroup Drain => DrainStepGroups.Single();
 

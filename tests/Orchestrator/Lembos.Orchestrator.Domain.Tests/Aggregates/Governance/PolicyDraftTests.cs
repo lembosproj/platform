@@ -33,7 +33,7 @@ public class PolicyDraftTests
         var draft = policy.DraftNewVersion("1.0.0", copyFromVersionId: null, null, Guid.CreateVersion7());
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, Section(policy, draft, PolicySections.Rules).State);
+        Assert.AreEqual(ReadinessStatus.Blocked, Section(policy, draft, PolicySections.Rules).Status);
         Assert.ThrowsExactly<OrchestratorDomainException>(() => policy.PublishVersion(draft.Id, null));
     }
 
@@ -45,7 +45,7 @@ public class PolicyDraftTests
         // Given
         var policy = CreatePolicy();
         var published = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Warn, PolicyEvaluationPhase.PromotionTime, [Signed], null, "first", null,
+            "1.0.0", PolicyEnforcement.Warn, PolicyEvaluationPhase.OnRelease, [Signed], null, "first", null,
             [PolicyRule.Equals(PolicyFact.EnvironmentStage, "prod")], new PolicyApprovalRequirement(2),
             ReleaseQueueDiscipline.InOrder);
 
@@ -54,7 +54,7 @@ public class PolicyDraftTests
 
         // Then
         Assert.AreEqual(PolicyEnforcement.Warn, draft.Enforcement);
-        Assert.AreEqual(PolicyEvaluationPhase.PromotionTime, draft.EvaluationPhase);
+        Assert.AreEqual(PolicyEvaluationPhase.OnRelease, draft.EvaluationPhase);
         Assert.AreSequenceEqual(published.Rules.ToList(), [.. draft.Rules]);
         Assert.AreSequenceEqual(published.Conditions.ToList(), [.. draft.Conditions]);
         Assert.AreEqual(published.ApprovalRequirement, draft.ApprovalRequirement);
@@ -95,9 +95,9 @@ public class PolicyDraftTests
         policy.SetDraftReleaseQueue(draft.Id, ReleaseQueueDiscipline.InOrder, null);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, Section(policy, draft, PolicySections.ReleaseQueue).State);
-        policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime, null);
-        Assert.AreEqual(ReadinessState.Ready, Section(policy, draft, PolicySections.ReleaseQueue).State);
+        Assert.AreEqual(ReadinessStatus.Blocked, Section(policy, draft, PolicySections.ReleaseQueue).Status);
+        policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease, null);
+        Assert.AreEqual(ReadinessStatus.Ready, Section(policy, draft, PolicySections.ReleaseQueue).Status);
     }
 
     // Why: an evaluator is never consulted, so a version delegating to one decides nothing — worth saying, and not a
@@ -108,13 +108,13 @@ public class PolicyDraftTests
         // Given
         var policy = CreatePolicy();
         var seed = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy, [], "opa://lembos/deploy.rego", null, null);
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy, [], "opa://lembos/deploy.rego", null, null);
 
         // When
         var draft = policy.DraftNewVersion("1.1.0", seed.Id, null, null);
 
         // Then
-        Assert.AreEqual(ReadinessState.Caution, Section(policy, draft, PolicySections.Rules).State);
+        Assert.AreEqual(ReadinessStatus.Caution, Section(policy, draft, PolicySections.Rules).Status);
         Assert.IsFalse(policy.ReadinessOf(draft).Withholds);
     }
 
@@ -123,7 +123,7 @@ public class PolicyDraftTests
     {
         // Given
         var policy = CreatePolicy();
-        var published = policy.PublishNewVersion("1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy, [Signed], null, null, null);
+        var published = policy.PublishNewVersion("1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy, [Signed], null, null, null);
         var draft = policy.DraftNewVersion("1.1.O", published.Id, null, null);
 
         // When
@@ -137,7 +137,7 @@ public class PolicyDraftTests
         Assert.ThrowsExactly<OrchestratorDomainException>(() => policy.DiscardDraftVersion(published.Id, null));
     }
 
-    // Why: decommission is asked only of a run that destroys, so a decommission-time version applying when
+    // Why: decommission is asked only of a run that destroys, so a before-teardown version applying when
     // instance.operation is apply would apply to nothing — a guardrail that reads as configured and guards nothing.
     [TestMethod]
     public void AConditionThePhaseNeverMeets_IsBlocked_AndOneItAlwaysMeetsIsNot()
@@ -145,7 +145,7 @@ public class PolicyDraftTests
         // Given
         var policy = CreatePolicy();
         var draft = policy.DraftNewVersion("1.0.0", null, null, null);
-        policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.DecommissionTime, null);
+        policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeTeardown, null);
         policy.SetDraftApproval(draft.Id, new PolicyApprovalRequirement(1), null);
 
         // When
@@ -155,9 +155,9 @@ public class PolicyDraftTests
         var always = Section(policy, draft, PolicySections.Conditions);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, never.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, never.Status);
         Assert.Contains("instance.operation is always destroy", never.Note);
-        Assert.AreEqual(ReadinessState.Ready, always.State);
+        Assert.AreEqual(ReadinessStatus.Ready, always.Status);
     }
 
     // Why: the table that says what a phase always supplies is the one the evaluation supplies from; a run is asked
@@ -165,10 +165,10 @@ public class PolicyDraftTests
     [TestMethod]
     public void APhaseAsksExactlyTheRunsItsFixedFactsDescribe()
     {
-        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.DecommissionTime, Core.Delivery.InstanceOperation.Destroy));
-        Assert.IsFalse(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.DecommissionTime, Core.Delivery.InstanceOperation.Apply));
-        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.PreDeploy, Core.Delivery.InstanceOperation.Apply));
-        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.PreDeploy, Core.Delivery.InstanceOperation.Destroy));
+        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.BeforeTeardown, Core.Delivery.InstanceOperation.Destroy));
+        Assert.IsFalse(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.BeforeTeardown, Core.Delivery.InstanceOperation.Apply));
+        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.BeforeDeploy, Core.Delivery.InstanceOperation.Apply));
+        Assert.IsTrue(PolicyPhaseFacts.Asks(PolicyEvaluationPhase.BeforeDeploy, Core.Delivery.InstanceOperation.Destroy));
     }
 
     // Why: the property this reading exists for — the band and publish give one answer, for each rule.
@@ -183,13 +183,13 @@ public class PolicyDraftTests
             ("queue at the wrong phase", (policy, draft) => policy.SetDraftReleaseQueue(draft.Id, ReleaseQueueDiscipline.InOrder, null)),
             ("a condition the phase never meets", (policy, draft) =>
             {
-                policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.DecommissionTime, null);
+                policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeTeardown, null);
                 policy.SetDraftRules(draft.Id, [Signed], null);
                 policy.SetDraftConditions(draft.Id, [PolicyRule.Equals(PolicyFact.InstanceOperation, "apply")], null);
             }),
             ("queue at promotion", (policy, draft) =>
             {
-                policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime, null);
+                policy.SetDraftEnforcement(draft.Id, PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease, null);
                 policy.SetDraftReleaseQueue(draft.Id, ReleaseQueueDiscipline.InOrder, null);
             })
         };
@@ -228,7 +228,7 @@ public class PolicyDraftTests
 
         // When
         var version = policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PromotionTime,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnRelease,
             [new PresenceRule(PolicyFact.ArtifactSourceRepository, true)],
             null, null, Guid.CreateVersion7());
 

@@ -9,8 +9,8 @@
         @foreach (var item in Items)
         {
             <div class="d-flex align-center" style="gap:.5rem">
-                <MudIcon Icon="@IconOf(item.State)" Color="@ColorOf(item.State)" Size="Size.Small"
-                         aria-label="@item.State.ToString()" />
+                <MudIcon Icon="@IconOf(item.Status)" Color="@ColorOf(item.Status)" Size="Size.Small"
+                         aria-label="@item.Status.ToString()" />
                 <MudText Typo="Typo.body2" Style="min-width:9rem"><strong>@item.Section</strong></MudText>
                 <MudText Typo="Typo.body2" Class="mud-text-secondary">@item.Note</MudText>
             </div>
@@ -21,18 +21,18 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<IReadinessSectionFields> Items { get; set; } = [];
 
-    private static string IconOf(ReadinessState state) => state switch
+    private static string IconOf(ReadinessStatus state) => state switch
     {
-        ReadinessState.Ready => LembosIcons.Ui.Check,
-        ReadinessState.Pending => LembosIcons.Ui.History,
+        ReadinessStatus.Ready => LembosIcons.Ui.Check,
+        ReadinessStatus.Pending => LembosIcons.Ui.History,
         _ => LembosIcons.Ui.Info
     };
 
-    private static Color ColorOf(ReadinessState state) => state switch
+    private static Color ColorOf(ReadinessStatus state) => state switch
     {
-        ReadinessState.Ready => Color.Success,
-        ReadinessState.Blocked => Color.Error,
-        ReadinessState.Caution => Color.Warning,
+        ReadinessStatus.Ready => Color.Success,
+        ReadinessStatus.Blocked => Color.Error,
+        ReadinessStatus.Caution => Color.Warning,
         _ => Color.Default
     };
 }

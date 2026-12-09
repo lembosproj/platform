@@ -11,10 +11,10 @@ using DeliveryEnvironment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Envir
 namespace Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 
 /// <summary>
-/// Evaluates <see cref="PolicyEvaluationPhase.PromotionTime"/> policies for a release entering a destination (ADR015).
+/// Evaluates <see cref="PolicyEvaluationPhase.OnRelease"/> policies for a release entering a destination (ADR015).
 /// </summary>
 /// <remarks>
-/// <b>Every destination, and the only thing that holds one.</b> A promotion-time policy is a platform team's guardrail,
+/// <b>Every destination, and the only thing that holds one.</b> A on-release policy is a platform team's guardrail,
 /// and a guardrail that a path's author could avoid by leaving a condition off the path would not be one. So the path
 /// carries no such condition, and this check asks who has to approve, for every destination alike.
 /// <para>
@@ -29,7 +29,7 @@ public sealed class PromotionPolicyCheck(
     IComponentReader components,
     IArtifactReader artifacts)
 {
-    public const PolicyEvaluationPhase Phase = PolicyEvaluationPhase.PromotionTime;
+    public const PolicyEvaluationPhase Phase = PolicyEvaluationPhase.OnRelease;
 
     /// <summary>
     /// The facts that a component's release brings with its build. A version's path is read before any release carries

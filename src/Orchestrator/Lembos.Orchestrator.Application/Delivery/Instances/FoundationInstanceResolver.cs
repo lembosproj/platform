@@ -30,7 +30,7 @@ internal static class FoundationInstanceResolver
 
         switch (foundation.Lifecycle)
         {
-            case InstanceLifecycle.Terminated:
+            case InstanceLifecycle.TornDown:
                 foundation.Reinstate(desired, actorId);
                 instances.Update(foundation);
                 break;

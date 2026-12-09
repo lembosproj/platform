@@ -71,8 +71,8 @@ public class StateFileReadStoreTests
         // Then
         Assert.AreSequenceEqual(
             [(InstanceType.Resource, scenario.Resource.Name.ToString()), (InstanceType.Slot, (string?)null)],
-            [.. listed.OrderBy(file => file.Keeps!.Level).Select(file => (file.Keeps!.Level, file.Keeps.SubjectName))]);
+            [.. listed.OrderBy(file => file.Instance!.InstanceType).Select(file => (file.Instance!.InstanceType, file.Instance.SubjectName))]);
         Assert.AreEqual(foundation.Id, shared?.Id);
-        Assert.AreEqual(InstanceType.Foundation, shared?.Keeps?.Level);
+        Assert.AreEqual(InstanceType.Foundation, shared?.Instance?.InstanceType);
     }
 }

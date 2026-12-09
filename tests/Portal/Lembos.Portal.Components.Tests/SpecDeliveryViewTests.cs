@@ -1,7 +1,7 @@
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Workspace.Specs;
-using SlotState = Lembos.Orchestrator.GraphQL.Client.SlotState;
+using SlotStatus = Lembos.Orchestrator.GraphQL.Client.SlotStatus;
 
 namespace Lembos.Portal.Components.Tests;
 
@@ -36,11 +36,11 @@ public class SpecDeliveryViewTests
             [
                 Stub.Of<IGetSpecAuthoring_Environments_Nodes_Instances>(new
                 {
-                    SlotName = "eu-west", SlotState = (SlotState?)SlotState.Draining, DrainingUntil = (DateTimeOffset?)Deadline
+                    SlotName = "eu-west", SlotStatus = (SlotStatus?)SlotStatus.Draining, DrainingUntil = (DateTimeOffset?)Deadline
                 }),
                 Stub.Of<IGetSpecAuthoring_Environments_Nodes_Instances>(new
                 {
-                    SlotName = "eu-north", SlotState = (SlotState?)SlotState.Schedulable
+                    SlotName = "eu-north", SlotStatus = (SlotStatus?)SlotStatus.Schedulable
                 })
             ]
         });
@@ -54,7 +54,7 @@ public class SpecDeliveryViewTests
         Assert.AreEqual(Deadline, draining.DrainingUntil);
         Assert.IsTrue(draining.Realised);
 
-        Assert.AreEqual(nameof(SlotState.Schedulable), slots.Single(slot => slot.Name == "eu-north").State);
+        Assert.AreEqual(nameof(SlotStatus.Schedulable), slots.Single(slot => slot.Name == "eu-north").State);
 
         var unbuilt = slots.Single(slot => slot.Name == "us-east");
         Assert.IsNull(unbuilt.State);

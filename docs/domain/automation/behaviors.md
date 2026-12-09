@@ -43,7 +43,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant Asker as Check / ImportFromSource
+    participant Asker as Check / ImportBlueprintDraftInterface
     participant Reading as SourceInterface
     participant Trigger as StartInspect (Orchestrator)
     participant Inspect as InspectModuleWorkflow / InspectChartWorkflow
@@ -84,14 +84,14 @@ sequenceDiagram
     Worker->>Preview: ResolveInstanceConfiguration — records the target and tool context, or fails the step with the reason
     Worker->>Worker: init and plan, or render and diff, on the tool's fleet#59; the output is streamed under each step
     Worker->>Preview: CompleteWorkflowStep(init), RecordPlan(counts) — each seals its transcript
-    Worker->>Preview: EvaluateInstancePolicy — records the plan-time verdicts on the step
+    Worker->>Preview: EvaluateInstancePolicy — records the on-plan verdicts on the step
     Preview-->>Progress: GroupExecutionEndedDomainEvent — the attempt ends
 ```
 
 | Method / command                                               | Invariant                                                                                                                                                                      |
 |----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `DraftVersionPreviewWorkflow.For`                              | At least one group, every group a level of its own environment, and every group pinned to the same draft; records the draft's content hash                                     |
-| `PreviewStepGroup`                                             | An environment's foundation or slot only; its steps end at plan-time policy; it has no step that changes anything                                                              |
+| `PreviewStepGroup`                                             | An environment's foundation or slot only; its steps end at on-plan policy; it has no step that changes anything                                                                |
 | `PreviewDraftVersion`                                          | A draft only, that builds something; only built levels whose build signature it changes; refused when it changes nothing built, or while another group holds one of its levels |
 | `PreviewDraftVersion`, asked again                             | Answered with the draft's preview that is current (same content hash) and plans or has planned; one that failed or was cancelled is asked again                                |
 | `CancelDraftVersionPreview`                                    | Cancels every group of the preview that has not ended; nothing where it has ended                                                                                              |
@@ -138,9 +138,9 @@ sequenceDiagram
     actor Person as Approver
 
     Ask->>Apply: MakeApplyAsync(subject, groups) — each instance refused on its own if busy
-    Apply->>Apply: pre-deploy policy asked now for every instance#59; a block refuses the request
+    Apply->>Apply: before-deploy policy asked now for every instance#59; a block refuses the request
     Apply->>Group: reached — takes its instance, starts its plan half
-    Worker->>Group: resolve, init, plan (fingerprint), then policy — plan time and pre-deploy, of the plan
+    Worker->>Group: resolve, init, plan (fingerprint), then policy — on-plan and before-deploy, of the plan
     Group->>Group: policy passes, passes with the apply skipped (no changes), or waits for people
     Person->>Group: DecideWorkflowStep, every policy at once — a no for any rejects the step
     Group-->>Worker: the policy step passed — starts the apply half
@@ -234,11 +234,11 @@ sequenceDiagram
 
     Publish->>Release: CreateComponentRelease or ReleaseResourceVersion — per environment an entry gate, deploys, departures, an exit gate
     Release->>Destination: reached — PassReleaseDestinations looks, one look at a time per subject
-    Destination->>Destination: policy — promotion-time policy#59; a block fails it, else it passes or waits for the people it asks for
+    Destination->>Destination: policy — on-release policy#59; a block fails it, else it passes or waits for the people it asks for
     Person->>Destination: DecideDestination, every policy at once
     Destination->>Destination: destination — waits while held or queued#59; then places each slot and binds its deploy group
     Destination-->>Deploy: reached, the slots depending on nothing first — takes its placement, starts its plan half
-    Deploy->>Deploy: policy — plan-time and pre-deploy policy of its own plan, and the people they ask for
+    Deploy->>Deploy: policy — on-plan and before-deploy policy of its own plan, and the people they ask for
     Deploy-->>Exit: every deploy and teardown passed — the exit passes as it is reached
     Exit-->>Release: the entry gates of the environments after it are reached
 ```

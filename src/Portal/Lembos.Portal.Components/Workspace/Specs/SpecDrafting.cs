@@ -99,14 +99,14 @@ public static class SpecDrafting
         {
             nameof(PublishDraftSheet.Publish),
             (Func<Task<MutationOutcome>>)(async () => MutationOutcome.From(
-                await orchestrator.PublishExistingInstanceSpecVersion.ExecuteAsync(
-                    new PublishExistingInstanceSpecVersionInput { Id = specId, VersionId = version.Id }), data => data.PublishExistingInstanceSpecVersion))
+                await orchestrator.PublishInstanceSpecDraft.ExecuteAsync(
+                    new PublishInstanceSpecDraftInput { Id = specId, VersionId = version.Id }), data => data.PublishInstanceSpecDraft))
         }
     };
 
     public static Func<Task<MutationOutcome>> Discard(IOrchestratorClient orchestrator, Guid specId, ISpecVersionFields version) =>
-        async () => MutationOutcome.From(await orchestrator.DiscardInstanceSpecDraftVersion.ExecuteAsync(
-            new DiscardInstanceSpecDraftVersionInput { Id = specId, VersionId = version.Id }), data => data.DiscardInstanceSpecDraftVersion);
+        async () => MutationOutcome.From(await orchestrator.DiscardInstanceSpecDraft.ExecuteAsync(
+            new DiscardInstanceSpecDraftInput { Id = specId, VersionId = version.Id }), data => data.DiscardInstanceSpecDraft);
 
     /// <param name="expectedConcurrencyToken">
     /// The spec's version as the page showed it when the sheet opened (ADR008).

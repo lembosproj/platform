@@ -78,7 +78,7 @@ internal static class EnvironmentVersionInputs
     }
 
     private static IEnumerable<ReadinessItem> Blocked(string section, IEnumerable<string> problems) =>
-        problems.Select(problem => new ReadinessItem(section, ReadinessState.Blocked, problem));
+        problems.Select(problem => new ReadinessItem(section, ReadinessStatus.Blocked, problem));
 
     private static void CheckDimensions(
         EnvironmentVersion version,

@@ -198,20 +198,20 @@ requirement, owed whenever it applies and its rules pass — or warn.
 
 Every phase is evaluated, on the server, from facts the server gathers:
 
-| Phase              | Where                                                                                                                                                                      |
-|--------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `PlanTime`         | After each plan: an instance step group's `policy` step.                                                                                                                   |
-| `PreDeploy`        | When a person asks for an apply, once for all its instances; then after each plan, beside plan time, at the `policy` step of a provision, a release's deploy or a preview. |
-| `DecommissionTime` | When a person asks for a teardown or a drain, once for all its instances; then after each destroy plan, beside plan time, at a teardown's `policy` step.                   |
-| `PromotionTime`    | When a release enters an environment: the `policy` step of the environment's entry gate, per subject it would deploy.                                                      |
+| Phase            | Where                                                                                                                                                                    |
+|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `OnPlan`         | After each plan: an instance step group's `policy` step.                                                                                                                 |
+| `BeforeDeploy`   | When a person asks for an apply, once for all its instances; then after each plan, beside on-plan, at the `policy` step of a provision, a release's deploy or a preview. |
+| `BeforeTeardown` | When a person asks for a teardown or a drain, once for all its instances; then after each destroy plan, beside on-plan, at a teardown's `policy` step.                   |
+| `OnRelease`      | When a release enters an environment: the `policy` step of the environment's entry gate, per subject it would deploy.                                                    |
 
-At request, a blocking pre-deploy or decommission verdict refuses the request, and nothing is recorded. At planning, the
+At request, a blocking before-deploy or before-teardown verdict refuses the request, and nothing is recorded. At planning, the
 group's `policy` step records each verdict, pinned to the policy version that produced it, and the approvals the group
-owes, and waits there for them, so a pre-deploy or decommission approval is given on the plan it agrees to. The
+owes, and waits there for them, so a before-deploy or before-teardown approval is given on the plan it agrees to. The
 Orchestrator judges the plan from its own facts. The execution plane reports the plan and supplies no verdicts: work
 that recorded what it was handed would be governed by whoever planned it.
 At promotion, a blocking verdict refuses the stop, and an approval requirement holds the promotion at that step until
-each policy that asks for people has enough of them from its scope, as at a plan. Promotion-time policy is the only
+each policy that asks for people has enough of them from its scope, as at a plan. On-release policy is the only
 thing that holds a promotion: a release path carries no conditions of its own ([ADR015](./adr015-releases.md)).
 
 A policy whose conditions or rules cannot be decided, because a fact it reads was not supplied, blocks in

@@ -51,7 +51,7 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         CancellationToken ct = default)
     {
         var owned = await context.Instances.AsNoTracking()
-            .Where(instance => ownerIds.Contains(instance.OwnerId) && instance.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(instance => ownerIds.Contains(instance.OwnerId) && instance.Lifecycle != InstanceLifecycle.TornDown)
             .Select(instance => instance.Id)
             .ToListAsync(ct);
 

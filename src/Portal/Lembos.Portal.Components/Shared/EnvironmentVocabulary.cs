@@ -78,23 +78,23 @@ public static class EnvironmentStatuses
 /// </remarks>
 public static class SlotStates
 {
-    public const string Cordoned = nameof(SlotState.Cordoned);
-    public const string Draining = nameof(SlotState.Draining);
+    public const string Cordoned = nameof(SlotStatus.Cordoned);
+    public const string Draining = nameof(SlotStatus.Draining);
 
     /// <summary>The implicit slot an undivided environment declares.</summary>
     public const string DefaultSlotName = "default";
 
-    public static string Describe(SlotState? state) => state switch
+    public static string Describe(SlotStatus? state) => state switch
     {
-        SlotState.Cordoned => "Cordoned — nothing new is scheduled here; what stands here stays and is kept current.",
-        SlotState.Draining => "Draining — what stands here has to leave. Nothing is rolled out to it, and no release naming it is triggered.",
+        SlotStatus.Cordoned => "Cordoned — nothing new is scheduled here; what stands here stays and is kept current.",
+        SlotStatus.Draining => "Draining — what stands here has to leave. Nothing is rolled out to it, and no release naming it is triggered.",
         _ => "Schedulable — new placements may land here."
     };
 
-    public static Color ColourOf(SlotState? state) => state switch
+    public static Color ColourOf(SlotStatus? state) => state switch
     {
-        SlotState.Cordoned => Color.Warning,
-        SlotState.Draining => Color.Error,
+        SlotStatus.Cordoned => Color.Warning,
+        SlotStatus.Draining => Color.Error,
         _ => Color.Success
     };
 
@@ -103,17 +103,17 @@ public static class SlotStates
     /// Placement needs the slot to be built as well as schedulable. "May land here", shown for a slot that is still
     /// being built or is being recreated after a teardown, would promise what the server then refuses.
     /// </remarks>
-    public static string Describe(SlotState? state, bool stands) => stands
+    public static string Describe(SlotStatus? state, bool stands) => stands
         ? Describe(state)
         : state switch
         {
-            SlotState.Cordoned => "Cordoned — nothing new is scheduled here, even once it is built.",
-            SlotState.Draining => Describe(state),
+            SlotStatus.Cordoned => "Cordoned — nothing new is scheduled here, even once it is built.",
+            SlotStatus.Draining => Describe(state),
             _ => "Schedulable once it is built — nothing can be placed here until the slot stands."
         };
 
-    public static Color ColourOf(SlotState? state, bool stands) =>
-        !stands && state is not (SlotState.Cordoned or SlotState.Draining) ? Color.Default : ColourOf(state);
+    public static Color ColourOf(SlotStatus? state, bool stands) =>
+        !stands && state is not (SlotStatus.Cordoned or SlotStatus.Draining) ? Color.Default : ColourOf(state);
 }
 
 /// <summary>What a placement in a draining slot needs before it is gone, in a word or two.</summary>
@@ -124,7 +124,7 @@ public static class SlotOccupants
     /// </summary>
     public static string Needs(SlotOccupantAction action) => action switch
     {
-        SlotOccupantAction.Terminate => "terminated",
+        SlotOccupantAction.TearDown => "terminated",
         SlotOccupantAction.NewSpecVersion => "a new spec version",
         SlotOccupantAction.PlaceElsewhere => "placing elsewhere",
         SlotOccupantAction.Decommission => "a decommission",

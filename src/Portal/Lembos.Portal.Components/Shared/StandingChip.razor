@@ -5,18 +5,18 @@
 
 @if (Standing is { } standing)
 {
-    <MudTooltip Text="@InstanceStandingPresentation.Explanation(standing.State)">
+    <MudTooltip Text="@InstanceStandingPresentation.Explanation(standing.Status)">
         @if (standing.Work is { } work)
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.State)"
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.Status)"
                      Href="@InstanceStandingPresentation.WorkHref(work)">
-                @InstanceStandingPresentation.Label(standing.State)
+                @InstanceStandingPresentation.Label(standing.Status)
             </MudChip>
         }
         else
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.State)">
-                @InstanceStandingPresentation.Label(standing.State)
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@InstanceStandingPresentation.Color(standing.Status)">
+                @InstanceStandingPresentation.Label(standing.Status)
             </MudChip>
         }
     </MudTooltip>

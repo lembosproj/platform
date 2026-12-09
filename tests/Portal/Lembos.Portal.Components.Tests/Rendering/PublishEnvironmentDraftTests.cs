@@ -64,7 +64,7 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
                     PreviewLevels = Stub.ListFor<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
                         nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.PreviewLevels), new
                         {
-                            Level = InstanceType.Slot,
+                            InstanceType = InstanceType.Slot,
                             SlotName = "eu-west"
                         }),
                     Preview = previewed
@@ -110,7 +110,7 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
                 Status = (AttemptStatus?)status,
                 CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-2),
                 EndedAt = planned ? (DateTimeOffset?)DateTimeOffset.UtcNow.AddMinutes(-1) : null,
-                Groups = PreviewGroups(new { Key = "eu-west", Label = "Plan eu-west", Type = StepGroupType.Preview, Level = InstanceType.Slot, SlotName = "eu-west" }),
+                Groups = PreviewGroups(new { Key = "eu-west", Label = "Plan eu-west", Type = StepGroupType.Preview, InstanceType = InstanceType.Slot, SlotName = "eu-west" }),
                 Executions = Stub.ListFor<IWorkflowDetailFields>(nameof(IWorkflowDetailFields.Executions), new
                 {
                     Id = Guid.CreateVersion7(),

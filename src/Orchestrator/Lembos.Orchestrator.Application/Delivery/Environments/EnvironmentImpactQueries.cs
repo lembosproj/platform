@@ -294,7 +294,7 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         // Terminated slots are gone rather than orphaned; a version that no longer declares one is
         // agreeing with what already happened.
         var standing = realised
-            .Where(instance => instance.Lifecycle is not InstanceLifecycle.Terminated)
+            .Where(instance => instance.Lifecycle is not InstanceLifecycle.TornDown)
             .ToDictionary(instance => instance.SlotName, StringComparer.Ordinal);
 
         var names = version.Slots.Select(slot => slot.Name)
@@ -319,8 +319,8 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
                 // it — both checked at publish, and both said here first.
                 var occupants = occupiedDropped.GetValueOrDefault(name);
                 var drained = !standing.TryGetValue(name, out var instance)
-                              || instance.State == SlotState.Draining
-                              || instance.Lifecycle == InstanceLifecycle.Terminating;
+                              || instance.State == SlotStatus.Draining
+                              || instance.Lifecycle == InstanceLifecycle.TearingDown;
 
                 if (!drained)
                     undrained.Add(name);
@@ -581,7 +581,7 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         var environmentBlueprintVersion = await EnvironmentHandlers.BlueprintVersionAsync(version, blueprints, ct);
 
         var standing = (await workloadInstances.GetByEnvironmentAsync(environmentId, ct))
-            .Where(instance => instance.Lifecycle != InstanceLifecycle.Terminated
+            .Where(instance => instance.Lifecycle != InstanceLifecycle.TornDown
                                && version.FindSlot(instance.SlotName) is not null)
             .GroupBy(instance => instance.Desired.BlueprintVersionRef.Id)
             .ToList();

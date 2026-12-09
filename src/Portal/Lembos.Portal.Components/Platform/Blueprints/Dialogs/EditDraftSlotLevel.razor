@@ -108,8 +108,8 @@
     }
 
     private async Task<MutationOutcome> Submit() =>
-        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftComposition.ExecuteAsync(
-            new UpdateBlueprintDraftCompositionInput
+        MutationOutcome.From(await Orchestrator.SetBlueprintDraftComposition.ExecuteAsync(
+            new SetBlueprintDraftCompositionInput
             {
                 Id = BlueprintId,
                 VersionId = VersionId,
@@ -126,5 +126,5 @@
                 // outputs, and whether those declare what it reads is checked at publish.
                 GeneratesTargets = _targets,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }), data => data.UpdateBlueprintDraftComposition);
+            }), data => data.SetBlueprintDraftComposition);
 }

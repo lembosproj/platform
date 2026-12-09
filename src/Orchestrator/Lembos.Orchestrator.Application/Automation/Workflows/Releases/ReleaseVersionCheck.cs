@@ -72,7 +72,7 @@ internal static class ReleaseVersionCheck
 
             foreach (var slotName in entry.SlotNames.Select(SlotDefinition.NormaliseName).Where(name => inForce.FindSlot(name) is not null))
             {
-                if (await instances.GetForSlotAsync(environment.Id, slotName, ct) is not { State: SlotState.Draining } slot)
+                if (await instances.GetForSlotAsync(environment.Id, slotName, ct) is not { State: SlotStatus.Draining } slot)
                     continue;
 
                 throw new OrchestratorDomainException(

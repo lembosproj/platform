@@ -240,7 +240,7 @@ query GetWorkloadInstance($id: UUID!) {
 # What stands at a placement, or what is being done to it, and the run that holds it: worked out by the server
 # (creating, updating, tearing down, checking, torn down, not built, drifted, out of date, unobserved, current).
 fragment InstanceStandingFields on InstanceStanding {
-  state
+  status
   work {
     ...GroupExecutionSummaryFields
   }

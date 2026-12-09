@@ -27,7 +27,7 @@ public sealed class DriftCheckWorkflow : InstanceWorkflow
     }
 
     /// <summary>Never asked: a drift check has no policy step, since nothing it does is judged.</summary>
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.PreDeploy;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeDeploy;
 
     public DriftCheckStepGroup Check => (DriftCheckStepGroup)InstanceStepGroups[0];
 

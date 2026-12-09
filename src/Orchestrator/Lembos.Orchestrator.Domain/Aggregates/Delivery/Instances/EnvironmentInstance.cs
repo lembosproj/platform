@@ -52,7 +52,7 @@ public abstract class EnvironmentInstance : Instance
     {
         ArgumentNullException.ThrowIfNull(desired);
 
-        if (Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException($"{Named} is {Lifecycle} and cannot be given a new desired state.");
 
         var wasOutOfDate = IsOutOfDate;

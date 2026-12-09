@@ -91,9 +91,9 @@ public class ProvisionWorkflowTests
         return (apply, group);
     }
 
-    /// <summary>What an apply's policy step finds: <paramref name="verdicts"/>, asked at plan time and pre-deploy.</summary>
+    /// <summary>What an apply's policy step finds: <paramref name="verdicts"/>, asked at plan time and before-deploy.</summary>
     private static EvaluatePolicyReport Judged(params PolicyEvaluation[] verdicts) =>
-        new([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], verdicts);
+        new([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], verdicts);
 
     /// <summary>A policy that asks people to agree, as its verdicts name it.</summary>
     private sealed record Asker(Guid Id, string Name);
@@ -109,7 +109,7 @@ public class ProvisionWorkflowTests
     {
         policy ??= FourEyes;
 
-        return new(policy.Id, Guid.CreateVersion7(), policy.Name, PolicyEvaluationPhase.PreDeploy, PolicyEnforcement.Enforce,
+        return new(policy.Id, Guid.CreateVersion7(), policy.Name, PolicyEvaluationPhase.BeforeDeploy, PolicyEnforcement.Enforce,
             "a second person agrees", PolicyOutcome.Pass, message: null, requiredApprovals: approvers, approverScope: scope);
     }
 
@@ -277,10 +277,10 @@ public class ProvisionWorkflowTests
         Assert.AreEqual(plan.InstanceStepGroups.Single().RequireInstance().Id, reached.InstanceId);
     }
 
-    // Why: an apply's approvals are given on its plan, so its policy step asks plan time and pre-deploy together, after
+    // Why: an apply's approvals are given on its plan, so its policy step asks plan time and before-deploy together, after
     // the plan. A checkpoint left out would let its rules through unasked, and a step that is no policy step asks nothing.
     [TestMethod]
-    public void AnApplysPolicyStep_AsksPlanTimeAndPreDeploy_AsAPreviewsDoes_AndNoOtherStepIsAPolicyStep()
+    public void AnApplysPolicyStep_AsksOnPlanAndBeforeDeploy_AsAPreviewsDoes_AndNoOtherStepIsAPolicyStep()
     {
         // Given
         var apply = ProvisionWorkflow.For(Environment, [Group()], Requester);
@@ -289,10 +289,10 @@ public class ProvisionWorkflowTests
 
         // When / Then
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
             apply.PolicyCheckpointsOf("slot-eu", InstanceWorkflow.Keys.Policy));
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
             preview.PolicyCheckpointsOf("slot-eu", InstanceWorkflow.Keys.Policy));
         Assert.IsEmpty(apply.PolicyCheckpointsOf("slot-eu", InstanceWorkflow.Keys.Plan));
         Assert.IsEmpty(provision.PolicyCheckpointsOf(InstanceWorkflow.Keys.Gate, InstanceWorkflow.Keys.Queue));
@@ -372,10 +372,10 @@ public class ProvisionWorkflowTests
     {
         // Given
         var warns = new PolicyEvaluation(
-            OwnersAgree.Id, Guid.CreateVersion7(), OwnersAgree.Name, PolicyEvaluationPhase.PlanTime, PolicyEnforcement.Warn,
+            OwnersAgree.Id, Guid.CreateVersion7(), OwnersAgree.Name, PolicyEvaluationPhase.OnPlan, PolicyEnforcement.Warn,
             "tags.owner is present", PolicyOutcome.Warn, "No owner tag.", requiredApprovals: 1);
         var passes = new PolicyEvaluation(
-            Guid.CreateVersion7(), Guid.CreateVersion7(), "lembos/tagged", PolicyEvaluationPhase.PlanTime,
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "lembos/tagged", PolicyEvaluationPhase.OnPlan,
             PolicyEnforcement.Enforce, "tags.team is present", PolicyOutcome.Pass, message: null);
 
         // When
@@ -1052,7 +1052,7 @@ public class ProvisionWorkflowTests
         // Given
         var (_, group) = Applying();
         var report = Judged(new PolicyEvaluation(
-            Guid.CreateVersion7(), Guid.CreateVersion7(), "Tagged", PolicyEvaluationPhase.PlanTime, PolicyEnforcement.Enforce,
+            Guid.CreateVersion7(), Guid.CreateVersion7(), "Tagged", PolicyEvaluationPhase.OnPlan, PolicyEnforcement.Enforce,
             "tags.owner is present", PolicyOutcome.Fail, "No owner tag."));
 
         // When

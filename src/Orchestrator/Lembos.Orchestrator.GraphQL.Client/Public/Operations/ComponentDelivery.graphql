@@ -68,7 +68,7 @@ query GetComponentDelivery($componentId: UUID!) {
 
   # Where this component *may* run, which is a different question from where it does.
   #
-  # `placementFor` answers which rule wins, which a list of rules cannot: precedence is the single most
+  # `placementsFor` answers which rule wins, which a list of rules cannot: precedence is the single most
   # specific match rather than the union, so reading it off an ordered list means re-implementing the
   # resolver here. Environments no rule admits come back with `isAdmitted` false rather than being left
   # out — the server is deliberate about that, and it is what makes "why not there" answerable.
@@ -76,7 +76,7 @@ query GetComponentDelivery($componentId: UUID!) {
   # Nothing in the Portal asked for this before, so the component page could show where a component was
   # placed and never where it could be. That is the gap behind every "why can I not place this into
   # prod": the answer is a rule with a name, and the page had no way to say it.
-  admitted: placementFor(subjectId: $componentId, subjectType: "component") {
+  admitted: placementsFor(subjectId: $componentId, subjectType: "component") {
     environmentId
     environmentName
     stage
@@ -124,8 +124,8 @@ query GetDeployableArtifacts($componentId: UUID!) {
 
 # Stopping this component's releases — all of them, or only those into some environments or stages — and letting
 # them go on (ADR015).
-mutation SuspendReleases($input: SuspendReleasesInput!) {
-  suspendReleases(input: $input) {
+mutation SuspendInstanceSpecReleases($input: SuspendInstanceSpecReleasesInput!) {
+  suspendInstanceSpecReleases(input: $input) {
     ...PayloadErrors
     instanceSpec {
       id
@@ -134,8 +134,8 @@ mutation SuspendReleases($input: SuspendReleasesInput!) {
   }
 }
 
-mutation ResumeReleases($input: ResumeReleasesInput!) {
-  resumeReleases(input: $input) {
+mutation ResumeInstanceSpecReleases($input: ResumeInstanceSpecReleasesInput!) {
+  resumeInstanceSpecReleases(input: $input) {
     ...PayloadErrors
     instanceSpec {
       id

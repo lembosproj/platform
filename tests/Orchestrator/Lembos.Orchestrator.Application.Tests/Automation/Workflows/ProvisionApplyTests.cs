@@ -29,8 +29,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 
 /// <summary>
-/// A provision workflow applies (ADR012): a person's apply is refused at once where pre-deploy policy blocks it; each
-/// group plans, its policy step asks plan-time and pre-deploy policy of the plan and waits there for the people policy
+/// A provision workflow applies (ADR012): a person's apply is refused at once where before-deploy policy blocks it; each
+/// group plans, its policy step asks on-plan and before-deploy policy of the plan and waits there for the people policy
 /// asks for, the group applies only the plan that was approved, and records what stands on the group's instance. People
 /// approve, reject and cancel a group; the group stays held from the plan to the end.
 /// </summary>
@@ -77,7 +77,7 @@ public class ProvisionApplyTests
         Assert.AreEqual(StepStatus.Waiting, policy.Status);
         Assert.AreEqual($"Waiting for 1 approver for {SecondPairOfEyes}.", policy.Reason);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], report.Checkpoints);
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], report.Checkpoints);
         Assert.AreEqual(SecondPairOfEyes, report.Verdicts.Single().PolicyName);
         Assert.AreSequenceEqual(
             [new ApprovalRequirement(applied.Policy, SecondPairOfEyes, 1, ApproverScope.OwningGroupAndAbove)],
@@ -86,10 +86,10 @@ public class ProvisionApplyTests
         Assert.AreEqual(StepStatus.Pending, (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Status);
     }
 
-    // Why: pre-deploy policy is asked of each plan at its policy step, beside plan time. A rule asking for people there
+    // Why: before-deploy policy is asked of each plan at its policy step, beside plan time. A rule asking for people there
     // and asked only when the apply was made would let the plan through with nobody agreeing to it.
     [TestMethod]
-    public async Task APreDeployPolicyAskingForApproval_IsAskedAtThePolicyStep_OfThePlan()
+    public async Task ABeforeDeployPolicyAskingForApproval_IsAskedAtThePolicyStep_OfThePlan()
     {
         // Given
         var applied = await AppliedAsync(preDeployApprovalPolicy: true);
@@ -101,18 +101,18 @@ public class ProvisionApplyTests
         var policy = await StepAsync(applied.Group, InstanceWorkflow.Keys.Policy);
         Assert.AreEqual(StepStatus.Waiting, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
-        Assert.AreEqual(PolicyEvaluationPhase.PreDeploy, report.Verdicts.Single().EvaluationPhase);
+        Assert.AreEqual(PolicyEvaluationPhase.BeforeDeploy, report.Verdicts.Single().EvaluationPhase);
         Assert.AreEqual(1, report.Approvals!.Requirements.Single().Required);
     }
 
     // Why: a policy published after the apply was asked for is still asked of its plan. Judged only when the request
     // was made, a block published since would never stop the change.
     [TestMethod]
-    public async Task APreDeployPolicyThatBlocks_PublishedAfterTheApplyWasMade_FailsThePolicyStep()
+    public async Task ABeforeDeployPolicyThatBlocks_PublishedAfterTheApplyWasMade_FailsThePolicyStep()
     {
         // Given
         var applied = await AppliedAsync();
-        await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.PreDeploy, blocks: true);
+        await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.BeforeDeploy, blocks: true);
 
         // When
         await PlannedAsync(applied, hasChanges: true);
@@ -160,10 +160,10 @@ public class ProvisionApplyTests
         Assert.AreEqual(StepStatus.Pending, (await StepAsync(applied.Group, InstanceWorkflow.Keys.Apply)).Status);
     }
 
-    // Why: a plan-time policy that blocks must stop an apply. Recorded and passed, as a speculative plan's verdict is, it
+    // Why: a on-plan policy that blocks must stop an apply. Recorded and passed, as a speculative plan's verdict is, it
     // would let the change through.
     [TestMethod]
-    public async Task APlanTimePolicyThatBlocks_FailsThePolicyStep_WithItsVerdicts()
+    public async Task AnOnPlanPolicyThatBlocks_FailsThePolicyStep_WithItsVerdicts()
     {
         // Given
         var applied = await AppliedAsync(blockingPolicy: true);
@@ -468,7 +468,7 @@ public class ProvisionApplyTests
     {
         // Given
         var applied = await AppliedAsync(approvalPolicy: true);
-        var board = await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.PlanTime, blocks: false, name: "change-board");
+        var board = await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.OnPlan, blocks: false, name: "change-board");
         await PlannedAsync(applied, hasChanges: true);
 
         // When
@@ -498,7 +498,7 @@ public class ProvisionApplyTests
     {
         // Given
         var applied = await AppliedAsync(approvalPolicy: true);
-        var board = await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.PlanTime, blocks: false, name: "change-board");
+        var board = await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.OnPlan, blocks: false, name: "change-board");
         await PlannedAsync(applied, hasChanges: true);
         await SendAsync(context => Acts(context, Reviewer).ApproveAsync(applied.Group, applied.Policy));
 
@@ -522,7 +522,7 @@ public class ProvisionApplyTests
         // Given
         var applied = await AppliedAsync(approvalPolicy: true);
         var board = await SeedPolicyAsync(
-            applied.Scenario, PolicyEvaluationPhase.PlanTime, blocks: false, scope: ApproverScope.OwningGroup, name: "change-board");
+            applied.Scenario, PolicyEvaluationPhase.OnPlan, blocks: false, scope: ApproverScope.OwningGroup, name: "change-board");
         var lead = await LeadAboveAsync(applied.Scenario);
         await PlannedAsync(applied, hasChanges: true);
 
@@ -560,10 +560,10 @@ public class ProvisionApplyTests
         // Given
         var applied = await AppliedAsync(approvalPolicy: true);
         var board = await SeedPolicyAsync(
-            applied.Scenario, PolicyEvaluationPhase.PlanTime, blocks: false, scope: ApproverScope.OwningGroup, name: "change-board");
+            applied.Scenario, PolicyEvaluationPhase.OnPlan, blocks: false, scope: ApproverScope.OwningGroup, name: "change-board");
         var preferred = TestData.Policy(applied.Scenario.OwnerId, applied.Scenario.ActorId, "charts-preferred", PolicyCategory.ReleaseGuard);
         preferred.PublishNewVersion(
-            "1", PolicyEnforcement.Warn, PolicyEvaluationPhase.PlanTime,
+            "1", PolicyEnforcement.Warn, PolicyEvaluationPhase.OnPlan,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "helm", "Charts are preferred here.")], null, null, applied.Scenario.ActorId);
         _database.Context.Policies.Add(preferred);
         await _database.Context.SaveChangesAsync();
@@ -1205,15 +1205,15 @@ public class ProvisionApplyTests
 
     // ── Refused at once ──
 
-    // Why: pre-deploy policy is asked once when a person asks for the apply, before anything is planned. A verdict that
+    // Why: before-deploy policy is asked once when a person asks for the apply, before anything is planned. A verdict that
     // blocks refuses the request, so the person learns it now and nothing is left behind that can neither plan nor apply.
     [TestMethod]
-    public async Task APreDeployPolicyThatBlocks_RefusesTheApply_AndRecordsNothing()
+    public async Task ABeforeDeployPolicyThatBlocks_RefusesTheApply_AndRecordsNothing()
     {
         // Given
         var scenario = await DeliveryScenario.SeedAsync(_database);
         var placement = await PlaceResourceAsync(scenario);
-        await SeedPolicyAsync(scenario, PolicyEvaluationPhase.PreDeploy, blocks: true);
+        await SeedPolicyAsync(scenario, PolicyEvaluationPhase.BeforeDeploy, blocks: true);
 
         // When / Then
         await using var writing = _database.NewContext();
@@ -1225,17 +1225,17 @@ public class ProvisionApplyTests
         Assert.IsEmpty(writing.ChangeTracker.Entries<Workflow>());
     }
 
-    // Why: a retry is a person asking again. A pre-deploy policy published since that blocks the work refuses it at once,
+    // Why: a retry is a person asking again. A before-deploy policy published since that blocks the work refuses it at once,
     // rather than opening an attempt whose every plan fails at its policy step.
     [TestMethod]
-    public async Task ARetry_IsRefused_WhereAPreDeployPolicyPublishedSinceBlocks()
+    public async Task ARetry_IsRefused_WhereABeforeDeployPolicyPublishedSinceBlocks()
     {
         // Given
         var applied = await AppliedAsync(approvalPolicy: true);
         await PlannedAsync(applied, hasChanges: true);
         await SendAsync(context => Acts(context, Reviewer).RejectAsync(applied.Group, applied.Policy, "Not now."));
         await AdvanceAsync(applied.WorkflowId);
-        await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.PreDeploy, blocks: true);
+        await SeedPolicyAsync(applied.Scenario, PolicyEvaluationPhase.BeforeDeploy, blocks: true);
 
         // When
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => SendAsync(context =>
@@ -1298,11 +1298,11 @@ public class ProvisionApplyTests
         var asking = Guid.Empty;
 
         if (approvalPolicy)
-            asking = await SeedPolicyAsync(scenario, PolicyEvaluationPhase.PlanTime, blocks: false, approvers, scope);
+            asking = await SeedPolicyAsync(scenario, PolicyEvaluationPhase.OnPlan, blocks: false, approvers, scope);
         if (blockingPolicy)
-            await SeedPolicyAsync(scenario, PolicyEvaluationPhase.PlanTime, blocks: true);
+            await SeedPolicyAsync(scenario, PolicyEvaluationPhase.OnPlan, blocks: true);
         if (preDeployApprovalPolicy)
-            asking = await SeedPolicyAsync(scenario, PolicyEvaluationPhase.PreDeploy, blocks: false);
+            asking = await SeedPolicyAsync(scenario, PolicyEvaluationPhase.BeforeDeploy, blocks: false);
 
         await using var writing = _database.NewContext();
         var workflow = await Provisions(writing).MakeApplyAsync(

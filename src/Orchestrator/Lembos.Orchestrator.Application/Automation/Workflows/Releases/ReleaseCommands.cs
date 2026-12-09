@@ -37,7 +37,7 @@ public sealed record CreateComponentReleaseResult(Guid Id, string Name);
 /// <remarks>
 /// <para>
 /// <b>Made as the person who asked.</b> So that person can never give the destinations' and the plans' approvals. Each
-/// destination asks promotion-time policy, which reads the build. Then it waits for the people the policy names and for
+/// destination asks on-release policy, which reads the build. Then it waits for the people the policy names and for
 /// the destination to be free. Only then does it place the component there and move it to the build.
 /// </para>
 /// <para>

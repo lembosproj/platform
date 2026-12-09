@@ -30,7 +30,7 @@ public class GovernanceRepositoryTests
         policy.PublishNewVersion(
             "1",
             PolicyEnforcement.Enforce,
-            PolicyEvaluationPhase.PreDeploy,
+            PolicyEvaluationPhase.BeforeDeploy,
             [
                 PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true", "Must be signed."),
                 PolicyRule.OneOf(PolicyFact.EnvironmentStage, ["staging", "production"]),
@@ -47,7 +47,7 @@ public class GovernanceRepositoryTests
         var version = stored.Versions.Single();
 
         Assert.AreEqual(PolicyEnforcement.Enforce, version.Enforcement);
-        Assert.AreEqual(PolicyEvaluationPhase.PreDeploy, version.EvaluationPhase);
+        Assert.AreEqual(PolicyEvaluationPhase.BeforeDeploy, version.EvaluationPhase);
         Assert.HasCount(4, version.Rules);
 
         var signed = (ComparisonRule)version.Rules.Single(rule => rule.Fact == PolicyFact.ArtifactIsSigned);
@@ -73,7 +73,7 @@ public class GovernanceRepositoryTests
             [CatalogEntityTypes.Component],
             [EntityRef.To(CatalogEntityTypes.Component, componentId)]);
         var policy = TestData.Policy(owner.Id, actor.Id, scope: scope);
-        policy.PublishNewVersion("1", PolicyEnforcement.Warn, PolicyEvaluationPhase.PlanTime,
+        policy.PublishNewVersion("1", PolicyEnforcement.Warn, PolicyEvaluationPhase.OnPlan,
             [PolicyRule.Equals(PolicyFact.ComponentLifecycle, "production")], null, null, actor.Id);
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();
@@ -93,16 +93,16 @@ public class GovernanceRepositoryTests
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
 
-        var preDeploy = TestData.Policy(owner.Id, actor.Id, "pre-deploy");
-        preDeploy.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+        var preDeploy = TestData.Policy(owner.Id, actor.Id, "before-deploy");
+        preDeploy.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, actor.Id);
 
-        var planTime = TestData.Policy(owner.Id, actor.Id, "plan-time");
-        planTime.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PlanTime,
+        var planTime = TestData.Policy(owner.Id, actor.Id, "on-plan");
+        planTime.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.OnPlan,
             [PolicyRule.Equals(PolicyFact.ComponentLifecycle, "production")], null, null, actor.Id);
 
         var suspended = TestData.Policy(owner.Id, actor.Id, "suspended");
-        suspended.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+        suspended.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactHasSbom, "true")], null, null, actor.Id);
         suspended.Suspend("under review", actor.Id);
 
@@ -111,7 +111,7 @@ public class GovernanceRepositoryTests
 
         await using var reading = _database.NewContext();
         var repository = new PolicyRepository(reading);
-        var active = await repository.GetActiveForPhaseAsync(PolicyEvaluationPhase.PreDeploy);
+        var active = await repository.GetActiveForPhaseAsync(PolicyEvaluationPhase.BeforeDeploy);
 
         Assert.HasCount(1, active);
         Assert.AreEqual(preDeploy.Id, active.Single().Id);
@@ -124,7 +124,7 @@ public class GovernanceRepositoryTests
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
         var policy = TestData.Policy(owner.Id, actor.Id);
-        policy.DraftNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+        policy.DraftNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, actor.Id);
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();
@@ -132,7 +132,7 @@ public class GovernanceRepositoryTests
         await using var reading = _database.NewContext();
         var repository = new PolicyRepository(reading);
 
-        Assert.IsEmpty(await repository.GetActiveForPhaseAsync(PolicyEvaluationPhase.PreDeploy));
+        Assert.IsEmpty(await repository.GetActiveForPhaseAsync(PolicyEvaluationPhase.BeforeDeploy));
     }
 
     [TestMethod]
@@ -140,14 +140,14 @@ public class GovernanceRepositoryTests
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
         var policy = TestData.Policy(owner.Id, actor.Id);
-        policy.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+        policy.PublishNewVersion("1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, actor.Id);
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();
 
         await using var second = _database.NewContext();
         second.PolicyVersions.Add(new PolicyVersion(
-            policy.Id, "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            policy.Id, "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactHasSbom, "true")], null, null, actor.Id));
 
         await Assert.ThrowsExactlyAsync<DbUpdateException>(() => second.SaveChangesAsync());

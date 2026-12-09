@@ -127,7 +127,7 @@ public class PolicyEvaluationTests
         PolicyEnforcement enforcement,
         IEnumerable<PolicyRule>? rules,
         string? externalEvaluator = null) =>
-        new(Guid.CreateVersion7(), "1", enforcement, PolicyEvaluationPhase.PreDeploy,
+        new(Guid.CreateVersion7(), "1", enforcement, PolicyEvaluationPhase.BeforeDeploy,
             rules, externalEvaluator, null, Guid.CreateVersion7());
 
     [TestMethod]
@@ -222,7 +222,7 @@ public class PolicyEvaluationTests
             QualifiedName.Default("empty"), Guid.CreateVersion7(), PolicyCategory.ReleaseGuard, null, null, Guid.CreateVersion7());
 
         Assert.ThrowsExactly<Exceptions.OrchestratorDomainException>(() => policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy, [], null, null, Guid.CreateVersion7()));
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy, [], null, null, Guid.CreateVersion7()));
     }
 
     // ── Policy level ──
@@ -233,7 +233,7 @@ public class PolicyEvaluationTests
             QualifiedName.Default("signed-artifacts"), Guid.CreateVersion7(),
             PolicyCategory.ReleaseGuard, scope, null, Guid.CreateVersion7());
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true", "Must be signed.")],
             null, null, Guid.CreateVersion7());
         return policy;
@@ -245,7 +245,7 @@ public class PolicyEvaluationTests
         var policy = ActivePolicy();
         var target = EntityRef.To(CatalogEntityTypes.Component, Guid.CreateVersion7());
 
-        var decision = policy.Evaluate(target, PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+        var decision = policy.Evaluate(target, PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsNotNull(decision);
         Assert.AreEqual(policy.Id, decision.PolicyId);
@@ -263,7 +263,7 @@ public class PolicyEvaluationTests
         var policy = ActivePolicy();
         var target = EntityRef.To(CatalogEntityTypes.Component, Guid.CreateVersion7());
 
-        Assert.IsNull(policy.Evaluate(target, PolicyEvaluationPhase.PlanTime, PolicyFacts.None));
+        Assert.IsNull(policy.Evaluate(target, PolicyEvaluationPhase.OnPlan, PolicyFacts.None));
     }
 
     [TestMethod]
@@ -272,7 +272,7 @@ public class PolicyEvaluationTests
         var policy = ActivePolicy(PolicyScope.ForTypes(CatalogEntityTypes.Resource));
         var component = EntityRef.To(CatalogEntityTypes.Component, Guid.CreateVersion7());
 
-        Assert.IsNull(policy.Evaluate(component, PolicyEvaluationPhase.PreDeploy, PolicyFacts.None));
+        Assert.IsNull(policy.Evaluate(component, PolicyEvaluationPhase.BeforeDeploy, PolicyFacts.None));
     }
 
     [TestMethod]
@@ -282,7 +282,7 @@ public class PolicyEvaluationTests
         policy.Suspend("under review", Guid.CreateVersion7());
         var target = EntityRef.To(CatalogEntityTypes.Component, Guid.CreateVersion7());
 
-        Assert.IsNull(policy.Evaluate(target, PolicyEvaluationPhase.PreDeploy, PolicyFacts.None));
+        Assert.IsNull(policy.Evaluate(target, PolicyEvaluationPhase.BeforeDeploy, PolicyFacts.None));
     }
 
     // Why: two contributors disagreeing about one fact is a caller bug. Last-writer-wins would let

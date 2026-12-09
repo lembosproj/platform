@@ -25,7 +25,7 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 /// <summary>
 /// A published environment version is built by a provision workflow (ADR012): the foundation, then the slots on it. It
 /// waits for its turn at its gate, in the order the versions were published; each level's policy step then asks
-/// pre-deploy policy of its own plan.
+/// before-deploy policy of its own plan.
 /// </summary>
 /// <remarks>
 /// The failures this guards against are silent: two versions built at once contend for one state and the older can land
@@ -282,10 +282,10 @@ public class EnvironmentProvisionTests
         Assert.IsTrue(gate.HasPassed);
     }
 
-    // Why: pre-deploy policy is asked of each level's plan, at its policy step. A verdict that blocks fails that step
+    // Why: before-deploy policy is asked of each level's plan, at its policy step. A verdict that blocks fails that step
     // with the verdict, so nothing is applied there; the level built on it is never reached, and nothing is held.
     [TestMethod]
-    public async Task APreDeployPolicyThatBlocks_FailsTheLevelsPolicyStep_AndBuildsNothing()
+    public async Task ABeforeDeployPolicyThatBlocks_FailsTheLevelsPolicyStep_AndBuildsNothing()
     {
         // Given
         var scenario = await SeedAsync(withSlotLevel: true);
@@ -303,7 +303,7 @@ public class EnvironmentProvisionTests
         Assert.AreEqual(StepStatus.Failed, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
         Assert.IsTrue(report.Blocks);
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], report.Checkpoints);
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], report.Checkpoints);
         Assert.AreNotEqual(StepStatus.Succeeded, foundation.FindStep(Keys.Apply)!.Status);
         Assert.IsFalse(foundation.HoldsInstance);
 
@@ -594,13 +594,13 @@ public class EnvironmentProvisionTests
         await VersionProvisions.AdvanceAsync(_database, provisionId);
     }
 
-    /// <summary>A pre-deploy policy that blocks every Terraform build.</summary>
+    /// <summary>A before-deploy policy that blocks every Terraform build.</summary>
     private async Task SeedBlockingPolicyAsync(Seeded scenario)
     {
         var policy = TestData.Policy(scenario.Scenario.OwnerId, scenario.Scenario.ActorId, "charts-only", PolicyCategory.ReleaseGuard);
 
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "helm", "Only charts are built here.")],
             null, null, scenario.Scenario.ActorId);
 

@@ -156,12 +156,12 @@ field.
 A version with no rules, no approval requirement, no release queue and no external evaluator is refused at publish:
 it would always pass, which is a guardrail that exists and decides nothing. A draft may be that while it is written.
 
-## A promotion-time version may say how releases queue
+## A on-release version may say how releases queue
 
 `PolicyVersion.ReleaseQueue` — `NewestWins`, `InOrder` or `Alongside` — sets how a destination it covers takes
 releases that arrive while another release of the same subject deploys there
 ([ADR015](../../architecture-decisions/adr015-releases.md)). A setting rather than a rule: it decides nothing about
-whether a release may go, only in what order, and only a `PromotionTime` version may carry one. Each decision carries
+whether a release may go, only in what order, and only a `OnRelease` version may carry one. Each decision carries
 the setting and its policy's `PolicyScope.Specificity`, so of several the narrowest wins; with none, the newest wins.
 
 ---

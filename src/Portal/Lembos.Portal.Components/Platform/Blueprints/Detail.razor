@@ -1196,8 +1196,8 @@
             {
                 { sheet => sheet.VersionTag, version.VersionTag },
                 {
-                    sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingBlueprintVersion
-                        .ExecuteAsync(new PublishExistingBlueprintVersionInput { Id = blueprint.Id, VersionId = version.Id }), data => data.PublishExistingBlueprintVersion)
+                    sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishBlueprintDraft
+                        .ExecuteAsync(new PublishBlueprintDraftInput { Id = blueprint.Id, VersionId = version.Id }), data => data.PublishBlueprintDraft)
                 }
             });
 
@@ -1303,13 +1303,13 @@
             {
                 nameof(NewVersionSheet.Draft),
                 (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
-                    await Orchestrator.DraftBlueprintVersion.ExecuteAsync(new DraftBlueprintVersionInput
+                    await Orchestrator.StartBlueprintDraft.ExecuteAsync(new StartBlueprintDraftInput
                     {
                         Id = blueprint.Id,
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    }), data => data.DraftBlueprintVersion))
+                    }), data => data.StartBlueprintDraft))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -1329,14 +1329,14 @@
             {
                 nameof(RenameDraftSheet.Rename),
                 (Func<string, Task<MutationOutcome>>)(async tag => MutationOutcome.From(
-                    await Orchestrator.RenameBlueprintDraftVersion.ExecuteAsync(
-                        new RenameBlueprintDraftVersionInput
+                    await Orchestrator.RenameBlueprintDraft.ExecuteAsync(
+                        new RenameBlueprintDraftInput
                         {
                             Id = Id,
                             VersionId = version.Id,
                             VersionTag = tag,
                             ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                        }), data => data.RenameBlueprintDraftVersion))
+                        }), data => data.RenameBlueprintDraft))
             },
             { nameof(RenameDraftSheet.OnRenamed), (Action<string>)(tag => renamed = tag) }
         });
@@ -1348,14 +1348,14 @@
     private Task EditNotes(IGetBlueprint_Blueprint_Versions version) =>
         EditDescriptionAsync(version.VersionTag, version.Description,
             "What changes in this version, for whoever chooses between it and another.",
-            async notes => MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftNotes.ExecuteAsync(
-                new UpdateBlueprintDraftNotesInput
+            async notes => MutationOutcome.From(await Orchestrator.SetBlueprintDraftNotes.ExecuteAsync(
+                new SetBlueprintDraftNotesInput
                 {
                     Id = Id,
                     VersionId = version.Id,
                     Description = notes,
                     ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(Id)
-                }), data => data.UpdateBlueprintDraftNotes));
+                }), data => data.SetBlueprintDraftNotes));
 
     private Task DiscardDraft(IGetBlueprint_Blueprint_Versions version) =>
         ConfirmAsync(
@@ -1364,8 +1364,8 @@
             consequence: "Nothing can have pinned a draft, so nothing breaks — and nothing of it can be recovered.",
             confirmLabel: "Discard",
             success: $"Draft '{version.VersionTag}' discarded.",
-            command: async () => MutationOutcome.From(await Orchestrator.DiscardBlueprintDraftVersion.ExecuteAsync(
-                new DiscardBlueprintDraftVersionInput { Id = Id, VersionId = version.Id }), data => data.DiscardBlueprintDraftVersion),
+            command: async () => MutationOutcome.From(await Orchestrator.DiscardBlueprintDraft.ExecuteAsync(
+                new DiscardBlueprintDraftInput { Id = Id, VersionId = version.Id }), data => data.DiscardBlueprintDraft),
             confirmColor: Color.Error);
 
     private async Task EditSource(IGetBlueprint_Blueprint_Versions version, string? level)

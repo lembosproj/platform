@@ -35,9 +35,9 @@ public sealed class UpdateUserNameCommandValidator : AbstractValidator<UpdateUse
     }
 }
 
-public sealed class AssignRoleToUserCommandValidator : AbstractValidator<AssignRoleToUserCommand>
+public sealed class AssignUserRoleCommandValidator : AbstractValidator<AssignUserRoleCommand>
 {
-    public AssignRoleToUserCommandValidator()
+    public AssignUserRoleCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.RoleId).RequiredId();
@@ -50,9 +50,9 @@ public sealed class CreateGroupCommandValidator : AbstractValidator<CreateGroupC
     public CreateGroupCommandValidator() => RuleFor(command => command.Name).PlainName();
 }
 
-public sealed class UpdateGroupNameCommandValidator : AbstractValidator<UpdateGroupNameCommand>
+public sealed class RenameGroupCommandValidator : AbstractValidator<RenameGroupCommand>
 {
-    public UpdateGroupNameCommandValidator()
+    public RenameGroupCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.Name).PlainName();
@@ -87,9 +87,9 @@ public sealed class CreateRoleCommandValidator : AbstractValidator<CreateRoleCom
     public CreateRoleCommandValidator() => RuleFor(command => command.Name).PlainName();
 }
 
-public sealed class UpdateRoleNameCommandValidator : AbstractValidator<UpdateRoleNameCommand>
+public sealed class RenameRoleCommandValidator : AbstractValidator<RenameRoleCommand>
 {
-    public UpdateRoleNameCommandValidator()
+    public RenameRoleCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.Name).PlainName();

@@ -52,7 +52,7 @@ public class BlueprintReadinessTests
         var artifact = Section(blueprint, draft, BlueprintSections.Artifact);
 
         // Then
-        Assert.AreEqual(ReadinessState.Pending, artifact.State);
+        Assert.AreEqual(ReadinessStatus.Pending, artifact.Status);
         Assert.IsTrue(blueprint.ReadinessOf(draft).Withholds);
     }
 
@@ -67,7 +67,7 @@ public class BlueprintReadinessTests
         var artifact = Section(blueprint, draft, BlueprintSections.Artifact);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, artifact.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, artifact.Status);
         Assert.Contains("No source yet", artifact.Note);
     }
 
@@ -84,7 +84,7 @@ public class BlueprintReadinessTests
         var outputs = Section(blueprint, draft, BlueprintSections.Outputs);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, outputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, outputs.Status);
         Assert.Contains("'host'", outputs.Note);
     }
 
@@ -101,7 +101,7 @@ public class BlueprintReadinessTests
         var readiness = blueprint.ReadinessOf(draft);
 
         // Then
-        Assert.AreEqual(ReadinessState.Caution, readiness.Sections.Single(item => item.Section == BlueprintSections.Applying).State);
+        Assert.AreEqual(ReadinessStatus.Caution, readiness.Sections.Single(item => item.Section == BlueprintSections.Applying).Status);
         Assert.IsFalse(readiness.Withholds);
     }
 
@@ -121,9 +121,9 @@ public class BlueprintReadinessTests
         var applying = Section(blueprint, inItsCluster, BlueprintSections.Applying);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, applying.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, applying.Status);
         Assert.Contains("this blueprint builds", applying.Note);
-        Assert.AreNotEqual(ReadinessState.Blocked, Section(blueprint, withLembos, BlueprintSections.Applying).State);
+        Assert.AreNotEqual(ReadinessStatus.Blocked, Section(blueprint, withLembos, BlueprintSections.Applying).Status);
     }
 
     // Why: a module reaching no target whose state Lembos keeps runs under none, so a target.* it reads resolves to
@@ -142,7 +142,7 @@ public class BlueprintReadinessTests
         var inputs = Section(blueprint, draft, BlueprintSections.Inputs);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, inputs.Status);
         Assert.Contains("reaches no target", inputs.Note);
     }
 
@@ -174,7 +174,7 @@ public class BlueprintReadinessTests
         var readiness = blueprint.ReadinessOf(draft);
 
         // Then
-        Assert.IsTrue(readiness.Sections.All(item => item.State == ReadinessState.Ready));
+        Assert.IsTrue(readiness.Sections.All(item => item.Status == ReadinessStatus.Ready));
         Assert.IsFalse(readiness.Withholds);
     }
 
@@ -207,16 +207,16 @@ public class BlueprintReadinessTests
         // Given
         var readiness = new DraftReadiness(
         [
-            new ReadinessItem("Outputs", ReadinessState.Ready, "2 outputs."),
-            new ReadinessItem("Outputs", ReadinessState.Blocked, "'a' is wrong."),
-            new ReadinessItem("Outputs", ReadinessState.Blocked, "'b' is wrong.")
+            new ReadinessItem("Outputs", ReadinessStatus.Ready, "2 outputs."),
+            new ReadinessItem("Outputs", ReadinessStatus.Blocked, "'a' is wrong."),
+            new ReadinessItem("Outputs", ReadinessStatus.Blocked, "'b' is wrong.")
         ]);
 
         // When
         var outputs = readiness.Sections.Single();
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, outputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, outputs.Status);
         Assert.AreEqual("'a' is wrong. 'b' is wrong.", outputs.Note);
     }
 
@@ -297,8 +297,8 @@ public class BlueprintReadinessTests
         // Given
         var readiness = new DraftReadiness(
         [
-            new ReadinessItem("The artifact", ReadinessState.Pending, "Being checked."),
-            new ReadinessItem("Outputs", ReadinessState.Blocked, "'host' says nowhere it is read from.")
+            new ReadinessItem("The artifact", ReadinessStatus.Pending, "Being checked."),
+            new ReadinessItem("Outputs", ReadinessStatus.Blocked, "'host' says nowhere it is read from.")
         ]);
 
         // When
@@ -331,7 +331,7 @@ public class BlueprintReadinessTests
 
         // Then
         var providers = Section(blueprint, draft, BlueprintSections.Providers);
-        Assert.AreEqual(ReadinessState.Blocked, providers.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, providers.Status);
         Assert.Contains("'acme' is acme/widgets", providers.Note);
         Assert.Contains("hashicorp/aws", providers.Note);
         Assert.ThrowsExactly<OrchestratorDomainException>(() => blueprint.PublishVersion(draft.Id, null));
@@ -354,9 +354,9 @@ public class BlueprintReadinessTests
         var marked = Section(blueprint, draft, BlueprintSections.Providers);
 
         // Then
-        Assert.AreEqual(ReadinessState.Caution, unmarked.State);
+        Assert.AreEqual(ReadinessStatus.Caution, unmarked.Status);
         Assert.Contains("instance.marks", unmarked.Note);
-        Assert.AreEqual(ReadinessState.Ready, marked.State);
+        Assert.AreEqual(ReadinessStatus.Ready, marked.Status);
     }
 
     [TestMethod]
@@ -379,7 +379,7 @@ public class BlueprintReadinessTests
 
         // Then
         var providers = Section(blueprint, draft, BlueprintSections.Providers);
-        Assert.AreEqual(ReadinessState.Ready, providers.State);
+        Assert.AreEqual(ReadinessStatus.Ready, providers.Status);
         Assert.Contains("aws, aws.dns, random", providers.Note);
         Assert.AreEqual("hashicorp/aws", ((ProvidersRead)draft.ProvidersAt(level: null)!).Requirements[0].Source);
     }
@@ -402,7 +402,7 @@ public class BlueprintReadinessTests
             null);
 
         // Then
-        Assert.AreEqual(ReadinessState.Pending, Section(blueprint, draft, BlueprintSections.Providers).State);
+        Assert.AreEqual(ReadinessStatus.Pending, Section(blueprint, draft, BlueprintSections.Providers).Status);
         Assert.ThrowsExactly<OrchestratorDomainException>(() => blueprint.PublishVersion(draft.Id, null));
     }
 
@@ -417,7 +417,7 @@ public class BlueprintReadinessTests
         Found(blueprint, draft);
 
         // When / Then
-        Assert.AreEqual(ReadinessState.Caution, Section(blueprint, draft, BlueprintSections.Providers).State);
+        Assert.AreEqual(ReadinessStatus.Caution, Section(blueprint, draft, BlueprintSections.Providers).Status);
         blueprint.PublishVersion(draft.Id, null);
     }
 

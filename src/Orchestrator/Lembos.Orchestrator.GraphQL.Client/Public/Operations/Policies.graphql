@@ -1,4 +1,4 @@
-# Policies: versioned rules evaluated against intent at a phase — plan, pre-deploy, promotion, teardown.
+# Policies: versioned rules evaluated against intent at a phase: on plan, before deploy, on release, before teardown.
 #
 # A policy is a name, a category and a scope; what it actually checks lives on its versions, one of which is
 # in force. Undecided is not the same as denied, and a Warn policy is not the same as an Enforce one — both
@@ -76,7 +76,7 @@ query GetPolicy($id: UUID!) {
         approvers
         scope
       }
-      # How releases of one subject meeting at a destination take turns; promotion-time versions only (ADR015).
+      # How releases of one subject meeting at a destination take turns; on-release versions only (ADR015).
       releaseQueue
       # Where each section of a draft stands — the server's reading, null on a version that is not a draft.
       readiness {
@@ -251,8 +251,8 @@ mutation RestorePolicy($input: RestorePolicyInput!) {
   }
 }
 
-mutation DraftPolicyVersion($input: DraftPolicyVersionInput!) {
-  draftPolicyVersion(input: $input) {
+mutation StartPolicyDraft($input: StartPolicyDraftInput!) {
+  startPolicyDraft(input: $input) {
     ...PayloadErrors
     policy {
       id
@@ -333,8 +333,8 @@ mutation DiscardPolicyDraft($input: DiscardPolicyDraftInput!) {
   }
 }
 
-mutation PublishExistingPolicyVersion($input: PublishExistingPolicyVersionInput!) {
-  publishExistingPolicyVersion(input: $input) {
+mutation PublishPolicyDraft($input: PublishPolicyDraftInput!) {
+  publishPolicyDraft(input: $input) {
     ...PayloadErrors
     policy {
       id

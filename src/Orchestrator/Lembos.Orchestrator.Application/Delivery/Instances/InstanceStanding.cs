@@ -5,7 +5,7 @@ using Lembos.Orchestrator.Application.Automation.Workflows;
 namespace Lembos.Orchestrator.Application.Delivery.Instances;
 
 /// <summary>What stands at a workload instance, or what is being done to it, as one word a page shows.</summary>
-public enum StandingState
+public enum StandingStatus
 {
     /// <summary>Its work is building it, and nothing stood there before.</summary>
     Creating = 1,
@@ -47,7 +47,7 @@ public enum StandingState
 /// <param name="Work">
 /// The work that holds the instance, or the teardown it waits for: the run a page links to. Null where none does.
 /// </param>
-public sealed record InstanceStandingDto(StandingState State, GroupExecutionSummaryDto? Work);
+public sealed record InstanceStandingDto(StandingStatus Status, GroupExecutionSummaryDto? Work);
 
 /// <summary>Works out an instance's standing, so that every page says it the same way.</summary>
 /// <remarks>
@@ -61,17 +61,17 @@ public static class InstanceStandings
     {
         // Reached and not ended is what holds an instance (ADR012): work still queued behind another holds nothing yet.
         var holding = latest is { ReachedAt: not null, EndedAt: null } ? latest : null;
-        var nothingStands = instance.Lifecycle is InstanceLifecycle.Pending or InstanceLifecycle.Terminated;
+        var nothingStands = instance.Lifecycle is InstanceLifecycle.Pending or InstanceLifecycle.TornDown;
 
         if (holding is not null)
         {
             var doing = holding.WorkflowType switch
             {
-                _ when instance.Lifecycle == InstanceLifecycle.Terminating => StandingState.TearingDown,
-                WorkflowType.Teardown => StandingState.TearingDown,
-                WorkflowType.DriftCheck => StandingState.Checking,
-                _ when nothingStands => StandingState.Creating,
-                _ => StandingState.Updating
+                _ when instance.Lifecycle == InstanceLifecycle.TearingDown => StandingStatus.TearingDown,
+                WorkflowType.Teardown => StandingStatus.TearingDown,
+                WorkflowType.DriftCheck => StandingStatus.Checking,
+                _ when nothingStands => StandingStatus.Creating,
+                _ => StandingStatus.Updating
             };
 
             return new InstanceStandingDto(doing, holding);
@@ -80,16 +80,16 @@ public static class InstanceStandings
         return instance.Lifecycle switch
         {
             // A teardown that ended and left the instance going away failed or was stopped: one that finished ends it.
-            InstanceLifecycle.Terminating when latest is { WorkflowType: WorkflowType.Teardown, EndedAt: not null } =>
-                new InstanceStandingDto(StandingState.TeardownStopped, latest),
-            InstanceLifecycle.Terminating => new InstanceStandingDto(
-                StandingState.TearingDown, latest is { EndedAt: null } ? latest : null),
-            InstanceLifecycle.Terminated => new InstanceStandingDto(StandingState.TornDown, null),
-            InstanceLifecycle.Pending => new InstanceStandingDto(StandingState.NotBuilt, null),
-            _ when instance.HasDrifted => new InstanceStandingDto(StandingState.Drifted, null),
-            _ when instance.IsOutOfDate => new InstanceStandingDto(StandingState.OutOfDate, null),
-            _ when instance.AwaitingFirstObservation => new InstanceStandingDto(StandingState.Unobserved, null),
-            _ => new InstanceStandingDto(StandingState.Current, null)
+            InstanceLifecycle.TearingDown when latest is { WorkflowType: WorkflowType.Teardown, EndedAt: not null } =>
+                new InstanceStandingDto(StandingStatus.TeardownStopped, latest),
+            InstanceLifecycle.TearingDown => new InstanceStandingDto(
+                StandingStatus.TearingDown, latest is { EndedAt: null } ? latest : null),
+            InstanceLifecycle.TornDown => new InstanceStandingDto(StandingStatus.TornDown, null),
+            InstanceLifecycle.Pending => new InstanceStandingDto(StandingStatus.NotBuilt, null),
+            _ when instance.HasDrifted => new InstanceStandingDto(StandingStatus.Drifted, null),
+            _ when instance.IsOutOfDate => new InstanceStandingDto(StandingStatus.OutOfDate, null),
+            _ when instance.AwaitingFirstObservation => new InstanceStandingDto(StandingStatus.Unobserved, null),
+            _ => new InstanceStandingDto(StandingStatus.Current, null)
         };
     }
 }

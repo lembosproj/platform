@@ -20,15 +20,15 @@ public static partial class GroupMutations
             return await Reread(id, mediator, cancellationToken);
         }, GroupPayload.Of, GroupPayload.Refused);
 
-    [Operation<UpdateGroupNameCommand>]
-    public static Task<GroupPayload> UpdateGroupNameAsync(
-        UpdateGroupNameCommand input,
+    [Operation<RenameGroupCommand>]
+    public static Task<GroupPayload> RenameGroupAsync(
+        RenameGroupCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UpdateGroupNameCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<RenameGroupCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, GroupPayload.Of, GroupPayload.Refused);
 

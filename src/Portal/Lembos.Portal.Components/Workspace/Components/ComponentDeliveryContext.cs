@@ -141,7 +141,7 @@ public sealed class ComponentDeliveryContext(
     /// outside Lembos, and nothing failed (ADR017).
     /// </remarks>
     public static string PlacementTone(IComponentPlacement instance) =>
-        InstanceStandingPresentation.Color(instance.Standing.State) switch
+        InstanceStandingPresentation.Color(instance.Standing.Status) switch
         {
             Color.Warning => "warning",
             Color.Info => "info",

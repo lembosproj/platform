@@ -37,7 +37,7 @@ public class PlacementRuleTests
         WorkloadSelector? workload = null,
         EnvironmentSelector? environment = null,
         PlacementMode mode = PlacementMode.Allow,
-        IEnumerable<SlotRef>? allowedSlots = null,
+        IEnumerable<SlotReference>? allowedSlots = null,
         int priority = 0) =>
         new(QualifiedName.In("lembos", name), OwnerId,
             workload ?? WorkloadSelector.Any,
@@ -73,7 +73,7 @@ public class PlacementRuleTests
         var create = () => new PlacementRule(
             QualifiedName.In("lembos", "no-payments-in-shared"), OwnerId, WorkloadSelector.Any,
             EnvironmentSelector.Any, PlacementMode.Deny,
-            [SlotRef.In(Guid.CreateVersion7(), "eu-west")], 0, null, null);
+            [SlotReference.In(Guid.CreateVersion7(), "eu-west")], 0, null, null);
 
         // Then
         var error = Assert.ThrowsExactly<OrchestratorDomainException>(create);
@@ -86,7 +86,7 @@ public class PlacementRuleTests
     public void MakingARuleWithASlotListADeny_IsRefused()
     {
         // Given
-        var rule = Rule(allowedSlots: [SlotRef.In(Guid.CreateVersion7(), "eu-west")]);
+        var rule = Rule(allowedSlots: [SlotReference.In(Guid.CreateVersion7(), "eu-west")]);
 
         // When
         var deny = () => rule.ChangeMode(PlacementMode.Deny, null);
@@ -221,7 +221,7 @@ public class PlacementRuleTests
         // Given
         var here = Guid.CreateVersion7();
         var elsewhere = Guid.CreateVersion7();
-        var rule = Rule(allowedSlots: [SlotRef.In(here, "eu-west")]);
+        var rule = Rule(allowedSlots: [SlotReference.In(here, "eu-west")]);
 
         List<SlotDefinition> declared = [new("eu-west", null), new("eu-north", null)];
 
@@ -259,7 +259,7 @@ public class PlacementRuleTests
         var environmentId = Guid.CreateVersion7();
 
         // Then
-        Assert.AreEqual(SlotRef.In(environmentId, "eu-west"), SlotRef.In(environmentId, " EU-West "));
+        Assert.AreEqual(SlotReference.In(environmentId, "eu-west"), SlotReference.In(environmentId, " EU-West "));
     }
 
     // ── Status ──
@@ -318,7 +318,7 @@ public class PlacementRuleTests
         rule.ClearDomainEvents();
 
         // When
-        rule.UpdateAllowedSlots([SlotRef.In(Guid.CreateVersion7(), "eu-west")], null);
+        rule.UpdateAllowedSlots([SlotReference.In(Guid.CreateVersion7(), "eu-west")], null);
         rule.UpdateAllowedSlots([], null);
         rule.ChangeMode(PlacementMode.Deny, null);
 
@@ -333,11 +333,11 @@ public class PlacementRuleTests
     {
         // Given
         var environmentId = Guid.CreateVersion7();
-        var rule = Rule(allowedSlots: [SlotRef.In(environmentId, "a"), SlotRef.In(environmentId, "b")]);
+        var rule = Rule(allowedSlots: [SlotReference.In(environmentId, "a"), SlotReference.In(environmentId, "b")]);
         rule.ClearDomainEvents();
 
         // When
-        rule.UpdateAllowedSlots([SlotRef.In(environmentId, "b"), SlotRef.In(environmentId, "a")], null);
+        rule.UpdateAllowedSlots([SlotReference.In(environmentId, "b"), SlotReference.In(environmentId, "a")], null);
 
         // Then
         Assert.IsEmpty(rule.DomainEvents!.OfType<PlacementRuleChangedDomainEvent>());

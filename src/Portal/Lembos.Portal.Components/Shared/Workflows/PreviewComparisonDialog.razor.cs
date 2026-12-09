@@ -23,5 +23,5 @@ public partial class PreviewComparisonDialog : ComponentBase
 
     /// <summary>A level as the environment's page names it: its foundation, or a slot by its name.</summary>
     internal static string LevelName(ILevelComparisonFields level) =>
-        level.Level == InstanceType.Foundation ? "Foundation" : $"Slot {level.SlotName}";
+        level.InstanceType == InstanceType.Foundation ? "Foundation" : $"Slot {level.SlotName}";
 }

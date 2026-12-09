@@ -262,9 +262,9 @@
                                             </DetailCard>
                                         </MudItem>
 
-                                        @* Only where a queue can be said — a promotion-time version — or where one was
+                                        @* Only where a queue can be said — an on-release version — or where one was
                                            said anyway, which the band refuses. *@
-                                        @if (selected.EvaluationPhase == PolicyEvaluationPhase.PromotionTime || selected.ReleaseQueue is not null)
+                                        @if (selected.EvaluationPhase == PolicyEvaluationPhase.OnRelease || selected.ReleaseQueue is not null)
                                         {
                                             <MudItem xs="12">
                                                 <DetailCard Title="Release queue">
@@ -601,13 +601,13 @@
             {
                 nameof(NewVersionSheet.Draft),
                 (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
-                    await Orchestrator.DraftPolicyVersion.ExecuteAsync(new DraftPolicyVersionInput
+                    await Orchestrator.StartPolicyDraft.ExecuteAsync(new StartPolicyDraftInput
                     {
                         Id = policy.Id,
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    }), data => data.DraftPolicyVersion))
+                    }), data => data.StartPolicyDraft))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -627,8 +627,8 @@
                     : "It comes into force and is evaluated from now on. Published content is frozen."
             },
             {
-                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishExistingPolicyVersion.ExecuteAsync(
-                    new PublishExistingPolicyVersionInput { Id = policy.Id, VersionId = version.Id }), data => data.PublishExistingPolicyVersion)
+                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishPolicyDraft.ExecuteAsync(
+                    new PublishPolicyDraftInput { Id = policy.Id, VersionId = version.Id }), data => data.PublishPolicyDraft)
             }
         });
 

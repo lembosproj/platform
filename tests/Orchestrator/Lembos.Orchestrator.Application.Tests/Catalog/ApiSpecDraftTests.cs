@@ -35,8 +35,8 @@ public class ApiSpecDraftTests
     private async Task<Guid> StartDraftAsync(Guid actorId, Guid apiId)
     {
         await using var writing = _database.NewContext();
-        var id = await new DraftApiSpecVersionCommandHandler(new ApiRepository(writing), new TestPrincipal(actorId), new TestOwnershipGuard())
-            .Handle(new DraftApiSpecVersionCommand(apiId, "2.0.0"), CancellationToken.None);
+        var id = await new StartApiSpecDraftCommandHandler(new ApiRepository(writing), new TestPrincipal(actorId), new TestOwnershipGuard())
+            .Handle(new StartApiSpecDraftCommand(apiId, "2.0.0"), CancellationToken.None);
         await writing.SaveChangesAsync();
         return id;
     }
@@ -62,8 +62,8 @@ public class ApiSpecDraftTests
 
         try
         {
-            await new PublishApiSpecDraftVersionCommandHandler(new ApiRepository(writing), new TestPrincipal(actorId), new TestOwnershipGuard())
-                .Handle(new PublishApiSpecDraftVersionCommand(apiId, "2.0.0"), CancellationToken.None);
+            await new PublishApiSpecDraftCommandHandler(new ApiRepository(writing), new TestPrincipal(actorId), new TestOwnershipGuard())
+                .Handle(new PublishApiSpecDraftCommand(apiId, "2.0.0"), CancellationToken.None);
             return false;
         }
         catch (OrchestratorDomainException)
@@ -105,7 +105,7 @@ public class ApiSpecDraftTests
         var document = (await ReadinessAsync(draftId))!.Single(section => section.Section == ApiSections.Document);
 
         // Then
-        Assert.AreEqual(ReadinessState.Blocked, document.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, document.Status);
         Assert.Contains("does not parse as JSON", document.Note);
     }
 
@@ -123,7 +123,7 @@ public class ApiSpecDraftTests
         var readiness = await ReadinessAsync(draftId);
 
         // Then
-        Assert.AreEqual(ReadinessState.Ready, readiness!.Single(section => section.Section == ApiSections.Document).State);
+        Assert.AreEqual(ReadinessStatus.Ready, readiness!.Single(section => section.Section == ApiSections.Document).Status);
     }
 
     // Why: the property this reading exists for — the band and publish give one answer, for each rule.
@@ -150,7 +150,7 @@ public class ApiSpecDraftTests
 
             // When
             var withholds = (await ReadinessAsync(draftId))!
-                .Any(section => section.State is ReadinessState.Blocked or ReadinessState.Pending);
+                .Any(section => section.Status is ReadinessStatus.Blocked or ReadinessStatus.Pending);
             var refused = await PublishRefusedAsync(actorId, api.Id);
 
             // Then

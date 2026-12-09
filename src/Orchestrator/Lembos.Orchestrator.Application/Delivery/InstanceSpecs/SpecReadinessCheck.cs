@@ -86,7 +86,7 @@ internal static class SpecReadinessCheck
     private static IEnumerable<ReadinessItem> Unbuilt(IReadOnlyList<UnbuiltPlace> unbuilt) =>
         unbuilt.Select(place => new ReadinessItem(
             InstanceSpecSections.DestinationsAndReleasePath,
-            ReadinessState.Caution,
+            ReadinessStatus.Caution,
             (place.SlotNames.Count == 1
                 ? $"Slot '{place.SlotNames[0]}' of {place.EnvironmentName} is not built yet"
                 : $"Slots {string.Join(" and ", place.SlotNames.Select(slot => $"'{slot}'"))} of {place.EnvironmentName} are not built yet")
@@ -101,7 +101,7 @@ internal static class SpecReadinessCheck
     private static IEnumerable<ReadinessItem> Leaving(IReadOnlyList<ReleaseDeparture> departures) =>
         departures.Select(departure => new ReadinessItem(
             InstanceSpecSections.DestinationsAndReleasePath,
-            ReadinessState.Caution,
+            ReadinessStatus.Caution,
             $"Leaves {departure.EnvironmentName ?? "an environment"} · {departure.SlotName}: {departure.Detail}"));
 
     /// <summary>
@@ -110,29 +110,29 @@ internal static class SpecReadinessCheck
     /// </summary>
     private static IEnumerable<ReadinessItem> NotesOn(InstanceSpec spec, InstanceSpecVersion version)
     {
-        yield return new ReadinessItem(InstanceSpecSections.BuiltAgainst, ReadinessState.Ready,
+        yield return new ReadinessItem(InstanceSpecSections.BuiltAgainst, ReadinessStatus.Ready,
             "Its values are read and checked against this blueprint version.");
 
         // Where it runs and how a release walks there are one graph on the page, so one note: the environments, then
         // the path through them.
         yield return version.Intent is { Entries.Count: > 0 } intent
-            ? new ReadinessItem(InstanceSpecSections.DestinationsAndReleasePath, ReadinessState.Ready,
+            ? new ReadinessItem(InstanceSpecSections.DestinationsAndReleasePath, ReadinessStatus.Ready,
                 (intent.Entries.Count == 1 ? "Places in one environment" : $"Places in {intent.Entries.Count} environments")
                 + (version.ReleaseGraph is { Nodes.Count: > 0 } graph
                     ? graph.Nodes.Count == 1 ? ", one stop." : $", {graph.Nodes.Count} stops."
                     : "; its releases walk them a stage at a time."))
-            : new ReadinessItem(InstanceSpecSections.DestinationsAndReleasePath, ReadinessState.Caution,
+            : new ReadinessItem(InstanceSpecSections.DestinationsAndReleasePath, ReadinessStatus.Caution,
                 "Places nowhere: publishing it runs nothing until a version says where.");
 
         var overridden = version.Intent?.Entries.Count(entry => entry.InputOverrides.Count > 0 || entry.SlotOverrides.Count > 0) ?? 0;
-        yield return new ReadinessItem(InstanceSpecSections.Inputs, ReadinessState.Ready,
+        yield return new ReadinessItem(InstanceSpecSections.Inputs, ReadinessStatus.Ready,
             version.InputValues.Count switch { 0 => "No values of its own", 1 => "One value", var count => $"{count} values" }
             + (overridden == 0 ? "" : overridden == 1 ? ", one environment overriding" : $", {overridden} environments overriding")
             + "; every required input answered.");
 
         if (spec.Type == InstanceSpecType.Resource)
         {
-            yield return new ReadinessItem(InstanceSpecSections.Retention, ReadinessState.Ready,
+            yield return new ReadinessItem(InstanceSpecSections.Retention, ReadinessStatus.Ready,
                 (version.Retention ?? RetentionPolicy.Protected) switch
                 {
                     { DeletionProtected: true } => "Protected from deletion.",

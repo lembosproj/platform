@@ -196,17 +196,17 @@ public class PolymorphicStorageTests
             new AwaitDestinationReport(Discipline: null),
             new ExitDestinationReport(Deployed: 2, TakenAway: 1),
             new EvaluatePolicyReport(
-                [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+                [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
                 [
                     new PolicyEvaluation(
-                        Guid.Parse(AppId), Guid.Parse(AppId), "Tagged", PolicyEvaluationPhase.PlanTime, PolicyEnforcement.Warn,
+                        Guid.Parse(AppId), Guid.Parse(AppId), "Tagged", PolicyEvaluationPhase.OnPlan, PolicyEnforcement.Warn,
                         "tags.owner is present", PolicyOutcome.Warn, "No owner tag.")
                 ]),
             new EvaluatePolicyReport(
-                [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+                [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
                 [
                     new PolicyEvaluation(
-                        Guid.Parse(AppId), Guid.Parse(AppId), "Two people", PolicyEvaluationPhase.DecommissionTime,
+                        Guid.Parse(AppId), Guid.Parse(AppId), "Two people", PolicyEvaluationPhase.BeforeTeardown,
                         PolicyEnforcement.Enforce, "a second person agrees", PolicyOutcome.Pass, null, requiredApprovals: 2,
                         approverScope: ApproverScope.OwningGroup)
                 ],

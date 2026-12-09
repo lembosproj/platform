@@ -3,7 +3,7 @@ using Lembos.Core.Governance;
 namespace Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 
 /// <summary>
-/// How a destination's queue treats releases of one subject, as promotion-time policy sets it (ADR015). The queue
+/// How a destination's queue treats releases of one subject, as on-release policy sets it (ADR015). The queue
 /// itself is read from release workflows when a destination is passed.
 /// </summary>
 public static class ReleaseQueueResolver

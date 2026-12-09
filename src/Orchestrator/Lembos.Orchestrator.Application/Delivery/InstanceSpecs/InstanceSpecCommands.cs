@@ -346,16 +346,16 @@ internal sealed class RenameInstanceSpecDraftCommandHandler(
 /// </para>
 /// </remarks>
 [RequiresPermission(PermissionNames.CatalogComponentsArchive)]
-public sealed record DiscardInstanceSpecDraftVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<DiscardInstanceSpecDraftVersionCommand>;
+public sealed record DiscardInstanceSpecDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<DiscardInstanceSpecDraftCommand>;
 
-internal sealed class DiscardInstanceSpecDraftVersionCommandHandler(
+internal sealed class DiscardInstanceSpecDraftCommandHandler(
     IInstanceSpecRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DiscardInstanceSpecDraftVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<DiscardInstanceSpecDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        DiscardInstanceSpecDraftVersionCommand request,
+        DiscardInstanceSpecDraftCommand request,
         CancellationToken cancellationToken)
     {
         var spec = await InstanceSpecHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
@@ -428,18 +428,18 @@ internal sealed class PublishInstanceSpecVersionCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
-public sealed record PublishExistingInstanceSpecVersionCommand(Guid Id, Guid VersionId)
-    : ICommand<PublishExistingInstanceSpecVersionCommand>;
+public sealed record PublishInstanceSpecDraftCommand(Guid Id, Guid VersionId)
+    : ICommand<PublishInstanceSpecDraftCommand>;
 
-internal sealed class PublishExistingInstanceSpecVersionCommandHandler(
+internal sealed class PublishInstanceSpecDraftCommandHandler(
     IInstanceSpecRepository repository,
     ICurrentPrincipal principal,
     IOwnershipGuard ownership,
     IInstanceSpecInputValidator parameters)
-    : IRequestHandler<PublishExistingInstanceSpecVersionCommand, ValueTask<Guid>>
+    : IRequestHandler<PublishInstanceSpecDraftCommand, ValueTask<Guid>>
 {
     public async ValueTask<Guid> Handle(
-        PublishExistingInstanceSpecVersionCommand request,
+        PublishInstanceSpecDraftCommand request,
         CancellationToken cancellationToken)
     {
         var spec = await InstanceSpecHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
@@ -513,18 +513,18 @@ internal sealed class WithdrawInstanceSpecVersionCommandHandler(
 /// Stages to suspend releases into: <c>dev</c>, <c>test</c>, <c>staging</c>, <c>prod</c>.
 /// </param>
 [RequiresPermission(PermissionNames.DeliveryReleasesPromote)]
-public sealed record SuspendReleasesCommand(
+public sealed record SuspendInstanceSpecReleasesCommand(
     Guid Id,
     string Reason,
     IReadOnlyList<Guid>? EnvironmentIds = null,
-    IReadOnlyList<string>? Stages = null) : ICommand<SuspendReleasesCommand>;
+    IReadOnlyList<string>? Stages = null) : ICommand<SuspendInstanceSpecReleasesCommand>;
 
-internal sealed class SuspendReleasesCommandHandler(
+internal sealed class SuspendInstanceSpecReleasesCommandHandler(
     IInstanceSpecRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<SuspendReleasesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SuspendInstanceSpecReleasesCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(SuspendReleasesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SuspendInstanceSpecReleasesCommand request, CancellationToken cancellationToken)
     {
         var spec = await InstanceSpecHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 
@@ -536,14 +536,14 @@ internal sealed class SuspendReleasesCommandHandler(
 
 /// <summary>Lets the subject's releases continue, each from where it stopped.</summary>
 [RequiresPermission(PermissionNames.DeliveryReleasesPromote)]
-public sealed record ResumeReleasesCommand(Guid Id) : ICommand<ResumeReleasesCommand>;
+public sealed record ResumeInstanceSpecReleasesCommand(Guid Id) : ICommand<ResumeInstanceSpecReleasesCommand>;
 
-internal sealed class ResumeReleasesCommandHandler(
+internal sealed class ResumeInstanceSpecReleasesCommandHandler(
     IInstanceSpecRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<ResumeReleasesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<ResumeInstanceSpecReleasesCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(ResumeReleasesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(ResumeInstanceSpecReleasesCommand request, CancellationToken cancellationToken)
     {
         var spec = await InstanceSpecHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 

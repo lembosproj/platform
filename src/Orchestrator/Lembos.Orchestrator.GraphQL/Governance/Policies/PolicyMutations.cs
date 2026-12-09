@@ -83,15 +83,15 @@ public static partial class PolicyMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, PolicyPayload.Of, PolicyPayload.Refused);
 
-    [Operation<DraftPolicyVersionCommand>]
-    public static Task<PolicyPayload> DraftPolicyVersionAsync(
-        DraftPolicyVersionCommand input,
+    [Operation<StartPolicyDraftCommand>]
+    public static Task<PolicyPayload> StartPolicyDraftAsync(
+        StartPolicyDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<DraftPolicyVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<StartPolicyDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, PolicyPayload.Of, PolicyPayload.Refused);
 
@@ -205,15 +205,15 @@ public static partial class PolicyMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, PolicyPayload.Of, PolicyPayload.Refused);
 
-    [Operation<PublishExistingPolicyVersionCommand>]
-    public static Task<PolicyPayload> PublishExistingPolicyVersionAsync(
-        PublishExistingPolicyVersionCommand input,
+    [Operation<PublishPolicyDraftCommand>]
+    public static Task<PolicyPayload> PublishPolicyDraftAsync(
+        PublishPolicyDraftCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<PublishExistingPolicyVersionCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<PublishPolicyDraftCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, PolicyPayload.Of, PolicyPayload.Refused);
 

@@ -481,10 +481,6 @@ type Query {
     @authorize(policy: "permission:organization:roles:read")
     @tag(name: "organization")
     @cost(weight: "10")
-  placementFor(subjectId: UUID!, subjectType: String!): [Placement!]!
-    @authorize(policy: "permission:delivery:placement-rules:read")
-    @tag(name: "delivery")
-    @cost(weight: "10")
   placementRule(id: UUID!): PlacementRule
     @authorize(policy: "permission:delivery:placement-rules:read")
     @tag(name: "delivery")
@@ -510,6 +506,10 @@ type Query {
       sizedFields: ["edges", "nodes"]
       requireOneSlicingArgument: false
     )
+    @cost(weight: "10")
+  placementsFor(subjectId: UUID!, subjectType: String!): [Placement!]!
+    @authorize(policy: "permission:delivery:placement-rules:read")
+    @tag(name: "delivery")
     @cost(weight: "10")
   placementsInDrainingSlots(ownerIds: [UUID!]): [WorkloadInstance!]!
     @authorize(policy: "permission:automation:workflows:read")
@@ -900,12 +900,12 @@ type Mutation {
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  assignRoleToUser(input: AssignRoleToUserInput!): UserPayload!
-    @authorize(policy: "permission:organization:users:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
   assignServiceAccountRole(input: AssignServiceAccountRoleInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
+    @tag(name: "organization")
+    @cost(weight: "10")
+  assignUserRole(input: AssignUserRoleInput!): UserPayload!
+    @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
   cancelDraftVersionPreview(input: CancelDraftVersionPreviewInput!): IdPayload!
@@ -1142,31 +1142,19 @@ type Mutation {
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
-  discardBlueprintDraftVersion(input: DiscardBlueprintDraftVersionInput!): BlueprintPayload!
+  discardBlueprintDraft(input: DiscardBlueprintDraftInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:archive")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  discardEnvironmentDraftVersion(input: DiscardEnvironmentDraftVersionInput!): EnvironmentPayload!
+  discardEnvironmentDraft(input: DiscardEnvironmentDraftInput!): EnvironmentPayload!
     @authorize(policy: "permission:delivery:environments:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
-  discardInstanceSpecDraftVersion(input: DiscardInstanceSpecDraftVersionInput!): InstanceSpecPayload!
+  discardInstanceSpecDraft(input: DiscardInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:archive")
     @tag(name: "delivery")
     @cost(weight: "10")
   discardPolicyDraft(input: DiscardPolicyDraftInput!): PolicyPayload!
-    @authorize(policy: "permission:governance:policies:write")
-    @tag(name: "governance")
-    @cost(weight: "10")
-  draftApiSpecVersion(input: DraftApiSpecVersionInput!): ApiPayload!
-    @authorize(policy: "permission:catalog:apis:write")
-    @tag(name: "catalog")
-    @cost(weight: "10")
-  draftBlueprintVersion(input: DraftBlueprintVersionInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  draftPolicyVersion(input: DraftPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
@@ -1180,10 +1168,6 @@ type Mutation {
     @cost(weight: "10")
   forceUnlockState(input: ForceUnlockStateInput!): StateFilePayload!
     @authorize(policy: "permission:delivery:states:unlock")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  freezeEnvironmentReleases(input: FreezeEnvironmentReleasesInput!): EnvironmentPayload!
-    @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
   generateServiceAccountKey(input: GenerateServiceAccountKeyInput!): ServiceAccountCredentialPayload!
@@ -1200,7 +1184,7 @@ type Mutation {
     @authorize(policy: "permission:organization:service-accounts:manage")
     @tag(name: "organization")
     @cost(weight: "10")
-  importFromSource(input: ImportFromSourceInput!): BlueprintPayload!
+  importBlueprintDraftInterface(input: ImportBlueprintDraftInterfaceInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
@@ -1216,10 +1200,6 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:artifacts:quarantine")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  pauseGroupWebhook(input: PauseGroupWebhookInput!): WebhookPayload!
-    @authorize(policy: "permission:organization:groups:write")
-    @tag(name: "automation")
-    @cost(weight: "10")
   previewDraftVersion(input: PreviewDraftVersionInput!): WorkflowPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
@@ -1228,7 +1208,7 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  publishApiSpecDraftVersion(input: PublishApiSpecDraftVersionInput!): ApiPayload!
+  publishApiSpecDraft(input: PublishApiSpecDraftInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
@@ -1240,33 +1220,29 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:artifacts:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  publishBlueprintDraft(input: PublishBlueprintDraftInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
+  publishEnvironmentDraft(input: PublishEnvironmentDraftInput!): EnvironmentPayload!
+    @authorize(policy: "permission:delivery:environments:write")
+    @tag(name: "delivery")
+    @cost(weight: "10")
   publishEnvironmentVersion(input: PublishEnvironmentVersionInput!): IdPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  publishExistingBlueprintVersion(input: PublishExistingBlueprintVersionInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  publishExistingEnvironmentVersion(
-    input: PublishExistingEnvironmentVersionInput!
-  ): EnvironmentPayload!
-    @authorize(policy: "permission:delivery:environments:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
-  publishExistingInstanceSpecVersion(
-    input: PublishExistingInstanceSpecVersionInput!
-  ): InstanceSpecPayload!
+  publishInstanceSpecDraft(input: PublishInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
-    @cost(weight: "10")
-  publishExistingPolicyVersion(input: PublishExistingPolicyVersionInput!): PolicyPayload!
-    @authorize(policy: "permission:governance:policies:write")
-    @tag(name: "governance")
     @cost(weight: "10")
   publishInstanceSpecVersion(input: PublishInstanceSpecVersionInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
+    @cost(weight: "10")
+  publishPolicyDraft(input: PublishPolicyDraftInput!): PolicyPayload!
+    @authorize(policy: "permission:governance:policies:write")
+    @tag(name: "governance")
     @cost(weight: "10")
   publishPolicyVersion(input: PublishPolicyVersionInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:write")
@@ -1358,10 +1334,6 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  removeRoleFromUser(input: RemoveRoleFromUserInput!): UserPayload!
-    @authorize(policy: "permission:organization:users:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
   removeRolePermission(input: RemoveRolePermissionInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
@@ -1372,6 +1344,10 @@ type Mutation {
     @cost(weight: "10")
   removeServiceAccountRole(input: RemoveServiceAccountRoleInput!): ServiceAccountPayload!
     @authorize(policy: "permission:organization:service-accounts:manage")
+    @tag(name: "organization")
+    @cost(weight: "10")
+  removeUserRole(input: RemoveUserRoleInput!): UserPayload!
+    @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
   renameApi(input: RenameApiInput!): ApiPayload!
@@ -1386,7 +1362,7 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
-  renameBlueprintDraftVersion(input: RenameBlueprintDraftVersionInput!): BlueprintPayload!
+  renameBlueprintDraft(input: RenameBlueprintDraftInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
@@ -1414,6 +1390,10 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:execution-targets:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  renameGroup(input: RenameGroupInput!): GroupPayload!
+    @authorize(policy: "permission:organization:groups:write")
+    @tag(name: "organization")
+    @cost(weight: "10")
   renameInstanceSpecDraft(input: RenameInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "delivery")
@@ -1433,6 +1413,10 @@ type Mutation {
   renameResource(input: RenameResourceInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
+    @cost(weight: "10")
+  renameRole(input: RenameRoleInput!): RolePayload!
+    @authorize(policy: "permission:organization:roles:manage")
+    @tag(name: "organization")
     @cost(weight: "10")
   renameSoftwareSystem(input: RenameSoftwareSystemInput!): SoftwareSystemPayload!
     @authorize(policy: "permission:catalog:systems:write")
@@ -1558,9 +1542,17 @@ type Mutation {
     @authorize(policy: "permission:organization:users:manage")
     @tag(name: "organization")
     @cost(weight: "10")
+  resumeEnvironmentReleases(input: ResumeEnvironmentReleasesInput!): EnvironmentPayload!
+    @authorize(policy: "permission:delivery:environments:write")
+    @tag(name: "delivery")
+    @cost(weight: "10")
   resumeGroupWebhook(input: ResumeGroupWebhookInput!): WebhookPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
+    @cost(weight: "10")
+  resumeInstanceSpecReleases(input: ResumeInstanceSpecReleasesInput!): InstanceSpecPayload!
+    @authorize(policy: "permission:delivery:releases:promote")
+    @tag(name: "delivery")
     @cost(weight: "10")
   resumePlacementRule(input: ResumePlacementRuleInput!): PlacementRulePayload!
     @authorize(policy: "permission:delivery:placement-rules:archive")
@@ -1569,10 +1561,6 @@ type Mutation {
   resumePolicy(input: ResumePolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
-    @cost(weight: "10")
-  resumeReleases(input: ResumeReleasesInput!): InstanceSpecPayload!
-    @authorize(policy: "permission:delivery:releases:promote")
-    @tag(name: "delivery")
     @cost(weight: "10")
   retryWorkflow(input: RetryWorkflowInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:write")
@@ -1618,6 +1606,10 @@ type Mutation {
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
+  setBlueprintDraftComposition(input: SetBlueprintDraftCompositionInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
   setBlueprintDraftDimension(input: SetBlueprintDraftDimensionInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
@@ -1626,7 +1618,15 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  setBlueprintDraftNotes(input: SetBlueprintDraftNotesInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
   setBlueprintDraftRunsOn(input: SetBlueprintDraftRunsOnInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
+  setBlueprintDraftTool(input: SetBlueprintDraftToolInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
@@ -1720,12 +1720,36 @@ type Mutation {
     @authorize(policy: "permission:governance:policies:write")
     @tag(name: "governance")
     @cost(weight: "10")
+  startApiSpecDraft(input: StartApiSpecDraftInput!): ApiPayload!
+    @authorize(policy: "permission:catalog:apis:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  startBlueprintDraft(input: StartBlueprintDraftInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
   startEnvironmentDraft(input: StartEnvironmentDraftInput!): IdPayload!
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
   startInstanceSpecDraft(input: StartInstanceSpecDraftInput!): InstanceSpecPayload!
     @authorize(policy: "permission:catalog:components:write")
+    @tag(name: "delivery")
+    @cost(weight: "10")
+  startPolicyDraft(input: StartPolicyDraftInput!): PolicyPayload!
+    @authorize(policy: "permission:governance:policies:write")
+    @tag(name: "governance")
+    @cost(weight: "10")
+  suspendEnvironmentReleases(input: SuspendEnvironmentReleasesInput!): EnvironmentPayload!
+    @authorize(policy: "permission:delivery:environments:write")
+    @tag(name: "delivery")
+    @cost(weight: "10")
+  suspendGroupWebhook(input: SuspendGroupWebhookInput!): WebhookPayload!
+    @authorize(policy: "permission:organization:groups:write")
+    @tag(name: "automation")
+    @cost(weight: "10")
+  suspendInstanceSpecReleases(input: SuspendInstanceSpecReleasesInput!): InstanceSpecPayload!
+    @authorize(policy: "permission:delivery:releases:promote")
     @tag(name: "delivery")
     @cost(weight: "10")
   suspendPlacementRule(input: SuspendPlacementRuleInput!): PlacementRulePayload!
@@ -1735,10 +1759,6 @@ type Mutation {
   suspendPolicy(input: SuspendPolicyInput!): PolicyPayload!
     @authorize(policy: "permission:governance:policies:archive")
     @tag(name: "governance")
-    @cost(weight: "10")
-  suspendReleases(input: SuspendReleasesInput!): InstanceSpecPayload!
-    @authorize(policy: "permission:delivery:releases:promote")
-    @tag(name: "delivery")
     @cost(weight: "10")
   tearDownEnvironment(input: TearDownEnvironmentInput!): WorkflowPayload!
     @authorize(policy: "permission:delivery:environments:archive")
@@ -1752,27 +1772,11 @@ type Mutation {
     @authorize(policy: "permission:delivery:environments:write")
     @tag(name: "delivery")
     @cost(weight: "10")
-  unfreezeEnvironmentReleases(input: UnfreezeEnvironmentReleasesInput!): EnvironmentPayload!
-    @authorize(policy: "permission:delivery:environments:write")
-    @tag(name: "delivery")
-    @cost(weight: "10")
   updateApiMetadata(input: UpdateApiMetadataInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
     @tag(name: "catalog")
     @cost(weight: "10")
   updateBlueprintDescription(input: UpdateBlueprintDescriptionInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  updateBlueprintDraftComposition(input: UpdateBlueprintDraftCompositionInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  updateBlueprintDraftNotes(input: UpdateBlueprintDraftNotesInput!): BlueprintPayload!
-    @authorize(policy: "permission:infrastructure:blueprints:write")
-    @tag(name: "infrastructure")
-    @cost(weight: "10")
-  updateBlueprintDraftTool(input: UpdateBlueprintDraftToolInput!): BlueprintPayload!
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
@@ -1803,10 +1807,6 @@ type Mutation {
     @tag(name: "infrastructure")
     @cost(weight: "10")
   updateGroupDescription(input: UpdateGroupDescriptionInput!): GroupPayload!
-    @authorize(policy: "permission:organization:groups:write")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  updateGroupName(input: UpdateGroupNameInput!): GroupPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "organization")
     @cost(weight: "10")
@@ -1861,10 +1861,6 @@ type Mutation {
     @tag(name: "catalog")
     @cost(weight: "10")
   updateRoleDescription(input: UpdateRoleDescriptionInput!): RolePayload!
-    @authorize(policy: "permission:organization:roles:manage")
-    @tag(name: "organization")
-    @cost(weight: "10")
-  updateRoleName(input: UpdateRoleNameInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
     @cost(weight: "10")
@@ -2758,7 +2754,7 @@ type ComponentInstance implements Instance & WorkloadInstance {
   ownerId: UUID!
   slotDrainingUntil: DateTime
   slotName: String!
-  slotState: String
+  slotStatus: String
   standing: InstanceStanding!
     @authorize(policy: "permission:automation:workflows:read")
     @cost(weight: "10")
@@ -3027,9 +3023,9 @@ type DriftCheckStepGroup implements InstanceStepGroup & StepGroup {
   environmentId: UUID!
   environmentVersionId: UUID
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   slotName: String!
   specVersionId: UUID
@@ -3177,7 +3173,7 @@ type Environment {
   stage: String!
   stageOrder: Int!
   status: EnvironmentStatus!
-  targetGenerations: [TargetGenerationStatus!]!
+  targetGenerations: [TargetGenerationReport!]!
     @authorize(policy: "permission:infrastructure:execution-targets:read")
     @tag(name: "delivery")
     @cost(weight: "10")
@@ -3755,7 +3751,7 @@ type GroupExecutionSummary {
   groupKey: String!
   id: UUID!
   instanceId: UUID
-  level: InstanceType
+  instanceType: InstanceType
   reachedAt: DateTime
   slotName: String
   status: StepStatus!
@@ -4103,7 +4099,7 @@ type InstanceSpecVersion {
 }
 
 type InstanceStanding {
-  state: StandingState!
+  status: StandingStatus!
   work: GroupExecutionSummary
 }
 
@@ -4506,7 +4502,7 @@ type PlacementIntentEntry {
 }
 
 type PlacementRule {
-  allowedSlots: [SlotRef!]!
+  allowedSlots: [SlotReference!]!
   audit: Audit!
   description: String
   environmentSelector: EnvironmentSelector!
@@ -4710,9 +4706,9 @@ type PreviewStepGroup implements InstanceStepGroup & StepGroup {
   environmentId: UUID!
   environmentVersionId: UUID
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   slotName: String!
   specVersionId: UUID
@@ -4764,9 +4760,9 @@ type ProvisionStepGroup implements InstanceStepGroup & StepGroup {
   environmentId: UUID!
   environmentVersionId: UUID
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   slotName: String!
   specVersionId: UUID
@@ -4810,7 +4806,7 @@ type ReadDirectoryReport implements StepReport {
 type ReadinessSection {
   note: String!
   section: String!
-  state: ReadinessState!
+  status: ReadinessStatus!
 }
 
 type ReadInterfaceReport implements StepReport {
@@ -4921,9 +4917,9 @@ type ReleaseStepGroup implements InstanceStepGroup & StepGroup {
   environmentId: UUID!
   environmentVersionId: UUID
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   rollbackToId: UUID
   slotName: String!
@@ -5123,7 +5119,7 @@ type ResourceInstance implements Instance & WorkloadInstance {
     @cost(weight: "10")
   slotDrainingUntil: DateTime
   slotName: String!
-  slotState: String
+  slotStatus: String
   standing: InstanceStanding!
     @authorize(policy: "permission:automation:workflows:read")
     @cost(weight: "10")
@@ -5375,7 +5371,7 @@ type SlotDrainPlan {
   occupants: [SlotOccupant!]!
   releaseNodes: [SlotReleaseNode!]!
   slotName: String!
-  slotState: SlotState
+  slotStatus: SlotStatus
 }
 
 type SlotImpact {
@@ -5416,7 +5412,7 @@ type SlotInstance implements EnvironmentInstance & Instance {
   ownerId: UUID!
   realizationOutputs: [EnvironmentOutput!]!
   slotName: String!
-  slotState: SlotState
+  slotStatus: SlotStatus
   stateChangedAt: DateTime
   stateReason: String
   targetBoundAt: DateTime
@@ -5445,7 +5441,7 @@ type SlotOccupant {
   workloadInstanceId: UUID!
 }
 
-type SlotRef {
+type SlotReference {
   environmentId: UUID!
   slotName: String!
 }
@@ -5595,22 +5591,22 @@ type StateBucket {
 type StateFile {
   address: String!
   id: UUID!
-  keeps: StateKeeps
+  instance: StateFileInstance
   lastWrittenAt: DateTime
   lock: StateLock
   versions: [StateVersion!]!
 }
 
-type StateFilePayload implements Payload {
-  errors: [MutationError!]!
-  stateFile: StateFile
-}
-
-type StateKeeps {
-  level: InstanceType!
+type StateFileInstance {
+  instanceType: InstanceType!
   slotName: String
   subjectId: UUID
   subjectName: String
+}
+
+type StateFilePayload implements Payload {
+  errors: [MutationError!]!
+  stateFile: StateFile
 }
 
 type StateLock {
@@ -5707,11 +5703,11 @@ type TargetGeneration {
   type: String!
 }
 
-type TargetGenerationStatus {
+type TargetGenerationReport {
   level: EnvironmentLevel!
   method: CredentialMethod!
   slotName: String
-  state: TargetGenerationState!
+  status: TargetGenerationStatus!
   targetId: UUID
   type: ExecutionTargetType!
   unresolved: [String!]!
@@ -5760,9 +5756,9 @@ type TeardownStepGroup implements InstanceStepGroup & StepGroup {
   environmentVersionId: UUID
   grace: Duration
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   slotName: String!
   snapshotBeforeDestroy: Boolean!
@@ -6285,9 +6281,9 @@ interface InstanceStepGroup implements StepGroup {
   environmentId: UUID!
   environmentVersionId: UUID
   instanceId: UUID
+  instanceType: InstanceType!
   key: String!
   label: String!
-  level: InstanceType!
   order: Int!
   slotName: String!
   specVersionId: UUID
@@ -6456,7 +6452,7 @@ interface WorkloadInstance implements Instance {
   ownerId: UUID!
   slotDrainingUntil: DateTime
   slotName: String!
-  slotState: String
+  slotStatus: String
   standing: InstanceStanding!
   subjectId: UUID!
   subjectType: String!
@@ -6604,12 +6600,12 @@ input ArtifactProvenanceInput {
   sourceRepository: String!
 }
 
-input AssignRoleToUserInput {
+input AssignServiceAccountRoleInput {
   id: UUID!
   roleId: UUID!
 }
 
-input AssignServiceAccountRoleInput {
+input AssignUserRoleInput {
   id: UUID!
   roleId: UUID!
 }
@@ -6951,7 +6947,7 @@ input CreateInstanceSpecInput {
 }
 
 input CreatePlacementRuleInput {
-  allowedSlots: [SlotRefInput!]
+  allowedSlots: [SlotReferenceInput!]
   description: String
   environmentSelector: EnvironmentSelectorInput
   mode: String!
@@ -7084,17 +7080,17 @@ input DiscardApiSpecDraftInput {
   versionId: UUID!
 }
 
-input DiscardBlueprintDraftVersionInput {
+input DiscardBlueprintDraftInput {
   id: UUID!
   versionId: UUID!
 }
 
-input DiscardEnvironmentDraftVersionInput {
+input DiscardEnvironmentDraftInput {
   id: UUID!
   versionId: UUID!
 }
 
-input DiscardInstanceSpecDraftVersionInput {
+input DiscardInstanceSpecDraftInput {
   id: UUID!
   versionId: UUID!
 }
@@ -7102,27 +7098,6 @@ input DiscardInstanceSpecDraftVersionInput {
 input DiscardPolicyDraftInput {
   id: UUID!
   versionId: UUID!
-}
-
-input DraftApiSpecVersionInput {
-  copyFromVersionId: UUID
-  description: String
-  id: UUID!
-  versionTag: String!
-}
-
-input DraftBlueprintVersionInput {
-  copyFromVersionId: UUID
-  description: String
-  id: UUID!
-  versionTag: String!
-}
-
-input DraftPolicyVersionInput {
-  copyFromVersionId: UUID
-  description: String
-  id: UUID!
-  versionTag: String!
 }
 
 input DrainExecutionTargetInput {
@@ -7191,11 +7166,6 @@ input ForceUnlockStateInput {
   address: String!
 }
 
-input FreezeEnvironmentReleasesInput {
-  id: UUID!
-  reason: String!
-}
-
 input GcpAmbientInput {
   universeDomain: String
 }
@@ -7261,7 +7231,7 @@ input HttpsTokenInput {
   username: String!
 }
 
-input ImportFromSourceInput {
+input ImportBlueprintDraftInterfaceInput {
   id: UUID!
   inputs: Boolean! = false
   level: String
@@ -7380,10 +7350,6 @@ input PatternRuleInput {
   pattern: String!
 }
 
-input PauseGroupWebhookInput {
-  id: UUID!
-}
-
 input PersonalDestinationAddressInput @oneOf {
   slackMember: SlackMemberAddressInput
   teamsUser: TeamsUserAddressInput
@@ -7438,7 +7404,7 @@ input ProposeBlueprintDraftSourceInput {
   versionId: UUID!
 }
 
-input PublishApiSpecDraftVersionInput {
+input PublishApiSpecDraftInput {
   id: UUID!
   versionTag: String!
 }
@@ -7461,6 +7427,16 @@ input PublishArtifactInput {
   tag: String
 }
 
+input PublishBlueprintDraftInput {
+  id: UUID!
+  versionId: UUID!
+}
+
+input PublishEnvironmentDraftInput {
+  id: UUID!
+  versionId: UUID!
+}
+
 input PublishEnvironmentVersionInput {
   allowsCrossTargetSlots: Boolean! = false
   blueprintVersionId: UUID!
@@ -7474,22 +7450,7 @@ input PublishEnvironmentVersionInput {
   versionTag: String!
 }
 
-input PublishExistingBlueprintVersionInput {
-  id: UUID!
-  versionId: UUID!
-}
-
-input PublishExistingEnvironmentVersionInput {
-  id: UUID!
-  versionId: UUID!
-}
-
-input PublishExistingInstanceSpecVersionInput {
-  id: UUID!
-  versionId: UUID!
-}
-
-input PublishExistingPolicyVersionInput {
+input PublishInstanceSpecDraftInput {
   id: UUID!
   versionId: UUID!
 }
@@ -7503,6 +7464,11 @@ input PublishInstanceSpecVersionInput {
   releaseGraph: ReleaseGraphInput
   retention: RetentionPolicyInput
   versionTag: String!
+}
+
+input PublishPolicyDraftInput {
+  id: UUID!
+  versionId: UUID!
 }
 
 input PublishPolicyVersionInput {
@@ -7655,11 +7621,6 @@ input RemoveOutputFallbackInput {
   versionId: UUID!
 }
 
-input RemoveRoleFromUserInput {
-  id: UUID!
-  roleId: UUID!
-}
-
 input RemoveRolePermissionInput {
   id: UUID!
   permission: String!
@@ -7671,6 +7632,11 @@ input RemoveServiceAccountKeyInput {
 }
 
 input RemoveServiceAccountRoleInput {
+  id: UUID!
+  roleId: UUID!
+}
+
+input RemoveUserRoleInput {
   id: UUID!
   roleId: UUID!
 }
@@ -7688,7 +7654,7 @@ input RenameApiSpecDraftInput {
   versionTag: String!
 }
 
-input RenameBlueprintDraftVersionInput {
+input RenameBlueprintDraftInput {
   expectedConcurrencyToken: Long
   id: UUID!
   versionId: UUID!
@@ -7738,6 +7704,12 @@ input RenameExecutionTargetInput {
   name: String!
 }
 
+input RenameGroupInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  name: String!
+}
+
 input RenameInstanceSpecDraftInput {
   expectedConcurrencyToken: Long
   id: UUID!
@@ -7765,6 +7737,12 @@ input RenamePolicyInput {
 }
 
 input RenameResourceInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  name: String!
+}
+
+input RenameRoleInput {
   expectedConcurrencyToken: Long
   id: UUID!
   name: String!
@@ -7910,7 +7888,15 @@ input RestoreUserInput {
   id: UUID!
 }
 
+input ResumeEnvironmentReleasesInput {
+  id: UUID!
+}
+
 input ResumeGroupWebhookInput {
+  id: UUID!
+}
+
+input ResumeInstanceSpecReleasesInput {
   id: UUID!
 }
 
@@ -7919,10 +7905,6 @@ input ResumePlacementRuleInput {
 }
 
 input ResumePolicyInput {
-  id: UUID!
-}
-
-input ResumeReleasesInput {
   id: UUID!
 }
 
@@ -8000,6 +7982,15 @@ input SetApiSpecDraftNotesInput {
   versionId: UUID!
 }
 
+input SetBlueprintDraftCompositionInput {
+  expectedConcurrencyToken: Long
+  generatesTargets: [TargetGenerationInput!]
+  id: UUID!
+  keepSlotLevel: Boolean!
+  slotTool: ToolChoiceInput
+  versionId: UUID!
+}
+
 input SetBlueprintDraftDimensionInput {
   description: String
   expectedConcurrencyToken: Long
@@ -8015,10 +8006,24 @@ input SetBlueprintDraftDriftIgnoresInput {
   versionId: UUID!
 }
 
+input SetBlueprintDraftNotesInput {
+  description: String
+  expectedConcurrencyToken: Long
+  id: UUID!
+  versionId: UUID!
+}
+
 input SetBlueprintDraftRunsOnInput {
   expectedConcurrencyToken: Long
   id: UUID!
   runsOn: [UUID!]!
+  versionId: UUID!
+}
+
+input SetBlueprintDraftToolInput {
+  expectedConcurrencyToken: Long
+  id: UUID!
+  tool: ToolChoiceInput
   versionId: UUID!
 }
 
@@ -8214,7 +8219,7 @@ input SlotOrderInput {
   slotName: String!
 }
 
-input SlotRefInput {
+input SlotReferenceInput {
   environmentId: UUID!
   slotName: String!
 }
@@ -8238,6 +8243,20 @@ input SshKeyInput {
   user: String
 }
 
+input StartApiSpecDraftInput {
+  copyFromVersionId: UUID
+  description: String
+  id: UUID!
+  versionTag: String!
+}
+
+input StartBlueprintDraftInput {
+  copyFromVersionId: UUID
+  description: String
+  id: UUID!
+  versionTag: String!
+}
+
 input StartEnvironmentDraftInput {
   blueprintVersionId: UUID!
   copyFromVersionId: UUID
@@ -8255,9 +8274,32 @@ input StartInstanceSpecDraftInput {
   versionTag: String!
 }
 
+input StartPolicyDraftInput {
+  copyFromVersionId: UUID
+  description: String
+  id: UUID!
+  versionTag: String!
+}
+
 input StateBucketInput {
   bucketName: String!
   region: String!
+}
+
+input SuspendEnvironmentReleasesInput {
+  id: UUID!
+  reason: String!
+}
+
+input SuspendGroupWebhookInput {
+  id: UUID!
+}
+
+input SuspendInstanceSpecReleasesInput {
+  environmentIds: [UUID!]
+  id: UUID!
+  reason: String!
+  stages: [String!]
 }
 
 input SuspendPlacementRuleInput {
@@ -8268,13 +8310,6 @@ input SuspendPlacementRuleInput {
 input SuspendPolicyInput {
   id: UUID!
   reason: String!
-}
-
-input SuspendReleasesInput {
-  environmentIds: [UUID!]
-  id: UUID!
-  reason: String!
-  stages: [String!]
 }
 
 input TargetConnectionFieldInput {
@@ -8338,10 +8373,6 @@ input UncordonSlotInput {
   slotName: String!
 }
 
-input UnfreezeEnvironmentReleasesInput {
-  id: UUID!
-}
-
 input UpdateApiMetadataInput {
   description: String
   expectedConcurrencyToken: Long
@@ -8354,29 +8385,6 @@ input UpdateBlueprintDescriptionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-}
-
-input UpdateBlueprintDraftCompositionInput {
-  expectedConcurrencyToken: Long
-  generatesTargets: [TargetGenerationInput!]
-  id: UUID!
-  keepSlotLevel: Boolean!
-  slotTool: ToolChoiceInput
-  versionId: UUID!
-}
-
-input UpdateBlueprintDraftNotesInput {
-  description: String
-  expectedConcurrencyToken: Long
-  id: UUID!
-  versionId: UUID!
-}
-
-input UpdateBlueprintDraftToolInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  tool: ToolChoiceInput
-  versionId: UUID!
 }
 
 input UpdateBusinessDomainMetadataInput {
@@ -8422,12 +8430,6 @@ input UpdateGroupDescriptionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-}
-
-input UpdateGroupNameInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  name: String!
 }
 
 input UpdateGroupNotificationDestinationInput {
@@ -8476,7 +8478,7 @@ input UpdateOutputDefinitionInput {
 }
 
 input UpdatePlacementRuleAllowedSlotsInput {
-  allowedSlots: [SlotRefInput!]!
+  allowedSlots: [SlotReferenceInput!]!
   id: UUID!
 }
 
@@ -8519,12 +8521,6 @@ input UpdateRoleDescriptionInput {
   description: String
   expectedConcurrencyToken: Long
   id: UUID!
-}
-
-input UpdateRoleNameInput {
-  expectedConcurrencyToken: Long
-  id: UUID!
-  name: String!
 }
 
 input UpdateSoftwareSystemMetadataInput {
@@ -8812,8 +8808,8 @@ enum InputChange {
 enum InstanceLifecycle {
   PENDING
   LIVE
-  TERMINATING
-  TERMINATED
+  TEARING_DOWN
+  TORN_DOWN
 }
 
 enum InstanceSpecType {
@@ -8876,10 +8872,10 @@ enum PolicyEnforcement {
 }
 
 enum PolicyEvaluationPhase {
-  PLAN_TIME
-  PRE_DEPLOY
-  PROMOTION_TIME
-  DECOMMISSION_TIME
+  ON_PLAN
+  BEFORE_DEPLOY
+  ON_RELEASE
+  BEFORE_TEARDOWN
 }
 
 enum PolicyFactValueType {
@@ -8918,7 +8914,7 @@ enum ProviderRequirementType {
   UNSUPPORTED
 }
 
-enum ReadinessState {
+enum ReadinessStatus {
   READY
   CAUTION
   PENDING
@@ -8969,7 +8965,7 @@ enum S3StateLockType {
 }
 
 enum SlotOccupantAction {
-  TERMINATE
+  TEAR_DOWN
   NEW_SPEC_VERSION
   PLACE_ELSEWHERE
   DECOMMISSION
@@ -8977,7 +8973,7 @@ enum SlotOccupantAction {
   LEAVING
 }
 
-enum SlotState {
+enum SlotStatus {
   SCHEDULABLE
   CORDONED
   DRAINING
@@ -8988,7 +8984,7 @@ enum SoftwareSystemStatus {
   ARCHIVED
 }
 
-enum StandingState {
+enum StandingStatus {
   CREATING
   UPDATING
   TEARING_DOWN
@@ -9028,7 +9024,7 @@ enum StepStatus {
   INACTIVE
 }
 
-enum TargetGenerationState {
+enum TargetGenerationStatus {
   GENERATED
   PENDING
   AWAITING_BUILD

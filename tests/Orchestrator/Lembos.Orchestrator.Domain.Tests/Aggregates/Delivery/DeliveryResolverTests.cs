@@ -43,7 +43,7 @@ public class DeliveryResolverTests
             new HashSet<string>(StringComparer.Ordinal));
     }
 
-    private static PlacementRule Allow(string name = "floor", IEnumerable<SlotRef>? allowedSlots = null) =>
+    private static PlacementRule Allow(string name = "floor", IEnumerable<SlotReference>? allowedSlots = null) =>
         new(QualifiedName.In("lembos", name), OwnerId, WorkloadSelector.Any, EnvironmentSelector.Any,
             PlacementMode.Allow, allowedSlots, 0, null, null);
 
@@ -169,7 +169,7 @@ public class DeliveryResolverTests
 
         var plan = DeliveryResolver.Resolve(
             Version(intent), Workload(), [production],
-            [Allow("prod-de-only", [SlotRef.In(production.EnvironmentRef.Id, "de")])]);
+            [Allow("prod-de-only", [SlotReference.In(production.EnvironmentRef.Id, "de")])]);
 
         Assert.HasCount(1, plan.Wanted);
         Assert.HasCount(1, plan.Clamped);

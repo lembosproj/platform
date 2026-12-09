@@ -313,8 +313,8 @@
         SaveAll([.. _generations.Where((_, at) => at != _editing?.Index).Select(Stored)]);
 
     private async Task<MutationOutcome> SaveAll(List<TargetGenerationInput> targets) =>
-        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftComposition.ExecuteAsync(
-            new UpdateBlueprintDraftCompositionInput
+        MutationOutcome.From(await Orchestrator.SetBlueprintDraftComposition.ExecuteAsync(
+            new SetBlueprintDraftCompositionInput
             {
                 Id = BlueprintId,
                 VersionId = VersionId,
@@ -322,7 +322,7 @@
                 SlotTool = _slotTool,
                 GeneratesTargets = targets,
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }), data => data.UpdateBlueprintDraftComposition);
+            }), data => data.SetBlueprintDraftComposition);
 
     private static TargetGenerationInput Stored(ITargetGenerationFields generation) => new()
     {

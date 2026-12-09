@@ -77,8 +77,8 @@ mutation CreateRole($input: CreateRoleInput!) {
   }
 }
 
-mutation UpdateRoleName($input: UpdateRoleNameInput!) {
-  updateRoleName(input: $input) {
+mutation RenameRole($input: RenameRoleInput!) {
+  renameRole(input: $input) {
     ...PayloadErrors
     role {
       id

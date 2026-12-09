@@ -26,18 +26,18 @@ namespace Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 /// </summary>
 /// <param name="CopyFromVersionId">A version of the same blueprint whose content this starts from.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record DraftBlueprintVersionCommand(
+public sealed record StartBlueprintDraftCommand(
     Guid Id,
     string VersionTag,
     Guid? CopyFromVersionId = null,
-    string? Description = null) : ICommand<DraftBlueprintVersionCommand>;
+    string? Description = null) : ICommand<StartBlueprintDraftCommand>;
 
-internal sealed class DraftBlueprintVersionCommandHandler(
+internal sealed class StartBlueprintDraftCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<DraftBlueprintVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<StartBlueprintDraftCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(DraftBlueprintVersionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(StartBlueprintDraftCommand request, CancellationToken cancellationToken)
     {
         var actorId = principal.RequirePrincipalId();
         var blueprint = await BlueprintHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
@@ -55,18 +55,18 @@ internal sealed class DraftBlueprintVersionCommandHandler(
 
 /// <summary>Renames a draft. A published tag is what something pins to, and is never renamed.</summary>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record RenameBlueprintDraftVersionCommand(
+public sealed record RenameBlueprintDraftCommand(
     Guid Id,
     Guid VersionId,
     string VersionTag,
-    long? ExpectedConcurrencyToken = null) : ICommand<RenameBlueprintDraftVersionCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<RenameBlueprintDraftCommand>, IExpectsConcurrencyToken;
 
-internal sealed class RenameBlueprintDraftVersionCommandHandler(
+internal sealed class RenameBlueprintDraftCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<RenameBlueprintDraftVersionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<RenameBlueprintDraftCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(RenameBlueprintDraftVersionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(RenameBlueprintDraftCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);
@@ -80,18 +80,18 @@ internal sealed class RenameBlueprintDraftVersionCommandHandler(
 
 /// <summary>What changed in a draft, in the author's words.</summary>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record UpdateBlueprintDraftNotesCommand(
+public sealed record SetBlueprintDraftNotesCommand(
     Guid Id,
     Guid VersionId,
     string? Description = null,
-    long? ExpectedConcurrencyToken = null) : ICommand<UpdateBlueprintDraftNotesCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftNotesCommand>, IExpectsConcurrencyToken;
 
-internal sealed class UpdateBlueprintDraftNotesCommandHandler(
+internal sealed class SetBlueprintDraftNotesCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<UpdateBlueprintDraftNotesCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetBlueprintDraftNotesCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UpdateBlueprintDraftNotesCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetBlueprintDraftNotesCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);
@@ -105,18 +105,18 @@ internal sealed class UpdateBlueprintDraftNotesCommandHandler(
 
 /// <summary>The tool a draft is applied with, and which build of it. Null leaves it to the blueprint.</summary>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record UpdateBlueprintDraftToolCommand(
+public sealed record SetBlueprintDraftToolCommand(
     Guid Id,
     Guid VersionId,
     ToolChoiceDto? Tool = null,
-    long? ExpectedConcurrencyToken = null) : ICommand<UpdateBlueprintDraftToolCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftToolCommand>, IExpectsConcurrencyToken;
 
-internal sealed class UpdateBlueprintDraftToolCommandHandler(
+internal sealed class SetBlueprintDraftToolCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<UpdateBlueprintDraftToolCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetBlueprintDraftToolCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UpdateBlueprintDraftToolCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetBlueprintDraftToolCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);
@@ -360,20 +360,20 @@ internal sealed class RecordBlueprintDraftSourceCheckCommandHandler(
 /// </summary>
 /// <param name="KeepSlotLevel">False drops the slot level, and with it its inputs and outputs.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
-public sealed record UpdateBlueprintDraftCompositionCommand(
+public sealed record SetBlueprintDraftCompositionCommand(
     Guid Id,
     Guid VersionId,
     bool KeepSlotLevel,
     ToolChoiceDto? SlotTool = null,
     IReadOnlyList<TargetGenerationDto>? GeneratesTargets = null,
-    long? ExpectedConcurrencyToken = null) : ICommand<UpdateBlueprintDraftCompositionCommand>, IExpectsConcurrencyToken;
+    long? ExpectedConcurrencyToken = null) : ICommand<SetBlueprintDraftCompositionCommand>, IExpectsConcurrencyToken;
 
-internal sealed class UpdateBlueprintDraftCompositionCommandHandler(
+internal sealed class SetBlueprintDraftCompositionCommandHandler(
     IBlueprintRepository repository,
     ICurrentPrincipal principal,
-    IOwnershipGuard ownership) : IRequestHandler<UpdateBlueprintDraftCompositionCommand, ValueTask<Guid>>
+    IOwnershipGuard ownership) : IRequestHandler<SetBlueprintDraftCompositionCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UpdateBlueprintDraftCompositionCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SetBlueprintDraftCompositionCommand request, CancellationToken cancellationToken)
     {
         var (blueprint, actorId) = await BlueprintDrafts.LoadAsync(
             repository, principal, ownership, request.Id, request.VersionId, cancellationToken);

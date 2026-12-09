@@ -26,7 +26,7 @@ public sealed class TeardownWorkflow : InstanceWorkflow
         Reason = reason;
     }
 
-    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.DecommissionTime;
+    public override PolicyEvaluationPhase GatePhase => PolicyEvaluationPhase.BeforeTeardown;
 
     /// <summary>Why it was asked for, as the person who asked wrote it.</summary>
     public string Reason { get; private set; } = null!;

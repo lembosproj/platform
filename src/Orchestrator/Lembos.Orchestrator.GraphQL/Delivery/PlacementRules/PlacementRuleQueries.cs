@@ -22,7 +22,7 @@ public static partial class PlacementRuleQueries
     /// <summary>Every rule matching the filters, highest priority first, then by name.</summary>
     /// <remarks>
     /// This is not precedence: the resolver compares specificity before priority. To know which rule <em>wins</em> for
-    /// a workload, ask <c>placementFor</c>.
+    /// a workload, ask <c>placementsFor</c>.
     /// </remarks>
     [Operation<ListPlacementRulesQuery>]
     [UseConnection(IncludeTotalCount = true)]
@@ -46,7 +46,7 @@ public static partial class PlacementRuleQueries
     /// no rule admits come back with <c>isAdmitted</c> false rather than being left out, so a reader can see why not.
     /// </remarks>
     [Operation<ResolvePlacementQuery>]
-    public static async Task<IReadOnlyList<PlacementDto>> GetPlacementForAsync(
+    public static async Task<IReadOnlyList<PlacementDto>> GetPlacementsForAsync(
         string subjectType,
         Guid subjectId,
         IMediator mediator,

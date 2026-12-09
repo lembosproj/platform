@@ -21,7 +21,7 @@
         @* The state is a word the chip already says; what it means is for whoever asks, on hover. *@
         <MudTooltip Text="@SlotStates.Describe(State, Stands)">
             <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@SlotStates.ColourOf(State, Stands)">
-                @((State ?? SlotState.Schedulable).ToString().ToLowerInvariant())
+                @((State ?? SlotStatus.Schedulable).ToString().ToLowerInvariant())
             </MudChip>
         </MudTooltip>
         @if (DependsOn is { Count: > 0 } dependsOn)
@@ -44,7 +44,7 @@
                 </MudButton>
             }
 
-            @if (State is not (SlotState.Cordoned or SlotState.Draining))
+            @if (State is not (SlotStatus.Cordoned or SlotStatus.Draining))
             {
                 <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@LembosIcons.Ui.Hold"
                            Disabled="@_busy" OnClick="@(() => OpenDialogByKey(CordonDialog, SlotName))">
@@ -52,7 +52,7 @@
                 </MudButton>
             }
 
-            @if (State is not SlotState.Draining)
+            @if (State is not SlotStatus.Draining)
             {
                 <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error"
                            StartIcon="@LembosIcons.Ui.Drain" Disabled="@_busy" OnClick="@(() => OpenDialogByKey(DrainDialog, SlotName))">
@@ -119,7 +119,7 @@
             <RequestState Error="@problem" OnRetry="@LoadPlan" />
         }
     }
-    else if (State == SlotState.Draining && !_plan.IsEmpty)
+    else if (State == SlotStatus.Draining && !_plan.IsEmpty)
     {
         <DetailCard Title="What is left">
             <ChildContent>
@@ -186,7 +186,7 @@
                                         where it is published.
                                     *@
                                     <td class="slot-drain-act">
-                                        @if (occupant.Lifecycle == InstanceLifecycle.Terminating)
+                                        @if (occupant.Lifecycle == InstanceLifecycle.TearingDown)
                                         {
                                             <MudText Typo="Typo.caption" Class="mud-text-secondary">leaving</MudText>
                                         }
@@ -274,7 +274,7 @@
         _plan = null;
         _planProblem = null;
 
-        if (State == SlotState.Draining)
+        if (State == SlotStatus.Draining)
             await LoadPlan();
     }
 
@@ -403,7 +403,7 @@
                     { d => d.SlotName, SlotName },
                     { d => d.IsProduction, IsProduction },
                     { d => d.Current, DrainingUntil },
-                    { d => d.CurrentReason, State == SlotState.Draining ? StateReason : null },
+                    { d => d.CurrentReason, State == SlotStatus.Draining ? StateReason : null },
                     { d => d.OnMade, (Action<Guid>)(id => made = id) }
                 },
                 new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
@@ -466,7 +466,7 @@
     /// is read from the plan, so it is not offered until the plan is read.
     /// </summary>
     private bool MayUncordon =>
-        State == SlotState.Cordoned || (State == SlotState.Draining && _plan is { DrainWorkflowId: null });
+        State == SlotStatus.Cordoned || (State == SlotStatus.Draining && _plan is { DrainWorkflowId: null });
 
     private string? HolderOutcome => _holderKeepsSlot switch
     {

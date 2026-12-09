@@ -29,7 +29,7 @@ public partial class EnvironmentFoundationPanel : ComponentBase
         { IsOutOfDate: true } => "Out of date: the foundation is not what the version in force asks for.",
         { Lifecycle: InstanceLifecycle.Live } => "Up to date: matches what was asked for.",
         { Lifecycle: InstanceLifecycle.Pending } => "Nothing stands yet to compare.",
-        { Lifecycle: InstanceLifecycle.Terminating } => "Being torn down, so it is not compared.",
+        { Lifecycle: InstanceLifecycle.TearingDown } => "Being torn down, so it is not compared.",
         _ => "Torn down: nothing stands to compare."
     };
 
@@ -39,7 +39,7 @@ public partial class EnvironmentFoundationPanel : ComponentBase
     /// </remarks>
     private static string NothingDeployedOf(IFoundationInstanceFields foundation) => foundation switch
     {
-        { Lifecycle: InstanceLifecycle.Terminating or InstanceLifecycle.Terminated } => "Nothing stands.",
+        { Lifecycle: InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown } => "Nothing stands.",
         _ => "Nothing stands yet."
     };
 }

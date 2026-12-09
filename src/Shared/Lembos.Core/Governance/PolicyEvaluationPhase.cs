@@ -2,8 +2,8 @@ namespace Lembos.Core.Governance;
 
 public enum PolicyEvaluationPhase
 {
-    PlanTime = 1,
-    PreDeploy = 2,
-    PromotionTime = 3,
-    DecommissionTime = 4
+    OnPlan = 1,
+    BeforeDeploy = 2,
+    OnRelease = 3,
+    BeforeTeardown = 4
 }

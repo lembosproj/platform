@@ -72,11 +72,11 @@ internal sealed class PlacementRuleConfiguration : IEntityTypeConfiguration<Plac
         // the rules and reads each whole. Empty on most rules, including the seeded floor.
         builder.Ignore(rule => rule.AllowedSlots);
         builder.Ignore(rule => rule.RestrictsSlots);
-        builder.Property<List<SlotRef>>("_allowedSlots")
+        builder.Property<List<SlotReference>>("_allowedSlots")
             .HasColumnName("AllowedSlots")
             .HasConversion(
-                new ValueObjectConverters.SlotRefListConverter(),
-                new ValueObjectConverters.SlotRefListComparer())
+                new ValueObjectConverters.SlotReferenceListConverter(),
+                new ValueObjectConverters.SlotReferenceListComparer())
             .IsRequired();
 
         builder.HasIndex(rule => rule.Status);

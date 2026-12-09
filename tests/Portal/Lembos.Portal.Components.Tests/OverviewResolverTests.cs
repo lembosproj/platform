@@ -30,7 +30,7 @@ public class OverviewResolverTests
             EnvironmentId = (Guid?)Guid.CreateVersion7(),
             EnvironmentName = "prod",
             SlotName = slot,
-            Level = (InstanceType?)level,
+            InstanceType = (InstanceType?)level,
             Status = StepStatus.Failed,
             EndedAt = (DateTimeOffset?)At.AddMinutes(minute)
         });

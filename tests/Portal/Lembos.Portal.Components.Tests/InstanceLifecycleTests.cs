@@ -28,8 +28,8 @@ public class InstanceLifecycleTests
     [TestMethod]
     public void ATerminatingOrTerminatedPlacement_DoesNot()
     {
-        Assert.IsFalse(InstanceLifecycles.AcceptsRollout(InstanceLifecycle.Terminating));
-        Assert.IsFalse(InstanceLifecycles.AcceptsRollout(InstanceLifecycle.Terminated));
+        Assert.IsFalse(InstanceLifecycles.AcceptsRollout(InstanceLifecycle.TearingDown));
+        Assert.IsFalse(InstanceLifecycles.AcceptsRollout(InstanceLifecycle.TornDown));
     }
 
     // Why: no lifecycle is nothing read yet. Offering an action on it would be guessing, and the safe guess

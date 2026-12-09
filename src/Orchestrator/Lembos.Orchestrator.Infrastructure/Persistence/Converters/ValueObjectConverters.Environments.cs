@@ -48,16 +48,16 @@ internal static partial class ValueObjectConverters
 
     // ── Slot references ──
 
-    private sealed record SlotRefRecord(string EnvironmentRef, string SlotName);
+    private sealed record SlotReferenceRecord(string EnvironmentRef, string SlotName);
 
-    internal sealed class SlotRefListConverter() : ValueConverter<List<SlotRef>, string>(
+    internal sealed class SlotReferenceListConverter() : ValueConverter<List<SlotReference>, string>(
         slots => JsonSerializer.Serialize(
-            slots.Select(slot => new SlotRefRecord(slot.EnvironmentRef.ToString(), slot.SlotName)), Json),
-        json => (JsonSerializer.Deserialize<List<SlotRefRecord>>(json, Json) ?? new List<SlotRefRecord>())
-            .Select(record => new SlotRef(EntityRef.Parse(record.EnvironmentRef), record.SlotName))
+            slots.Select(slot => new SlotReferenceRecord(slot.EnvironmentRef.ToString(), slot.SlotName)), Json),
+        json => (JsonSerializer.Deserialize<List<SlotReferenceRecord>>(json, Json) ?? new List<SlotReferenceRecord>())
+            .Select(record => new SlotReference(EntityRef.Parse(record.EnvironmentRef), record.SlotName))
             .ToList());
 
-    internal sealed class SlotRefListComparer() : ValueComparer<List<SlotRef>>(
+    internal sealed class SlotReferenceListComparer() : ValueComparer<List<SlotReference>>(
         (left, right) => left != null && right != null && left.SequenceEqual(right),
         slots => slots.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
         slots => slots.ToList());

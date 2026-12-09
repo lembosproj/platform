@@ -27,9 +27,9 @@ public sealed class RenameBlueprintCommandValidator : AbstractValidator<RenameBl
     }
 }
 
-public sealed class DraftBlueprintVersionCommandValidator : AbstractValidator<DraftBlueprintVersionCommand>
+public sealed class StartBlueprintDraftCommandValidator : AbstractValidator<StartBlueprintDraftCommand>
 {
-    public DraftBlueprintVersionCommandValidator()
+    public StartBlueprintDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionTag).NotEmpty().MaximumLength(64);
@@ -38,9 +38,9 @@ public sealed class DraftBlueprintVersionCommandValidator : AbstractValidator<Dr
     }
 }
 
-public sealed class RenameBlueprintDraftVersionCommandValidator : AbstractValidator<RenameBlueprintDraftVersionCommand>
+public sealed class RenameBlueprintDraftCommandValidator : AbstractValidator<RenameBlueprintDraftCommand>
 {
-    public RenameBlueprintDraftVersionCommandValidator()
+    public RenameBlueprintDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -48,9 +48,9 @@ public sealed class RenameBlueprintDraftVersionCommandValidator : AbstractValida
     }
 }
 
-public sealed class UpdateBlueprintDraftNotesCommandValidator : AbstractValidator<UpdateBlueprintDraftNotesCommand>
+public sealed class SetBlueprintDraftNotesCommandValidator : AbstractValidator<SetBlueprintDraftNotesCommand>
 {
-    public UpdateBlueprintDraftNotesCommandValidator()
+    public SetBlueprintDraftNotesCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -58,10 +58,10 @@ public sealed class UpdateBlueprintDraftNotesCommandValidator : AbstractValidato
     }
 }
 
-public sealed class UpdateBlueprintDraftToolCommandValidator
-    : AbstractValidator<UpdateBlueprintDraftToolCommand>
+public sealed class SetBlueprintDraftToolCommandValidator
+    : AbstractValidator<SetBlueprintDraftToolCommand>
 {
-    public UpdateBlueprintDraftToolCommandValidator()
+    public SetBlueprintDraftToolCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -165,10 +165,10 @@ public sealed class RecordBlueprintDraftSourceCheckCommandValidator
     }
 }
 
-public sealed class UpdateBlueprintDraftCompositionCommandValidator
-    : AbstractValidator<UpdateBlueprintDraftCompositionCommand>
+public sealed class SetBlueprintDraftCompositionCommandValidator
+    : AbstractValidator<SetBlueprintDraftCompositionCommand>
 {
-    public UpdateBlueprintDraftCompositionCommandValidator()
+    public SetBlueprintDraftCompositionCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -319,9 +319,9 @@ public sealed class RecordSourceInterfaceCommandValidator : AbstractValidator<Re
     }
 }
 
-public sealed class ImportFromSourceCommandValidator : AbstractValidator<ImportFromSourceCommand>
+public sealed class ImportBlueprintDraftInterfaceCommandValidator : AbstractValidator<ImportBlueprintDraftInterfaceCommand>
 {
-    public ImportFromSourceCommandValidator()
+    public ImportBlueprintDraftInterfaceCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();
@@ -352,10 +352,10 @@ public sealed class RemoveBlueprintDraftDimensionCommandValidator : AbstractVali
     }
 }
 
-public sealed class DiscardBlueprintDraftVersionCommandValidator
-    : AbstractValidator<DiscardBlueprintDraftVersionCommand>
+public sealed class DiscardBlueprintDraftCommandValidator
+    : AbstractValidator<DiscardBlueprintDraftCommand>
 {
-    public DiscardBlueprintDraftVersionCommandValidator()
+    public DiscardBlueprintDraftCommandValidator()
     {
         RuleFor(command => command.Id).RequiredId();
         RuleFor(command => command.VersionId).RequiredId();

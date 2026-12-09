@@ -69,12 +69,12 @@ public class EnvironmentReadinessCheckTests
 
         try
         {
-            await new PublishExistingEnvironmentVersionCommandHandler(
+            await new PublishEnvironmentDraftCommandHandler(
                     new EnvironmentRepository(writing), new WorkflowRepository(writing), new WorkloadInstanceRepository(writing),
                     new EnvironmentInstanceRepository(writing), new BlueprintRepository(writing),
                     new ExecutionTargetRepository(writing),
                     new TestPrincipal(scenario.ActorId), new TestOwnershipGuard())
-                .Handle(new PublishExistingEnvironmentVersionCommand(scenario.Environment.Id, versionId), CancellationToken.None);
+                .Handle(new PublishEnvironmentDraftCommand(scenario.Environment.Id, versionId), CancellationToken.None);
             return false;
         }
         catch (OrchestratorDomainException)
@@ -100,7 +100,7 @@ public class EnvironmentReadinessCheckTests
 
         // Then
         var builtFrom = Section(readiness, EnvironmentSections.BuiltFrom);
-        Assert.AreEqual(ReadinessState.Blocked, builtFrom.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, builtFrom.Status);
         Assert.Contains("no longer exists", builtFrom.Note);
     }
 
@@ -119,9 +119,9 @@ public class EnvironmentReadinessCheckTests
 
         // Then
         var inputs = Section(readiness, EnvironmentSections.Inputs);
-        Assert.AreEqual(ReadinessState.Blocked, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, inputs.Status);
         Assert.Contains("'cidr'", inputs.Note);
-        Assert.AreEqual(ReadinessState.Ready, Section(readiness, EnvironmentSections.DeclaredOutputs).State);
+        Assert.AreEqual(ReadinessStatus.Ready, Section(readiness, EnvironmentSections.DeclaredOutputs).Status);
     }
 
     // Why: an output the blueprint leaves to every environment is a promise to what runs here; a draft not keeping it
@@ -139,7 +139,7 @@ public class EnvironmentReadinessCheckTests
 
         // Then
         var outputs = Section(readiness, EnvironmentSections.DeclaredOutputs);
-        Assert.AreEqual(ReadinessState.Blocked, outputs.State);
+        Assert.AreEqual(ReadinessStatus.Blocked, outputs.Status);
         Assert.Contains("'tier'", outputs.Note);
     }
 
@@ -165,7 +165,7 @@ public class EnvironmentReadinessCheckTests
 
         // Then
         var inputs = readiness.Sections.Single(item => item.Section == EnvironmentSections.Inputs);
-        Assert.AreEqual(ReadinessState.Caution, inputs.State);
+        Assert.AreEqual(ReadinessStatus.Caution, inputs.Status);
         Assert.Contains("environment.outputs.vpc_id", inputs.Note);
         Assert.IsFalse(readiness.Withholds);
     }
@@ -208,7 +208,7 @@ public class EnvironmentReadinessCheckTests
 
             // When
             var withholds = (await ReadinessAsync(scenario, draft.Id))!
-                .Any(section => section.State is ReadinessState.Blocked or ReadinessState.Pending);
+                .Any(section => section.Status is ReadinessStatus.Blocked or ReadinessStatus.Pending);
             var refused = await PublishRefusedAsync(scenario, draft.Id);
 
             // Then

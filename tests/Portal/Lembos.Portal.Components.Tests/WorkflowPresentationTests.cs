@@ -164,7 +164,7 @@ public class WorkflowPresentationTests
             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
             {
                 Type = WorkflowStepType.EvaluatePolicy,
-                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
                 Blocks = blocks,
                 // One policy judging twice: what it asks is counted once, from the server's list.
                 Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),

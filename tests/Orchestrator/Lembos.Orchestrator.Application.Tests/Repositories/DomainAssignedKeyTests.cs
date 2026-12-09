@@ -79,12 +79,12 @@ public class DomainAssignedKeyTests
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context);
         var policy = TestData.Policy(owner.Id, actor.Id);
-        policy.PublishNewVersion("1", PolicyEnforcement.Warn, PolicyEvaluationPhase.PreDeploy,
+        policy.PublishNewVersion("1", PolicyEnforcement.Warn, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, actor.Id);
         _database.Context.Policies.Add(policy);
         await _database.Context.SaveChangesAsync();
 
-        policy.PublishNewVersion("2", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+        policy.PublishNewVersion("2", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], null, null, actor.Id);
         await _database.Context.SaveChangesAsync();
 

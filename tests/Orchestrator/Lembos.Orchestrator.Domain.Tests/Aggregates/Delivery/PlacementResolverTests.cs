@@ -29,7 +29,7 @@ public class PlacementResolverTests
         WorkloadSelector workload,
         EnvironmentSelector environment,
         PlacementMode mode = PlacementMode.Allow,
-        IEnumerable<SlotRef>? allowedSlots = null,
+        IEnumerable<SlotReference>? allowedSlots = null,
         int priority = 0) =>
         new(QualifiedName.In("lembos", name), OwnerId, workload, environment, mode,
             // No slot list unless a test is about one, which is the ordinary shape of a rule. A Deny
@@ -40,7 +40,7 @@ public class PlacementResolverTests
     /// <summary>The one production environment these tests place into, so a slot can be named concretely.</summary>
     private static readonly Guid ProductionId = Guid.CreateVersion7();
 
-    private static SlotRef Slot(string name) => SlotRef.In(ProductionId, name);
+    private static SlotReference Slot(string name) => SlotReference.In(ProductionId, name);
 
     private static WorkloadContext Workload() =>
         new(ComponentRef, SystemRef, null, EntityRef.To("group", OwnerId), BlueprintType.Component);

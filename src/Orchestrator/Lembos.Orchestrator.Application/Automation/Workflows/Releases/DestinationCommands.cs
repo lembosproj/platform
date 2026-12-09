@@ -40,7 +40,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>Entering an environment</b> first asks promotion-time policy, and then waits for the people the policy asks for.
+/// <b>Entering an environment</b> first asks on-release policy, and then waits for the people the policy asks for.
 /// Then it waits while the environment is frozen, while the subject's releases are suspended there, while a provision
 /// builds the slots it deploys to, while other work holds a placement it would deploy to or take away, while something
 /// whose outputs its version reads is not built there, while a slot it deploys to is not built and nothing builds it,
@@ -49,7 +49,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 /// nothing holds it, one save does all of the following. Each slot is placed: made, or brought up to the version with
 /// the spec's values resolved, and a component's placement is moved to the release's build. Each deploy group is bound
 /// to its placement. A slot that no longer takes rollouts is passed over. The placements the version no longer names
-/// are marked as being taken away. Pre-deploy policy is asked about what the release deploys, and decommission policy
+/// are marked as being taken away. Before-deploy policy is asked about what the release deploys, and decommission policy
 /// about what it takes away. The first deploy groups are reached.
 /// </para>
 /// <para>
@@ -203,13 +203,13 @@ internal sealed class PassReleaseDestinationsCommandHandler(
         var deploys = release.GroupsAt(destination).OfType<ReleaseStepGroup>().ToList();
         var teardowns = release.GroupsAt(destination).OfType<TeardownStepGroup>().ToList();
 
-        // Promotion-time policy, and the people it asks to agree to the release going in: asked once, then waited for.
+        // On-release policy, and the people it asks to agree to the release going in: asked once, then waited for.
         if (!destination.Leaves)
         {
             if (execution.FindStep(Keys.Policy) is { Status: StepStatus.Pending })
             {
                 var report = new EvaluatePolicyReport(
-                    [PolicyEvaluationPhase.PromotionTime], await policy.RecordedAsync(await VerdictAsync(), ct));
+                    [PolicyEvaluationPhase.OnRelease], await policy.RecordedAsync(await VerdictAsync(), ct));
 
                 if (report.Blocks)
                 {
@@ -473,7 +473,7 @@ internal sealed class PassReleaseDestinationsCommandHandler(
             if (execution.IsEnded || await workloadInstances.GetAsync(group.RequireInstance().Id, ct) is not { } placement)
                 continue;
 
-            if (placement.Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+            if (placement.Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             {
                 execution.MarkInactive("It is already being taken away, or was.", by);
                 continue;
@@ -577,7 +577,7 @@ internal sealed class PassReleaseDestinationsCommandHandler(
 // ── People at a destination ──
 
 /// <summary>
-/// A person decides whether a release enters a destination where promotion-time policy asks for approvers (ADR006). In
+/// A person decides whether a release enters a destination where on-release policy asks for approvers (ADR006). In
 /// one call, the person approves or rejects each policy they decide. The decider is the calling principal. The person
 /// the release was made as never decides it: the person who asked for it, or who published a resource's version.
 /// </summary>

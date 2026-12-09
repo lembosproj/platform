@@ -38,7 +38,7 @@ public class PolicyConditionTests
                      BuiltInPolicies.SignedArtifactGuardId
                  })
         {
-            var decision = Seeded(id).Evaluate(AComponent, PolicyEvaluationPhase.PreDeploy, Facts("dev"));
+            var decision = Seeded(id).Evaluate(AComponent, PolicyEvaluationPhase.BeforeDeploy, Facts("dev"));
 
             Assert.IsNull(decision, $"{id} decided something about a dev rollout.");
         }
@@ -50,7 +50,7 @@ public class PolicyConditionTests
     public void TheProductionReleaseGuardAsksForOneApprover()
     {
         var decision = Seeded(BuiltInPolicies.ProductionReleaseGuardId)
-            .Evaluate(AComponent, PolicyEvaluationPhase.PreDeploy, Facts("prod"));
+            .Evaluate(AComponent, PolicyEvaluationPhase.BeforeDeploy, Facts("prod"));
 
         Assert.IsNotNull(decision);
         Assert.AreEqual(PolicyDecisionOutcome.Allowed, decision.Outcome);
@@ -63,9 +63,9 @@ public class PolicyConditionTests
     public void TearingProductionDownAsksForTwoAndTheReleaseGuardStandsAside()
     {
         var release = Seeded(BuiltInPolicies.ProductionReleaseGuardId)
-            .Evaluate(AComponent, PolicyEvaluationPhase.PreDeploy, Facts("prod", "destroy"));
+            .Evaluate(AComponent, PolicyEvaluationPhase.BeforeDeploy, Facts("prod", "destroy"));
         var teardown = Seeded(BuiltInPolicies.ProductionTeardownGuardId)
-            .Evaluate(AComponent, PolicyEvaluationPhase.DecommissionTime, Facts("prod", "destroy"));
+            .Evaluate(AComponent, PolicyEvaluationPhase.BeforeTeardown, Facts("prod", "destroy"));
 
         Assert.IsNull(release);
         Assert.AreEqual(2, teardown?.Approval?.Approvers);
@@ -76,7 +76,7 @@ public class PolicyConditionTests
     public void AnUnsignedProductionArtifactAsksForOnePerson()
     {
         var decision = Seeded(BuiltInPolicies.SignedArtifactGuardId)
-            .Evaluate(AComponent, PolicyEvaluationPhase.PreDeploy, Facts("prod", signed: false));
+            .Evaluate(AComponent, PolicyEvaluationPhase.BeforeDeploy, Facts("prod", signed: false));
 
         Assert.AreEqual(PolicyDecisionOutcome.Warned, decision?.Outcome);
         Assert.AreEqual(1, decision?.Approval?.Approvers);
@@ -87,7 +87,7 @@ public class PolicyConditionTests
     public void AConditionNobodyCouldDecideIsUndecided()
     {
         var decision = Seeded(BuiltInPolicies.ProductionReleaseGuardId)
-            .Evaluate(AComponent, PolicyEvaluationPhase.PreDeploy, PolicyFacts.None);
+            .Evaluate(AComponent, PolicyEvaluationPhase.BeforeDeploy, PolicyFacts.None);
 
         Assert.AreEqual(PolicyDecisionOutcome.Undecided, decision?.Outcome);
         Assert.IsTrue(decision!.Blocks);
@@ -98,12 +98,12 @@ public class PolicyConditionTests
     public void AVersionNeedsARuleAnApprovalOrAnEvaluator()
     {
         var empty = new PolicyVersion(
-            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             rules: [], externalEvaluatorRef: null, description: null, createdById: null,
             conditions: [PolicyRule.Equals(PolicyFact.EnvironmentStage, "prod")]);
 
         var approvalOnly = new PolicyVersion(
-            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             rules: [], externalEvaluatorRef: null, description: null, createdById: null,
             approvalRequirement: new PolicyApprovalRequirement(1));
 
@@ -131,7 +131,7 @@ public class PolicyConditionTests
             QualifiedName.Default("owners-agree"), Guid.CreateVersion7(), PolicyCategory.ReleaseGuard, null, null,
             Guid.CreateVersion7());
         var published = policy.PublishNewVersion(
-            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy, [], null, null, null,
+            "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy, [], null, null, null,
             approvalRequirement: new PolicyApprovalRequirement(2, ApproverScope.OwningGroup));
 
         // When
@@ -180,7 +180,7 @@ public class PolicyConditionTests
     public void ConditionsAndApprovalsAreInTheContentHash()
     {
         PolicyVersion Version(int approvers, string stage, ApproverScope scope = ApproverScope.OwningGroupAndAbove) => new(
-            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.PreDeploy,
+            Guid.CreateVersion7(), "1.0.0", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeDeploy,
             rules: [], externalEvaluatorRef: null, description: null, createdById: null,
             conditions: [PolicyRule.Equals(PolicyFact.EnvironmentStage, stage)],
             approvalRequirement: new PolicyApprovalRequirement(approvers, scope));

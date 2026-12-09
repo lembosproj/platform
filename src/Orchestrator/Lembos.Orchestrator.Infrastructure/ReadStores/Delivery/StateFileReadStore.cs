@@ -30,8 +30,8 @@ internal sealed class StateFileReadStore(OrchestratorDbContext context) : IState
         return
         [
             .. (await MapAsync(files, ct))
-                .OrderBy(file => file.Keeps?.Level == InstanceType.Slot ? 0 : 1)
-                .ThenBy(file => file.Keeps?.SubjectName, StringComparer.Ordinal)
+                .OrderBy(file => file.Instance?.InstanceType == InstanceType.Slot ? 0 : 1)
+                .ThenBy(file => file.Instance?.SubjectName, StringComparer.Ordinal)
         ];
     }
 
@@ -70,15 +70,15 @@ internal sealed class StateFileReadStore(OrchestratorDbContext context) : IState
                 .ToListAsync(ct))
             .ToDictionary(resource => resource.Id, resource => resource.Name.ToString());
 
-        StateKeepsDto? KeepsOf(StateAddress? address) => address switch
+        StateFileInstanceDto? KeepsOf(StateAddress? address) => address switch
         {
             null => null,
-            { SlotName: null } => new StateKeepsDto(InstanceType.Foundation, null, null, null),
-            { SubjectId: null } => new StateKeepsDto(InstanceType.Slot, address.SlotName, null, null),
+            { SlotName: null } => new StateFileInstanceDto(InstanceType.Foundation, null, null, null),
+            { SubjectId: null } => new StateFileInstanceDto(InstanceType.Slot, address.SlotName, null, null),
             { SubjectId: { } id } when resources.TryGetValue(id, out var name) =>
-                new StateKeepsDto(InstanceType.Resource, address.SlotName, id, name),
+                new StateFileInstanceDto(InstanceType.Resource, address.SlotName, id, name),
             { SubjectId: { } id } =>
-                new StateKeepsDto(InstanceType.Component, address.SlotName, id, components.GetValueOrDefault(id))
+                new StateFileInstanceDto(InstanceType.Component, address.SlotName, id, components.GetValueOrDefault(id))
         };
 
         return

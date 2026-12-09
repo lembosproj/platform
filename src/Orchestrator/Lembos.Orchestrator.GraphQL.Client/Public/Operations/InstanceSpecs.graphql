@@ -94,8 +94,8 @@ mutation RenameInstanceSpecDraft($input: RenameInstanceSpecDraftInput!) {
 }
 
 # Removes the draft rather than withdrawing it, which is what frees the tag to be used again.
-mutation DiscardInstanceSpecDraftVersion($input: DiscardInstanceSpecDraftVersionInput!) {
-  discardInstanceSpecDraftVersion(input: $input) {
+mutation DiscardInstanceSpecDraft($input: DiscardInstanceSpecDraftInput!) {
+  discardInstanceSpecDraft(input: $input) {
     ...PayloadErrors
     instanceSpec {
       id
@@ -104,8 +104,8 @@ mutation DiscardInstanceSpecDraftVersion($input: DiscardInstanceSpecDraftVersion
 }
 
 # Publishing a draft that already exists, under its own tag.
-mutation PublishExistingInstanceSpecVersion($input: PublishExistingInstanceSpecVersionInput!) {
-  publishExistingInstanceSpecVersion(input: $input) {
+mutation PublishInstanceSpecDraft($input: PublishInstanceSpecDraftInput!) {
+  publishInstanceSpecDraft(input: $input) {
     ...PayloadErrors
     instanceSpec {
       id
@@ -206,7 +206,7 @@ fragment SpecDepartureFields on SpecDeparture {
 }
 
 # What a release is asked at one environment's entry gate now, as the server works it out from the gate's own
-# evaluation (ADR015): each promotion-time policy that applies and what it asks, and a freeze or a suspension. Read for
+# evaluation (ADR015): each on-release policy that applies and what it asks, and a freeze or a suspension. Read for
 # the spec rather than each version, since every version going there is asked the same.
 fragment EntryGateFields on EntryGate {
   environmentId
@@ -337,7 +337,7 @@ query GetSpecAuthoring($id: UUID!, $isResource: Boolean!) {
       instances {
         id
         slotName
-        slotState
+        slotStatus
         drainingUntil
       }
     }

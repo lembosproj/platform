@@ -357,7 +357,7 @@ public sealed record AwaitQueueReport(int Ahead, int Busy, bool Waited = false) 
 /// took it over. The step's reason names anything else it waits for: a freeze, a suspension, the environment being
 /// built, or other work.
 /// </summary>
-/// <param name="Discipline">The queue's discipline, from promotion-time policy; null where the release leaves.</param>
+/// <param name="Discipline">The queue's discipline, from on-release policy; null where the release leaves.</param>
 public sealed record AwaitDestinationReport(
     ReleaseQueueDiscipline? Discipline,
     Guid? Behind = null,

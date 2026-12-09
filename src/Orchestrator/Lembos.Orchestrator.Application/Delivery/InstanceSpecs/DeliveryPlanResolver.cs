@@ -230,7 +230,7 @@ internal static class DeliveryPlanResolver
         placed.FirstOrDefault(existing =>
             existing.EnvironmentRef == environmentRef
             && string.Equals(existing.SlotName, slotName, StringComparison.Ordinal)
-            && existing.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated));
+            && existing.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown));
 
     private static IEnumerable<OrphanedInstanceDto> Orphans(
         InstanceSpecVersion version,
@@ -239,7 +239,7 @@ internal static class DeliveryPlanResolver
         Func<EntityRef, string> name) =>
         placed
             .Where(existing => existing.Lifecycle
-                is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+                is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown))
             .Where(existing => !plan.Wanted.Any(wanted =>
                 wanted.EnvironmentRef == existing.EnvironmentRef
                 && string.Equals(wanted.SlotName, existing.SlotName, StringComparison.Ordinal)))

@@ -83,7 +83,7 @@ public class TeardownTests
         Assert.AreEqual(StepStatus.Waiting, drain.FindStep(InstanceWorkflow.Keys.Empty)!.Status);
         Assert.AreEqual(new AwaitEmptyReport(null, 1), drain.FindStep(InstanceWorkflow.Keys.Empty)!.Report);
         Assert.IsFalse((await GroupAsync(id, LevelKey(slotName))).IsReached);
-        Assert.AreEqual(SlotState.Draining, (await InstanceAsync(scenario)).State);
+        Assert.AreEqual(SlotStatus.Draining, (await InstanceAsync(scenario)).State);
 
         // The placement leaves, and the drain looks again as the trigger would.
         await LeaveAsync(scenario);
@@ -110,7 +110,7 @@ public class TeardownTests
 
         // Then
         var slot = await InstanceAsync(scenario);
-        Assert.AreEqual(InstanceLifecycle.Terminated, slot.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TornDown, slot.Lifecycle);
         Assert.AreEqual(DeploymentEnding.Decommissioned, slot.Deployments.Last().Ending);
 
         await using var reading = _database.NewContext();
@@ -146,7 +146,7 @@ public class TeardownTests
 
         var slot = await InstanceAsync(scenario);
         Assert.AreEqual(InstanceLifecycle.Live, slot.Lifecycle);
-        Assert.AreEqual(SlotState.Draining, slot.State);
+        Assert.AreEqual(SlotStatus.Draining, slot.State);
         Assert.IsNotNull(slot.Deployment);
     }
 
@@ -173,7 +173,7 @@ public class TeardownTests
 
         // Then
         var slot = await InstanceAsync(scenario);
-        Assert.AreEqual(SlotState.Schedulable, slot.State);
+        Assert.AreEqual(SlotStatus.Schedulable, slot.State);
         Assert.AreEqual(InstanceLifecycle.Live, slot.Lifecycle);
     }
 
@@ -253,7 +253,7 @@ public class TeardownTests
         await UncordonAsync(scenario);
 
         // Then
-        Assert.AreEqual(SlotState.Schedulable, (await InstanceAsync(scenario)).State);
+        Assert.AreEqual(SlotStatus.Schedulable, (await InstanceAsync(scenario)).State);
     }
 
     // Why: an environment's teardown drains every slot so nothing new lands, and takes the landing zone only after every
@@ -274,12 +274,12 @@ public class TeardownTests
         await using var reading = _database.NewContext();
         var workflow = (TeardownWorkflow)(await new WorkflowRepository(reading).GetAsync(id))!;
         Assert.AreEqual(scenario.Scenario.Environment.ToRef(), workflow.Subject);
-        Assert.AreEqual(PolicyEvaluationPhase.DecommissionTime, workflow.GatePhase);
+        Assert.AreEqual(PolicyEvaluationPhase.BeforeTeardown, workflow.GatePhase);
         Assert.AreSequenceEqual(
             [DrainStepGroup.KeyOf(slotName), LevelKey(slotName), DrainStepGroup.KeyOf(SecondSlot), "foundation"],
             [.. workflow.Groups.Select(group => group.Key)]);
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             workflow.PolicyCheckpointsOf("foundation", InstanceWorkflow.Keys.Policy));
         CollectionAssert.IsSubsetOf(
             new[] { DrainStepGroup.KeyOf(slotName), LevelKey(slotName), DrainStepGroup.KeyOf(SecondSlot) },
@@ -287,7 +287,7 @@ public class TeardownTests
 
         // The slot with no level of its own ends as soon as it is empty; the other waits for its level.
         Assert.IsTrue(workflow.DrainStepGroups.Single(drain => drain.SlotName == SecondSlot).EndsSlot);
-        Assert.IsTrue(await reading.SlotInstances.AllAsync(slot => slot.State == SlotState.Draining));
+        Assert.IsTrue(await reading.SlotInstances.AllAsync(slot => slot.State == SlotStatus.Draining));
     }
 
     // Why: something still placed is no longer a reason to refuse: the teardown waits for its owners to move it, as a
@@ -316,10 +316,10 @@ public class TeardownTests
         await TearDownCompletelyAsync(scenario, SecondSlot);
 
         await using var reading = _database.NewContext();
-        Assert.IsTrue(await reading.SlotInstances.AllAsync(instance => instance.Lifecycle == InstanceLifecycle.Terminated));
+        Assert.IsTrue(await reading.SlotInstances.AllAsync(instance => instance.Lifecycle == InstanceLifecycle.TornDown));
 
         var foundation = (await new EnvironmentInstanceRepository(reading).GetFoundationAsync(scenario.Scenario.Environment.Id))!;
-        Assert.AreEqual(InstanceLifecycle.Terminated, foundation.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TornDown, foundation.Lifecycle);
         Assert.IsNull(foundation.Deployment);
     }
 
@@ -342,7 +342,7 @@ public class TeardownTests
         var policy = (await GroupAsync(id, LevelKey(scenario.Scenario.SlotName))).FindStep(InstanceWorkflow.Keys.Policy)!;
         Assert.AreEqual(StepStatus.Waiting, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime], report.Checkpoints);
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown], report.Checkpoints);
         Assert.AreEqual(2, report.Approvals!.Requirements.Max(asked => asked.Required));
     }
 
@@ -362,7 +362,7 @@ public class TeardownTests
         // Then
         var instance = await InstanceAsync(scenario);
         Assert.AreEqual(InstanceLifecycle.Pending, instance.Lifecycle);
-        Assert.AreEqual(SlotState.Schedulable, instance.State);
+        Assert.AreEqual(SlotStatus.Schedulable, instance.State);
         Assert.IsEmpty(instance.RealizationOutputs);
 
         CollectionAssert.AreEqual(

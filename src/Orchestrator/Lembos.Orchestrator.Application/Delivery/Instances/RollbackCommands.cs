@@ -38,7 +38,7 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 /// </para>
 /// <para>
 /// It is an apply like any other: the build must not be quarantined, the slot must take rollouts, and the instance must
-/// be free. Pre-deploy policy is asked of its plan and reads <c>instance.is-rollback</c>, so a policy may treat a
+/// be free. Before-deploy policy is asked of its plan and reads <c>instance.is-rollback</c>, so a policy may treat a
 /// rollback differently. The placement and its desired build move to the deployment's spec version and build when the
 /// rollback is asked for.
 /// </para>

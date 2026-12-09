@@ -62,11 +62,11 @@ public static partial class EnvironmentNode
     /// also lists the fields that no level produced.
     /// </summary>
     [Operation<ListEnvironmentTargetGenerationsQuery>]
-    public static async Task<IReadOnlyList<TargetGenerationStatusModel>> GetTargetGenerationsAsync(
+    public static async Task<IReadOnlyList<TargetGenerationReportModel>> GetTargetGenerationsAsync(
         [Parent] EnvironmentModel subject,
         IMediator mediator,
         CancellationToken cancellationToken) =>
-        await mediator.SendAsync<ListEnvironmentTargetGenerationsQuery, IReadOnlyList<TargetGenerationStatusModel>>(
+        await mediator.SendAsync<ListEnvironmentTargetGenerationsQuery, IReadOnlyList<TargetGenerationReportModel>>(
             new ListEnvironmentTargetGenerationsQuery(subject.Id), cancellationToken);
 
     /// <summary>How this environment is realised, one entry per slot.</summary>

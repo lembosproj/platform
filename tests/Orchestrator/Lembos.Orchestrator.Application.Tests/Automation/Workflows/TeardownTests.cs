@@ -145,14 +145,14 @@ public class TeardownTests
         Assert.AreEqual(scenario.Component.ToRef(), workflow.Subject);
         Assert.IsNull(workflow.FindGroup(InstanceWorkflow.Keys.Gate));
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             workflow.PolicyCheckpointsOf(group.GroupKey, InstanceWorkflow.Keys.Policy));
         Assert.IsTrue(group.IsReached);
         Assert.IsTrue(group.HoldsInstance);
 
         await using var reading = _database.NewContext();
         var placement = await reading.WorkloadInstances.SingleAsync(instance => instance.Id == scenario.Placement.Id);
-        Assert.AreEqual(InstanceLifecycle.Terminating, placement.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TearingDown, placement.Lifecycle);
     }
 
     // Why: a placement's teardown is the component's work, listed with it, and an environment lists its own work only.
@@ -275,7 +275,7 @@ public class TeardownTests
         Assert.AreEqual(StepStatus.Waiting, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
         Assert.IsTrue(report.Verdicts.Any(verdict =>
-            verdict is { EvaluationPhase: PolicyEvaluationPhase.DecommissionTime, RequiresApproval: true }));
+            verdict is { EvaluationPhase: PolicyEvaluationPhase.BeforeTeardown, RequiresApproval: true }));
         Assert.IsNotEmpty(report.Approvals!.Requirements);
     }
 
@@ -288,7 +288,7 @@ public class TeardownTests
         var scenario = await DeliveryScenario.SeedAsync(_database);
         var policy = TestData.Policy(scenario.OwnerId, scenario.ActorId, "charts-only", PolicyCategory.ReleaseGuard);
         policy.PublishNewVersion(
-            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.DecommissionTime,
+            "1", PolicyEnforcement.Enforce, PolicyEvaluationPhase.BeforeTeardown,
             [PolicyRule.Equals(PolicyFact.InstanceTool, "helm", "Only charts are taken away here.")],
             null, null, scenario.ActorId);
         _database.Context.Policies.Add(policy);
@@ -303,7 +303,7 @@ public class TeardownTests
         await using var reading = _database.NewContext();
         Assert.IsFalse(await reading.Workflows.OfType<TeardownWorkflow>().AnyAsync());
         var placement = await reading.WorkloadInstances.SingleAsync(instance => instance.Id == scenario.Placement.Id);
-        Assert.AreNotEqual(InstanceLifecycle.Terminating, placement.Lifecycle);
+        Assert.AreNotEqual(InstanceLifecycle.TearingDown, placement.Lifecycle);
     }
 
     /// <summary>
@@ -370,7 +370,7 @@ public class TeardownTests
                 scenario.ActorId);
             execution.CompletePolicyStep(
                 InstanceWorkflow.Keys.Policy,
-                new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime], []),
+                new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown], []),
                 scenario.ActorId);
             execution.CompleteStep(
                 group.ChangingStep, StepReport.EmptyFor(group.Steps.Single(step => step.Key == group.ChangingStep).Type)!, scenario.ActorId);
@@ -405,7 +405,7 @@ public class TeardownTests
         var placement = await reading.WorkloadInstances.SingleAsync(instance => instance.Id == scenario.Placement.Id);
         var ended = (await new GroupExecutionRepository(reading).ListForAttemptAsync(id, 1)).Single();
 
-        Assert.AreEqual(InstanceLifecycle.Terminated, placement.Lifecycle);
+        Assert.AreEqual(InstanceLifecycle.TornDown, placement.Lifecycle);
         Assert.IsFalse(await reading.StateFiles.AnyAsync(file => file.Address == address));
         Assert.IsTrue(store.IsEmpty);
         Assert.AreEqual(new DecommissionReport(1), ended.FindStep(InstanceWorkflow.Keys.Decommission)!.Report);
@@ -438,7 +438,7 @@ public class TeardownTests
         // Then
         await using var reading = _database.NewContext();
         var placement = await reading.WorkloadInstances.SingleAsync(instance => instance.Id == scenario.Placement.Id);
-        Assert.AreNotEqual(InstanceLifecycle.Terminating, placement.Lifecycle);
+        Assert.AreNotEqual(InstanceLifecycle.TearingDown, placement.Lifecycle);
     }
 
     // Why: a teardown still holds the placement until it ends. Keeping it from under the running workflow would leave

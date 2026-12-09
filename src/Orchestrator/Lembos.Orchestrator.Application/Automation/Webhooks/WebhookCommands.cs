@@ -141,14 +141,14 @@ internal sealed class UpdateGroupWebhookCommandHandler(
 
 /// <summary>Stops sending a webhook anything new until it is resumed.</summary>
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
-public sealed record PauseGroupWebhookCommand(Guid Id) : ICommand<PauseGroupWebhookCommand>;
+public sealed record SuspendGroupWebhookCommand(Guid Id) : ICommand<SuspendGroupWebhookCommand>;
 
-internal sealed class PauseGroupWebhookCommandHandler(
+internal sealed class SuspendGroupWebhookCommandHandler(
     IWebhookRepository repository,
     IOwnershipGuard ownership,
-    ICurrentPrincipal principal) : IRequestHandler<PauseGroupWebhookCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<SuspendGroupWebhookCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(PauseGroupWebhookCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(SuspendGroupWebhookCommand request, CancellationToken cancellationToken)
     {
         var webhook = await WebhookHandlers.LoadAsync(repository, ownership, request.Id, cancellationToken);
 

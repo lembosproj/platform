@@ -12,18 +12,18 @@ namespace Lembos.Portal.Components.Shared;
 /// </remarks>
 public static class InstanceStandingPresentation
 {
-    public static string Label(StandingState state) => state switch
+    public static string Label(StandingStatus state) => state switch
     {
-        StandingState.Creating => "creating",
-        StandingState.Updating => "updating",
-        StandingState.TearingDown => "tearing down",
-        StandingState.Checking => "checking",
-        StandingState.TornDown => "torn down",
-        StandingState.NotBuilt => "not built yet",
-        StandingState.Unobserved => "unobserved",
-        StandingState.Drifted => "drifted",
-        StandingState.OutOfDate => "out of date",
-        StandingState.TeardownStopped => "teardown stopped",
+        StandingStatus.Creating => "creating",
+        StandingStatus.Updating => "updating",
+        StandingStatus.TearingDown => "tearing down",
+        StandingStatus.Checking => "checking",
+        StandingStatus.TornDown => "torn down",
+        StandingStatus.NotBuilt => "not built yet",
+        StandingStatus.Unobserved => "unobserved",
+        StandingStatus.Drifted => "drifted",
+        StandingStatus.OutOfDate => "out of date",
+        StandingStatus.TeardownStopped => "teardown stopped",
         _ => "no drift"
     };
 
@@ -31,27 +31,27 @@ public static class InstanceStandingPresentation
     /// Drift is a warning, never an error, because nothing failed (ADR017). Work under way, out of date and not built
     /// yet are information. What stands as asked is the ordinary case; what no longer stands spends no colour.
     /// </remarks>
-    public static Color Color(StandingState state) => state switch
+    public static Color Color(StandingStatus state) => state switch
     {
-        StandingState.Drifted or StandingState.TearingDown or StandingState.TeardownStopped => MudBlazor.Color.Warning,
-        StandingState.Creating or StandingState.Updating or StandingState.Checking or StandingState.NotBuilt
-            or StandingState.Unobserved or StandingState.OutOfDate => MudBlazor.Color.Info,
-        StandingState.Current => MudBlazor.Color.Success,
+        StandingStatus.Drifted or StandingStatus.TearingDown or StandingStatus.TeardownStopped => MudBlazor.Color.Warning,
+        StandingStatus.Creating or StandingStatus.Updating or StandingStatus.Checking or StandingStatus.NotBuilt
+            or StandingStatus.Unobserved or StandingStatus.OutOfDate => MudBlazor.Color.Info,
+        StandingStatus.Current => MudBlazor.Color.Success,
         _ => MudBlazor.Color.Default
     };
 
-    public static string Explanation(StandingState state) => state switch
+    public static string Explanation(StandingStatus state) => state switch
     {
-        StandingState.Creating => "Its run is building it. Nothing stood here before.",
-        StandingState.Updating => "Its run is changing what stands.",
-        StandingState.TearingDown => "Being torn down, or waiting for its teardown to start.",
-        StandingState.Checking => "A drift check is reading what stands. It changes nothing.",
-        StandingState.TornDown => "Torn down: nothing of it stands, so nothing is compared.",
-        StandingState.NotBuilt => "Placed, and nothing has been built here yet.",
-        StandingState.Unobserved => "Nothing has reported yet, so there is nothing to compare against.",
-        StandingState.Drifted => "A drift check found what stands changed outside Lembos.",
-        StandingState.OutOfDate => "What runs is not what it is asked to run: a release is under way or did not finish.",
-        StandingState.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Tear it down again, or keep it.",
+        StandingStatus.Creating => "Its run is building it. Nothing stood here before.",
+        StandingStatus.Updating => "Its run is changing what stands.",
+        StandingStatus.TearingDown => "Being torn down, or waiting for its teardown to start.",
+        StandingStatus.Checking => "A drift check is reading what stands. It changes nothing.",
+        StandingStatus.TornDown => "Torn down: nothing of it stands, so nothing is compared.",
+        StandingStatus.NotBuilt => "Placed, and nothing has been built here yet.",
+        StandingStatus.Unobserved => "Nothing has reported yet, so there is nothing to compare against.",
+        StandingStatus.Drifted => "A drift check found what stands changed outside Lembos.",
+        StandingStatus.OutOfDate => "What runs is not what it is asked to run: a release is under way or did not finish.",
+        StandingStatus.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Tear it down again, or keep it.",
         _ => "It stands as it is asked to."
     };
 

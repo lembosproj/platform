@@ -104,7 +104,7 @@ public sealed class WorkflowDetailsTests : PortalTestContext
                             Report = Stub.ForShape<IWorkflowStepFields, IPolicyReportFields>(nameof(IWorkflowStepFields.Report), new
                             {
                                 Type = WorkflowStepType.EvaluatePolicy,
-                                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+                                Checkpoints = (IReadOnlyList<PolicyEvaluationPhase>)[PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
                                 Blocks = false,
                                 Verdicts = Stub.ListFor<IPolicyReportFields>(nameof(IPolicyReportFields.Verdicts),
                                     new { PolicyId, PolicyName = "Production changes", RuleSummary = "asks for an approval", RequiresApproval = true, RequiredApprovals = 1 }),

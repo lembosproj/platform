@@ -126,7 +126,7 @@ the workflow is laid out (`Attach`), which gives it its place among its siblings
 
 `InstanceWorkflow` works at one or more instances — a component's or resource's instance in a slot, an environment's
 foundation, or one of its slots. An apply, a rollback, a teardown or a drain a person asks for is refused at once where
-a rule of its `GatePhase` — pre-deploy, or decommission for a teardown or a drain — blocks the work at any of them. How
+a rule of its `GatePhase` — before-deploy, or before-teardown for a teardown or a drain — blocks the work at any of them. How
 each type is laid out is ADR012's (§"Workflows at instances: provision, release, teardown, preview and drift check").
 It has six types:
 
@@ -142,8 +142,8 @@ It has six types:
   version and, for a component, the build every deploy group carries. It records when it first deployed in production,
   and a person may give it up while it runs (`Abandon`), which records who, when and why and leaves it never retried.
 - **`TeardownWorkflow`** destroys what stands at a component's or a resource's placement and ends it, for the reason a
-  person gave. Each `TeardownStepGroup` waits out the grace its retention gives, plans the destroy, asks plan-time and
-  decommission policy of it, destroys, and ends the instance. A resource's may ask its module for a snapshot first. An
+  person gave. Each `TeardownStepGroup` waits out the grace its retention gives, plans the destroy, asks on-plan and
+  before-teardown policy of it, destroys, and ends the instance. A resource's may ask its module for a snapshot first. An
   environment's teardown also has a drain step group per slot: each slot's level is torn down once the slot is empty,
   and the foundation's group comes after all of them.
 - **`DraftVersionPreviewWorkflow`** plans what publishing a draft environment version would change, and changes
@@ -166,7 +166,7 @@ it is (`GroupType`), and the reached event says so, so nothing starts a tool's p
 
 A **destination step group** is not an instance step group either: it runs no tool and holds nothing, and the
 Orchestrator passes its steps. As an environment's entry gate on the path, it has `policy` (promotion time), which
-holds the approvals that policy asks for, then `destination`, labelled "Queue". Promotion-time policy comes first
+holds the approvals that policy asks for, then `destination`, labelled "Queue". On-release policy comes first
 because it sets the queue's discipline. As the entry gate of an environment the version leaves, it has `destination`
 only. As an exit gate, it has one step, `exit`, which passes as it is reached. A release step group behind an entry
 gate has no instance until it is entered: `ReleaseWorkflow.Place` binds it to the placement made then.

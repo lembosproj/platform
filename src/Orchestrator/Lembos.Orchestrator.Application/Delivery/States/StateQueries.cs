@@ -15,16 +15,16 @@ public sealed record StateFileModel(
     IReadOnlyList<StateVersionModel> Versions,
     StateLockModel? Lock,
     DateTimeOffset? LastWrittenAt,
-    StateKeepsDto? Keeps);
+    StateFileInstanceDto? Instance);
 
 /// <summary>
 /// What a kept state is the state of: an environment's foundation, a slot's level, or a workload in a slot.
 /// </summary>
-/// <param name="Level"><c>Foundation</c>, <c>Slot</c>, or the <c>Component</c> or <c>Resource</c> placed there.</param>
+/// <param name="InstanceType"><c>Foundation</c>, <c>Slot</c>, or the <c>Component</c> or <c>Resource</c> placed there.</param>
 /// <param name="SlotName">The slot; null for the foundation, which every slot shares.</param>
 /// <param name="SubjectId">The component or the resource; null for a level.</param>
 /// <param name="SubjectName">Its qualified name; null for a level, or where it is gone.</param>
-public sealed record StateKeepsDto(InstanceType Level, string? SlotName, Guid? SubjectId, string? SubjectName);
+public sealed record StateFileInstanceDto(InstanceType InstanceType, string? SlotName, Guid? SubjectId, string? SubjectName);
 
 /// <summary>
 /// One version of kept state, as a group wrote it. It never holds the content, which only the group's tool reads.

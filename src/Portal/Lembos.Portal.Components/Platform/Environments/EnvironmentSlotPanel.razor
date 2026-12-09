@@ -20,7 +20,7 @@
 {
     <SlotStatePanel EnvironmentId="@Environment.Id"
                     SlotName="@declaredSlot.Name"
-                    State="@marked.SlotState"
+                    State="@marked.SlotStatus"
                     DrainingUntil="@marked.DrainingUntil"
                     StateReason="@marked.StateReason"
                     StateChangedAt="@marked.StateChangedAt"
@@ -37,14 +37,14 @@
 *@
 @if (Slot.Instance is { } standingSlot)
 {
-    @if (standingSlot.Lifecycle is InstanceLifecycle.Terminating)
+    @if (standingSlot.Lifecycle is InstanceLifecycle.TearingDown)
     {
         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-3">
             Being torn down. Its drain and the teardown of each level are steps of its teardown —
             <MudLink Href="@LatestWorkHref(standingSlot)" Typo="Typo.body2">follow it in Activity</MudLink>.
         </MudAlert>
     }
-    else if (standingSlot.Lifecycle is InstanceLifecycle.Terminated)
+    else if (standingSlot.Lifecycle is InstanceLifecycle.TornDown)
     {
         @* Gone, on purpose. Its state and last observation
            would describe a slot that no longer stands, so this is
@@ -88,7 +88,7 @@
 
 }
 
-@if (Slot.Instance is { Lifecycle: InstanceLifecycle.Terminated })
+@if (Slot.Instance is { Lifecycle: InstanceLifecycle.TornDown })
 {
     @* Said by the notice above; nothing here stands to describe. *@
 }
@@ -175,7 +175,7 @@ else
                                     ? $"No — {StatusPresentation.Label(instance.Lifecycle).ToLowerInvariant()}"
                                     : !instance.IsStanding
                                         ? "No — its slot level is not built yet"
-                                    : $"No — slot {(instance.SlotState is { } state ? StatusPresentation.Label(state) : "undeclared").ToLowerInvariant()}")
+                                    : $"No — slot {(instance.SlotStatus is { } state ? StatusPresentation.Label(state) : "undeclared").ToLowerInvariant()}")
                         </MudText>
                     </Property>
                     <Property Name="Last observed">

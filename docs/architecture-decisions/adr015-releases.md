@@ -27,7 +27,7 @@ timers; or a stored record of the release that the Orchestrator moves on wheneve
 A `ReleaseGraph` — nodes and edges — is a value object on the `InstanceSpecVersion`, frozen at publish. A node is an
 environment, entered once; an edge says only that one node follows another, or that a node is entered straight after
 release. **The path says where and in what order, and nothing else.** Who has to agree before a release goes
-somewhere, and what refuses it, is promotion-time policy's ([ADR006](./adr006-three-layer-authorization.md)) — the
+somewhere, and what refuses it, is on-release policy's ([ADR006](./adr006-three-layer-authorization.md)) — the
 same for every path into that place, which a condition an author could leave off an edge would not be. It is a graph,
 not a sequence, because a production fan-out across regions branches. Invariants: acyclic, every node reachable, keys
 unique, no environment named twice, every node naming an environment the version's intent resolves to. **The order
@@ -113,21 +113,21 @@ Each environment the path enters is laid out between two gates, in the order the
 
   | Step          | Type               | Does                                                                                                         |
   |---------------|--------------------|--------------------------------------------------------------------------------------------------------------|
-  | `policy`      | `EvaluatePolicy`   | Asks promotion-time policy, and waits there for the people it asks for. A verdict that blocks fails the step |
+  | `policy`      | `EvaluatePolicy`   | Asks on-release policy, and waits there for the people it asks for. A verdict that blocks fails the step     |
   | `destination` | `AwaitDestination` | Waits until nothing holds the environment, then places the release there                                     |
 
-  Promotion-time policy is asked first because it sets the queue's discipline. The entry gate asks no pre-deploy or
-  decommission policy: each group behind it asks them of its own plan.
+  On-release policy is asked first because it sets the queue's discipline. The entry gate asks no before-deploy or
+  before-teardown policy: each group behind it asks them of its own plan.
 - **A release step group per slot** the version places there (`{node}/{slot}`), after the entry gate and the groups of
   the slots it depends on — in the stage's own rounds, where it has them, each slot after every slot of the nearest
   earlier round the release deploys to (`SlotOrder.WaitsInRounds`); else in the environment's version in force when
   the release is made, through slots the release does not deploy to. Slots depending on nothing go together as the
   gate passes. It deploys as an apply does
-  ([ADR012](./adr012-workflows.md)), and its `policy` step asks plan-time and pre-deploy policy of its plan; a
+  ([ADR012](./adr012-workflows.md)), and its `policy` step asks on-plan and before-deploy policy of its plan; a
   component's carries the release's build.
 - **A teardown step group per placement the version no longer names there** (`{node}/{slot}/teardown`), after the
   deploys there that nothing else follows, so the new placements stand before the old ones go. Its `policy` step asks
-  plan-time and decommission policy of its destroy plan. A component's is uninstalled, a resource's destroyed with the
+  on-plan and before-teardown policy of its destroy plan. A component's is uninstalled, a resource's destroyed with the
   grace and the snapshot its retention gives. A resource its retention protects, or that a component standing beside
   it depends on, is left standing and gets no group.
 - **An exit gate** (`exit-` and the node's key), after every group of the environment. Its one step, `exit`
@@ -194,7 +194,7 @@ meanwhile would deploy the moment it was lifted, on a decision taken before what
 What is already applying finishes. The API says why beside each approval it holds. Work started by hand is not held: it
 is how somebody troubleshoots.
 
-How a destination's queue behaves is a **policy's**, set on a `PromotionTime` version — shown and chosen on the policy's
+How a destination's queue behaves is a **policy's**, set on a `OnRelease` version — shown and chosen on the policy's
 page — and scoped like any other. The narrowest scope wins. Of two equally narrow, In order wins over Newest wins,
 because deploying every release in turn loses nothing somebody meant. Of Newest wins and Alongside, Newest wins decides,
 because it still keeps one release at a time on the destination:
@@ -214,7 +214,7 @@ approval asked are told it no longer waits for them.
 
 ### People act on a destination
 
-**Policy is judged when a destination is entered.** Its `policy` step evaluates the `PromotionTime` phase
+**Policy is judged when a destination is entered.** Its `policy` step evaluates the `OnRelease` phase
 ([ADR006](./adr006-three-layer-authorization.md)) for the subject and, for a component, the build: a blocking verdict
 fails the step. A policy asking for approvers holds the same step, counted the way a plan's approvals are: each policy
 is agreed to on its own, by distinct people from its scope who hold `automation:workflows:approve`, and a person agrees
@@ -223,7 +223,7 @@ release into production, and its slots then go in their order without asking aga
 every entry gate.
 
 **A version's path says what each entry gate asks, before any release is made.** The server works it out per
-environment from the gate's own evaluation (the spec's `entryGates`): the promotion-time policies that apply there,
+environment from the gate's own evaluation (the spec's `entryGates`): the on-release policies that apply there,
 each with who has to agree and what it checks, and any freeze or suspension. Only the build is missing, so a rule
 that reads it (`artifact.is-signed`) is shown as a check made on each build. A rule on a fact no release brings to the
 gate is undecided there and refuses every release, as at the gate. It is read for the spec, not per version, because
@@ -293,7 +293,7 @@ changes nothing, so duplicated and missed events are harmless.
 
 Conditions that wait on the clock or call out — release windows, a bake time before the next stage, an external
 check, approval timeouts — belong in Temporal when they are built, as short workflows or delayed triggers reporting
-back as events, and are stated as promotion-time policy rather than on the path. None is built yet; each is recorded in
+back as events, and are stated as on-release policy rather than on the path. None is built yet; each is recorded in
 [LEP0001](../../leps/0001-deferred-capability-register/README.md#delivery).
 
 ---
@@ -338,7 +338,7 @@ back as events, and are stated as promotion-time policy rather than on the path.
   is made is the whole release, and its groups are what the stages are drawn from.
 - **A shared promotion-path aggregate** — cannot know a per-version set of environments and slots, and becomes a
   second statement of the intent, free to disagree.
-- **Gates and triggers on the path's edges** — an approval gate beside promotion-time policies is two ways to say one
+- **Gates and triggers on the path's edges** — an approval gate beside on-release policies is two ways to say one
   thing, which can disagree, and a gate an author can leave off is no guardrail. The one gate with a rule of its own is
   the publish-time production rule.
 - **A post-deployment approval** — a person agreeing after the fact that a deployment counts, held in flight while

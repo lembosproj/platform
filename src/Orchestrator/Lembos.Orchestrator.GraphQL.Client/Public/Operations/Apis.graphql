@@ -243,8 +243,8 @@ query GetApiSpecVersion($id: UUID!, $versionTag: String!) {
   }
 }
 
-mutation DraftApiSpecVersion($input: DraftApiSpecVersionInput!) {
-  draftApiSpecVersion(input: $input) {
+mutation StartApiSpecDraft($input: StartApiSpecDraftInput!) {
+  startApiSpecDraft(input: $input) {
     ...PayloadErrors
     api {
       id
@@ -290,8 +290,8 @@ mutation DiscardApiSpecDraft($input: DiscardApiSpecDraftInput!) {
   }
 }
 
-mutation PublishApiSpecDraftVersion($input: PublishApiSpecDraftVersionInput!) {
-  publishApiSpecDraftVersion(input: $input) {
+mutation PublishApiSpecDraft($input: PublishApiSpecDraftInput!) {
+  publishApiSpecDraft(input: $input) {
     ...PayloadErrors
     api {
       id

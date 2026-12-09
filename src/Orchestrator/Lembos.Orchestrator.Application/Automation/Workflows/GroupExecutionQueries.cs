@@ -15,7 +15,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// <param name="SubjectName">
 /// The component's or resource's name, or the environment's name for one of its levels.
 /// </param>
-/// <param name="Level">
+/// <param name="InstanceType">
 /// What it worked on: a component's or resource's placement, or an environment's foundation or slot.
 /// </param>
 /// <param name="Error">What the step that failed said, where one failed.</param>
@@ -32,7 +32,7 @@ public sealed record GroupExecutionSummaryDto(
     Guid? EnvironmentId,
     string? EnvironmentName,
     string? SlotName,
-    InstanceType? Level,
+    InstanceType? InstanceType,
     StepStatus Status,
     DateTimeOffset? ReachedAt,
     DateTimeOffset? EndedAt,

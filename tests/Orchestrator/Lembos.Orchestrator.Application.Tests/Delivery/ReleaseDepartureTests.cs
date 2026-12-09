@@ -87,7 +87,7 @@ public class ReleaseDepartureTests
             .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
 
         var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);
-        Assert.AreEqual(ReadinessState.Caution, placement.State);
+        Assert.AreEqual(ReadinessStatus.Caution, placement.Status);
         Assert.Contains($"Leaves {scenario.Environment.Name} · {scenario.SlotName}", placement.Note);
         Assert.Contains("as the release starts", placement.Note);
     }
@@ -129,7 +129,7 @@ public class ReleaseDepartureTests
             .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
 
         var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);
-        Assert.AreEqual(ReadinessState.Caution, placement.State);
+        Assert.AreEqual(ReadinessStatus.Caution, placement.Status);
         Assert.Contains($"Slot '{SlotDefinition.DefaultSlotName}' of {prod.Name} is not built yet", placement.Note);
         Assert.DoesNotContain($"of {scenario.Environment.Name} is not built", placement.Note);
     }

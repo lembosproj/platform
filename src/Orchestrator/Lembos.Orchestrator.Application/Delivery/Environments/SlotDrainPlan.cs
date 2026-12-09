@@ -22,9 +22,9 @@ public enum SlotOccupantAction
 {
     /// <summary>
     /// Nothing is needed from its owner. The spec also names another slot of this environment, so the workload keeps
-    /// running there and this instance is terminated.
+    /// running there and this instance is torn down.
     /// </summary>
-    Terminate = 1,
+    TearDown = 1,
 
     /// <summary>
     /// A new spec version that picks another slot. The platform does not move it automatically, because a single slot
@@ -87,7 +87,7 @@ public sealed record SlotReleaseNodeModel(
 /// <summary>
 /// Every occupant of one slot, and what moving each one off needs.
 /// </summary>
-/// <param name="SlotState">
+/// <param name="SlotStatus">
 /// The slot's state, from its instance. Null when the version in force declares no such slot, or when the slot was
 /// never realised.
 /// </param>
@@ -111,7 +111,7 @@ public sealed record SlotDrainPlanModel(
     Guid EnvironmentId,
     string EnvironmentName,
     string SlotName,
-    SlotState? SlotState,
+    SlotStatus? SlotStatus,
     DateTimeOffset? Deadline,
     bool IsOverdue,
     bool IsEmpty,
@@ -139,7 +139,7 @@ internal static class SlotDrainPlanning
         [
             .. (await workloadInstances.GetByEnvironmentAsync(environmentId, ct))
                 .Where(instance => string.Equals(instance.SlotName, slotName, StringComparison.Ordinal)
-                    && instance.Lifecycle != InstanceLifecycle.Terminated)
+                    && instance.Lifecycle != InstanceLifecycle.TornDown)
                 .OrderBy(instance => instance.SubjectRef.Type, StringComparer.Ordinal)
                 .ThenBy(instance => instance.SubjectRef.Id)
         ];
@@ -178,7 +178,7 @@ internal static class SlotDrainPlanning
             var subjectName = await SubjectNameAsync(instance.SubjectRef, components, resources, ct);
 
             // Leaving already has nothing left to ask for; otherwise the act is its owner's, and offered to them.
-            var leaving = instance.Lifecycle == InstanceLifecycle.Terminating;
+            var leaving = instance.Lifecycle == InstanceLifecycle.TearingDown;
             var leavingWorkflowId = leaving ? (await executions.FindHolderAsync(instance.Id, ct))?.WorkflowId : null;
             var canTearDown = !leaving && await ownership.ReachesAsync(instance.OwnerId, ct);
 
@@ -223,7 +223,7 @@ internal static class SlotDrainPlanning
             slot is null ? null : realisation?.State,
             slot is null ? null : realisation?.DrainingUntil,
             IsOverdue: slot is not null
-                       && realisation is { State: SlotState.Draining, DrainingUntil: { } until }
+                       && realisation is { State: SlotStatus.Draining, DrainingUntil: { } until }
                        && until <= now
                        && occupants.Count > 0,
             IsEmpty: occupants.Count == 0,
@@ -258,7 +258,7 @@ internal static class SlotDrainPlanning
             canTearDown,
             leavingWorkflowId);
 
-        if (instance.Lifecycle == InstanceLifecycle.Terminating)
+        if (instance.Lifecycle == InstanceLifecycle.TearingDown)
             return Occupant(SlotOccupantAction.Leaving, false, "Already being terminated.");
 
         var version = spec?.EffectiveVersion;
@@ -291,7 +291,7 @@ internal static class SlotDrainPlanning
             .ToList();
 
         return elsewhere.Count > 0
-            ? Occupant(SlotOccupantAction.Terminate, false,
+            ? Occupant(SlotOccupantAction.TearDown, false,
                 $"Also runs in {string.Join(", ", elsewhere.Select(slot => $"'{slot}'"))}, so this instance "
                 + "is terminated and nothing else changes.")
             : Occupant(SlotOccupantAction.NewSpecVersion, true,

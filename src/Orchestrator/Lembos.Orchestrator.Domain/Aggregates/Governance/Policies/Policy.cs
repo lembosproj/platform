@@ -297,31 +297,31 @@ public class Policy : PublishableEntity<Principal, Group, PolicyVersion>, IAggre
     {
         ArgumentNullException.ThrowIfNull(version);
 
-        var promotion = version.EvaluationPhase == PolicyEvaluationPhase.PromotionTime;
+        var onRelease = version.EvaluationPhase == PolicyEvaluationPhase.OnRelease;
 
         List<ReadinessItem> items =
         [
-            new(PolicySections.Enforcement, ReadinessState.Ready,
+            new(PolicySections.Enforcement, ReadinessStatus.Ready,
                 $"{version.Enforcement}, asked {Phrase(version.EvaluationPhase)}."),
-            new(PolicySections.Conditions, ReadinessState.Ready, version.Conditions.Count switch
+            new(PolicySections.Conditions, ReadinessStatus.Ready, version.Conditions.Count switch
             {
                 0 => "Everything in its scope.",
                 1 => "1 condition.",
                 var count => $"{count} conditions."
             }),
-            new(PolicySections.Rules, ReadinessState.Ready, version.Rules.Count switch
+            new(PolicySections.Rules, ReadinessStatus.Ready, version.Rules.Count switch
             {
                 0 => "No rules.",
                 1 => "1 rule.",
                 var count => $"{count} rules."
             }),
-            new(PolicySections.Approval, ReadinessState.Ready,
+            new(PolicySections.Approval, ReadinessStatus.Ready,
                 version.ApprovalRequirement is { } approval ? $"Needs {approval}." : "Nobody has to agree.")
         ];
 
-        if (promotion || version.ReleaseQueue is not null)
+        if (onRelease || version.ReleaseQueue is not null)
         {
-            items.Add(new ReadinessItem(PolicySections.ReleaseQueue, ReadinessState.Ready,
+            items.Add(new ReadinessItem(PolicySections.ReleaseQueue, ReadinessStatus.Ready,
                 version.ReleaseQueue switch
                 {
                     ReleaseQueueDiscipline.InOrder => "In the order they arrive.",
@@ -333,14 +333,14 @@ public class Policy : PublishableEntity<Principal, Group, PolicyVersion>, IAggre
 
         if (!version.AsksForAnything)
         {
-            items.Add(new ReadinessItem(PolicySections.Rules, ReadinessState.Blocked,
+            items.Add(new ReadinessItem(PolicySections.Rules, ReadinessStatus.Blocked,
                 "It asks for nothing — no rule, approval or release queue — and would pass everything it covers."));
         }
 
-        if (version.ReleaseQueue is not null && !promotion)
+        if (version.ReleaseQueue is not null && !onRelease)
         {
-            items.Add(new ReadinessItem(PolicySections.ReleaseQueue, ReadinessState.Blocked,
-                "Only a promotion-time version says how releases queue — nothing else is asked about it."));
+            items.Add(new ReadinessItem(PolicySections.ReleaseQueue, ReadinessStatus.Blocked,
+                "Only an on-release version says how releases queue — nothing else is asked about it."));
         }
 
         // What the phase always supplies decides some rows before anything is asked: a condition it never meets means
@@ -361,14 +361,14 @@ public class Policy : PublishableEntity<Principal, Group, PolicyVersion>, IAggre
 
             foreach (var condition in version.Conditions.Where(NeverHolds))
             {
-                items.Add(new ReadinessItem(PolicySections.Conditions, ReadinessState.Blocked,
+                items.Add(new ReadinessItem(PolicySections.Conditions, ReadinessStatus.Blocked,
                     $"\"{condition}\" never holds {Phrase(version.EvaluationPhase)}, where {Fixed(fixedFacts, condition.Fact)} — "
                     + "the version would apply to nothing."));
             }
 
             foreach (var rule in version.Rules.Where(NeverHolds))
             {
-                items.Add(new ReadinessItem(PolicySections.Rules, ReadinessState.Blocked,
+                items.Add(new ReadinessItem(PolicySections.Rules, ReadinessStatus.Blocked,
                     $"\"{rule}\" never holds {Phrase(version.EvaluationPhase)}, where {Fixed(fixedFacts, rule.Fact)} — "
                     + "it would fail everything it covers."));
             }
@@ -376,7 +376,7 @@ public class Policy : PublishableEntity<Principal, Group, PolicyVersion>, IAggre
 
         if (version.ExternalEvaluatorRef is { } evaluator)
         {
-            items.Add(new ReadinessItem(PolicySections.Rules, ReadinessState.Caution,
+            items.Add(new ReadinessItem(PolicySections.Rules, ReadinessStatus.Caution,
                 $"It delegates to '{evaluator}', which is never consulted, so it decides nothing it covers."));
         }
 
@@ -391,10 +391,10 @@ public class Policy : PublishableEntity<Principal, Group, PolicyVersion>, IAggre
 
     private static string Phrase(PolicyEvaluationPhase phase) => phase switch
     {
-        PolicyEvaluationPhase.PlanTime => "at plan time",
-        PolicyEvaluationPhase.PreDeploy => "before deploying",
-        PolicyEvaluationPhase.PromotionTime => "at promotion",
-        PolicyEvaluationPhase.DecommissionTime => "at decommission",
+        PolicyEvaluationPhase.OnPlan => "on plan",
+        PolicyEvaluationPhase.BeforeDeploy => "before deploying",
+        PolicyEvaluationPhase.OnRelease => "on release",
+        PolicyEvaluationPhase.BeforeTeardown => "before teardown",
         _ => phase.ToString()
     };
 

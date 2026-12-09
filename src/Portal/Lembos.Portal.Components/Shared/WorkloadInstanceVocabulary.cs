@@ -44,8 +44,8 @@ public static class InstanceLifecycles
     /// is recorded with nothing running yet. That is exactly the state a component is in before its first deployment,
     /// so refusing a rollout there would refuse the rollout that makes it <see cref="InstanceLifecycle.Live"/>.
     /// <para>
-    /// <see cref="InstanceLifecycle.Terminating"/> does not count: the instance is being emptied, and installing into
-    /// it would undo the drain. Nor does <see cref="InstanceLifecycle.Terminated"/>, which is a record, not a place.
+    /// <see cref="InstanceLifecycle.TearingDown"/> does not count: the instance is being emptied, and installing into
+    /// it would undo the drain. Nor does <see cref="InstanceLifecycle.TornDown"/>, which is a record, not a place.
     /// </para>
     /// </remarks>
     public static bool AcceptsRollout(InstanceLifecycle? lifecycle) =>
@@ -58,7 +58,7 @@ public static class InstanceLifecycles
     /// work off eu-west" and "eu-west is being torn down" do not read as one thing.
     /// </remarks>
     public static bool IsGoingAway(InstanceLifecycle lifecycle) =>
-        lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated;
+        lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown;
 }
 
 /// <summary>

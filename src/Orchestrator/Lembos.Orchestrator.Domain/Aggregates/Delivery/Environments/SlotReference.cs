@@ -9,7 +9,7 @@ namespace Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 /// A slot name means nothing on its own, since two environments may each declare <c>eu-west</c>. Anything that
 /// points at a slot across environments points at this pair.
 /// </remarks>
-public sealed class SlotRef : ValueObject
+public sealed class SlotReference : ValueObject
 {
     public EntityRef EnvironmentRef { get; private set; } = null!;
 
@@ -17,9 +17,9 @@ public sealed class SlotRef : ValueObject
     public string SlotName { get; private set; } = null!;
 
     // EF Core
-    private SlotRef() { }
+    private SlotReference() { }
 
-    public SlotRef(EntityRef environmentRef, string slotName)
+    public SlotReference(EntityRef environmentRef, string slotName)
     {
         ArgumentNullException.ThrowIfNull(environmentRef);
 
@@ -33,7 +33,7 @@ public sealed class SlotRef : ValueObject
         SlotName = SlotDefinition.NormaliseName(slotName);
     }
 
-    public static SlotRef In(Guid environmentId, string slotName) =>
+    public static SlotReference In(Guid environmentId, string slotName) =>
         new(EntityRef.To(DeliveryEntityTypes.Environment, environmentId), slotName);
 
     public override string ToString() => $"{EnvironmentRef}/{SlotName}";

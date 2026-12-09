@@ -26,7 +26,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 
 /// <summary>
 /// Makes the provision that builds a published environment version (ADR012). It has the foundation's group, then each
-/// slot's group, behind a gate. The gate waits for the provision's turn and then asks pre-deploy policy.
+/// slot's group, behind a gate. The gate waits for the provision's turn and then asks before-deploy policy.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -159,8 +159,8 @@ internal static class EnvironmentProvision
     /// down.
     /// </summary>
     internal static bool IsLeftOut(SlotInstance slot) =>
-        slot.State == SlotState.Draining
-        || slot.Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated;
+        slot.State == SlotStatus.Draining
+        || slot.Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown;
 
     /// <summary>
     /// Whether a slot is declared and waits for a provision to build it, so that a release cannot deploy there yet. A
@@ -204,7 +204,7 @@ internal static class EnvironmentProvision
 /// <para>
 /// <b>When its turn comes</b>, one save does all of this. What it builds is asked to be what its version says. A slot
 /// emptied or torn down since the provision was made is passed over. So is the foundation, where it already stands as
-/// asked and slots stand on it. Pre-deploy policy is asked about what is left. The first levels are reached, and that
+/// asked and slots stand on it. Before-deploy policy is asked about what is left. The first levels are reached, and that
 /// holds them for this provision. A verdict that blocks fails the gate, and nothing is built. Retry asks again.
 /// </para>
 /// <para>
@@ -374,7 +374,7 @@ internal sealed class PassProvisionQueueCommandHandler(
             levels = [.. levels.Where(group => group != foundationGroup)];
         }
 
-        // Its turn: each level's policy step asks pre-deploy policy of its own plan.
+        // Its turn: each level's policy step asks before-deploy policy of its own plan.
         gate.CompleteStep(Keys.Queue, new AwaitQueueReport(0, 0, Waited(gate)), by);
 
         // Reached in the same save that found them free, so nothing else takes them in between.

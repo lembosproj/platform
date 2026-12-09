@@ -26,7 +26,7 @@ internal static class SlotAdmission
     internal static bool TakesRollouts(
         Domain.Aggregates.Delivery.Environments.Environment environment,
         SlotInstance instance) =>
-        instance is { IsStanding: true, State: not SlotState.Draining }
+        instance is { IsStanding: true, State: not SlotStatus.Draining }
         && environment.EffectiveVersion?.FindSlot(instance.SlotName) is not null;
 
     /// <summary>Why a realisation refuses new work, in the words an operator needs.</summary>

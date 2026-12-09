@@ -33,7 +33,7 @@ public sealed record SpecDeliveryView(DeliveryDesign? Design, string? Undrawn)
                     .Where(slot => slot.Name is { Length: > 0 })
                     .Select(slot => environment.Instances.FirstOrDefault(instance =>
                             string.Equals(instance.SlotName, slot.Name, StringComparison.Ordinal)) is { } instance
-                        ? new DesignSlot(slot.Name, slot.DependsOn ?? [], instance.SlotState?.ToString(), Realised: true, instance.DrainingUntil)
+                        ? new DesignSlot(slot.Name, slot.DependsOn ?? [], instance.SlotStatus?.ToString(), Realised: true, instance.DrainingUntil)
                         : new DesignSlot(slot.Name, slot.DependsOn ?? [], Realised: false))
             ]))
     ];

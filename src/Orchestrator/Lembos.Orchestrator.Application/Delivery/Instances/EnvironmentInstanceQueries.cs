@@ -77,7 +77,7 @@ public sealed record FoundationInstanceModel(
 /// which is a change made outside Lembos to what stands. Health is left out. An environment that runs exactly the right
 /// substrate but is unhealthy has an operational problem, not a convergence problem.
 /// </param>
-/// <param name="SlotState">
+/// <param name="SlotStatus">
 /// Whether work may land here — <c>Schedulable</c>, <c>Cordoned</c> or <c>Draining</c>. It is kept on the instance.
 /// Null when the environment's version in force no longer declares the slot.
 /// </param>
@@ -107,7 +107,7 @@ public sealed record SlotInstanceModel(
     bool IsOutOfDate,
     bool IsLive,
     bool IsStanding,
-    SlotState? SlotState,
+    SlotStatus? SlotStatus,
     bool IsSchedulable,
     DateTimeOffset? DesiredSetAt,
     DateTimeOffset? ObservedAt,

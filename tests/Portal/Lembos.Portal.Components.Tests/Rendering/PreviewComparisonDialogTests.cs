@@ -31,7 +31,7 @@ public sealed class PreviewComparisonDialogTests : PortalTestContext
             Levels = Stub.ListFor<IPreviewComparisonFields>(nameof(IPreviewComparisonFields.Levels),
                 new
                 {
-                    Level = InstanceType.Foundation,
+                    InstanceType = InstanceType.Foundation,
                     SlotName = (string?)null,
                     Matches = (bool?)true,
                     ByResource = false,
@@ -41,7 +41,7 @@ public sealed class PreviewComparisonDialogTests : PortalTestContext
                 },
                 new
                 {
-                    Level = InstanceType.Slot,
+                    InstanceType = InstanceType.Slot,
                     SlotName = (string?)"eu-west",
                     Matches = (bool?)false,
                     ByResource = true,

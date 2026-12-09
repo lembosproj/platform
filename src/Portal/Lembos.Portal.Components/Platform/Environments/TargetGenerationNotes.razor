@@ -3,18 +3,18 @@
     not yet run, or as the field a level did not publish, rather than as nothing at all.
 *@
 
-@foreach (var generation in Generations.Where(candidate => candidate.State != TargetGenerationState.Generated))
+@foreach (var generation in Generations.Where(candidate => candidate.Status != TargetGenerationStatus.Generated))
 {
-    <MudAlert Severity="@(generation.State == TargetGenerationState.Unresolved ? Severity.Warning : Severity.Info)"
+    <MudAlert Severity="@(generation.Status == TargetGenerationStatus.Unresolved ? Severity.Warning : Severity.Info)"
               Variant="Variant.Outlined" Dense="true" Class="mt-2">
         <MudText Typo="Typo.body2">
             No @ExecutionTargetTypes.Label(generation.Type) @(generation.SlotName is null ? "shared by every slot" : "for this slot") yet —
-            @(generation.State switch
+            @(generation.Status switch
             {
-                TargetGenerationState.AwaitingBuild => generation.SlotName is null
+                TargetGenerationStatus.AwaitingBuild => generation.SlotName is null
                     ? "the foundation has not been built."
                     : "the level that makes it has not been built here.",
-                TargetGenerationState.Pending => "every field resolves; the next build report makes it.",
+                TargetGenerationStatus.Pending => "every field resolves; the next build report makes it.",
                 _ => "the last build did not produce what its connection reads:"
             })
         </MudText>

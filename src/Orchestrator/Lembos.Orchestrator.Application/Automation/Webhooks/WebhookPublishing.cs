@@ -282,7 +282,7 @@ internal sealed class PublishWebhookEventsCommandHandler(
     }
 
     /// <summary>
-    /// A release going into an environment. It is published for the approvals that promotion-time policy asks for, and
+    /// A release going into an environment. It is published for the approvals that on-release policy asks for, and
     /// for a failure that stops the release there (a block, a quarantined build, a dependency that cannot be read). Its
     /// start and end are not published, because what it deploys there is each placement's own group. It is in no slot
     /// (ADR020).

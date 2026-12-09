@@ -640,11 +640,11 @@ public class WorkflowRepositoryTests
         WorkflowStepType.AwaitDestination => new AwaitDestinationReport(ReleaseQueueDiscipline.InOrder, Behind: ResolvedTarget),
         WorkflowStepType.ExitDestination => new ExitDestinationReport(Deployed: 1, TakenAway: 0),
         WorkflowStepType.EvaluatePolicy => new EvaluatePolicyReport(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
             [
-                new PolicyEvaluation(ResolvedTarget, ResolvedTarget, "Tagged", PolicyEvaluationPhase.PlanTime,
+                new PolicyEvaluation(ResolvedTarget, ResolvedTarget, "Tagged", PolicyEvaluationPhase.OnPlan,
                     PolicyEnforcement.Enforce, "tags.owner is present", PolicyOutcome.Fail, "No owner tag."),
-                new PolicyEvaluation(ResolvedTarget, ResolvedTarget, "Four eyes", PolicyEvaluationPhase.PreDeploy,
+                new PolicyEvaluation(ResolvedTarget, ResolvedTarget, "Four eyes", PolicyEvaluationPhase.BeforeDeploy,
                     PolicyEnforcement.Enforce, "a second person agrees", PolicyOutcome.Pass, null, requiredApprovals: 1,
                     approverScope: ApproverScope.OwningGroupAndAbove)
             ],

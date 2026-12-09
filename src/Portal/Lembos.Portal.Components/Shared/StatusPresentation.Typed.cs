@@ -35,7 +35,7 @@ public static partial class StatusPresentation
         PlacementRuleStatus value => For(value),
         PolicyStatus value => For(value),
         PrincipalStatus value => For(value),
-        SlotState value => For(value),
+        SlotStatus value => For(value),
         VerificationStatus value => For(value),
         ApiStatus value => Archived(value == ApiStatus.Archived),
         BusinessDomainStatus value => Archived(value == BusinessDomainStatus.Archived),
@@ -145,8 +145,8 @@ public static partial class StatusPresentation
         InstanceLifecycle.Live => Neutral,
         InstanceLifecycle.Pending => new StatusStyle(Color.Info,
             Explanation: "Asked for, not yet built. Drift is not computed for these."),
-        InstanceLifecycle.Terminating => new StatusStyle(Color.Warning, Explanation: "Being removed."),
-        InstanceLifecycle.Terminated => new StatusStyle(Color.Default, Muted: true,
+        InstanceLifecycle.TearingDown => new StatusStyle(Color.Warning, Explanation: "Being removed."),
+        InstanceLifecycle.TornDown => new StatusStyle(Color.Default, Muted: true,
             Explanation: "Removed. Kept as a record so history stays readable.")
     };
 
@@ -200,11 +200,11 @@ public static partial class StatusPresentation
         PrincipalStatus.Archived => ArchivedStyle
     };
 
-    private static StatusStyle For(SlotState state) => state switch
+    private static StatusStyle For(SlotStatus state) => state switch
     {
-        SlotState.Schedulable => Neutral,
-        SlotState.Cordoned => new StatusStyle(Color.Info, Explanation: "Held: what is here stays and is kept current; nothing new lands."),
-        SlotState.Draining => new StatusStyle(Color.Warning, Explanation: "Draining: being emptied. Nothing new lands, and nothing is rebuilt here.")
+        SlotStatus.Schedulable => Neutral,
+        SlotStatus.Cordoned => new StatusStyle(Color.Info, Explanation: "Held: what is here stays and is kept current; nothing new lands."),
+        SlotStatus.Draining => new StatusStyle(Color.Warning, Explanation: "Draining: being emptied. Nothing new lands, and nothing is rebuilt here.")
     };
 
     private static StatusStyle For(VerificationStatus status) => status switch

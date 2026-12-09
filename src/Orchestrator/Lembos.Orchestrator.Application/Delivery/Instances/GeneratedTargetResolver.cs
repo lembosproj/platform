@@ -11,7 +11,7 @@ using Environment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments.
 namespace Lembos.Orchestrator.Application.Delivery.Instances;
 
 /// <summary>The status of a declared target, read against what its levels last produced.</summary>
-public enum TargetGenerationState
+public enum TargetGenerationStatus
 {
     /// <summary>Made, and accepting work.</summary>
     Generated = 1,
@@ -180,7 +180,7 @@ internal static class GeneratedTargetResolver
     internal sealed record GeneratedTargetReport(
         TargetGeneration Generation,
         string? SlotName,
-        TargetGenerationState State,
+        TargetGenerationStatus Status,
         ExecutionTarget? Target,
         IReadOnlyList<string> Unresolved);
 
@@ -217,8 +217,8 @@ internal static class GeneratedTargetResolver
             .ToList();
 
         var standing = instances
-            .Where(instance => instance.Lifecycle is not (InstanceLifecycle.Terminating
-                or InstanceLifecycle.Terminated))
+            .Where(instance => instance.Lifecycle is not (InstanceLifecycle.TearingDown
+                or InstanceLifecycle.TornDown))
             .ToList();
 
         var diagnoses = new List<GeneratedTargetReport>();
@@ -263,16 +263,16 @@ internal static class GeneratedTargetResolver
         ExecutionTarget? target)
     {
         if (completing is null)
-            return new GeneratedTargetReport(generation, slotName, TargetGenerationState.AwaitingBuild, target, []);
+            return new GeneratedTargetReport(generation, slotName, TargetGenerationStatus.AwaitingBuild, target, []);
 
         var (_, unresolved) = generation.Resolve(context);
 
         if (unresolved.Count > 0)
-            return new GeneratedTargetReport(generation, slotName, TargetGenerationState.Unresolved, target, unresolved);
+            return new GeneratedTargetReport(generation, slotName, TargetGenerationStatus.Unresolved, target, unresolved);
 
         return new GeneratedTargetReport(
             generation, slotName,
-            target is { IsAcceptingWork: true } ? TargetGenerationState.Generated : TargetGenerationState.Pending,
+            target is { IsAcceptingWork: true } ? TargetGenerationStatus.Generated : TargetGenerationStatus.Pending,
             target, []);
     }
 

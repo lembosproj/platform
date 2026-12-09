@@ -135,10 +135,10 @@ internal static class ResourceApplies
     /// verdict that asks one person to agree.
     /// </summary>
     public static EvaluatePolicyReport AsksOneApprover(ApproverScope scope = ApproverScope.OwningGroupAndAbove) => new(
-        [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+        [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
         [
             new PolicyEvaluation(
-                FourEyes, FourEyes, "Four eyes", PolicyEvaluationPhase.PreDeploy, PolicyEnforcement.Enforce,
+                FourEyes, FourEyes, "Four eyes", PolicyEvaluationPhase.BeforeDeploy, PolicyEnforcement.Enforce,
                 "a second person agrees", PolicyOutcome.Pass, message: null, requiredApprovals: 1,
                 approverScope: scope)
         ]);

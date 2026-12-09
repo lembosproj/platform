@@ -422,7 +422,7 @@ specific match, never the union, and the permissive seeded floor — is
 and make a frozen version mean more tomorrow than when it was published. "Singleton" and "every slot" are actions in
 the spec editor that write slot names.
 
-**The ceiling is concrete slots.** Each `AllowedSlots` entry is a `SlotRef` of *(environment, slot name)*, because a
+**The ceiling is concrete slots.** Each `AllowedSlots` entry is a `SlotReference` of *(environment, slot name)*, because a
 bare name like `eu-west` means nothing outside the environment that declares it, and a dimension selector would admit
 a slot added later just because it carried the right tag. A `Deny` rule carries none.
 

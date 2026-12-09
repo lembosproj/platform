@@ -61,7 +61,7 @@ public class DrainWorkflowTests
         Assert.IsFalse(drain.KeepsSlot);
         Assert.IsNull(drain.FindGroup(InstanceWorkflow.Keys.Gate));
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             drain.PolicyCheckpointsOf(level.Key, InstanceWorkflow.Keys.Policy));
         Assert.IsEmpty(drain.PolicyCheckpointsOf(drain.Drain.Key, InstanceWorkflow.Keys.Empty));
         Assert.AreSequenceEqual(["drain-eu"], [.. level.DependsOn]);

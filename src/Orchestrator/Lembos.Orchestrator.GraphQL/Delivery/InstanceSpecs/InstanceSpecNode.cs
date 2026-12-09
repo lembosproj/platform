@@ -42,7 +42,7 @@ public static partial class InstanceSpecNode
 
     /// <summary>
     /// What a release is asked now at the entry gate of each environment that a version of this spec runs in: the
-    /// promotion-time policies that apply there, a freeze, and the subject's releases suspended there (ADR015). One
+    /// on-release policies that apply there, a freeze, and the subject's releases suspended there (ADR015). One
     /// reading serves every version, because what a gate asks depends only on the subject and the environment.
     /// </summary>
     [Operation<GetInstanceSpecEntryGatesQuery>]

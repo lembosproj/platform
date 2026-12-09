@@ -580,7 +580,7 @@ public class WorkflowTriggerMapTests
             correlationId: null));
     }
 
-    // Why: a release's entry gate has a policy step too, which waits for the people promotion-time policy asks for. Its
+    // Why: a release's entry gate has a policy step too, which waits for the people on-release policy asks for. Its
     // passing is the Orchestrator's to act on; read as an instance's policy step, it would start an apply half for a
     // group that runs no tool.
     [TestMethod]

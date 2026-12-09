@@ -146,7 +146,7 @@ fragment PreviewComparisonFields on PreviewComparison {
 # One level, the foundation or a slot: what each side planned there, and the resources they act on differently where
 # both named every change.
 fragment LevelComparisonFields on LevelComparison {
-  level
+  instanceType
   slotName
   matches
   byResource

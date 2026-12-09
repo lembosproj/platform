@@ -7,7 +7,7 @@ namespace Lembos.Portal.Components.Tests;
 [TestClass]
 public class ReadinessBlockerTests
 {
-    private sealed record Item(string Section, ReadinessState State, string Note) : IReadinessSectionFields;
+    private sealed record Item(string Section, ReadinessStatus Status, string Note) : IReadinessSectionFields;
 
     // Why: a refusal is something to fix and a wait is not; naming the wait first sends an author to fix nothing.
     [TestMethod]
@@ -15,8 +15,8 @@ public class ReadinessBlockerTests
     {
         var blocker = Readiness.Blocker(
         [
-            new Item("The artifact", ReadinessState.Pending, "Being checked."),
-            new Item("Outputs", ReadinessState.Blocked, "'host' says nowhere it is read from.")
+            new Item("The artifact", ReadinessStatus.Pending, "Being checked."),
+            new Item("Outputs", ReadinessStatus.Blocked, "'host' says nowhere it is read from.")
         ]);
 
         Assert.AreEqual("Outputs: 'host' says nowhere it is read from.", blocker);
@@ -26,7 +26,7 @@ public class ReadinessBlockerTests
     [TestMethod]
     public void AWaitingSection_WithholdsPublish_AsAWait()
     {
-        var sections = new[] { new Item("The artifact", ReadinessState.Pending, "Being checked.") };
+        var sections = new[] { new Item("The artifact", ReadinessStatus.Pending, "Being checked.") };
 
         Assert.StartsWith("Waiting:", Readiness.Blocker(sections));
     }
@@ -34,7 +34,7 @@ public class ReadinessBlockerTests
     [TestMethod]
     public void ACaution_DoesNotWithholdPublish()
     {
-        Assert.IsNull(Readiness.Blocker([new Item("Applying it", ReadinessState.Caution, "No tool pinned.")]));
+        Assert.IsNull(Readiness.Blocker([new Item("Applying it", ReadinessStatus.Caution, "No tool pinned.")]));
         Assert.IsNull(Readiness.Blocker(null));
     }
 }

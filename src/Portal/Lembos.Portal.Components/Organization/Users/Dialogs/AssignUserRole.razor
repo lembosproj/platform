@@ -29,9 +29,9 @@
 
     private async Task<MutationOutcome> Submit()
     {
-        var result = await Orchestrator.AssignRoleToUser.ExecuteAsync(
-            new AssignRoleToUserInput { Id = Id, RoleId = _role?.Id ?? Guid.Empty });
+        var result = await Orchestrator.AssignUserRole.ExecuteAsync(
+            new AssignUserRoleInput { Id = Id, RoleId = _role?.Id ?? Guid.Empty });
 
-        return MutationOutcome.From(result, data => data.AssignRoleToUser);
+        return MutationOutcome.From(result, data => data.AssignUserRole);
     }
 }

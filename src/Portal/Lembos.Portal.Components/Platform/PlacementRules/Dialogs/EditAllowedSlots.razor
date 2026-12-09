@@ -98,6 +98,6 @@
             new UpdatePlacementRuleAllowedSlotsInput
             {
                 Id = Id,
-                AllowedSlots = [.. _chosen.Select(slot => new SlotRefInput { EnvironmentId = slot.Item1, SlotName = slot.Item2 })]
+                AllowedSlots = [.. _chosen.Select(slot => new SlotReferenceInput { EnvironmentId = slot.Item1, SlotName = slot.Item2 })]
             }), data => data.UpdatePlacementRuleAllowedSlots);
 }

@@ -174,7 +174,7 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
             .ToListAsync(ct);
 
         var placed = await context.WorkloadInstances.AsNoTracking()
-            .Where(instance => subjects.Contains(instance.SubjectRef) && instance.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(instance => subjects.Contains(instance.SubjectRef) && instance.Lifecycle != InstanceLifecycle.TornDown)
             .ToListAsync(ct);
 
         return placed
@@ -197,7 +197,7 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
 
         // What stands is the instance's deployment, kept as one column: narrowed to the component in SQL, then read here.
         var placed = await Detailed()
-            .Where(instance => instance.SubjectRef == component && instance.Lifecycle != InstanceLifecycle.Terminated)
+            .Where(instance => instance.SubjectRef == component && instance.Lifecycle != InstanceLifecycle.TornDown)
             .ToListAsync(ct);
         var running = placed.Where(instance => instance.Deployment?.ArtifactRef?.Id == artifactId).ToList();
         var slots = await DeclaredSlotsForAsync(running, ct);
@@ -210,8 +210,8 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
         CancellationToken ct = default)
     {
         var draining = (await context.SlotInstances.AsNoTracking()
-                .Where(slot => slot.State == SlotState.Draining
-                               && slot.Lifecycle != InstanceLifecycle.Terminated)
+                .Where(slot => slot.State == SlotStatus.Draining
+                               && slot.Lifecycle != InstanceLifecycle.TornDown)
                 .ToListAsync(ct))
             .ToDictionary(slot => (slot.EnvironmentRef.Id, slot.SlotName));
 
@@ -225,7 +225,7 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
 
         var candidates = await OwnedBy(Detailed(), ownerIds)
             .Where(instance => environmentRefs.Contains(instance.EnvironmentRef)
-                && instance.Lifecycle != InstanceLifecycle.Terminated)
+                && instance.Lifecycle != InstanceLifecycle.TornDown)
             .ToListAsync(ct);
 
         return
@@ -303,8 +303,8 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
             instance.Observed.ReportedBy);
 
         // Leaving already is not "must leave": the owner has acted, and the drain plan says so on its own.
-        var mustLeave = slot is { State: SlotState.Draining }
-            && instance.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated);
+        var mustLeave = slot is { State: SlotStatus.Draining }
+            && instance.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown);
         var overdue = mustLeave && slot?.DrainingUntil is { } deadline && deadline <= DateTimeOffset.UtcNow;
 
         var deployment = ReadStoreMapping.ToDeployment(instance.Deployment);

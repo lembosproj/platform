@@ -161,14 +161,14 @@ public sealed class EnvironmentBlueprint : Blueprint
 
         if (environmentVersion.Dimensions.Count > 0)
         {
-            yield return new ReadinessItem(BlueprintSections.Dimensions, ReadinessState.Ready, environmentVersion.Dimensions.Count == 1
+            yield return new ReadinessItem(BlueprintSections.Dimensions, ReadinessStatus.Ready, environmentVersion.Dimensions.Count == 1
                 ? "1 dimension, required of every slot."
                 : $"{environmentVersion.Dimensions.Count} dimensions, required of every slot.");
         }
 
         if (environmentVersion.OutputFallbacks.Count > 0)
         {
-            yield return new ReadinessItem(BlueprintSections.Fallbacks, ReadinessState.Ready, environmentVersion.OutputFallbacks.Count == 1
+            yield return new ReadinessItem(BlueprintSections.Fallbacks, ReadinessStatus.Ready, environmentVersion.OutputFallbacks.Count == 1
                 ? "1 fallback."
                 : $"{environmentVersion.OutputFallbacks.Count} fallbacks.");
 

@@ -84,8 +84,8 @@
     }
 
     private async Task<MutationOutcome> Submit() =>
-        MutationOutcome.From(await Orchestrator.UpdateBlueprintDraftTool.ExecuteAsync(
-            new UpdateBlueprintDraftToolInput
+        MutationOutcome.From(await Orchestrator.SetBlueprintDraftTool.ExecuteAsync(
+            new SetBlueprintDraftToolInput
             {
                 Id = BlueprintId,
                 VersionId = VersionId,
@@ -96,7 +96,7 @@
                     State = Tools.IsModule(_type) ? _state.ToInput() : null
                 },
                 ExpectedConcurrencyToken = Edited.ConcurrencyTokenOf(BlueprintId)
-            }), data => data.UpdateBlueprintDraftTool);
+            }), data => data.SetBlueprintDraftTool);
 
     private static string? Trimmed(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

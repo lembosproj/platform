@@ -20,15 +20,15 @@ public static partial class RoleMutations
             return await Reread(id, mediator, cancellationToken);
         }, RolePayload.Of, RolePayload.Refused);
 
-    [Operation<UpdateRoleNameCommand>]
-    public static Task<RolePayload> UpdateRoleNameAsync(
-        UpdateRoleNameCommand input,
+    [Operation<RenameRoleCommand>]
+    public static Task<RolePayload> RenameRoleAsync(
+        RenameRoleCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<UpdateRoleNameCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<RenameRoleCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, RolePayload.Of, RolePayload.Refused);
 

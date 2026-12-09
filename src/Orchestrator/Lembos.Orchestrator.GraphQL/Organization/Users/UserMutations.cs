@@ -182,27 +182,27 @@ public static partial class UserMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
 
-    [Operation<AssignRoleToUserCommand>]
-    public static Task<UserPayload> AssignRoleToUserAsync(
-        AssignRoleToUserCommand input,
+    [Operation<AssignUserRoleCommand>]
+    public static Task<UserPayload> AssignUserRoleAsync(
+        AssignUserRoleCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<AssignRoleToUserCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<AssignUserRoleCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
 
-    [Operation<RemoveRoleFromUserCommand>]
-    public static Task<UserPayload> RemoveRoleFromUserAsync(
-        RemoveRoleFromUserCommand input,
+    [Operation<RemoveUserRoleCommand>]
+    public static Task<UserPayload> RemoveUserRoleAsync(
+        RemoveUserRoleCommand input,
         IMediator mediator,
         HostErrorMappings host,
         CancellationToken cancellationToken) =>
         MutationPayload.RunAsync(host, async () =>
         {
-            await mediator.SendAsync<RemoveRoleFromUserCommand, Guid>(input, cancellationToken);
+            await mediator.SendAsync<RemoveUserRoleCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, UserPayload.Of, UserPayload.Refused);
     private static async Task<UserModel?> Reread(

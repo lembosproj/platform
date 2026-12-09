@@ -70,14 +70,14 @@ public partial class ImportFromSource : LembosComponentBase
         "input is kept where it still has it, and new ones start with the spec. Outputs read from elsewhere are left alone.";
 
     private async Task<MutationOutcome> Ask() =>
-        MutationOutcome.From(await Orchestrator.ImportFromSource.ExecuteAsync(new ImportFromSourceInput
+        MutationOutcome.From(await Orchestrator.ImportBlueprintDraftInterface.ExecuteAsync(new ImportBlueprintDraftInterfaceInput
         {
             Id = BlueprintId,
             VersionId = VersionId,
             Level = Level,
             Inputs = true,
             Outputs = true
-        }), data => data.ImportFromSource);
+        }), data => data.ImportBlueprintDraftInterface);
 
     private async Task Settle()
     {

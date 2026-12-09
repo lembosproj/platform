@@ -39,7 +39,7 @@
 
     [Parameter] public string Enforcement { get; set; } = nameof(PolicyEnforcement.Enforce);
 
-    [Parameter] public string EvaluationPhase { get; set; } = nameof(PolicyEvaluationPhase.PreDeploy);
+    [Parameter] public string EvaluationPhase { get; set; } = nameof(PolicyEvaluationPhase.BeforeDeploy);
 
     private string _enforcement = string.Empty;
     private string _phase = string.Empty;

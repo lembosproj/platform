@@ -63,7 +63,7 @@ public abstract class InstanceWorkflow : Workflow
     }
 
     /// <summary>
-    /// The policies its work is judged by besides plan time (ADR006): pre-deploy before something is deployed,
+    /// The policies its work is judged by besides plan time (ADR006): before-deploy before something is deployed,
     /// decommission before something is destroyed. A person's request is refused at once where one of them blocks. Each
     /// instance step group's policy step asks them again of its own plan.
     /// </summary>
@@ -84,14 +84,14 @@ public abstract class InstanceWorkflow : Workflow
 
     /// <summary>
     /// The checkpoints a policy step asks (ADR006). An instance step group's policy step asks plan time and the phase
-    /// of its work after its plan: pre-deploy, or decommission for a teardown. A release's entry gate asks promotion
+    /// of its work after its plan: before-deploy, or decommission for a teardown. A release's entry gate asks promotion
     /// time. Empty for any other step.
     /// </summary>
     public IReadOnlyList<PolicyEvaluationPhase> PolicyCheckpointsOf(string groupKey, string stepKey) => (FindGroup(groupKey), stepKey) switch
     {
-        (DestinationStepGroup, Keys.Policy) => [PolicyEvaluationPhase.PromotionTime],
-        (TeardownStepGroup, Keys.Policy) => [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
-        (InstanceStepGroup, Keys.Policy) => [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+        (DestinationStepGroup, Keys.Policy) => [PolicyEvaluationPhase.OnRelease],
+        (TeardownStepGroup, Keys.Policy) => [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
+        (InstanceStepGroup, Keys.Policy) => [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
         _ => []
     };
 

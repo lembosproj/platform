@@ -159,12 +159,12 @@ else
     /// <summary>
     /// What a state keeps, as the server says: a level, or the workload placed in the slot, by its name.
     /// </summary>
-    private static string What(IStateFileFields file) => file.Keeps switch
+    private static string What(IStateFileFields file) => file.Instance switch
     {
-        { Level: InstanceType.Foundation } => "The foundation",
-        { Level: InstanceType.Slot } => "The slot's level",
+        { InstanceType: InstanceType.Foundation } => "The foundation",
+        { InstanceType: InstanceType.Slot } => "The slot's level",
         { SubjectName: { } name } => name,
-        { Level: InstanceType.Resource } => "A resource that is gone",
+        { InstanceType: InstanceType.Resource } => "A resource that is gone",
         { } => "A component that is gone",
         null => file.Address
     };

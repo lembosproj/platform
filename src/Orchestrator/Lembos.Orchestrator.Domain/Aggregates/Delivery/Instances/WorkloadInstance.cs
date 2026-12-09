@@ -194,7 +194,7 @@ public abstract class WorkloadInstance : Instance
     {
         if (desired is null)
             throw new OrchestratorDomainException("A desired state is required.");
-        if (Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException(
                 $"Cannot change the desired state of {Article.Before(Lifecycle)} instance.");
 
@@ -228,7 +228,7 @@ public abstract class WorkloadInstance : Instance
     {
         if (observed is null)
             throw new OrchestratorDomainException("An observed state is required.");
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException(
                 "Cannot record observations against a terminated instance.");
 
@@ -273,7 +273,7 @@ public abstract class WorkloadInstance : Instance
     {
         if (!Enum.IsDefined(health))
             throw new OrchestratorDomainException($"Invalid health status '{health}'.");
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             return;
 
         if (Observed.Health == health)
@@ -302,10 +302,10 @@ public abstract class WorkloadInstance : Instance
 
     public void StartTerminating(string reason, Guid? modifiedByUserId)
     {
-        if (Lifecycle is InstanceLifecycle.Terminating or InstanceLifecycle.Terminated)
+        if (Lifecycle is InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException($"This instance is already {Lifecycle}.");
 
-        Lifecycle = InstanceLifecycle.Terminating;
+        Lifecycle = InstanceLifecycle.TearingDown;
         Touch(modifiedByUserId);
 
         RaiseDomainEvent(new WorkloadInstanceTerminatingDomainEvent(
@@ -319,7 +319,7 @@ public abstract class WorkloadInstance : Instance
     /// </summary>
     public void Keep(Guid? modifiedByUserId)
     {
-        if (Lifecycle != InstanceLifecycle.Terminating)
+        if (Lifecycle != InstanceLifecycle.TearingDown)
             throw new OrchestratorDomainException($"Only a placement being taken away can be kept; this one is {Lifecycle}.");
 
         Lifecycle = ObservedAt is null ? InstanceLifecycle.Pending : InstanceLifecycle.Live;
@@ -330,10 +330,10 @@ public abstract class WorkloadInstance : Instance
 
     public void CompleteTermination(Guid? modifiedByUserId)
     {
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             return;
 
-        Lifecycle = InstanceLifecycle.Terminated;
+        Lifecycle = InstanceLifecycle.TornDown;
         Observed = ObservedState.Nothing;
         ObservedAt = DateTimeOffset.UtcNow;
         Touch(modifiedByUserId);
@@ -348,7 +348,7 @@ public abstract class WorkloadInstance : Instance
     /// </summary>
     public void MarkDrainOverdue(DateTimeOffset deadline)
     {
-        if (Lifecycle == InstanceLifecycle.Terminated)
+        if (Lifecycle == InstanceLifecycle.TornDown)
             return;
 
         RaiseDomainEvent(new WorkloadInstanceDrainOverdueDomainEvent(
@@ -363,7 +363,7 @@ public abstract class WorkloadInstance : Instance
     {
         ArgumentNullException.ThrowIfNull(desired);
 
-        if (Lifecycle != InstanceLifecycle.Terminated)
+        if (Lifecycle != InstanceLifecycle.TornDown)
             throw new OrchestratorDomainException($"Only a placement that was torn down is placed again; this one is {Lifecycle}.");
 
         ValidateDesired(desired);

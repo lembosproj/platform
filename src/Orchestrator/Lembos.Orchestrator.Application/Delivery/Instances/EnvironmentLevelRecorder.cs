@@ -128,7 +128,7 @@ internal static class EnvironmentLevelRecorder
 
         IReadOnlyList<SlotInstance> recipients = level == EnvironmentLevel.Foundation
             ? (await instances.GetForEnvironmentAsync(environment.Id, ct))
-                .Where(slot => slot.Lifecycle is not (InstanceLifecycle.Terminating or InstanceLifecycle.Terminated))
+                .Where(slot => slot.Lifecycle is not (InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown))
                 .ToList()
             : await instances.GetForSlotAsync(environment.Id, slotName, ct) is { } own ? [own] : [];
 

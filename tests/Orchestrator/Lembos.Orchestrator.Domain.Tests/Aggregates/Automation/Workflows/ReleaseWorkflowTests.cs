@@ -150,11 +150,11 @@ public class ReleaseWorkflowTests
 
     /// <summary>What an entry gate's policy step finds: <paramref name="verdicts"/>, asked at promotion time.</summary>
     private static EvaluatePolicyReport Promotion(params PolicyEvaluation[] verdicts) =>
-        new([PolicyEvaluationPhase.PromotionTime], verdicts);
+        new([PolicyEvaluationPhase.OnRelease], verdicts);
 
-    /// <summary>A passing promotion-time verdict that asks one person of the default scope to agree.</summary>
+    /// <summary>A passing on-release verdict that asks one person of the default scope to agree.</summary>
     private static PolicyEvaluation AsksOne() =>
-        new(PromotionReview, Guid.CreateVersion7(), "lembos/promotion-review", PolicyEvaluationPhase.PromotionTime,
+        new(PromotionReview, Guid.CreateVersion7(), "lembos/promotion-review", PolicyEvaluationPhase.OnRelease,
             PolicyEnforcement.Enforce, "a second person agrees", PolicyOutcome.Pass, message: null, requiredApprovals: 1);
 
     /// <summary>Staging, then production after it: each environment's entry gate, its deploy and its exit gate.</summary>
@@ -175,7 +175,7 @@ public class ReleaseWorkflowTests
 
     // ── Laid out ──
 
-    // Why: the entry gate's steps are the order the release meets them in. Promotion-time policy, and the people it asks
+    // Why: the entry gate's steps are the order the release meets them in. On-release policy, and the people it asks
     // to agree, come before the queue, because that policy sets the queue's discipline; placing the release first would
     // act on what nobody agreed to yet.
     [TestMethod]
@@ -213,7 +213,7 @@ public class ReleaseWorkflowTests
         // Then
         Assert.AreSequenceEqual([Keys.Policy, Keys.Destination], [.. staging.Steps.Select(step => step.Key)]);
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
         Assert.AreSequenceEqual([staging.Key, deploy.Key], teardown.DependsOn);
         Assert.AreEqual("staging/us/teardown", teardown.Key);
@@ -239,7 +239,7 @@ public class ReleaseWorkflowTests
         Assert.IsTrue(leaving.Leaves);
         Assert.IsNull(leaving.NodeKey);
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown],
             release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
         Assert.Contains(leaving.Key, release.InstanceStepGroups.Single().DependsOn);
         Assert.IsTrue(release.ExitOf(leaving)!.Leaves);
@@ -291,18 +291,18 @@ public class ReleaseWorkflowTests
             ReleaseWorkflow.AlongPath(Resource, SpecVersion, [staging, deploy], Publisher, Name));
     }
 
-    // Why: each policy step asks at its own checkpoints. An entry gate asked at pre-deploy would judge a plan that does
-    // not exist yet, and a deploy group asked only at plan time would let a pre-deploy rule through.
+    // Why: each policy step asks at its own checkpoints. An entry gate asked at before-deploy would judge a plan that does
+    // not exist yet, and a deploy group asked only at plan time would let a before-deploy rule through.
     [TestMethod]
-    public void AnEntryGatesPolicyStep_AsksPromotionTime_AndADeployGroupsAsksPlanTimeAndPreDeploy()
+    public void AnEntryGatesPolicyStep_AsksOnRelease_AndADeployGroupsAsksOnPlanAndBeforeDeploy()
     {
         // Given
         var release = TwoDestinations();
 
         // Then
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PromotionTime], release.PolicyCheckpointsOf("enter-staging", Keys.Policy));
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnRelease], release.PolicyCheckpointsOf("enter-staging", Keys.Policy));
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy],
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy],
             release.PolicyCheckpointsOf(ReleaseStepGroup.KeyAt("staging", "eu"), Keys.Policy));
         Assert.IsEmpty(release.PolicyCheckpointsOf("enter-staging", Keys.Destination));
         Assert.IsEmpty(release.PolicyCheckpointsOf("exit-staging", Keys.Exit));

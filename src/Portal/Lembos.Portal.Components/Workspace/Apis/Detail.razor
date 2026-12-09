@@ -441,13 +441,13 @@
             {
                 nameof(NewVersionSheet.Draft),
                 (Func<NewVersionRequest, Task<MutationOutcome>>)(async draft => MutationOutcome.From(
-                    await Orchestrator.DraftApiSpecVersion.ExecuteAsync(new DraftApiSpecVersionInput
+                    await Orchestrator.StartApiSpecDraft.ExecuteAsync(new StartApiSpecDraftInput
                     {
                         Id = api.Id,
                         VersionTag = draft.Tag,
                         CopyFromVersionId = draft.CopyFrom,
                         Description = draft.Notes
-                    }), data => data.DraftApiSpecVersion))
+                    }), data => data.StartApiSpecDraft))
             },
             { nameof(NewVersionSheet.OnDrafted), (Action<string>)(tag => drafted = tag) }
         });
@@ -523,8 +523,8 @@
                 "Consumers integrate against exactly these bytes, so a published version can no longer be edited — only superseded."
             },
             {
-                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishApiSpecDraftVersion
-                    .ExecuteAsync(new PublishApiSpecDraftVersionInput { Id = Id, VersionTag = version.VersionTag }), data => data.PublishApiSpecDraftVersion)
+                sheet => sheet.Publish, async () => MutationOutcome.From(await Orchestrator.PublishApiSpecDraft
+                    .ExecuteAsync(new PublishApiSpecDraftInput { Id = Id, VersionTag = version.VersionTag }), data => data.PublishApiSpecDraft)
             }
         });
 

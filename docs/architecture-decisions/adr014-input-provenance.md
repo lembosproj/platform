@@ -320,7 +320,7 @@ blueprint names `Spec` as the provider of the place that takes them (`config`), 
 layers, Common beneath each environment's beneath each slot's, a map merged member by member. So configuration
 is typed, attributed to the layer that set each value, checked at publish, and pinned by the release that names
 the spec version: it reaches an environment the way every other value does, through a release and the
-promotion-time policies on its path ([ADR015](./adr015-releases.md)), and goes back with a rollback.
+on-release policies on its path ([ADR015](./adr015-releases.md)), and goes back with a rollback.
 
 What differs per destination and is shared by every component there — a tracing endpoint, a log level — is a
 fact the destination states: an output the environment version declares, which a spec reads by name as

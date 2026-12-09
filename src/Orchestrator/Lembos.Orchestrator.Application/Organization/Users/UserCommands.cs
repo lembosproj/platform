@@ -460,15 +460,15 @@ internal sealed class RestoreUserCommandHandler(
 
 [RequiresPermission(PermissionNames.OrganizationUsersManage)]
 [DirectoryOwned("A user's roles", OnlyWhenRolesAreBound = true)]
-public sealed record AssignRoleToUserCommand(Guid Id, Guid RoleId)
-    : ICommand<AssignRoleToUserCommand>;
+public sealed record AssignUserRoleCommand(Guid Id, Guid RoleId)
+    : ICommand<AssignUserRoleCommand>;
 
-internal sealed class AssignRoleToUserCommandHandler(
+internal sealed class AssignUserRoleCommandHandler(
     IUserRepository repository,
     IRoleRepository roles,
-    ICurrentPrincipal principal) : IRequestHandler<AssignRoleToUserCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<AssignUserRoleCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(AssignRoleToUserCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(AssignUserRoleCommand request, CancellationToken cancellationToken)
     {
         // Roles already loaded on the user, so re-assigning an existing role is a no-op rather than
         // a duplicate row.
@@ -485,14 +485,14 @@ internal sealed class AssignRoleToUserCommandHandler(
 
 [RequiresPermission(PermissionNames.OrganizationUsersManage)]
 [DirectoryOwned("A user's roles", OnlyWhenRolesAreBound = true)]
-public sealed record RemoveRoleFromUserCommand(Guid Id, Guid RoleId)
-    : ICommand<RemoveRoleFromUserCommand>;
+public sealed record RemoveUserRoleCommand(Guid Id, Guid RoleId)
+    : ICommand<RemoveUserRoleCommand>;
 
-internal sealed class RemoveRoleFromUserCommandHandler(
+internal sealed class RemoveUserRoleCommandHandler(
     IUserRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<RemoveRoleFromUserCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<RemoveUserRoleCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(RemoveRoleFromUserCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(RemoveUserRoleCommand request, CancellationToken cancellationToken)
     {
         var user = await repository.GetWithRolesAsync(request.Id, cancellationToken)
             ?? throw new NotFoundException(UserHandlers.EntityType, request.Id);

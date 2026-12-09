@@ -4,7 +4,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 namespace Lembos.Orchestrator.Domain.Tests.Aggregates.Governance;
 
 /// <summary>
-/// How a destination's queue treats releases of one subject, as promotion-time policy sets it (ADR015). The queue itself is
+/// How a destination's queue treats releases of one subject, as on-release policy sets it (ADR015). The queue itself is
 /// read from release workflows when a destination is passed, and is covered with them.
 /// </summary>
 [TestClass]

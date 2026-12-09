@@ -327,7 +327,7 @@ public class ApiTests
 
         // Then
         Assert.IsFalse(draft.HasDocument);
-        Assert.AreEqual(ReadinessState.Blocked, api.ReadinessOf(draft).Sections.Single().State);
+        Assert.AreEqual(ReadinessStatus.Blocked, api.ReadinessOf(draft).Sections.Single().Status);
         Assert.ThrowsExactly<OrchestratorDomainException>(() => api.PublishVersion(draft.Id, Guid.CreateVersion7()));
     }
 

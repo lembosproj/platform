@@ -106,9 +106,9 @@ public class MachineOnlyRoleTests
 
         // When
         await using var writing = _database.NewContext();
-        var assign = async () => await new AssignRoleToUserCommandHandler(
+        var assign = async () => await new AssignUserRoleCommandHandler(
                 new UserRepository(writing), new RoleRepository(writing), new TestPrincipal(actor.Id))
-            .Handle(new AssignRoleToUserCommand(actor.Id, roleId), CancellationToken.None);
+            .Handle(new AssignUserRoleCommand(actor.Id, roleId), CancellationToken.None);
 
         // Then
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(assign);

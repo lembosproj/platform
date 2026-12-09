@@ -90,7 +90,7 @@ public class PolicyVersion : VersionEntity
         : base(policyId, versionTag, contentHash: null, description, createdById)
     {
         Enforcement = PolicyEnforcement.Enforce;
-        EvaluationPhase = PolicyEvaluationPhase.PreDeploy;
+        EvaluationPhase = PolicyEvaluationPhase.BeforeDeploy;
         SetContentHash(BuildContentHash());
     }
 
@@ -104,7 +104,7 @@ public class PolicyVersion : VersionEntity
     // ── Content (draft only) ──
     //
     // Each is routed through the policy, which raises the amendment, and refuses only what it owns; what spans
-    // sections — asking for anything, a queue on a version not asked at promotion — is the readiness's.
+    // sections — asking for anything, a queue on a version not asked on release — is the readiness's.
 
     /// <summary>Takes another version's content as this draft's starting point — never its tag or notes.</summary>
     internal void CopyContentFrom(PolicyVersion seed)

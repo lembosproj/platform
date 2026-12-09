@@ -33,16 +33,16 @@ public class ComponentDeliveryContextTests
         Guid? environment = null,
         (Guid Id, string? Tag)? desired = null,
         (Guid Id, string? Tag)? running = null,
-        StandingState? state = null) =>
+        StandingStatus? state = null) =>
         Stub.Of<IGetComponentDelivery_Instances_Nodes>(new
         {
             // As the server works it out, unless the test names one.
             Standing = Stub.Of<IGetComponentDelivery_Instances_Nodes_Standing>(new
             {
-                State = state ?? (drifted ? StandingState.Drifted
-                    : outOfDate ? StandingState.OutOfDate
-                    : unobserved ? StandingState.Unobserved
-                    : StandingState.Current)
+                Status = state ?? (drifted ? StandingStatus.Drifted
+                    : outOfDate ? StandingStatus.OutOfDate
+                    : unobserved ? StandingStatus.Unobserved
+                    : StandingStatus.Current)
             }),
             Id = Guid.CreateVersion7(),
             EnvironmentId = environment ?? Guid.CreateVersion7(),
@@ -216,9 +216,9 @@ public class ComponentDeliveryContextTests
     [TestMethod]
     public void ASlotTornDown_IsQuiet_AndOneBeingBuilt_IsInformation()
     {
-        Assert.AreEqual("quiet", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.TornDown)));
-        Assert.AreEqual("info", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.Creating)));
-        Assert.AreEqual("warning", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingState.TearingDown)));
+        Assert.AreEqual("quiet", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingStatus.TornDown)));
+        Assert.AreEqual("info", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingStatus.Creating)));
+        Assert.AreEqual("warning", ComponentDeliveryContext.PlacementTone(Instance("a", state: StandingStatus.TearingDown)));
     }
 
     // Why: the artifact running is worth saying only when it disagrees, and unobserved is not disagreement. A build with

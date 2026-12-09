@@ -20,7 +20,7 @@ namespace Lembos.Orchestrator.Application.Delivery.PlacementRules;
 /// One concrete slot: a name within one environment. A slot name means nothing outside the environment
 /// that declares it, so a rule never lists a bare one.
 /// </summary>
-public sealed record SlotRefDto(Guid EnvironmentId, string SlotName);
+public sealed record SlotReferenceDto(Guid EnvironmentId, string SlotName);
 
 /// <summary>
 /// Which workloads a rule covers. Every field is optional and unset means "any", so an empty selector matches
@@ -52,7 +52,7 @@ public sealed record PlacementRuleDto(
     PlacementMode Mode,
     WorkloadSelectorDto WorkloadSelector,
     EnvironmentSelectorDto EnvironmentSelector,
-    IReadOnlyList<SlotRefDto> AllowedSlots,
+    IReadOnlyList<SlotReferenceDto> AllowedSlots,
     int Priority,
     int Specificity,
     Guid OwnerId,

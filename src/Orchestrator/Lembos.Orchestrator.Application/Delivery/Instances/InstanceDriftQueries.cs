@@ -299,7 +299,7 @@ internal sealed class GetWorkloadInstanceDriftQueryHandler(
         if (instance.Deployment is not { } standing)
         {
             return new InstanceOutputsDto(
-                instance.Lifecycle == InstanceLifecycle.Terminated
+                instance.Lifecycle == InstanceLifecycle.TornDown
                     ? "Nothing stands here any more, so nothing is published."
                     : "Nothing stands here yet. Its outputs are recorded when a run applies it.",
                 []);

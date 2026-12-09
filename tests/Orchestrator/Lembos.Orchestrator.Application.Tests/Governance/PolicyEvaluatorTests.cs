@@ -29,7 +29,7 @@ public class PolicyEvaluatorTests
         PolicyEnforcement enforcement,
         IEnumerable<PolicyRule> rules,
         PolicyScope? scope = null,
-        PolicyEvaluationPhase phase = PolicyEvaluationPhase.PreDeploy,
+        PolicyEvaluationPhase phase = PolicyEvaluationPhase.BeforeDeploy,
         string name = "signed-artifacts")
     {
         var (actor, owner) = TestData.SeedPrincipals(_database.Context, name);
@@ -59,7 +59,7 @@ public class PolicyEvaluatorTests
         await SeedPolicyAsync(PolicyEnforcement.Enforce, [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "true")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "true")));
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.HasCount(1, verdict.Decisions);
@@ -73,7 +73,7 @@ public class PolicyEvaluatorTests
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true", "Production artifacts must be signed.")]);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsFalse(verdict.IsAllowed);
         var exception = Assert.ThrowsExactly<ForbiddenException>(verdict.EnsureAllowed);
@@ -89,7 +89,7 @@ public class PolicyEvaluatorTests
         await SeedPolicyAsync(PolicyEnforcement.Warn, [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.HasCount(1, verdict.Warnings);
@@ -104,7 +104,7 @@ public class PolicyEvaluatorTests
         await SeedPolicyAsync(PolicyEnforcement.Enforce, [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, PolicyFacts.None);
+            Component(), PolicyEvaluationPhase.BeforeDeploy, PolicyFacts.None);
 
         Assert.IsFalse(verdict.IsAllowed);
         var exception = Assert.ThrowsExactly<ForbiddenException>(verdict.EnsureAllowed);
@@ -118,7 +118,7 @@ public class PolicyEvaluatorTests
     public async Task Evaluate_WithNoPoliciesAtAll_IsAllowedAndRecordsNothing()
     {
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, PolicyFacts.None);
+            Component(), PolicyEvaluationPhase.BeforeDeploy, PolicyFacts.None);
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.IsEmpty(verdict.Decisions);
@@ -130,10 +130,10 @@ public class PolicyEvaluatorTests
     public async Task Evaluate_ForADifferentPhase_ConsultsNothing()
     {
         await SeedPolicyAsync(PolicyEnforcement.Enforce,
-            [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], phase: PolicyEvaluationPhase.PromotionTime);
+            [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")], phase: PolicyEvaluationPhase.OnRelease);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.IsEmpty(verdict.Decisions);
@@ -147,7 +147,7 @@ public class PolicyEvaluatorTests
             scope: PolicyScope.ForTypes(CatalogEntityTypes.Resource));
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.IsEmpty(verdict.Decisions);
@@ -165,7 +165,7 @@ public class PolicyEvaluatorTests
 
         var verdict = await NewEvaluator().EvaluateAsync(
             Component(),
-            PolicyEvaluationPhase.PreDeploy,
+            PolicyEvaluationPhase.BeforeDeploy,
             Facts((PolicyFact.ArtifactIsSigned, "false"), (PolicyFact.ArtifactHasSbom, "false")));
 
         Assert.HasCount(2, verdict.Decisions);
@@ -185,7 +185,7 @@ public class PolicyEvaluatorTests
         await _database.Context.SaveChangesAsync();
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "false")));
 
         Assert.IsTrue(verdict.IsAllowed);
         Assert.IsEmpty(verdict.Decisions);
@@ -200,7 +200,7 @@ public class PolicyEvaluatorTests
             [PolicyRule.Equals(PolicyFact.ArtifactIsSigned, "true")]);
 
         var verdict = await NewEvaluator().EvaluateAsync(
-            Component(), PolicyEvaluationPhase.PreDeploy, Facts((PolicyFact.ArtifactIsSigned, "true")));
+            Component(), PolicyEvaluationPhase.BeforeDeploy, Facts((PolicyFact.ArtifactIsSigned, "true")));
 
         var decision = verdict.Decisions.Single();
         Assert.AreEqual(policy.Id, decision.PolicyId);

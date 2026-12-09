@@ -108,7 +108,7 @@ sequenceDiagram
     participant Blueprint
     participant Worker as Inspect (worker)
 
-    Author->>Interface: ImportFromSource(inputs | outputs) — RequestImport(source), which asks for a reading
+    Author->>Interface: ImportBlueprintDraftInterface(inputs | outputs) — RequestImport(source), which asks for a reading
     Interface->>Worker: an inspect of the level, made by the StartInspect trigger
     Worker->>Interface: RecordSourceInterface — Begin, Append × n batches, Finish with the last
     Interface-->>Blueprint: last batch: SourceInterfaceImport.Apply — Add/Update/RemoveDraftInput(s) or Output

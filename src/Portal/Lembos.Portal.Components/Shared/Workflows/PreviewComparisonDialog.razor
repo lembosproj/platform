@@ -30,7 +30,7 @@
             {
                 var verdict = WorkflowPresentation.LevelVerdict(level);
 
-                <section class="cmp-level" aria-label="@LevelName(level)" @key="@($"{level.Level}/{level.SlotName}")">
+                <section class="cmp-level" aria-label="@LevelName(level)" @key="@($"{level.InstanceType}/{level.SlotName}")">
                     <header class="cmp-level-head">
                         <MudText Typo="Typo.subtitle2">@LevelName(level)</MudText>
                         <span class="@($"cmp-verdict cmp-tone-{verdict.Tone}")">@verdict.Text</span>

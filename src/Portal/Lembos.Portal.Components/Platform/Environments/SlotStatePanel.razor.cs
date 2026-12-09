@@ -10,7 +10,7 @@ public partial class SlotStatePanel
     [Parameter, EditorRequired] public string SlotName { get; set; } = string.Empty;
 
     /// <summary>The slot's state, as its instance keeps it.</summary>
-    [Parameter] public SlotState? State { get; set; }
+    [Parameter] public SlotStatus? State { get; set; }
 
     /// <summary>The date by which a drain asked the slot to be empty, where the drain set one.</summary>
     [Parameter] public DateTimeOffset? DrainingUntil { get; set; }

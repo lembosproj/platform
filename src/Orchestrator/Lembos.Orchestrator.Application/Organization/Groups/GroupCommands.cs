@@ -62,14 +62,14 @@ internal sealed class CreateGroupCommandHandler(
 }
 
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]
-public sealed record UpdateGroupNameCommand(Guid Id, string Name, long? ExpectedConcurrencyToken = null)
-    : ICommand<UpdateGroupNameCommand>, IExpectsConcurrencyToken;
+public sealed record RenameGroupCommand(Guid Id, string Name, long? ExpectedConcurrencyToken = null)
+    : ICommand<RenameGroupCommand>, IExpectsConcurrencyToken;
 
-internal sealed class UpdateGroupNameCommandHandler(
+internal sealed class RenameGroupCommandHandler(
     IGroupRepository repository,
-    ICurrentPrincipal principal) : IRequestHandler<UpdateGroupNameCommand, ValueTask<Guid>>
+    ICurrentPrincipal principal) : IRequestHandler<RenameGroupCommand, ValueTask<Guid>>
 {
-    public async ValueTask<Guid> Handle(UpdateGroupNameCommand request, CancellationToken cancellationToken)
+    public async ValueTask<Guid> Handle(RenameGroupCommand request, CancellationToken cancellationToken)
     {
         var group = await GroupHandlers.LoadAsync(repository, request.Id, cancellationToken);
         await GroupHandlers.EnsureNameIsFreeAsync(repository, request.Name, group.Id, cancellationToken);

@@ -47,7 +47,7 @@ public abstract class Instance : OwnedEntity<Principal, Group>, IAggregateRoot
     /// place.
     /// </summary>
     public virtual bool StandsOn(EntityRef targetRef) =>
-        Lifecycle != InstanceLifecycle.Terminated
+        Lifecycle != InstanceLifecycle.TornDown
         && Deployment is { } standing
         && (standing.ExecutionTargetRef == targetRef
             || (standing.ToolContext is ModuleContext { Providers: var providers }

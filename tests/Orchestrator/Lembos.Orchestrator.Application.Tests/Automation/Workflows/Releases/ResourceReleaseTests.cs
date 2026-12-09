@@ -34,8 +34,8 @@ namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows.Releases;
 
 /// <summary>
 /// A published resource version is released by one workflow along its path (ADR015): a destination group per node,
-/// which asks promotion-time policy, waits for the people it names and for the destination, places the resource there
-/// and asks pre-deploy policy, and a deploy group per slot behind it.
+/// which asks on-release policy, waits for the people it names and for the destination, places the resource there
+/// and asks before-deploy policy, and a deploy group per slot behind it.
 /// </summary>
 /// <remarks>Each request is committed on its own, as the pipeline commits it.</remarks>
 [TestClass]
@@ -200,7 +200,7 @@ public class ResourceReleaseTests
         execution.CompleteStep(Keys.Init, new InitReport(), null);
         execution.CompleteStep(group.PlanningStep, new PlanReport(true, 1, 0, 0), null);
         execution.CompletePolicyStep(
-            Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.PreDeploy], []), null);
+            Keys.Policy, new EvaluatePolicyReport([PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeDeploy], []), null);
         execution.CompleteStep(group.ChangingStep, new ApplyReport(), null);
         execution.CompleteStep(group.ReadingStep, new ReadOutputsReport([], []), null);
 
@@ -334,7 +334,7 @@ public class ResourceReleaseTests
         var policy = waiting.FindStep(Keys.Policy)!;
         Assert.AreEqual(StepStatus.Waiting, policy.Status);
         var report = Assert.IsInstanceOfType<EvaluatePolicyReport>(policy.Report);
-        Assert.AreSequenceEqual([PolicyEvaluationPhase.PromotionTime], report.Checkpoints);
+        Assert.AreSequenceEqual([PolicyEvaluationPhase.OnRelease], report.Checkpoints);
         Assert.IsNotNull(report.Approvals);
         Assert.AreEqual(StepStatus.Pending, waiting.FindStep(Keys.Destination)!.Status);
         Assert.AreEqual(StepStatus.Succeeded, (await GroupAsync(id, Entering(scenario))).FindStep(Keys.Policy)!.Status);
@@ -716,7 +716,7 @@ public class ResourceReleaseTests
 
         Assert.AreSequenceEqual([Keys.Policy, Keys.Destination], [.. entry.Steps.Select(step => step.Key)]);
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime], release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown], release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
         Assert.AreEqual(leaving, teardown.RequireInstance().Id);
         Assert.AreSequenceEqual([entry.Key, ReleaseStepGroup.KeyAt(key, "eu")], teardown.DependsOn);
         Assert.AreSequenceEqual([teardown.Key], release.ExitOf(entry)!.DependsOn);
@@ -837,7 +837,7 @@ public class ResourceReleaseTests
         Assert.IsNull(leaving.NodeKey);
         Assert.AreSequenceEqual([Keys.Destination], [.. leaving.Steps.Select(step => step.Key)]);
         Assert.AreSequenceEqual(
-            [PolicyEvaluationPhase.PlanTime, PolicyEvaluationPhase.DecommissionTime], release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
+            [PolicyEvaluationPhase.OnPlan, PolicyEvaluationPhase.BeforeTeardown], release.PolicyCheckpointsOf(teardown.Key, Keys.Policy));
         Assert.AreEqual(placementId, teardown.RequireInstance().Id);
         Assert.Contains(leaving.Key, teardown.DependsOn);
         Assert.AreSequenceEqual([teardown.Key], release.ExitOf(leaving)!.DependsOn);

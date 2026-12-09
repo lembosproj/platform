@@ -244,7 +244,7 @@ as it names it then.
   `ReadRequestedAt`, and an import's parts (inputs, outputs), who asked and for which source.
   - A check that finds a draft's artifact asks for a reading of each level it fetched, and of a proposed source once
     it becomes the level's own.
-  - `ImportFromSource` asks for one with the import, and asks for no check.
+  - `ImportBlueprintDraftInterface` asks for one with the import, and asks for no check.
   - Either ask maps to a trigger handled in the Orchestrator, one inspect at a time per level, and the inspect's end
     closes the asks it was made for, answered or not. An import asked while another waits for the same source joins
     it, so the two sheets can each ask.
