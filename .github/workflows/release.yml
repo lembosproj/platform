@@ -250,6 +250,26 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # GitHub has refused semantic-release's push of its note, right after the tag, with a bare "(failed)" (platform
+      # 1.0.2 and deploy 1.0.1, both on 2026-12-09). The tag is out by then, so a rerun finds nothing new to release,
+      # and only an administrator may delete a v* tag to start again. semantic-release runs the first git on PATH,
+      # so this one tries each push three times.
+      - name: Retry git pushes
+        run: |
+          real="$(command -v git)"
+          mkdir -p "$RUNNER_TEMP/git-retry"
+          cat > "$RUNNER_TEMP/git-retry/git" <<EOF
+          #!/usr/bin/env bash
+          [ "\$1" = push ] || exec "$real" "\$@"
+          for attempt in 1 2 3; do
+            "$real" "\$@" && exit 0
+            status=\$?
+            [ "\$attempt" = 3 ] && exit "\$status"
+            sleep 10
+          done
+          EOF
+          chmod +x "$RUNNER_TEMP/git-retry/git"
+          echo "$RUNNER_TEMP/git-retry" >> "$GITHUB_PATH"
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx --yes -p "$SEMANTIC_RELEASE" -p "$SEMANTIC_RELEASE_EXEC" semantic-release
