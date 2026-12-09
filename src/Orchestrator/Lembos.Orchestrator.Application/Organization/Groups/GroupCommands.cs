@@ -132,10 +132,13 @@ internal sealed class SetGroupLinksCommandHandler(
 }
 
 /// <summary>
-/// Changes a group's parent. A single Group instance cannot see the rest of the hierarchy, so the handler reads the
-/// ancestor chain of the new parent and passes it in. The aggregate checks itself against that chain, because a cycle
-/// in the group tree would make working out ownership reach never end.
+/// Changes a group's parent. A group cannot move under itself or under one of its own subgroups, because a cycle in the
+/// group tree would make working out ownership reach never end.
 /// </summary>
+/// <remarks>
+/// A single Group cannot see the rest of the hierarchy, so the handler reads the ancestor chain of the new parent and
+/// passes it in, and the aggregate checks itself against that chain.
+/// </remarks>
 [RequiresPermission(PermissionNames.OrganizationGroupsManage)]
 public sealed record ChangeGroupParentCommand(Guid Id, Guid? ParentGroupId)
     : ICommand<ChangeGroupParentCommand>;

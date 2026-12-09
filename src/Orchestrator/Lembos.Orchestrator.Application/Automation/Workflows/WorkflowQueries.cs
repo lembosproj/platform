@@ -540,7 +540,7 @@ public sealed record ApplyReportDto(IReadOnlyList<AppliedChangeDto>? Changes = n
 /// <param name="Error">What went wrong with it, where the tool tied an error to it.</param>
 /// <param name="ExistingId">
 /// The ID of what already stands at its address outside the tool's state, where the tool's error named one. A retry
-/// of the workflow can adopt it (<c>RetryWorkflowCommand.Adopt</c>).
+/// of the workflow can adopt it (<c>retryWorkflow</c>'s <c>adopt</c>).
 /// </param>
 public sealed record AppliedChangeDto(
     string Address,

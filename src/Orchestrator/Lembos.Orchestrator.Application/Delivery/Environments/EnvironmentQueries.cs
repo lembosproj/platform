@@ -16,7 +16,7 @@ namespace Lembos.Orchestrator.Application.Delivery.Environments;
 
 /// <summary>
 /// One instance-slot a version declares. Identified by <b>name</b> across versions, which is what lets
-/// a realisation survive a republish.
+/// its instance survive a republish.
 /// </summary>
 /// <param name="DependsOn">
 /// The slots of its environment that it is rolled out after. With none, it goes with the first slots, because slots
@@ -37,8 +37,7 @@ public sealed record SlotDefinitionDto(
     IReadOnlyList<string>? DependsOn = null);
 
 /// <summary>
-/// One slot that a version declares, as a caller sends it: a <see cref="SlotDefinitionDto"/> whose values are written
-/// as inputs.
+/// One slot that a version declares, as a caller sends it: a slot definition whose values are written as inputs.
 /// </summary>
 public sealed record SlotDefinitionInput(
     string Name,

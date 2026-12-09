@@ -38,7 +38,7 @@ public abstract class VersionEntity : Entity, IVersion
     /// <remarks>
     /// The tie-break for the latest version. Two versions published in one timer tick have the same
     /// <see cref="PublishedAt"/>, and ordering by it alone would pick the oldest. The id cannot break the tie:
-    /// <see cref="Guid.CreateVersion7"/> orders two ids made in one millisecond at random. Per owner, because versions
+    /// <see cref="Guid.CreateVersion7()"/> orders two ids made in one millisecond at random. Per owner, because versions
     /// are only compared with their siblings.
     /// </remarks>
     public int Sequence { get; protected set; }

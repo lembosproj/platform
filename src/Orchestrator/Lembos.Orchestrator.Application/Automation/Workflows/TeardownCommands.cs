@@ -27,9 +27,9 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// <summary>
 /// Tears down a component's or a resource's placement in one slot. It makes a teardown workflow that destroys what
 /// stands there and ends the placement (ADR005, ADR012).
-/// <para>Returns the id of the workflow.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the id of the workflow.</para>
 /// <para>
 /// <b>A resource cannot be destroyed by a declaration that stopped mentioning it.</b> Its retention is read from the
 /// spec version that placed it. A resource that no spec placed has the safe default: protected. Deletion protection

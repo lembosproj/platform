@@ -48,8 +48,8 @@ internal static class BusinessDomainGuards
 /// <param name="Name">Qualified name, <c>namespace/name</c>. A bare name goes into the default namespace.</param>
 /// <param name="Type">A <c>BusinessDomainType</c> value: <c>BusinessArea</c> or <c>Capability</c>.</param>
 /// <param name="ParentBusinessDomainId">
-/// Optional parent. The parent must be strictly broader than <paramref name="Type"/>. The handler resolves the
-/// parent's own type to check this, because the aggregate cannot see it.
+/// Optional parent. The parent must be strictly broader than <paramref name="Type"/>: a capability may sit under a
+/// business area, not the other way round.
 /// </param>
 [RequiresPermission(PermissionNames.CatalogDomainsWrite)]
 public sealed record CreateBusinessDomainCommand(

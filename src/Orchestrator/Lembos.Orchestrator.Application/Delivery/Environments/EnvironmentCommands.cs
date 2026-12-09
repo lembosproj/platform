@@ -132,7 +132,7 @@ internal sealed class ChangeEnvironmentOwnerCommandHandler(
 }
 
 /// <summary>
-/// Retires an environment: no new versions, no new realisations.
+/// Retires an environment: no new versions, no new instances.
 /// </summary>
 /// <remarks>
 /// It leaves running instances alone on purpose. Tearing them down as a side effect of an archive would be the most

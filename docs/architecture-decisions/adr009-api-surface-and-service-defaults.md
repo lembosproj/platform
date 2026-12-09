@@ -330,6 +330,14 @@ exported to `contracts/orchestrator.schema.graphql`, which is what consumers gen
 one promises nothing to anybody outside the platform, so it is not published. All three are produced by
 `schema export` from the same composition that serves traffic, so none can describe something the service does not do.
 
+**The descriptions are the code's doc comments.** A `<summary>` and a `<param>` on a resolver, a command, a model or an
+enum become the description of the field, input, type or value they describe; a `<remarks>` does not, so the reasoning
+for a reader of the code stays out of the schema. The Application, Domain and Core projects write their XML
+documentation files, and `OrchestratorNaming` reads them through Hot Chocolate's XML documentation provider. A
+description is written for a client: no handler, aggregate or C# type name, and an ADR citation such as "(ADR013)" is
+taken out as the schema is built (`SchemaDescriptions`). `SchemaSurfaceTests` pins both: a type from the Application
+layer carries its description, and the contract cites no ADR.
+
 ### What the contract promises
 
 Within a major version, nothing in `contracts/orchestrator.schema.graphql` is removed or changed so that a client

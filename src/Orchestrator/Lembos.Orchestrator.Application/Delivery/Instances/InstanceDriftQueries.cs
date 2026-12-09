@@ -102,8 +102,8 @@ public sealed record InstanceDriftCheckDto(
 /// What the deployment that stands set, as its work reported it. Null where nothing stands.
 /// </param>
 /// <param name="Outputs">
-/// What the deployment that stands published, as the run in <paramref name="Deployed"/> recorded it. Null only for a
-/// reader of an older Orchestrator.
+/// What the deployment that stands published, as the run in <paramref name="Deployed"/> recorded it. Null for a
+/// deployment that an earlier version of the platform recorded.
 /// </param>
 public sealed record InstanceDriftDto(
     bool HasDrifted,
@@ -139,7 +139,7 @@ public sealed record InstanceOutputsDto(string? NoneBecause, IReadOnlyList<Insta
 /// <param name="Recorded">Whether the run recorded a value for it. A recorded null is a value.</param>
 /// <param name="Json">
 /// The recorded value as JSON. Null where no value was recorded. Always null for a sensitive output, whose value never
-/// leaves the Orchestrator.
+/// leaves the platform.
 /// </param>
 /// <param name="Sensitive">Whether its value is kept out of sight: the version says so, or its tool marked it.</param>
 /// <param name="ReportedTypeSchema">

@@ -81,7 +81,7 @@ public static partial class WorkloadInstanceMutations
             return await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id), cancellationToken);
         }, WorkflowPayload.Of, WorkflowPayload.Refused);
 
-    /// <summary>Keeps a placement whose teardown ended without removing it. Returns the placement's id.</summary>
+    /// <summary>Keeps a placement whose teardown ended without removing it. The payload's id is the placement's.</summary>
     [Operation<KeepPlacementCommand>]
     public static Task<IdPayload> KeepPlacementAsync(
         KeepPlacementCommand input,

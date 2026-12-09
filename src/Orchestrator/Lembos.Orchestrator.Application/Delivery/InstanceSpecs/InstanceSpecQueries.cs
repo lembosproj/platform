@@ -142,7 +142,7 @@ public sealed record SlotValuesDto(
 /// <param name="Mode"><c>Merge</c> or <c>Override</c>.</param>
 public sealed record InputMergeRuleDto(string InputName, string Mode, string? Key);
 
-/// <summary>What may be done to a resource's realisation once intent stops naming it.</summary>
+/// <summary>What may be done to a resource's instance once intent stops naming it.</summary>
 public sealed record RetentionPolicyDto(
     bool DeletionProtected,
     TimeSpan? OrphanGrace,

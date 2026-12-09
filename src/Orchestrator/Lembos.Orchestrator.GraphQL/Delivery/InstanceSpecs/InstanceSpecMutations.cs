@@ -121,7 +121,7 @@ public static partial class InstanceSpecMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, InstanceSpecPayload.Of, InstanceSpecPayload.Refused);
 
-    /// <summary>Sets what may be done to a resource's realisation once nothing asks for it.</summary>
+    /// <summary>Sets what may be done to a resource's instance once nothing asks for it.</summary>
     [Operation<SetInstanceSpecDraftRetentionCommand>]
     public static Task<InstanceSpecPayload> SetInstanceSpecDraftRetentionAsync(
         SetInstanceSpecDraftRetentionCommand input,

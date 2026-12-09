@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using HotChocolate;
 using HotChocolate.Execution;
 using HotChocolate.Types;
@@ -382,6 +383,22 @@ public class SchemaSurfaceTests
 
         Assert.IsNotEmpty(portal, "No field carries the portal tag, so this test proves nothing.");
         Assert.IsEmpty(published, $"Portal fields in the contract: {string.Join(", ", published)}");
+    }
+
+    // Why: the contract's descriptions are the code's doc comments. Naming conventions built without the XML
+    // documentation provider read none from the Application, Domain and Core assemblies, and the schema still built,
+    // only without them. A citation such as "(ADR013)" is for this repository's readers, and a client cannot open it.
+    [TestMethod]
+    public async Task TheContract_CarriesTheDocComments_WithoutTheirAdrCitations()
+    {
+        var contract = await BuildSchemaAsync(PublicSurface.ContractSchema);
+
+        var fromApplication = contract.Types.First(type => type.Name == "ReadinessSection");
+        var citations = Regex.Matches(contract.ToString(), @"ADR\d{3}").Select(match => match.Value).Distinct().ToList();
+
+        Assert.IsFalse(string.IsNullOrWhiteSpace(fromApplication.Description),
+            "ReadinessSection, an Application record, has no description: the doc files are not being read.");
+        Assert.IsEmpty(citations, $"ADR citations in the contract's descriptions: {string.Join(", ", citations)}");
     }
 
     // Why: the other half. The internal schema is everything the platform's machines may be served, the public

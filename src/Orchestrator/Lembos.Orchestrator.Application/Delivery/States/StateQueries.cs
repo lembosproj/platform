@@ -6,7 +6,7 @@ using Lembos.Orchestrator.Application.Common;
 namespace Lembos.Orchestrator.Application.Delivery.States;
 
 /// <summary>State the platform keeps at one address: its versions, newest first, and the work holding it.</summary>
-/// <param name="Keeps">
+/// <param name="Instance">
 /// What this is the state of, worked out from its address. Null for an address that the platform did not make.
 /// </param>
 public sealed record StateFileModel(

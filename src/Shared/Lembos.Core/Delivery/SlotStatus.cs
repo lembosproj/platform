@@ -3,7 +3,7 @@ namespace Lembos.Core.Delivery;
 /// <summary>How an environment is using one of its slots right now.</summary>
 /// <remarks>
 /// A placement decision, not a description of infrastructure. So it lives on the slot that the version declares, not
-/// on the realisation, and changing it rebuilds nothing.
+/// on the instance, and changing it rebuilds nothing.
 /// </remarks>
 public enum SlotStatus
 {

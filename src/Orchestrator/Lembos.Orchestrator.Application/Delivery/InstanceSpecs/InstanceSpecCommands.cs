@@ -122,9 +122,9 @@ internal sealed class ChangeInstanceSpecOwnerCommandHandler(
 /// <c>CopyFromVersionId</c> declares. After that, the draft is saved one section at a time, where the version is read
 /// (ADR017). Nothing it says is checked against the blueprint until it is published, because refusing to save a
 /// half-written draft would stop an author on the way to a shape that is fine.
-/// <para>Returns the new version's id — the caller cannot derive it.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the new version's id — the caller cannot derive it.</para>
 /// The blueprint version is asked for here rather than left for later, so no version is without the schema its values
 /// are read and checked against.
 /// </remarks>
@@ -259,7 +259,7 @@ internal sealed class SetInstanceSpecDraftInputsCommandHandler(
     }
 }
 
-/// <summary>What may be done to a resource's realisation once nothing asks for it. A component has none.</summary>
+/// <summary>What may be done to a resource's instance once nothing asks for it. A component has none.</summary>
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
 public sealed record SetInstanceSpecDraftRetentionCommand(
     Guid Id,
@@ -372,8 +372,8 @@ internal sealed class DiscardInstanceSpecDraftCommandHandler(
 
 /// <summary>
 /// Adds a version and publishes it in one step, making it the version that new workload instances resolve from.
-/// <para>Returns the new version's id — the caller cannot derive it.</para>
 /// </summary>
+/// <remarks>Returns the new version's id — the caller cannot derive it.</remarks>
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]
 public sealed record PublishInstanceSpecVersionCommand(
     Guid Id,

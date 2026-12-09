@@ -176,7 +176,7 @@ internal sealed class ResumeGroupWebhookCommandHandler(
 
 /// <summary>
 /// Replaces a webhook's signing key, and returns the new key this once. The previous key goes on signing beside the new
-/// one for <see cref="Credential.SigningKeyOverlap"/>. So the receiver can change to the new key without refusing what
+/// one for <see cref="SigningKeyCredential.Overlap"/>. So the receiver can change to the new key without refusing what
 /// arrives during the change.
 /// </summary>
 [RequiresPermission(PermissionNames.OrganizationGroupsWrite)]

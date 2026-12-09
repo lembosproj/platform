@@ -119,6 +119,7 @@ public static class DependencyInjection
             .AddType<RuleViolationError>()
             .AddType<NotFoundError>()
             .AddType<ConcurrencyError>()
+            .TryAddTypeInterceptor<SchemaDescriptions.Interceptor>()
 
             // Every root field carries a permission policy taken from its contract, so the policy provider
             // has to be present or the schema fails to build rather than failing open. The host registers

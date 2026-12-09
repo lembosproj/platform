@@ -118,7 +118,7 @@ public sealed record AzureAmbientInput(string? ClientId = null, string? TenantId
 public sealed record GcpServiceAccountKeyInput(string Key, string? EmulatorUrl = null);
 
 /// <summary>
-/// An impersonated service account holds no secret. Google issues its tokens to the Orchestrator's own Google identity.
+/// An impersonated service account holds no secret. Google issues its tokens to the platform's own Google identity.
 /// </summary>
 /// <param name="ServiceAccount">The email of the service account to impersonate.</param>
 /// <param name="UniverseDomain">The universe the account is in. Google's own universe when none is given.</param>

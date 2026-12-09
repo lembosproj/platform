@@ -26,7 +26,7 @@ public static partial class EnvironmentMutations
             return await Reread(id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
-    /// <summary>Publishes a version, so new realisations resolve from it. Returns the new version's id.</summary>
+    /// <summary>Publishes a version, so new instances resolve from it. The payload's id is the new version's.</summary>
     [Operation<PublishEnvironmentVersionCommand>]
     public static Task<IdPayload> PublishEnvironmentVersionAsync(
         PublishEnvironmentVersionCommand input,
@@ -59,8 +59,7 @@ public static partial class EnvironmentMutations
     // ── A draft, section by section (ADR017) ──
 
     /// <summary>
-    /// Starts a draft on a target, empty or from another version. Returns the draft's id, which the caller cannot
-    /// derive.
+    /// Starts a draft on a target, empty or from another version. The payload's id is the draft's.
     /// </summary>
     [Operation<StartEnvironmentDraftCommand>]
     public static Task<IdPayload> StartEnvironmentDraftAsync(
@@ -75,7 +74,7 @@ public static partial class EnvironmentMutations
             IdPayload.Refused);
 
     /// <summary>
-    /// Corrects a draft's tag. Only a draft's tag can change, because a realisation records a published tag.
+    /// Corrects a draft's tag. Only a draft's tag can change, because an instance records a published tag.
     /// </summary>
     [Operation<RenameEnvironmentDraftCommand>]
     public static Task<EnvironmentPayload> RenameEnvironmentDraftAsync(
@@ -317,7 +316,7 @@ public static partial class EnvironmentMutations
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
     /// <summary>
-    /// Retires the environment: no new versions and no new realisations. Running instances stay. They are drained one
+    /// Retires the environment: no new versions and no new instances. Running instances stay. They are drained one
     /// slot at a time.
     /// </summary>
     [Operation<ArchiveEnvironmentCommand>]

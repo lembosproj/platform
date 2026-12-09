@@ -85,8 +85,8 @@ public sealed record FoundationInstanceModel(
 /// Whether the slot stands: it is live, and its slot level was built at least once. This is what work lands on.
 /// </param>
 /// <param name="IsSchedulable">
-/// Whether a new placement may land here: the slot is standing and schedulable. It checks both, because a reader who
-/// checked only the realisation would place into a cordoned slot.
+/// Whether a new placement may land here: the slot is standing and schedulable. Both count, so a client that read
+/// only the instance's standing would place into a cordoned slot.
 /// </param>
 /// <param name="DrainingUntil">When a draining slot is meant to be empty, where its drain set a date.</param>
 /// <param name="StateReason">Why the slot was cordoned or drained, where the person who did it gave a reason.</param>

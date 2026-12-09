@@ -6,8 +6,8 @@ using Lembos.Orchestrator.Domain.SeedWork;
 namespace Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 
 /// <summary>
-/// One slot of one environment: what it <i>should</i> be (<see cref="Desired"/>), what it <i>is</i>
-/// (<see cref="Observed"/>), the targets it is bound to, and what building it produced.
+/// One slot of one environment: what it <i>should</i> be (<see cref="EnvironmentInstance.Desired"/>), what it <i>is</i>
+/// (<see cref="EnvironmentInstance.Observed"/>), the targets it is bound to, and what building it produced.
 /// </summary>
 /// <remarks>
 /// <b>The binding is what this aggregate exists to keep stable.</b> <see cref="Targets"/> are decided once, when the

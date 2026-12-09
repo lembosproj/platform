@@ -16,9 +16,9 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 
 /// <summary>
 /// Stops new placements from landing in a slot. What is already deployed there keeps running and is kept current.
-/// <para>Returns the id of the slot's instance.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the id of the slot's instance.</para>
 /// An action on the slot's instance, which builds nothing. No version is published and no release starts. Cordoning a
 /// slot during an incident is one action that takes effect at once.
 /// </remarks>
@@ -29,8 +29,8 @@ public sealed record CordonSlotCommand(Guid Id, string SlotName, string? Reason 
 
 /// <summary>
 /// Returns a cordoned or draining slot to schedulable: new placements may land again.
-/// <para>Returns the id of the slot's instance.</para>
 /// </summary>
+/// <remarks>Returns the id of the slot's instance.</remarks>
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
 public sealed record UncordonSlotCommand(Guid Id, string SlotName)
     : ICommand<UncordonSlotCommand>;
@@ -38,9 +38,9 @@ public sealed record UncordonSlotCommand(Guid Id, string SlotName)
 /// <summary>
 /// Empties a slot. A drain workflow waits for what is deployed there to leave. Then, unless the slot is kept, the
 /// workflow tears the slot down (ADR012).
-/// <para>Returns the id of the drain workflow.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the id of the drain workflow.</para>
 /// Draining moves nothing for the owners of what is deployed there. It takes the slot out of every rollout and plan,
 /// refuses a release of any spec version that still names the slot, and reports what is deployed there through its
 /// drain plan. The drain holds the slot while it waits, so no other work runs there. When the command is sent again

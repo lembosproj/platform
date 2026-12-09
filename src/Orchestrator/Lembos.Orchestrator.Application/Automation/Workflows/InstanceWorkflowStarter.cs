@@ -95,7 +95,7 @@ internal sealed class InstanceWorkflowStarter(
     /// starts its plan on the worker, and its policy step asks the same policies again about its own plan.
     /// </summary>
     /// <remarks>
-    /// The caller checks each instance first (<see cref="RefusalAtAsync"/>), so a busy instance is refused on its own.
+    /// The caller checks each instance first (<see cref="RefusalAtAsync(Guid, string, CancellationToken)"/>), so a busy instance is refused on its own.
     /// </remarks>
     public async ValueTask<TWorkflow> MakeApplyAsync<TWorkflow>(TWorkflow workflow, Guid byId, CancellationToken ct)
         where TWorkflow : InstanceWorkflow

@@ -20,9 +20,9 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 
 /// <summary>
 /// Brings a torn-down slot back, built from the version in force.
-/// <para>Returns the id of the slot's instance.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the id of the slot's instance.</para>
 /// This is its own action, because publishing deliberately leaves a torn-down slot alone. A later publish should not
 /// quietly rebuild a slot that somebody destroyed. The slot comes back as it is declared <em>now</em> — its
 /// dimensions, its values and the target it runs on. A provision workflow made with it builds it. The workflow first

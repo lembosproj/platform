@@ -4,6 +4,12 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <!--
+        The doc comments become the GraphQL schema's descriptions (ADR009). A member or a parameter may go without
+        one where its name says enough, as the code conventions ask.
+        -->
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);CS1591;CS1573;CS1712</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>

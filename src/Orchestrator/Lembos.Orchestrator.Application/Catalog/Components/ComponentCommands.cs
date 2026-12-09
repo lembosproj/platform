@@ -19,8 +19,7 @@ internal static class ComponentHandlers
 }
 
 /// <param name="BlueprintId">
-/// Required. The blueprint is the component's type (ADR004). The handler resolves the blueprint to confirm that it is
-/// a Component blueprint before the aggregate accepts it.
+/// Required. The blueprint is the component's type (ADR004), so it must be a component blueprint.
 /// </param>
 /// <param name="Lifecycle">A <c>LifecycleStage</c> value: experimental, beta, production, deprecated, retired.</param>
 [RequiresPermission(PermissionNames.CatalogComponentsWrite)]

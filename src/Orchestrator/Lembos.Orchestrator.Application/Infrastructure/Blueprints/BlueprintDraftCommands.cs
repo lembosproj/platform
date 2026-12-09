@@ -22,8 +22,8 @@ namespace Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 
 /// <summary>
 /// Starts a version as a draft, with a tag and either the content of the version it copies or nothing.
-/// <para>Returns the new version's id, because the caller cannot work it out.</para>
 /// </summary>
+/// <remarks>Returns the new version's id, because the caller cannot work it out.</remarks>
 /// <param name="CopyFromVersionId">A version of the same blueprint whose content this starts from.</param>
 [RequiresPermission(PermissionNames.InfrastructureBlueprintsWrite)]
 public sealed record StartBlueprintDraftCommand(

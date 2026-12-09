@@ -126,6 +126,9 @@ In `src/Orchestrator/Lembos.Orchestrator.GraphQL/<Module>/<Aggregate>/`:
   `[FieldPermission(PermissionNames.X)]` for the *related* entity's read permission, resolved through a
   `[DataLoader]` (batched by-ids on the read store) — never a per-row query.
 - Root fields are flat (`api`, `apis`, `createApi`), not namespaced.
+- **Its `<summary>` is the field's description in the schema**, and the command's and model's summaries and `<param>`s
+  describe their input and type (ADR009). Write them for a client: what it does and what comes back, never how the
+  handler works. That goes in `<remarks>`, which stays out of the schema.
 - A contract deliberately not exposed yet goes in `tests/Orchestrator/Lembos.Orchestrator.Api.Tests/PendingOperations.txt`
   instead — and comes out of it when exposed.
 

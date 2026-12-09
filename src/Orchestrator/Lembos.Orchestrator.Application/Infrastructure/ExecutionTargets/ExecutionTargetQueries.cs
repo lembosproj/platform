@@ -254,7 +254,7 @@ public sealed record RegisteredOriginModel(Guid CredentialId) : TargetOriginMode
 /// </param>
 /// <param name="GeneratedByType">
 /// <c>environment</c> for a target that an environment blueprint generated. Otherwise the type of the resource or
-/// component whose realisation generated it.
+/// component whose instance generated it.
 /// </param>
 /// <param name="SlotName">Null for a target generated at the foundation, which its slots share.</param>
 public sealed record GeneratedOriginModel(

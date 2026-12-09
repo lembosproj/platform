@@ -1,7 +1,7 @@
 namespace Lembos.Orchestrator.Application.Catalog;
 
 /// <summary>
-/// One entity that declares a dependency on another — the other end of <see cref="Common.CatalogDependencyDto"/>.
+/// One entity that declares a dependency on another: the other end of a catalog dependency.
 /// </summary>
 /// <remarks>
 /// A dependency is written on the dependent. A component says what it consumes and runs on. A resource says what it

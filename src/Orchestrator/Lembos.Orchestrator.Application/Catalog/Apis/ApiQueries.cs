@@ -19,8 +19,8 @@ namespace Lembos.Orchestrator.Application.Catalog.Apis;
 /// of documents.
 /// </param>
 /// <param name="IsLatestPublished">
-/// Whether it is the Api's latest published version, by the aggregate's own rule (the most recently published one
-/// still preferred), so no reader ranks versions a second way.
+/// Whether it is the Api's latest published version, by the platform's own rule (the most recently published one
+/// still preferred), so no client needs to rank versions itself.
 /// </param>
 public sealed record ApiSpecVersionDto(
     Guid Id,

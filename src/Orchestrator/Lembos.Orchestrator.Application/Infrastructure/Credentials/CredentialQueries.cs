@@ -123,7 +123,7 @@ public sealed record SshKeyCredentialModel : CredentialModel
     public string HostKeyFingerprint { get; }
 }
 
-/// <summary>A GitHub App, whose key never leaves the Orchestrator.</summary>
+/// <summary>A GitHub App, whose key never leaves the platform.</summary>
 public sealed record GitHubAppCredentialModel : CredentialModel
 {
     public GitHubAppCredentialModel(CredentialBasics basics, string appId, string apiUrl) : base(basics) =>
@@ -291,7 +291,7 @@ public sealed record GcpServiceAccountKeyCredentialModel : CredentialModel
     public string? EmulatorUrl { get; }
 }
 
-/// <summary>A Google service account the Orchestrator impersonates from its own Google identity.</summary>
+/// <summary>A Google service account the platform impersonates from its own Google identity.</summary>
 public sealed record GcpImpersonationCredentialModel : CredentialModel
 {
     public GcpImpersonationCredentialModel(

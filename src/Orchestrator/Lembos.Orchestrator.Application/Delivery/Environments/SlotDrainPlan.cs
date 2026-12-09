@@ -101,7 +101,7 @@ public sealed record SlotReleaseNodeModel(
 /// </param>
 /// <param name="IsBlocked">Some occupant waits on a decision the platform cannot take.</param>
 /// <param name="EnvironmentInstanceId">
-/// The slot's realisation, which a teardown works on. Null when it was never built.
+/// The slot's instance, which a teardown works on. Null when it was never built.
 /// </param>
 /// <param name="DrainWorkflowId">
 /// The workflow that drains the slot, both while it waits for the slot to empty and while it tears the slot down. Null

@@ -40,7 +40,7 @@ public enum ActorType
 /// <summary>Who created or last changed an entity, resolved for display.</summary>
 public sealed record ActorDto(Guid Id, string? Name, ActorType Type);
 
-/// <summary>The audit stamp every persisted aggregate carries.</summary>
+/// <summary>Who created it and when, and who changed it last and when.</summary>
 public sealed record AuditDto(
     DateTimeOffset CreatedAt,
     ActorDto? CreatedBy,
@@ -80,7 +80,7 @@ public sealed record CatalogDependencyDto(string Type, string TargetType, Guid T
 
 /// <summary>One section of a draft's readiness, as the version page's band shows it (ADR017).</summary>
 /// <param name="Section">The section's title, as the version page titles its card.</param>
-/// <param name="State">The worst state that any of its rules reached.</param>
+/// <param name="Status">The worst status that any of its rules reached.</param>
 /// <param name="Note">What those rules say. When there are several, they are joined.</param>
 public sealed record ReadinessSectionDto(string Section, ReadinessStatus Status, string Note)
 {

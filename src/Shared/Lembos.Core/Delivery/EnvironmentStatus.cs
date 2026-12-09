@@ -9,6 +9,6 @@ public enum EnvironmentStatus
 {
     Active = 1,
 
-    /// <summary>Accepts no new versions and no new realisations. Existing instances keep running.</summary>
+    /// <summary>Accepts no new versions and no new instances. Existing instances keep running.</summary>
     Archived = 2
 }

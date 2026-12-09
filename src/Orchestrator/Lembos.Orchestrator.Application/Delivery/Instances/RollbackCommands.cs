@@ -27,9 +27,9 @@ namespace Lembos.Orchestrator.Application.Delivery.Instances;
 /// <summary>
 /// Returns a component's instance to an earlier deployment: a release workflow that deploys that deployment's build and
 /// spec version again in the same slot, and ends what stands there as rolled back (ADR012).
-/// <para>Returns the release workflow's id.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the release workflow's id.</para>
 /// <para>
 /// The person names the deployment by what made it, which is a group execution. What to deploy, and where, is read
 /// from the instance, so a rollback cannot be asked for with the wrong build. The instance decides the choices: an

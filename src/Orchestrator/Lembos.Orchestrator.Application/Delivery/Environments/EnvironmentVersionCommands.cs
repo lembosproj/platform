@@ -58,10 +58,10 @@ internal sealed class DiscardEnvironmentDraftCommandHandler(
 }
 
 /// <summary>
-/// Adds a version and publishes it in one step. New realisations then resolve from it.
-/// <para>Returns the new version's id, because the caller cannot work it out.</para>
+/// Adds a version and publishes it in one step. New instances then resolve from it.
 /// </summary>
 /// <remarks>
+/// <para>Returns the new version's id, because the caller cannot work it out.</para>
 /// Publishing is what changes the environment. Every realisation of this environment is then behind its desired state.
 /// The slots that this version declares decide which realisations should exist at all. A declared slot with no
 /// instance is realised here, and the publish queues a rollout of all of them. A slot may stop being declared only

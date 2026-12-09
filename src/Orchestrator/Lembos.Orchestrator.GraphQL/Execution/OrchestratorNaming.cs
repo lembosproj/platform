@@ -1,5 +1,6 @@
 using HotChocolate.Types.Descriptors;
 using Lembos.Core.Infrastructure;
+using Microsoft.Extensions.ObjectPool;
 
 namespace Lembos.Orchestrator.GraphQL.Execution;
 
@@ -17,7 +18,11 @@ namespace Lembos.Orchestrator.GraphQL.Execution;
 /// </list>
 /// Query records get no name, because a query is a field's argument list, not a type.
 /// </remarks>
-internal sealed class OrchestratorNaming : DefaultNamingConventions
+// The XML documentation provider, not the base class's default. The parameterless base constructor reads no
+// documentation at all, so a convention of our own would leave every type from the Application, Domain and Core
+// assemblies without its description (ADR009).
+internal sealed class OrchestratorNaming() : DefaultNamingConventions(
+    new XmlDocumentationProvider(new XmlDocumentationFileResolver(), new DefaultObjectPoolProvider().CreateStringBuilderPool()))
 {
     /// <summary>
     /// Enums whose own name is already a type in the schema. Each one is named after the field that carries it.

@@ -282,9 +282,9 @@ internal sealed class DrainOverdueTrigger(IMediator mediator, ActingAsPlatform a
 /// <summary>
 /// Tears an environment down. It makes a teardown workflow that drains every slot, tears down each slot's own level
 /// once the slot is empty, and then tears down the foundation they all stand on.
-/// <para>Returns the id of the workflow.</para>
 /// </summary>
 /// <remarks>
+/// <para>Returns the id of the workflow.</para>
 /// <b>It waits for the slots to empty</b> rather than refusing while something stands in one. With the request, every
 /// slot starts to drain, so nothing new lands and nothing is rolled out. The owners of what stands there move it or
 /// tear it down. Nothing is destroyed for them. Decommission policy is judged now, once, as for any teardown (ADR006).

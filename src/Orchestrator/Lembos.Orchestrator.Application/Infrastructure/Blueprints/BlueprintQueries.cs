@@ -16,8 +16,7 @@ namespace Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 
 /// <summary>
 /// How a level is to be applied: the tool, the pinned version and, for Terraform, where the level keeps its state. A
-/// reader gets one shape per tool instead (<see cref="BlueprintToolModel"/>), which also carries what was read from the
-/// artifact.
+/// reader gets one shape per tool instead (<c>BlueprintTool</c>), which also carries what was read from the artifact.
 /// </summary>
 /// <param name="State">
 /// Where a Terraform level keeps its state. Null means the platform keeps it. Refused for a chart.

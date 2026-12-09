@@ -28,7 +28,7 @@ public static partial class EnvironmentNode
         CancellationToken cancellationToken) =>
         await versionsByEnvironmentId.LoadAsync(subject.Id, cancellationToken) ?? [];
 
-    /// <summary>The version new realisations resolve from, or null while nothing has been published.</summary>
+    /// <summary>The version new instances resolve from, or null while nothing has been published.</summary>
     /// <remarks>
     /// Picked by the flag the read store sets from the aggregate, not recomputed here (see ADR009).
     /// </remarks>

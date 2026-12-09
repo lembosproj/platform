@@ -19,8 +19,9 @@ namespace Lembos.Orchestrator.Application.Delivery.Environments;
 
 /// <summary>
 /// Starts a draft that is built from an environment blueprint version and runs on a target. The draft starts empty, or
-/// with everything that another version declares. Returns the draft's id.
+/// with everything that another version declares.
 /// </summary>
+/// <remarks>Returns the draft's id, because the caller cannot work it out.</remarks>
 /// <param name="BlueprintVersionId">
 /// The environment blueprint version that the draft is built from. It is asked for here, so that every version has
 /// one. When the draft starts from another version, this replaces that version's blueprint version and keeps its

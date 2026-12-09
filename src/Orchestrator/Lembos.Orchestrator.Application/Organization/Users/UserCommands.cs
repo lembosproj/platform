@@ -25,8 +25,8 @@ internal static class UserHandlers
 }
 
 /// <summary>
-/// Creates the User aggregate in the <c>Invited</c> status. Creating the matching Identity account is a separate,
-/// durable step, because the Orchestrator owns platform business state and never writes authentication state.
+/// Invites a person: their user starts in the <c>Invited</c> status, and the sign-in account is made for them in a
+/// separate step that follows.
 /// </summary>
 /// <remarks>
 /// Refused when the platform gets its people from a directory. There is nothing to invite, because membership of the
@@ -77,8 +77,8 @@ internal sealed class InviteUserCommandHandler(
 }
 
 /// <summary>
-/// Creates the User aggregate for an account that registered itself through an external provider, under the
-/// identifier Identity already gave it.
+/// Creates the user for an account that registered itself through an external sign-in provider, under the identifier
+/// that sign-in already gave it.
 /// </summary>
 /// <remarks>
 /// Separate from <see cref="InviteUserCommand"/> because the two are different events. An invitation is an

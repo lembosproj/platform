@@ -5,7 +5,7 @@ using Lembos.Orchestrator.Domain.SeedWork;
 namespace Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
 
 /// <summary>
-/// What may be done to a resource's realisation once intent stops naming it.
+/// What may be done to a resource's instance once intent stops naming it.
 /// </summary>
 /// <remarks>
 /// Components carry none: stopping a component destroys nothing, and a protection set on one would read as a
@@ -19,13 +19,13 @@ public sealed class RetentionPolicy : ValueObject
     public static RetentionPolicy Protected => new(true, null, false);
 
     /// <summary>
-    /// Whether the realisation may not be destroyed at all. A teardown of a protected instance is refused, and a
+    /// Whether the instance may not be destroyed at all. A teardown of a protected instance is refused, and a
     /// release keeps it and says so.
     /// </summary>
     public bool DeletionProtected { get; private set; }
 
     /// <summary>
-    /// How long a realisation is kept after intent stops naming it, so a placement removed by mistake can be recovered.
+    /// How long an instance is kept after intent stops naming it, so a placement removed by mistake can be recovered.
     /// Null means no grace is declared.
     /// </summary>
     public TimeSpan? OrphanGrace { get; private set; }

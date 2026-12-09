@@ -439,7 +439,7 @@ public static partial class BlueprintMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
 
-    /// <summary>Records one batch of what the worker read of a draft's module. Returns the observation's id.</summary>
+    /// <summary>Records one batch of what the worker read of a draft's module. The payload's id is the observation's.</summary>
     [Operation<RecordSourceInterfaceCommand>]
     public static Task<IdPayload> RecordSourceInterfaceAsync(
         RecordSourceInterfaceCommand input,
