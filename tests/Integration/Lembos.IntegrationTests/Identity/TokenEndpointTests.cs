@@ -221,4 +221,64 @@ public class TokenEndpointTests
 
         Assert.Contains("/connect/token", document.GetProperty("token_endpoint").GetString()!);
     }
+
+    // Why: a person reaches the API from a script or a tool as themselves, through the device flow, and every
+    // installation registers the client for it. Its registration, its grant and the scope that reaches the API are
+    // only proved by asking: a missing permission answers unauthorized_client, not authorization_pending.
+    [TestMethod]
+    public async Task TheCliClient_StartsADeviceSignIn_AndIsToldToWaitForThePerson()
+    {
+        var started = await LembosApp.Client.PostAsync(
+            "/connect/device",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["client_id"] = "lembos-cli",
+                ["scope"] = "openid offline_access platform"
+            }),
+            TestContext.CancellationToken);
+        var device = JsonDocument.Parse(await started.Content.ReadAsStringAsync(TestContext.CancellationToken)).RootElement;
+
+        Assert.AreEqual(HttpStatusCode.OK, started.StatusCode, device.ToString());
+        Assert.IsFalse(string.IsNullOrEmpty(device.GetProperty("user_code").GetString()));
+        Assert.Contains("/connect/verify", device.GetProperty("verification_uri").GetString()!);
+
+        var polled = await LembosApp.Client.PostAsync(
+            "/connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "urn:ietf:params:oauth:grant-type:device_code",
+                ["client_id"] = "lembos-cli",
+                ["device_code"] = device.GetProperty("device_code").GetString()!
+            }),
+            TestContext.CancellationToken);
+        var error = JsonDocument.Parse(await polled.Content.ReadAsStringAsync(TestContext.CancellationToken))
+            .RootElement.GetProperty("error").GetString();
+
+        Assert.AreEqual("authorization_pending", error);
+    }
+
+    // Why: the device's code is approved by a person, and the consent page once opened for an anonymous browser.
+    // Approving it there failed with nobody to issue the token to, a server error instead of a sign-in.
+    [TestMethod]
+    public async Task FollowingADeviceCode_WithoutASignIn_LeadsToTheSignInPage()
+    {
+        var started = await LembosApp.Client.PostAsync(
+            "/connect/device",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["client_id"] = "lembos-cli",
+                ["scope"] = "openid platform"
+            }),
+            TestContext.CancellationToken);
+        var userCode = JsonDocument.Parse(await started.Content.ReadAsStringAsync(TestContext.CancellationToken))
+            .RootElement.GetProperty("user_code").GetString()!;
+
+        var followed = await LembosApp.Client.GetAsync(
+            $"/connect/verify?user_code={Uri.EscapeDataString(userCode)}", TestContext.CancellationToken);
+        var landed = (int)followed.StatusCode is >= 300 and < 400
+            ? followed.Headers.Location!.ToString()
+            : followed.RequestMessage!.RequestUri!.ToString();
+
+        Assert.Contains("/account/login", landed);
+    }
 }

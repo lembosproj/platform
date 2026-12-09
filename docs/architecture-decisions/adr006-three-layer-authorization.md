@@ -269,6 +269,16 @@ These differences are deliberate:
   place nor one spread across addresses goes unbounded. A refresh or a code exchange spends those budgets only when it
   fails, because every Portal session redeems through one client from a few addresses, and what such a grant can guess
   at is the client's secret. The budgets are in [Rate limits](../platform-configuration.md#rate-limits).
+- **A person reaches the API from a tool as themselves.** Every installation registers a public client for it,
+  `lembos-cli`, with the device flow (RFC 8628) and refresh tokens: the tool shows a code, the person signs in at
+  `/connect/verify` in a browser, second factor included, approves the client by name, and the tool receives a token
+  that is the person's, with their permissions and their reach. Nothing the tool holds is a secret of the platform's
+  or a password, and what it does is audited as the person. The token endpoint checks the person again on every
+  refresh, so archiving or locking them ends the tool's access within an access token's life; a refresh token lasts
+  seven days. Its calls are a person's script to the API's rate limits (ADR009), not the Portal's. A service account
+  stays the way a machine acts, because a pipeline should not act as whoever last signed it in. Pinned by
+  `TokenEndpointTests`: the client starts a device sign-in, and a browser that is not signed in is sent to sign in
+  before it can approve one.
 - **One client asks for every token.** The Worker, the Portal and a team's pipeline program all go through
   `Lembos.Identity.Client`, so what Identity requires of a request is met in one place, and a service account's token
   is shared by every call it makes. It is not published as a package: a team's own system signs the documented

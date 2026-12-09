@@ -2,7 +2,18 @@
 
 <AccountPage Title="Verify Device" Heading="Verify">
 
-@if (string.IsNullOrEmpty(UserCode) || !string.IsNullOrEmpty(Error))
+@* Where the endpoint sends the person once they have answered, so the page says what became of the device. *@
+@if (Outcome is "approved")
+{
+    <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">The device is signed in.</MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center">You can close this page and go back to it.</MudText>
+}
+else if (Outcome is "refused")
+{
+    <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">The device was not signed in.</MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center">Nothing on it can act as you.</MudText>
+}
+else if (string.IsNullOrEmpty(UserCode) || !string.IsNullOrEmpty(Error))
 {
     <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">
         Enter the user code given by the client application:
@@ -68,4 +79,5 @@ else
     private string? Scope => HttpContext.Request.Query["scope"];
     private string? Error => HttpContext.Request.Query["error"];
     private string? ErrorDescription => HttpContext.Request.Query["errorDescription"];
+    private string? Outcome => HttpContext.Request.Query["outcome"];
 }

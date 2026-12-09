@@ -19,7 +19,10 @@ public static partial class OpenIdConnectEndpoints
         [FromServices] UserManager<ApplicationUser> userManager,
         [FromServices] PrincipalAuthority authority,
         [FromServices] IOpenIddictApplicationManager applicationManager,
-        [FromServices] DelegationGrants delegationGrants)
+        [FromServices] DelegationGrants delegationGrants,
+        [FromServices] SignInManager<ApplicationUser> signInManager,
+        [FromServices] BrowserSessions browserSessions,
+        [FromServices] IOpenIddictScopeManager scopeManager)
     {
         var request = context.GetOpenIddictServerRequest();
 
@@ -29,6 +32,25 @@ public static partial class OpenIdConnectEndpoints
             return Results.Redirect(context.Request.PathBase + "/connect/verify/consent");
         }
 
+        // A person approves the device's code, so the person is signed in first, as at the authorization endpoint,
+        // and a browser session that has since been signed out counts as none. Without this an anonymous browser
+        // reached the consent page, and approving it failed with nobody to issue the token to.
+        var signedIn = await context.AuthenticateAsync();
+        if (signedIn is { Succeeded: true } && await SessionEndedAsync(signedIn.Principal, signInManager, browserSessions))
+        {
+            await context.SignOutAsync(IdentityConstants.ApplicationScheme);
+            signedIn = AuthenticateResult.NoResult();
+        }
+
+        if (signedIn is not { Succeeded: true })
+        {
+            return Results.Challenge(new AuthenticationProperties
+            {
+                RedirectUri = context.Request.PathBase + context.Request.Path
+                    + QueryString.Create([new KeyValuePair<string, string?>("user_code", request.UserCode)])
+            });
+        }
+
         // Handle consent form submissions posted from the consent page.
         if (HttpMethods.IsPost(context.Request.Method))
         {
@@ -36,12 +58,15 @@ public static partial class OpenIdConnectEndpoints
 
             if (form.ContainsKey("submit.Deny"))
             {
-                return Results.Forbid(authenticationSchemes: [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+                return Results.Forbid(
+                    new AuthenticationProperties { RedirectUri = OutcomePage(context, "refused") },
+                    [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
             }
 
             if (form.ContainsKey("submit.Accept"))
             {
-                return await AcceptVerifyConsentAsync(context, userManager, authority, delegationGrants);
+                return await AcceptVerifyConsentAsync(
+                    context, signedIn.Principal, userManager, authority, delegationGrants, scopeManager);
             }
         }
 
@@ -86,11 +111,13 @@ public static partial class OpenIdConnectEndpoints
 
     private static async Task<IResult> AcceptVerifyConsentAsync(
         HttpContext context,
+        ClaimsPrincipal signedIn,
         UserManager<ApplicationUser> userManager,
         PrincipalAuthority authority,
-        [FromServices] DelegationGrants delegationGrants)
+        DelegationGrants delegationGrants,
+        IOpenIddictScopeManager scopeManager)
     {
-        var user = await userManager.GetUserAsync(context.User) ??
+        var user = await userManager.GetUserAsync(signedIn) ??
                    throw new InvalidOperationException("The user details cannot be retrieved.");
 
         var authResult = await context.AuthenticateAsync(OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
@@ -125,10 +152,19 @@ public static partial class OpenIdConnectEndpoints
             identity.SetClaim(LembosClaims.Admin, LembosClaims.AdminValue);
 
         identity.SetScopes(authResult.Principal!.GetScopes());
+        // The audiences the scopes reach, as at the authorization endpoint: without them the token names no API,
+        // and the Orchestrator refuses it.
+        identity.SetResources(await scopeManager.ListResourcesAsync(identity.GetScopes()).ToListAsync());
         await ApplyDelegationGrantsAsync(identity, user, userManager, delegationGrants);
         identity.SetDestinations(claim => claim.GetDestItems());
 
         return Results.SignIn(new ClaimsPrincipal(identity),
-            authenticationScheme: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            new AuthenticationProperties { RedirectUri = OutcomePage(context, "approved") },
+            OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
+
+    /// <summary>The consent page saying what became of the device, which the person sees once they answered.</summary>
+    private static string OutcomePage(HttpContext context, string outcome) =>
+        context.Request.PathBase + "/connect/verify/consent"
+        + QueryString.Create([new KeyValuePair<string, string?>("outcome", outcome)]);
 }
