@@ -8,12 +8,15 @@
 // npm, and this repository publishes images and a schema, not a package. The GitHub release carries the
 // generated notes and the platform values schema as an asset; the images and the OCI copy of the schema are
 // pushed by the workflow before this runs, so a release never names an artifact that is not there.
+//
+// The notes open as the first release's did, "Lembos <version>", rather than with the preset's linked version and
+// date: GitHub shows the date beside the release, and the release page is where the notes are read.
 export default {
   branches: ["main"],
   tagFormat: "v${version}",
   plugins: [
     "@semantic-release/commit-analyzer",
-    "@semantic-release/release-notes-generator",
+    ["@semantic-release/release-notes-generator", { writerOpts: { headerPartial: "# Lembos {{version}}\n" } }],
     [
       "@semantic-release/exec",
       {
