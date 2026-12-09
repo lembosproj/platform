@@ -14,6 +14,9 @@ name: Release
 #   ghcr.io/<owner>/platform/ci:<version>                                   the program CI pipelines run, one
 #                                                                           file per runner platform
 #
+# and, once PUBLISH_TO_MARKETPLACES is on, the step that runs the program in each CI system's marketplace: GitHub
+# Marketplace, the GitLab CI/CD Catalog and the Visual Studio Marketplace (`marketplace-*`, at the end).
+#
 # The packages are public whatever the repository is. Package visibility is set once per package in GHCR, and
 # the Helm chart in lembosproj/deploy pulls both kinds anonymously — its release refuses to publish until
 # every one for its appVersion is there.
@@ -250,3 +253,156 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx --yes -p "$SEMANTIC_RELEASE" -p "$SEMANTIC_RELEASE_EXEC" semantic-release
+
+  # ── Marketplaces ──
+  #
+  # The CI step in each CI system's own marketplace, at the platform's version: the GitHub Action, the GitLab
+  # component and the Azure DevOps extension that src/Integrations/build-marketplace-packages.sh writes. Each runs
+  # the program this release pushed above, and fetches fetch-ci.sh from this repository at its tag.
+  #
+  # Off until the repository variable PUBLISH_TO_MARKETPLACES is true: until the launch this repository and the `ci`
+  # package are private, and a package published before then would fail in every pipeline that used it. Finished
+  # releases only, because a marketplace keeps every version it is given and Azure DevOps takes only numbers.
+  # After `publish`, so the tag every package names exists before any marketplace offers it.
+
+  # lembosproj/publish-artifact holds only what the build writes, one commit per release: the release's tag, vX.Y.Z,
+  # and the major tag, vX, moved to it, as GitHub recommends for an action. The first release is listed in the
+  # Marketplace by hand, in the release's page, which is where GitHub asks for the terms and the categories.
+  marketplace-github:
+    name: GitHub Marketplace
+    needs: [version, publish]
+    if: vars.PUBLISH_TO_MARKETPLACES == 'true' && !contains(needs.version.outputs.version, '-')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      REPOSITORY: ${{ github.repository_owner }}/publish-artifact
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.version.outputs.version }}
+      - name: Build the action
+        run: bash src/Integrations/build-marketplace-packages.sh "$VERSION" "$RUNNER_TEMP/packages"
+      # This workflow's own token reaches only this repository; the Lembos CI app's reaches the action's, and only
+      # its contents.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.LEMBOS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LEMBOS_APP_PRIVATE_KEY }}
+          repositories: publish-artifact
+          permission-contents: write
+      - name: Commit, tag and release
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP: ${{ steps.token.outputs.app-slug }}
+        run: |
+          git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" "$RUNNER_TEMP/action"
+          cd "$RUNNER_TEMP/action"
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            echo "v${VERSION} is already released in ${REPOSITORY}."
+            exit 0
+          fi
+
+          id="$(gh api "/users/${APP}%5Bbot%5D" --jq .id)"
+          git config user.name "${APP}[bot]"
+          git config user.email "${id}+${APP}[bot]@users.noreply.github.com"
+
+          # Everything replaced, so a file dropped from the action is dropped here too.
+          git checkout --quiet -B main
+          git rm -rq --ignore-unmatch .
+          cp -R "$RUNNER_TEMP/packages/github/." .
+          git add --all
+          git commit --quiet --allow-empty -m "Lembos platform v${VERSION}"
+          git tag "v${VERSION}"
+          git tag --force "v${VERSION%%.*}"
+          git push --quiet origin main "refs/tags/v${VERSION}"
+          git push --quiet --force origin "refs/tags/v${VERSION%%.*}"
+
+          gh release create "v${VERSION}" --repo "$REPOSITORY" --verify-tag --title "v${VERSION}" \
+            --notes "The publish-artifact action for Lembos platform release v${VERSION}: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${VERSION}"
+
+  # The component project on gitlab.com holds only what the build writes, one commit per release, tagged with the
+  # bare version the CI/CD Catalog requires. The project's own tag pipeline tests the component and creates the
+  # release that lists it: the catalog takes no release made through the API.
+  marketplace-gitlab:
+    name: GitLab CI/CD Catalog
+    needs: [version, publish]
+    if: vars.PUBLISH_TO_MARKETPLACES == 'true' && !contains(needs.version.outputs.version, '-')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PROJECT: ${{ vars.GITLAB_COMPONENT_PROJECT || 'lembosproj/ci' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.version.outputs.version }}
+      - name: Build the component
+        run: bash src/Integrations/build-marketplace-packages.sh "$VERSION" "$RUNNER_TEMP/packages"
+      # A project access token with the Maintainer role and write_repository, the one scope a push needs.
+      - name: Commit and tag
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_COMPONENT_TOKEN }}
+        run: |
+          git clone --quiet "https://oauth2:${GITLAB_TOKEN}@gitlab.com/${PROJECT}.git" "$RUNNER_TEMP/component"
+          cd "$RUNNER_TEMP/component"
+          if git ls-remote --exit-code --tags origin "refs/tags/${VERSION}" > /dev/null; then
+            echo "${VERSION} is already tagged in ${PROJECT}."
+            exit 0
+          fi
+
+          git config user.name "Lembos release"
+          git config user.email "noreply@lembos.dev"
+          git checkout --quiet -B main
+          git rm -rq --ignore-unmatch .
+          cp -R "$RUNNER_TEMP/packages/gitlab/." .
+          git add --all
+          git commit --quiet --allow-empty -m "Lembos platform v${VERSION}"
+          git tag "${VERSION}"
+          git push --quiet origin main "refs/tags/${VERSION}"
+
+  # The extension in the Visual Studio Marketplace, under the publisher the repository variable names. Signed in
+  # through Microsoft Entra ID with this workflow's own identity, a federated credential on an app registration
+  # that is a member of the publisher, so there is no token to keep or renew. Marketplace publishing took a
+  # personal access token for all organisations, the kind Azure DevOps is retiring.
+  marketplace-azure-devops:
+    name: Visual Studio Marketplace
+    needs: [version, publish]
+    if: vars.PUBLISH_TO_MARKETPLACES == 'true' && !contains(needs.version.outputs.version, '-')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PUBLISHER: ${{ vars.AZURE_MARKETPLACE_PUBLISHER || 'lembos' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ needs.version.outputs.version }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build and package the extension
+        run: |
+          bash src/Integrations/build-marketplace-packages.sh "$VERSION" "$RUNNER_TEMP/packages"
+          cd "$RUNNER_TEMP/packages/azure-devops"
+          npx --yes tfx-cli@0.24.2 extension create --manifest-globs vss-extension.json \
+            --publisher "$PUBLISHER" --output-path "$RUNNER_TEMP/vsix"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_MARKETPLACE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_MARKETPLACE_TENANT_ID }}
+          allow-no-subscriptions: true
+      # 499b84ac-… is Azure DevOps itself, which the Marketplace takes tokens for.
+      - name: Publish
+        run: |
+          token="$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken --output tsv)"
+          echo "::add-mask::$token"
+          npx --yes tfx-cli@0.24.2 extension publish --vsix "$RUNNER_TEMP"/vsix/*.vsix --auth-type pat --token "$token"

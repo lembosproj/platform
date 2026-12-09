@@ -58,6 +58,10 @@ runs:
   steps:
     # The program this release published for the runner's platform, checked against its digest. One file with
     # the runtime inside it, so the job needs no .NET and the job's own toolchain is left alone.
+    #
+    # Used from lembosproj/platform, the release is the ref the action is used at and the script is two folders
+    # up. The Marketplace copy, lembosproj/publish-artifact, has its release written in instead, so that @v1 names
+    # a release too, and the script beside this file (src/Integrations/build-marketplace-packages.sh).
     - id: program
       shell: bash
       env:

@@ -1,16 +1,15 @@
 # Publish an artifact to Lembos from GitLab
 
-A GitLab CI/CD template that tells a Lembos platform about a build your pipeline just pushed. It adds one
-job, which registers the build as an **artifact** of the component it builds: identified by its content
-digest, labelled by its tag, and with this pipeline's project, commit, ref and pipeline recorded as its
-provenance. The build then appears on the component's **Artifacts** tab in the Portal, where a release can
-pick it up.
+A GitLab CI/CD component that tells a [Lembos](https://lembos.dev) platform about a build your pipeline just
+pushed. It adds one job, which registers the build as an **artifact** of the component it builds:
+identified by its content digest, labelled by its tag, and with this pipeline's project, commit, ref and
+pipeline recorded as its provenance. The build then appears on the component's **Artifacts** tab in the
+Portal, where a release can pick it up.
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/lembosproj/platform/v0.3.0/src/Integrations/GitLab/publish-artifact.yml
+  - component: gitlab.com/lembosproj/ci/publish-artifact@1.0.0
     inputs:
-      version: v0.3.0
       needs: [build]
       component: ordering/order-api
       repository: $CI_REGISTRY_IMAGE/order-api
@@ -30,15 +29,18 @@ build:
 The job waits for the jobs in `needs` and takes the digest from their dotenv report, which is how GitLab
 passes a value from one job to the next.
 
-Include it at a platform release tag, and use the release your platform runs. Each release publishes the
-program this template runs, built against that release's API, and the template fetches it by `version`.
-Give the same tag in both places: GitLab does not tell an included file the address it was included from,
-and a branch or a commit names no published program.
+Use the version of the platform release you run: `@1.4.2` for a platform on 1.4.2. Each version of this
+component carries the platform release of the same number, and runs the program that release published,
+built against its API. `@1` follows the newest 1.x version, which suits a platform that is kept up to date.
+A branch or a commit names no published program, so the job refuses one.
+
+On a GitLab instance of your own, mirror this project into it and include the component from there: an
+instance includes components only from its own projects.
 
 ## Before the first run
 
 **1. A service account for your CI system**, such as one for your GitLab group, owned by the team whose
-components it builds and given the **Maintainer** role. [A service account](../README.md#a-service-account)
+components it builds and given the **Maintainer** role. [Publish from CI](https://lembos.dev/docs/use/ci)
 says how; it is the same for every CI system.
 
 **2. Four CI/CD variables**, under **Settings → CI/CD → Variables** of the group that holds the projects
@@ -66,7 +68,6 @@ and tags can publish.
 
 | Input           | Required | Description                                                                                 |
 |-----------------|----------|---------------------------------------------------------------------------------------------|
-| `version`       | yes      | The platform release the template is included at, the tag in its URL, such as `v0.3.0`      |
 | `needs`         | yes      | The job that pushed the build, whose dotenv report carries the digest                       |
 | `component`     | yes      | The component's qualified name as the Portal shows it, e.g. `ordering/order-api`, or its id |
 | `repository`    | yes      | Where the build was pushed, without tag or digest                                           |
@@ -82,7 +83,7 @@ An input's value may name a variable, such as `$IMAGE_DIGEST`; the runner fills 
 Anything else a job takes, such as `rules`, `tags` or a `timeout`, is added by naming the job again in your
 `.gitlab-ci.yml`; GitLab merges the two.
 
-Provenance is not an input. The template records `CI_PROJECT_URL` as the source, `CI_COMMIT_SHA` as the
+Provenance is not an input. The component records `CI_PROJECT_URL` as the source, `CI_COMMIT_SHA` as the
 commit, `CI_COMMIT_REF_NAME` as the ref and `CI_PIPELINE_URL` as the build.
 
 ## Outputs
@@ -112,5 +113,8 @@ The job leaves a dotenv report, so a later job that `needs` it has these as vari
 - **A registry that asks for a token** to pull the program gets the one in the CI/CD variable
   `LEMBOS_REGISTRY_TOKEN`, when the group or project sets it.
 
-The template runs the same program as the [GitHub Action](../GitHub/publish-artifact/README.md);
-[Publishing from CI](../README.md) lists every wrapper.
+The component is built from
+[`src/Integrations/GitLab`](https://github.com/lembosproj/platform/tree/main/src/Integrations/GitLab) in the
+platform's repository, where issues and changes go; each platform release publishes it here. It runs the
+same program as the GitHub Action and the Azure Pipelines task; [Publish from CI](https://lembos.dev/docs/use/ci)
+lists them.

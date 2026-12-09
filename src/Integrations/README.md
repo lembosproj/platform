@@ -5,17 +5,20 @@ registered as an **artifact** of the component it builds: identified by its cont
 tag, and with the pipeline's repository, commit, ref and run recorded as its provenance. It then appears on
 the component's **Artifacts** tab in the Portal, where a release can pick it up.
 
-One program does the work, and each CI system gets a thin wrapper that runs it:
+One program does the work, and each CI system gets a thin wrapper that runs it, published to that system's own
+marketplace by each platform release:
 
-| CI system       | Wrapper                                                         | Used as                                            |
-|-----------------|-----------------------------------------------------------------|----------------------------------------------------|
-| GitHub Actions  | [GitHub/publish-artifact](GitHub/publish-artifact/README.md)    | A step: `uses: …/publish-artifact@v0.3.0`          |
-| GitLab CI/CD    | [GitLab/publish-artifact.yml](GitLab/README.md)                 | A job: `include: remote:` at a release tag         |
-| Azure Pipelines | [AzureDevOps/publish-artifact.yml](AzureDevOps/README.md)       | A step: a template from a repository resource      |
+| CI system       | Wrapper                                                      | Published as                                                      |
+|-----------------|--------------------------------------------------------------|-------------------------------------------------------------------|
+| GitHub Actions  | [GitHub/publish-artifact](GitHub/publish-artifact/README.md) | `lembosproj/publish-artifact@vX.Y.Z`, in GitHub Marketplace       |
+| GitLab CI/CD    | [GitLab](GitLab/README.md), a CI/CD component                | `gitlab.com/lembosproj/ci/publish-artifact@X.Y.Z`, in the catalog |
+| Azure Pipelines | [AzureDevOps/extension](AzureDevOps/extension/overview.md)   | `LembosPublishArtifact@1`, in the Visual Studio Marketplace       |
 
-Every wrapper is used at a platform release tag, the release your platform runs. Each release publishes the
-program its wrappers run, built against that release's API, and a wrapper fetches the program of the release
-it is pinned to; a branch or a commit names no published program.
+Each package carries the platform's version as its own. Each release publishes the program its wrappers run,
+built against that release's API, and a wrapper fetches the program of the release its version names; a branch
+or a commit names no published program. The GitHub Action also works from this repository at a release tag,
+and Azure Pipelines has a [steps template](AzureDevOps/README.md) for organisations that do not install
+extensions.
 
 ## A service account
 
@@ -74,3 +77,24 @@ The program is `Lembos.Integrations.Ci`, and a wrapper for another CI system is 
 
 `fetch-ci.sh` reads `LEMBOS_CI_VERSION`, the release tag, and `LEMBOS_CI_OS` and `LEMBOS_CI_ARCH`, the
 runner's platform, which fall back to GitHub's variables and then to `uname`. Its comment lists the rest.
+
+## Publishing to the marketplaces
+
+`build-marketplace-packages.sh <X.Y.Z> <directory>` writes the three packages for a release: `github` is the
+whole content of the `lembosproj/publish-artifact` repository, `gitlab` the whole content of the component
+project, and `azure-devops` the extension for `tfx extension create`. Pull request validation builds them at
+0.0.0, checks each against its CI system's schema and packages the extension (`pr-validation.yml`,
+`marketplaces`); the tests in `tests/Integrations` hold each package's inputs to the program's and run the
+Azure Pipelines task under Node.
+
+The release publishes them for every finished release once the repository variable `PUBLISH_TO_MARKETPLACES`
+is `true` (`release.yml`, `marketplace-*`). A release candidate is never published: a marketplace keeps every
+version it is given, and Azure DevOps takes only numbers. The workflow reads:
+
+| Setting                                                       | For                                                   |
+|---------------------------------------------------------------|-------------------------------------------------------|
+| `vars.LEMBOS_APP_CLIENT_ID`, `secrets.LEMBOS_APP_PRIVATE_KEY` | The Lembos CI app, to push to the action's repository |
+| `secrets.GITLAB_COMPONENT_TOKEN`                              | A project access token of the component project       |
+| `vars.GITLAB_COMPONENT_PROJECT`                               | The component project, `lembosproj/ci` if unset       |
+| `vars.AZURE_MARKETPLACE_PUBLISHER`                            | The Marketplace publisher id, `lembos` if unset       |
+| `vars.AZURE_MARKETPLACE_CLIENT_ID`, `…_TENANT_ID`             | The Entra app that signs in to the Marketplace        |

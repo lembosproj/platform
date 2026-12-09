@@ -1,0 +1,67 @@
+{
+  "manifestVersion": 1,
+  "id": "pipeline-tasks",
+  "name": "Lembos Pipeline Tasks",
+  "version": "0.0.0",
+  "publisher": "lembos",
+  "public": true,
+  "description": "Pipeline tasks for a Lembos platform: register each build your pipeline pushes as an artifact of its component, with its provenance.",
+  "targets": [
+    {
+      "id": "Microsoft.VisualStudio.Services"
+    }
+  ],
+  "categories": ["Azure Pipelines"],
+  "tags": ["Lembos", "artifact", "provenance", "internal developer platform"],
+  "icons": {
+    "default": "images/icon.png"
+  },
+  "content": {
+    "details": {
+      "path": "overview.md"
+    },
+    "license": {
+      "path": "LICENSE"
+    }
+  },
+  "links": {
+    "home": {
+      "uri": "https://lembos.dev"
+    },
+    "getstarted": {
+      "uri": "https://lembos.dev/docs/use/ci"
+    },
+    "repository": {
+      "uri": "https://github.com/lembosproj/platform"
+    },
+    "issues": {
+      "uri": "https://github.com/lembosproj/platform/issues"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "uri": "https://github.com/lembosproj/platform"
+  },
+  "files": [
+    {
+      "path": "PublishArtifact"
+    },
+    {
+      "path": "images",
+      "addressable": true
+    },
+    {
+      "path": "LICENSE"
+    }
+  ],
+  "contributions": [
+    {
+      "id": "publish-artifact-task",
+      "type": "ms.vss-distributed-task.task",
+      "targets": ["ms.vss-distributed-task.tasks"],
+      "properties": {
+        "name": "PublishArtifact"
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+# The pipeline of the component's own project on gitlab.com, not of this repository. The platform's release writes
+# this folder there, one commit and one tag per platform release (../build-marketplace-packages.sh, release.yml), so
+# nothing in that project is changed by hand. A tag pipeline checks the component and then creates the release that
+# lists the version in the CI/CD Catalog: the catalog takes only a release made by a job's release keyword.
+stages: [test, release]
+
+include:
+  # The component as this commit has it, which is what the tag publishes.
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/publish-artifact@$CI_COMMIT_SHA
+    inputs:
+      stage: test
+      needs: []
+      component: checks/stand-in
+      repository: registry.example.com/checks/stand-in
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+# Added to the pipeline and never run: included at a commit, the component has no version and refuses to start, and
+# there is no platform here to publish to. That GitLab accepts the inputs and adds the job is what is checked.
+publish-artifact:
+  when: manual
+  allow_failure: true
+
+component-job-added:
+  stage: test
+  image: alpine:3.22
+  script:
+    - apk add --no-cache curl jq > /dev/null
+    # The project is public, so the pipeline's jobs are read without a token.
+    - |
+      count="$(curl -fsS "$CI_API_V4_URL/projects/$CI_PROJECT_ID/pipelines/$CI_PIPELINE_ID/jobs?per_page=100&include_retried=true" \
+        | jq '[.[] | select(.name == "publish-artifact" and .stage == "test")] | length')"
+      if [ "$count" != 1 ]; then
+        echo "The component added $count publish-artifact jobs to the test stage; expected 1." >&2
+        exit 1
+      fi
+
+# The platform release this tag names has published its program, and it is pulled anonymously from the address the
+# component fetches the script from. A tag pushed before the release finished, or a package that is not public,
+# fails here rather than in a team's pipeline.
+program-published:
+  stage: test
+  image: alpine:3.22
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - apk add --no-cache bash curl jq > /dev/null
+    - curl -fsSL -o fetch-ci.sh "https://raw.githubusercontent.com/lembosproj/platform/v$CI_COMMIT_TAG/src/Integrations/fetch-ci.sh"
+    - LEMBOS_CI_VERSION="v$CI_COMMIT_TAG" LEMBOS_CI_OS=Linux LEMBOS_CI_ARCH=X64 bash fetch-ci.sh
+
+create-release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  script: echo "Releasing $CI_COMMIT_TAG"
+  release:
+    tag_name: $CI_COMMIT_TAG
+    description: >-
+      The publish-artifact component for Lembos platform release $CI_COMMIT_TAG. Its notes are at
+      https://github.com/lembosproj/platform/releases/tag/v$CI_COMMIT_TAG.

@@ -117,3 +117,65 @@ jobs:
           name: test-results
           path: TestResults/
           if-no-files-found: ignore
+
+  # What each CI system's marketplace would be given for a release, built and checked without publishing anything:
+  # the release workflow publishes the same folders (release.yml, `marketplaces`). Each marketplace checks a package
+  # only once it is published, and a release is the wrong place to find a file that does not parse.
+  marketplaces:
+    name: Marketplace packages
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      PACKAGES: ${{ github.workspace }}/marketplaces
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # 0.0.0 is no release: a task built at it refuses to run, so the package here can never be mistaken for one.
+      - name: Build the packages
+        run: bash src/Integrations/build-marketplace-packages.sh 0.0.0 "$PACKAGES"
+      - name: Install the schema checker
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks/bin/pip" install --quiet check-jsonschema==0.40.0
+          echo "$RUNNER_TEMP/checks/bin" >> "$GITHUB_PATH"
+      - name: Check the GitHub Action
+        run: check-jsonschema --builtin-schema vendor.github-actions "$PACKAGES/github/action.yml"
+      # A component is two YAML documents, its spec and its job, and the job is checked as GitLab reads it once the
+      # inputs are filled in: until then `needs` is a string where GitLab's schema wants a list.
+      - name: Check the GitLab component
+        run: |
+          cd "$PACKAGES/gitlab"
+          awk -v into="$RUNNER_TEMP" 'BEGIN { part = 1 } /^---$/ { part++; next } { print > (into "/component-" part ".yml") }' \
+            templates/publish-artifact.yml
+          sed -i 's/\$\[\[ inputs\.needs \]\]/[build]/' "$RUNNER_TEMP/component-2.yml"
+          check-jsonschema --builtin-schema vendor.gitlab-ci \
+            .gitlab-ci.yml "$RUNNER_TEMP/component-1.yml" "$RUNNER_TEMP/component-2.yml"
+      # The task schema declares draft 4 but does not pass draft 4's own metaschema, which check-jsonschema insists
+      # on, so the task is checked with the jsonschema library it brings. Pinned to a commit, so a schema change
+      # upstream is a change here and not a red build out of nowhere.
+      - name: Check the Azure Pipelines task
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tasks.schema.json" \
+            https://raw.githubusercontent.com/microsoft/azure-pipelines-task-lib/d5dbaafd8743fdeffe181bbdc77f8aa3560c61df/tasks.schema.json
+          python - "$RUNNER_TEMP/tasks.schema.json" "$PACKAGES/azure-devops/PublishArtifact/task.json" <<'PYTHON'
+          import json, sys, jsonschema
+          schema, task = (json.load(open(path)) for path in sys.argv[1:])
+          errors = list(jsonschema.Draft4Validator(schema).iter_errors(task))
+          for error in errors:
+              print(f"task.json {list(error.absolute_path)}: {error.message}")
+          sys.exit(1 if errors else 0)
+          PYTHON
+          node --check "$PACKAGES/azure-devops/PublishArtifact/index.js"
+      - name: Package the Azure DevOps extension
+        working-directory: ${{ env.PACKAGES }}/azure-devops
+        run: npx --yes tfx-cli@0.24.2 extension create --manifest-globs vss-extension.json --output-path "$PACKAGES/vsix"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: marketplace-packages
+          path: marketplaces/
+          # The GitLab project's own pipeline is .gitlab-ci.yml.
+          include-hidden-files: true

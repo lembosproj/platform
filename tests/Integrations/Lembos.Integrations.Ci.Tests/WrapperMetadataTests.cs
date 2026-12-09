@@ -6,10 +6,14 @@ namespace Lembos.Integrations.Ci.Tests;
 /// Each CI system's wrapper against the inputs the program reads. Nothing else connects the two: a CI system passes
 /// an unmapped input nowhere and says nothing, and the program sees an empty variable.
 /// </summary>
+/// <remarks>
+/// The Azure Pipelines task maps its inputs in code rather than in YAML, so AzureDevOpsTaskTests runs it instead.
+/// </remarks>
 [TestClass]
 public partial class WrapperMetadataTests
 {
     private const string GitHub = "GitHub";
+    private const string GitHubMarketplace = "GitHub Marketplace";
     private const string GitLab = "GitLab";
     private const string AzureDevOps = "AzureDevOps";
 
@@ -27,6 +31,7 @@ public partial class WrapperMetadataTests
     /// </param>
     /// <param name="FromSettings">Variables taken from the CI system's settings rather than declared as inputs.</param>
     /// <param name="Script">Where the wrapper fetches fetch-ci.sh from, resolved against the test's copy.</param>
+    /// <param name="ScriptHome">Where fetch-ci.sh is in what the wrapper is published with.</param>
     private sealed record Wrapper(
         string Text,
         IReadOnlyList<string> Inputs,
@@ -34,7 +39,8 @@ public partial class WrapperMetadataTests
         Func<string, string> Reference,
         IReadOnlyDictionary<string, string?> Own,
         IReadOnlyList<string> FromSettings,
-        string Script);
+        string Script,
+        string ScriptHome);
 
     [GeneratedRegex(@"^inputs:\n((?:  .*\n|\n)*)", RegexOptions.Multiline)]
     private static partial Regex ActionInputs();
@@ -80,11 +86,26 @@ public partial class WrapperMetadataTests
                         input => $"${{{{ inputs.{input} }}}}",
                         new Dictionary<string, string?>(),
                         [],
-                        Path.Combine(Integrations, "GitHub", "publish-artifact", ActionScript().Match(text).Groups[1].Value));
+                        Path.Combine(Integrations, "GitHub", "publish-artifact", ActionScript().Match(text).Groups[1].Value),
+                        Integrations);
+                }
+            case GitHubMarketplace:
+                {
+                    var package = Path.Combine(MarketplacePackages.Directory, "github");
+                    var text = File.ReadAllText(Path.Combine(package, "action.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(ActionInputName(), ActionInputs().Match(text).Groups[1].Value),
+                        PipelineInputs.VariableFor,
+                        input => $"${{{{ inputs.{input} }}}}",
+                        new Dictionary<string, string?>(),
+                        [],
+                        Path.Combine(package, ActionScript().Match(text).Groups[1].Value),
+                        package);
                 }
             case GitLab:
                 {
-                    var text = File.ReadAllText(Path.Combine(Integrations, "GitLab", "publish-artifact.yml"));
+                    var text = File.ReadAllText(Path.Combine(Integrations, "GitLab", "templates", "publish-artifact.yml"));
                     return new Wrapper(
                         text,
                         Names(SpecInputName(), SpecInputs().Match(text).Groups[1].Value),
@@ -92,14 +113,14 @@ public partial class WrapperMetadataTests
                         input => $"$[[ inputs.{input} ]]",
                         new Dictionary<string, string?>
                         {
-                            ["version"] = "LEMBOS_CI_VERSION",
                             ["needs"] = null,
                             ["stage"] = null,
                             ["job-name"] = null,
                             ["image"] = null
                         },
                         ConnectionVariables,
-                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value));
+                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value),
+                        Integrations);
                 }
             case AzureDevOps:
                 {
@@ -111,7 +132,8 @@ public partial class WrapperMetadataTests
                         parameter => $"${{{{ parameters.{parameter} }}}}",
                         new Dictionary<string, string?> { ["version"] = "LEMBOS_CI_VERSION", ["stepName"] = null },
                         [],
-                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value));
+                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value),
+                        Integrations);
                 }
             default:
                 throw new ArgumentOutOfRangeException(nameof(wrapper), wrapper, null);
@@ -128,6 +150,7 @@ public partial class WrapperMetadataTests
     // sets it gets a build registered without it and no word of why.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
     public void EveryInput_ReachesTheProgramUnderItsDerivedName(string name)
@@ -152,6 +175,7 @@ public partial class WrapperMetadataTests
     // repository that uses it.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
     public void TheWrapperSuppliesEverythingTheProgramRequires(string name)
@@ -175,6 +199,7 @@ public partial class WrapperMetadataTests
     // pipeline, as a missing file or a 404, and only once a release carries it.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
     public void TheWrapperFetchesTheScriptFromWhereItIs(string name)
@@ -182,7 +207,7 @@ public partial class WrapperMetadataTests
         var wrapper = Read(name);
 
         Assert.AreEqual(
-            Path.GetFullPath(Path.Combine(Integrations, "fetch-ci.sh")),
+            Path.GetFullPath(Path.Combine(wrapper.ScriptHome, "fetch-ci.sh")),
             Path.GetFullPath(wrapper.Script));
         Assert.IsTrue(File.Exists(wrapper.Script), $"{wrapper.Script} does not exist.");
     }

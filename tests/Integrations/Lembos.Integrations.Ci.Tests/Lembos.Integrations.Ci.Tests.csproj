@@ -12,16 +12,21 @@
 
   <!--
   The wrappers and the script they share, laid out as in src/Integrations: the tests hold each wrapper to the inputs
-  the program reads, resolve the path each fetches the script by, and run the script itself.
+  the program reads, resolve the path each fetches the script by, and run the script and the Azure Pipelines task.
+  The marketplace packages are built from the source tree instead (MarketplacePackages).
   -->
   <ItemGroup>
     <None Include="..\..\..\src\Integrations\fetch-ci.sh" Link="Integrations\fetch-ci.sh"
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\GitHub\publish-artifact\action.yml" Link="Integrations\GitHub\publish-artifact\action.yml"
           CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\src\Integrations\GitLab\publish-artifact.yml" Link="Integrations\GitLab\publish-artifact.yml"
+    <None Include="..\..\..\src\Integrations\GitLab\templates\publish-artifact.yml" Link="Integrations\GitLab\templates\publish-artifact.yml"
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\AzureDevOps\publish-artifact.yml" Link="Integrations\AzureDevOps\publish-artifact.yml"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\AzureDevOps\extension\PublishArtifact\index.js" Link="Integrations\AzureDevOps\extension\PublishArtifact\index.js"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\AzureDevOps\extension\PublishArtifact\task.json" Link="Integrations\AzureDevOps\extension\PublishArtifact\task.json"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

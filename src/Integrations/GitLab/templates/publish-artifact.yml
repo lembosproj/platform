@@ -1,6 +1,7 @@
 # Registers a build the pipeline pushed with a Lembos platform against the component it builds, recording this
-# pipeline's project, commit, ref and pipeline as its provenance. Included by URL at a platform release tag; the
-# README beside this file says how.
+# pipeline's project, commit, ref and pipeline as its provenance. A CI/CD component: each platform release publishes
+# it to the GitLab CI/CD Catalog at the release's own version (../../build-marketplace-packages.sh), and the README
+# beside templates/ says how to include it.
 #
 # Every input the program reads reaches it as LEMBOS_<INPUT>, the input's name upper-cased with dashes as
 # underscores. The platform's tests read this file and hold it to that, so an input added here and forgotten there
@@ -9,10 +10,10 @@
 # job without being named here: set once on a group, no project configures anything, and a key passed as an input
 # would be written into every pipeline's expanded configuration.
 spec:
+  # The version the component was included at, resolved by the catalog: @1 gives the newest 1.x, such as 1.4.2.
+  # It names the platform release whose program the job runs, so no input asks for it a second time.
+  component: [version]
   inputs:
-    version:
-      description: The platform release this file is included at — the tag in its URL, such as v0.3.0.
-      regex: '^v\d+\.\d+\.\d+$'
     component:
       description: The component this build is of — its qualified name, such as ordering/order-api, or its id.
     repository:
@@ -50,7 +51,7 @@ spec:
   variables:
     # Nothing in the repository is read: the build is already pushed, and what it came from is in CI_* below.
     GIT_STRATEGY: none
-    LEMBOS_CI_VERSION: $[[ inputs.version ]]
+    LEMBOS_CI_VERSION: v$[[ component.version ]]
     LEMBOS_COMPONENT: $[[ inputs.component ]]
     LEMBOS_REPOSITORY: $[[ inputs.repository ]]
     LEMBOS_DIGEST: $[[ inputs.digest ]]
@@ -63,6 +64,16 @@ spec:
     LEMBOS_BUILD_REF: $CI_PIPELINE_URL
   script:
     - |
+      # The catalog gives no version to a component included at a branch or a commit, and neither names a
+      # published program; said here, before a download from a ref that does not exist fails with a bare 404.
+      case "$LEMBOS_CI_VERSION" in
+        v[0-9]*) ;;
+        *)
+          echo "Lembos: include the component at a released version, such as @1.4.2 or @1; a branch or a commit names no published program." >&2
+          exit 2
+          ;;
+      esac
+
       # The default image is the one .NET's self-contained programs are built for, and it carries neither curl nor
       # jq; installing them costs less than an image of our own to keep patched.
       missing=""
@@ -76,8 +87,8 @@ spec:
         apt-get install -y -qq --no-install-recommends ca-certificates $missing > /dev/null
       fi
 
-      # The script that fetches the program, from the release this file was included at; it checks the program
-      # against the digest that release recorded.
+      # The script that fetches the program, from the platform release of the component's version; it checks the
+      # program against the digest that release recorded.
       work="$(mktemp -d)"
       curl -fsSL -o "$work/fetch-ci.sh" \
         "https://raw.githubusercontent.com/lembosproj/platform/$LEMBOS_CI_VERSION/src/Integrations/fetch-ci.sh"

@@ -1,0 +1,131 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "9886cdf8-2bbd-4141-879b-fe06e65778f7",
+  "name": "LembosPublishArtifact",
+  "friendlyName": "Publish an artifact to Lembos",
+  "description": "Registers a pushed build with a Lembos platform against the component it builds, recording this run's repository, commit, branch and run as its provenance.",
+  "helpUrl": "https://lembos.dev/docs/use/ci",
+  "helpMarkDown": "[Publish from CI](https://lembos.dev/docs/use/ci)",
+  "category": "Utility",
+  "author": "Lembos",
+  "version": {
+    "Major": 0,
+    "Minor": 0,
+    "Patch": 0
+  },
+  "minimumAgentVersion": "3.232.1",
+  "instanceNameFormat": "Publish $(component) to Lembos",
+  "inputs": [
+    {
+      "name": "component",
+      "type": "string",
+      "label": "Component",
+      "required": true,
+      "helpMarkDown": "The component this build is of: its qualified name, such as ordering/order-api, or its id."
+    },
+    {
+      "name": "repository",
+      "type": "string",
+      "label": "Repository",
+      "required": true,
+      "helpMarkDown": "Where the build was pushed, without tag or digest, e.g. acme.azurecr.io/apps/order-api."
+    },
+    {
+      "name": "digest",
+      "type": "string",
+      "label": "Digest",
+      "required": true,
+      "helpMarkDown": "The digest the push produced, e.g. sha256:3f1c…: the artifact's identity, so never a tag."
+    },
+    {
+      "name": "tag",
+      "type": "string",
+      "label": "Tag",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "The tag pushed with it; a label for people."
+    },
+    {
+      "name": "signatureRef",
+      "type": "string",
+      "label": "Signature",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Where the build's signature is, if the pipeline signed it."
+    },
+    {
+      "name": "sbomRef",
+      "type": "string",
+      "label": "Software bill of materials",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "Where the build's software bill of materials is, if the pipeline produced one."
+    },
+    {
+      "name": "clientId",
+      "type": "string",
+      "label": "Client id",
+      "defaultValue": "$(LEMBOS_CLIENT_ID)",
+      "required": false,
+      "helpMarkDown": "The service account's client id."
+    },
+    {
+      "name": "privateKey",
+      "type": "string",
+      "label": "Private key",
+      "defaultValue": "$(LEMBOS_PRIVATE_KEY)",
+      "required": false,
+      "helpMarkDown": "The service account's private key, or its base64 encoding, from a secret variable."
+    },
+    {
+      "name": "identityUrl",
+      "type": "string",
+      "label": "Identity Server",
+      "defaultValue": "$(LEMBOS_IDENTITY_URL)",
+      "required": false,
+      "helpMarkDown": "The platform's Identity Server, e.g. https://identity.lembos.example.com."
+    },
+    {
+      "name": "orchestratorUrl",
+      "type": "string",
+      "label": "Orchestrator API",
+      "defaultValue": "$(LEMBOS_ORCHESTRATOR_URL)",
+      "required": false,
+      "helpMarkDown": "The platform's Orchestrator API, e.g. https://api.lembos.example.com."
+    },
+    {
+      "name": "registryToken",
+      "type": "string",
+      "label": "Registry token",
+      "defaultValue": "$(LEMBOS_REGISTRY_TOKEN)",
+      "required": false,
+      "helpMarkDown": "A token for pulling the program from the registry, for a registry that asks for one."
+    }
+  ],
+  "outputVariables": [
+    {
+      "name": "artifactId",
+      "description": "The platform's id for the artifact; the same on every run of the same digest."
+    },
+    {
+      "name": "coordinate",
+      "description": "The artifact's coordinate, <repository>@<digest>."
+    }
+  ],
+  "execution": {
+    "Node24": {
+      "target": "index.js"
+    },
+    "Node20_1": {
+      "target": "index.js"
+    }
+  },
+  "restrictions": {
+    "commands": {
+      "mode": "restricted"
+    },
+    "settableVariables": {
+      "allowed": ["artifactId", "coordinate"]
+    }
+  }
+}

@@ -1,8 +1,8 @@
 using Lembos.Integrations.Ci;
 
 // What a team's pipeline runs to register a build with the platform. Inputs arrive as environment variables named
-// after the wrapper's inputs (see PipelineInputs); the GitHub Action, GitLab template and Azure Pipelines template
-// beside this project are the wrappers.
+// after the wrapper's inputs (see PipelineInputs); the GitHub Action, GitLab component and Azure Pipelines task and
+// template beside this project are the wrappers.
 //
 //   Lembos.Integrations.Ci publish-artifact
 //

@@ -5,6 +5,11 @@ registers the build as an **artifact** of the component it builds: identified by
 labelled by its tag, and with this run's repository, commit, branch and run recorded as its provenance.
 The build then appears on the component's **Artifacts** tab in the Portal, where a release can pick it up.
 
+The same step is a task, `LembosPublishArtifact@1`, in the Lembos extension in the Visual Studio Marketplace
+([extension/overview.md](extension/overview.md)); an organisation that installs it needs neither this
+template nor a GitHub service connection. The template is for an organisation that does not install
+extensions, and needs `bash` on its agents.
+
 ```yaml
 resources:
   repositories:
