@@ -46,13 +46,19 @@ function programEnvironment(environment) {
   // Azure Repos puts the organisation in Build.Repository.Uri as a user name (https://org@dev.azure.com/…), which is
   // a way to sign in rather than part of the repository's address; and a project's name may hold spaces, which a URL
   // may not.
-  result.LEMBOS_SOURCE_REPOSITORY = (environment.BUILD_REPOSITORY_URI ?? '').replace(/^(https?:\/\/)[^/@]+@/, '$1');
-  result.LEMBOS_SOURCE_COMMIT = environment.BUILD_SOURCEVERSION ?? '';
-  result.LEMBOS_SOURCE_REF = environment.BUILD_SOURCEBRANCH ?? '';
-  result.LEMBOS_BUILD_REF = environment.BUILD_BUILDID
-    ? `${environment.SYSTEM_COLLECTIONURI ?? ''}${environment.SYSTEM_TEAMPROJECT ?? ''}/_build/results?buildId=${environment.BUILD_BUILDID}`
-      .replaceAll(' ', '%20')
-    : '';
+  const provenance = {
+    LEMBOS_SOURCE_REPOSITORY: (environment.BUILD_REPOSITORY_URI ?? '').replace(/^(https?:\/\/)[^/@]+@/, '$1'),
+    LEMBOS_SOURCE_COMMIT: environment.BUILD_SOURCEVERSION ?? '',
+    LEMBOS_SOURCE_REF: environment.BUILD_SOURCEBRANCH ?? '',
+    LEMBOS_BUILD_REF: environment.BUILD_BUILDID
+      ? `${environment.SYSTEM_COLLECTIONURI ?? ''}${environment.SYSTEM_TEAMPROJECT ?? ''}/_build/results?buildId=${environment.BUILD_BUILDID}`
+        .replaceAll(' ', '%20')
+      : ''
+  };
+  // A classic release pipeline is not a build: it has no Build.Repository.Uri, and only a linked build artifact
+  // gives it a commit and a branch. Where Azure gives a value the run's own wins; where it gives none, a variable
+  // the pipeline set under the program's name is kept.
+  for (const [name, value] of Object.entries(provenance)) result[name] = value || (environment[name] ?? '');
   return result;
 }
 

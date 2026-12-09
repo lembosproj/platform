@@ -169,6 +169,50 @@ public partial class AzureDevOpsTaskTests
         Assert.AreEqual("https://dev.azure.com/acme/Order%20Service/_build/results?buildId=42", environment["LEMBOS_BUILD_REF"]);
     }
 
+    // Why: a classic release pipeline is not a build and has no Build.Repository.Uri. The task gave the program an empty
+    // repository even where the pipeline named one itself, so a release pipeline could never publish.
+    [TestMethod]
+    public async Task WhereAzureGivesNoProvenance_ThePipelinesOwnVariablesAreKept()
+    {
+        // Given
+        var variables = new Dictionary<string, string>
+        {
+            ["LEMBOS_SOURCE_REPOSITORY"] = "https://github.com/acme/order-api",
+            ["LEMBOS_SOURCE_COMMIT"] = "9a8b7c6",
+            ["BUILD_SOURCEBRANCH"] = "refs/heads/main"
+        };
+
+        // When
+        var (exitCode, output, error) = await RunAsync(variables, "environment");
+
+        // Then
+        Assert.AreEqual(0, exitCode, error);
+        var environment = JsonSerializer.Deserialize<Dictionary<string, string>>(output)!;
+        Assert.AreEqual("https://github.com/acme/order-api", environment["LEMBOS_SOURCE_REPOSITORY"]);
+        Assert.AreEqual("9a8b7c6", environment["LEMBOS_SOURCE_COMMIT"]);
+        Assert.AreEqual("refs/heads/main", environment["LEMBOS_SOURCE_REF"]);
+    }
+
+    // Why: provenance is what the run says about itself. A variable the pipeline set may not replace it where Azure
+    // gives one, or a pipeline could record a build as coming from another repository.
+    [TestMethod]
+    public async Task WhereAzureGivesProvenance_ItWinsOverThePipelinesVariables()
+    {
+        // Given
+        var variables = new Dictionary<string, string>(Pipeline)
+        {
+            ["LEMBOS_SOURCE_REPOSITORY"] = "https://github.com/someone/else"
+        };
+
+        // When
+        var (exitCode, output, error) = await RunAsync(variables, "environment");
+
+        // Then
+        Assert.AreEqual(0, exitCode, error);
+        var environment = JsonSerializer.Deserialize<Dictionary<string, string>>(output)!;
+        Assert.AreEqual("https://dev.azure.com/acme/Order%20Service/_git/order-api", environment["LEMBOS_SOURCE_REPOSITORY"]);
+    }
+
     // Why: the defaults name a variable group's variables. Left unlinked, the agent passes "$(LEMBOS_CLIENT_ID)" as it
     // is written, and the program would send it to Identity as a client id instead of naming the input as missing.
     [TestMethod]
