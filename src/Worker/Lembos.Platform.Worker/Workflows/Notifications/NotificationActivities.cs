@@ -99,7 +99,8 @@ internal sealed class NotificationActivities(
         var to = Expected<MailTo>(delivery.To);
         await SendAsync(to.Address, delivery.Title, NotificationMail(delivery, Link(delivery.LinkPath)));
 
-        logger.LogInformation("Sent notification delivery {DeliveryId} to {Recipient}.", delivery.Id, to.Address);
+        // By the delivery's id, which says whose it is, not by the person's address.
+        logger.LogInformation("Sent notification delivery {DeliveryId}.", delivery.Id);
     }
 
     [Activity(NotificationActivityNames.RecordDelivery)]
@@ -151,9 +152,8 @@ internal sealed class NotificationActivities(
             footnote: "The code works for a day. Nothing is sent here until it is entered — if you do not know why "
                       + "you received it, you can ignore this message."));
 
-        // The address is logged, the code is not.
-        logger.LogInformation("Sent a connection code for destination {DestinationId} to {Recipient}.",
-            destinationId, mailTo.Address);
+        // By the destination's id, not the address or the code.
+        logger.LogInformation("Sent a connection code for destination {DestinationId}.", destinationId);
 
         return new SentCode(Owed: true);
     }

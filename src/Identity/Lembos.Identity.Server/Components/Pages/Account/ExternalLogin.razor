@@ -155,9 +155,10 @@
                 if (addLoginResult.Succeeded)
                 {
                     await SignInManager.SignInAsync(existingUser, isPersistent: false);
+                    // The user's id, not the address: a log is kept and shipped where a person's address should not be.
                     Logger.LogInformation(
-                        "Linked {Provider} login to existing user {Email}.",
-                        externalLoginInfo.LoginProvider, email);
+                        "Linked {Provider} login to existing user {UserId}.",
+                        externalLoginInfo.LoginProvider, existingUser.Id);
                     RedirectManager.RedirectTo(ReturnUrl);
                     return;
                 }

@@ -52,8 +52,8 @@ internal sealed class AccountMailActivities(
 
         await ForgetAsync(identity, mailId, cancellationToken);
 
-        // The address is logged, the link is not.
-        logger.LogInformation("Sent '{Subject}' to {Recipient} for Identity.", owed.Subject, owed.To);
+        // By the mail's id, not the address or the link: Identity's log pairs the id with the user it was owed to.
+        logger.LogInformation("Sent '{Subject}' for Identity as {MailId}.", owed.Subject, mailId);
 
         return true;
     }
