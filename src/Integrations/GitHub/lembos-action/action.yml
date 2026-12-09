@@ -1,0 +1,110 @@
+name: Lembos CI
+description: >-
+  Runs a Lembos platform command from a workflow. publish-artifact registers a pushed build with the platform against
+  the component it builds, recording this workflow's repository, commit, ref and run as its provenance.
+author: Lembos
+branding:
+  icon: package
+  color: blue
+
+# One action for every command, so a new command is a new release of this action rather than a new repository and a
+# new Marketplace listing. Each command needs only some of the inputs, so none but `command` is required here: the
+# program checks the inputs of the command it runs and names each one that is missing.
+#
+# Every input reaches the program as LEMBOS_<INPUT>, the input's name upper-cased with dashes as underscores. The
+# platform's tests read this file and hold it to that, so an input added here and forgotten there fails a build.
+# They also hold it to ../publish-artifact/action.yml, the same step for one command, which workflows use from
+# lembosproj/platform itself.
+inputs:
+  command:
+    description: What to do. publish-artifact registers a pushed build as an artifact of its component.
+    required: true
+  client-id:
+    description: The service account's client id, as its page in the Portal shows it.
+    required: false
+  private-key:
+    description: The service account's private key — the whole downloaded <client id>.pem. Pass it from a secret.
+    required: false
+  identity-url:
+    description: The platform's Identity Server, e.g. https://identity.lembos.example.com.
+    required: false
+  orchestrator-url:
+    description: The platform's Orchestrator API, e.g. https://api.lembos.example.com.
+    required: false
+  component:
+    description: >-
+      publish-artifact — the component this build is of, its qualified name such as ordering/order-api, or its id.
+    required: false
+  repository:
+    description: >-
+      publish-artifact — where the build was pushed, without tag or digest, e.g. ghcr.io/acme/apps/order-api.
+    required: false
+  digest:
+    description: >-
+      publish-artifact — the digest the push produced, e.g. sha256:3f1c…; the artifact's identity, so never a tag.
+    required: false
+  tag:
+    description: >-
+      publish-artifact — the tag pushed with it. A label for people; the platform identifies the build by its
+      digest.
+    required: false
+  signature-ref:
+    description: publish-artifact — where the build's signature is, if the workflow signed it.
+    required: false
+  sbom-ref:
+    description: publish-artifact — where the build's software bill of materials is, if the workflow produced one.
+    required: false
+  registry-token:
+    description: A token for pulling the action's program from the registry; the job's own token by default.
+    required: false
+    default: ${{ github.token }}
+
+# Each command writes the outputs it has to the step's output file, and an output a command does not write is empty.
+# A new command's outputs are added below, each description naming the command that sets it.
+outputs:
+  artifact-id:
+    description: >-
+      publish-artifact — the platform's id for the artifact, the same on every run that publishes the same digest.
+    value: ${{ steps.run.outputs.artifact-id }}
+  coordinate:
+    description: publish-artifact — the artifact's coordinate, <repository>@<digest>.
+    value: ${{ steps.run.outputs.coordinate }}
+
+runs:
+  using: composite
+  steps:
+    # The program this release published for the runner's platform, checked against its digest. One file with
+    # the runtime inside it, so the job needs no .NET and the job's own toolchain is left alone.
+    #
+    # Here the release is the ref the action is used at and the script is two folders up. The Marketplace copy,
+    # lembosproj/lembos-action, has its release written in instead, so that @v1 names a release too, and the script
+    # beside this file (src/Integrations/build-marketplace-packages.sh).
+    - id: program
+      shell: bash
+      env:
+        LEMBOS_CI_VERSION: ${{ github.action_ref }}
+        LEMBOS_REGISTRY_TOKEN: ${{ inputs.registry-token }}
+      run: '"$GITHUB_ACTION_PATH/../../fetch-ci.sh" >> "$GITHUB_OUTPUT"'
+
+    # The command is an argument, passed through a variable so that the shell never reads it as code. An unknown
+    # one is refused by the program, which lists the commands it has.
+    - id: run
+      shell: bash
+      env:
+        LEMBOS_PROGRAM: ${{ steps.program.outputs.path }}
+        LEMBOS_COMMAND: ${{ inputs.command }}
+        LEMBOS_CLIENT_ID: ${{ inputs.client-id }}
+        LEMBOS_PRIVATE_KEY: ${{ inputs.private-key }}
+        LEMBOS_IDENTITY_URL: ${{ inputs.identity-url }}
+        LEMBOS_ORCHESTRATOR_URL: ${{ inputs.orchestrator-url }}
+        LEMBOS_COMPONENT: ${{ inputs.component }}
+        LEMBOS_REPOSITORY: ${{ inputs.repository }}
+        LEMBOS_DIGEST: ${{ inputs.digest }}
+        LEMBOS_TAG: ${{ inputs.tag }}
+        LEMBOS_SIGNATURE_REF: ${{ inputs.signature-ref }}
+        LEMBOS_SBOM_REF: ${{ inputs.sbom-ref }}
+        LEMBOS_SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        LEMBOS_SOURCE_COMMIT: ${{ github.sha }}
+        LEMBOS_SOURCE_REF: ${{ github.ref }}
+        LEMBOS_BUILD_REF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: LEMBOS_OUTPUT="$GITHUB_OUTPUT" "$LEMBOS_PROGRAM" "$LEMBOS_COMMAND"

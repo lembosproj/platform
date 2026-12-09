@@ -1,12 +1,12 @@
 # Publish an artifact to Lembos
 
-A GitHub Action that tells a [Lembos](https://lembos.dev) platform about a build your workflow just pushed.
-It registers the build as an **artifact** of the component it builds: identified by its content digest,
-labelled by its tag, and with this workflow's repository, commit, ref and run recorded as its provenance.
-The build then appears on the component's **Artifacts** tab in the Portal, where a release can pick it up.
+A GitHub Action that tells a Lembos platform about a build your workflow just pushed. It registers the
+build as an **artifact** of the component it builds: identified by its content digest, labelled by its
+tag, and with this workflow's repository, commit, ref and run recorded as its provenance. The build then
+appears on the component's **Artifacts** tab in the Portal, where a release can pick it up.
 
 ```yaml
-- uses: lembosproj/publish-artifact@v1.0.0
+- uses: lembosproj/platform/src/Integrations/GitHub/publish-artifact@v1.0.0
   with:
     client-id: ${{ secrets.LEMBOS_CLIENT_ID }}
     private-key: ${{ secrets.LEMBOS_PRIVATE_KEY }}
@@ -18,16 +18,19 @@ The build then appears on the component's **Artifacts** tab in the Portal, where
     tag: ${{ github.ref_name }}
 ```
 
-Use the version of the platform release you run: `@v1.4.2` for a platform on 1.4.2. Each release of this
-action carries the platform release of the same number, and runs the program that release published,
-built against its API. `@v1` follows the newest 1.x release, which suits a platform that is kept up to
-date.
+Pin it to a platform release tag, and use the release your platform runs. Each release publishes the
+program this action runs, built against that release's API. The action fetches it by the tag it is pinned
+to, so a branch or a commit cannot be used: neither names a published program.
+
+The same step is in GitHub Marketplace as [`lembosproj/lembos-action`](../lembos-action/README.md), with
+`command: publish-artifact`, and that is the one to use in a new workflow: it takes a release's major tag,
+such as `@v1`, and later commands too. This one stays for workflows that use it from this repository.
 
 ## Before the first run
 
 **1. A service account for your CI system**, such as one for your GitHub organisation, owned by the team
-whose components it builds and given the **Maintainer** role.
-[Publish from CI](https://lembos.dev/docs/use/ci) says how; it is the same for every CI system.
+whose components it builds and given the **Maintainer** role. [A service account](../../README.md#a-service-account)
+says how; it is the same for every CI system.
 
 **2. Two repository secrets** (or organisation secrets, shared by every repository that publishes):
 
@@ -83,9 +86,6 @@ Provenance is not an input. The action records `https://github.com/<owner>/<repo
   against the digest its release recorded. Linux and Windows runners are supported, x64 and ARM64; macOS
   runners are not. A second use in the same job reuses the download.
 
-The action is built from
-[`src/Integrations/GitHub/publish-artifact`](https://github.com/lembosproj/platform/tree/main/src/Integrations/GitHub/publish-artifact)
-in the platform's repository, where issues and changes go; each platform release publishes it here. The
-program is `src/Integrations/Lembos.Integrations.Ci`, published as `ghcr.io/lembosproj/platform/ci:<version>`,
-one file per runner platform. GitLab and Azure Pipelines have steps of their own in their own catalogs;
-[Publish from CI](https://lembos.dev/docs/use/ci) lists them.
+The program is `src/Integrations/Lembos.Integrations.Ci`, published by each release as
+`ghcr.io/lembosproj/platform/ci:<version>`, one file per runner platform. GitLab and Azure Pipelines have
+wrappers of their own beside this one; [Publishing from CI](../../README.md) lists them.

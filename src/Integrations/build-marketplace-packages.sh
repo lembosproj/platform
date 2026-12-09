@@ -5,8 +5,8 @@
 #
 #   build-marketplace-packages.sh <version X.Y.Z> <output directory>
 #
-#   <output>/github        lembosproj/publish-artifact: the action at the root, the one action in it, as GitHub
-#                          Marketplace requires, with fetch-ci.sh beside it and the release written in
+#   <output>/github        lembosproj/lembos-action: the action for every command at the root, the one action in
+#                          it, as GitHub Marketplace requires, with fetch-ci.sh beside it and the release written in
 #   <output>/gitlab        the CI/CD Catalog project: templates/, README.md, LICENSE.md and its own .gitlab-ci.yml
 #   <output>/azure-devops  the Visual Studio Marketplace extension, for `tfx extension create`
 #
@@ -46,7 +46,7 @@ mkdir -p "$output"
 # ── GitHub Marketplace ──
 github="$output/github"
 mkdir -p "$github"
-cp "$here/GitHub/publish-artifact/action.yml" "$here/GitHub/publish-artifact/README.md" "$here/fetch-ci.sh" "$license" "$github/"
+cp "$here/GitHub/lembos-action/action.yml" "$here/GitHub/lembos-action/README.md" "$here/fetch-ci.sh" "$license" "$github/"
 replace_once "$github/action.yml" 'LEMBOS_CI_VERSION: ${{ github.action_ref }}' "LEMBOS_CI_VERSION: v$version"
 replace_once "$github/action.yml" '"$GITHUB_ACTION_PATH/../../fetch-ci.sh"' '"$GITHUB_ACTION_PATH/fetch-ci.sh"'
 

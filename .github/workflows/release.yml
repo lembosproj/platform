@@ -265,7 +265,7 @@ jobs:
   # releases only, because a marketplace keeps every version it is given and Azure DevOps takes only numbers.
   # After `publish`, so the tag every package names exists before any marketplace offers it.
 
-  # lembosproj/publish-artifact holds only what the build writes, one commit per release: the release's tag, vX.Y.Z,
+  # lembosproj/lembos-action holds only what the build writes, one commit per release: the release's tag, vX.Y.Z,
   # and the major tag, vX, moved to it, as GitHub recommends for an action. The first release is listed in the
   # Marketplace by hand, in the release's page, which is where GitHub asks for the terms and the categories.
   marketplace-github:
@@ -278,7 +278,7 @@ jobs:
       contents: read
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      REPOSITORY: ${{ github.repository_owner }}/publish-artifact
+      REPOSITORY: ${{ github.repository_owner }}/lembos-action
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -292,7 +292,7 @@ jobs:
         with:
           client-id: ${{ vars.LEMBOS_APP_CLIENT_ID }}
           private-key: ${{ secrets.LEMBOS_APP_PRIVATE_KEY }}
-          repositories: publish-artifact
+          repositories: lembos-action
           permission-contents: write
       - name: Commit, tag and release
         env:
@@ -322,7 +322,7 @@ jobs:
           git push --quiet --force origin "refs/tags/v${VERSION%%.*}"
 
           gh release create "v${VERSION}" --repo "$REPOSITORY" --verify-tag --title "v${VERSION}" \
-            --notes "The publish-artifact action for Lembos platform release v${VERSION}: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${VERSION}"
+            --notes "The Lembos CI action for Lembos platform release v${VERSION}: ${{ github.server_url }}/${{ github.repository }}/releases/tag/v${VERSION}"
 
   # The component project on gitlab.com holds only what the build writes, one commit per release, tagged with the
   # bare version the CI/CD Catalog requires. The project's own tag pipeline tests the component and creates the

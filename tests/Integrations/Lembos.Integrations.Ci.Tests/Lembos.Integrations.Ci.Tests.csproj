@@ -20,6 +20,8 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\GitHub\publish-artifact\action.yml" Link="Integrations\GitHub\publish-artifact\action.yml"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\GitHub\lembos-action\action.yml" Link="Integrations\GitHub\lembos-action\action.yml"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\GitLab\templates\publish-artifact.yml" Link="Integrations\GitLab\templates\publish-artifact.yml"
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\AzureDevOps\publish-artifact.yml" Link="Integrations\AzureDevOps\publish-artifact.yml"

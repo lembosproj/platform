@@ -9,6 +9,8 @@ branding:
 
 # Every input reaches the program as LEMBOS_<INPUT>, the input's name upper-cased with dashes as underscores. The
 # platform's tests read this file and hold it to that, so an input added here and forgotten there fails a build.
+# The Marketplace's action, lembosproj/lembos-action, is ../lembos-action: the same step for every command, which
+# the tests hold to this one's inputs and outputs. This one stays for workflows that use it from this repository.
 inputs:
   client-id:
     description: The service account's client id, as its page in the Portal shows it.
@@ -58,10 +60,6 @@ runs:
   steps:
     # The program this release published for the runner's platform, checked against its digest. One file with
     # the runtime inside it, so the job needs no .NET and the job's own toolchain is left alone.
-    #
-    # Used from lembosproj/platform, the release is the ref the action is used at and the script is two folders
-    # up. The Marketplace copy, lembosproj/publish-artifact, has its release written in instead, so that @v1 names
-    # a release too, and the script beside this file (src/Integrations/build-marketplace-packages.sh).
     - id: program
       shell: bash
       env:

@@ -8,16 +8,21 @@ the component's **Artifacts** tab in the Portal, where a release can pick it up.
 One program does the work, and each CI system gets a thin wrapper that runs it, published to that system's own
 marketplace by each platform release:
 
-| CI system       | Wrapper                                                      | Published as                                                      |
-|-----------------|--------------------------------------------------------------|-------------------------------------------------------------------|
-| GitHub Actions  | [GitHub/publish-artifact](GitHub/publish-artifact/README.md) | `lembosproj/publish-artifact@vX.Y.Z`, in GitHub Marketplace       |
-| GitLab CI/CD    | [GitLab](GitLab/README.md), a CI/CD component                | `gitlab.com/lembosproj/ci/publish-artifact@X.Y.Z`, in the catalog |
-| Azure Pipelines | [AzureDevOps/extension](AzureDevOps/extension/overview.md)   | `LembosPublishArtifact@1`, in the Visual Studio Marketplace       |
+| CI system       | Wrapper                                                    | Published as                                                                          |
+|-----------------|------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| GitHub Actions  | [GitHub/lembos-action](GitHub/lembos-action/README.md)     | `lembosproj/lembos-action@vX.Y.Z`, `command: publish-artifact`, in GitHub Marketplace |
+| GitLab CI/CD    | [GitLab](GitLab/README.md), a CI/CD component              | `gitlab.com/lembosproj/ci/publish-artifact@X.Y.Z`, in the catalog                     |
+| Azure Pipelines | [AzureDevOps/extension](AzureDevOps/extension/overview.md) | `LembosPublishArtifact@1`, in the Visual Studio Marketplace                           |
 
 Each package carries the platform's version as its own. Each release publishes the program its wrappers run,
 built against that release's API, and a wrapper fetches the program of the release its version names; a branch
-or a commit names no published program. The GitHub Action also works from this repository at a release tag,
-and Azure Pipelines has a [steps template](AzureDevOps/README.md) for organisations that do not install
+or a commit names no published program.
+
+GitHub Marketplace lists one action per repository, so the GitHub Action is one action for every command,
+chosen by its `command` input; GitLab and Azure Pipelines can hold many steps in one project or extension,
+so there each command is a component or a task of its own. The single-command
+[GitHub/publish-artifact](GitHub/publish-artifact/README.md) still works from this repository at a release
+tag, and Azure Pipelines has a [steps template](AzureDevOps/README.md) for organisations that do not install
 extensions.
 
 ## A service account
@@ -66,7 +71,8 @@ started before that is refused with `invalid_client`.
 ## Another CI system
 
 The program is `Lembos.Integrations.Ci`, and a wrapper for another CI system is a file beside these. It runs
-`fetch-ci.sh`, which writes `path=<file>`, and runs that file as `<file> publish-artifact` with:
+`fetch-ci.sh`, which writes `path=<file>`, and runs that file as `<file> <command>`, such as
+`<file> publish-artifact`, with:
 
 - **Inputs** as environment variables named `LEMBOS_<INPUT>`: the GitHub Action's input names upper-cased
   with dashes as underscores, such as `LEMBOS_CLIENT_ID` and `LEMBOS_SIGNATURE_REF`.
@@ -81,7 +87,7 @@ runner's platform, which fall back to GitHub's variables and then to `uname`. It
 ## Publishing to the marketplaces
 
 `build-marketplace-packages.sh <X.Y.Z> <directory>` writes the three packages for a release: `github` is the
-whole content of the `lembosproj/publish-artifact` repository, `gitlab` the whole content of the component
+whole content of the `lembosproj/lembos-action` repository, `gitlab` the whole content of the component
 project, and `azure-devops` the extension for `tfx extension create`. Pull request validation builds them at
 0.0.0, checks each against its CI system's schema and packages the extension (`pr-validation.yml`,
 `marketplaces`); the tests in `tests/Integrations` hold each package's inputs to the program's and run the

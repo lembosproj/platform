@@ -28,6 +28,17 @@ public sealed class MarketplacePackageTests
         Assert.DoesNotContain("github.action_ref", action);
     }
 
+    // Why: the Marketplace lists one action per repository, so its copy must be the action for every command; the
+    // single-command action published there would need a repository and a listing for each command after it.
+    [TestMethod]
+    public void TheMarketplacesAction_IsTheOneForEveryCommand()
+    {
+        var action = File.ReadAllText(Path.Combine(Package("github"), "action.yml"));
+
+        Assert.StartsWith("name: Lembos CI\n", action);
+        Assert.Contains("\n  command:\n", action);
+    }
+
     [TestMethod]
     public void TheActionsRepository_HoldsOneActionAtItsRoot()
     {

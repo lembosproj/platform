@@ -1,21 +1,29 @@
 using Lembos.Integrations.Ci;
 
 // What a team's pipeline runs to register a build with the platform. Inputs arrive as environment variables named
-// after the wrapper's inputs (see PipelineInputs); the GitHub Action, GitLab component and Azure Pipelines task and
+// after the wrapper's inputs (see PipelineInputs); the GitHub Actions, GitLab component and Azure Pipelines task and
 // template beside this project are the wrappers.
 //
-//   Lembos.Integrations.Ci publish-artifact
+//   Lembos.Integrations.Ci <command>
+//
+// Each command reads only the inputs it needs and names each one that is missing, so a wrapper for every command,
+// as the GitHub Marketplace action is, declares none of them required.
 //
 // Exit codes: 0 when the platform holds the artifact — newly or from an earlier run of the same build — 1 when it
 // refused or could not be reached, 2 when the inputs are incomplete or the command is unknown.
-const string usage = "Usage: Lembos.Integrations.Ci publish-artifact";
+string[] commands = ["publish-artifact"];
 
 var inputs = PipelineInputs.FromProcess();
 var report = new PipelineReport(inputs, Console.Out, Console.Error);
 
-if (args is not ["publish-artifact"])
+if (args is not [var command] || !commands.Contains(command))
 {
-    report.Failure(usage, []);
+    // The GitHub Marketplace action passes its `command` input here as it was written.
+    report.Failure(
+        args is [var given]
+            ? $"'{given}' is not a command. The commands are: {string.Join(", ", commands)}."
+            : $"Usage: Lembos.Integrations.Ci <command>, where the commands are: {string.Join(", ", commands)}.",
+        []);
     return 2;
 }
 

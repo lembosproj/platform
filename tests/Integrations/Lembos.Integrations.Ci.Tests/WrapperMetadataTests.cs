@@ -13,6 +13,7 @@ namespace Lembos.Integrations.Ci.Tests;
 public partial class WrapperMetadataTests
 {
     private const string GitHub = "GitHub";
+    private const string GitHubEveryCommand = "GitHub, every command";
     private const string GitHubMarketplace = "GitHub Marketplace";
     private const string GitLab = "GitLab";
     private const string AzureDevOps = "AzureDevOps";
@@ -47,6 +48,12 @@ public partial class WrapperMetadataTests
 
     [GeneratedRegex(@"^  ([a-z][a-z-]*):\s*$", RegexOptions.Multiline)]
     private static partial Regex ActionInputName();
+
+    [GeneratedRegex(@"^outputs:\n((?:  .*\n|\n)*)", RegexOptions.Multiline)]
+    private static partial Regex ActionOutputs();
+
+    [GeneratedRegex(@"^  ([a-z][a-z-]*):\s*\n(?:    .*\n)*?    required: true\s*$", RegexOptions.Multiline)]
+    private static partial Regex RequiredActionInput();
 
     [GeneratedRegex(@"^  inputs:\n((?:    .*\n|\n)*)", RegexOptions.Multiline)]
     private static partial Regex SpecInputs();
@@ -87,6 +94,19 @@ public partial class WrapperMetadataTests
                         new Dictionary<string, string?>(),
                         [],
                         Path.Combine(Integrations, "GitHub", "publish-artifact", ActionScript().Match(text).Groups[1].Value),
+                        Integrations);
+                }
+            case GitHubEveryCommand:
+                {
+                    var text = File.ReadAllText(Path.Combine(Integrations, "GitHub", "lembos-action", "action.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(ActionInputName(), ActionInputs().Match(text).Groups[1].Value),
+                        PipelineInputs.VariableFor,
+                        input => $"${{{{ inputs.{input} }}}}",
+                        new Dictionary<string, string?>(),
+                        [],
+                        Path.Combine(Integrations, "GitHub", "lembos-action", ActionScript().Match(text).Groups[1].Value),
                         Integrations);
                 }
             case GitHubMarketplace:
@@ -150,6 +170,7 @@ public partial class WrapperMetadataTests
     // sets it gets a build registered without it and no word of why.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubEveryCommand)]
     [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
@@ -175,6 +196,7 @@ public partial class WrapperMetadataTests
     // repository that uses it.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubEveryCommand)]
     [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
@@ -199,6 +221,7 @@ public partial class WrapperMetadataTests
     // pipeline, as a missing file or a 404, and only once a release carries it.
     [TestMethod]
     [DataRow(GitHub)]
+    [DataRow(GitHubEveryCommand)]
     [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
     [DataRow(AzureDevOps)]
@@ -210,5 +233,27 @@ public partial class WrapperMetadataTests
             Path.GetFullPath(Path.Combine(wrapper.ScriptHome, "fetch-ci.sh")),
             Path.GetFullPath(wrapper.Script));
         Assert.IsTrue(File.Exists(wrapper.Script), $"{wrapper.Script} does not exist.");
+    }
+
+    // Why: the action for every command and the single-command action that workflows use from this repository are
+    // the same step written twice. An input or an output added to one only is a step a team cannot move between
+    // them without losing it, and a requirement left on the action for every command makes every other command
+    // demand it too.
+    [TestMethod]
+    public void TheActionForEveryCommand_TakesTheSingleCommandActionsInputsAndOutputs()
+    {
+        var single = Read(GitHub);
+        var every = Read(GitHubEveryCommand);
+
+        CollectionAssert.AreEquivalent(single.Inputs.Append("command").ToList(), every.Inputs.ToList());
+        CollectionAssert.AreEquivalent(
+            Names(ActionInputName(), ActionOutputs().Match(single.Text).Groups[1].Value).ToList(),
+            Names(ActionInputName(), ActionOutputs().Match(every.Text).Groups[1].Value).ToList());
+        CollectionAssert.AreEqual(
+            new[] { "command" },
+            RequiredActionInput().Matches(ActionInputs().Match(every.Text).Groups[1].Value)
+                .Select(match => match.Groups[1].Value).ToList());
+        Assert.Contains(@"""$LEMBOS_PROGRAM"" ""$LEMBOS_COMMAND""", every.Text);
+        Assert.Contains(@"""$LEMBOS_PROGRAM"" publish-artifact", single.Text);
     }
 }
