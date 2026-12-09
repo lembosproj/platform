@@ -16,8 +16,9 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     [Parameter, EditorRequired] public RenderFragment AccountMenu { get; set; } = null!;
 
     /// <summary>
-    /// Buttons under the documentation link that the version chip opens: what is about the app rather than a part of
-    /// it, such as the Portal's API reference. Each a full-width small button, as the account menu's are.
+    /// Buttons above the documentation link that the version chip opens: what is about the app rather than a part of
+    /// it, such as the Portal's Platform API page. Each a full-width small button, as the account menu's are; the
+    /// first, filled, is the menu's main action.
     /// </summary>
     [Parameter] public RenderFragment? VersionMenu { get; set; }
 

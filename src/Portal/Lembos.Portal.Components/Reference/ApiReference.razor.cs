@@ -18,7 +18,10 @@ public partial class ApiReference : LembosPageBase
     public const string Path = "/reference/api";
 
     /// <summary>The tabs in the order they render. The first is the one that an address without a tab opens.</summary>
-    private static readonly IReadOnlyList<string> Tabs = ["reference", PlaygroundTab];
+    private static readonly IReadOnlyList<string> Tabs = [StartTab, ReferenceTab, PlaygroundTab];
+
+    private const string StartTab = "start";
+    private const string ReferenceTab = "reference";
 
     /// <summary>The playground, started from a root query field or, given null, from a blank query.</summary>
     public static string PlaygroundHref(string? fieldName) =>
@@ -40,19 +43,10 @@ public partial class ApiReference : LembosPageBase
 
     /// <summary>The reference, then the type in view, so the trail says which entry a shared link opened.</summary>
     protected override IReadOnlyList<BreadcrumbItem>? Trail =>
-        (TabIndex == 1 ? "Playground" : Selected?.Name) is { } open
+        (TabIndex switch { 0 => "Getting started", 2 => "Playground", _ => Selected?.Name }) is { } open
             ? [new BreadcrumbItem("Platform API", href: Path, icon: LembosIcons.ApiReference),
                new BreadcrumbItem(open, href: null, disabled: true)]
             : [new BreadcrumbItem("Platform API", href: null, disabled: true, icon: LembosIcons.ApiReference)];
-
-    [Inject] private PlatformApiAddress Address { get; set; } = null!;
-
-    [Inject] private PortalInterop Interop { get; set; } = null!;
-
-    private bool _copiedUrl;
-
-    private async Task CopyUrlAsync() =>
-        _copiedUrl = Address.GraphQLUrl is { } url && await Interop.CopyTextAsync(url);
 
     protected ApiSchema Schema { get; } = ApiSchema.Current;
 
@@ -71,7 +65,11 @@ public partial class ApiReference : LembosPageBase
     protected override void OnQueryParamsChanged(QueryParamState query)
     {
         Search = query.Get(SearchParam);
-        TabIndex = Math.Max(0, Tabs.ToList().IndexOf(query.Get(TabParam) ?? Tabs[0]));
+        // An address that names a type or a search is the reference's, from before it had a tab of its own or from a
+        // link into it; anything else without a tab opens where a new reader starts.
+        var tab = query.Get(TabParam)
+                  ?? (query.Get(TypeParam) is not null || query.Get(SearchParam) is not null ? ReferenceTab : StartTab);
+        TabIndex = Math.Max(0, Tabs.ToList().IndexOf(tab));
         var field = query.Get(FieldParam);
         TryField = Schema.Find("Query")?.Fields.FirstOrDefault(candidate => candidate.Name == field);
         Example = ApiExamples.Find(query.Get(ExampleParam));
@@ -101,7 +99,7 @@ public partial class ApiReference : LembosPageBase
             [FieldParam] = null
         }));
 
-    private void OnTabChanged(int index) => SetQueryParam(TabParam, index <= 0 || index >= Tabs.Count ? null : Tabs[index]);
+    private void OnTabChanged(int index) => SetQueryParam(TabParam, index < 0 || index >= Tabs.Count ? null : Tabs[index]);
 
     private void OnSearchChanged(string? text) =>
         SetQueryParam(SearchParam, string.IsNullOrWhiteSpace(text) ? null : text);

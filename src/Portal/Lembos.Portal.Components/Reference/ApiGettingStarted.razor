@@ -1,0 +1,79 @@
+@*
+    What a script or a tool outside the Portal needs to call the same API: where it is, how to get a token, a first
+    request to copy, and the schema to build a client from. The first tab, because it is what a reader new to the API
+    needs before the reference is any use to them.
+*@
+
+<div class="api-start">
+    <section class="api-start-card">
+        <h3>Endpoint</h3>
+        <p class="mud-text-secondary">Every query and mutation is a POST to one address, with a bearer token.</p>
+        @if (Address.GraphQLUrl is { } url)
+        {
+            <div class="api-start-value">
+                <code>@url</code>
+                <MudTooltip Text="@(_copied == "url" ? "Copied" : "Copy the address")">
+                    <MudIconButton Icon="@(_copied == "url" ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
+                                   OnClick="@(() => CopyAsync("url", url))"
+                                   UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Copy the address" })" />
+                </MudTooltip>
+            </div>
+        }
+        else
+        {
+            <p>At <code>/graphql</code> on the platform's API address, which your operator can give you.</p>
+        }
+    </section>
+
+    <section class="api-start-card">
+        <h3>Get a token</h3>
+        <div class="api-start-ways">
+            <div>
+                <h4>As yourself, from a tool</h4>
+                <p class="mud-text-secondary">
+                    A script or a GraphQL client signs in as you with the device flow, as the <code>lembos-cli</code>
+                    client. You approve it in your browser, and it acts with your permissions.
+                </p>
+                <a href="@PlatformApiAddress.SignInAsYourselfDocs" target="_blank" rel="noopener">How to sign in from a tool</a>
+            </div>
+            <div>
+                <h4>As a service account</h4>
+                <p class="mud-text-secondary">
+                    A pipeline or an integration signs in as a service account your team owns, with a key rather than a
+                    password, so it does not act as whoever set it up.
+                </p>
+                <a href="@PlatformApiAddress.ServiceAccountDocs" target="_blank" rel="noopener">How to get a token</a>
+                <span class="mud-text-secondary">·</span>
+                <a href="/organization/service-accounts">Service accounts</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="api-start-card">
+        <h3>A first request</h3>
+        <p class="mud-text-secondary">With a token in <code>TOKEN</code>. The playground runs the same query as you, without one.</p>
+        <div class="api-start-value api-start-code">
+            <pre>@FirstRequest</pre>
+            <MudTooltip Text="@(_copied == "curl" ? "Copied" : "Copy the command")">
+                <MudIconButton Icon="@(_copied == "curl" ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
+                               OnClick="@(() => CopyAsync("curl", FirstRequest))"
+                               UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Copy the command" })" />
+            </MudTooltip>
+        </div>
+    </section>
+
+    <section class="api-start-card">
+        <h3>The schema</h3>
+        <p class="mud-text-secondary">
+            The published contract: what a client may build on, with every description. Generate a client from it, or load
+            it into your GraphQL tool for completion.
+        </p>
+        <MudButton Href="@ApiSchema.ContractUrl" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                   UserAttributes="@(new Dictionary<string, object?> { ["download"] = "orchestrator.schema.graphql" })">
+            Download the schema
+        </MudButton>
+        <p class="mud-text-secondary mt-3">
+            <a href="@PlatformApiAddress.ApiDocs" target="_blank" rel="noopener">Limits, errors and what a release promises</a>
+        </p>
+    </section>
+</div>

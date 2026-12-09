@@ -16,24 +16,10 @@
                         aria-label="@($"Close {open.OperationName ?? "Untitled"}")">×</button>
             </div>
         }
-        <MudTooltip Text="New query">
+        <MudTooltip Text="New operation">
             <MudIconButton Icon="@LembosIcons.Ui.Add" Size="Size.Small" OnClick="@NewTabAsync"
-                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "New query" })" />
+                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "New operation" })" />
         </MudTooltip>
-        <MudSpacer />
-        @* The queries the Portal itself runs, to start from: found by their name or what they are about. *@
-        <div class="api-console-examples">
-            <MudAutocomplete T="ApiExample" Value="@null" ValueChanged="@ExampleChanged" SearchFunc="@SearchExamples"
-                             ToStringFunc="@(example => example?.Name)" Variant="Variant.Outlined"
-                             Margin="Margin.Dense" Dense="true" MaxItems="null" MaxHeight="420"
-                             Placeholder="Open a query the Portal runs" ResetValueOnEmptyText="true"
-                             RelativeWidth="DropdownWidth.Adaptive" aria-label="Examples">
-                <ItemTemplate Context="example">
-                    <span class="api-example-name">@example.Name</span>
-                    <span class="api-example-area">@example.Area</span>
-                </ItemTemplate>
-            </MudAutocomplete>
-        </div>
     </nav>
 
     @if (Active is { } tab)
@@ -46,7 +32,7 @@
                     <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@PrettifyAsync" Disabled="@Running">Prettify</MudButton>
                 </MudTooltip>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" OnClick="@RunAsync"
-                           Disabled="@Running" StartIcon="@LembosIcons.Ui.Run">@(tab.OperationName is { } name ? $"Run {name}" : "Run")</MudButton>
+                           Disabled="@Running" StartIcon="@LembosIcons.Ui.Run">Run</MudButton>
             </header>
             <div class="api-console-operation">
                 @* Completed and checked against the published contract as it is typed. The editor fetches the
@@ -55,7 +41,7 @@
                 <DocumentEditor @key="@($"query-{tab.Id}")" @ref="_query" Value="@tab.Document"
                                 ValueChanged="@DocumentChanged" ContentType="application/graphql"
                                 GraphQLSchemaUrl="@ApiSchema.ContractUrl" OnRun="@RunAsync"
-                                MinHeight="max(14rem, calc(100dvh - 30rem))" MaxHeight="none"
+                                Fill="true"
                                 HelperText="Ctrl+Space suggests what fits where the cursor is. Ctrl+Enter or ⌘+Enter runs it." />
             </div>
             <div class="api-console-variables">
@@ -68,7 +54,7 @@
                 {
                     <DocumentEditor @key="@($"variables-{tab.Id}")" @ref="_variables" Value="@tab.Variables"
                                     ValueChanged="@VariablesChanged" ContentType="application/json"
-                                    OnRun="@RunAsync" MinHeight="5rem" MaxHeight="12rem" />
+                                    OnRun="@RunAsync" MinHeight="7.5rem" MaxHeight="7.5rem" />
                 }
             </div>
         </section>
@@ -82,6 +68,11 @@
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
                              Color="@(sent.Status is >= 200 and < 300 ? Color.Success : Color.Error)">@sent.Status</MudChip>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@($"{sent.Elapsed.TotalMilliseconds:N0} ms")</MudText>
+                    <MudTooltip Text="@(_copied ? "Copied" : "Copy the response")">
+                        <MudIconButton Icon="@(_copied ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
+                                       OnClick="@CopyAsync"
+                                       UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Copy the response" })" />
+                    </MudTooltip>
                 }
             </header>
 
@@ -98,7 +89,7 @@
                 else if (tab.Result is { } result)
                 {
                     <CodeViewer @key="@($"answer-{tab.Id}-{result.GetHashCode()}")" Content="@result.Body"
-                                ContentType="application/json" Fill="true" />
+                                ContentType="application/json" Fill="true" ShowBar="false" />
                 }
                 else if (!Running)
                 {

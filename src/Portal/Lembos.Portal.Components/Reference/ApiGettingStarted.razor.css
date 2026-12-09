@@ -1,0 +1,76 @@
+/*
+    Inside the tab's own box, so the four parts are sections rather than cards: two columns of equal rows on a wide
+    screen, each one thing a client needs, in the order they need it, and one column below the drawer's breakpoint.
+*/
+.api-start {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem 3rem;
+    padding: 1.5rem 1.75rem;
+}
+
+@media (max-width: 1279.98px) {
+    .api-start {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.api-start-card {
+    min-width: 0;
+}
+
+.api-start-card h3 {
+    margin: 0 0 .25rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.api-start-card h4 {
+    margin: 0 0 .25rem;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.api-start-card p {
+    margin: 0 0 .75rem;
+    font-size: .875rem;
+}
+
+.api-start-card a {
+    color: var(--mud-palette-primary);
+    font-size: .875rem;
+    text-decoration: none;
+}
+
+.api-start-card a:hover {
+    text-decoration: underline;
+}
+
+.api-start-ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem 1.5rem;
+    margin-top: .75rem;
+}
+
+.api-start-value {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .75rem;
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-background-gray);
+    overflow-wrap: anywhere;
+}
+
+.api-start-code {
+    align-items: flex-start;
+}
+
+.api-start-code pre {
+    flex: 1;
+    margin: 0;
+    overflow-x: auto;
+    font-size: .8125rem;
+    line-height: 1.5;
+}

@@ -88,16 +88,25 @@ public class ApiConsoleTests
         Assert.IsEmpty(broken, string.Join("\n", broken));
     }
 
+    // Why: a field shaped for one of the Portal's screens is served but left out of the published contract, so the
+    // playground's editor marks it as unknown. An example using one would teach a client to build on what is not
+    // promised.
+    [TestMethod]
+    public void AQueryUsingAFieldShapedForThePortal_IsNotAnExample()
+    {
+        Assert.IsNull(ApiExamples.Find("CountActivity"));
+        Assert.IsNotNull(ApiExamples.Find("GetApi"));
+    }
+
     // Why: an example for a list run with the API's default page asks for up to fifty rows with everything a page
     // shows, against the person's own limits, on the first click.
     [TestMethod]
     public void AnExampleForAList_AsksForASmallPage()
     {
-        var activity = ApiExamples.Find("GetActivity");
+        var list = ApiExamples.All.FirstOrDefault(example => example.Document.Contains("$first: Int"));
 
-        Assert.IsNotNull(activity);
-        Assert.AreEqual(5, JsonDocument.Parse(activity.Variables).RootElement.GetProperty("first").GetInt32());
-        Assert.AreEqual("Activity", activity.Area);
+        Assert.IsNotNull(list);
+        Assert.AreEqual(5, JsonDocument.Parse(list.Variables).RootElement.GetProperty("first").GetInt32());
     }
 
     private static IEnumerable<string> Spreads(HotChocolate.Language.ISyntaxNode node) =>

@@ -1,0 +1,39 @@
+@*
+    What a new tab in the playground starts from: an empty operation, or one of the queries the Portal itself runs,
+    found by their name or what they are about. Choosing one closes the sheet with it; nothing is sent until Run.
+*@
+
+<MudDialog>
+    <DialogContent>
+        <button type="button" class="new-operation-blank" @onclick="@(() => Choose(null))">
+            <MudIcon Icon="@LembosIcons.Ui.Add" Size="Size.Small" />
+            <span>
+                <strong>Empty operation</strong>
+                <span class="mud-text-secondary">Write a query from the start, with completion from the schema.</span>
+            </span>
+        </button>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-6 mb-2">Queries the Portal runs</MudText>
+        <MudTextField T="string" @bind-Value="Search" Immediate="true" Placeholder="Search by name or what it is about"
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start"
+                      AdornmentIcon="@LembosIcons.Ui.Search" Clearable="true" aria-label="Search the Portal's queries" />
+
+        @if (Groups.Count == 0)
+        {
+            <InlineEmpty Text="@($"No query the Portal runs mentions “{Search}”.")" />
+        }
+
+        <div class="new-operation-list">
+            @foreach (var group in Groups)
+            {
+                <section>
+                    <h4 class="new-operation-area">@AreaTitle(group.Key)</h4>
+                    @foreach (var example in group)
+                    {
+                        <button type="button" class="new-operation-example" @onclick="@(() => Choose(example))">@example.Name</button>
+                    }
+                </section>
+            }
+        </div>
+    </DialogContent>
+</MudDialog>

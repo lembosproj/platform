@@ -16,7 +16,7 @@
     document, so a reader whose editor never loads has lost formatting rather than content.
 *@
 
-<DocumentFrame Label="@Label" Fill="@Fill">
+<DocumentFrame Label="@Label" Fill="@Fill" ShowBar="@ShowBar">
     <Actions>
         <MudTooltip Text="@(_copied ? "Copied" : "Copy to clipboard")">
             <MudIconButton Size="Size.Small"
@@ -43,6 +43,12 @@
 
     /// <summary>What it is: a content type or a file name. Shown in the bar.</summary>
     [Parameter] public string? Label { get; set; }
+
+    /// <summary>
+    /// Whether the bar with the label and the copy button is drawn. Off where the page around it holds both, as the
+    /// API playground's answer does.
+    /// </summary>
+    [Parameter] public bool ShowBar { get; set; } = true;
 
     /// <summary>Caps the height so one long document cannot push the rest of the page off screen.</summary>
     /// <remarks>

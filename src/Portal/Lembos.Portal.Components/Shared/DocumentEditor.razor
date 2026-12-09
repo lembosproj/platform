@@ -19,21 +19,26 @@
     that could not be built, so the document can still be written.
 *@
 
-<div class="document-editor">
-    <div class="document-editor-bar">
-        <MudText Typo="Typo.caption">@Label</MudText>
-        <MudSpacer />
-        @if (_problems.Count > 0)
-        {
-            @* Counted rather than listed here: the editor already marks each one where it happened, and a
-               list beside it would say the same thing twice in two places that then have to agree. *@
-            @* No icon: LembosIcons carries no warning glyph, and reaching into Material for one would
-               reintroduce the mixed set the icon vocabulary was consolidated to avoid. *@
-            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
-                @_problems.Count @(_problems.Count == 1 ? "problem" : "problems")
-            </MudChip>
-        }
-    </div>
+<div class="@(Fill ? "document-editor document-editor-fill" : "document-editor")">
+    @* Only when it has something to say: an editor whose pane already names it (the API playground's) has no label, and
+       an empty bar was a gap above it. *@
+    @if (Label is { Length: > 0 } || _problems.Count > 0)
+    {
+        <div class="document-editor-bar">
+            <MudText Typo="Typo.caption">@Label</MudText>
+            <MudSpacer />
+            @if (_problems.Count > 0)
+            {
+                @* Counted rather than listed here: the editor already marks each one where it happened, and a
+                   list beside it would say the same thing twice in two places that then have to agree. *@
+                @* No icon: LembosIcons carries no warning glyph, and reaching into Material for one would
+                   reintroduce the mixed set the icon vocabulary was consolidated to avoid. *@
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Text">
+                    @_problems.Count @(_problems.Count == 1 ? "problem" : "problems")
+                </MudChip>
+            }
+        </div>
+    }
 
     @if (_unavailable)
     {
@@ -116,6 +121,16 @@
     [Parameter] public string MaxHeight { get; set; } = "28rem";
 
     /// <summary>
+    /// Takes the height its container gives it and scrolls inside, for an editor that is a pane of its own, such as the
+    /// API playground's query. The container has to be a flex column with a height. Overrides the two heights.
+    /// </summary>
+    [Parameter] public bool Fill { get; set; }
+
+    private string EditorMinHeight => Fill ? "100%" : MinHeight;
+
+    private string EditorMaxHeight => Fill ? "100%" : MaxHeight;
+
+    /// <summary>
     /// The server's verdict on this field, which takes priority over anything the editor reports.
     /// </summary>
     /// <remarks>
@@ -184,7 +199,7 @@
     /// The editor's minimum and maximum height, so the rendering shown in its place is as tall as the editor will be.
     /// </summary>
     private string WaitingSize =>
-        $"min-height:{MinHeight}{(string.IsNullOrEmpty(MaxHeight) ? string.Empty : $"; max-height:{MaxHeight}")}";
+        $"min-height:{EditorMinHeight}{(string.IsNullOrEmpty(EditorMaxHeight) ? string.Empty : $"; max-height:{EditorMaxHeight}")}";
 
     /// <remarks>
     /// The same hook that the OpenAPI explorer uses. The explorer rebuilds itself on a theme change, which costs
@@ -230,7 +245,7 @@
             {
                 if (!await Interop.CreateEditorAsync(_editorId, _pushed ?? Value, ContentType,
                         readOnly: false, dark: Layout.IsDarkMode,
-                        minHeight: MinHeight, maxHeight: MaxHeight,
+                        minHeight: EditorMinHeight, maxHeight: EditorMaxHeight,
                         schema: Schema, owner: _self,
                         graphqlSchemaUrl: GraphQLSchemaUrl, runs: OnRun.HasDelegate))
                 {

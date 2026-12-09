@@ -229,32 +229,3 @@
     font-weight: 600;
     scroll-margin-top: 1rem;
 }
-
-/* Where the API is and how to reach it, as one quiet line of label and value pairs under the page's head. */
-.api-access {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem 1.5rem;
-    margin: -.5rem 0 1rem;
-    font-size: .875rem;
-}
-
-.api-access-item {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-}
-
-.api-access-label {
-    color: var(--mud-palette-text-secondary);
-}
-
-.api-access a {
-    color: var(--mud-palette-primary);
-    text-decoration: none;
-}
-
-.api-access a:hover {
-    text-decoration: underline;
-}

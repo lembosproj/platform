@@ -12,8 +12,9 @@ public sealed record ApiExample(string Name, string Area, string Document, strin
 /// <summary>The queries the Portal runs, read once from the copies embedded in this assembly.</summary>
 /// <remarks>
 /// Real queries rather than generated ones: each is what a page of the Portal asks for, and the client's build checks
-/// them against the contract, so an example never names a field the API no longer has. Mutations are left out, because
-/// the playground runs queries only.
+/// them against the schema, so an example never names a field the API no longer has. Mutations are left out, because
+/// the playground runs queries only. So is a query that selects a field shaped for one of the Portal's screens: the
+/// published contract leaves those out (ADR009), and an example should be something a client may build on.
 /// </remarks>
 public static class ApiExamples
 {
@@ -51,6 +52,7 @@ public static class ApiExamples
         return [.. parsed
             .SelectMany(file => file.Document.Definitions.OfType<OperationDefinitionNode>()
                 .Where(operation => operation.Operation == OperationType.Query && operation.Name is not null)
+                .Where(operation => InContract(operation.SelectionSet, "Query", fragments, schema))
                 .Select(operation => Compose(file.Area, file.Sources[operation], operation, fragments, schema)))
             .OrderBy(example => example.Area, StringComparer.Ordinal)
             .ThenBy(example => example.Name, StringComparer.Ordinal)];
@@ -84,6 +86,34 @@ public static class ApiExamples
         document.Append('\n');
 
         return new ApiExample(operation.Name!.Value, area, document.ToString(), Variables(operation, schema));
+    }
+
+    /// <summary>Whether every field the selection asks for is in the published contract.</summary>
+    private static bool InContract(
+        SelectionSetNode selections,
+        string typeName,
+        Dictionary<string, (FragmentDefinitionNode Node, string Source)> fragments,
+        ApiSchema schema)
+    {
+        var type = schema.Find(typeName);
+        foreach (var selection in selections.Selections)
+        {
+            var fits = selection switch
+            {
+                FieldNode { Name.Value: "__typename" } => true,
+                FieldNode field => type?.Fields.FirstOrDefault(candidate => candidate.Name == field.Name.Value) is { } known
+                                   && (field.SelectionSet is null || InContract(field.SelectionSet, known.TypeName, fragments, schema)),
+                FragmentSpreadNode spread => fragments.TryGetValue(spread.Name.Value, out var fragment)
+                                             && InContract(fragment.Node.SelectionSet, fragment.Node.TypeCondition.Name.Value, fragments, schema),
+                InlineFragmentNode inline => InContract(inline.SelectionSet, inline.TypeCondition?.Name.Value ?? typeName, fragments, schema),
+                _ => false
+            };
+
+            if (!fits)
+                return false;
+        }
+
+        return true;
     }
 
     private static IEnumerable<string> Spreads(ISyntaxNode node) =>

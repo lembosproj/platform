@@ -9,8 +9,7 @@ public sealed record ApiSampleQuery(string Document, string Variables)
     /// <summary>What the console shows before anybody has chosen a field.</summary>
     public static readonly ApiSampleQuery Blank = new(
         """
-        # Write a query, or choose "Try it" beside one in the reference's Queries.
-        {
+        query {
           __typename
         }
         """,

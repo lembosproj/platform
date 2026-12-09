@@ -99,3 +99,20 @@
 .document-editor-waiting-dark ::deep .document-editor-null {
     color: #c678dd;
 }
+
+/* Filling its container: each box down to the editor takes the height left, so the editor's own 100% has a height to
+   be a share of, and a long document scrolls inside the editor rather than growing the page. */
+.document-editor-fill {
+    flex: 1;
+    min-height: 0;
+}
+
+.document-editor-fill .document-editor-body {
+    flex: 1;
+    min-height: 0;
+}
+
+.document-editor-fill .document-editor-host,
+.document-editor-fill .document-editor-waiting {
+    height: 100%;
+}

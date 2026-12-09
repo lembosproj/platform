@@ -31,7 +31,7 @@ public class ApiReferencePageTests : PortalTestContext
     // Why: the reference opened from the menu names no type. An empty pane there reads as a page that failed to load,
     // and every client starts from the queries anyway.
     [TestMethod]
-    [DataRow("/reference/api")]
+    [DataRow("/reference/api?tab=reference")]
     [DataRow("/reference/api?type=NoSuchTypeAnyMore")]
     public void WithNoTypeItKnowsInTheAddress_TheQueriesAreOpen(string address)
     {
@@ -44,6 +44,23 @@ public class ApiReferencePageTests : PortalTestContext
         // Then
         Assert.AreEqual("Queries", cut.Find(".api-type-head h2").TextContent);
         Assert.AreEqual("Queries", cut.Find(".api-type-link.selected").TextContent.Trim());
+    }
+
+    // Why: the page opened from the menu is where a reader new to the API starts. Opening on the reference, they meet
+    // eight hundred types before learning where the API is or how to get a token.
+    [TestMethod]
+    public void OpenedWithoutATab_ThePageStartsWithHowToReachTheApi()
+    {
+        // Given
+        Navigation.NavigateTo("/reference/api");
+
+        // When
+        var cut = Render<ApiReference>();
+
+        // Then
+        Assert.Contains("https://orchestrator.test/graphql", cut.Find(".api-start").TextContent);
+        Assert.IsTrue(cut.FindAll(".api-start a").Any(link => link.GetAttribute("href") == PlatformApiAddress.SignInAsYourselfDocs));
+        Assert.AreEqual("Getting started", Services.GetRequiredService<BreadcrumbService>().Items.Last().Text);
     }
 
     // Why: a search that matches nothing must say so, rather than leave a blank list that reads as a broken page.

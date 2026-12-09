@@ -3,9 +3,9 @@
 @inherits LembosPageBase
 
 @*
-    The platform's own GraphQL API: the published contract with its descriptions, as a client may build on it
-    (ADR009), and a playground that runs a query as the person reading. Two tabs, because a reader goes back and forth
-    between them: the reference to find a field, the playground to see what it answers.
+    The platform's own GraphQL API: how a client reaches it, the published contract with its descriptions, as a client
+    may build on it (ADR009), and a playground that runs a query as the person reading. Tabs, because a reader goes back
+    and forth between them: the reference to find a field, the playground to see what it answers.
 
     The types down the side and the open one beside them, as the inbox and a version list are laid out. The tab, the
     open type, the search and the query the playground starts from are in the address, so a link names exactly what
@@ -18,40 +18,11 @@
             Description="Every query, mutation and type of the platform's GraphQL API, and a playground to run queries as you."
             Icon="@LembosIcons.ApiReference" IconColor="Color.Primary" />
 
-@* What a script outside the Portal needs to call the same API: where it is, its schema, and how to get a token. *@
-<div class="api-access">
-    <div class="api-access-item">
-        <span class="api-access-label">Endpoint</span>
-        @if (Address.GraphQLUrl is { } url)
-        {
-            <code>@url</code>
-            <MudTooltip Text="@(_copiedUrl ? "Copied" : "Copy the address")">
-                <MudIconButton Icon="@(_copiedUrl ? LembosIcons.Ui.Check : LembosIcons.Ui.Copy)" Size="Size.Small"
-                               OnClick="@CopyUrlAsync"
-                               UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Copy the address" })" />
-            </MudTooltip>
-        }
-        else
-        {
-            <span class="mud-text-secondary">/graphql on the platform's API address, which your operator can give you</span>
-        }
-    </div>
-    <div class="api-access-item">
-        <span class="api-access-label">Schema</span>
-        <a href="@ApiSchema.ContractUrl" download="orchestrator.schema.graphql">Download</a>
-    </div>
-    <div class="api-access-item">
-        <span class="api-access-label">Token</span>
-        <a href="@PlatformApiAddress.SignInAsYourselfDocs" target="_blank" rel="noopener">As yourself, from a tool</a>
-        <span class="mud-text-secondary">·</span>
-        <a href="@PlatformApiAddress.ServiceAccountDocs" target="_blank" rel="noopener">As a service account</a>
-    </div>
-    <div class="api-access-item">
-        <a href="@PlatformApiAddress.ApiDocs" target="_blank" rel="noopener">Limits, errors and what a release promises</a>
-    </div>
-</div>
-
 <DetailTabs Index="@TabIndex" IndexChanged="@OnTabChanged">
+    <MudTabPanel Text="Getting started" Icon="@LembosIcons.Documentation">
+        <ApiGettingStarted />
+    </MudTabPanel>
+
     <MudTabPanel Text="Reference" Icon="@LembosIcons.ApiReference">
 <div class="api-reference page-fill">
     <nav class="api-types" aria-label="Types">

@@ -1,0 +1,50 @@
+.new-operation-blank,
+.new-operation-example {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    width: 100%;
+    border: 0;
+    background: none;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    justify-content: flex-start;
+    text-align: left;
+    cursor: pointer;
+}
+
+.new-operation-blank {
+    padding: .75rem 1rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+}
+
+.new-operation-blank span {
+    display: flex;
+    flex-direction: column;
+}
+
+.new-operation-blank:hover,
+.new-operation-example:hover,
+.new-operation-blank:focus-visible,
+.new-operation-example:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.new-operation-list {
+    margin-top: .5rem;
+}
+
+.new-operation-area {
+    margin: 1rem 0 .25rem;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+
+.new-operation-example {
+    padding: .375rem .5rem;
+    border-radius: 4px;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: .8125rem;
+}

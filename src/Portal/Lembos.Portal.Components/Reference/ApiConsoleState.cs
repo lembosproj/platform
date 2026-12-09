@@ -21,7 +21,7 @@ public sealed partial class PlaygroundTab
     [JsonIgnore]
     public ApiConsoleResult? Result { get; set; }
 
-    /// <summary>The operation's name, as the tab and the Run button call it, or null for an unnamed one.</summary>
+    /// <summary>The operation's name, as its tab is called, or null for an unnamed one.</summary>
     [JsonIgnore]
     public string? OperationName => OperationNameIn().Match(Document) is { Success: true } match ? match.Groups[1].Value : null;
 

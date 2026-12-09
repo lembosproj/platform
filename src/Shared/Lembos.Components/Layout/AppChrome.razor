@@ -155,11 +155,12 @@
                             </dl>
                         </MudCardContent>
                         <MudCardActions Class="d-flex flex-column align-stretch gap-2">
-                            @* The documentation of every version, not this one's: the site is versioned by its own pages. *@
-                            <MudButton Href="@DocumentationUrl" Target="_blank" FullWidth="true" Variant="Variant.Filled"
-                                       Size="Size.Small" Color="Color.Primary" StartIcon="@LembosIcons.Documentation"
-                                       EndIcon="@LembosIcons.Ui.OpenInNew">Documentation</MudButton>
+                            @* The app's own first, then the documentation of every version, not this one's: the site
+                               is versioned by its own pages, and it leaves the app. *@
                             @VersionMenu
+                            <MudButton Href="@DocumentationUrl" Target="_blank" FullWidth="true" Variant="Variant.Text"
+                                       Class="button-tint" Size="Size.Small" StartIcon="@LembosIcons.Documentation"
+                                       EndIcon="@LembosIcons.Ui.OpenInNew">Documentation</MudButton>
                         </MudCardActions>
                     </MudCard>
                 </ChildContent>

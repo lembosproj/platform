@@ -345,8 +345,8 @@ description is written for a client: no handler, aggregate or C# type name, and 
 taken out as the schema is built (`SchemaDescriptions`). `SchemaSurfaceTests` pins both: a type from the Application
 layer carries its description, and the contract cites no ADR.
 
-**The Portal reads the contract it ships with.** Its Platform API page, with a reference tab and a playground tab,
-uses the copy of `orchestrator.schema.graphql` embedded in the Portal at build time, not an introspection of the
+**The Portal reads the contract it ships with.** Its Platform API page, with tabs for getting started, the reference
+and a playground, uses the copy of `orchestrator.schema.graphql` embedded in the Portal at build time, not an introspection of the
 running API: it is what a client may build on, it needs no token, and a release ships both together. The reference
 groups the types by module. The tags are on root fields only, so each type is placed in the module whose operations
 reach it in the fewest steps, and a type that several reach as closely is shared. The playground's editor completes

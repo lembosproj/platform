@@ -3,6 +3,7 @@ using HotChocolate.Language;
 using Lembos.Portal.Components.Shared;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using MudBlazor;
 
 namespace Lembos.Portal.Components.Reference;
 
@@ -13,6 +14,8 @@ public partial class ApiQueryConsole : ComponentBase
     [Inject] private PortalInterop Interop { get; set; } = null!;
 
     [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
+
+    [Inject] private IDialogService Dialogs { get; set; } = null!;
 
     /// <summary>The root query field to open a tab for, from the reference's "Try it".</summary>
     [Parameter] public ApiField? Field { get; set; }
@@ -32,6 +35,7 @@ public partial class ApiQueryConsole : ComponentBase
     protected bool Running { get; private set; }
 
     private bool _variablesOpen = true;
+    private bool _copied;
     private DocumentEditor? _query;
     private DocumentEditor? _variables;
     private string? _storageKey;
@@ -99,8 +103,23 @@ public partial class ApiQueryConsole : ComponentBase
         _ = SaveAsync();
     }
 
+    /// <summary>Asks what the new tab starts from: an empty operation, or one of the Portal's queries.</summary>
+    /// <remarks>
+    /// Not a routed dialog: it changes nothing and needs no permission, so there is no address worth sharing that
+    /// opens it. A chosen example goes through the page, so the address names it as "Try it" does.
+    /// </remarks>
     protected async Task NewTabAsync()
     {
+        var dialog = await Dialogs.ShowAsync<NewOperation>("New operation");
+        if (await dialog.Result is not { Canceled: false, Data: NewOperationChoice choice })
+            return;
+
+        if (choice.Example is { } example)
+        {
+            await ExampleChanged.InvokeAsync(example);
+            return;
+        }
+
         State.Open(ApiSampleQuery.Blank.Document, ApiSampleQuery.Blank.Variables, startedFrom: null);
         await SaveAsync();
     }
@@ -156,6 +175,7 @@ public partial class ApiQueryConsole : ComponentBase
             return;
 
         Running = true;
+        _copied = false;
         tab.Result = null;
         try
         {
@@ -177,6 +197,9 @@ public partial class ApiQueryConsole : ComponentBase
         }
     }
 
+    private async Task CopyAsync() =>
+        _copied = Active?.Result is { Sent: true } result && await Interop.CopyTextAsync(result.Body);
+
     private async Task SaveAsync()
     {
         if (_storageKey is null)
@@ -184,13 +207,5 @@ public partial class ApiQueryConsole : ComponentBase
 
         // A browser that refuses storage still has a working playground; it just forgets on reload.
         await Interop.WriteStoredAsync(_storageKey, JsonSerializer.Serialize(State, Stored));
-    }
-
-    private static Task<IEnumerable<ApiExample>> SearchExamples(string? text, CancellationToken cancellation)
-    {
-        var typed = text?.Trim() ?? "";
-        return Task.FromResult(ApiExamples.All.Where(example =>
-            example.Name.Contains(typed, StringComparison.OrdinalIgnoreCase)
-            || example.Area.Contains(typed, StringComparison.OrdinalIgnoreCase)));
     }
 }

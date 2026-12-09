@@ -14,14 +14,17 @@
 
 <MudPaper Outlined="true" Elevation="0"
           Class="@(Fill ? "document-frame document-frame-fill" : "document-frame")">
-    <div class="document-frame-bar">
-        @if (!string.IsNullOrWhiteSpace(Label))
-        {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@Label</MudChip>
-        }
-        <MudSpacer />
-        @Actions
-    </div>
+    @if (ShowBar)
+    {
+        <div class="document-frame-bar">
+            @if (!string.IsNullOrWhiteSpace(Label))
+            {
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Text">@Label</MudChip>
+            }
+            <MudSpacer />
+            @Actions
+        </div>
+    }
 
     @ChildContent
 </MudPaper>
@@ -32,6 +35,12 @@
 
     /// <summary>Controls that act on the document, at the right of the bar.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>
+    /// Whether the bar is drawn. Off where the pane around the document already names it and holds its actions, as the
+    /// API playground's answer does; a second bar inside the first read as a stray header.
+    /// </summary>
+    [Parameter] public bool ShowBar { get; set; } = true;
 
     /// <summary>
     /// Takes the height its parent gives it, not the height of what it holds.
