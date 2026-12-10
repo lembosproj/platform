@@ -125,8 +125,30 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
     /// <summary>One of this entity's tabs as an address, for a link that should open that tab.</summary>
     protected string TabHref(string tab) => $"{Type.HrefFor(Id)}?{TabParam}={Uri.EscapeDataString(tab)}";
 
-    /// <summary>A dialog named in the URL waits for the entity that it takes its values from.</summary>
-    protected override bool DialogsReady => Entity is not null;
+    /// <summary>
+    /// A dialog named in the URL waits for the entity that it takes its values from, and for what
+    /// <see cref="OnEntityLoadedAsync"/> reads beside it.
+    /// </summary>
+    /// <remarks>
+    /// A route may look for its row in that second read, as a component's spec versions are. Opened between the two,
+    /// it found no row, counted the key as handled, and never opened.
+    /// </remarks>
+    protected override bool DialogsReady => Entity is not null && !_readingRelated;
+
+    private bool _readingRelated;
+
+    private async Task ReadRelatedAsync()
+    {
+        _readingRelated = true;
+        try
+        {
+            await OnEntityLoadedAsync();
+        }
+        finally
+        {
+            _readingRelated = false;
+        }
+    }
 
     protected abstract Task<(string? Error, TEntity? Entity)> FetchAsync(CancellationToken cancellation);
 
@@ -235,7 +257,7 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
 
         Entity = entity;
         FollowShown(entity);
-        await OnEntityLoadedAsync();
+        await ReadRelatedAsync();
 
         // A rename changes the breadcrumb, and a dialog that led to another names it in the URL, as after a load.
         RefreshBreadcrumbs();
@@ -392,7 +414,7 @@ public abstract class EntityDetailPageBase<TEntity> : LembosPageBase where TEnti
         // Related data, after the entity and only if there is one — a page whose id names nothing must not
         // go on to fetch that entity's children.
         if (Entity is not null)
-            await OnEntityLoadedAsync();
+            await ReadRelatedAsync();
 
         // Published again now that the name is known. Set once on initialise so the header is never empty,
         // then corrected — rather than left blank until the fetch lands, which reads as a page with no title.

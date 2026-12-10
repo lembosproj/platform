@@ -26,6 +26,9 @@ public sealed class Probe<T>
 
     public TaskCompletionSource? Hold { get; set; }
 
+    /// <summary>Held, the detail page's read beside its entity waits on it.</summary>
+    public TaskCompletionSource? RelatedHold { get; set; }
+
     public List<string> DialogsOpened { get; } = [];
 
     public int EntityLoads { get; set; }
@@ -133,6 +136,14 @@ public sealed class ProbeDetailPage : EntityDetailPageBase<ProbeEntity>
     public const string RenameDialog = "rename";
     public const string RemoveDialog = "remove";
 
+    /// <summary>A dialog about a row of the read beside the entity, as a component's spec versions are.</summary>
+    public const string RelatedDialog = "related";
+
+    /// <summary>The rows the read beside the entity brings.</summary>
+    public static readonly IReadOnlyList<string> RelatedRows = ["1.0.0"];
+
+    private IReadOnlyList<string> _related = [];
+
     /// <summary>The rows the remove dialog may name.</summary>
     public static readonly IReadOnlyList<string> Rows = ["reader", "writer"];
 
@@ -147,10 +158,14 @@ public sealed class ProbeDetailPage : EntityDetailPageBase<ProbeEntity>
     protected override Task<(string? Error, ProbeEntity? Entity)> FetchAsync(CancellationToken cancellation) =>
         Probe.FetchAsync(new FetchRequest(Id, null, PageInView.First, null));
 
-    protected override Task OnEntityLoadedAsync()
+    protected override async Task OnEntityLoadedAsync()
     {
         Probe.EntityLoads++;
-        return Task.CompletedTask;
+
+        if (Probe.RelatedHold is { } hold)
+            await hold.Task;
+
+        _related = RelatedRows;
     }
 
     /// <summary>Whether the page renders a tab that opens dialogs of its own.</summary>
@@ -167,6 +182,11 @@ public sealed class ProbeDetailPage : EntityDetailPageBase<ProbeEntity>
             [RemoveDialog] = new(PermissionNames.OrganizationRolesManage, () => ForSubject(Rows, row => row, row =>
             {
                 Probe.DialogsOpened.Add($"{RemoveDialog}:{row}");
+                return Task.CompletedTask;
+            })),
+            [RelatedDialog] = new(PermissionNames.OrganizationRolesManage, () => ForSubject(_related, row => row, row =>
+            {
+                Probe.DialogsOpened.Add($"{RelatedDialog}:{row}");
                 return Task.CompletedTask;
             }))
         };

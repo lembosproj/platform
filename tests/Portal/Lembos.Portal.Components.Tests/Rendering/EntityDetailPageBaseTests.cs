@@ -269,6 +269,28 @@ public class EntityDetailPageBaseTests : PortalTestContext
         Assert.HasCount(1, _probe.DialogsOpened);
     }
 
+    // Why: a route may find its row in what the page reads beside the entity, as a component's spec versions are.
+    // Asked before that read landed, it found no row, counted the key as handled, and the sheet never opened.
+    [TestMethod]
+    public void ADialogAboutARelatedRow_WaitsForTheReadBesideTheEntity()
+    {
+        // Given
+        _probe.RelatedHold = new TaskCompletionSource();
+
+        // When
+        var cut = Open($"?dialog={ProbeDetailPage.RelatedDialog}&for=1.0.0");
+        Shows(cut, "Maintainer");
+
+        // Then
+        Assert.IsEmpty(_probe.DialogsOpened);
+
+        // When
+        cut.InvokeAsync(() => _probe.RelatedHold.SetResult());
+
+        // Then
+        cut.WaitForAssertion(() => CollectionAssert.AreEqual(new[] { $"{ProbeDetailPage.RelatedDialog}:1.0.0" }, _probe.DialogsOpened));
+    }
+
     // Why: these dialogs are seeded with the entity's current values. One opened over nothing is a form of
     // blanks that saves them.
     [TestMethod]
