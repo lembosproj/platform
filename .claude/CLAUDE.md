@@ -27,6 +27,7 @@ dotnet build Lembos.slnx
 dotnet format Lembos.slnx --verify-no-changes          # CI fails on any diff
 ./scripts/export-schema.sh                              # after any GraphQL-visible change; CI diffs it
 ./scripts/export-platform-schema.sh                     # after any PlatformConfig change; CI and the chart diff it
+./scripts/third-party-notices.sh                        # after any package change; every image ships the notices
 dotnet test --project tests/<Project>                   # one test project (Microsoft.Testing.Platform)
 dotnet test --project tests/<Project> --filter "FullyQualifiedName~ApiTests"
 dotnet test --solution Lembos.slnx                      # everything; integration tests need Docker

@@ -4,7 +4,9 @@ its MIT License, reproduced below, except these: oci.svg is the Open Container I
 opentofu.svg and opentofu-dark.svg are OpenTofu's symbol, unchanged, from https://github.com/opentofu/brand-artifacts
 (symbol-only/transparent/SVG/on-light.svg and on-dark.svg), under the Mozilla Public License 2.0 and the Linux
 Foundation Trademark Usage Policy (https://www.linuxfoundation.org/legal/trademark-usage). The other -dark files are
-those marks recoloured for a dark background. The marks themselves remain their owners' trademarks.
+those marks recoloured for a dark background. The marks themselves remain their owners' trademarks. Devicons' own
+licence names no copyright holder, so it is reproduced below exactly as it is published there. The Mozilla Public
+License 2.0 that covers the OpenTofu files is at https://mozilla.org/MPL/2.0/.
 
 MIT License
 

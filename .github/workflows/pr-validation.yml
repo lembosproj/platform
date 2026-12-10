@@ -91,6 +91,13 @@ jobs:
           ./scripts/export-event-schemas.sh
           git diff --exit-code -- contracts/ src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/
           test -z "$(git status --porcelain --untracked-files=all -- contracts/ src/Orchestrator/Lembos.Orchestrator.GraphQL.Client/)"
+      # Every image ships THIRD-PARTY-NOTICES.txt: the notices that the licences of its packages require to go with
+      # the copy. A package change that leaves the file stale would ship an image without a notice it owes, so the
+      # file is written again from the restore graphs and the step fails on any diff.
+      - name: Verify third-party notices are current
+        run: |
+          ./scripts/third-party-notices.sh
+          git diff --exit-code -- THIRD-PARTY-NOTICES.txt
       # The gateway serves every component over HTTPS with the development certificate, and the integration
       # suite validates it rather than switching validation off. On Linux, --trust writes the certificate to
       # ~/.aspnet/dev-certs/trust, which OpenSSL — and so .NET's HttpClient — reads only through SSL_CERT_DIR.

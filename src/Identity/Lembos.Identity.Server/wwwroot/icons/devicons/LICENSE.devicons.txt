@@ -2,6 +2,7 @@ The browser and operating-system logos in this folder are from Devicons (https:/
 https://github.com/vorillaz/devicons), copied unmodified apart from their file names, under the following licence.
 The logos themselves are the marks of their owners, shown only to name the browser a session is signed in from, and the
 system it runs on. Sign-in providers' logos are the shared set in Lembos.Components (wwwroot/brands).
+Devicons' own licence names no copyright holder, so it is reproduced below exactly as it is published there.
 
 MIT License
 

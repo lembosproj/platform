@@ -39,6 +39,8 @@ RUN mkdir -p /workspace/work /workspace/toolchain /workspace/providers /workspac
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app ./
+# The licence and the notices of the software the image includes travel with it.
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
 COPY --from=build --chown=$APP_UID:$APP_UID /workspace /var/lib/lembos
 
 # Three directories the worker validates as separate and absolute — the work directory is deleted at the

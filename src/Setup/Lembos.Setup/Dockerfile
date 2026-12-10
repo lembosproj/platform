@@ -30,6 +30,8 @@ RUN --mount=type=cache,id=lembos-nuget,target=/root/.nuget/packages,sharing=lock
 FROM mcr.microsoft.com/dotnet/runtime:10.0-noble-chiseled
 WORKDIR /app
 COPY --from=build /app ./
+# The licence and the notices of the software the image includes travel with it.
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
 
 USER $APP_UID
 ENTRYPOINT ["./Lembos.Setup"]

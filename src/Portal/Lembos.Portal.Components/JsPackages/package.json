@@ -6,7 +6,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "description": "Bundles the Portal code editor into wwwroot. Output is committed; see README.md.",
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

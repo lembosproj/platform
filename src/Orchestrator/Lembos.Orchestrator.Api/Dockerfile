@@ -35,6 +35,8 @@ RUN mkdir -p /state/transcripts
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app ./
+# The licence and the notices of the software the image includes travel with it.
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
 COPY --from=build --chown=$APP_UID:$APP_UID /state /var/lib/lembos
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \

@@ -31,6 +31,8 @@ RUN --mount=type=cache,id=lembos-nuget,target=/root/.nuget/packages,sharing=lock
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
 WORKDIR /app
 COPY --from=build /app ./
+# The licence and the notices of the software the image includes travel with it.
+COPY LICENSE NOTICE THIRD-PARTY-NOTICES.txt ./
 
 # 8080 serves people and OpenID Connect; 8430 is the internal listener the Worker calls. Admin endpoints answer
 # only on the port named by Internal:Port, so the chart sets both ports and that key together.

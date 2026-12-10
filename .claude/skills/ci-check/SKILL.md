@@ -2,7 +2,7 @@
 name: ci-check
 description: >-
   Run the same gates as the PR Validation and Markdownlint workflows locally — restore, build,
-  dotnet format, exported GraphQL schema freshness, tests, markdownlint — fastest-failing first, and
+  dotnet format, exported schema and third-party notice freshness, tests, markdownlint — fastest-failing first, and
   fix what fails. Use before committing or pushing, when asked to "check", "verify", "validate", or
   "make CI green", or after a CI failure to reproduce it.
 ---
@@ -28,6 +28,7 @@ Decide what is affected:
 | `src/Orchestrator/` Domain or Infrastructure                      | All steps; check migrations (`ef-migrations`) |
 | `src/Portal/`, `src/Shared/Lembos.Components`, client `.graphql`  | Build, format, Portal tests                   |
 | `src/Worker/`                                                     | Build, format, Worker tests                   |
+| `Directory.Packages.props`, a `PackageReference`, `global.json`   | Build, third-party notices (step 3)           |
 
 ## 1. Restore and build
 
@@ -74,6 +75,17 @@ changed platform key is a change the chart in lembosproj/deploy has to take in t
 None of them needs a database or Temporal: the GraphQL export composes the Orchestrator host, the event
 export writes from the catalog's records before composing anything, and the platform export runs the app host
 far enough to write the file and exits.
+
+Required too whenever a package changed — a version in `Directory.Packages.props`, a `PackageReference` added or
+removed, a Dependabot bump — because every image ships `THIRD-PARTY-NOTICES.txt`, the notices its packages'
+licences require to go with the copy:
+
+```bash
+./scripts/third-party-notices.sh
+git diff --exit-code -- THIRD-PARTY-NOTICES.txt
+```
+
+A diff here is the new package's notice: commit it.
 
 ## 4. Targeted tests first
 
