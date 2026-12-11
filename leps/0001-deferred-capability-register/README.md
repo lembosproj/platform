@@ -74,6 +74,15 @@ is built (into an ADR) or ruled out (into an ADR's rejected alternatives).
 - *Trigger:* a compliance question telemetry retention cannot answer. The likely shape is an allowlist of
   auditable refusals, which makes *which* refusals are auditable a governance decision.
 
+**Audit entries kept past their retention.**
+
+- *Deferred:* archiving an entry before retention removes it — to object storage, through the store run transcripts
+  already use ([ADR013](../../docs/architecture-decisions/adr013-observability.md)), or exported to an outside system.
+- *Why:* `platform:audit:retention` keeps a year by default, and an entity's newest few entries whatever their age
+  ([ADR003](../../docs/architecture-decisions/adr003-domain-modeling.md)). A copy kept elsewhere would need its own
+  access rules and a way to read it back, for a need no installation has stated.
+- *Trigger:* an organisation bound to keep its audit trail longer than it wants the database to hold it.
+
 **Policy evaluation history.**
 
 - *Deferred:* a queryable record of every policy evaluation, independent of the work it gated.
@@ -362,6 +371,10 @@ six properties, or a prospect declining the platform over Temporal for whom Temp
   declared by the pipeline, and offered to a module as `artifact.mediaType`; a Terraform component blueprint would
   read the file by digest. An archive source of its own (S3 or HTTP) only if a team cannot push to a registry.
   *Trigger:* the first component deployed from an artifact that is not an image.
+- **Artifacts kept by count.** A component's artifacts are never removed: every build a pipeline registers stays,
+  quarantined or not. A count per component would keep the newest builds and every one a release, run or placement
+  references, and archive the rest rather than delete them, leaving the bytes to the registry's own lifecycle
+  policy. *Trigger:* a component whose artifact list runs to thousands.
 - **More state backends.** `PgState` (a key and an optional schema; a row in `{schema}.states`, advisory locks) waits
   until Postgres is reachable as an execution target or a credential, a `PostgresServer` target type. `consul`, `cos`,
   `oss` and `remote` wait for a target type that reaches them. *Trigger:* an installation whose state must live
@@ -433,6 +446,12 @@ six properties, or a prospect declining the platform over Temporal for whom Temp
 - **The placement preview in the place dialog.** What a placement would admit, and which slots it would take —
   held slots shown as held, not as available — drawn as its choices are made. *Trigger:* authors placing by trial,
   reading the refusal to learn what a rule allows.
+- **The Portal in WebAssembly, or Auto.** It renders on the server (`InteractiveServer`), so every person holds a
+  circuit: memory and re-render work on the Portal pod, sticky sessions behind a load balancer, and a SignalR round
+  trip on each change of the `Immediate` fields the Portal uses throughout. WebAssembly would move that work to the
+  browser, and its subscriptions would carry the person's own token. Against it: a larger first load, the GraphQL
+  client and tokens in the browser, and every page's code shipped to it. *Trigger:* the Portal pod's memory or
+  sticky sessions limiting how many people an installation serves.
 - **Localisation.** Shared components take strings, so retrofitting is mechanical. *Trigger:* a second
   language.
 - **Phone layouts for every page.** Some pages set a phone layout (ADR017); most are checked at tablet width only.
