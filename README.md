@@ -88,7 +88,7 @@ tool shares under `Execution`. `Hosting/Workers` holds one worker per task queue
 
 ## Contributing
 
-For more information on contributing to this repo, read [the contribution documentation](./CONTRIBUTING.md) and [the Code of Conduct](./CODE-OF-CONDUCT.md).
+For more information on contributing to this repo, read [the contribution documentation](./CONTRIBUTING.md) and [the Code of Conduct](https://github.com/lembosproj/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ---
 

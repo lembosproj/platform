@@ -40,4 +40,4 @@ where such a change is discussed before it is built.
 
 ## Code of Conduct
 
-Everyone who takes part follows the [Code of Conduct](./CODE-OF-CONDUCT.md).
+Everyone who takes part follows the [Code of Conduct](https://github.com/lembosproj/.github/blob/main/CODE_OF_CONDUCT.md).
