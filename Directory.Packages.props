@@ -9,14 +9,14 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-    <AspnetVersion>10.0.15</AspnetVersion>
+    <AspnetVersion>10.0.16</AspnetVersion>
     <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
-    <MicrosoftExtensionsVersion>10.0.15</MicrosoftExtensionsVersion>
+    <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
     <MicrosoftExtensionsLatesVersion>11.0.1</MicrosoftExtensionsLatesVersion>
     <AspireVersion>17.0.1</AspireVersion>
     <CommunityToolkitAspireVersion>17.0.0</CommunityToolkitAspireVersion>
     <OpenIddictVersion>7.10.1</OpenIddictVersion>
-    <EfCoreVersion>10.0.15</EfCoreVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
     <DispatchRVersion>2.3.1</DispatchRVersion>
     <TemporalVersion>1.22.0</TemporalVersion>
     <HotChocolateVersion>16.8.0</HotChocolateVersion>
@@ -160,6 +160,12 @@
     lifts it to the patched line; drop this entry once StrawberryShake depends on a fixed version itself.
     -->
     <PackageVersion Include="Microsoft.AspNetCore.WebUtilities" Version="$(AspnetVersion)" />
+    <!--
+    Nothing here references Bcl.Cryptography. OpenIddict's token validation brings it through
+    Microsoft.IdentityModel.Tokens, which as late as 8.25.0 asks for 10.0.2, which carries a known vulnerability
+    (GHSA-jhxf-6qff-p2jg). Drop this entry once IdentityModel depends on a fixed version itself.
+    -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(MicrosoftExtensionsVersion)" />
   </ItemGroup>
   <ItemGroup Label="Test Packages">
     <PackageVersion Include="bunit" Version="2.15.2" />
