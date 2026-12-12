@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
@@ -76,46 +77,70 @@ public class ToolReleaseTests
             releases.Select(release => release.Version).ToList());
     }
 
-    // Why: Helm tags carry a leading v the platform never writes, and GitHub lists drafts and pre-releases in
-    // the same array as releases. A draft offered as a version is a pin on something nobody can download.
+    // Why: OpenTofu's index lists every version it published, betas and release candidates among them; one offered
+    // beside the stable versions would read as the newest, and be picked.
     [TestMethod]
-    public void GitHubReleases_YieldTagsWithoutTheV_SkippingDraftsAndPreReleases()
+    public void TheOpenTofuIndex_YieldsStableVersions_NewestFirst()
     {
-        using var releases = JsonDocument.Parse("""
-            [
-              { "tag_name": "v3.17.0-rc.1", "draft": false, "prerelease": true },
-              { "tag_name": "v3.16.2", "draft": false, "prerelease": false },
-              { "tag_name": "v3.16.3", "draft": true, "prerelease": false },
-              { "tag_name": "v3.16.1", "draft": false, "prerelease": false }
-            ]
+        using var index = JsonDocument.Parse("""
+            {
+              "versions": [
+                { "id": "1.13.0-rc1", "files": [] },
+                { "id": "1.12.12", "files": ["tofu_1.12.12_linux_amd64.zip"] },
+                { "id": "1.13.9", "files": [] },
+                { "id": "1.10.0-beta2", "files": [] },
+                { "id": "1.11.14", "files": [] }
+              ]
+            }
             """);
 
-        var stable = ToolReleaseCatalog.Stable(ToolReleaseCatalog.ParseGitHubReleases(releases));
-
-        CollectionAssert.AreEqual(
-            new[] { "3.16.2", "3.16.1" },
-            stable.Select(release => release.Version).ToList());
-    }
-
-    // Why: OpenTofu's releases are read from its tags, each tag a version; a beta or a release candidate offered beside
-    // them would read as the newest, and be picked.
-    [TestMethod]
-    public void GitHubTags_YieldVersionsWithoutTheV_LeavingOutPreReleases_NewestFirst()
-    {
-        using var tags = JsonDocument.Parse("""
-            [
-              { "name": "v1.13.9" },
-              { "name": "v1.13.0-rc1" },
-              { "name": "v1.12.12" },
-              { "name": "v1.11.14" },
-              { "name": "v1.10.0-beta2" }
-            ]
-            """);
-
-        var stable = ToolReleaseCatalog.Stable(ToolReleaseCatalog.ParseGitHubTags(tags));
+        var releases = ToolReleaseCatalog.Stable(ToolReleaseCatalog.ParseOpenTofuIndex(index));
 
         CollectionAssert.AreEqual(
             new[] { "1.13.9", "1.12.12", "1.11.14" },
-            stable.Select(release => release.Version).ToList());
+            releases.Select(release => release.Version).ToList());
     }
+
+    // Why: Helm's tags arrive in git's pkt-line framing, each packet sized by its first four hex digits. A length read
+    // wrongly shifts every packet after it, and the picker would offer object ids as versions.
+    [TestMethod]
+    public void AGitTagListing_YieldsTagNamesWithoutTheV()
+    {
+        var reply = Packet("e1c35b2e9d2755c94ec19dbb1b23e2759cd85789 refs/tags/v3.16.1\n")
+                    + Packet("6552b336d885e80bc4fdcef18c5f141b44dd00e8 refs/tags/v4.0.0-rc.1\n")
+                    + Packet("bd4c9c3428f94858e89260b59799e84db1bf0000 refs/tags/v4.3.3 peeled:69f3b1d9b27477b3fce4afc9317017fe7d7f03b5\n")
+                    + "0000";
+
+        var tags = ToolReleaseCatalog.ParseGitTags(Encoding.ASCII.GetBytes(reply));
+
+        CollectionAssert.AreEqual(new[] { "3.16.1", "4.0.0-rc.1", "4.3.3" }, tags.ToList());
+    }
+
+    // Why: Helm's tags reach back to 1.0, and Helm 2 needs Tiller in the cluster, which the Worker never installs. A
+    // pin on one would fail at the first run.
+    [TestMethod]
+    public async Task HelmTags_LeaveOutHelm2_AndPreReleases()
+    {
+        var reply = Packet("e1c35b2e9d2755c94ec19dbb1b23e2759cd85789 refs/tags/v2.17.0\n")
+                    + Packet("6552b336d885e80bc4fdcef18c5f141b44dd00e8 refs/tags/v3.16.1\n")
+                    + Packet("bd4c9c3428f94858e89260b59799e84db1bf0000 refs/tags/v4.0.0-rc.1\n")
+                    + Packet("69f3b1d9b27477b3fce4afc9317017fe7d7f03b5 refs/tags/v4.3.3\n")
+                    + "0000";
+
+        using var content = new MemoryStream(Encoding.ASCII.GetBytes(reply));
+        var stable = ToolReleaseCatalog.Stable(await ToolReleaseCatalog.ParseHelmTagsAsync(content, CancellationToken.None));
+
+        CollectionAssert.AreEqual(new[] { "4.3.3", "3.16.1" }, stable.Select(release => release.Version).ToList());
+    }
+
+    // Why: a reply that is not pkt-line framed — an error page, a proxy's login form — must fail the read, which is not
+    // kept, rather than be read as no versions for an hour.
+    [TestMethod]
+    public void AReplyThatIsNotPacketFramed_IsRefused()
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ToolReleaseCatalog.ParseGitTags("<html>Sign in</html>"u8.ToArray()).ToList());
+    }
+
+    private static string Packet(string payload) => $"{payload.Length + 4:x4}{payload}";
 }

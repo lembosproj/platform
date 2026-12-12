@@ -213,9 +213,8 @@ public static class DependencyInjection
         services.AddHttpClient(ToolReleaseCatalog.HttpClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(15);
-            // GitHub refuses a request that names no product, with a 403 that reads as a rate limit.
+            // So a publisher whose index is read too often can tell who reads it.
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Lembos-Orchestrator");
-            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
         });
         services.AddMemoryCache();
         services.AddSingleton<IToolReleaseCatalog, ToolReleaseCatalog>();
