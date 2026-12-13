@@ -10,7 +10,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <AspnetVersion>10.0.16</AspnetVersion>
-    <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
+    <AspnetCoreVersion>2.3.15</AspnetCoreVersion>
     <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
     <MicrosoftExtensionsLatesVersion>11.0.1</MicrosoftExtensionsLatesVersion>
     <AspireVersion>17.0.1</AspireVersion>
