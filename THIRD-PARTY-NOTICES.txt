@@ -59,11 +59,11 @@ Aspire.Npgsql.EntityFrameworkCore.PostgreSQL                       17.0.1    MIT
 Aspire.StackExchange.Redis                                         17.0.1    MIT
 Aspire.StackExchange.Redis.DistributedCaching                      17.0.1    MIT
 AspNetCore.HealthChecks.Redis                                      9.0.0     Apache-2.0
-AWSSDK.Core                                                        4.1.1.3   Apache-2.0
-AWSSDK.DynamoDBv2                                                  4.1.0.4   Apache-2.0
+AWSSDK.Core                                                        4.1.3.1   Apache-2.0
+AWSSDK.DynamoDBv2                                                  4.1.0.7   Apache-2.0
 AWSSDK.Extensions.Numerics                                         4.1.0     Apache-2.0
-AWSSDK.S3                                                          4.1.4     Apache-2.0
-AWSSDK.SecurityToken                                               4.1.2     Apache-2.0
+AWSSDK.S3                                                          4.1.4.3   Apache-2.0
+AWSSDK.SecurityToken                                               4.1.3.3   Apache-2.0
 Azure.Core                                                         1.53.0    MIT
 Azure.Core                                                         1.60.0    MIT
 Azure.Identity                                                     1.21.0    MIT
@@ -71,7 +71,7 @@ Azure.Storage.Blobs                                                12.30.2   MIT
 Azure.Storage.Common                                               12.29.1   MIT
 Blazored.LocalStorage                                              4.5.0     MIT
 BouncyCastle.Cryptography                                          2.7.0     MIT
-ChilliCream.Nitro.App                                              32.0.2    ChilliCream License 1.0
+ChilliCream.Nitro.App                                              33.0.1    ChilliCream License 1.0
 DispatchR.Mediator                                                 2.3.1     MIT
 DispatchR.Mediator.Abstractions                                    2.3.1     MIT
 Extensions.MudBlazor.StaticInput                                   4.2.0     MIT
@@ -82,73 +82,73 @@ Google.Apis                                                        1.79.0    Apa
 Google.Apis.Auth                                                   1.79.0    Apache-2.0
 Google.Apis.Core                                                   1.79.0    Apache-2.0
 Google.Protobuf                                                    3.26.1    BSD-3-Clause
-GreenDonut                                                         16.8.0    MIT
-GreenDonut.Abstractions                                            16.8.0    MIT
-GreenDonut.Data                                                    16.8.0    MIT
-GreenDonut.Data.Abstractions                                       16.8.0    MIT
-GreenDonut.Data.EntityFramework                                    16.8.0    MIT
-GreenDonut.Data.Primitives                                         16.8.0    MIT
-HotChocolate                                                       16.8.0    MIT
-HotChocolate.Abstractions                                          16.8.0    MIT
-HotChocolate.AspNetCore                                            16.8.0    MIT
-HotChocolate.AspNetCore.Authorization                              16.8.0    MIT
-HotChocolate.AspNetCore.CommandLine                                16.8.0    MIT
-HotChocolate.AspNetCore.Pipeline                                   16.8.0    MIT
-HotChocolate.Authorization                                         16.8.0    MIT
-HotChocolate.Caching.Memory                                        16.8.0    MIT
-HotChocolate.CostAnalysis                                          16.8.0    MIT
-HotChocolate.CostAnalysis.Core                                     16.8.0    MIT
-HotChocolate.Data                                                  16.8.0    MIT
-HotChocolate.Diagnostics                                           16.8.0    MIT
-HotChocolate.Diagnostics.Core                                      16.8.0    MIT
-HotChocolate.Execution.Abstractions                                16.8.0    MIT
-HotChocolate.Execution.Configuration.Abstractions                  16.8.0    MIT
-HotChocolate.Execution.Operation.Abstractions                      16.8.0    MIT
-HotChocolate.Execution.Pipeline                                    16.8.0    MIT
-HotChocolate.Execution.Projections                                 16.8.0    MIT
-HotChocolate.Features                                              16.8.0    MIT
-HotChocolate.Fusion.Language                                       16.8.0    MIT
-HotChocolate.Fusion.Utilities                                      16.8.0    MIT
-HotChocolate.Language                                              16.8.0    MIT
-HotChocolate.Language.SyntaxTree                                   16.8.0    MIT
-HotChocolate.Language.Utf8                                         16.8.0    MIT
-HotChocolate.Language.Utf8.SyntaxTree                              16.8.0    MIT
-HotChocolate.Language.Visitors                                     16.8.0    MIT
-HotChocolate.Language.Web                                          16.8.0    MIT
-HotChocolate.PersistedOperations.Abstractions                      16.8.0    MIT
-HotChocolate.PersistedOperations.Pipeline                          16.8.0    MIT
-HotChocolate.Primitives                                            16.8.0    MIT
-HotChocolate.Subscriptions                                         16.8.0    MIT
-HotChocolate.Subscriptions.InMemory                                16.8.0    MIT
-HotChocolate.Subscriptions.Redis                                   16.8.0    MIT
-HotChocolate.Text.Json                                             16.8.0    MIT
-HotChocolate.Transport.Abstractions                                16.8.0    MIT
-HotChocolate.Transport.Formatters                                  16.8.0    MIT
-HotChocolate.Transport.Http                                        16.8.0    MIT
-HotChocolate.Transport.Sockets                                     16.8.0    MIT
-HotChocolate.Types                                                 16.8.0    MIT
-HotChocolate.Types.Abstractions                                    16.8.0    MIT
-HotChocolate.Types.CursorPagination                                16.8.0    MIT
-HotChocolate.Types.CursorPagination.Extensions                     16.8.0    MIT
-HotChocolate.Types.Errors                                          16.8.0    MIT
-HotChocolate.Types.Mutations                                       16.8.0    MIT
-HotChocolate.Types.Queries                                         16.8.0    MIT
-HotChocolate.Types.Scalars.Upload                                  16.8.0    MIT
-HotChocolate.Utilities                                             16.8.0    MIT
-HotChocolate.Utilities.Base36                                      16.8.0    MIT
-HotChocolate.Utilities.Buffers                                     16.8.0    MIT
-HotChocolate.Utilities.DependencyInjection                         16.8.0    MIT
-HotChocolate.Utilities.Tasks                                       16.8.0    MIT
-HotChocolate.Validation                                            16.8.0    MIT
+GreenDonut                                                         16.8.2    MIT
+GreenDonut.Abstractions                                            16.8.2    MIT
+GreenDonut.Data                                                    16.8.2    MIT
+GreenDonut.Data.Abstractions                                       16.8.2    MIT
+GreenDonut.Data.EntityFramework                                    16.8.2    MIT
+GreenDonut.Data.Primitives                                         16.8.2    MIT
+HotChocolate                                                       16.8.2    MIT
+HotChocolate.Abstractions                                          16.8.2    MIT
+HotChocolate.AspNetCore                                            16.8.2    MIT
+HotChocolate.AspNetCore.Authorization                              16.8.2    MIT
+HotChocolate.AspNetCore.CommandLine                                16.8.2    MIT
+HotChocolate.AspNetCore.Pipeline                                   16.8.2    MIT
+HotChocolate.Authorization                                         16.8.2    MIT
+HotChocolate.Caching.Memory                                        16.8.2    MIT
+HotChocolate.CostAnalysis                                          16.8.2    MIT
+HotChocolate.CostAnalysis.Core                                     16.8.2    MIT
+HotChocolate.Data                                                  16.8.2    MIT
+HotChocolate.Diagnostics                                           16.8.2    MIT
+HotChocolate.Diagnostics.Core                                      16.8.2    MIT
+HotChocolate.Execution.Abstractions                                16.8.2    MIT
+HotChocolate.Execution.Configuration.Abstractions                  16.8.2    MIT
+HotChocolate.Execution.Operation.Abstractions                      16.8.2    MIT
+HotChocolate.Execution.Pipeline                                    16.8.2    MIT
+HotChocolate.Execution.Projections                                 16.8.2    MIT
+HotChocolate.Features                                              16.8.2    MIT
+HotChocolate.Fusion.Language                                       16.8.2    MIT
+HotChocolate.Fusion.Utilities                                      16.8.2    MIT
+HotChocolate.Language                                              16.8.2    MIT
+HotChocolate.Language.SyntaxTree                                   16.8.2    MIT
+HotChocolate.Language.Utf8                                         16.8.2    MIT
+HotChocolate.Language.Utf8.SyntaxTree                              16.8.2    MIT
+HotChocolate.Language.Visitors                                     16.8.2    MIT
+HotChocolate.Language.Web                                          16.8.2    MIT
+HotChocolate.PersistedOperations.Abstractions                      16.8.2    MIT
+HotChocolate.PersistedOperations.Pipeline                          16.8.2    MIT
+HotChocolate.Primitives                                            16.8.2    MIT
+HotChocolate.Subscriptions                                         16.8.2    MIT
+HotChocolate.Subscriptions.InMemory                                16.8.2    MIT
+HotChocolate.Subscriptions.Redis                                   16.8.2    MIT
+HotChocolate.Text.Json                                             16.8.2    MIT
+HotChocolate.Transport.Abstractions                                16.8.2    MIT
+HotChocolate.Transport.Formatters                                  16.8.2    MIT
+HotChocolate.Transport.Http                                        16.8.2    MIT
+HotChocolate.Transport.Sockets                                     16.8.2    MIT
+HotChocolate.Types                                                 16.8.2    MIT
+HotChocolate.Types.Abstractions                                    16.8.2    MIT
+HotChocolate.Types.CursorPagination                                16.8.2    MIT
+HotChocolate.Types.CursorPagination.Extensions                     16.8.2    MIT
+HotChocolate.Types.Errors                                          16.8.2    MIT
+HotChocolate.Types.Mutations                                       16.8.2    MIT
+HotChocolate.Types.Queries                                         16.8.2    MIT
+HotChocolate.Types.Scalars.Upload                                  16.8.2    MIT
+HotChocolate.Utilities                                             16.8.2    MIT
+HotChocolate.Utilities.Base36                                      16.8.2    MIT
+HotChocolate.Utilities.Buffers                                     16.8.2    MIT
+HotChocolate.Utilities.DependencyInjection                         16.8.2    MIT
+HotChocolate.Utilities.Tasks                                       16.8.2    MIT
+HotChocolate.Validation                                            16.8.2    MIT
 Humanizer.Core                                                     2.14.1    MIT
 Humanizer.Core                                                     3.0.10    MIT
-Json.More.Net                                                      3.1.0     MIT, binaries under the OSMF EULA
-JsonPointer.Net                                                    7.1.0     MIT, binaries under the OSMF EULA
-JsonSchema.Net                                                     9.7.1     MIT, binaries under the OSMF EULA
+Json.More.Net                                                      3.1.1     MIT, binaries under the OSMF EULA
+JsonPointer.Net                                                    7.1.1     MIT, binaries under the OSMF EULA
+JsonSchema.Net                                                     9.7.2     MIT, binaries under the OSMF EULA
 KubernetesClient                                                   21.0.41   Apache-2.0
 LibGit2Sharp                                                       0.32.0    MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324   MIT; libgit2: GPL-2.0 WITH linking exception
-MailKit                                                            5.0.0     MIT
+MailKit                                                            5.1.0     MIT
 Microsoft.AspNetCore.App.Internal.Assets                           10.0.16   MIT
 Microsoft.AspNetCore.Authentication.OpenIdConnect                  10.0.16   MIT
 Microsoft.AspNetCore.DataProtection.EntityFrameworkCore            10.0.16   MIT
@@ -169,22 +169,22 @@ Microsoft.EntityFrameworkCore.Abstractions                         10.0.16   MIT
 Microsoft.EntityFrameworkCore.Analyzers                            10.0.16   MIT
 Microsoft.EntityFrameworkCore.Design                               10.0.16   MIT
 Microsoft.EntityFrameworkCore.Relational                           10.0.16   MIT
-Microsoft.Extensions.AmbientMetadata.Application                   11.0.1    MIT
+Microsoft.Extensions.AmbientMetadata.Application                   11.1.0    MIT
 Microsoft.Extensions.Caching.StackExchangeRedis                    10.0.15   MIT
-Microsoft.Extensions.Compliance.Abstractions                       11.0.1    MIT
-Microsoft.Extensions.Compliance.Redaction                          11.0.1    MIT
-Microsoft.Extensions.DependencyInjection.AutoActivation            11.0.1    MIT
+Microsoft.Extensions.Compliance.Abstractions                       11.1.0    MIT
+Microsoft.Extensions.Compliance.Redaction                          11.1.0    MIT
+Microsoft.Extensions.DependencyInjection.AutoActivation            11.1.0    MIT
 Microsoft.Extensions.DependencyModel                               10.0.16   MIT
-Microsoft.Extensions.Diagnostics.ExceptionSummarization            11.0.1    MIT
+Microsoft.Extensions.Diagnostics.ExceptionSummarization            11.1.0    MIT
 Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore  10.0.15   MIT
-Microsoft.Extensions.Http.Diagnostics                              11.0.1    MIT
+Microsoft.Extensions.Http.Diagnostics                              11.1.0    MIT
 Microsoft.Extensions.Http.Polly                                    10.0.15   MIT
-Microsoft.Extensions.Http.Resilience                               11.0.1    MIT
-Microsoft.Extensions.Resilience                                    11.0.1    MIT
-Microsoft.Extensions.ServiceDiscovery                              11.0.1    MIT
-Microsoft.Extensions.ServiceDiscovery.Abstractions                 11.0.1    MIT
-Microsoft.Extensions.Telemetry                                     11.0.1    MIT
-Microsoft.Extensions.Telemetry.Abstractions                        11.0.1    MIT
+Microsoft.Extensions.Http.Resilience                               11.1.0    MIT
+Microsoft.Extensions.Resilience                                    11.1.0    MIT
+Microsoft.Extensions.ServiceDiscovery                              11.1.0    MIT
+Microsoft.Extensions.ServiceDiscovery.Abstractions                 11.1.0    MIT
+Microsoft.Extensions.Telemetry                                     11.1.0    MIT
+Microsoft.Extensions.Telemetry.Abstractions                        11.1.0    MIT
 Microsoft.Identity.Client                                          4.83.1    MIT
 Microsoft.Identity.Client                                          4.84.2    MIT
 Microsoft.Identity.Client.Extensions.Msal                          4.83.1    MIT
@@ -202,9 +202,9 @@ Microsoft.IdentityModel.Protocols.OpenIdConnect                    8.19.2    MIT
 Microsoft.IdentityModel.Tokens                                     8.19.2    MIT
 Microsoft.IdentityModel.Tokens                                     8.23.0    MIT
 Microsoft.VisualStudio.SolutionPersistence                         1.0.52    MIT
-MimeKit.Core                                                       5.0.0     MIT
+MimeKit.Core                                                       5.1.0     MIT
 Mono.TextTemplating                                                3.0.0     MIT
-MudBlazor                                                          9.14.0    MIT
+MudBlazor                                                          9.15.0    MIT
 Net.Codecrete.QrCodeGenerator                                      3.2.1     MIT
 Newtonsoft.Json                                                    13.0.4    MIT
 NexusRpc                                                           0.5.0     MIT
@@ -243,19 +243,19 @@ OpenTelemetry.Instrumentation.Http                                 1.21.0    Apa
 OpenTelemetry.Instrumentation.Runtime                              1.21.0    Apache-2.0
 Pipelines.Sockets.Unofficial                                       2.2.16    MIT
 Polly                                                              7.2.4     BSD-3-Clause
-Polly.Core                                                         8.4.2     BSD-3-Clause
-Polly.Extensions                                                   8.4.2     BSD-3-Clause
+Polly.Core                                                         8.7.0     BSD-3-Clause
+Polly.Extensions                                                   8.7.0     BSD-3-Clause
 Polly.Extensions.Http                                              3.0.0     BSD-3-Clause
-Polly.RateLimiting                                                 8.4.2     BSD-3-Clause
-Quartz                                                             4.9.2     Apache-2.0
-Quartz.Extensions.Hosting                                          4.9.2     Apache-2.0
+Polly.RateLimiting                                                 8.7.0     BSD-3-Clause
+Quartz                                                             4.10.0    Apache-2.0
+Quartz.Extensions.Hosting                                          4.10.0    Apache-2.0
 SSH.NET                                                            2026.0.1  MIT
 StackExchange.Redis                                                2.13.17   MIT
-StrawberryShake.Core                                               16.8.0    MIT
-StrawberryShake.Resources                                          16.8.0    MIT
-StrawberryShake.Server                                             16.8.0    MIT
-StrawberryShake.Transport.Http                                     16.8.0    MIT
-StrawberryShake.Transport.WebSockets                               16.8.0    MIT
+StrawberryShake.Core                                               16.8.2    MIT
+StrawberryShake.Resources                                          16.8.2    MIT
+StrawberryShake.Server                                             16.8.2    MIT
+StrawberryShake.Transport.Http                                     16.8.2    MIT
+StrawberryShake.Transport.WebSockets                               16.8.2    MIT
 System.ClientModel                                                 1.10.0    MIT
 System.ClientModel                                                 1.14.0    MIT
 System.CodeDom                                                     6.0.0     MIT
@@ -275,10 +275,10 @@ System.Management                                                  7.0.2     MIT
 System.Memory.Data                                                 10.0.3    MIT
 System.Memory.Data                                                 10.0.9    MIT
 System.Security.Cryptography.ProtectedData                         4.5.0     MIT
-Temporalio                                                         1.22.0    MIT
-Temporalio.Extensions.DiagnosticSource                             1.22.0    MIT
-Temporalio.Extensions.Hosting                                      1.22.0    MIT
-Temporalio.Extensions.OpenTelemetry                                1.22.0    MIT
+Temporalio                                                         1.23.0    MIT
+Temporalio.Extensions.DiagnosticSource                             1.23.0    MIT
+Temporalio.Extensions.Hosting                                      1.23.0    MIT
+Temporalio.Extensions.OpenTelemetry                                1.23.0    MIT
 YamlDotNet                                                         18.1.1    MIT
 Yarp.ReverseProxy                                                  2.3.0     MIT
 
@@ -523,7 +523,7 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FO
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.**
 
-ChilliCream.Nitro.App 32.0.2
+ChilliCream.Nitro.App 33.0.1
 ============================
 
 Copyright (c) ChilliCream, Inc.
@@ -849,7 +849,7 @@ TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
    incurred by, or claims asserted against, such Contributor by reason
    of your accepting any such warranty or additional liability.
 
-GreenDonut 16.8.0, GreenDonut.Abstractions 16.8.0, GreenDonut.Data 16.8.0, GreenDonut.Data.Abstractions 16.8.0, GreenDonut.Data.EntityFramework 16.8.0, GreenDonut.Data.Primitives 16.8.0, HotChocolate 16.8.0, HotChocolate.Abstractions 16.8.0, HotChocolate.AspNetCore 16.8.0, HotChocolate.AspNetCore.Authorization 16.8.0, HotChocolate.AspNetCore.CommandLine 16.8.0, HotChocolate.AspNetCore.Pipeline 16.8.0, HotChocolate.Authorization 16.8.0, HotChocolate.Caching.Memory 16.8.0, HotChocolate.CostAnalysis 16.8.0, HotChocolate.CostAnalysis.Core 16.8.0, HotChocolate.Data 16.8.0, HotChocolate.Diagnostics 16.8.0, HotChocolate.Diagnostics.Core 16.8.0, HotChocolate.Execution.Abstractions 16.8.0, HotChocolate.Execution.Configuration.Abstractions 16.8.0, HotChocolate.Execution.Operation.Abstractions 16.8.0, HotChocolate.Execution.Pipeline 16.8.0, HotChocolate.Execution.Projections 16.8.0, HotChocolate.Features 16.8.0, HotChocolate.Fusion.Language 16.8.0, HotChocolate.Fusion.Utilities 16.8.0, HotChocolate.Language 16.8.0, HotChocolate.Language.SyntaxTree 16.8.0, HotChocolate.Language.Utf8 16.8.0, HotChocolate.Language.Utf8.SyntaxTree 16.8.0, HotChocolate.Language.Visitors 16.8.0, HotChocolate.Language.Web 16.8.0, HotChocolate.PersistedOperations.Abstractions 16.8.0, HotChocolate.PersistedOperations.Pipeline 16.8.0, HotChocolate.Primitives 16.8.0, HotChocolate.Subscriptions 16.8.0, HotChocolate.Subscriptions.InMemory 16.8.0, HotChocolate.Subscriptions.Redis 16.8.0, HotChocolate.Text.Json 16.8.0, HotChocolate.Transport.Abstractions 16.8.0, HotChocolate.Transport.Formatters 16.8.0, HotChocolate.Transport.Http 16.8.0, HotChocolate.Transport.Sockets 16.8.0, HotChocolate.Types 16.8.0, HotChocolate.Types.Abstractions 16.8.0, HotChocolate.Types.CursorPagination 16.8.0, HotChocolate.Types.CursorPagination.Extensions 16.8.0, HotChocolate.Types.Errors 16.8.0, HotChocolate.Types.Mutations 16.8.0, HotChocolate.Types.Queries 16.8.0, HotChocolate.Types.Scalars.Upload 16.8.0, HotChocolate.Utilities 16.8.0, HotChocolate.Utilities.Base36 16.8.0, HotChocolate.Utilities.Buffers 16.8.0, HotChocolate.Utilities.DependencyInjection 16.8.0, HotChocolate.Utilities.Tasks 16.8.0, HotChocolate.Validation 16.8.0, StrawberryShake.Core 16.8.0, StrawberryShake.Resources 16.8.0, StrawberryShake.Server 16.8.0, StrawberryShake.Transport.Http 16.8.0, StrawberryShake.Transport.WebSockets 16.8.0
+GreenDonut 16.8.2, GreenDonut.Abstractions 16.8.2, GreenDonut.Data 16.8.2, GreenDonut.Data.Abstractions 16.8.2, GreenDonut.Data.EntityFramework 16.8.2, GreenDonut.Data.Primitives 16.8.2, HotChocolate 16.8.2, HotChocolate.Abstractions 16.8.2, HotChocolate.AspNetCore 16.8.2, HotChocolate.AspNetCore.Authorization 16.8.2, HotChocolate.AspNetCore.CommandLine 16.8.2, HotChocolate.AspNetCore.Pipeline 16.8.2, HotChocolate.Authorization 16.8.2, HotChocolate.Caching.Memory 16.8.2, HotChocolate.CostAnalysis 16.8.2, HotChocolate.CostAnalysis.Core 16.8.2, HotChocolate.Data 16.8.2, HotChocolate.Diagnostics 16.8.2, HotChocolate.Diagnostics.Core 16.8.2, HotChocolate.Execution.Abstractions 16.8.2, HotChocolate.Execution.Configuration.Abstractions 16.8.2, HotChocolate.Execution.Operation.Abstractions 16.8.2, HotChocolate.Execution.Pipeline 16.8.2, HotChocolate.Execution.Projections 16.8.2, HotChocolate.Features 16.8.2, HotChocolate.Fusion.Language 16.8.2, HotChocolate.Fusion.Utilities 16.8.2, HotChocolate.Language 16.8.2, HotChocolate.Language.SyntaxTree 16.8.2, HotChocolate.Language.Utf8 16.8.2, HotChocolate.Language.Utf8.SyntaxTree 16.8.2, HotChocolate.Language.Visitors 16.8.2, HotChocolate.Language.Web 16.8.2, HotChocolate.PersistedOperations.Abstractions 16.8.2, HotChocolate.PersistedOperations.Pipeline 16.8.2, HotChocolate.Primitives 16.8.2, HotChocolate.Subscriptions 16.8.2, HotChocolate.Subscriptions.InMemory 16.8.2, HotChocolate.Subscriptions.Redis 16.8.2, HotChocolate.Text.Json 16.8.2, HotChocolate.Transport.Abstractions 16.8.2, HotChocolate.Transport.Formatters 16.8.2, HotChocolate.Transport.Http 16.8.2, HotChocolate.Transport.Sockets 16.8.2, HotChocolate.Types 16.8.2, HotChocolate.Types.Abstractions 16.8.2, HotChocolate.Types.CursorPagination 16.8.2, HotChocolate.Types.CursorPagination.Extensions 16.8.2, HotChocolate.Types.Errors 16.8.2, HotChocolate.Types.Mutations 16.8.2, HotChocolate.Types.Queries 16.8.2, HotChocolate.Types.Scalars.Upload 16.8.2, HotChocolate.Utilities 16.8.2, HotChocolate.Utilities.Base36 16.8.2, HotChocolate.Utilities.Buffers 16.8.2, HotChocolate.Utilities.DependencyInjection 16.8.2, HotChocolate.Utilities.Tasks 16.8.2, HotChocolate.Validation 16.8.2, StrawberryShake.Core 16.8.2, StrawberryShake.Resources 16.8.2, StrawberryShake.Server 16.8.2, StrawberryShake.Transport.Http 16.8.2, StrawberryShake.Transport.WebSockets 16.8.2
 ======================================================================================================================
 
 MIT License
@@ -874,7 +874,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Json.More.Net 3.1.0, JsonPointer.Net 7.1.0, JsonSchema.Net 9.7.1
+Json.More.Net 3.1.1, JsonPointer.Net 7.1.1, JsonSchema.Net 9.7.2
 ================================================================
 
 End User License Agreement
@@ -2453,7 +2453,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-MudBlazor 9.14.0
+MudBlazor 9.15.0
 ================
 
 MIT License
@@ -2706,6 +2706,38 @@ Apache License
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+Polly.Core 8.7.0, Polly.Extensions 8.7.0, Polly.RateLimiting 8.7.0
+==================================================================
+
+BSD 3-Clause License
+
+Copyright (c) 2015-2025, App vNext
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 System.CodeDom 6.0.0, System.CodeDom 7.0.0, System.Composition 9.0.0, System.Composition.AttributedModel 9.0.0, System.Composition.Convention 9.0.0, System.Composition.Hosting 9.0.0, System.Composition.Runtime 9.0.0, System.Composition.TypedParts 9.0.0, System.Management 7.0.2, System.Security.Cryptography.ProtectedData 4.5.0
 ======================================================================================================================
