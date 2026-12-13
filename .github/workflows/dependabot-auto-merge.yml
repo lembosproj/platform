@@ -21,7 +21,11 @@ permissions:
 jobs:
   auto-merge:
     name: Enable auto-merge
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'lembosproj/platform'
+    # Only Dependabot's own pushes. fetch-metadata fails when the head commit is not Dependabot's, as it is after
+    # dependabot-notices.yml commits the notices; auto-merge, turned on before, stays on through that push.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' &&
+      github.repository == 'lembosproj/platform'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

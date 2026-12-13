@@ -42,7 +42,7 @@ jobs:
             exit 0
           fi
           echo "$changed"
-          ignored='^(.*\.md|docs/.*|leps/.*|LICENSE|NOTICE|\.markdownlint\.json|\.markdownlintignore|\.claude/.*|\.vscode/.*|\.devcontainer/.*|\.config/.*|\.github/ISSUE_TEMPLATE/.*|\.github/CODEOWNERS|\.github/dependabot\.yml|\.github/workflows/(markdownlint\.yml|markdownlint-problem-matcher\.json|cla-enforcement\.yml|dependabot-auto-merge\.yml))$'
+          ignored='^(.*\.md|docs/.*|leps/.*|LICENSE|NOTICE|\.markdownlint\.json|\.markdownlintignore|\.claude/.*|\.vscode/.*|\.devcontainer/.*|\.config/.*|\.github/ISSUE_TEMPLATE/.*|\.github/CODEOWNERS|\.github/dependabot\.yml|\.github/workflows/(markdownlint\.yml|markdownlint-problem-matcher\.json|cla-enforcement\.yml|dependabot-auto-merge\.yml|dependabot-notices\.yml))$'
           if grep -qvE "$ignored" <<< "$changed" || grep -qx 'docs/architecture-decisions/adr014-input-provenance.md' <<< "$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
