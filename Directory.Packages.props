@@ -19,7 +19,7 @@
     <EfCoreVersion>10.0.16</EfCoreVersion>
     <DispatchRVersion>2.3.1</DispatchRVersion>
     <TemporalVersion>1.22.0</TemporalVersion>
-    <HotChocolateVersion>16.8.0</HotChocolateVersion>
+    <HotChocolateVersion>16.8.2</HotChocolateVersion>
     <OpenTelemetryVersion>1.21.0</OpenTelemetryVersion>
   </PropertyGroup>
   <ItemGroup Label="GraphQL">
