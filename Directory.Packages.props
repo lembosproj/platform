@@ -12,7 +12,7 @@
     <AspnetVersion>10.0.16</AspnetVersion>
     <AspnetCoreVersion>2.3.14</AspnetCoreVersion>
     <MicrosoftExtensionsVersion>10.0.16</MicrosoftExtensionsVersion>
-    <MicrosoftExtensionsLatesVersion>11.0.1</MicrosoftExtensionsLatesVersion>
+    <MicrosoftExtensionsLatesVersion>11.1.0</MicrosoftExtensionsLatesVersion>
     <AspireVersion>17.0.1</AspireVersion>
     <CommunityToolkitAspireVersion>17.0.0</CommunityToolkitAspireVersion>
     <OpenIddictVersion>7.10.1</OpenIddictVersion>
