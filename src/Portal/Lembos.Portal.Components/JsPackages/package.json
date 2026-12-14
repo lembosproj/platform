@@ -2,7 +2,8 @@
   "name": "lembos-portal-editor",
   "version": "1.0.0",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node --test --test-timeout=30000 test/"
   },
   "keywords": [],
   "author": "",
@@ -30,5 +31,8 @@
     "rapidoc": "^15.0.0"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
 }

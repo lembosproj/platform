@@ -1,13 +1,14 @@
 name: Dependabot Auto-merge
 
-# Turns on auto-merge for the Dependabot pull requests nobody needs to read: NuGet and GitHub Actions minor
-# and patch releases. Auto-merge, not a merge: GitHub still waits for the checks branch protection requires,
-# so a bump that breaks the build stays open with the failure on it.
+# Turns on auto-merge for the Dependabot pull requests nobody needs to read: NuGet, GitHub Actions and the Portal's
+# editor (npm's Editor group) minor and patch releases. Auto-merge, not a merge: GitHub still waits for the checks
+# branch protection requires, so a bump that breaks the build stays open with the failure on it. For the editor those
+# checks rebuild the bundles and drive them in a browser (pr-validation.yml), so a stale or broken bundle stops it too.
 #
 # Left for a person:
 # - every major, which comes with release notes and sometimes a migration;
-# - npm, whose bundles change what the Portal does: a person tries the editor and the API explorer before the bump
-#   lands (src/Portal/Lembos.Portal.Components/JsPackages/README.md);
+# - npm's other updates, RapiDoc above all: its look changes what readers see, so a person looks at the API
+#   explorer before it lands (src/Portal/Lembos.Portal.Components/JsPackages/README.md);
 # - docker, which only ever proposes a major (.github/dependabot.yml).
 #
 # pull_request, not pull_request_target: GitHub refuses pull_request_target on a public repository unless an Actions
@@ -40,7 +41,9 @@ jobs:
       # update-type is the largest change in the pull request, so a group carrying one major is not merged.
       - if: >-
           (steps.metadata.outputs.package-ecosystem == 'nuget' ||
-           steps.metadata.outputs.package-ecosystem == 'github_actions') &&
+           steps.metadata.outputs.package-ecosystem == 'github_actions' ||
+           (steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' &&
+            steps.metadata.outputs.dependency-group == 'Editor')) &&
           (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
            steps.metadata.outputs.update-type == 'version-update:semver-patch')
         env:

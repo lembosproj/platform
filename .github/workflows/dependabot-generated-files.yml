@@ -6,8 +6,8 @@ name: Dependabot Generated Files
 #
 # - NuGet: THIRD-PARTY-NOTICES.txt, from scripts/third-party-notices.sh. Pull Request Validation fails on a stale
 #   file, so without this nearly every package bump would fail it.
-# - npm, in the Portal's JsPackages: the bundles under wwwroot/js, from `npm run build`. Nothing fails on stale
-#   bundles: the Portal would keep serving the old code (JsPackages/README.md).
+# - npm, in the Portal's JsPackages: the bundles under wwwroot/js, from `npm run build`. Pull Request Validation
+#   builds them again and fails on stale bundles (JsPackages/README.md).
 #
 # The commit is pushed with a token of the Lembos CI app and not with GITHUB_TOKEN: a push made with GITHUB_TOKEN
 # starts no checks that run by themselves, so the pull request would wait for a person to approve its runs. A

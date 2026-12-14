@@ -4,6 +4,8 @@ Every script `wwwroot/js` serves, and where each one comes from.
 
 ```shell
 npm install && npm run build
+npx playwright install chromium-headless-shell   # once
+npm test
 ```
 
 | Output | Version | From | Built how |
@@ -29,8 +31,10 @@ copies of every file, which `MapStaticAssets` serves; a development build's copi
 imports markdown-it and Shiki for every validation message, and Shiki starts loading themes and a grammar as soon as
 the bundle loads: about 600 KB, for a few words of text.
 
-**The outputs are committed.** That keeps `dotnet build` the whole build and CI free of node. The price is
-running `npm run build` after changing `src/` or bumping a dependency.
+**The outputs are committed.** That keeps `dotnet build` the whole build. The price is running `npm run build`
+after changing `src/` or bumping a dependency, and CI checks that it was: on a pull request that touches
+`wwwroot/js` or this directory, "Build and Test" builds the bundles again from the lock file and fails if they
+differ from the ones committed.
 
 ## Versioning
 
@@ -45,17 +49,18 @@ update reaches whoever clears their cache and nobody else.
 whatever `src/` currently compiles to — so a digest is the only version that is true, and it changes
 exactly when the bundle does.
 
-**Upgrading a copied package is a behaviour change, not a packaging one.** Exercise what it renders — the
-API explorer for RapiDoc, in light and dark — before the bump lands. RapiDoc 15 removed the colour and font
+**Upgrading a copied package is a behaviour change, not a packaging one.** Look at what it renders — the
+API explorer for RapiDoc, in light and dark — before the bump lands: the tests below check that it renders, not
+how it looks. RapiDoc 15 removed the colour and font
 attributes and takes them as CSS tokens instead (`--background`, `--foreground`, `--font-sans`), which
 `portal.js` sets from the Portal's palette.
 
 **A Dependabot pull request for this directory builds its own bundles.** Dependabot moves `package.json` and
 the lock file and nothing else. `dependabot-generated-files.yml` then runs `npm ci` and `npm run build` on the
 pull request's branch and commits the outputs under `wwwroot/js` to it, as the Lembos CI app. Without that commit
-the Portal would keep serving the old bundles. The pull request is still not merged by itself: upgrading a
-package changes what the Portal does, so `dependabot-auto-merge.yml` leaves npm updates for a person, who tries
-them as described above.
+the Portal would keep serving the old bundles. `dependabot-auto-merge.yml` merges the Editor group's minor and
+patch updates once the tests below pass on that commit. It leaves every other npm update, RapiDoc's above all, for
+a person, who looks at it as described above.
 
 ## Why a build step at all
 
@@ -99,9 +104,12 @@ not validate, which is why GraphQL is offered for reading and not for editing.
 `src/hcl-mode.js` is a hand-written stream tokenizer too: no maintained CodeMirror package for HCL exists, and
 what it colours is values as Terraform prints them in a plan, never modules to edit.
 
-## Verified
+## Tested
 
-Loaded in a browser against the built bundle: no console errors; YAML renders highlighted read-only with
-a fold gutter and no line numbers; editable JSON renders with line numbers, a lint gutter and underlined
-error ranges; and the schema linter reported both a value outside an `enum` and a misspelled property —
-the two mistakes the five-row textarea used to pass to the server.
+`test/bundles.test.mjs` serves `wwwroot/js` at the path the Portal serves it from and drives it through
+`portal.js`, as the pages do, in headless Chromium. It checks that an editable JSON editor highlights and marks a
+syntax error; that a read-only YAML document highlights and changes theme; that a GraphQL query is checked against
+the exported public schema and completes a field's arguments from it; that a diff is drawn; that RapiDoc renders an
+OpenAPI document; and that nothing logs an error. The Portal's own tests are bUnit, which runs no JavaScript, so
+this is the only test of the bundles. "Build and Test" runs it on every pull request that touches them or the
+schema.

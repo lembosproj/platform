@@ -116,10 +116,14 @@ updates:
     commit-message:
       prefix: chore
     groups:
+      # Auto-merged at minor and patch (dependabot-auto-merge.yml), since the bundle tests drive all of it.
       Editor:
         patterns:
           - "@codemirror/*"
+          - "@lezer/*"
           - "codemirror-json-schema"
+          - "cm6-graphql"
+          - "graphql"
       Bundles:
         patterns:
           - "rapidoc"

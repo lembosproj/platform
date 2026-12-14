@@ -30,6 +30,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.paths.outputs.code }}
+      bundles: ${{ steps.paths.outputs.bundles }}
     steps:
       # Two commits deep: a pull request is checked out as its merge commit, whose first parent is the base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,9 +40,17 @@ jobs:
         run: |
           if ! changed="$(git diff --name-only HEAD^1 HEAD)"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "bundles=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "$changed"
+          # The Portal's bundles, what builds them, and the schema the query editor completes against.
+          bundles='^(src/Portal/Lembos\.Portal\.Components/(wwwroot/js|JsPackages)/.*|src/Orchestrator/Lembos\.Orchestrator\.GraphQL\.Client/Public/schema\.graphql)$'
+          if grep -qE "$bundles" <<< "$changed"; then
+            echo "bundles=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bundles=false" >> "$GITHUB_OUTPUT"
+          fi
           ignored='^(.*\.md|docs/.*|leps/.*|LICENSE|NOTICE|\.markdownlint\.json|\.markdownlintignore|\.claude/.*|\.vscode/.*|\.devcontainer/.*|\.config/.*|\.github/ISSUE_TEMPLATE/.*|\.github/CODEOWNERS|\.github/dependabot\.yml|\.github/workflows/(markdownlint\.yml|markdownlint-problem-matcher\.json|cla-enforcement\.yml|dependabot-auto-merge\.yml|dependabot-generated-files\.yml))$'
           if grep -qvE "$ignored" <<< "$changed" || grep -qx 'docs/architecture-decisions/adr014-input-provenance.md' <<< "$changed"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -58,6 +67,29 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # In this job rather than one of their own, so "Build and Test", which the branch rule requires, waits for them
+      # and auto-merge cannot land an npm update that breaks the editor (dependabot-auto-merge.yml).
+      - if: needs.changes.outputs.bundles == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The bundles are committed, so a lock file moved without `npm run build` leaves the Portal serving the old code.
+      # The build is reproducible: built again from the same lock file, the bundles come out the same.
+      - name: Verify the Portal's bundles are built from the lock file
+        if: needs.changes.outputs.bundles == 'true'
+        working-directory: src/Portal/Lembos.Portal.Components/JsPackages
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          git diff --exit-code -- ../wwwroot/js
+          test -z "$(git ls-files --others --exclude-standard -- ../wwwroot/js)"
+      # bUnit runs no JavaScript, so this is the only check that the editor and RapiDoc still work.
+      - name: Test the Portal's bundles in a browser
+        if: needs.changes.outputs.bundles == 'true'
+        working-directory: src/Portal/Lembos.Portal.Components/JsPackages
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm test
       - name: Setup .NET (global.json)
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
