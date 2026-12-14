@@ -9,7 +9,7 @@ name: Dependabot Generated Files
 # - npm, in the Portal's JsPackages: the bundles under wwwroot/js, from `npm run build`. Pull Request Validation
 #   builds them again and fails on stale bundles (JsPackages/README.md).
 #
-# The commit is pushed with a token of the Lembos CI app and not with GITHUB_TOKEN: a push made with GITHUB_TOKEN
+# The commit is made with a token of the Lembos CI app and not with GITHUB_TOKEN: a commit made with GITHUB_TOKEN
 # starts no checks that run by themselves, so the pull request would wait for a person to approve its runs. A
 # workflow that Dependabot starts can read only Dependabot secrets, so the app's key is kept there as well as in the
 # Actions secrets that release.yml reads.
@@ -208,12 +208,14 @@ jobs:
       # Every file is checked against the list of its own ecosystem before anything is copied. Only that list's
       # paths are staged, so nothing else that the copy brings reaches the commit.
       #
-      # Pushed onto the commit the files were written from. If Dependabot pushed since, the push is refused, and
-      # Dependabot's push has started a new run of this workflow.
-      - name: Commit and push
+      # Committed through the API and not pushed: the branch rule requires signed commits, and GitHub signs only the
+      # commits an app creates through its API, as the app. The branch is moved by a fast-forward onto the commit the
+      # files were written from. If Dependabot pushed since, the move is refused, and Dependabot's push has started a
+      # new run of this workflow.
+      - name: Commit
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          APP: ${{ steps.token.outputs.app-slug }}
+          REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
           GENERATED: ${{ runner.temp }}/generated
         run: |
@@ -247,8 +249,22 @@ jobs:
             exit 0
           fi
 
-          id="$(gh api "/users/${APP}%5Bbot%5D" --jq .id)"
-          git config user.name "${APP}[bot]"
-          git config user.email "${id}+${APP}[bot]@users.noreply.github.com"
-          git commit --quiet -m "$message"
-          git push origin "HEAD:refs/heads/${BRANCH}"
+          entries='[]'
+          while IFS=$'\t' read -r status file; do
+            if [ "$status" = D ]; then
+              sha=null
+            else
+              sha="$(base64 -w0 "$file" | jq -Rs '{content: ., encoding: "base64"}' \
+                | gh api "repos/${REPOSITORY}/git/blobs" --input - --jq '.sha | tojson')"
+            fi
+            entries="$(jq -c --arg path "$file" --argjson sha "$sha" \
+              '. + [{path: $path, mode: "100644", type: "blob", sha: $sha}]' <<< "$entries")"
+          done < <(git diff --cached --name-status --no-renames)
+
+          tree="$(jq -n --arg base "$(git rev-parse 'HEAD^{tree}')" --argjson entries "$entries" \
+            '{base_tree: $base, tree: $entries}' | gh api "repos/${REPOSITORY}/git/trees" --input - --jq .sha)"
+          commit="$(jq -n --arg message "$message" --arg tree "$tree" --arg parent "$(git rev-parse HEAD)" \
+            '{message: $message, tree: $tree, parents: [$parent]}' \
+            | gh api "repos/${REPOSITORY}/git/commits" --input - --jq .sha)"
+          gh api --method PATCH "repos/${REPOSITORY}/git/refs/heads/${BRANCH}" -f sha="$commit" -F force=false > /dev/null
+          echo "Committed ${commit} to ${BRANCH}."
