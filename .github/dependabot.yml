@@ -6,13 +6,14 @@ registries:
 
 # How the updates are cut, for every ecosystem below:
 #
-# - Every minor and patch release lands in one pull request per ecosystem a week. One at a time they were a
-#   pull request per package — AWSSDK alone publishes most days — and for packages that share a version
-#   property (every HotChocolate package reads $(HotChocolateVersion)) a row of pull requests carrying the
-#   identical diff. Grouped rather than ignored: `ignore` applies to security updates too, so ignoring
-#   patches would hold back the release that fixes a CVE.
-# - A major arrives on its own, or with its family, because it has release notes somebody has to read.
-#   Groups take the first rule a dependency matches, so the families below only ever see majors.
+# - A family of packages that move together arrives in one pull request a week, its minors, patches and majors
+#   alike: AWSSDK alone publishes most days, and packages that share a version property (every HotChocolate
+#   package reads $(HotChocolateVersion)) would otherwise come as a row of pull requests with the same diff.
+#   A package in no family comes on its own. Grouped rather than ignored: `ignore` applies to security updates
+#   too, so ignoring patches would hold back the release that fixes a CVE.
+# - No catch-all group beside the families. A dependency is offered in every group it matches, not only the
+#   first: with a "*" group for minors and patches, each update came twice, once there and once in its family
+#   (platform#31 to #37, 2026-12-13). The families also keep a failing update apart from the ones that pass.
 # - Except a .NET major. ASP.NET Core, Microsoft.Extensions, EF Core and the base images move to a new .NET
 #   together with the SDK and the target framework, as one change made on purpose, so their majors are ignored.
 #   Only majors: a security patch on the current .NET line still arrives. Remove these rules in that change.
@@ -50,17 +51,14 @@ updates:
       - dependency-name: "Microsoft.EntityFrameworkCore*"
         update-types: ["version-update:semver-major"]
     groups:
-      MinorAndPatch:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
+      # ServiceDiscovery and Http.Resilience ship with Aspire and share one version property
+      # ($(MicrosoftExtensionsLatesVersion)), so they move here and are left out of MicrosoftExtensions.
       Aspire:
         patterns:
           - "Aspire.*"
           - "CommunityToolkit.Aspire.*"
-          - "Microsoft.Extensions.ServiceDiscovery.*"
+          - "Microsoft.Extensions.ServiceDiscovery*"
+          - "Microsoft.Extensions.Http.Resilience"
       AspNetCoreHealthChecks:
         patterns:
           - "AspNetCore.HealthChecks.*"
@@ -72,6 +70,9 @@ updates:
         patterns:
           - "Microsoft.Extensions.*"
           - "Microsoft.Bcl.*"
+        exclude-patterns:
+          - "Microsoft.Extensions.ServiceDiscovery*"
+          - "Microsoft.Extensions.Http.Resilience"
       EntityFrameworkCore:
         patterns:
           - "Microsoft.EntityFrameworkCore.*"
@@ -115,12 +116,6 @@ updates:
     commit-message:
       prefix: chore
     groups:
-      MinorAndPatch:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
       Editor:
         patterns:
           - "@codemirror/*"
