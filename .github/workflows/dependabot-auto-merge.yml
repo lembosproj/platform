@@ -10,13 +10,15 @@ name: Dependabot Auto-merge
 #   lands (src/Portal/Lembos.Portal.Components/JsPackages/README.md);
 # - docker, which only ever proposes a major (.github/dependabot.yml).
 #
-# pull_request_target so the token can write. That is safe only because nothing here checks out or runs the
-# pull request's code — keep it that way.
-on: pull_request_target
+# pull_request, not pull_request_target: GitHub refuses pull_request_target on a public repository unless an Actions
+# policy allows it, and no run of this workflow started while it used it. A workflow Dependabot starts gets a read-only
+# token, but may ask for more with `permissions`, which the job below does. Nothing here checks out or runs the pull
+# request's code; keep it that way, since the token can write.
+on:
+  pull_request:
+    branches: [main]
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   auto-merge:
@@ -29,6 +31,9 @@ jobs:
       github.repository == 'lembosproj/platform'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
