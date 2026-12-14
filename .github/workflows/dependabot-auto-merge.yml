@@ -6,8 +6,8 @@ name: Dependabot Auto-merge
 #
 # Left for a person:
 # - every major, which comes with release notes and sometimes a migration;
-# - npm, because a pull request there moves the lock file and not the bundles built from it
-#   (src/Portal/Lembos.Portal.Components/JsPackages/README.md);
+# - npm, whose bundles change what the Portal does: a person tries the editor and the API explorer before the bump
+#   lands (src/Portal/Lembos.Portal.Components/JsPackages/README.md);
 # - docker, which only ever proposes a major (.github/dependabot.yml).
 #
 # pull_request_target so the token can write. That is safe only because nothing here checks out or runs the
@@ -22,7 +22,8 @@ jobs:
   auto-merge:
     name: Enable auto-merge
     # Only Dependabot's own pushes. fetch-metadata fails when the head commit is not Dependabot's, as it is after
-    # dependabot-notices.yml commits the notices; auto-merge, turned on before, stays on through that push.
+    # dependabot-generated-files.yml commits the files it generates; auto-merge, turned on before, stays on through
+    # that push.
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' &&
       github.repository == 'lembosproj/platform'

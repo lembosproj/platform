@@ -107,8 +107,8 @@ updates:
 
   # The editor, graph and API-reference bundles under Lembos.Portal.Components are built from this lock file
   # and committed, so without this entry they would never move again — and a vulnerable CodeMirror or
-  # rapidoc would ship in every image with nothing reporting it. A pull request from here moves the lock file
-  # and not the bundles; see JsPackages/README.md for finishing one.
+  # rapidoc would ship in every image with nothing reporting it. A pull request from here moves the lock file,
+  # and .github/workflows/dependabot-generated-files.yml builds the bundles and commits them to it.
   - package-ecosystem: npm
     directory: "/src/Portal/Lembos.Portal.Components/JsPackages"
     schedule:

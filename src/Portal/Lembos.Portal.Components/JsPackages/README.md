@@ -50,10 +50,12 @@ API explorer for RapiDoc, in light and dark — before the bump lands. RapiDoc 1
 attributes and takes them as CSS tokens instead (`--background`, `--foreground`, `--font-sans`), which
 `portal.js` sets from the Portal's palette.
 
-**A Dependabot pull request for this directory is never complete.** It moves `package.json` and the lock
-file and nothing else, so merged as it stands the Portal keeps serving the old bundles under a manifest
-that names new ones. Check it out, run `npm run build`, commit the outputs to the same branch. That is why
-`dependabot-auto-merge.yml` leaves npm updates alone.
+**A Dependabot pull request for this directory builds its own bundles.** Dependabot moves `package.json` and
+the lock file and nothing else. `dependabot-generated-files.yml` then runs `npm ci` and `npm run build` on the
+pull request's branch and commits the outputs under `wwwroot/js` to it, as the Lembos CI app. Without that commit
+the Portal would keep serving the old bundles. The pull request is still not merged by itself: upgrading a
+package changes what the Portal does, so `dependabot-auto-merge.yml` leaves npm updates for a person, who tries
+them as described above.
 
 ## Why a build step at all
 
