@@ -160,9 +160,9 @@ const int SampleServicesPort = 4481;
 
 // AWS Floci Emulator
 var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlociAws("floci-aws", 4566)
-    // Pinned, so a run builds the sample against the emulator it was checked with. On 2.6.0 the AWS provider reads the
+    // Pinned, so a run builds the sample against the emulator it was checked with. From 2.6.0 the AWS provider reads the
     // landing zone's wildcard record back, which earlier 2.x releases broke (floci-io/floci#9145).
-    .WithImageTag("2.6.0")
+    .WithImageTag("2.7.0")
     .WithIconName("Cloud", IconVariant.Regular)
     .WithLifetime(ContainerLifetime.Persistent)
     .WithHttpsDeveloperCertificate()
