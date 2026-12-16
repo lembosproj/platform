@@ -9,7 +9,7 @@
         <BusinessDomainPicker Label="Business domain" Value="@_domain"
                               ValueChanged="@(value => _domain = value)" Parentable="false"
                               Error="@(errors.Has(DomainField) || errors.Has(GeneralField))"
-                              ErrorText="@(errors.First(DomainField) ?? errors.First(GeneralField))"
+                              ErrorText="@(errors.First(DomainField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(DomainField)"
                               HelperText="Clear the field to leave this system outside the hierarchy." />
     </ChildContent>
 </EntityFormDialog>

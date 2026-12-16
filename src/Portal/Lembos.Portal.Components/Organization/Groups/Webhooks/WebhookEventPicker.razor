@@ -14,7 +14,7 @@
 
     @if (Error)
     {
-        <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mb-2">@ErrorText</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mb-2" id="@ErrorId">@ErrorText</MudText>
     }
 
     @foreach (var family in WebhookEvents.Families(Catalog))

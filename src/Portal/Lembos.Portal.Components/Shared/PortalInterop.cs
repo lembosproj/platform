@@ -174,6 +174,7 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
     /// browser keeps it, so it is not sent down the circuit.
     /// </param>
     /// <param name="runs">Whether Ctrl/Cmd+Enter calls the owner's <c>OnEditorRun</c>.</param>
+    /// <param name="label">What a screen reader calls the editor.</param>
     public async Task<bool> CreateEditorAsync(
         string containerId,
         string? value,
@@ -185,11 +186,13 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
         object? schema = null,
         DotNetObjectReference<object>? owner = null,
         string? graphqlSchemaUrl = null,
-        bool runs = false)
+        bool runs = false,
+        string? label = null)
     {
         var module = await Module;
         return await module.InvokeAsync<bool>("createEditor", containerId, new
         {
+            label,
             value,
             contentType,
             readOnly,

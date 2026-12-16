@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Deque.AxeCore.Commons;
+using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 using static Microsoft.Playwright.Assertions;
 
@@ -24,7 +26,8 @@ internal sealed partial class PortalPage
     public static async Task<PortalPage> SignedInAsync(ColorScheme scheme, ViewportSize size) =>
         new(await PortalBrowser.SignedInAsync(scheme, size));
 
-    public static async Task<PortalPage> SignedOutAsync() => new(await PortalBrowser.SignedOutAsync());
+    public static async Task<PortalPage> SignedOutAsync(ColorScheme scheme = ColorScheme.Light) =>
+        new(await PortalBrowser.SignedOutAsync(scheme));
 
     /// <summary>Opens a Portal path, such as <c>/workspace/apis?dialog=new</c>.</summary>
     public async Task GoAsync(string path)
@@ -65,6 +68,38 @@ internal sealed partial class PortalPage
 
         Assert.IsEmpty(_errors, $"{what} threw: {string.Join(" | ", _errors)}");
     }
+
+    /// <summary>
+    /// Checks the page as it stands against WCAG 2.1 A and AA with axe, failing on every violation with the elements it
+    /// is about.
+    /// </summary>
+    /// <remarks>
+    /// What axe can decide: names, roles, contrast, nesting. Whether focus moves sensibly through a sheet, or a page
+    /// reads in a sensible order, is left to the tests that drive it and to review.
+    /// </remarks>
+    public async Task ExpectAccessibleAsync(string what)
+    {
+        // Measured once anything fading in has finished: halfway through, its colours are blends that no reader is
+        // left looking at. A spinner, which repeats for ever, is not waited for.
+        await Page.EvaluateAsync(
+            "() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))");
+
+        var result = await Page.RunAxe(Wcag21AA);
+        if (result.Violations.Length == 0)
+            return;
+
+        var found = result.Violations.Select(violation =>
+            $"{violation.Id} ({violation.Impact}): {violation.Help}, at " +
+            string.Join("; ", violation.Nodes.Take(3).Select(node =>
+                $"{string.Join(" ", node.Target)} — {node.Any?.FirstOrDefault()?.Message ?? node.Html}")));
+
+        Assert.Fail($"{what} breaks WCAG 2.1 AA:\n{string.Join("\n", found)}");
+    }
+
+    private static readonly AxeRunOptions Wcag21AA = new()
+    {
+        RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }
+    };
 
     /// <summary>Whether the page is drawn dark: its background's luminance, so it holds whatever the palette is.</summary>
     public async Task<bool> IsDarkAsync()

@@ -129,9 +129,15 @@ ul {
    scoped rule would compile to a selector matching nothing.
    ============================================================================ */
 
-/* The wordmark goes rather than being clipped to "Lem". */
+/* The wordmark goes rather than being clipped to "Lem", but only from sight: it is the name of the link it sits in,
+   which leads home, and a link with no name is announced as nothing. */
 .mud-drawer.mud-drawer-mini:is(.mud-drawer--closed, .mud-drawer--open) .page-brand-text {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The build version's chip, centred and smaller on the rail: which build is
@@ -330,6 +336,12 @@ ul {
   .page-appbar .mud-breadcrumbs {
     padding-left: 0;
   }
+}
+
+/* The trail's last item is the page itself, which MudBlazor draws as a disabled link: in its disabled colour, too faint
+   to read (WCAG 1.4.3). It is the current page, not something unavailable, so it reads as secondary text does. */
+.page-appbar .mud-breadcrumb-item.mud-disabled > a {
+  color: var(--mud-palette-text-secondary);
 }
 
 /*
@@ -1581,11 +1593,6 @@ a.row-link:focus-visible::after {
     background: var(--mud-palette-action-default-hover);
 }
 
-.filter-pill:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
-    outline-offset: 1px;
-}
-
 .filter-pill-label {
     color: var(--mud-palette-text-secondary);
 }
@@ -1684,4 +1691,33 @@ button.filter-pill:not(:has(.filter-pill-label)) {
 
 .page-drawer-version-chip {
   cursor: pointer;
+}
+
+/* MenuTrigger's drawn control, laid out as though the wrapper were not there. */
+.menu-trigger {
+  display: contents;
+}
+
+.menu-trigger > * {
+  cursor: pointer;
+}
+
+/* The keyboard focuses MudMenu's own element, which draws nothing, so the ring goes on what it draws. */
+.mud-menu-activator:focus-visible {
+  outline: none;
+}
+
+.mud-menu-activator:focus-visible .menu-trigger > * {
+  outline: 2px solid var(--mud-palette-primary);
+  outline-offset: 1px;
+}
+
+/* Text for a screen reader alone: a control's name where its look is only an icon. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

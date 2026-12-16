@@ -35,9 +35,4 @@ public partial class FilterPopover : ComponentBase
         await CloseAsync();
     }
 
-    /// <summary>
-    /// Whether the pill's menu is open, for <c>aria-expanded</c>, so that the pill is announced as the control that
-    /// opens the menu.
-    /// </summary>
-    private bool _open;
 }

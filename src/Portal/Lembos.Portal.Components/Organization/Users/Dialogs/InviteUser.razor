@@ -14,16 +14,16 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true"
-                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
 
         <MudTextField @bind-Value="_email" Label="Email" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" InputType="InputType.Email"
-                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)"
+                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)" ErrorId="@errors.IdOf(EmailField)"
                       HelperText="Also how they are identified. Two people cannot share an address." />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="2"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="Optional. What they do here." />
     </ChildContent>
 </EntityFormDialog>

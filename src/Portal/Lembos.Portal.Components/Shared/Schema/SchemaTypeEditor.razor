@@ -6,7 +6,7 @@
 *@
 
 <div class="d-flex flex-wrap align-start" style="gap:.25rem">
-    <MudSelect T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense"
+    <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense"
                Dense="true" Style="min-width:7.5rem; max-width:9rem" aria-label="Type">
         @foreach (var (kind, label) in SchemaTypeDraft.Types)
         {
@@ -28,7 +28,7 @@
             break;
 
         case SchemaTypeDraft.List or SchemaTypeDraft.Map when Type.Items is { } items:
-            <MudSelect T="string" Value="@items.Type" ValueChanged="@(kind => BecomeItems(kind ?? items.Type))"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@items.Type" ValueChanged="@(kind => BecomeItems(kind ?? items.Type))"
                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                        Style="min-width:7.5rem; max-width:9rem"
                        aria-label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">

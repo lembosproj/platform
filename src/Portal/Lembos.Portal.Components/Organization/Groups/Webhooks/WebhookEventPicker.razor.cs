@@ -17,6 +17,9 @@ public partial class WebhookEventPicker : ComponentBase
 
     [Parameter] public string? ErrorText { get; set; }
 
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
+
     /// <summary>
     /// Rebuilt from <see cref="Values"/> on every parameter set rather than kept as its own state, so a box cannot show
     /// one choice while its owner sends another.

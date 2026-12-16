@@ -10,7 +10,7 @@
     {
     @* Keyed on what unset is called: the select keeps the text of the item chosen, and "Inherit" turning into "Default"
        under an override changes the text, not the value. *@
-    <MudSelect @key="@UnsetLabel" T="string" Value="@Answer.Mode" ValueChanged="@ModeChanged" Variant="Variant.Text" Margin="Margin.Dense"
+    <MudSelect AdornmentAriaLabel="Show options" @key="@UnsetLabel" T="string" Value="@Answer.Mode" ValueChanged="@ModeChanged" Variant="Variant.Text" Margin="Margin.Dense"
                Dense="true" Class="answer-mode" aria-label="@($"How {Label} is answered")">
         @if (UnsetLabel is { } unset)
         {
@@ -45,7 +45,7 @@
                 break;
             case Answer.Dependency:
                 <div class="answer-dependency">
-                    <MudSelect T="string" Value="@Answer.Target" ValueChanged="@TargetChanged" Variant="Variant.Text"
+                    <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Answer.Target" ValueChanged="@TargetChanged" Variant="Variant.Text"
                                Margin="Margin.Dense" Dense="true" aria-label="@($"Dependency {Label} reads")">
                         @foreach (var target in Candidates)
                         {
@@ -56,7 +56,7 @@
                        a blueprint naming no outputs promises nothing in particular, not nothing. *@
                     @if (OutputsOf(Answer.Target) is { Count: > 0 } outputs)
                     {
-                        <MudSelect T="string" Value="@Answer.Output" ValueChanged="@OutputChanged" Variant="Variant.Text"
+                        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Answer.Output" ValueChanged="@OutputChanged" Variant="Variant.Text"
                                    Margin="Margin.Dense" Dense="true" aria-label="@($"Output {Label} reads")">
                             @foreach (var output in outputs)
                             {

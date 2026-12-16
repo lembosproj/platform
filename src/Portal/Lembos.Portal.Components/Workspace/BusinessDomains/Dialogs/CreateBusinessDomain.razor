@@ -12,11 +12,11 @@
                   Description="A business domain is the hierarchy every software system hangs from.">
     <ChildContent Context="errors">
         <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
-                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
 
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Required="true"
-                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)">
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)" ErrorId="@errors.IdOf(TypeField)">
             @* The closed set, and the difference between them matters: only a business area may parent
                anything, so choosing capability here decides what can ever sit under it. *@
             <MudSelectItem T="string" Value="@("BusinessArea")">
@@ -28,16 +28,16 @@
         </MudSelect>
 
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
-                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" ErrorId="@errors.IdOf(OwnerField)"
                      HelperText="The group accountable for this. You can only choose one you belong to, or beneath it." />
 
         <BusinessDomainPicker Value="@_parent" ValueChanged="@(value => _parent = value)"
-                              Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                              Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" ErrorId="@errors.IdOf(ParentField)"
                               HelperText="Leave empty for a top-level domain." />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="3"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="What this part of the business is. Most of these names are not guessable." />
     </ChildContent>
 </EntityFormDialog>

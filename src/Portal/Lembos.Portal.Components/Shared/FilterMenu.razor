@@ -12,7 +12,7 @@
 @if (Form is not null)
 {
     @* In the filters' sheet: a select, whose empty value is "Any". MudSelect does not offer a null as a choice. *@
-    <MudSelect T="string" Label="@Label" Value="@(Value ?? string.Empty)" ValueChanged="@SelectAsync"
+    <MudSelect AdornmentAriaLabel="Show options" T="string" Label="@Label" Value="@(Value ?? string.Empty)" ValueChanged="@SelectAsync"
                ToStringFunc="@TextOf" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
         <MudSelectItem T="string" Value="@string.Empty">@AnyText</MudSelectItem>
         @foreach (var (value, text) in Options)
@@ -32,18 +32,17 @@
     return;
 }
 
-<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true"
-         OpenChanged="@(open => _open = open)">
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true">
     <ActivatorContent Context="menu">
         @* MudBlazor 9 leaves a custom activator to open the menu itself, through the context it hands over. *@
-        <button type="button" class="@($"filter-pill{(Value is null ? null : " filter-pill-on")}")"
-                aria-label="@($"{Label}: {Current}")" title="@($"{Label}: {Current}")"
-                aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")"
-                @onclick="@(args => menu.ToggleAsync(args))">
-            <span class="filter-pill-label">@Label</span>
-            <span class="filter-pill-value">@Current</span>
-            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
-        </button>
+        <MenuTrigger Name="@($"{Label}: {Current}")">
+            <span class="@($"filter-pill{(Value is null ? null : " filter-pill-on")}")"
+                    title="@($"{Label}: {Current}")" @onclick="@(args => menu.ToggleAsync(args))">
+                <span class="filter-pill-label">@Label</span>
+                <span class="filter-pill-value">@Current</span>
+                <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+            </span>
+        </MenuTrigger>
     </ActivatorContent>
     <ChildContent>
         <MudMenuItem OnClick="@(() => ChooseAsync(null))">@AnyText</MudMenuItem>

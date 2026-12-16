@@ -8,7 +8,7 @@
         <MudTextField @bind-Value="_tag" Label="Version tag" Variant="Variant.Text" Margin="Margin.Dense"
                       Immediate="true" AutoFocus="true" Required="true"
                       Error="@(errors.Has(TagField) || errors.Has(GeneralField))"
-                      ErrorText="@(errors.First(TagField) ?? errors.First(GeneralField))" />
+                      ErrorText="@(errors.First(TagField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(TagField)" />
     </ChildContent>
 </EntityFormDialog>
 

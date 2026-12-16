@@ -17,7 +17,7 @@
     <ChildContent Context="errors">
         <GroupPicker Label="Parent" MineOnly="false" Value="@_parent"
                      ValueChanged="@(value => _parent = value)"
-                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" ErrorId="@errors.IdOf(ParentField)"
                      HelperText="Clear it to make this a top-level group." />
     </ChildContent>
 </EntityFormDialog>

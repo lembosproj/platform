@@ -39,7 +39,7 @@
     <MudTextField T="string" Value="@_code" ValueChanged="@CodeChanged" Lines="@Lines"
                   Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
                   Class="json-authoring-code" spellcheck="false"
-                  Error="@(Problem is not null)" ErrorText="@Problem"
+                  Error="@(Problem is not null)" ErrorText="@Problem" ErrorId="@($"{_id}-error")"
                   HelperText="JSON. Switching back to the builder reads whatever is here." />
 }
 else
@@ -56,6 +56,9 @@ else
 }
 
 @code {
+    /// <summary>This instance's prefix for the ids its fields' errors are drawn with, so two on a page stay apart.</summary>
+    private readonly string _id = $"field-{Guid.NewGuid():N}";
+
     [Parameter] public string? Label { get; set; }
 
     /// <summary>The value both modes edit.</summary>

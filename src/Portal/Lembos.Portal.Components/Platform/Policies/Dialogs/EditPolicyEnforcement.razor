@@ -9,18 +9,18 @@
 <EntityFormDialog ConfirmLabel="Save" SuccessMessage="Enforcement saved." OnSubmit="@Submit"
                   Description="Enforce refuses what a rule fails; Warn and Audit record it and let it through.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_enforcement" Label="On failure" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_enforcement" Label="On failure" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" HelperText="@PolicyVocabulary.ExplainEnforcement(_enforcement)"
-                   Error="@errors.Has(EnforcementField)" ErrorText="@errors.First(EnforcementField)">
+                   Error="@errors.Has(EnforcementField)" ErrorText="@errors.First(EnforcementField)" ErrorId="@errors.IdOf(EnforcementField)">
             @foreach (var enforcement in PolicyVocabulary.Enforcements)
             {
                 <MudSelectItem T="string" Value="@enforcement">@enforcement</MudSelectItem>
             }
         </MudSelect>
 
-        <MudSelect T="string" @bind-Value="_phase" Label="Evaluated" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_phase" Label="Evaluated" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" HelperText="@PolicyVocabulary.ExplainPhase(_phase)"
-                   Error="@errors.Has(PhaseField)" ErrorText="@errors.First(PhaseField)">
+                   Error="@errors.Has(PhaseField)" ErrorText="@errors.First(PhaseField)" ErrorId="@errors.IdOf(PhaseField)">
             @foreach (var phase in PolicyVocabulary.Phases)
             {
                 <MudSelectItem T="string" Value="@phase">@PolicyVocabulary.Label(phase)</MudSelectItem>

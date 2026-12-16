@@ -43,7 +43,7 @@
 
         <MudTextField @bind-Value="_reason" Label="Why" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
                       MaxLength="@MaxReasonLength" Counter="@MaxReasonLength" Immediate="true" Required="true"
-                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)"
+                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)" ErrorId="@errors.IdOf(ReasonField)"
                       HelperText="Required. Kept on the teardown, and shown to whoever approves it." />
 
         <MudTextField @bind-Value="_typed" Immediate="true" Label="@($"Type '{QualifiedName}' to confirm")"

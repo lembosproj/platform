@@ -4,8 +4,8 @@
     beneath it.
 *@
 
-<MudSelect T="TerraformStateType" @bind-Value="Draft.Type" Label="State" Variant="Variant.Text" Margin="Margin.Dense"
-           Dense="true" Error="@Error" ErrorText="@ErrorText">
+<MudSelect AdornmentAriaLabel="Show options" T="TerraformStateType" @bind-Value="Draft.Type" Label="State" Variant="Variant.Text" Margin="Margin.Dense"
+           Dense="true" Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId">
     <MudSelectItem T="TerraformStateType" Value="TerraformStateType.Platform">Lembos</MudSelectItem>
     <MudSelectItem T="TerraformStateType" Value="TerraformStateType.S3">S3</MudSelectItem>
     <MudSelectItem T="TerraformStateType" Value="TerraformStateType.Kubernetes">Kubernetes</MudSelectItem>
@@ -49,4 +49,7 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 }

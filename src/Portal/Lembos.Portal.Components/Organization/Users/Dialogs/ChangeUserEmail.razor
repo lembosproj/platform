@@ -12,7 +12,7 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_email" Label="Email" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true" InputType="InputType.Email"
-                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)" />
+                      Error="@errors.Has(EmailField)" ErrorText="@errors.First(EmailField)" ErrorId="@errors.IdOf(EmailField)" />
     </ChildContent>
 </EntityFormDialog>
 

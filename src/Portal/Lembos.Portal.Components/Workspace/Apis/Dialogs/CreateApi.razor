@@ -13,11 +13,11 @@
                   Description="An API is a versioned contract. Declare it here; publish specification versions against it afterwards.">
     <ChildContent Context="errors">
         <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
-                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
 
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Required="true"
-                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)" ErrorId="@errors.IdOf(TypeField)"
                    HelperText="How the contract is written. It decides how the specification is read.">
             @foreach (var type in ApiTypes.All)
             {
@@ -27,9 +27,9 @@
             }
         </MudSelect>
 
-        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Required="true"
-                   Error="@errors.Has(LifecycleField)" ErrorText="@errors.First(LifecycleField)"
+                   Error="@errors.Has(LifecycleField)" ErrorText="@errors.First(LifecycleField)" ErrorId="@errors.IdOf(LifecycleField)"
                    HelperText="What a consumer should assume about stability.">
             @foreach (var stage in LifecycleStages.All)
             {
@@ -38,16 +38,16 @@
         </MudSelect>
 
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
-                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" ErrorId="@errors.IdOf(OwnerField)" />
 
         @* Optional, unlike a component's. A shared contract can be catalogued before anyone owns it. *@
         <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)"
-                              Error="@errors.Has(SystemField)" ErrorText="@errors.First(SystemField)"
+                              Error="@errors.Has(SystemField)" ErrorText="@errors.First(SystemField)" ErrorId="@errors.IdOf(SystemField)"
                               HelperText="Which system exposes this. Optional — a shared contract may have none yet." />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="3"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="What this interface is for, and who is expected to call it." />
 
         <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)" />

@@ -54,6 +54,9 @@ public abstract class CredentialFieldsBase<TDraft> : ComponentBase where TDraft 
     /// <summary>Why <paramref name="field"/> was refused, in the server's words.</summary>
     protected string? Refusal(string field) => Errors.First(Key(field));
 
+    /// <summary>The id of the field's refusal as drawn, which the field names so a screen reader reads both.</summary>
+    protected string RefusalId(string field) => Errors.IdOf(Key(field));
+
     /// <summary>
     /// Whether to ask for the partition. It is not asked for when the sheet or the credential already fixes it.
     /// </summary>

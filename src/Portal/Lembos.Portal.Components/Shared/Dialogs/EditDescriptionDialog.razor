@@ -10,7 +10,7 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="4" AutoFocus="true"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="@HelperText" />
     </ChildContent>
 </EntityFormDialog>

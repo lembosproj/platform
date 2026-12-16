@@ -13,7 +13,7 @@
     <ChildContent Context="errors">
         <UserPicker Value="@_user" ValueChanged="@(value => _user = value)" Required="true"
                     Exclude="@ExistingMembers"
-                    Error="@errors.Has(UserField)" ErrorText="@errors.First(UserField)"
+                    Error="@errors.Has(UserField)" ErrorText="@errors.First(UserField)" ErrorId="@errors.IdOf(UserField)"
                     HelperText="People already in the group are not offered." />
     </ChildContent>
 </EntityFormDialog>

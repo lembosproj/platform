@@ -31,7 +31,7 @@
         }
 
         <MudStack Spacing="4">
-            <MudSelect T="string" Value="@_draft.Type" ValueChanged="@OnTypeChanged" Label="Source" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@_draft.Type" ValueChanged="@OnTypeChanged" Label="Source" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Disabled="@_checking">
                 @foreach (var type in BlueprintSourceTypes.All)
                 {

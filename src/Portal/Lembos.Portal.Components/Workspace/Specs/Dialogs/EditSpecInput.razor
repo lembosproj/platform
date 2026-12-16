@@ -191,7 +191,7 @@
             </MudText>
             @if (Merges && IsListOfObjects)
             {
-                <MudSelect T="string" @bind-Value="_ruleKey" Label="Matched on" Variant="Variant.Text"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_ruleKey" Label="Matched on" Variant="Variant.Text"
                            Margin="Margin.Dense" Dense="true" Class="spec-rule-key">
                     @foreach (var (name, _) in ItemSchema!.Properties)
                     {

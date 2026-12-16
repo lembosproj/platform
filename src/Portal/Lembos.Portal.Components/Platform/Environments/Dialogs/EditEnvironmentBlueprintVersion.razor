@@ -21,10 +21,10 @@
         }
         else
         {
-            <MudSelect T="Guid?" @bind-Value="_choice" Label="Environment blueprint version" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="_choice" Label="Environment blueprint version" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true"
                        HelperText="Published versions only: a draft can still change under it."
-                       Error="@errors.Has(BlueprintVersionField)" ErrorText="@errors.First(BlueprintVersionField)">
+                       Error="@errors.Has(BlueprintVersionField)" ErrorText="@errors.First(BlueprintVersionField)" ErrorId="@errors.IdOf(BlueprintVersionField)">
                 @foreach (var (id, label) in _choices)
                 {
                     <MudSelectItem T="Guid?" Value="@id">@label</MudSelectItem>

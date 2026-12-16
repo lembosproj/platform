@@ -21,7 +21,7 @@
 
         <TagEditor Label="Capabilities" @bind-Values="_capabilities"
                    Error="@(errors.Has(CapabilitiesField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(CapabilitiesField) ?? errors.First(GeneralField))"
+                   ErrorText="@(errors.First(CapabilitiesField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(CapabilitiesField)"
                    HelperText="Press Enter after each one. Empty means only a requirement asking for nothing can place work here." />
     </ChildContent>
 </EntityFormDialog>

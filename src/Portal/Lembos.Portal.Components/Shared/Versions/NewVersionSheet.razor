@@ -21,9 +21,10 @@
                       Placeholder="1.4.0, v2, 2026-01"
                       Error="@(errors.Has(TagField) || TagIsTaken)"
                       ErrorText="@(errors.First(TagField) ?? (TagIsTaken ? $"'{_tag.Trim()}' is already a version." : null))"
+                      ErrorId="@errors.IdOf(TagField)"
                       HelperText="@TagHelp" />
 
-        <MudSelect T="Guid?" Value="@_copyFrom" ValueChanged="@StartFromChanged" Label="Starts from"
+        <MudSelect AdornmentAriaLabel="Show options" T="Guid?" Value="@_copyFrom" ValueChanged="@StartFromChanged" Label="Starts from"
                    Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
                    HelperText="@(_copyFrom is null ? "Nothing — every section starts empty." : CopiedHelp)">
             @foreach (var version in Versions)
@@ -36,9 +37,9 @@
 
         @if (BuiltFrom is { } builtFrom)
         {
-            <MudSelect T="Guid?" @bind-Value="_builtFromId" Label="@BuiltFromLabel" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="_builtFromId" Label="@BuiltFromLabel" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true"
-                       Error="@(errors.Has(BuiltFromField))" ErrorText="@errors.First(BuiltFromField)"
+                       Error="@(errors.Has(BuiltFromField))" ErrorText="@errors.First(BuiltFromField)" ErrorId="@errors.IdOf(BuiltFromField)"
                        HelperText="@BuiltFromHelp">
                 @foreach (var choice in builtFrom)
                 {
@@ -49,9 +50,9 @@
 
         @if (Targets is { } targets)
         {
-            <MudSelect T="Guid?" @bind-Value="_targetId" Label="@TargetLabel" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="_targetId" Label="@TargetLabel" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true"
-                       Error="@(errors.Has(TargetField))" ErrorText="@errors.First(TargetField)"
+                       Error="@(errors.Has(TargetField))" ErrorText="@errors.First(TargetField)" ErrorId="@errors.IdOf(TargetField)"
                        HelperText="@TargetHelp">
                 @foreach (var target in targets)
                 {

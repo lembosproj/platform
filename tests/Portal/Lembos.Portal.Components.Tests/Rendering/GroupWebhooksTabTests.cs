@@ -91,7 +91,7 @@ public class GroupWebhooksTabTests : PortalTestContext
         {
             Assert.Contains("Workflow groups: failed · All checks", tab.Markup);
             Assert.Contains("Sending", tab.Markup);
-            Assert.IsEmpty(tab.FindAll("button[aria-label='Edit Incident bot']"));
+            Assert.DoesNotContain("Edit Incident bot", tab.MenuNames());
         });
     }
 
@@ -103,7 +103,7 @@ public class GroupWebhooksTabTests : PortalTestContext
 
         tab.WaitForAssertion(() =>
         {
-            Assert.IsNotEmpty(tab.FindAll("button[aria-label='Edit Incident bot']"));
+            Assert.Contains("Edit Incident bot", tab.MenuNames());
             Assert.Contains("https://hooks.acme.test/lembos", tab.Markup);
             Assert.Contains("Deliveries", tab.Markup);
         });
@@ -136,7 +136,7 @@ public class GroupWebhooksTabTests : PortalTestContext
         tab.WaitForAssertion(() =>
         {
             Assert.Contains("Deliveries", tab.Markup);
-            Assert.IsEmpty(tab.FindAll("button[aria-label='Edit Incident bot']"));
+            Assert.DoesNotContain("Edit Incident bot", tab.MenuNames());
             Assert.DoesNotContain("Add webhook", tab.Markup);
         });
     }

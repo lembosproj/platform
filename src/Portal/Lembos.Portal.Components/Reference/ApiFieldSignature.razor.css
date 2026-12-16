@@ -8,11 +8,11 @@
     font-weight: 600;
 }
 
+/* Underlined as well as coloured: a link inside a line of code is told from the code around it by more than its colour
+   (WCAG 1.4.1), which a reader who does not see the colour, or not well enough in the dark theme, still sees. */
 .api-signature ::deep a {
     color: var(--mud-palette-primary);
-    text-decoration: none;
-}
-
-.api-signature ::deep a:hover {
     text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
 }

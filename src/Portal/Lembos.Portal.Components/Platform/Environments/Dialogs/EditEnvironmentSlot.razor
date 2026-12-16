@@ -55,7 +55,7 @@
                         @foreach (var row in _overrides)
                         {
                             <div class="d-flex align-center gap-2">
-                                <MudSelect T="Guid?" @bind-Value="row.TargetId" Label="Target" Variant="Variant.Text" Margin="Margin.Dense"
+                                <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="row.TargetId" Label="Target" Variant="Variant.Text" Margin="Margin.Dense"
                                            Dense="true" Style="max-width:18rem">
                                     @foreach (var target in _targets.Where(target => !target.IsGenerated()))
                                     {

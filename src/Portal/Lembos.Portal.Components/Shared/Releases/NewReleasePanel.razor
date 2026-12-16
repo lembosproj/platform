@@ -45,7 +45,7 @@
             }
             else
             {
-                <MudSelect T="Guid?" Label="Artifact" Value="@_artifactId" Dense="true" Variant="Variant.Text"
+                <MudSelect AdornmentAriaLabel="Show options" T="Guid?" Label="Artifact" Value="@_artifactId" Dense="true" Variant="Variant.Text"
                            ValueChanged="@(value => _artifactId = value)">
                     @foreach (var artifact in _artifacts)
                     {
@@ -64,7 +64,7 @@
             }
             else
             {
-                <MudSelect T="Guid?" Label="Spec version" Value="@_specVersionId" Dense="true" Variant="Variant.Text"
+                <MudSelect AdornmentAriaLabel="Show options" T="Guid?" Label="Spec version" Value="@_specVersionId" Dense="true" Variant="Variant.Text"
                            HelperText="Its path, values and chart are what the release walks with, whatever is published after."
                            ValueChanged="@(value => _specVersionId = value)">
                     @foreach (var version in _versions)

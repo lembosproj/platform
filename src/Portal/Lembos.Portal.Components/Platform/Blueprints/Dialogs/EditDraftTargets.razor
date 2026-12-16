@@ -56,7 +56,7 @@
         {
             <ContractEditor>
                 <div class="d-flex flex-wrap gap-4 mb-4">
-                    <MudSelect T="string" Label="Target" Value="@draft.Type" ValueChanged="@TypeChanged(draft)"
+                    <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Target" Value="@draft.Type" ValueChanged="@TypeChanged(draft)"
                                Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Style="flex:1 1 12rem">
                         @foreach (var type in _choices.Types)
                         {
@@ -68,13 +68,13 @@
                     </MudSelect>
                     @if (IsEnvironment)
                     {
-                        <MudSelect T="string" Label="Level" @bind-Value="draft.Level" Variant="Variant.Text"
+                        <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Level" @bind-Value="draft.Level" Variant="Variant.Text"
                                    Margin="Margin.Dense" Dense="true" Style="flex:0 1 9rem">
                             <MudSelectItem T="string" Value="@EnvironmentLevels.Slot">Slot</MudSelectItem>
                             <MudSelectItem T="string" Value="@EnvironmentLevels.Foundation">Foundation</MudSelectItem>
                         </MudSelect>
                     }
-                    <MudSelect T="string" Label="Reached by" @bind-Value="draft.Method" Variant="Variant.Text"
+                    <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Reached by" @bind-Value="draft.Method" Variant="Variant.Text"
                                Margin="Margin.Dense" Dense="true" Style="flex:1 1 12rem">
                         @foreach (var method in _choices.MethodsFor(draft.Type))
                         {
@@ -93,7 +93,7 @@
                    environment.outputs.* differ only at the end. *@
                 @foreach (var field in Fields(draft))
                 {
-                    <MudAutocomplete T="string" @key="@field" Label="@field" Variant="Variant.Text" Margin="Margin.Dense"
+                    <MudAutocomplete AdornmentAriaLabel="Show options" T="string" @key="@field" Label="@field" Variant="Variant.Text" Margin="Margin.Dense"
                                      Value="@draft.Connection.GetValueOrDefault(field)" ValueChanged="@Connect(draft, field)"
                                      SearchFunc="@NamesFor(draft)" CoerceValue="true" ResetValueOnEmptyText="false"
                                      MaxItems="null" Dense="true" RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"

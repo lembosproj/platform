@@ -3,9 +3,9 @@
     emulator: GovCloud and China are reached at their own endpoints with every check on (ADR011).
 *@
 
-<MudSelect T="string" Value="@(Value ?? "aws")" ValueChanged="@ValueChanged" Label="Partition"
+<MudSelect AdornmentAriaLabel="Show options" T="string" Value="@(Value ?? "aws")" ValueChanged="@ValueChanged" Label="Partition"
            Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Disabled="@Disabled"
-           Error="@Error" ErrorText="@ErrorText" HelperText="@HelperText">
+           Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" HelperText="@HelperText">
     @foreach (var (value, label) in CloudLabels.AwsPartitions)
     {
         <MudSelectItem T="string" Value="@value">@label</MudSelectItem>
@@ -19,4 +19,7 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Error { get; set; }
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 }

@@ -13,9 +13,10 @@
     <Authorized>
         <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" PopoverClass="mud-elevation-1">
             <ActivatorContent>
-                <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.User" Color="Color.Inherit"
-                               Edge="Edge.End"
-                               UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = "Account" })" />
+                <MenuTrigger Name="Account">
+                    <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.User" Color="Color.Inherit"
+                                   Edge="Edge.End" HtmlTag="span" />
+                </MenuTrigger>
             </ActivatorContent>
             <ChildContent>
                 @{ var profile = Profile.Of(auth.User); }

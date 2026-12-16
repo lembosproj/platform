@@ -43,7 +43,7 @@
                 <DocumentEditor @key="@($"query-{tab.Id}")" @ref="_query" Value="@tab.Document"
                                 ValueChanged="@DocumentChanged" ContentType="application/graphql"
                                 GraphQLSchemaUrl="@ApiSchema.ContractUrl" OnRun="@RunAsync"
-                                Fill="true"
+                                Fill="true" AccessibleName="Query"
                                 HelperText="Ctrl+Space suggests what fits where the cursor is. Ctrl+Enter or ⌘+Enter runs it." />
             </div>
             <div class="api-console-variables">
@@ -56,7 +56,7 @@
                 {
                     <DocumentEditor @key="@($"variables-{tab.Id}")" @ref="_variables" Value="@tab.Variables"
                                     ValueChanged="@VariablesChanged" ContentType="application/json"
-                                    OnRun="@RunAsync" MinHeight="7.5rem" MaxHeight="7.5rem" />
+                                    OnRun="@RunAsync" MinHeight="7.5rem" MaxHeight="7.5rem" AccessibleName="Variables" />
                 }
             </div>
         </section>
@@ -101,7 +101,7 @@
                 else if (tab.Result is { } result)
                 {
                     <CodeViewer @key="@($"answer-{tab.Id}-{result.GetHashCode()}")" Content="@result.Body"
-                                ContentType="application/json" Fill="true" ShowBar="false" />
+                                ContentType="application/json" Fill="true" ShowBar="false" AccessibleName="Response" />
                 }
                 else if (!Running)
                 {

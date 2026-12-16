@@ -41,6 +41,6 @@
 
         <MudTextField @bind-Value="_reason" Label="Why" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
                       Immediate="true" AutoFocus="true" Error="@(errors?.ContainsKey("reason") == true)"
-                      ErrorText="@(errors?.GetValueOrDefault("reason")?.FirstOrDefault())" />
+                      ErrorText="@(errors?.GetValueOrDefault("reason")?.FirstOrDefault())" ErrorId="@errors.IdOf("reason")" />
     </ChildContent>
 </EntityFormDialog>

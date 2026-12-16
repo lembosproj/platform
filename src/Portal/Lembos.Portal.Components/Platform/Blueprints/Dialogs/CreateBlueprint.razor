@@ -17,13 +17,13 @@
                   Description="A blueprint has a name and a history of versions, each frozen once published. Declare it here; publish versions against it afterwards.">
     <ChildContent Context="errors">
         <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
-                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)"
                             NamespaceHelper="Groups related blueprints — for example platform."
                             NameHelper="Unique within the namespace — for example postgres-cluster." />
 
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Required="true"
-                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)"
+                   Error="@errors.Has(TypeField)" ErrorText="@errors.First(TypeField)" ErrorId="@errors.IdOf(TypeField)"
                    HelperText="@TypeHelper">
             @foreach (var type in BlueprintTypes.All)
             {
@@ -37,9 +37,9 @@
             Type is fixed once the blueprint exists. Everything else here can be changed later.
         </MudAlert>
 
-        <MudSelect T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Required="true"
-                   Error="@errors.Has(ToolField)" ErrorText="@errors.First(ToolField)"
+                   Error="@errors.Has(ToolField)" ErrorText="@errors.First(ToolField)" ErrorId="@errors.IdOf(ToolField)"
                    HelperText="The tool these versions are expected to use. Each version pins its own, so this is what the catalogue filters by.">
             @foreach (var tool in Tools.All)
             {
@@ -51,11 +51,11 @@
 
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
                      Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
-                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(OwnerField)" />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="3"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="What this provisions, and when somebody should reach for it rather than for the one beside it." />
     </ChildContent>
 </EntityFormDialog>

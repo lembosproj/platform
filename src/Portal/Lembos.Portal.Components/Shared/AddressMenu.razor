@@ -11,12 +11,12 @@
     <MudMenu Dense="true" AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
         <ActivatorContent Context="menu">
             @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0"
-                     Icon="@LembosIcons.Ui.Link" title="@Url" aria-haspopup="menu"
-                     aria-label="@($"{Name}: {Url}. Open or copy it")"
-                     OnClick="@(args => menu.ToggleAsync(args))">
-                @Shown
-            </MudChip>
+            <MenuTrigger Name="@($"{Name}: {Url}. Open or copy it")" OnClick="@(args => menu.ToggleAsync(args))">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" Class="ma-0"
+                         Icon="@LembosIcons.Ui.Link" title="@Url">
+                    @Shown
+                </MudChip>
+            </MenuTrigger>
         </ActivatorContent>
         <ChildContent>
             <MudMenuItem Href="@Url" Target="_blank" Icon="@LembosIcons.Ui.OpenInNew">Open in a new tab</MudMenuItem>

@@ -18,6 +18,8 @@
     <PackageReference Include="AWSSDK.IdentityManagement" />
     <!-- The Portal's end-to-end tests drive a browser against the same started platform (Portal/). -->
     <PackageReference Include="Microsoft.Playwright" />
+    <!-- axe-core, which checks each page the browser tests open against WCAG 2.1 AA. -->
+    <PackageReference Include="Deque.AxeCore.Playwright" />
   </ItemGroup>
 
   <ItemGroup>

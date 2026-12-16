@@ -128,9 +128,9 @@
         <div class="page-drawer-version">
             <MudMenu AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomLeft" PopoverClass="mud-elevation-1">
                 <ActivatorContent>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip"
-                             OnClick="@context.ToggleAsync"
-                             UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = $"Version {AppVersion}" })">@AppRelease</MudChip>
+                    <MenuTrigger Name="@($"Version {AppVersion}")" OnClick="@context.ToggleAsync">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="page-drawer-version-chip">@AppRelease</MudChip>
+                    </MenuTrigger>
                 </ActivatorContent>
                 <ChildContent>
                     @* Laid out as the account menu is: who or what, its details, then its actions as buttons. *@

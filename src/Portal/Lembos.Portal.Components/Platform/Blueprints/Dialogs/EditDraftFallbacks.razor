@@ -88,7 +88,7 @@
                         {
                             <tr @key="@("adding")" class="contract-editing">
                                 <td>
-                                    <MudAutocomplete T="string" @bind-Value="adding.Name" Variant="Variant.Text"
+                                    <MudAutocomplete AdornmentAriaLabel="Show options" T="string" @bind-Value="adding.Name" Variant="Variant.Text"
                                                      Margin="Margin.Dense" Dense="true" AutoFocus="true"
                                                      SearchFunc="@((text, _) => Task.FromResult(Retired(text)))"
                                                      CoerceText="false" CoerceValue="true" ResetValueOnEmptyText="true"
@@ -348,14 +348,14 @@
     /// </summary>
     private RenderFragment AnswerField(FallbackDraft draft) =>
         @<div class="d-flex" style="gap:.75rem">
-            <MudSelect T="string" @bind-Value="draft.Type" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="draft.Type" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                        Style="max-width:7rem" aria-label="Fallback: an output or a literal">
                 <MudSelectItem T="string" Value="@FallbackDraft.Output">Output</MudSelectItem>
                 <MudSelectItem T="string" Value="@FallbackDraft.Literal">Literal</MudSelectItem>
             </MudSelect>
             @if (draft.Type == FallbackDraft.Output)
             {
-                <MudSelect T="string" @bind-Value="draft.Answer" Variant="Variant.Text" Margin="Margin.Dense"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="draft.Answer" Variant="Variant.Text" Margin="Margin.Dense"
                            Dense="true" Class="contract-code-field" Placeholder="ingress_class"
                            HelperText="One this version still publishes." aria-label="Output">
                     @foreach (var name in Published().Where(name => name != draft.Name))

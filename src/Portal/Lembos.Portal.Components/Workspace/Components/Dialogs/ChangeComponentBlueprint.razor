@@ -14,7 +14,7 @@
         <BlueprintPicker Type="Component" Value="@_blueprint" ValueChanged="@(value => _blueprint = value)"
                          Required="true"
                          Error="@(errors.Has(BlueprintField) || errors.Has(GeneralField))"
-                         ErrorText="@(errors.First(BlueprintField) ?? errors.First(GeneralField))" />
+                         ErrorText="@(errors.First(BlueprintField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(BlueprintField)" />
     </ChildContent>
 </EntityFormDialog>
 

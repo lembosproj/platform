@@ -8,7 +8,7 @@
 
 <MudStack Spacing="2">
     <div class="d-flex" style="gap:.75rem">
-        <MudSelect T="string" Label="Subject type" Value="@Model.SubjectType" ValueChanged="@OnSubjectTypeChanged"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Subject type" Value="@Model.SubjectType" ValueChanged="@OnSubjectTypeChanged"
                    Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Style="max-width:12rem">
             <MudSelectItem T="string" Value="@SubjectTypes.Component">Component</MudSelectItem>
             <MudSelectItem T="string" Value="@SubjectTypes.Resource">Resource</MudSelectItem>
@@ -30,7 +30,7 @@
                  ValueChanged="@(value => Set(() => Model.OwnerGroup = value))"
                  HelperText="Workloads this group owns." />
 
-    <MudSelect T="string" Label="Built from" Value="@Model.BlueprintType"
+    <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Built from" Value="@Model.BlueprintType"
                ValueChanged="@(value => Set(() => Model.BlueprintType = value))"
                Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Clearable="true"
                HelperText="Only workloads whose blueprint is of this type.">

@@ -7,22 +7,20 @@
     the chip and the full reading cannot disagree about what "checking" or "never checked" means.
 *@
 
-<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
-         OpenChanged="@OnOpenChanged">
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu">
     <ActivatorContent Context="menu">
         @* Thinner than a small chip, inline: it sits on a property row beside a value, and the chip's markup is
            MudBlazor's, which this file's scoped CSS never reaches. *@
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@ChipColor"
-                 Class="check-chip ma-0" Style="height:18px; font-size:.7rem; padding:0 .45rem"
-                 aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")"
-                 aria-label="@($"{Title}: {ChipText}. Show details")" title="@Hint"
-                 OnClick="@(args => menu.ToggleAsync(args))">
-            @if (Pending)
-            {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" Style="width:10px;height:10px" />
-            }
-            @ChipText
-        </MudChip>
+        <MenuTrigger Name="@($"{Title}: {ChipText}. Show details")" OnClick="@(args => menu.ToggleAsync(args))">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@ChipColor"
+                     Class="check-chip ma-0" Style="height:18px; font-size:.7rem; padding:0 .45rem" title="@Hint">
+                @if (Pending)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" Style="width:10px;height:10px" />
+                }
+                @ChipText
+            </MudChip>
+        </MenuTrigger>
     </ActivatorContent>
     <ChildContent>
         <div class="check-popover" role="dialog" aria-label="@Title">

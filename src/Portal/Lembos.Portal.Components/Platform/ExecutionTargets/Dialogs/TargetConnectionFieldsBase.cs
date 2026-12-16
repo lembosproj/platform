@@ -25,5 +25,8 @@ public abstract class TargetConnectionFieldsBase<TDraft> : ComponentBase where T
 
     protected string? Refusal(string field) => Errors.First(Key(field));
 
+    /// <summary>The id of the field's refusal as drawn, which the field names so a screen reader reads both.</summary>
+    protected string RefusalId(string field) => Errors.IdOf(Key(field));
+
     private string Key(string field) => $"Connection.{Draft.Type}.{field}";
 }

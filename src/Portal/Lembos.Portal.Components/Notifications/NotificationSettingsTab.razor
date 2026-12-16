@@ -46,11 +46,13 @@
                             <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                                 <ActivatorContent Context="menu">
                                     @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
-                                    <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
-                                               Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                               aria-haspopup="menu" OnClick="@(args => menu.ToggleAsync(args))">
-                                        Edit @label
-                                    </MudButton>
+                                    <MenuTrigger Name="@($"Edit {label}")">
+                                        <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                                   Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                   HtmlTag="span" OnClick="@(args => menu.ToggleAsync(args))">
+                                            Edit @label
+                                        </MudButton>
+                                    </MenuTrigger>
                                 </ActivatorContent>
                                 <ChildContent>
                                     @if (chat.Connection == NotificationDestinations.Pending)
@@ -229,13 +231,14 @@
                                                     <div class="d-flex justify-end">
                                                         <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                                                             <ActivatorContent Context="menu">
-                                                                <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
-                                                                           Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                                                           Style="white-space:nowrap" aria-haspopup="menu"
-                                                                           aria-label="@($"Edit {Named(destination)}")"
-                                                                           OnClick="@(args => menu.ToggleAsync(args))">
-                                                                    Edit
-                                                                </MudButton>
+                                                                <MenuTrigger Name="@($"Edit {Named(destination)}")">
+                                                                    <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                                                               Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                                               Style="white-space:nowrap" HtmlTag="span"
+                                                                               OnClick="@(args => menu.ToggleAsync(args))">
+                                                                        Edit
+                                                                    </MudButton>
+                                                                </MenuTrigger>
                                                             </ActivatorContent>
                                                             <ChildContent>
                                                                 @if (destination.Connection == NotificationDestinations.Pending)

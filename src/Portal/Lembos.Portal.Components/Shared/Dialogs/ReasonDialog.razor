@@ -24,7 +24,7 @@
         <MudTextField @bind-Value="_reason" Label="@Label" Variant="Variant.Text" Margin="Margin.Dense"
                       Lines="3" Required="true" Immediate="true" AutoFocus="true"
                       Error="@(errors.Has(ReasonField) || errors.Has(GeneralField))"
-                      ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))"
+                      ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(ReasonField)"
                       HelperText="@Helper" />
     </ChildContent>
 </EntityFormDialog>

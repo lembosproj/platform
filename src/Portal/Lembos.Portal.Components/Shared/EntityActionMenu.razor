@@ -20,31 +20,31 @@
                 the title; an ellipsis said nothing about what it held. A menu of things to create is a list head's
                 plus, like every other act there.
             *@
-            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true"
-                     OpenChanged="@(open => _open = open)">
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true">
                 <ActivatorContent Context="menu">
                     @if (Label is null)
                     {
-                        <button type="button" class="filter-pill entity-actions-full" aria-haspopup="menu"
-                                aria-expanded="@(_open ? "true" : "false")"
-                                @onclick="@(args => menu.ToggleAsync(args))">
-                            <span class="filter-pill-value">Actions</span>
-                            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
-                        </button>
+                        <MenuTrigger Name="Actions">
+                            <span class="filter-pill entity-actions-full"
+                                    @onclick="@(args => menu.ToggleAsync(args))">
+                                <span class="filter-pill-value">Actions</span>
+                                <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+                            </span>
 
-                        @* On a phone, the same menu as an icon on the title's line: the pill took a line of its own
-                           there. Named "Actions" for a screen reader, which is what the pill says. No tooltip: a tap
-                           showed it past the screen's edge, and the page slid sideways to make room. *@
-                        <MudIconButton Icon="@LembosIcons.Ui.More" Size="Size.Small" Class="entity-actions-compact"
-                                       aria-label="Actions" aria-haspopup="menu"
-                                       aria-expanded="@(_open ? "true" : "false")"
-                                       OnClick="@(args => menu.ToggleAsync(args))" />
+                            @* On a phone, the same menu as an icon on the title's line: the pill took a line of its own
+                               there. No tooltip: a tap showed it past the screen's edge, and the page slid sideways to
+                               make room. *@
+                            <MudIconButton Icon="@LembosIcons.Ui.More" Size="Size.Small" Class="entity-actions-compact"
+                                           HtmlTag="span" OnClick="@(args => menu.ToggleAsync(args))" />
+                        </MenuTrigger>
                     }
                     else
                     {
                         @* A list head's act, as ListHeadButton draws one: the plus named by its tooltip, opening on
                            the kinds it can add. *@
-                        <ListHeadButton Label="@Label" Expanded="@_open" OnClick="@(args => menu.ToggleAsync(args))" />
+                        <MenuTrigger Name="@Label">
+                            <ListHeadButton Label="@Label" InMenu="true" OnClick="@(args => menu.ToggleAsync(args))" />
+                        </MenuTrigger>
                     }
                 </ActivatorContent>
                 <ChildContent>
@@ -98,5 +98,4 @@
     /// </summary>
     [Parameter] public string? Label { get; set; }
 
-    private bool _open;
 }

@@ -12,7 +12,7 @@
         <SoftwareSystemPicker Value="@_system" ValueChanged="@(value => _system = value)"
                               Required="@Required"
                               Error="@(errors.Has(SystemField) || errors.Has(GeneralField))"
-                              ErrorText="@(errors.First(SystemField) ?? errors.First(GeneralField))"
+                              ErrorText="@(errors.First(SystemField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(SystemField)"
                               HelperText="@(Required ? null : "Clear the field to leave this outside any system.")" />
     </ChildContent>
 </EntityFormDialog>

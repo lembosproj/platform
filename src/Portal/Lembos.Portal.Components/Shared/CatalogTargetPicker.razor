@@ -11,11 +11,11 @@
     it. Offering it and reporting the refusal teaches the rule by breaking it.
 *@
 
-<MudAutocomplete T="CatalogTargetOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+<MudAutocomplete AdornmentAriaLabel="Show options" T="CatalogTargetOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
                  SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
                  Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
                  ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
-                 Error="@Error" ErrorText="@ErrorText" Dense="true">
+                 Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" Dense="true">
     <ItemTemplate Context="option">
         <div class="d-flex align-center" style="gap:.5rem">
             <MudIcon Icon="@Type.Icon" Size="Size.Small" Color="@Type.Color" />
@@ -52,6 +52,9 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     private async Task<IEnumerable<CatalogTargetOption>> Search(string? term, CancellationToken cancellation)
     {

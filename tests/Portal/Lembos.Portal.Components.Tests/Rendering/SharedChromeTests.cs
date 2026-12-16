@@ -150,7 +150,7 @@ public class SharedChromeTests : PortalTestContext
             .Add(profile => profile.ShowRoles, showRoles)
             .Add(profile => profile.ManageAccountHref, manageAccountHref));
 
-        menu.Find("button[aria-label=Account]").Click();
+        menu.MenuNamed("Account").Click();
 
         popovers.WaitForAssertion(() => Assert.IsNotEmpty(popovers.FindAll("form")));
         return popovers;

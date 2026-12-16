@@ -7,10 +7,10 @@
 <EntityFormDialog ConfirmLabel="Change type" SuccessMessage="Type changed." OnSubmit="@Submit"
                   Description="Only a business area may parent other domains. A capability is a leaf: it owns software systems and never child domains.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true"
                    Error="@(errors.Has(TypeField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(TypeField)">
             <MudSelectItem T="string" Value="@("BusinessArea")">Business area</MudSelectItem>
             <MudSelectItem T="string" Value="@("Capability")">Capability</MudSelectItem>
         </MudSelect>

@@ -46,6 +46,7 @@ public sealed class PortalPagesTests
             await Expect(portal.Page).ToHaveTitleAsync($"{kind.Label} · Lembos");
             await portal.ExpectSettledAsync($"The {kind.Label} list");
             Assert.AreEqual(scheme == ColorScheme.Dark, await portal.IsDarkAsync(), $"The {kind.Label} list's theme");
+            await portal.ExpectAccessibleAsync($"The {kind.Label} list");
 
             // When its first row is opened
             var rows = portal.Page.Locator($".mud-main-content a[href*='{kind.Href}/']");
@@ -65,6 +66,7 @@ public sealed class PortalPagesTests
                 new PageAssertionsToHaveTitleOptions { Timeout = 30_000 });
             await Expect(portal.Page).Not.ToHaveTitleAsync(new System.Text.RegularExpressions.Regex("^Not found"));
             await portal.ExpectSettledAsync($"A {kind.Singular.ToLowerInvariant()}'s page");
+            await portal.ExpectAccessibleAsync($"A {kind.Singular.ToLowerInvariant()}'s page");
 
             failed = false;
         }

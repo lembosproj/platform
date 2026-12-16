@@ -6,14 +6,14 @@
 *@
 
 <MudTextField T="string" @bind-Value="Draft.AccountId" Label="Account id" Variant="Variant.Text" Margin="Margin.Dense"
-              Disabled="@PlaceIsFixed" Error="@Refused("AccountId")" ErrorText="@Refusal("AccountId")"
+              Disabled="@PlaceIsFixed" Error="@Refused("AccountId")" ErrorText="@Refusal("AccountId")" ErrorId="@RefusalId("AccountId")"
               HelperText="@(WhyPlaceIsFixed ?? "What a run asserts it reached, so a run cannot silently land in the wrong account.")" />
 <AwsPartitionSelect @bind-Value="Draft.Partition" Disabled="@PlaceIsFixed"
-                    Error="@Refused("Partition")" ErrorText="@Refusal("Partition")"
+                    Error="@Refused("Partition")" ErrorText="@Refusal("Partition")" ErrorId="@RefusalId("Partition")"
                     HelperText="Which of AWS's clouds the account is in. Its credential must be issued there too." />
 <MudTextField T="string" @bind-Value="Draft.EmulatorUrl" Label="Emulator" Variant="Variant.Text" Margin="Margin.Dense"
               Clearable="true" Placeholder="https://localstack.acme.test:4566"
-              Error="@Refused("EmulatorUrl")" ErrorText="@Refusal("EmulatorUrl")"
+              Error="@Refused("EmulatorUrl")" ErrorText="@Refusal("EmulatorUrl")" ErrorId="@RefusalId("EmulatorUrl")"
               HelperText="Only for an emulator such as LocalStack, which every service is pointed at with its checks off. Leave empty for AWS itself, in any partition." />
 @if (!string.IsNullOrWhiteSpace(Draft.EmulatorUrl))
 {
@@ -22,8 +22,8 @@
 <div class="d-flex" style="gap:.75rem">
     <MudTextField T="string" @bind-Value="Draft.StateBucketName" Label="State bucket" Variant="Variant.Text"
                   Margin="Margin.Dense" Clearable="true"
-                  Error="@Refused("StateBucket.BucketName")" ErrorText="@Refusal("StateBucket.BucketName")"
+                  Error="@Refused("StateBucket.BucketName")" ErrorText="@Refusal("StateBucket.BucketName")" ErrorId="@RefusalId("StateBucket.BucketName")"
                   HelperText="Where its levels keep their state. Leave empty to have one made on first use." />
     <MudTextField T="string" @bind-Value="Draft.StateBucketRegion" Label="Bucket region" Variant="Variant.Text"
-                  Margin="Margin.Dense" Error="@Refused("StateBucket.Region")" ErrorText="@Refusal("StateBucket.Region")" />
+                  Margin="Margin.Dense" Error="@Refused("StateBucket.Region")" ErrorText="@Refusal("StateBucket.Region")" ErrorId="@RefusalId("StateBucket.Region")" />
 </div>

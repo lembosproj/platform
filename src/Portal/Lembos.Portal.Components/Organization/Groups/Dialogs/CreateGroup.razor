@@ -14,16 +14,16 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true"
-                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
 
         <GroupPicker Label="Parent" MineOnly="false" Value="@_parent"
                      ValueChanged="@(value => _parent = value)"
-                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)"
+                     Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" ErrorId="@errors.IdOf(ParentField)"
                      HelperText="Leave empty for a top-level group. Members of the parent reach everything this group owns." />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="3"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="Who these people are. Group names are rarely self-explanatory to anyone outside them." />
     </ChildContent>
 </EntityFormDialog>

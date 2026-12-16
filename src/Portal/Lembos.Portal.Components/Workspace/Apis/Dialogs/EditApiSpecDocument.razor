@@ -65,11 +65,11 @@
                 <DocumentEditor @bind-Value="_content" Label="Specification"
                                 ContentType="@_contentType"
                                 Error="@(errors.Has(ContentField) || errors.Has(GeneralField))"
-                                ErrorText="@(errors.First(ContentField) ?? errors.First(GeneralField))"
+                                ErrorText="@(errors.First(ContentField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(ContentField)"
                                 HelperText="The document itself. Stored with the version and frozen on publish."
                                 MinHeight="@EditorHeight" MaxHeight="@EditorHeight" />
 
-                <MudSelect T="string" @bind-Value="_contentType" Label="Content type" Variant="Variant.Text"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_contentType" Label="Content type" Variant="Variant.Text"
                            Margin="Margin.Dense" Dense="true" Clearable="true"
                            HelperText="How to parse it. Guessed from the text if left empty.">
                     <MudSelectItem T="string" Value="@("application/json")">application/json</MudSelectItem>
@@ -81,7 +81,7 @@
                 <MudTextField @bind-Value="_url" Label="Specification URL" Variant="Variant.Text"
                               Margin="Margin.Dense" Immediate="true" AutoFocus="true" Placeholder="https://…"
                               Error="@(errors.Has(UrlField) || errors.Has(GeneralField))"
-                              ErrorText="@(errors.First(UrlField) ?? errors.First(GeneralField))"
+                              ErrorText="@(errors.First(UrlField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(UrlField)"
                               HelperText="Where the document lives. The explorer fetches it from the reader's browser, so it has to be reachable from there." />
             }
 

@@ -18,7 +18,7 @@
 
     <MudTextField T="string" Value="@Name" ValueChanged="@OnNameChanged" Label="Name"
                   Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" AutoFocus="@AutoFocus"
-                  Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                  Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" Required="@Required"
                   HelperText="@(NameHelper)" />
 </div>
 
@@ -39,6 +39,9 @@
 
     /// <summary>Shown under the name, where the eye ends up after reading left to right.</summary>
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     [Parameter] public string? NamespaceHelper { get; set; } = "Groups related things — for example northwind.";
 

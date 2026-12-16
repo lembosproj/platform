@@ -18,16 +18,16 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true"
-                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="2"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="What this role is for. Who should hold it, and why." />
 
         <PermissionEditor Values="@_permissions" ValuesChanged="@(values => _permissions = values)"
                           Error="@errors.Has(PermissionsField)"
-                          ErrorText="@errors.First(PermissionsField)" />
+                          ErrorText="@errors.First(PermissionsField)" ErrorId="@errors.IdOf(PermissionsField)" />
     </ChildContent>
 </EntityFormDialog>
 

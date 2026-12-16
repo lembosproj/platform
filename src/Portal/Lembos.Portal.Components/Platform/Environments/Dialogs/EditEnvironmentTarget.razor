@@ -35,7 +35,7 @@
             }
 
             <MudStack Spacing="3">
-                <MudSelect T="Guid?" @bind-Value="_targetId" Label="Execution target" Variant="Variant.Text" Margin="Margin.Dense"
+                <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="_targetId" Label="Execution target" Variant="Variant.Text" Margin="Margin.Dense"
                            Dense="true" Required="true">
                     @foreach (var target in Choices)
                     {

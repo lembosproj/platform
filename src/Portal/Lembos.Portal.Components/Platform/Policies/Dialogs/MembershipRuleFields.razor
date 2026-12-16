@@ -7,7 +7,7 @@
     <BuilderField Label="Values" Wide="true">
         @if (Allowed is { } allowed)
         {
-            <MudSelect T="string" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" MultiSelection="true"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" MultiSelection="true"
                        SelectedValues="@Selected" SelectedValuesChanged="@SelectedChanged" HelperText="@SetHelp"
                        aria-label="Values">
                 @foreach (var value in allowed)

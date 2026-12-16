@@ -8,8 +8,10 @@
 <MudPopoverProvider />
 <MudSnackbarProvider />
 @* Every dialog is a sheet from the right edge — see the dialog rules in the shared stylesheet. A default here
-   rather than an option per call, so a dialog opened from anywhere, in either app, is drawn the same way. *@
-<MudDialogProvider FullWidth="true" MaxWidth="MaxWidth.Small" Position="DialogPosition.CenterRight" />
+   rather than an option per call, so a dialog opened from anywhere, in either app, is drawn the same way. Escape
+   closes one as Cancel does, which is what a keyboard reader expects of a dialog (ARIA's dialog pattern); MudBlazor
+   leaves it off. *@
+<MudDialogProvider FullWidth="true" MaxWidth="MaxWidth.Small" Position="DialogPosition.CenterRight" CloseOnEscapeKey="true" />
 @Body
 
 <div id="blazor-error-ui" data-nosnippet>

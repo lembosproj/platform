@@ -40,10 +40,10 @@ internal static class PortalBrowser
     }
 
     /// <summary>A page signed in as nobody, in its own context.</summary>
-    public static async Task<IPage> SignedOutAsync()
+    public static async Task<IPage> SignedOutAsync(ColorScheme scheme = ColorScheme.Light)
     {
         var browser = await BrowserAsync();
-        var context = await browser.NewContextAsync(new BrowserNewContextOptions { ViewportSize = Desktop });
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions { ViewportSize = Desktop, ColorScheme = scheme });
         return await context.NewPageAsync();
     }
 

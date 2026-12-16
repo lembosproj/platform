@@ -13,11 +13,11 @@
         <MudNumericField T="int" @bind-Value="_approvers" Label="Approvers" Min="0" Max="5"
                          Variant="Variant.Text" Margin="Margin.Dense" Style="max-width:8rem"
                          HelperText="@(_approvers == 0 ? "Nobody has to agree" : PolicyVocabulary.ApproversHelp)"
-                         Error="@(errors.Has(GeneralField))" ErrorText="@errors.First(GeneralField)" />
+                         Error="@(errors.Has(GeneralField))" ErrorText="@errors.First(GeneralField)" ErrorId="@errors.IdOf(GeneralField)" />
 
         @if (_approvers > 0)
         {
-            <MudSelect T="string" @bind-Value="_scope" Label="From" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_scope" Label="From" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                        HelperText="@($"People there holding {PermissionNames.AutomationWorkflowsApprove}")">
                 @foreach (var (value, label) in ApprovalVocabulary.Scopes)
                 {

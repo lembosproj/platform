@@ -10,7 +10,7 @@
     <ChildContent Context="errors">
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
                      Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
-                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(OwnerField)" />
     </ChildContent>
 </EntityFormDialog>
 

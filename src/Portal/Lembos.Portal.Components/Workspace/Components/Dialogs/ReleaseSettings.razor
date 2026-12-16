@@ -17,7 +17,7 @@
 
         @if (_suspend)
         {
-            <MudSelect T="Guid" Label="Into environments" MultiSelection="true" SelectedValues="@_environments"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid" Label="Into environments" MultiSelection="true" SelectedValues="@_environments"
                        SelectedValuesChanged="@(values => _environments = [.. values!])"
                        ToStringFunc="@EnvironmentName"
                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
@@ -30,7 +30,7 @@
 
             @if (Stages.Count > 0 || _stages.Count > 0)
             {
-                <MudSelect T="string" Label="Into stages" MultiSelection="true" SelectedValues="@_stages"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" Label="Into stages" MultiSelection="true" SelectedValues="@_stages"
                            SelectedValuesChanged="@(values => _stages = [.. values!])"
                            Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                            HelperText="Every environment of the stage this component reaches, and any added to it later.">
@@ -45,7 +45,7 @@
                           Lines="2" Sizing="InputSizing.Auto" Required="true"
                           HelperText="Whoever resumes them reads it, and so does every release waiting on it."
                           Error="@(errors.Has(ReasonField) || errors.Has(GeneralField))"
-                          ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))" />
+                          ErrorText="@(errors.First(ReasonField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(ReasonField)" />
         }
         else if (Suspended)
         {

@@ -6,10 +6,10 @@
 <MudTextField T="string" Value="@ServerUrl" ValueChanged="@ServerUrlChanged" Label="Server URL"
               Variant="Variant.Text" Margin="Margin.Dense" Required="@Required" Placeholder="https://k8s.acme.com:6443"
               Disabled="@ServerDisabled"
-              Error="@ServerError" ErrorText="@ServerErrorText" HelperText="@ServerHelp" />
+              Error="@ServerError" ErrorText="@ServerErrorText" ErrorId="@ServerErrorId" HelperText="@ServerHelp" />
 <MudTextField T="string" Value="@CertificateAuthority" ValueChanged="@CertificateAuthorityChanged"
               Label="Certificate authority" Variant="Variant.Text" Margin="Margin.Dense" Lines="2"
-              Error="@AuthorityError" ErrorText="@AuthorityErrorText" HelperText="@AuthorityHelp" />
+              Error="@AuthorityError" ErrorText="@AuthorityErrorText" ErrorId="@AuthorityErrorId" HelperText="@AuthorityHelp" />
 
 @code {
     [Parameter] public string? ServerUrl { get; set; }
@@ -29,6 +29,8 @@
     [Parameter] public string? AuthorityHelp { get; set; }
     [Parameter] public bool ServerError { get; set; }
     [Parameter] public string? ServerErrorText { get; set; }
+    [Parameter] public string? ServerErrorId { get; set; }
     [Parameter] public bool AuthorityError { get; set; }
     [Parameter] public string? AuthorityErrorText { get; set; }
+    [Parameter] public string? AuthorityErrorId { get; set; }
 }

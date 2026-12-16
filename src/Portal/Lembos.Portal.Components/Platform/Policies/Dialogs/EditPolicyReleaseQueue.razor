@@ -9,10 +9,10 @@
 <EntityFormDialog ConfirmLabel="Save" SuccessMessage="Release queue saved." OnSubmit="@Submit"
                   Description="What happens to a release that arrives while another of the same subject is deploying there.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_discipline" Label="Discipline" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_discipline" Label="Discipline" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true" Clearable="true"
                    HelperText="@(_discipline is null ? "Says nothing; the newest wins." : PolicyVocabulary.ExplainQueue(_discipline))"
-                   Error="@errors.Has(GeneralField)" ErrorText="@errors.First(GeneralField)">
+                   Error="@errors.Has(GeneralField)" ErrorText="@errors.First(GeneralField)" ErrorId="@errors.IdOf(GeneralField)">
             @foreach (var discipline in PolicyVocabulary.QueueDisciplines)
             {
                 <MudSelectItem T="string" Value="@discipline">@PolicyVocabulary.Label(discipline)</MudSelectItem>

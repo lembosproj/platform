@@ -14,7 +14,7 @@
     <ChildContent Context="errors">
         <CatalogTargetPicker Type="@EntityTypes.Components" Label="Part of" Value="@_parent"
                              ValueChanged="@(value => _parent = value)" Exclude="@Id"
-                             Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" />
+                             Error="@errors.Has(ParentField)" ErrorText="@errors.First(ParentField)" ErrorId="@errors.IdOf(ParentField)" />
         <MudText Typo="Typo.caption" Class="mud-text-secondary">
             Clear it to make this component stand on its own.
         </MudText>

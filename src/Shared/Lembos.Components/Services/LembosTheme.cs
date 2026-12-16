@@ -18,11 +18,13 @@ public static class LembosTheme
                 PrimaryDarken = "#4C3AC9",
                 PrimaryLighten = "#7C6CF0",
                 PrimaryContrastText = "#FFFFFF",
-                Secondary = "#0070F3",
-                Info = "#0070F3",
-                Success = "#45A557",
-                Warning = "#D97706",
-                Error = "#E5484D",
+                // The status colours are drawn as text as well as fills, on white, on the page's grey and on their own
+                // tints, so each is dark enough to be read at 4.5:1 on all three (WCAG 1.4.3).
+                Secondary = "#005BC4",
+                Info = "#005BC4",
+                Success = "#267538",
+                Warning = "#A34B08",
+                Error = "#B91C22",
                 Black = "#000000",
                 White = "#FFFFFF",
                 // Three tones rather than two near-whites: the page, the cards on it, and the recessed panels

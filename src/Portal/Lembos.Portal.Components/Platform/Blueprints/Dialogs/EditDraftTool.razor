@@ -15,10 +15,10 @@
 <EntityFormDialog ConfirmLabel="Save" SuccessMessage="Tool saved." OnSubmit="@Submit"
                   Description="Which tool applies this version, and which build of it.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_type" Label="Tool" Variant="Variant.Text" Margin="Margin.Dense"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Tool" Variant="Variant.Text" Margin="Margin.Dense"
                    Dense="true"
                    Error="@(errors.Has("Tool.Type") || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First("Tool.Type") ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First("Tool.Type") ?? errors.First(GeneralField))" ErrorId="@errors.IdOf("Tool.Type")">
             @foreach (var tool in Tools.All)
             {
                 <MudSelectItem T="string" Value="@tool">
@@ -29,7 +29,7 @@
 
         @if (Tools.IsModule(_type))
         {
-            <TerraformStateField Draft="@_state" Reached="@Reached" Error="@errors.Has("State")" ErrorText="@errors.First("State")" />
+            <TerraformStateField Draft="@_state" Reached="@Reached" Error="@errors.Has("State")" ErrorText="@errors.First("State")" ErrorId="@errors.IdOf("State")" />
         }
 
         <MudSwitch T="bool" @bind-Value="_pins" Color="Color.Primary" Label="Pin a tool version" />

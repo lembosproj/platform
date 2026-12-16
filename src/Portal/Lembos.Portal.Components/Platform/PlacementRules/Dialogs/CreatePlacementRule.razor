@@ -16,14 +16,14 @@
                   Description="Which workloads may be placed into which environments. The most specific matching rule decides; priority breaks a tie.">
     <ChildContent Context="errors">
         <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
-                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)"
                             NamespaceHelper="Who the rule belongs to — for example platform."
                             NameHelper="What it decides — for example payments-prod-only." />
 
         <div class="d-flex" style="gap:.75rem">
-            <MudSelect T="string" @bind-Value="_mode" Label="Mode" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_mode" Label="Mode" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true" Style="max-width:10rem"
-                       Error="@errors.Has(ModeField)" ErrorText="@errors.First(ModeField)">
+                       Error="@errors.Has(ModeField)" ErrorText="@errors.First(ModeField)" ErrorId="@errors.IdOf(ModeField)">
                 @foreach (var mode in PlacementModes.All)
                 {
                     <MudSelectItem T="string" Value="@mode">@mode</MudSelectItem>
@@ -32,7 +32,7 @@
 
             <MudNumericField T="int" @bind-Value="_priority" Label="Priority" Variant="Variant.Text"
                              Margin="Margin.Dense" Style="max-width:10rem"
-                             Error="@errors.Has(PriorityField)" ErrorText="@errors.First(PriorityField)"
+                             Error="@errors.Has(PriorityField)" ErrorText="@errors.First(PriorityField)" ErrorId="@errors.IdOf(PriorityField)"
                              HelperText="Higher wins a tie" />
         </div>
 
@@ -44,7 +44,7 @@
 
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
                      Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
-                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(OwnerField)" />
 
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="2"

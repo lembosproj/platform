@@ -94,6 +94,7 @@ const unlessBlank = source => view =>
  * @param {string}      options.maxHeight    CSS length; grows to the document, scrolls past this
  * @param {object}      options.schema       JSON Schema to validate against, editable JSON only
  * @param {string}      options.graphqlSchemaUrl  a GraphQL schema to complete and check a query against, editable only
+ * @param {string}      options.label        what a screen reader calls the editor
  * @param {function}    options.onRun        called on Ctrl/Cmd+Enter, editable only
  * @param {function}    options.onChange     debounced, editable only
  */
@@ -162,6 +163,10 @@ export async function create(id, host, options) {
 
   const theme = new Compartment();
   extensions.push(theme.of(themeFor(options.dark)));
+
+  // The editable area is a textbox to a screen reader, and one with no name is announced as nothing (WCAG 4.1.2).
+  if (options.label)
+    extensions.push(EditorView.contentAttributes.of({ "aria-label": options.label }));
 
   // Sized by its document between a floor and a ceiling, scrolling once it would pass the ceiling.
   //

@@ -11,7 +11,7 @@
         <MudNumericField T="int" @bind-Value="_priority" Label="Priority" Variant="Variant.Text"
                          Margin="Margin.Dense" AutoFocus="true"
                          Error="@(errors.Has(PriorityField) || errors.Has(GeneralField))"
-                         ErrorText="@(errors.First(PriorityField) ?? errors.First(GeneralField))" />
+                         ErrorText="@(errors.First(PriorityField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(PriorityField)" />
     </ChildContent>
 </EntityFormDialog>
 

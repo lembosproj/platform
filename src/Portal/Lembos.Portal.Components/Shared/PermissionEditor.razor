@@ -22,7 +22,7 @@
 
     @if (Error)
     {
-        <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2">@ErrorText</MudText>
+        <MudText Typo="Typo.caption" Color="Color.Error" Class="mb-2" id="@ErrorId">@ErrorText</MudText>
     }
 
     <RequestState Busy="@_busy" Error="@_error" OnRetry="@Load"
@@ -85,6 +85,9 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     private IReadOnlyList<IListPermissions_Permissions> _permissions = [];
     private bool _busy = true;

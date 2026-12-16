@@ -27,7 +27,7 @@
 
                 <BuilderCard @key="row" Collapsible="false" Title="@(row.Fact ?? Noun)">
                     <Head>
-                        <MudSelect T="string" Value="@row.Fact" ValueChanged="@FactChanged(at)" Placeholder="Fact"
+                        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@row.Fact" ValueChanged="@FactChanged(at)" Placeholder="Fact"
                                    Variant="Variant.Text" Margin="Margin.Dense" Dense="true" aria-label="Fact">
                             @foreach (var candidate in _facts)
                             {
@@ -38,7 +38,7 @@
                     <Badges>
                         @* The type, as the schema names it: what the rule tests of its fact, and so the fields below. Only
                            the types the fact supports are offered. *@
-                        <MudSelect T="string" Value="@row.Type" ValueChanged="@TypeChanged(at)" Variant="Variant.Text"
+                        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@row.Type" ValueChanged="@TypeChanged(at)" Variant="Variant.Text"
                                    Margin="Margin.Dense" Dense="true" aria-label="Type" Style="min-width:9rem">
                             @foreach (var type in TypesFor(fact))
                             {

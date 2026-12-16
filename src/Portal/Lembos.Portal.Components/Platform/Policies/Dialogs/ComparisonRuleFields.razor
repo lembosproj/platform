@@ -5,7 +5,7 @@
 
 <BuilderFields>
     <BuilderField Label="Comparison">
-        <MudSelect T="string" @bind-Value="Draft.Comparison" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="Draft.Comparison" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                    aria-label="Comparison">
             @foreach (var comparison in Supported)
             {
@@ -16,7 +16,7 @@
     <BuilderField Label="@($"Value{(Fact is null ? "" : $" ({Fact.ValueType})")}")">
         @if (Allowed is { } allowed)
         {
-            <MudSelect T="string" @bind-Value="Draft.Value" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="Draft.Value" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                        HelperText="@SetHelp" aria-label="Value">
                 @foreach (var value in allowed)
                 {

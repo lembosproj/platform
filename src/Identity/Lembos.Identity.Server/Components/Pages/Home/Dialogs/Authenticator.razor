@@ -62,7 +62,7 @@
 
                 <MudTextField @bind-Value="_code" @bind-Value:after="ClearCodeError" Label="The six-digit code the app now shows"
                               Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
-                              Error="@(_codeError is not null)" ErrorText="@_codeError"
+                              Error="@(_codeError is not null)" ErrorText="@_codeError" ErrorId="@($"{_id}-code-error")"
                               UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code", ["inputmode"] = "numeric" })"/>
             </MudStack>
         }
@@ -78,7 +78,7 @@
 
                 <MudTextField @bind-Value="_code" @bind-Value:after="ClearCodeError" Label="A code from the app, or a recovery code"
                               Variant="Variant.Text" Margin="Margin.Dense" Immediate="true" AutoFocus="true"
-                              Error="@(_codeError is not null)" ErrorText="@_codeError"
+                              Error="@(_codeError is not null)" ErrorText="@_codeError" ErrorId="@($"{_id}-code-error")"
                               UserAttributes="@(new Dictionary<string, object?> { ["autocomplete"] = "one-time-code" })"/>
             </MudStack>
         }
@@ -133,6 +133,9 @@
 </MudDialog>
 
 @code {
+    /// <summary>This instance's prefix for the ids its fields' errors are drawn with, so two on a page stay apart.</summary>
+    private readonly string _id = $"field-{Guid.NewGuid():N}";
+
     private bool _loading = true;
     private bool _changing;
     private bool _changed;

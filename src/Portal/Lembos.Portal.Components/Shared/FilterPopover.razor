@@ -21,17 +21,16 @@
     return;
 }
 
-<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
-         OpenChanged="@(open => _open = open)">
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu">
     <ActivatorContent Context="menu">
-        <button type="button" class="@($"filter-pill{(Active ? " filter-pill-on" : null)}")"
-                aria-label="@($"{Label}: {Shown}")" title="@($"{Label}: {Shown}")"
-                aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")"
-                @onclick="@(args => menu.ToggleAsync(args))">
-            <span class="filter-pill-label">@Label</span>
-            <span class="filter-pill-value">@Shown</span>
-            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
-        </button>
+        <MenuTrigger Name="@($"{Label}: {Shown}")">
+            <span class="@($"filter-pill{(Active ? " filter-pill-on" : null)}")"
+                    title="@($"{Label}: {Shown}")" @onclick="@(args => menu.ToggleAsync(args))">
+                <span class="filter-pill-label">@Label</span>
+                <span class="filter-pill-value">@Shown</span>
+                <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+            </span>
+        </MenuTrigger>
     </ActivatorContent>
     <ChildContent>
         <div class="filter-popover">

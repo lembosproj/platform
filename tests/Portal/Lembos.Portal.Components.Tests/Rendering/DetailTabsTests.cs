@@ -47,7 +47,7 @@ public class DetailTabsTests : PortalTestContext
         var cut = Open(1);
 
         cut.WaitForAssertion(() =>
-            Assert.AreEqual("Section: Members", cut.Find(".section-picker").GetAttribute("aria-label")));
+            Assert.Contains("Section: Members", cut.MenuNames()));
         Assert.AreEqual(", 12", cut.Find(".section-picker .tab-count").TextContent);
     }
 

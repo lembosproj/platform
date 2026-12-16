@@ -16,11 +16,11 @@
     Choosing one is refused by the domain's validated ladder, and that refusal is shown on the field.
 *@
 
-<MudAutocomplete T="BusinessDomainOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+<MudAutocomplete AdornmentAriaLabel="Show options" T="BusinessDomainOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
                  SearchFunc="@Search" ToStringFunc="@(option => option?.QualifiedName ?? string.Empty)"
                  Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
                  ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
-                 Error="@Error" ErrorText="@ErrorText" HelperText="@Helper" Dense="true">
+                 Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" HelperText="@Helper" Dense="true">
     <ItemTemplate Context="option">
         <div class="d-flex align-center" style="gap:.5rem">
             <MudIcon Icon="@LembosIcons.BusinessDomain" Size="Size.Small" Color="Color.Info" />
@@ -62,6 +62,9 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     [Parameter] public string? HelperText { get; set; }
 

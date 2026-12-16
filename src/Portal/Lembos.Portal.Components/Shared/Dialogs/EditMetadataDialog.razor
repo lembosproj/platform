@@ -11,11 +11,11 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_description" Label="Description" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="3" AutoFocus="true"
-                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)"
+                      Error="@errors.Has(DescriptionField)" ErrorText="@errors.First(DescriptionField)" ErrorId="@errors.IdOf(DescriptionField)"
                       HelperText="@DescriptionHelper" />
 
         <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)"
-                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" />
+                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" ErrorId="@errors.IdOf(TagsField)" />
 
         <LinkEditor Values="@_links" ValuesChanged="@(values => _links = values)" />
     </ChildContent>

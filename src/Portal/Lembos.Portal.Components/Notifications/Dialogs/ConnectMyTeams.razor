@@ -14,7 +14,7 @@
         <MudTextField @bind-Value="_email" Label="Your email in Teams" Variant="Variant.Text" Margin="Margin.Dense"
                       InputType="InputType.Email" Required="true" AutoFocus="true"
                       HelperText="Your Lembos email; change it if Teams knows you by another."
-                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" />
+                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" ErrorId="@errors.IdOf(AddressField)" />
     </ChildContent>
 </EntityFormDialog>
 

@@ -14,15 +14,15 @@
     <ChildContent Context="errors">
         <CatalogTargetPicker Type="@EntityTypes.Components" Label="Component" Value="@_component"
                              ValueChanged="@(value => _component = value)"
-                             Error="@errors.Has(ComponentField)" ErrorText="@errors.First(ComponentField)" />
+                             Error="@errors.Has(ComponentField)" ErrorText="@errors.First(ComponentField)" ErrorId="@errors.IdOf(ComponentField)" />
 
         <MudTextField @bind-Value="_repository" Label="Repository" Variant="Variant.Text" Margin="Margin.Dense"
-                      Required="true" Error="@errors.Has(RepositoryField)" ErrorText="@errors.First(RepositoryField)"
+                      Required="true" Error="@errors.Has(RepositoryField)" ErrorText="@errors.First(RepositoryField)" ErrorId="@errors.IdOf(RepositoryField)"
                       HelperText="Where in an OCI registry it was pushed, for example ghcr.io/northwind/checkout-bff" />
 
         <div class="d-flex" style="gap:.75rem">
             <MudTextField @bind-Value="_digest" Label="Digest" Variant="Variant.Text" Margin="Margin.Dense"
-                          Required="true" Error="@errors.Has(DigestField)" ErrorText="@errors.First(DigestField)"
+                          Required="true" Error="@errors.Has(DigestField)" ErrorText="@errors.First(DigestField)" ErrorId="@errors.IdOf(DigestField)"
                           HelperText="sha256:… — what identifies it." />
             <MudTextField @bind-Value="_tag" Label="Tag" Variant="Variant.Text" Margin="Margin.Dense"
                           Style="max-width:12rem" HelperText="Optional. Can move." />
@@ -33,10 +33,10 @@
         <div class="d-flex" style="gap:.75rem">
             <MudTextField @bind-Value="_sourceRepository" Label="Source repository" Variant="Variant.Text"
                           Margin="Margin.Dense" Required="true"
-                          Error="@errors.Has(SourceRepositoryField)" ErrorText="@errors.First(SourceRepositoryField)" />
+                          Error="@errors.Has(SourceRepositoryField)" ErrorText="@errors.First(SourceRepositoryField)" ErrorId="@errors.IdOf(SourceRepositoryField)" />
             <MudTextField @bind-Value="_sourceCommit" Label="Commit" Variant="Variant.Text" Margin="Margin.Dense"
                           Required="true" Style="max-width:14rem"
-                          Error="@errors.Has(SourceCommitField)" ErrorText="@errors.First(SourceCommitField)" />
+                          Error="@errors.Has(SourceCommitField)" ErrorText="@errors.First(SourceCommitField)" ErrorId="@errors.IdOf(SourceCommitField)" />
         </div>
 
         <div class="d-flex" style="gap:.75rem">
@@ -48,7 +48,7 @@
 
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
                      Error="@(errors.Has(OwnerField) || errors.Has(GeneralField))"
-                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" />
+                     ErrorText="@(errors.First(OwnerField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(OwnerField)" />
     </ChildContent>
 </EntityFormDialog>
 

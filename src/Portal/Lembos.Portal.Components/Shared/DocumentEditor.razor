@@ -46,7 +46,7 @@
            the size the editor was designed to be, not a hint of it. *@
         <MudTextField T="string" Value="@Value" ValueChanged="@OnTextChanged" Variant="Variant.Text"
                       Margin="Margin.Dense" Lines="10" Immediate="true"
-                      Error="@Error" ErrorText="@ErrorText" HelperText="@HelperText" />
+                      Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" HelperText="@HelperText" />
     }
     <div class="document-editor-body">
         @if (!_unavailable && !_editorReady)
@@ -69,7 +69,7 @@
 
     @if (!_unavailable)
     {
-        <MudText Typo="Typo.caption" Class="@(Error ? "mud-error-text" : "mud-text-secondary")">
+        <MudText Typo="Typo.caption" Class="@(Error ? "mud-error-text" : "mud-text-secondary")" id="@(Error ? ErrorId : null)">
             @(Error && ErrorText is { Length: > 0 } ? ErrorText : HelperText)
         </MudText>
     }
@@ -81,6 +81,9 @@
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
 
     [Parameter] public string? Label { get; set; }
+
+    /// <summary>What a screen reader calls the editor where it shows no <see cref="Label"/>: its heading is elsewhere.</summary>
+    [Parameter] public string? AccessibleName { get; set; }
 
     [Parameter] public string? HelperText { get; set; }
 
@@ -141,6 +144,9 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     private readonly string _editorId = $"document-{Guid.NewGuid():N}";
     private DotNetObjectReference<object>? _self;
@@ -247,7 +253,8 @@
                         readOnly: false, dark: Layout.IsDarkMode,
                         minHeight: EditorMinHeight, maxHeight: EditorMaxHeight,
                         schema: Schema, owner: _self,
-                        graphqlSchemaUrl: GraphQLSchemaUrl, runs: OnRun.HasDelegate))
+                        graphqlSchemaUrl: GraphQLSchemaUrl, runs: OnRun.HasDelegate,
+                        label: AccessibleName ?? Label))
                 {
                     // Tried again at the next render, which shows the field meanwhile.
                     if (!_unavailable)

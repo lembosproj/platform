@@ -11,12 +11,12 @@
 <MudStack Spacing="4">
     <MudTextField @bind-Value="Draft.Name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
                   Required="true" AutoFocus="@Adding" MaxLength="100" Placeholder="Incident bot"
-                  Error="@Errors.Has(NameField)" ErrorText="@Errors.First(NameField)" />
+                  Error="@Errors.Has(NameField)" ErrorText="@Errors.First(NameField)" ErrorId="@Errors.IdOf(NameField)" />
 
     <MudTextField @bind-Value="Draft.Url" Label="Endpoint URL" Variant="Variant.Text" Margin="Margin.Dense"
                   InputType="InputType.Url" Required="true" Immediate="true" Placeholder="https://hooks.acme.com/lembos"
                   HelperText="HTTPS, or HTTP to localhost. Each event is posted there as JSON, and a redirect is not followed."
-                  Error="@Errors.Has(UrlField)" ErrorText="@Errors.First(UrlField)" />
+                  Error="@Errors.Has(UrlField)" ErrorText="@Errors.First(UrlField)" ErrorId="@Errors.IdOf(UrlField)" />
 
     @if (OriginalUrl is { } url && Draft.MovesFrom(url))
     {
@@ -26,7 +26,7 @@
     }
 
     <WebhookEventPicker Catalog="@Catalog" @bind-Values="Draft.EventTypes"
-                        Error="@Errors.Has(EventTypesField)" ErrorText="@Errors.First(EventTypesField)" />
+                        Error="@Errors.Has(EventTypesField)" ErrorText="@Errors.First(EventTypesField)" ErrorId="@Errors.IdOf(EventTypesField)" />
 
     <MudSwitch T="bool" @bind-Value="Draft.IncludeSubgroups" Color="Color.Primary"
                Label="@($"Also what {GroupName}'s subgroups own")" />

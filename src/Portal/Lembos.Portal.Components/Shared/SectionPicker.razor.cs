@@ -14,8 +14,6 @@ public partial class SectionPicker : ComponentBase
     /// <summary>What the sections are, for the button's accessible name: "Section", "Type".</summary>
     [Parameter] public string Label { get; set; } = "Section";
 
-    /// <summary>Whether the menu is open, for <c>aria-expanded</c>.</summary>
-    private bool _open;
 
     private SectionOption? Current => Selected >= 0 && Selected < Options.Count ? Options[Selected] : null;
 }

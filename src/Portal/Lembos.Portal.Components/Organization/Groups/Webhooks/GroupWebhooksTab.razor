@@ -54,13 +54,14 @@
                                     <MudMenu Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
                                         <ActivatorContent Context="menu">
                                             @* MudBlazor 9 leaves a custom activator to open the menu itself. *@
-                                            <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
-                                                       Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
-                                                       Style="white-space:nowrap" aria-haspopup="menu"
-                                                       aria-label="@($"Edit {webhook.Name}")"
-                                                       OnClick="@(args => menu.ToggleAsync(args))">
-                                                Edit
-                                            </MudButton>
+                                            <MenuTrigger Name="@($"Edit {webhook.Name}")">
+                                                <MudButton StartIcon="@LembosIcons.Ui.Edit" EndIcon="@LembosIcons.Ui.Dropdown"
+                                                           Size="Size.Small" Variant="Variant.Text" Color="Color.Primary"
+                                                           Style="white-space:nowrap" HtmlTag="span"
+                                                           OnClick="@(args => menu.ToggleAsync(args))">
+                                                    Edit
+                                                </MudButton>
+                                            </MenuTrigger>
                                         </ActivatorContent>
                                         <ChildContent>
                                             <MudMenuItem OnClick="@Opens(ChangeDialog, webhook.Id.ToString())">Change</MudMenuItem>

@@ -36,10 +36,10 @@ public sealed record MailPalette(
         Muted: "#525252",
         Primary: "#5B46E5",
         Contrast: "#FFFFFF",
-        Warning: "#D97706",
-        WarningTint: "#FAEFE1",
-        Error: "#E5484D",
-        ErrorTint: "#FCE9EA");
+        Warning: "#A34B08",
+        WarningTint: "#F4E9E1",
+        Error: "#B91C22",
+        ErrorTint: "#F7E4E5");
 
     /// <summary>What a client that honours <c>prefers-color-scheme</c> shows a reader in dark mode.</summary>
     public static MailPalette Dark { get; } = new(

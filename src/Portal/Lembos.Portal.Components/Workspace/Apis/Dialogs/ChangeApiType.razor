@@ -11,10 +11,10 @@
 <EntityFormDialog ConfirmLabel="Change type" SuccessMessage="Type changed." OnSubmit="@Submit"
                   Description="This decides how the specification is read. Versions already published are not rewritten.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_type" Label="Type" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true"
                    Error="@(errors.Has(TypeField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First(TypeField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(TypeField)">
             @foreach (var type in ApiTypes.All)
             {
                 <MudSelectItem T="string" Value="@type">

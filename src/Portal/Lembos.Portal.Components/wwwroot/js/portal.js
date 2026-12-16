@@ -430,6 +430,7 @@ export async function createEditor(containerId, options) {
       maxHeight: options.maxHeight,
       schema: options.schema,
       graphqlSchemaUrl: options.graphqlSchemaUrl,
+      label: options.label,
       onChange,
       onRun
     });

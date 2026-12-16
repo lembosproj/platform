@@ -162,7 +162,7 @@ dotnet test --project tests/Portal/Lembos.Portal.Components.Tests
 - [ ] Every action is behind `PermissionView` with the contract's permission
 - [ ] The version in view (if any), tab and dialog are in the URL; version rows are links
 - [ ] Validation failures show per-field errors from the server
-- [ ] Keyboard reachable; every icon-only control has an `aria-label`
+- [ ] Keyboard reachable; every icon-only control has an `aria-label`; a menu's activator inside `MenuTrigger`
 - [ ] Readable at 1280px and tablet width
 - [ ] Checked in both light and dark themes
 

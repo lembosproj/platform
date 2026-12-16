@@ -12,7 +12,7 @@
     <ChildContent Context="errors">
         <RolePicker Value="@_role" ValueChanged="@(value => _role = value)" Required="true"
                     Exclude="@ExistingRoles" ForPerson="true"
-                    Error="@errors.Has(RoleField)" ErrorText="@errors.First(RoleField)"
+                    Error="@errors.Has(RoleField)" ErrorText="@errors.First(RoleField)" ErrorId="@errors.IdOf(RoleField)"
                     HelperText="Roles they already hold, and roles only a service account may hold, are not offered." />
     </ChildContent>
 </EntityFormDialog>

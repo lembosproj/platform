@@ -19,7 +19,7 @@
 
                     <BuilderField Label="@($"Position {index + 1}")">
                         <div class="d-flex align-center" style="gap:.5rem">
-                            <MudSelect T="string" Value="@position.Type" ValueChanged="@(kind => BecomePosition(index, kind))"
+                            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@position.Type" ValueChanged="@(kind => BecomePosition(index, kind))"
                                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))"
                                        aria-label="@($"Type at position {index + 1}")">
                                 @foreach (var (kind, label) in TypeKinds.Offered(Kinds, position.Type).Where(entry => PositionKinds.Contains(entry.Type) || entry.Type == position.Type))
@@ -46,7 +46,7 @@
 
             case SchemaTypeDraft.List or SchemaTypeDraft.Map when Type.Items is { } items:
                 <BuilderField Label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">
-                    <MudSelect T="string" Value="@items.Type" ValueChanged="@BecomeItems" Variant="Variant.Text"
+                    <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@items.Type" ValueChanged="@BecomeItems" Variant="Variant.Text"
                                Margin="Margin.Dense" Dense="true" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))"
                                aria-label="@(Type.Type == SchemaTypeDraft.Map ? "Value type" : "Item type")">
                         @foreach (var (kind, label) in TypeKinds.Offered(Kinds, items.Type).Where(entry => entry.Type != Type.Type))

@@ -9,5 +9,5 @@
                      ServerDisabled="@PlaceIsFixed"
                      ServerHelp="@(WhyPlaceIsFixed ?? "The cluster's API server. Not needed when the kubeconfig carries it.")"
                      AuthorityHelp="Base64 PEM. Not needed when the kubeconfig carries it."
-                     ServerError="@Refused("ServerUrl")" ServerErrorText="@Refusal("ServerUrl")"
-                     AuthorityError="@Refused("CertificateAuthority")" AuthorityErrorText="@Refusal("CertificateAuthority")" />
+                     ServerError="@Refused("ServerUrl")" ServerErrorText="@Refusal("ServerUrl")" ServerErrorId="@RefusalId("ServerUrl")"
+                     AuthorityError="@Refused("CertificateAuthority")" AuthorityErrorText="@Refusal("CertificateAuthority")" AuthorityErrorId="@RefusalId("CertificateAuthority")" />

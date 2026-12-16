@@ -19,8 +19,11 @@ public partial class ListHeadButton : ComponentBase
 
     [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
 
-    /// <summary>Whether the menu the act opens is open. Null where the act opens no menu.</summary>
-    [Parameter] public bool? Expanded { get; set; }
+    /// <summary>
+    /// Drawn in a menu's activator, inside <c>MenuTrigger</c>: the menu's own element is then the control, so this one
+    /// is drawn as a span and carries no name of its own.
+    /// </summary>
+    [Parameter] public bool InMenu { get; set; }
 
     [Parameter] public bool Disabled { get; set; }
 

@@ -5,7 +5,7 @@
     refuses the rest.
 *@
 
-<MudSelect T="string" Value="@Binding.Provider" ValueChanged="@Choose" Variant="Variant.Text" Margin="Margin.Dense"
+<MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Binding.Provider" ValueChanged="@Choose" Variant="Variant.Text" Margin="Margin.Dense"
            Dense="true" Disabled="@Disabled" Style="min-width:8rem" aria-label="@Label"
            ToStringFunc="@ContractPresentation.ProviderLabel" RelativeWidth="DropdownWidth.Adaptive">
     @* A subheader inside a select renders below it while closed, so the group rides in each option instead. *@

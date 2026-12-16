@@ -21,9 +21,8 @@ else
     private RenderFragment Button => @<MudTooltip Text="@(Disabled && DisabledReason is not null ? DisabledReason : Label)">
         <span class="list-head-button">
             <MudButton StartIcon="@Icon" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
-                       OnClick="@OnClick" Disabled="@Disabled" aria-label="@Label"
-                       aria-haspopup="@(Expanded is null ? null : "menu")"
-                       aria-expanded="@(Expanded is { } expanded ? (expanded ? "true" : "false") : null)">
+                       OnClick="@OnClick" Disabled="@Disabled" aria-label="@(InMenu ? null : Label)"
+                       HtmlTag="@(InMenu ? "span" : "button")">
                 <span class="list-head-button-label">@Shown</span>
             </MudButton>
         </span>

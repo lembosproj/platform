@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Lembos.Orchestrator.GraphQL.Client;
 using StrawberryShake;
@@ -209,5 +210,12 @@ public static class FieldErrorExtensions
             errors is not null && errors.TryGetValue(field, out var messages) && messages.Length > 0
                 ? messages[0]
                 : null;
+
+        /// <summary>
+        /// The id of the field's refusal as it is drawn, for the control's <c>ErrorId</c>: the control names it in
+        /// <c>aria-describedby</c>, so a screen reader reads the refusal with the field (WCAG 3.3.1). MudBlazor ties the
+        /// two only when given an id. Each outcome's errors are a new dictionary, so its identity keeps two forms apart.
+        /// </summary>
+        public string IdOf(string field) => $"refusal-{RuntimeHelpers.GetHashCode(errors)}-{field}";
     }
 }

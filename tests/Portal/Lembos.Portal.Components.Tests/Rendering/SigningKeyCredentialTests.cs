@@ -78,7 +78,7 @@ public class SigningKeyCredentialTests : PortalTestContext
 
     private async Task<List<string>> ActionsAsync(IRenderedComponent<ContainerFragment> page)
     {
-        await page.Find("button.filter-pill").ClickAsync(new MouseEventArgs());
+        await page.Find(".filter-pill").ClickAsync(new MouseEventArgs());
 
         _popovers.WaitForAssertion(() => Assert.IsNotEmpty(_popovers.FindAll(".mud-menu-item")));
         return [.. _popovers.FindAll(".mud-menu-item").Select(item => item.TextContent.Trim())];

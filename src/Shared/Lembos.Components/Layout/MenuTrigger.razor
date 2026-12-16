@@ -1,0 +1,21 @@
+@*
+    What a MudMenu's ActivatorContent holds: the control as it is drawn, and the menu's name.
+
+    MudMenu wraps ActivatorContent in an element of its own that is the menu's button: focusable, role="button",
+    opened by Enter or Space, and carrying aria-haspopup and aria-expanded. A button drawn inside it was a second
+    control inside the first (WCAG 4.1.2): two tab stops for one menu, and a screen reader announcing a button inside
+    a button. So what is drawn here is no control: a MudButton or MudIconButton drawn with HtmlTag="span", which keeps
+    its look and its click, or a plain span. A chip, which has no such choice, leaves its click to OnClick here. It is
+    hidden from a screen reader, and the name below names MudMenu's element instead.
+*@
+<span class="menu-trigger" aria-hidden="true" @onclick="@OnClick">@ChildContent</span><span class="visually-hidden">@Name</span>
+
+@code {
+    /// <summary>What a screen reader announces the menu as, such as "Account" or "Status: Any".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Opens the menu, for drawn content that cannot take the click itself, such as a chip.</summary>
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+}

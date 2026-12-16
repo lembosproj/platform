@@ -22,6 +22,7 @@ public sealed partial class PortalSignInTests
             await PortalBrowser.SignInAsync(portal.Page);
             await Expect(portal.Page).ToHaveTitleAsync("Lembos");
             await portal.ExpectSettledAsync("Home");
+            await portal.ExpectAccessibleAsync("Home");
 
             // When they sign out from the account menu
             await portal.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Account" }).First.ClickAsync();
@@ -52,6 +53,7 @@ public sealed partial class PortalSignInTests
             // Given the reference, which reads the schema
             await portal.GoAsync("/reference/api?tab=reference");
             await portal.ExpectSettledAsync("The API reference");
+            await portal.ExpectAccessibleAsync("The API reference");
             await Expect(portal.Page.GetByRole(AriaRole.Navigation, new PageGetByRoleOptions { Name = "Types" })
                 .GetByRole(AriaRole.Link).First).ToBeVisibleAsync();
 
@@ -64,6 +66,7 @@ public sealed partial class PortalSignInTests
             await Expect(portal.Page.Locator(".mud-chip").Filter(new LocatorFilterOptions { HasTextRegex = Success() }))
                 .ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30_000 });
             await portal.ExpectSettledAsync("The playground");
+            await portal.ExpectAccessibleAsync("The playground");
 
             failed = false;
         }

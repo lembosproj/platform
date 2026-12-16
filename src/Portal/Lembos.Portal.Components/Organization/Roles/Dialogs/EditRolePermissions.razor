@@ -13,7 +13,7 @@
     <ChildContent Context="errors">
         <PermissionEditor Values="@_permissions" ValuesChanged="@(values => _permissions = values)"
                           Error="@errors.Has(PermissionsField)"
-                          ErrorText="@errors.First(PermissionsField)" />
+                          ErrorText="@errors.First(PermissionsField)" ErrorId="@errors.IdOf(PermissionsField)" />
     </ChildContent>
 </EntityFormDialog>
 

@@ -59,7 +59,7 @@
                         <code class="contract-code">@name</code>
                         @if (_dependsOn.Count > 1)
                         {
-                            <MudSelect T="string" MultiSelection="true" SelectedValues="@SelectedFor(name)"
+                            <MudSelect AdornmentAriaLabel="Show options" T="string" MultiSelection="true" SelectedValues="@SelectedFor(name)"
                                        SelectedValuesChanged="@DependsOnChanged(name)" Placeholder="Nothing"
                                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                                        aria-label="@($"Slots {name} depends on")">

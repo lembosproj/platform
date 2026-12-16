@@ -32,7 +32,7 @@
     {
         <MudText Typo="Typo.caption" Class="mud-text-secondary d-block" Style="margin-bottom:-.25rem">@shapeLabel</MudText>
     }
-    <MudSelect T="string" Value="@Binding.Shape" ValueChanged="@Reshape" Variant="Variant.Text"
+    <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Binding.Shape" ValueChanged="@Reshape" Variant="Variant.Text"
                Margin="Margin.Dense" Dense="true" Disabled="@(DisabledReason is not null)"
                aria-label="What the blueprint answers">
         <MudSelectItem T="string" Value="@BindingDraft.None">@(Binding.Provider.Length > 0 ? "No default" : "Nothing")</MudSelectItem>
@@ -64,7 +64,7 @@
             case BindingDraft.Reference:
                 @* The list is as wide as its longest name rather than the field: a name cut off is a name that
                    cannot be told from its neighbours, and environment.outputs.* differ only at the end. *@
-                <MudAutocomplete T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
+                <MudAutocomplete AdornmentAriaLabel="Show options" T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
                                  Margin="Margin.Dense" SearchFunc="@Search" CoerceValue="true"
                                  ResetValueOnEmptyText="false" MaxItems="null" Dense="true"
                                  RelativeWidth="DropdownWidth.Adaptive" MaxHeight="360"
@@ -95,7 +95,7 @@
                 break;
 
             case BindingDraft.Derived:
-                <MudSelect T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Binding.Text" ValueChanged="@AnswerChanged" Variant="Variant.Text"
                            Margin="Margin.Dense" Dense="true" aria-label="Derivation">
                     @foreach (var name in Derivations)
                     {

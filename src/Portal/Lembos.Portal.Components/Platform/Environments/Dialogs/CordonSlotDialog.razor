@@ -21,7 +21,7 @@
 
         <MudTextField @bind-Value="_reason" Label="Reason" Variant="Variant.Text" Margin="Margin.Dense"
                       Lines="2" MaxLength="@MaxReasonLength" Counter="@MaxReasonLength" Immediate="true"
-                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)"
+                      Error="@errors.Has(ReasonField)" ErrorText="@errors.First(ReasonField)" ErrorId="@errors.IdOf(ReasonField)"
                       HelperText="Optional. Shown beside the slot's state, and recorded in its history." />
     </ChildContent>
 </EntityFormDialog>

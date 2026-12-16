@@ -6,7 +6,7 @@
 <EntityFormDialog ConfirmLabel="Save" SuccessMessage="Tags updated." OnSubmit="@Submit">
     <ChildContent Context="errors">
         <TagEditor Values="@_tags" ValuesChanged="@(values => _tags = values)"
-                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" />
+                   Error="@errors.Has(TagsField)" ErrorText="@errors.First(TagsField)" ErrorId="@errors.IdOf(TagsField)" />
     </ChildContent>
 </EntityFormDialog>
 

@@ -23,14 +23,14 @@
                   Description="An account or cluster the platform may run work in. Its capabilities decide which requirements it can satisfy.">
     <ChildContent Context="errors">
         <QualifiedNameField Value="@_name" ValueChanged="@(value => _name = value)"
-                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)"
+                            Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)"
                             NamespaceHelper="Who runs it — for example platform."
                             NameHelper="What it is — for example aws-production." />
 
-        <MudSelect T="string" Value="@_type" ValueChanged="@OnTypeChanged" Label="Type"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@_type" ValueChanged="@OnTypeChanged" Label="Type"
                    Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Required="true"
                    Error="@(errors.Has(TypeField) || _typesError is not null)"
-                   ErrorText="@(errors.First(TypeField) ?? _typesError)">
+                   ErrorText="@(errors.First(TypeField) ?? _typesError)" ErrorId="@errors.IdOf(TypeField)">
             @foreach (var type in Types)
             {
                 <MudSelectItem T="string" Value="@type.Value" Disabled="@(!type.Supported)">
@@ -47,25 +47,25 @@
         }
 
         <GroupPicker Value="@_owner" ValueChanged="@OnOwnerChanged" Required="true"
-                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" />
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" ErrorId="@errors.IdOf(OwnerField)" />
 
         @* How the platform gets in: a credential its owner reaches, or a new one registered with it. *@
         <TargetCredentialSelect AcceptedTypes="@Accepted" OwnerId="@_owner?.Id" AllowNew="true"
                                 Value="@_credential" ValueChanged="@OnCredentialChanged"
                                 Error="@(errors.Has(CredentialField) || errors.Has(GeneralField))"
-                                ErrorText="@(errors.First(CredentialField) ?? errors.First(GeneralField))" />
+                                ErrorText="@(errors.First(CredentialField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(CredentialField)" />
 
         @if (_credential == TargetCredentialSelect.New)
         {
             <div class="pl-3" style="border-left:2px solid var(--mud-palette-divider)">
                 <QualifiedNameField Value="@_newName" ValueChanged="@(value => _newName = value)"
-                                    Error="@errors.Has(NewNameField)" ErrorText="@errors.First(NewNameField)"
+                                    Error="@errors.Has(NewNameField)" ErrorText="@errors.First(NewNameField)" ErrorId="@errors.IdOf(NewNameField)"
                                     NamespaceHelper="Who holds the account — for example platform."
                                     NameHelper="What it is — for example aws-production-deployer." />
 
-                <MudSelect T="string" Value="@_newCredential?.Type" ValueChanged="@OnNewTypeChanged" Label="Authenticates with"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@_newCredential?.Type" ValueChanged="@OnNewTypeChanged" Label="Authenticates with"
                            Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Required="true"
-                           Error="@errors.Has(NewTypeField)" ErrorText="@errors.First(NewTypeField)">
+                           Error="@errors.Has(NewTypeField)" ErrorText="@errors.First(NewTypeField)" ErrorId="@errors.IdOf(NewTypeField)">
                     @foreach (var type in Accepted)
                     {
                         <MudSelectItem T="string" Value="@type">@CredentialTypes.Of(type).Label</MudSelectItem>

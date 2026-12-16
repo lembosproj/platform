@@ -34,7 +34,7 @@
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
             }
 
-            <MudSelect T="Guid?" Value="@_environmentId" ValueChanged="@Choose" Label="Environment" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" Value="@_environmentId" ValueChanged="@Choose" Label="Environment" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true"
                        HelperText="Where it runs. Each environment is placed once.">
                 @foreach (var environment in Addable)

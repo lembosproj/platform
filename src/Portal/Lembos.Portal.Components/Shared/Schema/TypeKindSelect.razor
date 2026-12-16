@@ -12,7 +12,7 @@
 else
 {
     <div class="type-kind @Family">
-        <MudSelect T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Type.Type" ValueChanged="@Become" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                    aria-label="@Label" ToStringFunc="@(kind => TypeKinds.LabelOf(Kinds, kind))">
             @foreach (var (kind, label) in TypeKinds.Offered(Kinds, Type.Type))
             {

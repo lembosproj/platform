@@ -9,7 +9,7 @@
     a version they know exists, and a field that offered nothing and said nothing would read as "no releases".
 *@
 
-<MudAutocomplete T="string" Label="Tool version" Value="@Value" ValueChanged="@ValueChanged"
+<MudAutocomplete AdornmentAriaLabel="Show options" T="string" Label="Tool version" Value="@Value" ValueChanged="@ValueChanged"
                  SearchFunc="@Search" Variant="Variant.Text" Margin="Margin.Dense" Dense="true"
                  Clearable="true" MinCharacters="0" MaxItems="@MaxItems" ResetValueOnEmptyText="true"
                  CoerceValue="@(!HasList)" CoerceText="@HasList"

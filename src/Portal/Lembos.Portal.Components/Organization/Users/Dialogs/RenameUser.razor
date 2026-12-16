@@ -8,7 +8,7 @@
     <ChildContent Context="errors">
         <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true"
-                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" />
+                      Error="@errors.Has(NameField)" ErrorText="@errors.First(NameField)" ErrorId="@errors.IdOf(NameField)" />
     </ChildContent>
 </EntityFormDialog>
 

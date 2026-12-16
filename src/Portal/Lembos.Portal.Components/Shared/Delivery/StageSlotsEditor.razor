@@ -35,7 +35,7 @@
                 @if (chosen && Own is { } own)
                 {
                     <div class="slots-editor-round">
-                        <MudSelect T="int" Value="@RoundOf(own, slot.Name)" Dense="true" Margin="Margin.Dense"
+                        <MudSelect AdornmentAriaLabel="Show options" T="int" Value="@RoundOf(own, slot.Name)" Dense="true" Margin="Margin.Dense"
                                    Variant="Variant.Text" Label="Round" AnchorOrigin="Origin.BottomRight"
                                    ValueChanged="@(round => MoveAsync(own, slot.Name, round))">
                             @for (var round = 1; round <= RoundCount(own); round++)

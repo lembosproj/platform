@@ -20,7 +20,7 @@
     <ChildContent Context="errors">
         <GroupPicker Value="@_owner" ValueChanged="@(value => _owner = value)" Required="true"
                      Label="Owned by"
-                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)"
+                     Error="@errors.Has(OwnerField)" ErrorText="@errors.First(OwnerField)" ErrorId="@errors.IdOf(OwnerField)"
                      HelperText="@($"Who may state what this {Noun} needs. Not necessarily whoever owns the catalogue entry.")" />
     </ChildContent>
 </EntityFormDialog>

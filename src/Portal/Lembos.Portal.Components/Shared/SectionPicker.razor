@@ -7,17 +7,17 @@
 <div class="section-picker-box">
 @* FullWidth widens the button; RelativeWidth widens the list under it to match, which FullWidth alone does not. *@
 <MudMenu FullWidth="true" RelativeWidth="DropdownWidth.Adaptive" AnchorOrigin="Origin.BottomLeft"
-         TransformOrigin="Origin.TopLeft" Dense="true"
-         OpenChanged="@(open => _open = open)">
+         TransformOrigin="Origin.TopLeft" Dense="true">
     <ActivatorContent Context="menu">
-        <button type="button" class="section-picker" aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")"
-                aria-label="@($"{Label}: {Current?.Label}")" @onclick="@(args => menu.ToggleAsync(args))">
-            @if (Current is { } current)
-            {
-                @Row(current)
-            }
-            <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
-        </button>
+        <MenuTrigger Name="@($"{Label}: {Current?.Label}")">
+            <span class="section-picker" @onclick="@(args => menu.ToggleAsync(args))">
+                @if (Current is { } current)
+                {
+                    @Row(current)
+                }
+                <MudIcon Icon="@LembosIcons.Ui.Dropdown" Size="Size.Small" />
+            </span>
+        </MenuTrigger>
     </ActivatorContent>
     <ChildContent>
         @for (var index = 0; index < Options.Count; index++)

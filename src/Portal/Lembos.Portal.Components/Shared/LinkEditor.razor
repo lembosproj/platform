@@ -36,7 +36,7 @@
                           Label="URL" Variant="Variant.Text" Margin="Margin.Dense" Immediate="true"
                           Required="true" Placeholder="https://…"
                           Error="@(IsBlank(link.Url) && !IsBlank(link.Title))"
-                          ErrorText="A link needs an address." />
+                          ErrorText="A link needs an address." ErrorId="@($"{_id}-link-{index}-error")" />
 
             <MudTooltip Text="Remove">
                 <MudIconButton Icon="@LembosIcons.Ui.Delete" Size="Size.Small" Color="Color.Default"
@@ -47,6 +47,9 @@
 </div>
 
 @code {
+    /// <summary>This instance's prefix for the ids its fields' errors are drawn with, so two on a page stay apart.</summary>
+    private readonly string _id = $"field-{Guid.NewGuid():N}";
+
     [Parameter] public string Label { get; set; } = "Links";
 
     [Parameter] public IReadOnlyList<EntityLinkInput> Values { get; set; } = [];

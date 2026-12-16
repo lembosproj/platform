@@ -15,7 +15,7 @@
     <ChildContent Context="errors">
         <BusinessDomainPicker Value="@_parent" ValueChanged="@(value => _parent = value)" Exclude="@Id"
                               Error="@(errors.Has(ParentField) || errors.Has(GeneralField))"
-                              ErrorText="@(errors.First(ParentField) ?? errors.First(GeneralField))"
+                              ErrorText="@(errors.First(ParentField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(ParentField)"
                               HelperText="Clear the field to make this a top-level domain." />
     </ChildContent>
 </EntityFormDialog>

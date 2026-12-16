@@ -44,6 +44,9 @@
     /// <summary>What it is: a content type or a file name. Shown in the bar.</summary>
     [Parameter] public string? Label { get; set; }
 
+    /// <summary>What a screen reader calls the viewer, such as "Response". Without it, <see cref="Label"/>.</summary>
+    [Parameter] public string? AccessibleName { get; set; }
+
     /// <summary>
     /// Whether the bar with the label and the copy button is drawn. Off where the page around it holds both, as the
     /// API playground's answer does.
@@ -129,7 +132,7 @@
         var ready = _editorReady
             ? await SetValueAndKeep()
             : await Interop.CreateEditorAsync(_editorId, Content, ContentType ?? Label, readOnly: true,
-                dark: Layout.IsDarkMode, maxHeight: Fill ? null : MaxHeight);
+                dark: Layout.IsDarkMode, maxHeight: Fill ? null : MaxHeight, label: AccessibleName ?? Label);
 
         if (ready == _editorReady)
             return;

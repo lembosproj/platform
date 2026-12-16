@@ -65,7 +65,7 @@
         @* A line of its own, at a column's width: what each way of publishing needs starts on the line under it. *@
         <BuilderField Label="Publisher" Wide="true">
             <div style="width:calc(50% - .625rem)">
-            <MudSelect T="string" Value="@Draft.Source" ValueChanged="@SourceChanged" Variant="Variant.Text" Margin="Margin.Dense"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Draft.Source" ValueChanged="@SourceChanged" Variant="Variant.Text" Margin="Margin.Dense"
                        Dense="true" aria-label="Publisher" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="@SourceLabel">
                 @foreach (var (source, label, publisher) in Sources)
                 {

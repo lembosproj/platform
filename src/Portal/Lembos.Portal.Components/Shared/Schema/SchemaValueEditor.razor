@@ -17,7 +17,7 @@
         break;
 
     case JsonSchemaType.Choice:
-        <MudSelect T="string" Value="@Scalar" ValueChanged="@SetText" Variant="Variant.Text" Margin="Margin.Dense"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Scalar" ValueChanged="@SetText" Variant="Variant.Text" Margin="Margin.Dense"
                    Dense="true" Clearable="true" Placeholder="@Placeholder" aria-label="@(Label ?? "Value")">
             @foreach (var choice in Node.Choices)
             {
@@ -27,7 +27,7 @@
         break;
 
     case JsonSchemaType.Boolean:
-        <MudSelect T="string" Value="@Scalar" ValueChanged="@SetBoolean" Variant="Variant.Text" Margin="Margin.Dense"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@Scalar" ValueChanged="@SetBoolean" Variant="Variant.Text" Margin="Margin.Dense"
                    Dense="true" Clearable="true" Placeholder="@Placeholder" aria-label="@(Label ?? "Value")">
             <MudSelectItem T="string" Value="@("true")">true</MudSelectItem>
             <MudSelectItem T="string" Value="@("false")">false</MudSelectItem>
@@ -37,7 +37,7 @@
     case JsonSchemaType.Integer or JsonSchemaType.Number:
         <MudTextField T="string" Value="@(_malformed ? _typed : Scalar)" ValueChanged="@SetNumber" Variant="Variant.Text" Margin="Margin.Dense"
                       Immediate="true" InputMode="InputMode.numeric" Placeholder="@Placeholder" AutoFocus="@AutoFocus"
-                      Error="@_malformed" ErrorText="Not a number." Class="contract-code-field"
+                      Error="@_malformed" ErrorText="Not a number." ErrorId="@($"{_id}-error")" Class="contract-code-field"
                       aria-label="@(Label ?? "Value")" />
         break;
 
@@ -58,12 +58,15 @@
     default:
         <MudTextField T="string" Value="@Value" ValueChanged="@ValueChanged" Variant="Variant.Text"
                       Margin="Margin.Dense" Immediate="true" Placeholder="@(Placeholder ?? "As JSON — a string is quoted.")" AutoFocus="@AutoFocus"
-                      Error="@(Malformed is not null)" ErrorText="@Malformed" Class="contract-code-field"
+                      Error="@(Malformed is not null)" ErrorText="@Malformed" ErrorId="@($"{_id}-error")" Class="contract-code-field"
                       aria-label="@(Label ?? "Value")" />
         break;
 }
 
 @code {
+    /// <summary>This instance's prefix for the ids its fields' errors are drawn with, so two on a page stay apart.</summary>
+    private readonly string _id = $"field-{Guid.NewGuid():N}";
+
     /// <summary>The JSON Schema fragment the value is of, or null for any.</summary>
     [Parameter] public string? TypeSchema { get; set; }
 

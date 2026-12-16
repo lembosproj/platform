@@ -3,10 +3,10 @@
 <EntityFormDialog ConfirmLabel="Save" SuccessMessage="Category changed." OnSubmit="@Submit"
                   Description="What kind of guardrail this is. Used to find it, and by the facts its rules can read.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_category" Label="Category" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_category" Label="Category" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true"
                    Error="@(errors.Has(CategoryField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(CategoryField) ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First(CategoryField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(CategoryField)">
             @foreach (var category in PolicyVocabulary.Categories)
             {
                 <MudSelectItem T="string" Value="@category">@PolicyVocabulary.Label(category)</MudSelectItem>

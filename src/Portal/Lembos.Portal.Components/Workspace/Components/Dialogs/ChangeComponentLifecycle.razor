@@ -12,10 +12,10 @@
 <EntityFormDialog ConfirmLabel="Change lifecycle" SuccessMessage="Lifecycle changed." OnSubmit="@Submit"
                   Description="Governance policies are scoped by lifecycle. Changing it changes which rules apply to this component from now on.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_lifecycle" Label="Lifecycle" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true"
                    Error="@(errors.Has(LifecycleField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(LifecycleField) ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First(LifecycleField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(LifecycleField)">
             @foreach (var stage in LifecycleStages.All)
             {
                 <MudSelectItem T="string" Value="@stage">@stage</MudSelectItem>

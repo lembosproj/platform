@@ -88,9 +88,9 @@ public class TeamsNotificationSettingsTests : PortalTestContext
     private void Open(string dialog, string? subject = null) =>
         Navigation.NavigateTo($"/notifications?tab={TabKeys.Settings}&dialog={dialog}{(subject is null ? "" : $"&for={subject}")}");
 
-    /// <summary>What each button says, its mark's first word joined back to the rest.</summary>
+    /// <summary>What each button says, its mark's first word joined back to the rest, and the name of each menu.</summary>
     private static List<string> Buttons(IRenderedComponent<NotificationSettingsTab> tab) =>
-        [.. tab.FindAll("button").Select(button => button.TextContent.Trim())];
+        [.. tab.FindAll("button").Select(button => button.TextContent.Trim()), .. tab.MenuNames()];
 
     private Task Press(string label) =>
         _dialogs.FindAll("button").Single(button => button.TextContent.Contains(label)).ClickAsync(new MouseEventArgs());
@@ -139,7 +139,7 @@ public class TeamsNotificationSettingsTests : PortalTestContext
         tab.WaitForAssertion(() => Assert.Contains("Edit Teams", Buttons(tab)));
 
         // When
-        await tab.FindAll("button").Single(button => button.TextContent.Contains("Edit Teams")).ClickAsync(new MouseEventArgs());
+        await tab.MenuNamed("Edit Teams").ClickAsync(new MouseEventArgs());
 
         // Then
         _popovers.WaitForAssertion(() => Assert.IsNotEmpty(_popovers.FindAll(".mud-menu-item")));
@@ -207,7 +207,7 @@ public class TeamsNotificationSettingsTests : PortalTestContext
         tab.WaitForAssertion(() =>
         {
             Assert.Contains("Platform › Alerts", tab.Markup);
-            Assert.IsNotEmpty(tab.FindAll("button[aria-label='Edit Platform › Alerts']"));
+            Assert.Contains("Edit Platform › Alerts", tab.MenuNames());
         });
     }
 }

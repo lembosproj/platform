@@ -31,7 +31,7 @@
                 What an environment reads instead of every environment's values — or one slot there, over its environment's.
             </MudText>
 
-            <MudSelect T="Guid?" Value="@_environmentId" ValueChanged="@EnvironmentChanged" Label="Environment" Variant="Variant.Text" Margin="Margin.Dense"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" Value="@_environmentId" ValueChanged="@EnvironmentChanged" Label="Environment" Variant="Variant.Text" Margin="Margin.Dense"
                        Dense="true" Required="true">
                 @foreach (var environmentId in Addable.Select(layer => layer.EnvironmentId!.Value).Distinct())
                 {
@@ -41,7 +41,7 @@
 
             @if (_environmentId is { } chosen)
             {
-                <MudSelect T="string" @bind-Value="_slot" Label="For" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Class="mt-3"
+                <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_slot" Label="For" Variant="Variant.Text" Margin="Margin.Dense" Dense="true" Class="mt-3"
                            HelperText="The whole environment, or one slot of it.">
                     @foreach (var layer in Addable.Where(layer => layer.EnvironmentId == chosen))
                     {

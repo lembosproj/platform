@@ -46,7 +46,6 @@ public partial class CheckChip : ComponentBase
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private MudMenu? _menu;
-    private bool _open;
 
     /// <summary>
     /// While a check is running, the chip says so instead of repeating the last answer as if it were current.
@@ -70,7 +69,6 @@ public partial class CheckChip : ComponentBase
         ? $"Checked {RelativeTime.Ago(checkedAt)}. Click for details."
         : "Never checked. Click for details.";
 
-    private void OnOpenChanged(bool open) => _open = open;
 
     private Task CloseAsync() => _menu?.CloseMenuAsync() ?? Task.CompletedTask;
 }

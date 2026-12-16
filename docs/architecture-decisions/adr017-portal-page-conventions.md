@@ -499,9 +499,11 @@ content is still loading is held back briefly, so it appears once, at its own si
 - Where the page renders one of several versions, the one in view is in the URL and the version rows
   link to it.
 - A validation failure shows per-field errors from the outcome's `FieldErrors`.
-- Keyboard reachable, and every icon-only control has an `aria-label`.
+- Keyboard reachable, and every icon-only control has an `aria-label`. A menu's activator is drawn inside
+  `MenuTrigger`, never as a button of its own: MudMenu's element around it is already the menu's button.
 - Readable at 1280px and at tablet width.
 - Both themes checked. A status colour that only works in light mode is a status nobody sees in dark.
+- WCAG 2.1 AA, as far as axe can tell: the browser tests run it on every page they open.
 
 ---
 
@@ -525,8 +527,9 @@ content is still loading is held back briefly, so it appears once, at its own si
   permission gate, URL-carried tab, dialog, search, facet and page state in the base classes, and the
   not-found state of every detail page, found by its route. The browser tests in
   `Lembos.IntegrationTests/Portal` open every kind's list and the detail page of its first row against the
-  sample, in both themes and at desktop and tablet widths, and fail on a failed request or a script error.
-  They prove a page loads, not that it draws the right thing: that is still a reviewer's to check.
+  sample, in both themes and at desktop and tablet widths, and fail on a failed request, a script error or
+  anything axe finds against WCAG 2.1 AA; a sheet is also driven by keyboard, and Escape closes it. They prove
+  a page loads and can be used, not that it draws the right thing: that is still a reviewer's to check.
 - One operation per page is many small selections, and two pages needing near-identical ones duplicate
   them.
 - The four-state discipline makes a trivial read-only page more work than it looks like it should be,

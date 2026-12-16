@@ -11,7 +11,7 @@
         <MudTextField @bind-Value="_memberId" Label="Your Slack member id" Variant="Variant.Text" Margin="Margin.Dense"
                       Required="true" AutoFocus="true" Placeholder="U0123456789"
                       HelperText="On your Slack profile, under ⋮, Copy member ID."
-                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" />
+                      Error="@errors.Has(AddressField)" ErrorText="@errors.First(AddressField)" ErrorId="@errors.IdOf(AddressField)" />
     </ChildContent>
 </EntityFormDialog>
 

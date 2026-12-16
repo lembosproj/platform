@@ -23,7 +23,7 @@
 
         @if (!Restricted)
         {
-            <MudSelect T="string" Value="@_row.Type" ValueChanged="@SetType" Label="Relation"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@_row.Type" ValueChanged="@SetType" Label="Relation"
                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
                 @foreach (var type in CatalogDependencyTypes.All)
                 {
@@ -31,7 +31,7 @@
                 }
             </MudSelect>
 
-            <MudSelect T="string" Value="@_row.TargetType.Slug" ValueChanged="@SetTargetType" Label="Type"
+            <MudSelect AdornmentAriaLabel="Show options" T="string" Value="@_row.TargetType.Slug" ValueChanged="@SetTargetType" Label="Type"
                        Variant="Variant.Text" Margin="Margin.Dense" Dense="true">
                 @foreach (var kind in TargetTypes)
                 {

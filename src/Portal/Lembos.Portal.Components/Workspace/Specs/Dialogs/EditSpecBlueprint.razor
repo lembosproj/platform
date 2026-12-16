@@ -29,7 +29,7 @@
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">@refusal</MudAlert>
             }
 
-            <MudSelect T="Guid?" @bind-Value="_builtAgainst" Label="Built against" Variant="Variant.Text"
+            <MudSelect AdornmentAriaLabel="Show options" T="Guid?" @bind-Value="_builtAgainst" Label="Built against" Variant="Variant.Text"
                        Margin="Margin.Dense" Dense="true" Required="true"
                        HelperText="@($"The version of {blueprint.QualifiedName} it runs, and that its values are checked against. They are kept as they are when it changes.")">
                 @foreach (var version in blueprint.Versions)

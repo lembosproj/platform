@@ -18,10 +18,12 @@
     <ActivatorContent>
         @* The badge around the button, not inside it: the button's ripple clips whatever is outside it, which cut off a
            two-character count. Its stylesheet sets it on the glyph's corner rather than the button's. *@
-        <MudBadge Content="@BadgeText" Visible="@(Inbox.Unread is > 0)" Color="Color.Error" Overlap="true" Bordered="true">
-            <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.Ui.Notifications" Color="Color.Inherit"
-                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = Label })" />
-        </MudBadge>
+        <MenuTrigger Name="@Label">
+            <MudBadge Content="@BadgeText" Visible="@(Inbox.Unread is > 0)" Color="Color.Error" Overlap="true" Bordered="true">
+                <MudIconButton OnClick="@context.ToggleAsync" Icon="@LembosIcons.Ui.Notifications" Color="Color.Inherit"
+                               HtmlTag="span" />
+            </MudBadge>
+        </MenuTrigger>
     </ActivatorContent>
     <ChildContent>
         <div class="notification-glance">

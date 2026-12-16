@@ -9,11 +9,11 @@
     and the server does the narrowing it is already able to do.
 *@
 
-<MudAutocomplete T="GroupOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
+<MudAutocomplete AdornmentAriaLabel="Show options" T="GroupOption" Label="@Label" Value="@Value" ValueChanged="@ValueChanged"
                  SearchFunc="@Search" ToStringFunc="@(option => option?.Name ?? string.Empty)"
                  Variant="Variant.Text" Margin="Margin.Dense" Clearable="true"
                  ResetValueOnEmptyText="true" CoerceText="true" MinCharacters="0"
-                 Error="@Error" ErrorText="@ErrorText" Required="@Required"
+                 Error="@Error" ErrorText="@ErrorText" ErrorId="@ErrorId" Required="@Required"
                  HelperText="@Helper" Dense="true">
     <ItemTemplate Context="option">
         <div class="d-flex align-center" style="gap:.5rem">
@@ -53,6 +53,9 @@
     [Parameter] public bool Error { get; set; }
 
     [Parameter] public string? ErrorText { get; set; }
+
+    /// <summary>The id of the refusal as it is drawn, which the field names so a screen reader reads the two together.</summary>
+    [Parameter] public string? ErrorId { get; set; }
 
     /// <summary>
     /// By default, the text names the rule that most often refuses a choice made here.

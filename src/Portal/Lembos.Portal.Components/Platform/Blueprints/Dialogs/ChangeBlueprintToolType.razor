@@ -10,10 +10,10 @@
 <EntityFormDialog ConfirmLabel="Change tool" SuccessMessage="Tool changed." OnSubmit="@Submit"
                   Description="What new versions are expected to use. Versions already published keep the tool they pinned.">
     <ChildContent Context="errors">
-        <MudSelect T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
+        <MudSelect AdornmentAriaLabel="Show options" T="string" @bind-Value="_tool" Label="Tool" Variant="Variant.Text"
                    Margin="Margin.Dense" Dense="true"
                    Error="@(errors.Has(ToolField) || errors.Has(GeneralField))"
-                   ErrorText="@(errors.First(ToolField) ?? errors.First(GeneralField))">
+                   ErrorText="@(errors.First(ToolField) ?? errors.First(GeneralField))" ErrorId="@errors.IdOf(ToolField)">
             @foreach (var tool in Tools.All)
             {
                 <MudSelectItem T="string" Value="@tool">
