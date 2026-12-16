@@ -147,6 +147,10 @@ mechanics are covered in `Rendering/`. Add bUnit tests for logic the page owns �
 vocabulary mapping, anything in a `.cs` beside the page (see `ComponentReleasesTests`,
 `OverviewModelTests`).
 
+`Lembos.IntegrationTests/Portal` opens every kind in `EntityTypes` in a browser, so a new kind's list and detail
+page are visited without a change there. A new flow worth guarding across pages — a sheet that creates and edits,
+say — gets a test beside `PortalSheetTests`.
+
 ```bash
 dotnet test --project tests/Portal/Lembos.Portal.Components.Tests
 ```

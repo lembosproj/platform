@@ -16,6 +16,8 @@
     <PackageReference Include="Aspire.Hosting.Testing" />
     <PackageReference Include="Aspire.Npgsql" />
     <PackageReference Include="AWSSDK.IdentityManagement" />
+    <!-- The Portal's end-to-end tests drive a browser against the same started platform (Portal/). -->
+    <PackageReference Include="Microsoft.Playwright" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +25,8 @@
     <ProjectReference Include="..\..\..\src\AppHost\Lembos.AppHost\Lembos.AppHost.csproj"
                       IsAspireProjectResource="false" Aliases="apphost" />
     <ProjectReference Include="..\..\..\src\Shared\Lembos.Core\Lembos.Core.csproj" />
+    <!-- For EntityTypes: the page tests visit every kind the Portal has pages for, so a new kind is covered by itself. -->
+    <ProjectReference Include="..\..\..\src\Portal\Lembos.Portal.Components\Lembos.Portal.Components.csproj" />
     <ProjectReference Include="..\..\..\src\Identity\Lembos.Identity.Client\Lembos.Identity.Client.csproj" />
     <ProjectReference Include="..\..\..\src\Orchestrator\Lembos.Orchestrator.Domain\Lembos.Orchestrator.Domain.csproj" />
     <!--

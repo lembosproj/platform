@@ -129,6 +129,8 @@ dotnet test --solution Lembos.slnx --no-build --no-progress --output detailed \
 `Lembos.IntegrationTests` boots the AppHost through `Aspire.Hosting.Testing` and needs Docker. It
 picks its own gateway ports, so it can run beside `aspire start`. On Linux, if HTTPS calls fail with
 certificate errors, export `SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs` as CI does.
+Its `Portal/` tests drive the installed Chrome through Playwright; `LEMBOS_E2E_HEADED=1` shows the window, and a
+failing one keeps a screenshot among the test results.
 
 A failing test is never "flaky" until proven: rerun it once alone, and if it fails again, it is real.
 Never skip, ignore, or delete a test to get green.

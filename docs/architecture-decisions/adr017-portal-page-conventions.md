@@ -523,8 +523,10 @@ content is still loading is held back briefly, so it appears once, at its own si
   easy; they do not make the wrong thing impossible, and a page that renders its own spinner compiles.
   bUnit tests in `Lembos.Portal.Components.Tests` hold the shared part: the four states and retry, the
   permission gate, URL-carried tab, dialog, search, facet and page state in the base classes, and the
-  not-found state of every detail page, found by its route. What a page draws once its data has
-  arrived is still a reviewer's to check.
+  not-found state of every detail page, found by its route. The browser tests in
+  `Lembos.IntegrationTests/Portal` open every kind's list and the detail page of its first row against the
+  sample, in both themes and at desktop and tablet widths, and fail on a failed request or a script error.
+  They prove a page loads, not that it draws the right thing: that is still a reviewer's to check.
 - One operation per page is many small selections, and two pages needing near-identical ones duplicate
   them.
 - The four-state discipline makes a trivial read-only page more work than it looks like it should be,

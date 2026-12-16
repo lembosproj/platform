@@ -546,6 +546,8 @@ public static class LembosApp
         if (_app is null)
             return;
 
+        await Portal.PortalBrowser.CloseAsync();
+
         // Bounded, so a container that will not stop fails the cleanup instead of holding the job open. The
         // session-lifetime containers go with the runner either way.
         await _app.DisposeAsync().AsTask().WaitAsync(StopTimeout, testContext.CancellationToken);
