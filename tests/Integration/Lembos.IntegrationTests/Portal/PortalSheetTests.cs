@@ -107,6 +107,6 @@ public sealed partial class PortalSheetTests
     [GeneratedRegex("lowercase alphanumerics and hyphens")]
     private static partial Regex NameRule();
 
-    [GeneratedRegex("Owner.* is required")]
+    [GeneratedRegex("'Owner' is required")]
     private static partial Regex OwnerRule();
 }
