@@ -11,6 +11,12 @@ namespace Lembos.IntegrationTests.Portal;
 /// sign-in per page would also test the sign-in more than the page. Chrome as installed, not a browser Playwright
 /// downloads, because GitHub's runners and a developer's machine both have it; <c>LEMBOS_E2E_BROWSER_CHANNEL</c>
 /// names another, and an empty value takes Playwright's own Chromium. <c>LEMBOS_E2E_HEADED</c> shows the window.
+/// <para>
+/// The browser accepts the development certificate without trusting it. Chrome on Linux reads its own certificate
+/// store, not the directory CI trusts the certificate in for .NET, and every page failed there with
+/// ERR_CERT_AUTHORITY_INVALID. That the certificate validates is the fixture's HTTP clients' to assert, not the
+/// page tests'.
+/// </para>
 /// </remarks>
 internal static class PortalBrowser
 {
@@ -31,6 +37,7 @@ internal static class PortalBrowser
         var browser = await BrowserAsync();
         var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
+            IgnoreHTTPSErrors = true,
             StorageState = _signedIn,
             ColorScheme = scheme,
             ViewportSize = size
@@ -43,7 +50,7 @@ internal static class PortalBrowser
     public static async Task<IPage> SignedOutAsync(ColorScheme scheme = ColorScheme.Light)
     {
         var browser = await BrowserAsync();
-        var context = await browser.NewContextAsync(new BrowserNewContextOptions { ViewportSize = Desktop, ColorScheme = scheme });
+        var context = await browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, ViewportSize = Desktop, ColorScheme = scheme });
         return await context.NewPageAsync();
     }
 
@@ -87,7 +94,7 @@ internal static class PortalBrowser
                 Headless = Environment.GetEnvironmentVariable("LEMBOS_E2E_HEADED") is null
             });
 
-            var context = await _browser.NewContextAsync(new BrowserNewContextOptions { ViewportSize = Desktop });
+            var context = await _browser.NewContextAsync(new BrowserNewContextOptions { IgnoreHTTPSErrors = true, ViewportSize = Desktop });
             var page = await context.NewPageAsync();
             await SignInAsync(page);
             _signedIn = await context.StorageStateAsync();
