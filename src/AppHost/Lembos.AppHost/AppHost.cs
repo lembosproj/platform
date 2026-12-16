@@ -171,6 +171,9 @@ var aws = !emulated.Contains(SampleDataSection.AwsCloud) ? null : builder.AddFlo
     // The name the services reach it by, which the seeded accounts name too. Floci 2.x reads the first label of a name it
     // does not know as an S3 bucket — floci-aws-lembos — so without this every S3 call there was refused: no such bucket.
     .WithEnvironment("FLOCI_DNS_EXTRA_SUFFIXES", "floci-aws-lembos.dev.localhost")
+    // Pods take addresses in their cluster's VPC, as with the VPC CNI on EKS. On k3s's own pod network a load balancer
+    // reaches only NodePorts, and the sample's Ingresses are backed by ClusterIP Services, so none of them answered.
+    .WithEnvironment("FLOCI_SERVICES_EKS_VPC_POD_NETWORK", "true")
     // Where the sample's services answer: an Ingress's load balancer listens on Floci's port 80 and picks the cluster by
     // host, such as http://order-api-default.sandbox.northwind.dev.localhost:4481. Not 4480, which the deploy
     // repository's lab publishes, so the two can run at once.

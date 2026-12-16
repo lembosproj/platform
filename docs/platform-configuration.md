@@ -174,9 +174,10 @@ Each environment publishes its services under its own name and `ingressDomain`, 
 northwind/sandbox's `order-api` in the slot `default` is at `order-api-default.sandbox.northwind.<ingressDomain>`. The
 default, `example.com`, reaches nothing, so a service the sample deploys answers only to a domain whose names reach the
 environment's load balancers. With the AWS emulator, the app host sets `dev.localhost`, which a browser sends to this
-machine, and `ingressPort` 4481, where it publishes the emulator's load balancers; the deploy repository's lab uses 4480. Each service's `url` output is its address, with that
-port: `http://order-api-default.sandbox.northwind.dev.localhost:4480`. On AWS each environment is built in EKS Auto
-Mode, which gives each Ingress its own load balancer.
+machine, and `ingressPort` 4481, where it publishes the emulator's load balancers; the deploy repository's lab uses
+4480. Each service's `url` output is its address, with that port: `http://order-api-default.sandbox.northwind.dev.localhost:4481`.
+On AWS each environment is built in EKS Auto Mode, which gives each Ingress its own load balancer. The emulator routes
+it to the Service's pods, which take addresses in the cluster's VPC.
 
 On AWS both targets name the local AWS emulator, which only the app host runs, unless `accountId` names a real
 account. A real account is reached at AWS's own endpoints, in eu-west-1, and the sample keeps no secret for it. With
