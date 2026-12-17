@@ -547,7 +547,9 @@ public sealed class WorkflowDetailReader(
     }
 
     /// <summary>
-    /// A provision of an environment that builds no published version: a person rebuilding its levels.
+    /// A provision of an environment that builds no published version: a person building again what a teardown took.
+    /// One that builds the foundation is a Rebuild, since a slot does not stand without it; one that builds slots on a
+    /// standing foundation is their Recreate.
     /// </summary>
     private static string RecreateTitle(InstanceWorkflow workflow)
     {
@@ -556,7 +558,9 @@ public sealed class WorkflowDetailReader(
             .Select(group => group.SlotName)
             .ToList();
 
-        return slots.Count > 0 ? $"Recreate {string.Join(", ", slots)}" : "Recreate the foundation";
+        return workflow.InstanceStepGroups.Any(group => group.Level == InstanceType.Foundation)
+            ? slots.Count > 0 ? $"Rebuild the foundation and {string.Join(", ", slots)}" : "Rebuild the foundation"
+            : $"Recreate {string.Join(", ", slots)}";
     }
 
     /// <summary>

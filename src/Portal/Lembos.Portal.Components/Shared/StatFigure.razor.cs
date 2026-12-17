@@ -27,12 +27,6 @@ public partial class StatFigure : ComponentBase
     [Parameter] public string? Href { get; set; }
 
     /// <summary>
-    /// The one act that answers what the figure says, such as Rebuild under "torn down", drawn under the value. Only for
-    /// a figure that links nowhere: a button inside a link would be two targets in one.
-    /// </summary>
-    [Parameter] public RenderFragment? Act { get; set; }
-
-    /// <summary>
     /// How this figure is shown: ordinary, or needing attention.
     /// </summary>
     /// <remarks>

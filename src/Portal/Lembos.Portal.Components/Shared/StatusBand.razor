@@ -23,6 +23,10 @@
 <SectionContent SectionName="@OverviewSection">
     @* A card like the Overview's others, so its title is a heading a screen reader can move to. *@
     <DetailCard Title="At a glance" Icon="@LembosIcons.Ui.AtAGlance" IconColor="Color.Success">
+        @if (Alert is not null)
+        {
+            <div class="status-band-alert">@Alert</div>
+        }
         <div class="status-band">@ChildContent</div>
     </DetailCard>
 </SectionContent>

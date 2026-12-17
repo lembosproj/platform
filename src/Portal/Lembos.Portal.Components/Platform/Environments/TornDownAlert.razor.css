@@ -1,0 +1,31 @@
+/*
+    What happened as the title, what it means under it, and the act at the end of the line where a reader looks for it.
+    MudAlert's message area grows only to fit what is in it, so it is told to take the line, and the act reaches its end.
+*/
+.torn-down-alert-box ::deep .mud-alert-message {
+    flex: 1;
+}
+
+.torn-down-alert {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    width: 100%;
+}
+
+.torn-down-alert-text {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    flex: 1;
+    min-width: 16rem;
+}
+
+.torn-down-alert-title {
+    font-weight: 600;
+}
+
+.torn-down-alert-detail {
+    color: var(--mud-palette-text-secondary);
+}

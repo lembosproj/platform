@@ -54,9 +54,3 @@
 .stat-figure-link:focus-visible {
     background: color-mix(in srgb, var(--mud-palette-text-primary) 8%, transparent);
 }
-
-/* The act sits at the foot of the tile, after what it answers. */
-.stat-figure-act {
-    display: flex;
-    margin-top: .25rem;
-}

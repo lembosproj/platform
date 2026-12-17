@@ -129,6 +129,10 @@ query GetEnvironment($id: UUID!) {
       id
       slotName
       lifecycle
+      # What stands, as the server says it, as for the foundation: a slot a failed build left part-made is not "nothing".
+      standing {
+        ...InstanceStandingFields
+      }
       isOutOfDate
       # Whether the realisation stands, and whether new work may land on it. Two facts rather than one: a live
       # slot that is cordoned takes rollouts and no new placements.

@@ -3,14 +3,14 @@ using Microsoft.AspNetCore.Components;
 
 namespace Lembos.Portal.Components.Platform.Environments;
 
-public partial class TornDownFigure : ComponentBase
+public partial class TornDownAlert : ComponentBase
 {
     /// <summary>What Rebuild brings back, as the server says it, for an environment that is torn down.</summary>
     [Parameter, EditorRequired] public IGetEnvironment_Environment_Rebuild Rebuild { get; set; } = null!;
 
     [Parameter] public EventCallback OnRebuild { get; set; }
 
-    /// <summary>What the tile means, and what Rebuild does or why it cannot run now.</summary>
+    /// <summary>What being torn down means here, and what Rebuild does or why it cannot run now.</summary>
     internal string Explained =>
         "Nothing stands, and publishing builds nothing here. "
         + (Rebuild.Refusal ?? $"Rebuild builds the foundation and {SlotsInWords(Rebuild.SlotNames)} again, as one build.");

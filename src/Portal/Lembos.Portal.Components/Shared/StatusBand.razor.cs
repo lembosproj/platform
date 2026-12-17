@@ -15,4 +15,10 @@ public partial class StatusBand : ComponentBase
     /// like two bands, and a reader stops treating it as one answer.
     /// </remarks>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>
+    /// What happened that changes how every figure above reads, such as the environment being torn down, and the act
+    /// that answers it. Drawn above the figures, in the same card, so it is read first. Null for none.
+    /// </summary>
+    [Parameter] public RenderFragment? Alert { get; set; }
 }

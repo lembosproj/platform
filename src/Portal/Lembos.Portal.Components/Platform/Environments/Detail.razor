@@ -85,7 +85,8 @@
                 fact, neither a link to the slot in question. The band says it once, and the cards beneath say
                 which slot and what about it.
             *@
-            <StatusBand>
+            @* A torn-down environment is said above the figures, which are read against it, with Rebuild at its end. *@
+            <StatusBand Alert="@(environment.Rebuild is { } rebuild ? TornDownAlertOf(rebuild) : null)">
                 <StatFigure Label="Slots" Value="@standing.SlotsFigure"
                             Detail="@standing.SlotsNote"
                             Hint="The slots this environment offers, and whether any wants looking at."
@@ -99,13 +100,10 @@
                                       : null)"
                             Tone="@(environment.EffectiveVersion is null ? Color.Warning : Color.Default)" />
 
-                @* The build, not one of its levels: a build is what publishing or a Recreate asked for, its levels its groups.
-                   Over a torn-down environment its result says nothing of what stands, so the foundation is said instead. *@
-                @if (environment.Rebuild is { } rebuild)
-                {
-                    <TornDownFigure Rebuild="@rebuild" OnRebuild="@(() => OpenDialogByKey(RebuildDialogKey))" />
-                }
-                else
+                @* The build, not one of its levels: a build is what publishing, a Rebuild or a Recreate asked for, its levels
+                   its groups. Left out over a torn-down environment, whose last build says nothing of what stands: the alert
+                   above the figures says what does. *@
+                @if (environment.Rebuild is null)
                 {
                     <StatFigure Label="Last build" Value="@LastBuildFigure"
                                 Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
@@ -694,6 +692,15 @@
             command: async () => MutationOutcome.From(await Orchestrator.RecreateEnvironmentInstance
                 .ExecuteAsync(new RecreateEnvironmentInstanceInput { Id = slot.Id }), data => data.RecreateEnvironmentInstance)));
 
+    /// <summary>The alert at the top of "At a glance" for a torn-down environment, with Rebuild.</summary>
+    /// <remarks>Its callback is a typed member: a lambda handed to a component in an @code template fails to build.</remarks>
+    private RenderFragment TornDownAlertOf(IGetEnvironment_Environment_Rebuild rebuild) => __builder =>
+    {
+        <TornDownAlert Rebuild="@rebuild" OnRebuild="@OpenRebuild" />
+    };
+
+    private EventCallback OpenRebuild => EventCallback.Factory.Create(this, () => OpenDialogByKey(RebuildDialogKey));
+
     /// <summary>
     /// Builds a torn-down environment again: the foundation and every slot the server says its teardown took, in one
     /// provision.
@@ -703,7 +710,7 @@
             ? Task.CompletedTask
             : ConfirmAsync(
                 title: $"Rebuild {environment.QualifiedName}?",
-                message: $"The foundation and {TornDownFigure.SlotsInWords(rebuild.SlotNames)} are built again from "
+                message: $"The foundation and {TornDownAlert.SlotsInWords(rebuild.SlotNames)} are built again from "
                          + $"{environment.EffectiveVersion?.VersionTag ?? "the version in force"}, as one build — as they "
                          + "are declared now, on the targets the version names now.",
                 consequence: EnvironmentStages.IsProduction(environment.Stage)

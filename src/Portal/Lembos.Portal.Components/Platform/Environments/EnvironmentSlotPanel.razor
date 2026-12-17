@@ -58,32 +58,34 @@
             has to be cleared first.
         *@
         var declaredNow = EnvironmentStanding.DeclaredSlot(Environment.EffectiveVersion, standingSlot.SlotName);
-        <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-3"
+        <div class="slot-torn-down-box">
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3"
                   Icon="@LembosIcons.Ui.Delete">
             <div class="slot-torn-down">
-                <MudText Typo="Typo.body2">
-                    Torn down <Timestamp Value="@standingSlot.Audit?.LastModifiedAt" />.
-                    Nothing stands here, so work placed on this slot has nowhere to run.
-                    <MudLink Href="@LatestWorkHref(standingSlot)" Typo="Typo.body2">See the teardown</MudLink>.
-                    @if (declaredNow is null)
-                    {
-                        <span> The version in force no longer declares it, so there is nothing to recreate it as.</span>
-                    }
-                </MudText>
+                <div class="slot-torn-down-text">
+                    <span class="slot-torn-down-title">Torn down <Timestamp Value="@standingSlot.Audit?.LastModifiedAt" /></span>
+                    <span class="slot-torn-down-detail">
+                        Nothing stands here, so work placed on this slot has nowhere to run.
+                        @if (declaredNow is null)
+                        {
+                            <span> The version in force no longer declares it, so there is nothing to recreate it as.</span>
+                        }
+                        <MudLink Href="@LatestWorkHref(standingSlot)" Typo="Typo.body2">See the teardown</MudLink>
+                    </span>
+                </div>
                 @if (ShowsActs && declaredNow is not null)
                 {
-                    <div class="d-flex" style="gap:.5rem">
-                        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentInstancesWrite">
-                            <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint"
-                                       StartIcon="@LembosIcons.Ui.Restore"
-                                       OnClick="@(() => OnRecreate.InvokeAsync(standingSlot))">
-                                Recreate
-                            </MudButton>
-                        </PermissionView>
-                    </div>
+                    <PermissionView Permission="@PermissionNames.DeliveryEnvironmentInstancesWrite">
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning"
+                                   StartIcon="@LembosIcons.Ui.Restore"
+                                   OnClick="@(() => OnRecreate.InvokeAsync(standingSlot))">
+                            Recreate
+                        </MudButton>
+                    </PermissionView>
                 }
             </div>
         </MudAlert>
+        </div>
     }
 
 }
@@ -197,7 +199,17 @@ else
                         <Timestamp Value="@instance.LastHealthyAt" />
                     </Property>
                     <Property Name="Applied">
-                        @if (!instance.IsStanding)
+                        @if (instance.Standing is { Status: StandingStatus.PartlyBuilt, Work: { } stopped })
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Warning">
+                                Partly built: its last build stopped after it began to apply, so part of its level
+                                stands and its state records what. Retry the build, or tear the slot down.
+                            </MudText>
+                            <MudLink Href="@EnvironmentLinks.Workflow(Standing.Environment.Id, stopped.WorkflowId)" Typo="Typo.caption">
+                                See the build that stopped
+                            </MudLink>
+                        }
+                        else if (!instance.IsStanding)
                         {
                             <MudText Typo="Typo.body2" Class="mud-text-secondary">
                                 Nothing of its own is built yet to compare.
@@ -229,7 +241,11 @@ else
                         it belongs with the rest of how it stands.
                     *@
                     <Property Name="Built">
-                        @if (instance is { IsLive: true, IsStanding: false })
+                        @if (instance.Standing is { Status: StandingStatus.PartlyBuilt })
+                        {
+                            <MudText Typo="Typo.body2" Class="mud-text-secondary">No build finished.</MudText>
+                        }
+                        else if (instance is { IsLive: true, IsStanding: false })
                         {
                             @* The landing zone it shares stands; the slot level does not — the build it
                                would date is not there. *@
