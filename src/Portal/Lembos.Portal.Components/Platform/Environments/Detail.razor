@@ -38,7 +38,15 @@
                         @EnvironmentStages.Label(environment.Stage)
                     </MudChip>
                     <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@environment.Type</MudChip>
-                    <StatusChip Value="@environment.Status" Outlined="true" />
+                    @* Torn down is what a reader needs to know of an active environment whose foundation is gone. *@
+                    @if (environment.Rebuild is not null && environment.Status == EnvironmentStatus.Active)
+                    {
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning">Torn down</MudChip>
+                    }
+                    else
+                    {
+                        <StatusChip Value="@environment.Status" Outlined="true" />
+                    }
                 </Chips>
                 <Actions>
                     <EntityActionMenu Items="@ActionsFor(environment)" />
@@ -69,11 +77,6 @@
                 </MudAlert>
             }
 
-            @* A torn-down environment is said before the figures, with Rebuild beside it. *@
-            @if (environment.Rebuild is { } rebuild)
-            {
-                <EnvironmentRebuildNotice Rebuild="@rebuild" OnRebuild="@(() => OpenDialogByKey(RebuildDialogKey))" />
-            }
 
             @*
                 What changed, above the tabs.
@@ -98,11 +101,9 @@
 
                 @* The build, not one of its levels: a build is what publishing or a Recreate asked for, its levels its groups.
                    Over a torn-down environment its result says nothing of what stands, so the foundation is said instead. *@
-                @if (environment.Rebuild is not null)
+                @if (environment.Rebuild is { } rebuild)
                 {
-                    <StatFigure Label="Foundation" Value="torn down"
-                                Hint="Nothing stands here: a teardown took the foundation and every slot on it. Rebuild brings them back."
-                                Tone="Color.Warning" />
+                    <TornDownFigure Rebuild="@rebuild" OnRebuild="@(() => OpenDialogByKey(RebuildDialogKey))" />
                 }
                 else
                 {
@@ -524,6 +525,11 @@
                     Opens(FreezeDialogKey))
                 : new EntityAction("Lift release freeze", LembosIcons.Ui.Run, PermissionNames.DeliveryEnvironmentsWrite,
                     Opens(UnfreezeDialogKey)),
+            // Offered only while the environment is torn down, as the server says; disabled with its reason where it cannot run.
+            .. (environment.Rebuild is { } rebuild
+                ? [new EntityAction("Rebuild", LembosIcons.Ui.Restore, PermissionNames.DeliveryEnvironmentInstancesWrite,
+                    Opens(RebuildDialogKey), DisabledReason: rebuild.Refusal)]
+                : Array.Empty<EntityAction>()),
             // A slot's teardown, asking which slot first: one of the environment's acts, so it is offered where they are.
             new EntityAction("Tear down a slot", LembosIcons.Ui.Delete, PermissionNames.DeliveryEnvironmentsWrite,
                 Opens(ChooseSlotToTearDownDialogKey), Destructive: true,
@@ -697,7 +703,7 @@
             ? Task.CompletedTask
             : ConfirmAsync(
                 title: $"Rebuild {environment.QualifiedName}?",
-                message: $"The foundation and {EnvironmentRebuildNotice.SlotsInWords(rebuild.SlotNames)} are built again from "
+                message: $"The foundation and {TornDownFigure.SlotsInWords(rebuild.SlotNames)} are built again from "
                          + $"{environment.EffectiveVersion?.VersionTag ?? "the version in force"}, as one build — as they "
                          + "are declared now, on the targets the version names now.",
                 consequence: EnvironmentStages.IsProduction(environment.Stage)

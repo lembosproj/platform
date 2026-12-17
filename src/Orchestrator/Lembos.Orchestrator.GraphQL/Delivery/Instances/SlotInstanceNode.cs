@@ -33,6 +33,18 @@ public static partial class SlotInstanceNode
     /// The newest work at this slot, whatever its outcome: a build of the slot, its drain or its teardown. Null when
     /// there is none.
     /// </summary>
+    /// <summary>
+    /// What stands at this slot, or what is being done to it, worked out by the server as for a placement: being
+    /// created, updated or torn down, with the work that holds it; torn down; not built yet; partly built, where its
+    /// last build stopped after it started to change what stands; or out of date or current.
+    /// </summary>
+    [FieldPermission(PermissionNames.AutomationWorkflowsRead)]
+    public static Task<InstanceStandingDto> GetStandingAsync(
+        [Parent] SlotInstanceModel instance,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceFields.StandingAsync(instance, latestGroupExecutionByInstanceId, cancellationToken);
+
     [Operation<ListLatestGroupExecutionsAtQuery>]
     public static Task<GroupExecutionSummaryDto?> GetLatestGroupExecutionAsync(
         [Parent] SlotInstanceModel instance,
@@ -64,6 +76,18 @@ public static partial class FoundationInstanceNode
     /// The newest work at this foundation, whatever its outcome: a build of the foundation or its teardown. Null when
     /// there is none.
     /// </summary>
+    /// <summary>
+    /// What stands at this foundation, or what is being done to it, worked out by the server as for a placement: being
+    /// created, updated or torn down, with the work that holds it; torn down; not built yet; partly built, where its
+    /// last build stopped after it started to change what stands; or out of date or current.
+    /// </summary>
+    [FieldPermission(PermissionNames.AutomationWorkflowsRead)]
+    public static Task<InstanceStandingDto> GetStandingAsync(
+        [Parent] FoundationInstanceModel instance,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceFields.StandingAsync(instance, latestGroupExecutionByInstanceId, cancellationToken);
+
     [Operation<ListLatestGroupExecutionsAtQuery>]
     public static Task<GroupExecutionSummaryDto?> GetLatestGroupExecutionAsync(
         [Parent] FoundationInstanceModel instance,

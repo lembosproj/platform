@@ -232,7 +232,7 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         if (rebuild is not null)
         {
             findings.Add(new ImpactFinding(
-                SlotsArea, ImpactSeverity.Caution, "Publishing builds nothing", EnvironmentRebuild.PublishDetail(rebuild.SlotNames)));
+                SlotsArea, ImpactSeverity.Caution, "The environment is torn down", EnvironmentRebuild.PublishDetail(rebuild.SlotNames)));
         }
 
         return new EnvironmentImpactModel(
@@ -293,6 +293,14 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         EnvironmentVersion version, EnvironmentVersion? inForce, FoundationInstance? foundation)
     {
         var isRealised = foundation?.Deployment is not null;
+
+        // Nothing stands to be built again or left alone, so what the declarations say would mislead.
+        if (inForce is not null && EnvironmentRebuild.IsTornDown(foundation?.Lifecycle))
+        {
+            return new FoundationImpactModel(
+                LevelConsequence.Unchanged, "Torn down: nothing stands. Publish and rebuild builds it from this version.",
+                isRealised);
+        }
 
         if (inForce is null)
             return new FoundationImpactModel(LevelConsequence.Created, "Built for the first time.", isRealised);
@@ -357,6 +365,11 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         var slots = new List<SlotImpactModel>();
         var undrained = new List<string>();
         var stillOccupied = new List<string>();
+
+        var tornDown = realised
+            .Where(instance => instance.Lifecycle is InstanceLifecycle.TornDown)
+            .Select(instance => instance.SlotName)
+            .ToHashSet(StringComparer.Ordinal);
 
         foreach (var name in names)
         {
@@ -451,7 +464,9 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
                 isRealised
                     ? "Declared differently. What is running here will no longer match what is asked "
                       + "for until it is built again."
-                    : "Declared differently. It has never been built, so nothing is running to change.",
+                    : tornDown.Contains(name)
+                        ? "Declared differently. It was torn down, so nothing is running to change."
+                        : "Declared differently. It has never been built, so nothing is running to change.",
                 isRealised));
         }
 

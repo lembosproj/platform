@@ -60,8 +60,8 @@ public static partial class WorkloadInstanceNode
 
     /// <summary>
     /// What stands there, or what is being done to it, worked out by the server so that every page says it alike: being
-    /// created, updated, torn down or checked, with the work that holds it; torn down; not built yet; or drifted, out of
-    /// date, unobserved or current.
+    /// created, updated, torn down or checked, with the work that holds it; torn down; not built yet; partly built, with
+    /// the build that stopped partway; or drifted, out of date, unobserved or current.
     /// </summary>
     public static Task<InstanceStandingDto> GetStandingAsync([Parent] WorkloadInstanceModel instance) =>
         throw InstanceFields.Undeclared(instance, "standing");
@@ -94,6 +94,12 @@ internal static class InstanceFields
         ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
         CancellationToken cancellationToken) =>
         InstanceStandings.Of(instance, await latestGroupExecutionByInstanceId.LoadAsync(instance.Id, cancellationToken));
+
+    public static async Task<InstanceStandingDto> StandingAsync(
+        EnvironmentInstanceModel level,
+        ILatestGroupExecutionByInstanceIdDataLoader latestGroupExecutionByInstanceId,
+        CancellationToken cancellationToken) =>
+        InstanceStandings.Of(level, await latestGroupExecutionByInstanceId.LoadAsync(level.Id, cancellationToken));
 
     public static async Task<GroupExecutionSummaryDto?> LatestGroupExecutionAsync(
         InstanceModel instance,

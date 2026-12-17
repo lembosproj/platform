@@ -19,6 +19,10 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// What it worked on: a component's or resource's placement, or an environment's foundation or slot.
 /// </param>
 /// <param name="Error">What the step that failed said, where one failed.</param>
+/// <param name="ChangeStarted">
+/// Whether its step that changes what stands started: an apply, an install, a destroy or an uninstall. Where the work
+/// then ended short, part of what it changed may stand.
+/// </param>
 public sealed record GroupExecutionSummaryDto(
     Guid Id,
     Guid WorkflowId,
@@ -36,7 +40,8 @@ public sealed record GroupExecutionSummaryDto(
     StepStatus Status,
     DateTimeOffset? ReachedAt,
     DateTimeOffset? EndedAt,
-    string? Error);
+    string? Error,
+    bool ChangeStarted = false);
 
 /// <summary>
 /// The workflow a group execution belongs to: its attempt and group in it, and the workflow's subject.

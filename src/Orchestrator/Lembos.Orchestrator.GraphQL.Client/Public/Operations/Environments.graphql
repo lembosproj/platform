@@ -320,6 +320,10 @@ fragment InputValueFields on InputValue {
 fragment FoundationInstanceFields on FoundationInstance {
   id
   lifecycle
+  # What stands, as the server says it: a foundation a failed build left part-made is not "nothing stands".
+  standing {
+    ...InstanceStandingFields
+  }
   isOutOfDate
   observedAt
   observed {

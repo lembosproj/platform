@@ -77,7 +77,7 @@ internal static class DraftPreviewReader
         return new PreviewStaleness(
             change.At,
             $"{first} was {(change.TornDown ? "torn down" : "built")} after this preview started to plan, so it planned "
-            + "against what no longer stands. Preview the draft again.");
+            + "against what no longer stands.");
     }
 
     /// <summary>

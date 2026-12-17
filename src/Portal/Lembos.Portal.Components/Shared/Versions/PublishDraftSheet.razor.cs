@@ -26,13 +26,16 @@ public partial class PublishDraftSheet : ComponentBase
     [Parameter] public string? Problem { get; set; }
 
     /// <summary>
-    /// A second way to publish, offered beside Publish where the page has one, such as Publish and rebuild over a
-    /// torn-down environment. Null for none.
+    /// A second way to publish, where the page has one, such as Publish and rebuild over a torn-down environment. It
+    /// becomes the sheet's main act, and publishing alone is offered quietly beside it. Null for none.
     /// </summary>
     [Parameter] public Func<Task<MutationOutcome>>? AlsoPublish { get; set; }
 
     /// <summary>The second way's button label, such as "Publish and rebuild".</summary>
     [Parameter] public string? AlsoPublishLabel { get; set; }
+
+    /// <summary>Publishing alone's label where a second way leads, such as "Publish without building".</summary>
+    [Parameter] public string? QuietPublishLabel { get; set; }
 
     /// <summary>What the second way says once it is done, in place of "Version '…' is published."</summary>
     [Parameter] public string? AlsoPublishedMessage { get; set; }

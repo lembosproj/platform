@@ -3607,8 +3607,8 @@ type ComponentInstance implements Instance & WorkloadInstance {
   slotStatus: String
   """
   What stands there, or what is being done to it, worked out by the server so that every page says it alike: being
-  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; or drifted, out of
-  date, unobserved or current.
+  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; partly built, with
+  the build that stopped partway; or drifted, out of date, unobserved or current.
   """
   standing: InstanceStanding!
     @authorize(policy: "permission:automation:workflows:read")
@@ -4802,10 +4802,6 @@ type FoundationInstance implements EnvironmentInstance & Instance {
   isLive: Boolean!
   isOutOfDate: Boolean!
   lastHealthyAt: DateTime
-  """
-  The newest work at this foundation, whatever its outcome: a build of the foundation or its teardown. Null when
-  there is none.
-  """
   latestGroupExecution: GroupExecutionSummary
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
@@ -4818,6 +4814,13 @@ type FoundationInstance implements EnvironmentInstance & Instance {
     @authorize(policy: "permission:organization:groups:read")
     @cost(weight: "10")
   ownerId: UUID!
+  """
+  The newest work at this foundation, whatever its outcome: a build of the foundation or its teardown. Null when
+  there is none.
+  """
+  standing: InstanceStanding!
+    @authorize(policy: "permission:automation:workflows:read")
+    @cost(weight: "10")
   type: InstanceType!
 }
 
@@ -5249,6 +5252,11 @@ an instance, in a build's deploys, or in the work that is failing in somebody's 
 """
 type GroupExecutionSummary {
   attempt: Int!
+  """
+  Whether its step that changes what stands started: an apply, an install, a destroy or an uninstall. Where the work
+  then ended short, part of what it changed may stand.
+  """
+  changeStarted: Boolean!
   endedAt: DateTime
   environmentId: UUID
   environmentName: String
@@ -7485,8 +7493,8 @@ type ResourceInstance implements Instance & WorkloadInstance {
   slotStatus: String
   """
   What stands there, or what is being done to it, worked out by the server so that every page says it alike: being
-  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; or drifted, out of
-  date, unobserved or current.
+  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; partly built, with
+  the build that stopped partway; or drifted, out of date, unobserved or current.
   """
   standing: InstanceStanding!
     @authorize(policy: "permission:automation:workflows:read")
@@ -7929,10 +7937,6 @@ type SlotInstance implements EnvironmentInstance & Instance {
   "Whether the slot stands: it is live, and its slot level was built at least once. This is what work lands on."
   isStanding: Boolean!
   lastHealthyAt: DateTime
-  """
-  The newest work at this slot, whatever its outcome: a build of the slot, its drain or its teardown. Null when
-  there is none.
-  """
   latestGroupExecution: GroupExecutionSummary
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
@@ -7956,6 +7960,13 @@ type SlotInstance implements EnvironmentInstance & Instance {
   Null when the environment's version in force no longer declares the slot.
   """
   slotStatus: SlotStatus
+  """
+  The newest work at this slot, whatever its outcome: a build of the slot, its drain or its teardown. Null when
+  there is none.
+  """
+  standing: InstanceStanding!
+    @authorize(policy: "permission:automation:workflows:read")
+    @cost(weight: "10")
   "When the slot last changed state. Null for a slot that has always been schedulable."
   stateChangedAt: DateTime
   "Why the slot was cordoned or drained, where the person who did it gave a reason."
@@ -9707,8 +9718,8 @@ interface WorkloadInstance implements Instance {
   slotStatus: String
   """
   What stands there, or what is being done to it, worked out by the server so that every page says it alike: being
-  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; or drifted, out of
-  date, unobserved or current.
+  created, updated, torn down or checked, with the work that holds it; torn down; not built yet; partly built, with
+  the build that stopped partway; or drifted, out of date, unobserved or current.
   """
   standing: InstanceStanding!
   subjectId: UUID!
@@ -13348,6 +13359,11 @@ enum StandingStatus {
   CURRENT
   "Its teardown ended before it finished, so part of it may still stand: it is torn down again, or kept."
   TEARDOWN_STOPPED
+  """
+  No build of it ever finished, but the last one stopped after it started to change what stands, so part of it
+  may stand, and its state records what. Its run says what it made; it is built again, or torn down.
+  """
+  PARTLY_BUILT
 }
 
 "Which type of step group a group is: what it works on, and so what it holds beside its steps."

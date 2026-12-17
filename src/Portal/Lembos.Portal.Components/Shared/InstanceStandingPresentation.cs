@@ -24,6 +24,7 @@ public static class InstanceStandingPresentation
         StandingStatus.Drifted => "drifted",
         StandingStatus.OutOfDate => "out of date",
         StandingStatus.TeardownStopped => "teardown stopped",
+        StandingStatus.PartlyBuilt => "partly built",
         _ => "no drift"
     };
 
@@ -33,7 +34,8 @@ public static class InstanceStandingPresentation
     /// </remarks>
     public static Color Color(StandingStatus state) => state switch
     {
-        StandingStatus.Drifted or StandingStatus.TearingDown or StandingStatus.TeardownStopped => MudBlazor.Color.Warning,
+        StandingStatus.Drifted or StandingStatus.TearingDown or StandingStatus.TeardownStopped
+            or StandingStatus.PartlyBuilt => MudBlazor.Color.Warning,
         StandingStatus.Creating or StandingStatus.Updating or StandingStatus.Checking or StandingStatus.NotBuilt
             or StandingStatus.Unobserved or StandingStatus.OutOfDate => MudBlazor.Color.Info,
         StandingStatus.Current => MudBlazor.Color.Success,
@@ -52,6 +54,7 @@ public static class InstanceStandingPresentation
         StandingStatus.Drifted => "A drift check found what stands changed outside Lembos.",
         StandingStatus.OutOfDate => "What runs is not what it is asked to run: a release is under way or did not finish.",
         StandingStatus.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Tear it down again, or keep it.",
+        StandingStatus.PartlyBuilt => "No build of it finished, but the last one stopped after it began to change what stands, so part of it may stand, and its state records what. Retry the build, or tear it down.",
         _ => "It stands as it is asked to."
     };
 

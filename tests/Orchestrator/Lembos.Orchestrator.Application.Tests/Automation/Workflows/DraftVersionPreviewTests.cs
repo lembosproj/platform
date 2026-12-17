@@ -345,7 +345,8 @@ public class DraftVersionPreviewTests
         Assert.AreSequenceEqual([built.Scenario.SlotName], [.. impact.Rebuild!.SlotNames]);
         Assert.IsNull(impact.Rebuild.Refusal);
         Assert.IsNotNull(impact.Rebuild.TornDownAt);
-        Assert.AreEqual("Publishing builds nothing", impact.Findings.Single(finding => finding.Area == "slots").Headline);
+        Assert.AreEqual("The environment is torn down", impact.Findings.Single(finding => finding.Area == "slots").Headline);
+        StringAssert.StartsWith(impact.Foundation.Detail, "Torn down");
 
         var slot = await SlotAsync(built);
         Assert.AreEqual(InstanceLifecycle.Pending, slot.Lifecycle);

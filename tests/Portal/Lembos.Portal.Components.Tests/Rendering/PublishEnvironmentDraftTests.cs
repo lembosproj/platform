@@ -278,16 +278,17 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
         await OpenAsync();
 
         // Then
-        _provider.WaitForAssertion(() => Assert.Contains("The last preview is stale since", _provider.Markup));
+        _provider.WaitForAssertion(() => Assert.Contains("The last preview went stale", _provider.Markup));
         Assert.Contains("The foundation was torn down after this preview started to plan.", _provider.Find(".pub-stale").TextContent);
         Assert.DoesNotContain("Planned against the live account", _provider.Markup);
         Assert.IsEmpty(_provider.FindAll(".pub-changes"));
     }
 
-    // Why: over a torn-down environment a publish alone builds nothing, by design (ADR012). The sheet offers Publish and
-    // rebuild beside Publish, and it sends one request that also asks for the rebuild.
+    // Why: over a torn-down environment a publish alone builds nothing, by design (ADR012), and is rarely what the reader
+    // wants. Publish and rebuild is the sheet's main act and sends one request that also asks for the rebuild; publishing
+    // alone stays, quietly, for a version brought into force while the environment stays down.
     [TestMethod]
-    public async Task OverATornDownEnvironment_PublishAndRebuild_IsOffered_AndAsksForTheRebuild()
+    public async Task OverATornDownEnvironment_PublishAndRebuild_LeadsTheSheet_AndAsksForTheRebuild()
     {
         // Given
         Holding(PermissionNames.AutomationWorkflowsWrite, PermissionNames.DeliveryEnvironmentsWrite);
@@ -296,6 +297,9 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
         // When
         await OpenAsync();
         _provider.WaitForAssertion(() => Assert.IsFalse(Button("Publish and rebuild").HasAttribute("disabled")));
+        Assert.Contains("mud-button-filled", Button("Publish and rebuild").ClassName!);
+        Assert.Contains("mud-button-text", Button("Publish without building").ClassName!);
+        Assert.IsFalse(_provider.FindAll("button").Any(button => button.TextContent.Contains("Publish 1.1.0", StringComparison.Ordinal)));
         await _provider.InvokeAsync(() => Button("Publish and rebuild").Click());
 
         // Then

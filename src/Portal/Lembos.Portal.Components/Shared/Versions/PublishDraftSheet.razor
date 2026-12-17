@@ -25,19 +25,22 @@
 
     <DialogActions>
         <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
+        @* Where the page offers a second way, it is the act the sheet leads with, and publishing alone is the quiet one. *@
         @if (AlsoPublish is { } also)
         {
-            <MudButton Color="Color.Warning" Variant="Variant.Outlined" Disabled="@(_busy || !Ready)"
-                       OnClick="@(() => PublishAsync(also, AlsoPublishedMessage))">
-                @AlsoPublishLabel
+            <MudButton Variant="Variant.Text" Color="Color.Default" Disabled="@(_busy || !Ready)"
+                       OnClick="@(() => PublishAsync(Publish, null))">
+                @(QuietPublishLabel ?? $"Publish {VersionTag}")
             </MudButton>
         }
-        <MudButton StartIcon="@(_busy ? null : LembosIcons.Ui.Check)" Color="Color.Warning" Variant="Variant.Filled" OnClick="@(() => PublishAsync(Publish, null))" Disabled="@(_busy || !Ready)">
+        <MudButton StartIcon="@(_busy ? null : LembosIcons.Ui.Check)" Color="Color.Warning" Variant="Variant.Filled"
+                   OnClick="@(() => AlsoPublish is { } leading ? PublishAsync(leading, AlsoPublishedMessage) : PublishAsync(Publish, null))"
+                   Disabled="@(_busy || !Ready)">
             @if (_busy)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
             }
-            Publish @VersionTag
+            @(AlsoPublish is null ? $"Publish {VersionTag}" : AlsoPublishLabel)
         </MudButton>
     </DialogActions>
 </MudDialog>

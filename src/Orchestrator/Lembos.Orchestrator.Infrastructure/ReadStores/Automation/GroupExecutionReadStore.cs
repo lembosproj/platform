@@ -291,7 +291,8 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
                 execution.InstanceId, group?.EnvironmentRef.Id,
                 group is null ? null : names.GetValueOrDefault(group.EnvironmentRef.Id), group?.SlotName, group?.Level,
                 execution.Status, execution.ReachedAt, execution.EndedAt,
-                execution.Steps.FirstOrDefault(step => step.Status == StepStatus.Failed)?.Error));
+                execution.Steps.FirstOrDefault(step => step.Status == StepStatus.Failed)?.Error,
+                group is not null && execution.FindStep(group.ChangingStep) is { StartedAt: not null }));
         }
 
         return summaries;

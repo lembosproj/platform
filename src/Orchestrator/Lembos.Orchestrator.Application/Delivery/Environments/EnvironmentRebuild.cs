@@ -50,10 +50,11 @@ public static class EnvironmentRebuild
     /// <summary>What publishing a version over a torn-down environment does, said before it is published.</summary>
     /// <param name="slots">The slots Publish and rebuild would bring back.</param>
     public static string PublishDetail(IReadOnlyCollection<string> slots) =>
-        "The environment is torn down, so publishing builds nothing: the version comes into force and nothing stands. "
-        + (slots.Count == 0
-            ? "This version declares none of the slots the teardown took down, so it cannot rebuild them."
-            : $"Publish and rebuild builds the foundation and {SlotsInWords(slots)} with it, as one build.");
+        slots.Count == 0
+            ? "Nothing stands, and this version declares none of the slots the teardown took down, so publishing "
+              + "brings it into force and builds nothing."
+            : $"Nothing stands. Publish and rebuild builds the foundation and {SlotsInWords(slots)} from this version, "
+              + "as one build. Publishing without building only brings the version into force.";
 
     /// <summary>"slot eu", "slots eu and us".</summary>
     public static string SlotsInWords(IReadOnlyCollection<string> slots) =>

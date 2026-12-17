@@ -38,7 +38,12 @@
                     }
                 </Property>
                 <Property Name="Applied">
-                    @if (foundation.IsOutOfDate)
+                    @if (PartlyBuiltWorkHref is { } stopped)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Warning">@StandingOf(foundation)</MudText>
+                        <MudLink Href="@stopped" Typo="Typo.caption">See the build that stopped</MudLink>
+                    }
+                    else if (foundation.IsOutOfDate)
                     {
                         <MudText Typo="Typo.body2" Color="Color.Info">@StandingOf(foundation)</MudText>
                     }
