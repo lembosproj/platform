@@ -123,6 +123,19 @@ public static partial class CredentialMutations
             CredentialAccessPayload.Of,
             CredentialAccessPayload.Refused);
 
+    /// <summary>What a documentation read checks its repository out with, or null when no credential opens it.</summary>
+    [Operation<IssueDocumentationCredentialCommand>]
+    public static Task<CredentialAccessPayload> IssueDocumentationCredentialAsync(
+        IssueDocumentationCredentialCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<IssueDocumentationCredentialCommand, CredentialAccess?>(input, cancellationToken),
+            CredentialAccessPayload.Of,
+            CredentialAccessPayload.Refused);
+
     /// <summary>The directory's credential, narrowed to reading it.</summary>
     [Operation<IssueDirectoryCredentialCommand>]
     public static Task<TokenAccessPayload> IssueDirectoryCredentialAsync(

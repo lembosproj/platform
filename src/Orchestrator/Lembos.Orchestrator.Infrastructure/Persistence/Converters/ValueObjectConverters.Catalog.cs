@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Lembos.Orchestrator.Domain.Aggregates;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -9,6 +10,15 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Converters;
 
 internal static partial class ValueObjectConverters
 {
+    internal sealed class DocumentationFileListConverter() : ValueConverter<List<DocumentationFile>, string>(
+        files => JsonSerializer.Serialize(files, Json),
+        json => JsonSerializer.Deserialize<List<DocumentationFile>>(json, Json) ?? new List<DocumentationFile>());
+
+    internal sealed class DocumentationFileListComparer() : ValueComparer<List<DocumentationFile>>(
+        (left, right) => left != null && right != null && left.SequenceEqual(right),
+        files => files.Aggregate(0, (hash, file) => HashCode.Combine(hash, file.GetHashCode())),
+        files => files.ToList());
+
     private sealed record LinkRecord(string Url, string? Title, string? Icon, string? Type);
 
     internal sealed class EntityLinkListConverter() : ValueConverter<List<EntityLink>, string>(

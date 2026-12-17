@@ -5,6 +5,7 @@ using Lembos.Core.Execution;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
@@ -225,6 +226,27 @@ public static class WorkflowTriggerMap
         SourceInterfaceImportRequestedDomainEvent import => StartInspect(import.EntityId, correlationId),
         WorkflowAttemptEndedDomainEvent { Type: nameof(WorkflowType.InspectModule) or nameof(WorkflowType.InspectChart) } endedInspect =>
             StartInspect(endedInspect.SubjectId, correlationId),
+
+        // ── Documentation ──
+        //
+        // A read is asked for when a source is set and on request, and a read's end asks again where an ask came in
+        // while it ran. The ask starts the read here, one at a time per documentation; the read itself runs on the
+        // Worker, under an id of the read, so a redelivered start finds the one already running.
+        DocumentationReadRequestedDomainEvent asked => Trigger(
+            partitionKey: $"documentation-{asked.EntityId}",
+            workflowType: PlatformWorkflows.StartDocumentationRead,
+            workflowIdPrefix: "start-documentation-read",
+            argument: new StartDocumentationReadRequest(asked.EntityId),
+            taskQueue: PlatformWorkflows.ExecutionQueue,
+            correlationId: correlationId),
+        DocumentationReadStartedDomainEvent started => Trigger(
+            partitionKey: $"documentation-{started.EntityId}",
+            workflowType: PlatformWorkflows.ReadDocumentation,
+            workflowIdPrefix: "read-documentation",
+            argument: new ReadDocumentationRequest(started.EntityId, started.ReadId),
+            taskQueue: PlatformWorkflows.ExecutionQueue,
+            workflowId: PlatformWorkflows.ReadDocumentationWorkflowId(started.ReadId),
+            correlationId: correlationId),
 
         // ── An environment's provisions ──
         //

@@ -1,0 +1,244 @@
+# ── An entity's documentation, for its Docs tab ──
+#
+# One read per type of entity, because documentation is a field of each and read under each one's permission. The tab
+# is written against the fragments, so it draws every type's the same way.
+
+fragment DocumentationSourceFields on DocumentationSource {
+  repository
+  ref
+  folder
+  folderUrl
+}
+
+fragment DocumentationPageItemFields on DocumentationPage {
+  path
+  title
+}
+
+fragment DocumentationFields on Documentation {
+  id
+  reading
+  source {
+    ...DocumentationSourceFields
+  }
+  snapshot {
+    ...DocumentationSnapshotFields
+  }
+  lastFailure {
+    ...DocumentationFailureFields
+  }
+}
+
+fragment DocumentationSnapshotFields on DocumentationSnapshot {
+  commit
+  readAt
+  source {
+    ...DocumentationSourceFields
+  }
+  pages {
+    ...DocumentationPageItemFields
+  }
+}
+
+fragment DocumentationFailureFields on DocumentationFailure {
+  message
+  failedAt
+  source {
+    ...DocumentationSourceFields
+  }
+}
+
+fragment DocumentationHeadingFields on DocumentationHeading {
+  level
+  anchor
+  text
+}
+
+fragment DocumentationPageFields on DocumentationPageContent {
+  path
+  title
+  html
+  headings {
+    ...DocumentationHeadingFields
+  }
+}
+
+query GetBusinessDomainDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  businessDomain(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetBusinessDomainDocumentationSource($input: SetBusinessDomainDocumentationSourceInput!) {
+  setBusinessDomainDocumentationSource(input: $input) {
+    ...PayloadErrors
+    businessDomain {
+      id
+    }
+  }
+}
+
+mutation RefreshBusinessDomainDocumentation($id: UUID!) {
+  refreshBusinessDomainDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    businessDomain {
+      id
+    }
+  }
+}
+
+query GetSoftwareSystemDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  softwareSystem(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetSoftwareSystemDocumentationSource($input: SetSoftwareSystemDocumentationSourceInput!) {
+  setSoftwareSystemDocumentationSource(input: $input) {
+    ...PayloadErrors
+    softwareSystem {
+      id
+    }
+  }
+}
+
+mutation RefreshSoftwareSystemDocumentation($id: UUID!) {
+  refreshSoftwareSystemDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    softwareSystem {
+      id
+    }
+  }
+}
+
+query GetComponentDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  component(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetComponentDocumentationSource($input: SetComponentDocumentationSourceInput!) {
+  setComponentDocumentationSource(input: $input) {
+    ...PayloadErrors
+    component {
+      id
+    }
+  }
+}
+
+mutation RefreshComponentDocumentation($id: UUID!) {
+  refreshComponentDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    component {
+      id
+    }
+  }
+}
+
+query GetApiDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  api(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetApiDocumentationSource($input: SetApiDocumentationSourceInput!) {
+  setApiDocumentationSource(input: $input) {
+    ...PayloadErrors
+    api {
+      id
+    }
+  }
+}
+
+mutation RefreshApiDocumentation($id: UUID!) {
+  refreshApiDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    api {
+      id
+    }
+  }
+}
+
+query GetResourceDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  resource(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetResourceDocumentationSource($input: SetResourceDocumentationSourceInput!) {
+  setResourceDocumentationSource(input: $input) {
+    ...PayloadErrors
+    resource {
+      id
+    }
+  }
+}
+
+mutation RefreshResourceDocumentation($id: UUID!) {
+  refreshResourceDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    resource {
+      id
+    }
+  }
+}
+
+query GetBlueprintDocumentation($id: UUID!, $path: String, $pageHref: String) {
+  blueprint(id: $id) {
+    id
+    documentation {
+      ...DocumentationFields
+    }
+    documentationPage(path: $path, pageHref: $pageHref) {
+      ...DocumentationPageFields
+    }
+  }
+}
+
+mutation SetBlueprintDocumentationSource($input: SetBlueprintDocumentationSourceInput!) {
+  setBlueprintDocumentationSource(input: $input) {
+    ...PayloadErrors
+    blueprint {
+      id
+    }
+  }
+}
+
+mutation RefreshBlueprintDocumentation($id: UUID!) {
+  refreshBlueprintDocumentation(input: { id: $id }) {
+    ...PayloadErrors
+    blueprint {
+      id
+    }
+  }
+}

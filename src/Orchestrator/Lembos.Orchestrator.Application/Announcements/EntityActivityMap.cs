@@ -4,6 +4,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
@@ -178,6 +179,10 @@ public static class EntityActivityMap
             case ExecutionTarget { Generated: { } generated }:
                 Add(generated.Parent.Id);
                 Add(generated.EnvironmentId);
+                break;
+            // On its entity, so the Docs tab hears a read start and end.
+            case Documentation documentation:
+                Add(documentation.Subject.Id);
                 break;
             case SourceInterface reading:
                 Add(reading.BlueprintId);

@@ -1,6 +1,8 @@
 using Lembos.Core.Catalog;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 
 namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
@@ -174,6 +176,36 @@ internal static class SampleSources
     /// </remarks>
     public static string SpecUrl(string apiName, string versionTag, ApiType type) =>
         $"{RawApps}/specs/{apiName}/{versionTag}{SpecFormats.ExtensionFor(type)}";
+
+    // ── Documentation ──
+
+    /// <summary>Lembos's own repository, whose documentation the sample's platform area reads.</summary>
+    public const string LembosRepository = "https://github.com/lembosproj/platform";
+
+    /// <summary>
+    /// Where a sample entity's documentation is read from (ADR021): a folder of the sample's repository that holds
+    /// Markdown, and for the platform area, Lembos's own documentation, whose pages carry Mermaid diagrams and GitHub's
+    /// alerts.
+    /// </summary>
+    /// <remarks>
+    /// Only folders that hold a page. A folder with none fails its read, and the sample would open on a failure. The
+    /// sample's repository keeps one README per area, so an entity reads the area it is built in: a component its
+    /// archetypes, a resource or a module blueprint its modules, a chart blueprint its charts.
+    /// </remarks>
+    public static (string Repository, string Folder)? DocumentationFor(string entityType, string name) => (entityType, name) switch
+    {
+        (_, $"{Northwind.Company}/platform") => (LembosRepository, "docs"),
+        (_, "platform/runtime") => (LembosRepository, "docs/domain/delivery"),
+        (_, "platform/observability") => (LembosRepository, "docs/architecture-decisions"),
+        (CatalogEntityTypes.BusinessDomain, _) => (Repository, string.Empty),
+        (CatalogEntityTypes.SoftwareSystem, _) or (CatalogEntityTypes.Component, _) => (Repository, "apps"),
+        (CatalogEntityTypes.Api, _) => (Repository, "apps/specs"),
+        (CatalogEntityTypes.Resource, _) => (Repository, "modules"),
+        (InfrastructureEntityTypes.Blueprint, "aws/landing-zone" or "azure/landing-zone") => (Repository, $"modules/{name}"),
+        (InfrastructureEntityTypes.Blueprint, _) when name.StartsWith("kubernetes/", StringComparison.Ordinal) => (Repository, "charts"),
+        (InfrastructureEntityTypes.Blueprint, _) => (Repository, "modules"),
+        _ => null
+    };
 
     private static string LastSegment(string qualifiedName) => qualifiedName[(qualifiedName.LastIndexOf('/') + 1)..];
 }

@@ -368,6 +368,102 @@ export async function fetchText(url, maxBytes) {
     }
 }
 
+// ── The documentation's diagrams ──────────────────────────────────────────────────────────────────────
+
+// Imported on the first page that has a diagram, as the editor is, so every other page never downloads Mermaid.
+let diagramsLoad = null;
+
+const loadDiagrams = () => {
+  if (!diagramsLoad) {
+    const version = VENDOR_VERSIONS["diagrams.min.js"];
+    diagramsLoad = import(`/_content/Lembos.Portal.Components/js/diagrams.min.js${version ? `?v=${version}` : ""}`)
+      .catch(error => {
+        // Dropped so the next page can retry; the diagram stays as its code meanwhile.
+        diagramsLoad = null;
+        throw error;
+      });
+  }
+
+  return diagramsLoad;
+};
+
+/**
+ * Draws a documentation page's Mermaid blocks and shows its other code in the read-only editor, highlighted by its
+ * language, and draws again what is already drawn in the other theme. Returns whether it could: a block that cannot be
+ * upgraded keeps its plain code.
+ */
+export async function showDocumentationPage(element, dark) {
+  if (!element) return true;
+
+  let drawn = true;
+
+  if (element.querySelector("pre > code.language-mermaid, pre.documentation-diagram")) {
+    try {
+      const module = await loadDiagrams();
+      await module.drawDiagrams(element, dark);
+    } catch {
+      drawn = false;
+    }
+  }
+
+  return (await showCode(element, dark)) && drawn;
+}
+
+// ── A documentation page's code ──
+
+// The editors made for pages of documentation. A page that changed took their hosts with it; each is let go the next
+// time a page is shown, as an editor on a page that is gone holds its document for nothing.
+const codeViews = new Set();
+let nextCode = 0;
+
+async function showCode(element, dark) {
+  for (const id of [...codeViews]) {
+    if (!document.getElementById(id)) {
+      window.LembosEditor?.destroy(id);
+      codeViews.delete(id);
+    }
+  }
+
+  const blocks = [...element.querySelectorAll("pre > code")].filter(code => !code.classList.contains("language-mermaid"));
+
+  for (const id of codeViews) {
+    if (element.querySelector(`#${CSS.escape(id)}`)) window.LembosEditor?.setTheme(id, dark);
+  }
+
+  if (blocks.length === 0) return true;
+
+  try {
+    await loadEditor();
+  } catch {
+    return false;
+  }
+
+  // Shown inside the <pre> rather than in its place, as a diagram is: Blazor owns the page's markup and removes the
+  // nodes it inserted when the page changes, never what is inside them.
+  for (const code of blocks) {
+    const pre = code.parentElement;
+    const fence = [...code.classList].find(name => name.startsWith("language-"))?.slice("language-".length) ?? "";
+    const value = code.textContent.replace(/\n$/, "");
+    const host = document.createElement("div");
+    host.id = `doc-code-${nextCode++}`;
+    pre.classList.add("documentation-code");
+    pre.replaceChildren(host);
+
+    try {
+      await window.LembosEditor.create(host.id, host, {
+        value, fence, compact: true, readOnly: true, dark, label: fence ? `Code, ${fence}` : "Code"
+      });
+      codeViews.add(host.id);
+    } catch {
+      // A grammar that did not load: the block goes back to the code it was.
+      pre.classList.remove("documentation-code");
+      pre.replaceChildren(code);
+    }
+  }
+
+  return true;
+}
+
 // ── The code editor ───────────────────────────────────────────────────────────────────────────────────
 
 // An ES module, imported rather than added as a script tag, so the chunks it splits off (the GraphQL language service,

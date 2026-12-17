@@ -28,6 +28,7 @@
     "codemirror-json-schema": "^0.8.1",
     "esbuild": "^0.28.2",
     "graphql": "^17.1.0",
+    "mermaid": "^13.0.0",
     "rapidoc": "^15.0.0"
   },
   "private": true,

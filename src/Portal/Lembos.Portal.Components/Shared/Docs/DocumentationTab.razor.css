@@ -1,0 +1,573 @@
+/* The tab's box has no padding of its own: the documentation reads as a page, with room around its text. */
+.documentation {
+    padding: 16px 24px 24px;
+}
+
+.documentation-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.documentation-where {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    row-gap: 2px;
+    min-width: 0;
+}
+
+.documentation-repository {
+    font-weight: 600;
+}
+
+.documentation-place {
+    color: var(--mud-palette-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.documentation-when {
+    flex-basis: 100%;
+}
+
+.documentation-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 2px;
+}
+
+.documentation-body {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+}
+
+/* The pages stay in view while a long page is read. */
+.documentation-pages {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+
+.documentation-pages-compact {
+    display: none;
+}
+
+@media (max-width: 960px) {
+    .documentation {
+        padding: 12px;
+    }
+
+    .documentation-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+    .documentation-pages {
+        display: none;
+    }
+
+    .documentation-pages-compact {
+        display: block;
+        border: 1px solid var(--mud-palette-lines-default);
+        border-radius: 8px;
+    }
+
+    .documentation-pages-compact > summary.documentation-pages-toggle {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 10px 12px;
+        cursor: pointer;
+    }
+
+    .documentation-pages-current {
+        overflow: hidden;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .documentation-pages-compact-list {
+        max-height: 60vh;
+        overflow-y: auto;
+        padding: 0 8px 12px;
+        border-top: 1px solid var(--mud-palette-lines-default);
+    }
+
+    .documentation-head {
+        margin-bottom: 12px;
+    }
+}
+
+.documentation-pages ::deep ul,
+.documentation-pages-compact ::deep ul {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+}
+
+/* A folder's pages sit under its name, a step in, with a line that shows where the group ends. */
+.documentation-pages ::deep .documentation-folder > details > ul,
+.documentation-pages-compact ::deep .documentation-folder > details > ul {
+    margin-left: 10px;
+    padding-left: 8px;
+    border-left: 1px solid var(--mud-palette-lines-default);
+}
+
+.documentation-pages ::deep summary,
+.documentation-pages-compact ::deep summary {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.documentation-pages ::deep summary:hover,
+.documentation-pages ::deep summary:focus-visible,
+.documentation-pages-compact ::deep summary:hover,
+.documentation-pages-compact ::deep summary:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.documentation-pages ::deep a,
+.documentation-pages-compact ::deep a {
+    display: block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    color: var(--mud-palette-text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.documentation-pages ::deep a:hover,
+.documentation-pages ::deep a:focus-visible,
+.documentation-pages-compact ::deep a:hover,
+.documentation-pages-compact ::deep a:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.documentation-pages ::deep a.open,
+.documentation-pages-compact ::deep a.open {
+    background: var(--mud-palette-primary-hover);
+    color: var(--mud-palette-primary);
+    font-weight: 600;
+}
+
+.documentation-pages ::deep .documentation-outline li.level-3 a,
+.documentation-pages-compact ::deep .documentation-outline li.level-3 a {
+    padding-left: 20px;
+}
+
+/* The page is HTML the Orchestrator rendered, which carries no scope attribute: reached with ::deep. */
+/* A line a reader can follow: prose is read best at up to about eighty characters. */
+.documentation-page {
+    min-width: 0;
+    max-width: 80ch;
+    line-height: 1.6;
+}
+
+.documentation-page ::deep p,
+.documentation-page ::deep ul,
+.documentation-page ::deep ol,
+.documentation-page ::deep pre,
+.documentation-page ::deep blockquote {
+    margin: 0 0 1em;
+}
+
+.documentation-page ::deep ul,
+.documentation-page ::deep ol {
+    padding-left: 1.5em;
+}
+
+.documentation-page ::deep li + li {
+    margin-top: 0.25em;
+}
+
+/* The Portal's reset takes every list's markers away; a page's lists keep them, a level down a marker of its own. */
+.documentation-page ::deep ul {
+    list-style: disc;
+}
+
+.documentation-page ::deep ul ul {
+    list-style: circle;
+}
+
+.documentation-page ::deep ul ul ul {
+    list-style: square;
+}
+
+.documentation-page ::deep ol {
+    list-style: decimal;
+}
+
+.documentation-page ::deep li > ul,
+.documentation-page ::deep li > ol {
+    margin: 0.25em 0 0;
+}
+
+.documentation-page ::deep h1,
+.documentation-page ::deep h2,
+.documentation-page ::deep h3,
+.documentation-page ::deep h4 {
+    margin: 1.4em 0 0.5em;
+    line-height: 1.3;
+    scroll-margin-top: 80px;
+}
+
+.documentation-page ::deep h1 {
+    margin-top: 0;
+    font-size: 1.6rem;
+}
+
+.documentation-page ::deep h2 {
+    font-size: 1.3rem;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.documentation-page ::deep h3 {
+    font-size: 1.1rem;
+}
+
+.documentation-page ::deep a {
+    color: var(--mud-palette-primary);
+}
+
+.documentation-page ::deep a[target="_blank"]::after {
+    content: " ↗";
+}
+
+.documentation-page ::deep code {
+    font-family: var(--mud-typography-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.9em;
+    padding: 0.1em 0.3em;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+}
+
+.documentation-page ::deep pre {
+    overflow-x: auto;
+    padding: 12px;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+}
+
+.documentation-page ::deep pre code {
+    padding: 0;
+    background: none;
+}
+
+/* A block shown in the read-only editor: the editor draws its own background, numbers nothing, and wraps. */
+.documentation-page ::deep pre.documentation-code {
+    padding: 0;
+    overflow: hidden;
+    white-space: normal;
+    border: 1px solid var(--mud-palette-lines-default);
+    background: none;
+}
+
+.documentation-page ::deep pre.documentation-code .cm-editor {
+    font-size: 0.9em;
+}
+
+.documentation-page ::deep pre.documentation-code .cm-content {
+    padding: 10px 0;
+}
+
+/* Tables read as the Portal's own, as a blueprint's inputs and outputs do: MudBlazor's dense simple table, a line
+   between rows and none between columns, the header and the cells to the left, a hover on the row. A column the page
+   aligns keeps its alignment, which Markdig writes on the cell. */
+.documentation-page ::deep table {
+    width: 100%;
+    margin: 0 0 1em;
+    border-collapse: collapse;
+    font-size: var(--mud-typography-body2-size, 0.875rem);
+    line-height: var(--mud-typography-body2-lineheight, 1.43);
+}
+
+.documentation-page ::deep th,
+.documentation-page ::deep td {
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--mud-palette-table-lines, var(--mud-palette-lines-default));
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.documentation-page ::deep th {
+    font-weight: 500;
+    color: var(--mud-palette-text-primary);
+}
+
+.documentation-page ::deep tbody tr:hover {
+    background: var(--mud-palette-table-hover, var(--mud-palette-action-default-hover));
+}
+
+/* Code in a cell as the contract tables write a name or a default: the Portal's monospace, a size down, unboxed. */
+.documentation-page ::deep td code,
+.documentation-page ::deep th code {
+    font-family: "Roboto Mono", Consolas, Monaco, monospace;
+    font-size: 0.75rem;
+    padding: 0;
+    background: none;
+}
+
+.documentation-page ::deep blockquote {
+    margin: 0 0 1em;
+}
+
+.documentation-page ::deep ul,
+.documentation-page ::deep ol {
+    padding-left: 1.5em;
+}
+
+.documentation-page ::deep li + li {
+    margin-top: 0.25em;
+}
+
+/* The Portal's reset takes every list's markers away; a page's lists keep them, a level down a marker of its own. */
+.documentation-page ::deep ul {
+    list-style: disc;
+}
+
+.documentation-page ::deep ul ul {
+    list-style: circle;
+}
+
+.documentation-page ::deep ul ul ul {
+    list-style: square;
+}
+
+.documentation-page ::deep ol {
+    list-style: decimal;
+}
+
+.documentation-page ::deep li > ul,
+.documentation-page ::deep li > ol {
+    margin: 0.25em 0 0;
+}
+
+.documentation-page ::deep h1,
+.documentation-page ::deep h2,
+.documentation-page ::deep h3,
+.documentation-page ::deep h4 {
+    margin: 1.4em 0 0.5em;
+    line-height: 1.3;
+    scroll-margin-top: 80px;
+}
+
+.documentation-page ::deep h1 {
+    margin-top: 0;
+    font-size: 1.6rem;
+}
+
+.documentation-page ::deep h2 {
+    font-size: 1.3rem;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.documentation-page ::deep h3 {
+    font-size: 1.1rem;
+}
+
+.documentation-page ::deep a {
+    color: var(--mud-palette-primary);
+}
+
+.documentation-page ::deep a[target="_blank"]::after {
+    content: " ↗";
+}
+
+.documentation-page ::deep code {
+    font-family: var(--mud-typography-monospace, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 0.9em;
+    padding: 0.1em 0.3em;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+}
+
+.documentation-page ::deep pre {
+    overflow-x: auto;
+    padding: 12px;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+}
+
+.documentation-page ::deep pre code {
+    padding: 0;
+    background: none;
+}
+
+/* A block shown in the read-only editor: the editor draws its own background, numbers nothing, and wraps. */
+.documentation-page ::deep pre.documentation-code {
+    padding: 0;
+    overflow: hidden;
+    white-space: normal;
+    border: 1px solid var(--mud-palette-lines-default);
+    background: none;
+}
+
+.documentation-page ::deep pre.documentation-code .cm-editor {
+    font-size: 0.9em;
+}
+
+.documentation-page ::deep pre.documentation-code .cm-content {
+    padding: 10px 0;
+}
+
+.documentation-page ::deep blockquote {
+    margin: 1em 0;
+    padding: 0 1em;
+    border-left: 4px solid var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-secondary);
+}
+
+.documentation-page ::deep pre.documentation-diagram {
+    margin: 1em 0;
+    padding: 0;
+    overflow-x: auto;
+    white-space: normal;
+    background: none;
+}
+
+.documentation-page ::deep .documentation-diagram > svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.documentation-page ::deep pre.documentation-diagram {
+    cursor: zoom-in;
+}
+
+.documentation-page ::deep pre.documentation-diagram:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 4px;
+}
+
+/* A diagram, larger: above the page, nearly the whole window, scrolled where the zoom makes it wider than that. */
+.documentation-page ::deep .documentation-diagram-viewer {
+    width: 95vw;
+    height: 92vh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    cursor: default;
+}
+
+.documentation-page ::deep .documentation-diagram-viewer[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.documentation-page ::deep .documentation-diagram-viewer::backdrop {
+    background: rgb(0 0 0 / 60%);
+}
+
+.documentation-page ::deep .documentation-diagram-bar {
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+    padding: 8px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+}
+
+.documentation-page ::deep .documentation-diagram-bar button {
+    min-width: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.documentation-page ::deep .documentation-diagram-bar button:hover,
+.documentation-page ::deep .documentation-diagram-bar button:focus-visible {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.documentation-page ::deep .documentation-diagram-close {
+    margin-left: 12px;
+}
+
+.documentation-page ::deep .documentation-diagram-stage {
+    flex: 1;
+    overflow: auto;
+    padding: 16px;
+}
+
+.documentation-page ::deep .documentation-diagram-stage svg {
+    display: block;
+    height: auto;
+    margin: 0 auto;
+}
+
+/* GitHub's alerts, by kind, in the palette's own colours so they follow the theme. Any other kind is a neutral box. */
+.documentation-page ::deep .markdown-alert {
+    --alert-colour: var(--mud-palette-lines-default);
+    margin: 0 0 1em;
+    padding: 8px 16px;
+    border-left: 4px solid var(--alert-colour);
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+}
+
+.documentation-page ::deep .markdown-alert > :last-child {
+    margin-bottom: 0;
+}
+
+.documentation-page ::deep .markdown-alert-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    font-weight: 600;
+    color: var(--alert-colour);
+}
+
+.documentation-page ::deep .markdown-alert-title svg {
+    fill: currentColor;
+}
+
+.documentation-page ::deep .markdown-alert-note {
+    --alert-colour: var(--mud-palette-info);
+}
+
+.documentation-page ::deep .markdown-alert-tip {
+    --alert-colour: var(--mud-palette-success);
+}
+
+.documentation-page ::deep .markdown-alert-important {
+    --alert-colour: var(--mud-palette-primary);
+}
+
+.documentation-page ::deep .markdown-alert-warning {
+    --alert-colour: var(--mud-palette-warning);
+}
+
+.documentation-page ::deep .markdown-alert-caution {
+    --alert-colour: var(--mud-palette-error);
+}
+
+.documentation-page ::deep img {
+    max-width: 100%;
+}
+
+.documentation-page ::deep ul.contains-task-list {
+    list-style: none;
+    padding-left: 1em;
+}

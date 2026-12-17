@@ -1,0 +1,61 @@
+@*
+    Where an entity's documentation is read from: a Git repository, the branch or tag, and a folder of Markdown in it.
+    Saving asks for a read, which the Docs tab follows. The repository opens with the credentials that open a
+    blueprint's sources, so nothing else needs configuring for a repository the platform already reads.
+*@
+
+<EntityFormDialog ConfirmLabel="Save and read" SuccessMessage="Saved. The documentation is being read." OnSubmit="@Submit"
+                  Description="@Description">
+    <ChildContent Context="errors">
+        <MudStack Spacing="2">
+            <MudTextField T="string" @bind-Value="_repository" Label="Repository" Variant="Variant.Text" Margin="Margin.Dense"
+                          Placeholder="https://github.com/acme/payments"
+                          HelperText="As it is cloned: https://…, ssh://… or git@host:path. Empty removes the source."
+                          Error="@errors.Has(RepositoryField)" ErrorText="@errors.First(RepositoryField)"
+                          ErrorId="@errors.IdOf(RepositoryField)" />
+            <MudTextField T="string" @bind-Value="_ref" Label="Branch or tag" Variant="Variant.Text" Margin="Margin.Dense"
+                          Error="@errors.Has(RefField)" ErrorText="@errors.First(RefField)" ErrorId="@errors.IdOf(RefField)" />
+            <MudTextField T="string" @bind-Value="_folder" Label="Folder" Variant="Variant.Text" Margin="Margin.Dense"
+                          Placeholder="docs"
+                          HelperText="From the repository's root. Its index.md, or else its README.md, is the first page."
+                          Error="@errors.Has(FolderField)" ErrorText="@errors.First(FolderField)" ErrorId="@errors.IdOf(FolderField)" />
+            @if (errors.First(GeneralField) is { } general)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true">@general</MudAlert>
+            }
+        </MudStack>
+    </ChildContent>
+</EntityFormDialog>
+
+@code {
+    private const string RepositoryField = "Repository";
+    private const string RefField = "Ref";
+    private const string FolderField = "Folder";
+    private const string GeneralField = "";
+
+    [Parameter, EditorRequired] public Func<DocumentationSourceDraft, Task<MutationOutcome>> OnSave { get; set; } = null!;
+
+    [Parameter, EditorRequired] public string Noun { get; set; } = string.Empty;
+
+    [Parameter] public IDocumentationSourceFields? Current { get; set; }
+
+    private string? _repository;
+    private string? _ref = "main";
+    private string? _folder;
+
+    private string Description =>
+        $"The {Noun}'s documentation is the Markdown in this folder, read at the branch or tag. It is read again when you ask.";
+
+    protected override void OnInitialized()
+    {
+        if (Current is not { } current)
+            return;
+
+        _repository = current.Repository;
+        _ref = current.Ref;
+        _folder = current.Folder;
+    }
+
+    private Task<MutationOutcome> Submit() =>
+        OnSave(new DocumentationSourceDraft(_repository?.Trim(), _ref?.Trim(), _folder?.Trim()));
+}

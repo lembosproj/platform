@@ -1,0 +1,2 @@
+/*! Licences of the bundled code: diagrams.min.js.LICENSE.txt */
+import{a as t,b as l,c as E,d as o,e as A,f as D}from"./chunk-DGRWBPRW.js";import"./chunk-EFHUQUSY.js";import{a as r,b as _,f as a}from"./chunk-NN4WEVLW.js";import{g as R,m as e}from"./chunk-OP5WAV3E.js";import"./chunk-MHTDILUR.js";var S={name:"redux-dark",dark:!0,family:"redux",base:t,tokens:l,rules:{...a("invert(lightenHsl(#1f2020, 16%))","#cccccc")},values:E,palettes:{plotColorArray:R,...e(r,25),cScaleLabel:_,seriesColorArray:o,...A},darkModePalettes:{...e(r,75),...D}},m=S;export{m as default};

@@ -103,6 +103,12 @@ Encrypted with the Orchestrator's Data Protection key ring, under a purpose of i
 protectors do: a transcript carries whatever a tool printed, so read access on the volume, the bucket or the container
 must not be read access on that.
 
+**An entity's documentation snapshot lives in the same store**
+([ADR021](./adr021-documentation-from-team-repositories.md)), under `documentation/`, one folder per read: a team's
+Markdown and images, kept encrypted, out of the database it would otherwise grow with every read. A read's start
+removes what earlier reads left beside the snapshot shown, and removing the source removes the rest; retention never
+reaches it.
+
 **The state Lembos keeps lives in the same store** ([ADR012](./adr012-workflows.md)), under `states/`, for the same
 reasons: state holds every attribute of every resource, sensitive ones included. Retention never reaches it: a state
 goes with its subject.

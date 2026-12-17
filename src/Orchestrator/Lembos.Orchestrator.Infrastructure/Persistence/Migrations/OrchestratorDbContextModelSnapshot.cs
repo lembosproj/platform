@@ -18,7 +18,7 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -744,6 +744,48 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Components", (string)null);
+                });
+
+            modelBuilder.Entity("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.Documentation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ConcurrencyToken")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LastModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LastModifiedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReadAskedUpTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReadRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReadStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("LastModifiedById");
+
+                    b.ToTable("Documentation", (string)null);
                 });
 
             modelBuilder.Entity("Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources.Resource", b =>
@@ -4471,6 +4513,212 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                     b.Navigation("ParentComponent");
 
                     b.Navigation("SoftwareSystem");
+                });
+
+            modelBuilder.Entity("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.Documentation", b =>
+                {
+                    b.HasOne("Lembos.Orchestrator.Domain.Aggregates.Organization.Principal", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Lembos.Orchestrator.Domain.Aggregates.Organization.Principal", "LastModifiedBy")
+                        .WithMany()
+                        .HasForeignKey("LastModifiedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.OwnsOne("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.DocumentationSource", "Source", b1 =>
+                        {
+                            b1.Property<Guid>("DocumentationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Folder")
+                                .IsRequired()
+                                .HasMaxLength(1024)
+                                .HasColumnType("character varying(1024)")
+                                .HasColumnName("SourceFolder");
+
+                            b1.Property<string>("Ref")
+                                .IsRequired()
+                                .HasMaxLength(255)
+                                .HasColumnType("character varying(255)")
+                                .HasColumnName("SourceRef");
+
+                            b1.Property<string>("Repository")
+                                .IsRequired()
+                                .HasMaxLength(2048)
+                                .HasColumnType("character varying(2048)")
+                                .HasColumnName("SourceRepository");
+
+                            b1.HasKey("DocumentationId");
+
+                            b1.ToTable("Documentation");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentationId");
+                        });
+
+                    b.OwnsOne("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.DocumentationReadFailure", "LastFailure", b1 =>
+                        {
+                            b1.Property<Guid>("DocumentationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<DateTimeOffset>("FailedAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("FailedAt");
+
+                            b1.Property<string>("Message")
+                                .IsRequired()
+                                .HasMaxLength(2000)
+                                .HasColumnType("character varying(2000)")
+                                .HasColumnName("FailureMessage");
+
+                            b1.HasKey("DocumentationId");
+
+                            b1.ToTable("Documentation");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentationId");
+
+                            b1.OwnsOne("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.DocumentationSource", "Source", b2 =>
+                                {
+                                    b2.Property<Guid>("DocumentationReadFailureDocumentationId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("Folder")
+                                        .IsRequired()
+                                        .HasMaxLength(1024)
+                                        .HasColumnType("character varying(1024)")
+                                        .HasColumnName("FailureFolder");
+
+                                    b2.Property<string>("Ref")
+                                        .IsRequired()
+                                        .HasMaxLength(255)
+                                        .HasColumnType("character varying(255)")
+                                        .HasColumnName("FailureRef");
+
+                                    b2.Property<string>("Repository")
+                                        .IsRequired()
+                                        .HasMaxLength(2048)
+                                        .HasColumnType("character varying(2048)")
+                                        .HasColumnName("FailureRepository");
+
+                                    b2.HasKey("DocumentationReadFailureDocumentationId");
+
+                                    b2.ToTable("Documentation");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("DocumentationReadFailureDocumentationId");
+                                });
+
+                            b1.Navigation("Source")
+                                .IsRequired();
+                        });
+
+                    b.OwnsOne("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.DocumentationSnapshot", "Snapshot", b1 =>
+                        {
+                            b1.Property<Guid>("DocumentationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Commit")
+                                .IsRequired()
+                                .HasMaxLength(256)
+                                .HasColumnType("character varying(256)")
+                                .HasColumnName("SnapshotCommit");
+
+                            b1.Property<DateTimeOffset>("ReadAt")
+                                .HasColumnType("timestamp with time zone")
+                                .HasColumnName("SnapshotReadAt");
+
+                            b1.Property<Guid>("ReadId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("SnapshotReadId");
+
+                            b1.Property<string>("_files")
+                                .IsRequired()
+                                .HasColumnType("text")
+                                .HasColumnName("SnapshotFiles");
+
+                            b1.HasKey("DocumentationId");
+
+                            b1.ToTable("Documentation");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentationId");
+
+                            b1.OwnsOne("Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs.DocumentationSource", "Source", b2 =>
+                                {
+                                    b2.Property<Guid>("DocumentationSnapshotDocumentationId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("Folder")
+                                        .IsRequired()
+                                        .HasMaxLength(1024)
+                                        .HasColumnType("character varying(1024)")
+                                        .HasColumnName("SnapshotFolder");
+
+                                    b2.Property<string>("Ref")
+                                        .IsRequired()
+                                        .HasMaxLength(255)
+                                        .HasColumnType("character varying(255)")
+                                        .HasColumnName("SnapshotRef");
+
+                                    b2.Property<string>("Repository")
+                                        .IsRequired()
+                                        .HasMaxLength(2048)
+                                        .HasColumnType("character varying(2048)")
+                                        .HasColumnName("SnapshotRepository");
+
+                                    b2.HasKey("DocumentationSnapshotDocumentationId");
+
+                                    b2.ToTable("Documentation");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("DocumentationSnapshotDocumentationId");
+                                });
+
+                            b1.Navigation("Source")
+                                .IsRequired();
+                        });
+
+                    b.OwnsOne("Lembos.Orchestrator.Domain.SeedWork.EntityRef", "Subject", b1 =>
+                        {
+                            b1.Property<Guid>("DocumentationId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid")
+                                .HasColumnName("SubjectId");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("SubjectType");
+
+                            b1.HasKey("DocumentationId");
+
+                            b1.HasIndex("Id", "Type")
+                                .IsUnique();
+
+                            b1.ToTable("Documentation");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentationId");
+                        });
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("LastFailure");
+
+                    b.Navigation("LastModifiedBy");
+
+                    b.Navigation("Snapshot");
+
+                    b.Navigation("Source");
+
+                    b.Navigation("Subject")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources.Resource", b =>

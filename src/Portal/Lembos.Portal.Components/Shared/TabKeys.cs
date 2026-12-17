@@ -12,6 +12,11 @@ namespace Lembos.Portal.Components.Shared;
 public static class TabKeys
 {
     public const string Overview = "overview";
+
+    /// <summary>
+    /// An entity's documentation, read from its team's repository: its pages beside the one open, which the URL names.
+    /// </summary>
+    public const string Docs = "docs";
     public const string Audit = "audit";
 
     public const string Versions = "versions";

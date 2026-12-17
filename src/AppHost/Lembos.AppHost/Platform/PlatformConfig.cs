@@ -24,6 +24,8 @@ public sealed class PlatformConfig
 
     public DriftSection Drift { get; set; } = new();
 
+    public DocumentationSection Documentation { get; set; } = new();
+
     public SampleDataSection SampleData { get; set; } = new();
 
     /// <summary>Only for the development gateway. Behind an ingress there is nothing for it to do.</summary>
@@ -221,6 +223,29 @@ public sealed class DriftSection
     /// cloud account or cluster, and the reads change nothing.
     /// </remarks>
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(6);
+}
+
+/// <summary>
+/// How much of a documentation folder a read takes. A folder over any limit is not read, and the failure names the limit
+/// (ADR021).
+/// </summary>
+/// <remarks>
+/// Room for a team's runbooks, design notes and their diagrams, and a bound on what one read sends the Orchestrator and
+/// keeps in the transcript store.
+/// </remarks>
+public sealed class DocumentationSection
+{
+    /// <summary>How many Markdown pages a folder may hold.</summary>
+    public int MaxPages { get; set; } = 500;
+
+    /// <summary>How large one page may be, in megabytes.</summary>
+    public int MaxPageMegabytes { get; set; } = 2;
+
+    /// <summary>How large one image may be, in megabytes.</summary>
+    public int MaxImageMegabytes { get; set; } = 5;
+
+    /// <summary>How large a folder's pages and images may be together, in megabytes.</summary>
+    public int MaxFolderMegabytes { get; set; } = 50;
 }
 
 /// <summary>

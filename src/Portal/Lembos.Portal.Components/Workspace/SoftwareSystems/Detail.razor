@@ -85,6 +85,11 @@
                     </MudGrid>
                 </MudTabPanel>
 
+                @* The documentation its team keeps beside its code, read at a commit (ADR021). *@
+                <MudTabPanel Text="Docs" Icon="@LembosIcons.Documentation" IconColor="Color.Default">
+                    <DocumentationTab Of="@DocumentedEntity.SoftwareSystem" SubjectId="@Id" />
+                </MudTabPanel>
+
                 <MudTabPanel Text="Contents" Tag="@(ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.SoftwareSystem" IconColor="Color.Error">
                     <CatalogEntryTable Title="Contents" ReadPermission="@PermissionNames.CatalogSystemsRead" Entries="@_contentsRows" Types="@ContainedTypes"
                                        Totals="@ContentsTotals"
@@ -154,7 +159,7 @@
     private int _contentsAsked;
 
     protected override IReadOnlyList<string> Tabs =>
-        [TabKeys.Overview, TabKeys.Contents, TabKeys.Audit];
+        [TabKeys.Overview, TabKeys.Docs, TabKeys.Contents, TabKeys.Audit];
 
     protected override EntityType Type => EntityTypes.SoftwareSystems;
 

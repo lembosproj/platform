@@ -196,6 +196,11 @@
                     </MudGrid>
                 </MudTabPanel>
 
+                @* The documentation its team keeps beside its code, read at a commit (ADR021). *@
+                <MudTabPanel Text="Docs" Icon="@LembosIcons.Documentation" IconColor="Color.Default">
+                    <DocumentationTab Of="@DocumentedEntity.Blueprint" SubjectId="@Id" />
+                </MudTabPanel>
+
                 <MudTabPanel Text="Versions" Tag="@(Versions.Count)" ToolTip="@Counts.Whole(Versions.Count)"
                              Icon="@LembosIcons.Ui.Description" IconColor="Color.Tertiary">
                     @*
@@ -1499,7 +1504,7 @@
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
     protected override IReadOnlyList<string> Tabs =>
-        [TabKeys.Overview, TabKeys.Versions, TabKeys.Activity, TabKeys.Audit];
+        [TabKeys.Overview, TabKeys.Docs, TabKeys.Versions, TabKeys.Activity, TabKeys.Audit];
 
     /// <summary>
     /// A blueprint's Activity: the checks of its versions' artifacts, and the readings of their sources.

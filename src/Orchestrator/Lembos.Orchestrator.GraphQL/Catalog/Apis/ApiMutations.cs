@@ -1,5 +1,6 @@
 using DispatchR;
 using Lembos.Orchestrator.Application.Catalog.Apis;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Apis;
@@ -210,6 +211,35 @@ public static partial class ApiMutations
         MutationPayload.RunAsync(host, async () =>
         {
             await mediator.SendAsync<RestoreApiCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ApiPayload.Of, ApiPayload.Refused);
+
+    /// <summary>
+    /// Sets where the API's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetApiDocumentationSourceCommand>]
+    public static Task<ApiPayload> SetApiDocumentationSourceAsync(
+        SetApiDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetApiDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ApiPayload.Of, ApiPayload.Refused);
+
+    /// <summary>Reads the API's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshApiDocumentationCommand>]
+    public static Task<ApiPayload> RefreshApiDocumentationAsync(
+        RefreshApiDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshApiDocumentationCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ApiPayload.Of, ApiPayload.Refused);
 

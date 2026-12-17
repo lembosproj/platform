@@ -26,10 +26,18 @@ different places without the catalog having to describe every case.
   that a spec version in service reads cannot be removed, so a published version never loses what it reads.
 - **Contracts with history**: an API's specification is versioned, because a consumer integrated
   against version 1 needs to see what it agreed to after version 2 lands.
+- **Documentation from the team's repository**: a business domain, software system, component, API, resource or
+  blueprint names a folder of Markdown in a Git repository, at a branch or tag. Lembos reads it through the source
+  access it already has for blueprints, keeps a snapshot pinned to the commit it read, and shows it in the entity's
+  Docs tab, with the pages beside the one open. It is read when the source is set and when a person asks; a read
+  that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
+  a page cannot run code in a reader's browser or make it call another host; its Mermaid diagrams are drawn and its
+  GitHub alerts are shown as alerts.
 
 **Modelled by** [Catalog](./domain/catalog/README.md) — BusinessDomain, SoftwareSystem, Component, Api,
-ApiSpecVersion, Resource · **Reasoning**
-[ADR003](./architecture-decisions/adr003-domain-modeling.md)
+ApiSpecVersion, Resource, Documentation · **Reasoning**
+[ADR003](./architecture-decisions/adr003-domain-modeling.md),
+[ADR021](./architecture-decisions/adr021-documentation-from-team-repositories.md)
 
 ## 2. Versioned Building Blocks
 

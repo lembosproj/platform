@@ -17,6 +17,10 @@ namespace Lembos.Platform.Worker.Tools.Execution.Artifacts;
 /// Whether this is a source that a draft's author proposed and that a check has not found yet. The credential is
 /// still issued against the version, from the coordinate that the Orchestrator holds for it.
 /// </param>
+/// <param name="Documentation">
+/// The documentation read this checks out, instead of a blueprint version. Source access is issued against the read,
+/// from the source the Orchestrator records for it.
+/// </param>
 public sealed record ArtifactCoordinate(
     string SourceType,
     string Location,
@@ -26,7 +30,11 @@ public sealed record ArtifactCoordinate(
     string? Path,
     Guid? BlueprintVersionId = null,
     bool SlotLevel = false,
-    bool Candidate = false);
+    bool Candidate = false,
+    DocumentationReadKey? Documentation = null);
+
+/// <summary>A documentation read, as source access is issued against it.</summary>
+public sealed record DocumentationReadKey(Guid DocumentationId, Guid ReadId);
 
 /// <summary>What a fetch produced.</summary>
 /// <param name="ModuleDirectory">The directory holding the module itself, after any subpath.</param>

@@ -93,6 +93,11 @@
                     </MudGrid>
                 </MudTabPanel>
 
+                @* The documentation its team keeps beside its code, read at a commit (ADR021). *@
+                <MudTabPanel Text="Docs" Icon="@LembosIcons.Documentation" IconColor="Color.Default">
+                    <DocumentationTab Of="@DocumentedEntity.Api" SubjectId="@Id" />
+                </MudTabPanel>
+
                 @*
                     The versions as every versioned kind has them: a table of every version, and the one picked
                     opened beside it — here with its document, which is what a version of a contract is.
@@ -600,7 +605,7 @@
     private string? _sourceNote;
 
     protected override IReadOnlyList<string> Tabs =>
-        [TabKeys.Overview, TabKeys.Versions, TabKeys.UsedBy, TabKeys.Audit];
+        [TabKeys.Overview, TabKeys.Docs, TabKeys.Versions, TabKeys.UsedBy, TabKeys.Audit];
 
     protected override EntityType Type => EntityTypes.Apis;
 

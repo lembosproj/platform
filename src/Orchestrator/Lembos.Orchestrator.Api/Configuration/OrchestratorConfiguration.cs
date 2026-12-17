@@ -2,6 +2,7 @@ using Lembos.Core.Organization;
 using Lembos.Orchestrator.GraphQL.Execution;
 using Lembos.Orchestrator.Infrastructure.Automation;
 using Lembos.Orchestrator.Infrastructure.Delivery;
+using Lembos.Orchestrator.Infrastructure.Docs;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 using Lembos.Orchestrator.Infrastructure.Security;
@@ -29,6 +30,7 @@ internal sealed record OrchestratorConfiguration(
     TranscriptsConfig Transcripts,
     AuditConfig Audit,
     DriftConfig Drift,
+    DocumentationConfig Documentation,
     RateLimitConfig RateLimit,
     CredentialsConfig Credentials,
     WebhooksConfig Webhooks,
@@ -96,6 +98,9 @@ internal static class OrchestratorConfigurationExtensions
 
                 // Optional for the same reason: absent checks nothing on a schedule, which changes nothing.
                 Drift: load.Add<DriftConfig>(DriftConfig.SectionName, required: false),
+
+                // Optional: absent reads up to the domain's limits, which are the contract's defaults.
+                Documentation: load.Add<DocumentationConfig>(DocumentationConfig.SectionName, required: false),
 
                 // Optional: the defaults are the budgets, argued where they are declared. Bound strictly all the
                 // same — a window under a misspelled key would leave the default in force while the chart said

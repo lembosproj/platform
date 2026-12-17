@@ -11,6 +11,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
@@ -85,6 +86,7 @@ public sealed class SampleDataSeeder(
         var environments = SeedEnvironments(context, groups, blueprints, executionTargets);
         SeedComponents(context, groups, softwareSystems, blueprints, apis, resources, environments, OnAzure);
         SeedResourceSpec(context, groups, blueprints, resources, environments);
+        SeedDocumentation(context);
 
         await context.SaveChangesAsync(cancellationToken);
 
@@ -101,6 +103,36 @@ public sealed class SampleDataSeeder(
             Northwind.Apis.Length,
             Resources.Length,
             Environments.Length);
+    }
+
+    // ── Documentation ──
+
+    /// <summary>
+    /// Points every seeded entity at its documentation (ADR021). Setting a source asks for a read, so the Docs tabs
+    /// fill once the Worker has read the public repositories on the platform's first start.
+    /// </summary>
+    private static void SeedDocumentation(OrchestratorDbContext context)
+    {
+        IEnumerable<(EntityRef Subject, string Name)> seeded =
+        [
+            .. context.BusinessDomains.Local.Select(entity => (entity.ToRef(), entity.Name.ToString())),
+            .. context.SoftwareSystems.Local.Select(entity => (entity.ToRef(), entity.Name.ToString())),
+            .. context.Components.Local.Select(entity => (entity.ToRef(), entity.Name.ToString())),
+            .. context.Apis.Local.Select(entity => (entity.ToRef(), entity.Name.ToString())),
+            .. context.Resources.Local.Select(entity => (entity.ToRef(), entity.Name.ToString())),
+            .. context.Blueprints.Local.Select(blueprint => (
+                EntityRef.To(InfrastructureEntityTypes.Blueprint, blueprint.Id), blueprint.Name.ToString()))
+        ];
+
+        foreach (var (subject, name) in seeded)
+        {
+            if (SampleSources.DocumentationFor(subject.Type, name) is not var (repository, folder))
+                continue;
+
+            var documentation = Documentation.Of(subject, Author);
+            documentation.SetSource(new DocumentationSource(repository, "main", folder), Author);
+            context.Documentation.Add(documentation);
+        }
     }
 
     // ── Organization ──

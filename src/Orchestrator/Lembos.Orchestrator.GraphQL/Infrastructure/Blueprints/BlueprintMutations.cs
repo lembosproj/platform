@@ -1,4 +1,5 @@
 using DispatchR;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 using Lembos.Orchestrator.GraphQL.Execution;
 
@@ -504,6 +505,36 @@ public static partial class BlueprintMutations
             await mediator.SendAsync<RestoreBlueprintCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BlueprintPayload.Of, BlueprintPayload.Refused);
+
+    /// <summary>
+    /// Sets where the blueprint's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetBlueprintDocumentationSourceCommand>]
+    public static Task<BlueprintPayload> SetBlueprintDocumentationSourceAsync(
+        SetBlueprintDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetBlueprintDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BlueprintPayload.Of, BlueprintPayload.Refused);
+
+    /// <summary>Reads the blueprint's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshBlueprintDocumentationCommand>]
+    public static Task<BlueprintPayload> RefreshBlueprintDocumentationAsync(
+        RefreshBlueprintDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshBlueprintDocumentationCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BlueprintPayload.Of, BlueprintPayload.Refused);
+
     private static async Task<BlueprintModel?> Reread(
         Guid id,
         IMediator mediator,

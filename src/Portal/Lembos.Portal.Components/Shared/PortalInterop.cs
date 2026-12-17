@@ -67,6 +67,16 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
     }
 
     /// <summary>
+    /// Draws a documentation page's Mermaid blocks and shows its other code in the read-only editor, in the theme the
+    /// reader has. False where a block could not be, and stays as plain code.
+    /// </summary>
+    public async Task<bool> ShowDocumentationPageAsync(ElementReference page, bool dark)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<bool>("showDocumentationPage", page, dark);
+    }
+
+    /// <summary>
     /// Draws the edges of a <c>FlowCanvas</c> between its boxes, and keeps them drawn as the boxes move.
     /// </summary>
     /// <remarks>

@@ -181,6 +181,11 @@
                     </MudGrid>
                 </MudTabPanel>
 
+                @* The documentation its team keeps beside its code, read at a commit (ADR021). *@
+                <MudTabPanel Text="Docs" Icon="@LembosIcons.Documentation" IconColor="Color.Default">
+                    <DocumentationTab Of="@DocumentedEntity.Component" SubjectId="@Id" />
+                </MudTabPanel>
+
                 <MudTabPanel Text="Dependencies" Tag="@(Dependencies.Count)" ToolTip="@Counts.Whole(Dependencies.Count)"
                              Icon="@LembosIcons.Ui.Link" IconColor="Color.Info">
                     @*
@@ -319,7 +324,7 @@
     [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
 
     protected override IReadOnlyList<string> Tabs =>
-        [TabKeys.Overview, TabKeys.Dependencies, TabKeys.Versions, TabKeys.Distribution, TabKeys.Artifacts, TabKeys.Activity, TabKeys.Audit];
+        [TabKeys.Overview, TabKeys.Docs, TabKeys.Dependencies, TabKeys.Versions, TabKeys.Distribution, TabKeys.Artifacts, TabKeys.Activity, TabKeys.Audit];
 
     protected override EntityType Type => EntityTypes.Components;
 

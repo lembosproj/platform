@@ -284,6 +284,11 @@ a slot goes through `EnvironmentLinks.Slot`, which opens the Allocation tab with
 to what it names, and a workflow's entry to its subject's Activity with the workflow open (`workflow` on each entry,
 worked out by the server).
 
+A page open on an entity's Docs tab is `?tab=docs&doc=…`, its path in the documentation's folder, and the folder's
+first page where it names none. `doc` rather than `page`, which a list tab's paging already uses. A link between pages
+of the documentation is such an address, which the Orchestrator writes into the page it renders
+([ADR021](./adr021-documentation-from-team-repositories.md)).
+
 ### Repeated page mechanics live in the base classes
 
 `LembosComponentBase`, `LembosPageBase`, `EntityListPageBase<T>` and `EntityDetailPageBase<T>` carry what

@@ -44,7 +44,8 @@ This LEP adds what an agent needs to use that well:
 3. agents as a fact policy can ask about, and the agent in the audit log beside the person;
 4. one structured **next step** for every run that ended short;
 5. **context** an agent can read cheaply: a summary of an entity's standing, and its **documentation**, as
-   [LEP 0002](../0002-catalog-documentation/README.md) reads it from the entity's repository;
+   [ADR021](../../docs/architecture-decisions/adr021-documentation-from-team-repositories.md) reads it from the
+   entity's repository;
 6. **model access through execution targets,** for agents the platform hosts: the platform holds the model
    credentials and decides which agent may use which model, how much, and under which policy;
 7. **an assistant in the Portal,** the first agent the platform hosts, with a person present at every turn: it

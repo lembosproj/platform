@@ -39,13 +39,16 @@ internal sealed class ArtifactAccess(
 
     /// <summary>
     /// What the coordinate is fetched with, or null to fetch it anonymously. Null is also the answer for a coordinate
-    /// that names no version, because a credential is only ever issued against a version.
+    /// that names neither a version nor a documentation read, because a credential is only ever issued against one.
     /// </summary>
     public async Task<IssuedAccess?> IssueAsync(
         ArtifactCoordinate coordinate,
         string reason,
         CancellationToken ct)
     {
+        if (coordinate.Documentation is { } documentation)
+            return await IssueForDocumentationAsync(documentation, reason, ct);
+
         if (coordinate.BlueprintVersionId is not { } versionId)
             return null;
 
@@ -62,6 +65,27 @@ internal sealed class ArtifactAccess(
         issued.EnsureNoErrors(data => data.IssueSourceCredential);
 
         return issued.Data?.IssueSourceCredential.CredentialAccess is { } access && ToCredential(access) is { } credential
+            ? new IssuedAccess(access.CredentialId, access.Purpose, SourceTypeOf(access), credential)
+            : null;
+    }
+
+    private async Task<IssuedAccess?> IssueForDocumentationAsync(
+        DocumentationReadKey documentation,
+        string reason,
+        CancellationToken ct)
+    {
+        var issued = await orchestrator.IssueDocumentationCredential.ExecuteAsync(
+            new IssueDocumentationCredentialInput
+            {
+                DocumentationId = documentation.DocumentationId,
+                ReadId = documentation.ReadId,
+                Reason = reason
+            },
+            ct);
+
+        issued.EnsureNoErrors(data => data.IssueDocumentationCredential);
+
+        return issued.Data?.IssueDocumentationCredential.CredentialAccess is { } access && ToCredential(access) is { } credential
             ? new IssuedAccess(access.CredentialId, access.Purpose, SourceTypeOf(access), credential)
             : null;
     }

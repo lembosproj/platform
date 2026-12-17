@@ -1,0 +1,162 @@
+@inherits LembosComponentBase
+
+@*
+    An entity's documentation, read from the folder of Markdown its team keeps beside its code. The pages are listed
+    beside the one open; the commit they were read at, and when, is above them, with the folder in its repository. A
+    read that failed is said above the documentation read before, which stays.
+*@
+
+<RequestState Busy="@Busy" Error="@Error" OnRetry="@LoadAsync"
+              IsEmpty="@(Documentation?.Source is null && Documentation?.Snapshot is null)"
+              EmptyTitle="No documentation"
+              EmptyIcon="@LembosIcons.Documentation"
+              EmptyDescription="@($"Point the {Of.Noun} at the folder of Markdown its team keeps in its repository, and its pages are shown here, at the commit they were read from.")">
+    <EmptyActions>
+        <PermissionView Permission="@Of.WritePermission">
+            <MudButton Href="@DialogHref(SourceDialog)" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@LembosIcons.Ui.Add">
+                Add documentation
+            </MudButton>
+        </PermissionView>
+    </EmptyActions>
+    <ChildContent>
+        @if (Documentation is { } documentation)
+        {
+            <div class="documentation">
+                <div class="documentation-head">
+                    @if (ShownFrom(documentation) is { } shownFrom)
+                    {
+                        <div class="documentation-where">
+                            <MudTooltip Text="@shownFrom.Repository">
+                                <span class="documentation-repository">@RepositoryName(shownFrom.Repository)</span>
+                            </MudTooltip>
+                            <span class="documentation-place">@shownFrom.Ref@(shownFrom.Folder.Length > 0 ? $" · {shownFrom.Folder}" : null)</span>
+                            <MudText Typo="Typo.caption" Class="mud-text-secondary documentation-when">
+                                @if (documentation.Snapshot is { } snapshot)
+                                {
+                                    <text>Read <Timestamp Value="@snapshot.ReadAt" /> at </text>
+                                    <MudTooltip Text="@snapshot.Commit"><code>@ShortCommit(snapshot.Commit)</code></MudTooltip>
+                                }
+                                else
+                                {
+                                    <text>Not read yet</text>
+                                }
+                            </MudText>
+                        </div>
+                    }
+                    <div class="documentation-actions">
+                        @if (FolderUrlOf(documentation) is { } folderUrl)
+                        {
+                            <MudTooltip Text="Open the folder in its repository">
+                                <MudIconButton Href="@folderUrl" Target="_blank" rel="noopener noreferrer"
+                                               Icon="@LembosIcons.Ui.OpenInNew" Size="Size.Small"
+                                               aria-label="Open the folder in its repository, outside Lembos" />
+                            </MudTooltip>
+                        }
+                        <PermissionView Permission="@Of.WritePermission">
+                            @if (documentation.Source is not null)
+                            {
+                                <MudTooltip Text="Read again">
+                                    <MudIconButton OnClick="@RefreshAsync" Icon="@LembosIcons.Ui.Refresh" Size="Size.Small"
+                                                   aria-label="Read the documentation again" />
+                                </MudTooltip>
+                            }
+                            <MudTooltip Text="Change where it is read from">
+                                <MudIconButton Href="@DialogHref(SourceDialog)" Icon="@LembosIcons.Ui.Edit" Size="Size.Small"
+                                               aria-label="Change where the documentation is read from" />
+                            </MudTooltip>
+                        </PermissionView>
+                    </div>
+                </div>
+
+                @if (documentation.Reading)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        Reading the documentation@(documentation.Source is { } reading ? $" from {Describe(reading)}" : null).
+                        @(documentation.Snapshot is null ? "Its pages appear here once it is read." : "What is shown stays until the read succeeds.")
+                    </MudAlert>
+                }
+
+                @if (documentation.LastFailure is { } failure)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                        The last read failed <Timestamp Value="@failure.FailedAt" />: @failure.Message
+                        @if (documentation.Snapshot is { } kept)
+                        {
+                            <text> What is shown was read <Timestamp Value="@kept.ReadAt" />.</text>
+                        }
+                    </MudAlert>
+                }
+                else if (documentation.Snapshot is { } older && !Same(older.Source, documentation.Source) && documentation.Source is not null)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+                        The source is now @Describe(documentation.Source), which has not been read yet. What is shown was read from
+                        @Describe(older.Source).
+                    </MudAlert>
+                }
+
+                @if (documentation.Snapshot is { } read)
+                {
+                    <div class="documentation-body">
+                        @* A phone shows the pages as one line above the text, closed, naming the page open. Keyed by
+                           the page, so picking one closes it again. *@
+                        <details class="documentation-pages-compact" @key="@($"compact-{OpenPath}")">
+                            <summary class="documentation-pages-toggle">
+                                <span class="mud-text-secondary">Pages</span>
+                                <span class="documentation-pages-current">@Page?.Title</span>
+                            </summary>
+                            <div class="documentation-pages-compact-list">
+                                @PagesAndOutline(read.Pages)
+                            </div>
+                        </details>
+
+                        <nav class="documentation-pages" aria-label="Pages">
+                            <MudText Typo="Typo.overline" Class="mud-text-secondary">Pages</MudText>
+                            @PagesAndOutline(read.Pages)
+                        </nav>
+
+                        <article class="documentation-page" @ref="_article">
+                            @if (Page is { } shown)
+                            {
+                                @((MarkupString)shown.Html)
+                            }
+                            else
+                            {
+                                <EmptyState Title="No such page" Icon="@LembosIcons.Ui.SearchOff"
+                                            Description="The documentation read now has no page at this path. The link may be from an earlier read.">
+                                    <Actions>
+                                        <MudButton Href="@HrefWith(PageParam, read.Pages.FirstOrDefault()?.Path ?? string.Empty)"
+                                                   Variant="Variant.Text" Color="Color.Primary">
+                                            The first page
+                                        </MudButton>
+                                    </Actions>
+                                </EmptyState>
+                            }
+                        </article>
+                    </div>
+                }
+            </div>
+        }
+    </ChildContent>
+</RequestState>
+
+@code {
+    /// <summary>The pages as a tree, and the headings of the page open; drawn beside the page, or above it on a phone.</summary>
+    private RenderFragment PagesAndOutline(IEnumerable<IDocumentationPageItemFields> pages) =>
+        @<text>
+            <DocumentationTreeView Tree="@DocumentationTree.Of(pages)" OpenPath="@OpenPath" HrefOf="@HrefOf" />
+
+            @if (Page is { } open && Outline(open).Any())
+            {
+                <MudText Typo="Typo.overline" Class="mud-text-secondary mt-4 d-block">On this page</MudText>
+                <ul class="documentation-outline">
+                    @foreach (var heading in Outline(open))
+                    {
+                        <li @key="heading.Anchor" class="@($"level-{heading.Level}")">
+                            <a href="@AnchorHref(heading.Anchor)">@heading.Text</a>
+                        </li>
+                    }
+                </ul>
+            }
+        </text>;
+}

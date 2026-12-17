@@ -478,6 +478,10 @@ can use rather than guessing the transport from which fields are set:
   and, on an environment blueprint's, its level — never a URL or a credential — so a caller can only obtain a
   credential for a source some blueprint names, and the audit row says which source it was for. Tool work and checks use
   the same path. The broker asks again whether the credential opens that type of source before it reads the secret.
+- **For a documentation read**, `issueDocumentationCredential` (`internal:execution:source-credentials`), named by an
+  entity's documentation and the read running — never a URL — so a caller obtains a credential only for a repository
+  some entity's documentation records, and only while that read runs. It is source access like a blueprint's: the same
+  credentials, prefixes and audit row ([ADR021](./adr021-documentation-from-team-repositories.md)).
 - **For a check of the credential**, `issueCredentialForCheck` (`internal:checks:material`), for each type of source
   it opens, with the address chosen by the Orchestrator: the newest source a blueprint fetches with it, or its first prefix when none does.
   Each is issued with what to present there, or refused with the reason — already the check's answer; the directory's

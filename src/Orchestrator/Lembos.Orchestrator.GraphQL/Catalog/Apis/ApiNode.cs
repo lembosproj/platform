@@ -1,8 +1,10 @@
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Apis;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Organization.Groups;
+using Lembos.Orchestrator.GraphQL.Catalog.Docs;
 using Lembos.Orchestrator.GraphQL.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.GraphQL.Execution;
 using Lembos.Orchestrator.GraphQL.Organization.Groups;
@@ -92,4 +94,35 @@ public static partial class ApiNode
 
         return versions.FirstOrDefault(version => version.IsLatestPublished)?.VersionTag;
     }
+
+    /// <summary>
+    /// The API's documentation, read from the repository it names; null where no source is set. Whoever may read the
+    /// API may read it.
+    /// </summary>
+    [FieldPermission(PermissionNames.CatalogApisRead)]
+    public static async Task<DocumentationModel?> GetDocumentationAsync(
+        [Parent] ApiModel api,
+        IDocumentationBySubjectIdDataLoader documentationBySubjectId,
+        CancellationToken cancellationToken) =>
+        await documentationBySubjectId.LoadAsync(api.Id, cancellationToken);
+
+    /// <summary>
+    /// One page of the API's documentation, rendered as safe HTML with its headings; null where there is no such page.
+    /// </summary>
+    /// <param name="path">The page's path, as <c>documentation.snapshot.pages</c> lists it. Null opens the first page.</param>
+    /// <param name="pageHref">
+    /// What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    /// <c>{path}</c> where the page's path goes. Null links to the page's path itself.
+    /// </param>
+    [FieldPermission(PermissionNames.CatalogApisRead)]
+    public static async Task<DocumentationPageContentModel?> GetDocumentationPageAsync(
+        [Parent] ApiModel api,
+        string? path,
+        string? pageHref,
+        IDocumentationBySubjectIdDataLoader documentationBySubjectId,
+        [Service] IDocumentationPages pages,
+        CancellationToken cancellationToken) =>
+        await documentationBySubjectId.LoadAsync(api.Id, cancellationToken) is { } documentation
+            ? await pages.ReadPageAsync(documentation.Id, path, pageHref, cancellationToken)
+            : null;
 }

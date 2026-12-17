@@ -1,5 +1,6 @@
 using DispatchR;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.BusinessDomains;
@@ -107,6 +108,36 @@ public static partial class BusinessDomainMutations
             await mediator.SendAsync<RestoreBusinessDomainCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
+
+    /// <summary>
+    /// Sets where the business domain's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetBusinessDomainDocumentationSourceCommand>]
+    public static Task<BusinessDomainPayload> SetBusinessDomainDocumentationSourceAsync(
+        SetBusinessDomainDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetBusinessDomainDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
+
+    /// <summary>Reads the business domain's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshBusinessDomainDocumentationCommand>]
+    public static Task<BusinessDomainPayload> RefreshBusinessDomainDocumentationAsync(
+        RefreshBusinessDomainDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshBusinessDomainDocumentationCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, BusinessDomainPayload.Of, BusinessDomainPayload.Refused);
+
     private static async Task<BusinessDomainModel?> Reread(
         Guid id,
         IMediator mediator,

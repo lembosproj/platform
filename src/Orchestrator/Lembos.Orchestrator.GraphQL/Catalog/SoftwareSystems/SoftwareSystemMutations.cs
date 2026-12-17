@@ -1,4 +1,5 @@
 using DispatchR;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.GraphQL.Execution;
 
@@ -92,6 +93,35 @@ public static partial class SoftwareSystemMutations
         MutationPayload.RunAsync(host, async () =>
         {
             await mediator.SendAsync<RestoreSoftwareSystemCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
+
+    /// <summary>
+    /// Sets where the software system's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetSoftwareSystemDocumentationSourceCommand>]
+    public static Task<SoftwareSystemPayload> SetSoftwareSystemDocumentationSourceAsync(
+        SetSoftwareSystemDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetSoftwareSystemDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
+
+    /// <summary>Reads the software system's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshSoftwareSystemDocumentationCommand>]
+    public static Task<SoftwareSystemPayload> RefreshSoftwareSystemDocumentationAsync(
+        RefreshSoftwareSystemDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshSoftwareSystemDocumentationCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, SoftwareSystemPayload.Of, SoftwareSystemPayload.Refused);
 

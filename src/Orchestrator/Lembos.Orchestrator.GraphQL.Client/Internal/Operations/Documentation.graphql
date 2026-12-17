@@ -1,0 +1,44 @@
+# ── What the worker's documentation read uses ──
+#
+# A read is named by the documentation and the read the Orchestrator started. Each call answers only while that read
+# is the one running, so a read replaced since records nothing.
+
+query GetDocumentationRead($documentationId: UUID!, $readId: UUID!) {
+  documentationRead(documentationId: $documentationId, readId: $readId) {
+    documentationId
+    readId
+    repository
+    ref
+    folder
+    maxPages
+    maxPageBytes
+    maxImageBytes
+    maxSnapshotBytes
+  }
+}
+
+# The credential the repository is checked out with, chosen by the Orchestrator from the source it records (ADR018).
+mutation IssueDocumentationCredential($input: IssueDocumentationCredentialInput!) {
+  issueDocumentationCredential(input: $input) {
+    ...InternalPayloadErrors
+    credentialAccess {
+      ...CredentialAccessFields
+    }
+  }
+}
+
+# A batch of the read's files, kept under the read before it is recorded.
+mutation StageDocumentationFiles($input: StageDocumentationFilesInput!) {
+  stageDocumentationFiles(input: $input) {
+    ...InternalPayloadErrors
+    count
+  }
+}
+
+# How the read ended: the commit and the files it staged, or why it failed.
+mutation RecordDocumentationRead($input: RecordDocumentationReadInput!) {
+  recordDocumentationRead(input: $input) {
+    ...InternalPayloadErrors
+    count
+  }
+}
