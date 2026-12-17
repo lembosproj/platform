@@ -200,6 +200,15 @@ public static class EntityTypes
     // Not built, in Built's sense, although the screen exists: it is the system's releases tab, at the system's
     // address, so nothing can link to a release by its id alone.
 
+    /// <summary>
+    /// The documentation every team keeps beside its code, searched across the catalog (ADR021). Not an aggregate a
+    /// person browses: a match opens its entity's Docs tab, so it has a list page and no page per match.
+    /// </summary>
+    public static readonly EntityType Documentation = new(
+        PortalModule.Workspace, "Catalog", "Documentation", "Page", LembosIcons.Documentation, LembosIcons.Documentation,
+        "documentation", "documentation", PermissionNames.CatalogComponentsRead,
+        "Search the runbooks and design notes every team keeps beside its code.", Color.Default);
+
     public static readonly EntityType Releases = new(
         PortalModule.Workspace, "Delivery", "Releases", "Release", LembosIcons.Release, LembosIcons.Solid.Release,
         "releases", "release", PermissionNames.DeliveryReleasesRead,
@@ -316,7 +325,7 @@ public static class EntityTypes
         // Grouped contiguously, and in the order the rail shows them. Declared interleaved, the grouping
         // would silently reorder the list — the rail would be right and this would no longer read as what
         // it renders.
-        BusinessDomains, SoftwareSystems, Components, Apis, Resources, Releases,
+        BusinessDomains, SoftwareSystems, Components, Apis, Resources, Documentation, Releases,
 
         Blueprints, ExecutionTargets, Artifacts, PlacementRules, Environments, EnvironmentInstances, Policies, AuditLog,
         Credentials, WorkloadInstances,

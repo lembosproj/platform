@@ -126,6 +126,7 @@ public static class DependencyInjection
         // How much of a folder a documentation read takes, at their defaults, for a host that says nothing about
         // them; the host that reads the platform's settings replaces them.
         services.TryAddSingleton(DocumentationLimits.Default);
+        services.TryAddSingleton(DocumentationSearchLanguage.Default);
         services.AddScoped<DocumentationSubjects>();
 
         // No Portal origin, for a host that says nothing about one: an event a webhook is owed then fails saying so.

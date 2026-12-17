@@ -1,4 +1,5 @@
 using Lembos.Core.Configuration;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 
 namespace Lembos.Orchestrator.Infrastructure.Docs;
@@ -22,6 +23,9 @@ public sealed class DocumentationConfig : IValidatableConfig
 
     public int MaxFolderMegabytes { get; set; } = (int)(DocumentationLimits.Default.MaxSnapshotBytes / Megabyte);
 
+    /// <summary>The language the documentation is searched in, a Postgres text search configuration.</summary>
+    public string SearchLanguage { get; set; } = DocumentationSearchLanguage.Default.Name;
+
     public DocumentationLimits ToLimits() =>
         new(MaxPages, MaxPageMegabytes * Megabyte, MaxImageMegabytes * Megabyte, MaxFolderMegabytes * Megabyte);
 
@@ -38,6 +42,12 @@ public sealed class DocumentationConfig : IValidatableConfig
         {
             if (value < 1)
                 yield return $"{SectionName}:{key} is {value}. It must be 1 or more.";
+        }
+
+        if (!DocumentationSearchLanguage.Known.Contains(SearchLanguage?.Trim().ToLowerInvariant() ?? string.Empty))
+        {
+            yield return $"{SectionName}:{nameof(SearchLanguage)} is '{SearchLanguage}'. It must be one of: "
+                         + $"{string.Join(", ", DocumentationSearchLanguage.Known)}.";
         }
     }
 }

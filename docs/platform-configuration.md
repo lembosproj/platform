@@ -150,14 +150,20 @@ to four limits, and a folder over any of them is not read at all: the read fails
 documentation read before stays. They go to the Orchestrator, which hands them to each read and holds a snapshot to
 them again.
 
-| Setting                                     | Default |
-|---------------------------------------------|---------|
-| `platform:documentation:maxPages`           | `500`   |
-| `platform:documentation:maxPageMegabytes`   | `2`     |
-| `platform:documentation:maxImageMegabytes`  | `5`     |
-| `platform:documentation:maxFolderMegabytes` | `50`    |
+| Setting                                     | Default   |
+|---------------------------------------------|-----------|
+| `platform:documentation:maxPages`           | `500`     |
+| `platform:documentation:maxPageMegabytes`   | `2`       |
+| `platform:documentation:maxImageMegabytes`  | `5`       |
+| `platform:documentation:maxFolderMegabytes` | `50`      |
+| `platform:documentation:searchLanguage`     | `english` |
 
 The snapshots are kept in the step transcripts' store, under `documentation/`, so they need no setting of their own.
+
+`searchLanguage` is the Postgres text search configuration documentation is searched in: `english`, `german`,
+`french` or any other Postgres has, which finds a word's other forms, or `simple`, which finds a word only as it is
+written, for documentation in several languages. Changing it indexes every page again from the snapshots the store
+keeps, on the Orchestrator's next start; no repository is read again.
 
 ## Sample data
 

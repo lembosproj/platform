@@ -38,14 +38,15 @@ public class EntityTypeRouteTests
         Assert.Contains(kind.Href, Routes, $"Nothing serves {kind.Href}, which the rail links to for {label}.");
     }
 
-    // Why: the Overview and every reference links to one entity through HrefFor. The audit log is the one
-    // browsable kind without a page per entry: an entry is a row, and the list shows all of it.
+    // Why: the Overview and every reference links to one entity through HrefFor. The audit log and documentation are the
+    // browsable kinds without a page per row: an audit entry is a row, and the list shows all of it; a documentation
+    // match opens its entity's Docs tab.
     [TestMethod]
     [DynamicData(nameof(BrowsableTypes))]
     public void ABrowsableType_HasADetailPage(string label)
     {
         var kind = Named(label);
-        if (kind == EntityTypes.AuditLog)
+        if (kind == EntityTypes.AuditLog || kind == EntityTypes.Documentation)
             return;
 
         var template = $"{kind.Href}/{{Id:guid}}";

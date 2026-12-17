@@ -32,7 +32,8 @@ different places without the catalog having to describe every case.
   Docs tab, with the pages beside the one open. It is read when the source is set and when a person asks; a read
   that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
   a page cannot run code in a reader's browser or make it call another host; its Mermaid diagrams are drawn and its
-  GitHub alerts are shown as alerts.
+  GitHub alerts are shown as alerts. All the documentation a person may read is searched from the Workspace's
+  Documentation page; a match names the entity, the page and the heading, and opens the page there.
 
 **Modelled by** [Catalog](./domain/catalog/README.md) — BusinessDomain, SoftwareSystem, Component, Api,
 ApiSpecVersion, Resource, Documentation · **Reasoning**

@@ -246,6 +246,13 @@ public sealed class DocumentationSection
 
     /// <summary>How large a folder's pages and images may be together, in megabytes.</summary>
     public int MaxFolderMegabytes { get; set; } = 50;
+
+    /// <summary>
+    /// The language the documentation is searched in: a Postgres text search configuration, such as <c>english</c> or
+    /// <c>german</c>, which finds a word's other forms, or <c>simple</c>, which finds a word only as it is written, for
+    /// documentation in several languages. Changed, every page is indexed again from the store on the next start.
+    /// </summary>
+    public string SearchLanguage { get; set; } = "english";
 }
 
 /// <summary>

@@ -2,7 +2,7 @@
 id: adr-021
 title: "ADR021: Documentation from Team Repositories"
 # prettier-ignore
-description: Architecture Decision Record (ADR) for showing a catalog entity's or a blueprint's documentation in the Portal, read from the Markdown its team keeps in a repository — where the source is set, how it is read and kept, and what HTML a page may become.
+description: Architecture Decision Record (ADR) for showing a catalog entity's or a blueprint's documentation in the Portal, read from the Markdown its team keeps in a repository — where the source is set, how it is read, kept and searched, and what HTML a page may become.
 ---
 
 ## Context
@@ -150,6 +150,45 @@ Dockerfile, C#, Java, Kotlin, JavaScript, TypeScript, Python, Go, SQL, TOML, Pow
 only when it shows one. A language not among them is shown as plain text in the editor, and a block whose grammar does
 not load stays the plain code it was. Pinned by the bundle's browser test (`JsPackages/test`).
 
+### Search, in the database's full-text search
+
+All the documentation a person may read is searched from the Workspace's Documentation page, beside the entities.
+A match names the entity, the page, the heading it is under and the line it matched, with the words marked, and
+opens the entity's Docs tab at that heading.
+
+- **An index of sections, written with the snapshot.** Each page is split at its headings, parsed as it is rendered,
+  so a section's anchor is its heading's id on the page. A row per section holds the page's path and title, the
+  heading, its anchor, where the section is in the snapshot, and its words' stems, from its text without Markdown's
+  marks and without a diagram's source. The rows are rewritten in the same save that takes a snapshot, and removed
+  with the source, so search never names a page that is not shown. They are no aggregate: written whole from the
+  snapshot, read only by search.
+- **Stems in the database, text in the store.** A row is written with its section's text, and a trigger makes the
+  `tsvector` from it as the row is written, then empties the text; a check refuses a row that keeps any. So the
+  database holds each word's stem and its positions, and the text stays encrypted in the store, as the snapshot does.
+  The line a match shows is read from the store: the page of each match returned, once, a few at the same time, for
+  the page of results asked for and no more. A page the store does not have, or cannot open, gives a match with no
+  line, never a failed search.
+- **Postgres's full-text search.** The `tsvector` column has a GIN index. A heading and its page's title weigh more
+  than the text. A search is read with `websearch_to_tsquery`, so a word matches its other forms, a "quoted phrase"
+  matches those words together, and `-word` leaves out the sections with it. The best 500 matches by `ts_rank` are
+  read and paged by rank. The handler tests' SQLite has none of this, keeps the text and matches each word in it;
+  the integration suite, on a started platform, proves the Postgres half: a match, no text kept, a match the reader
+  may not read left out, and the pages counting only the rest.
+- **In the installation's language, a setting.** `platform:documentation:searchLanguage` names the Postgres text
+  search configuration words are stemmed and stop words dropped with: `english` unless set, any language Postgres
+  has a configuration for, or `simple`, which finds a word only as it is written, for documentation in several
+  languages. Each row carries the language it was indexed in, which the trigger reads. On the next start after the
+  setting changed, the rows of any other language are removed, and their documentation is indexed again from the
+  store, with no repository read again; a search reads only the rows in the language set now. A setting rather
+  than `english` alone, because a team writes in its own
+  language; rather than `simple` alone, because most documentation is in one language, and a reader searching for
+  "deploy" expects "deploying".
+- **Under the reader's permissions.** `searchDocumentation` is under reading components, which every role a person
+  holds that reads the catalog grants, because a query declares one permission. Each match is held to its own
+  entity's read permission besides, in SQL, so a blueprint's documentation is found only by a reader of blueprints.
+- **Snapshots read before search** have no rows, and are indexed once, on the Orchestrator's start, from the store,
+  with no source read again.
+
 ### The Docs tab
 
 Each of the six entities' pages has a Docs tab ([ADR017](./adr017-portal-page-conventions.md)). It lists the pages
@@ -174,11 +213,26 @@ not yet read is said too. The tab follows its entity, under which the documentat
 - Markdown from any repository cannot run code in a reader's browser or make it call another host, and a change to the
   rules applies to every page without a read.
 - A snapshot's size is bounded, and never grows the database.
+- Search keeps the pages' text encrypted. The database holds no line of it, and whoever reads the store's files reads
+  no page without the platform's key.
 
 ### Negative
 
 - **A merge is not shown until somebody asks.** Without a push webhook, a page is the ref as it was at the last read,
   which may be days old. The tab says when it was read.
+- **The database says which words a page holds.** Full-text search needs the words where the database can read them,
+  so each section's stems and their positions are in it, unencrypted, though no readable text is. Whoever may read the
+  database can tell that a page holds a word, a name or a host, and roughly in what order, for every entity's
+  documentation, private repositories' included. Removing the source removes the rows.
+- **Each search reads from the store.** The line a match shows is read from its page in the store: up to one page of
+  results' pages per search, a few at the same time, each decrypted. A slow store makes a slow search, and a page the
+  store lost is found without its line.
+- **Search is in one language at a time.** A page in another language is matched only by the words it shares with
+  that language's stems; `simple` matches every language alike, and stems none.
+- **Search reads the best 500 matches.** A search wider than that shows its best 500, and a reader narrows it with more
+  words.
+- **A reader of blueprints alone cannot search.** The query is under reading components; such a reader still reads
+  each blueprint's Docs tab.
 - **Plain Markdown and Mermaid only.** A site generator's output, front matter, admonitions and diagrams in any other
   text format are not rendered.
 - **Mermaid runs in the reader's browser.** Its strict mode is what stands between a team's diagram and the page, so a
@@ -208,6 +262,13 @@ not yet read is said too. The tab follows its entity, under which the documentat
 - **Rendered HTML kept with the snapshot.** No render per view, but a change to what is allowed would need every
   source read again.
 - **A read on a schedule.** It would mostly read nothing new.
+- **The text in the database.** Simpler, with the line beside the match, but every page readable by whoever reads the
+  database, while the snapshot it came from is encrypted.
+- **A generated `tsvector`.** It would need the text in a column to be made from, and a generated column cannot take
+  its language from a setting.
+- **A search engine beside the database.** Better ranking, but another service to run, back up and keep in step with
+  every read, for a corpus of runbooks and design notes.
+- **An index by page.** Simpler, but a match could not say which heading it is under, nor open the page there.
 - **A permission of its own.** Nobody would grant reading an entity's documentation apart from reading the entity.
 
 ---

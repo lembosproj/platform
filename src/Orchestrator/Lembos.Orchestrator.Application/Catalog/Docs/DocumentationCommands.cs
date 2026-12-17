@@ -232,7 +232,10 @@ internal abstract class SetDocumentationSourceHandler(DocumentationSubjects subj
         // The private repository's files go with the source: no read comes to remove them later. Before the save, so a
         // save that fails leaves a page saying to read again rather than files nothing points at.
         if (source is null)
+        {
             await subjects.Store.RemoveAllButAsync(documentation.Id, documentation.KeptReads, cancellationToken);
+            await subjects.Index.RemoveAsync(documentation.Id, cancellationToken);
+        }
 
         return request.Id;
     }
@@ -267,12 +270,15 @@ internal sealed class DocumentationSubjects(
     IResourceRepository resources,
     IBlueprintRepository blueprints,
     IDocumentationStore store,
+    IDocumentationIndex index,
     IOwnershipGuard ownership,
     ICurrentPrincipal principal)
 {
     public IDocumentationRepository Documentation => documentation;
 
     public IDocumentationStore Store => store;
+
+    public IDocumentationIndex Index => index;
 
     /// <summary>Refuses an entity that does not exist or that the caller does not reach, and names the caller.</summary>
     public async ValueTask<Guid> EnsureReachesAsync(EntityRef subject, CancellationToken ct)
@@ -435,6 +441,7 @@ public sealed record RecordDocumentationReadCommand(
 
 internal sealed class RecordDocumentationReadCommandHandler(
     IDocumentationRepository repository,
+    IDocumentationIndex index,
     DocumentationLimits limits,
     TimeProvider clock,
     ICurrentPrincipal principal) : IRequestHandler<RecordDocumentationReadCommand, ValueTask<bool>>
@@ -461,6 +468,11 @@ internal sealed class RecordDocumentationReadCommandHandler(
                 principal.PrincipalId);
 
         repository.Update(documentation);
+
+        // In the same save as the snapshot, so search never names a page that is not the one shown.
+        if (recorded && request.Failure is null)
+            await index.IndexAsync(documentation, cancellationToken);
+
         return recorded;
     }
 }

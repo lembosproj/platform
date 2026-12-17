@@ -1,4 +1,6 @@
 using System.Text;
+using GreenDonut.Data;
+using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
@@ -13,6 +15,7 @@ using Lembos.Orchestrator.Infrastructure.Repositories.Catalog;
 using Lembos.Orchestrator.Infrastructure.Repositories.Infrastructure;
 using Lembos.Orchestrator.Infrastructure.Transcripts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Lembos.Orchestrator.Application.Tests.Catalog;
 
@@ -42,6 +45,35 @@ public class DocumentationHandlerTests
 
     private DocumentationStore Store() => new(new FileTranscriptObjects(_folder.Root), _folder.Protector);
 
+    private DocumentationIndex Index(OrchestratorDbContext context) =>
+        new(context, Store(), DocumentationSearchLanguage.Default, NullLogger<DocumentationIndex>.Instance);
+
+    private async Task<Page<DocumentationMatchModel>> SearchAsync(string text, params Permission[] holds)
+    {
+        await using var reading = _database.NewContext();
+        return await new SearchDocumentationQueryHandler(
+                new DocumentationSearch(reading, DocumentationSearchLanguage.Default, Store(),
+                    NullLogger<DocumentationSearch>.Instance), new TestPrincipal(Guid.NewGuid()) { Permissions = holds })
+            .Handle(new SearchDocumentationQuery(text, new PagingArguments(10)), CancellationToken.None);
+    }
+
+    /// <summary>A component's documentation, read with two pages, as the Worker records it.</summary>
+    private async Task<Guid> ReadDocumentationAsync(Guid actorId, Guid componentId)
+    {
+        await SetSourceAsync(actorId, SetSource(componentId));
+        var documentationId = (await DocumentationOfAsync(componentId)).Id;
+        var readId = (await StartAsync(documentationId))!.Value;
+
+        await StageAsync(documentationId, readId,
+            (0, "# Checkout\n\nTakes payments.\n\n## Rotate the key\n\nRun `rotate-key` before the release.\n"),
+            (1, "# Running it\n\n```mermaid\nflowchart LR\n  rotate --> key\n```\n\nScale the pods.\n"));
+
+        await RecordAsync(new RecordDocumentationReadCommand(
+            documentationId, readId, ReadFrom, "abc", [new(0, "README.md", "Checkout", 80), new(1, "run.md", "Running it", 60)]));
+
+        return documentationId;
+    }
+
     private async Task<(Guid ActorId, Guid ComponentId)> SeedAsync()
     {
         var context = _database.Context;
@@ -63,6 +95,7 @@ public class DocumentationHandlerTests
         new ResourceRepository(context),
         new BlueprintRepository(context),
         Store(),
+        Index(context),
         new TestOwnershipGuard(reaches),
         new TestPrincipal(actorId));
 
@@ -98,7 +131,8 @@ public class DocumentationHandlerTests
     {
         await using var writing = _database.NewContext();
         var recorded = await new RecordDocumentationReadCommandHandler(
-                new DocumentationRepository(writing), DocumentationLimits.Default, TimeProvider.System, new TestPrincipal(null))
+                new DocumentationRepository(writing), Index(writing), DocumentationLimits.Default, TimeProvider.System,
+                new TestPrincipal(null))
             .Handle(command, CancellationToken.None);
         await writing.SaveChangesAsync();
         return recorded;
@@ -295,6 +329,157 @@ public class DocumentationHandlerTests
         Assert.IsNull(await Store().ReadAsync(documentationId, abandoned, 0));
         Assert.IsNotNull(await Store().ReadAsync(documentationId, shown, 0));
     }
+
+    // ── Search ──
+
+    // Why: a match that opened a page at its top would leave the reader to find the line again; one under the wrong
+    // heading would open them somewhere else.
+    [TestMethod]
+    public async Task Search_FindsTheSection_ItsHeading_AndTheLine_WithTheWordsMarked()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        var found = await SearchAsync("rotate key", Permission.CatalogComponentsRead);
+
+        // Then
+        var match = found.Items.Single();
+        Assert.AreEqual("checkout-api", match.SubjectName.Split('/')[^1]);
+        Assert.AreEqual("README.md", match.Path);
+        Assert.AreEqual("Rotate the key", match.Heading);
+        Assert.AreEqual("doc-rotate-the-key", match.Anchor);
+        Assert.IsNotNull(match.Excerpt);
+        StringAssert.Contains(match.Excerpt, "rotate-key");
+        Assert.IsNotEmpty(match.Marks);
+        Assert.AreEqual("rotate", match.Excerpt.Substring(match.Marks[0].Start, match.Marks[0].Length));
+    }
+
+    // Why: a diagram's source is not prose; matching it would send a reader to a picture of the word.
+    [TestMethod]
+    public async Task Search_DoesNotMatchADiagramsSource()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        var found = await SearchAsync("flowchart", Permission.CatalogComponentsRead);
+
+        // Then
+        Assert.IsEmpty(found.Items);
+    }
+
+    // Why: documentation is read under its entity's read permission, and search must not be a way around it.
+    [TestMethod]
+    public async Task Search_LeavesOutWhatTheReaderMayNotRead()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        var found = await SearchAsync("payments", Permission.InfrastructureBlueprintsRead);
+
+        // Then
+        Assert.IsEmpty(found.Items);
+    }
+
+    // Why: a removed source's pages are not the entity's any more; finding them would open a tab that shows nothing.
+    [TestMethod]
+    public async Task RemovingTheSource_RemovesItFromSearch()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        await SetSourceAsync(actorId, new SetComponentDocumentationSourceCommand(componentId, null, null, null));
+
+        // Then
+        Assert.IsEmpty((await SearchAsync("payments", Permission.CatalogComponentsRead)).Items);
+    }
+
+    // Why: documentation read before search was built would never be found, though its pages are in the store.
+    [TestMethod]
+    public async Task IndexMissing_IndexesASnapshotReadBeforeSearch_FromTheStore()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        var documentationId = await ReadDocumentationAsync(actorId, componentId);
+
+        await using (var forgetting = _database.NewContext())
+        {
+            forgetting.Set<DocumentationSection>().RemoveRange(forgetting.Set<DocumentationSection>());
+            await forgetting.SaveChangesAsync();
+        }
+
+        // When
+        await using (var writing = _database.NewContext())
+        {
+            Assert.AreEqual(1, await Index(writing).IndexMissingAsync());
+            await writing.SaveChangesAsync();
+        }
+
+        // Then
+        Assert.HasCount(1, (await SearchAsync("payments", Permission.CatalogComponentsRead)).Items);
+        await using var reading = _database.NewContext();
+        Assert.IsTrue(await reading.Set<DocumentationSection>().AllAsync(section => section.DocumentationId == documentationId));
+    }
+
+    // Why: rows indexed in the language set before keep its stems. Left there, a search in the new language would miss
+    // them, or match them by words they were not indexed with.
+    [TestMethod]
+    public async Task ChangingTheLanguage_IndexesEveryPageAgainInIt_FromTheStore()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        int removed;
+        await using (var writing = _database.NewContext())
+        {
+            var german = new DocumentationIndex(writing, Store(), new DocumentationSearchLanguage("German"),
+                NullLogger<DocumentationIndex>.Instance);
+
+            removed = await german.UseLanguageAsync();
+            await german.IndexMissingAsync();
+            await writing.SaveChangesAsync();
+        }
+
+        // Then
+        await using var reading = _database.NewContext();
+        var sections = await reading.Set<DocumentationSection>().ToListAsync();
+        Assert.IsGreaterThan(0, removed);
+        Assert.HasCount(removed, sections);
+        Assert.IsTrue(sections.All(section => section.Language == "german"));
+    }
+
+    // Why: the database keeps no page text, so the line comes from the store. A page the store lost must cost the
+    // match its line, not fail every search that finds it.
+    [TestMethod]
+    public async Task APageTheStoreNoLongerHas_IsFoundWithoutALine()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+        Directory.Delete(_folder.Root, recursive: true);
+
+        // When
+        var found = await SearchAsync("rotate", Permission.CatalogComponentsRead);
+
+        // Then
+        var match = found.Items.Single();
+        Assert.IsNull(match.Excerpt);
+        Assert.IsEmpty(match.Marks);
+        Assert.AreEqual("doc-rotate-the-key", match.Anchor);
+    }
+
+    [TestMethod]
+    public void ALanguagePostgresHasNoConfigurationFor_IsRefused() =>
+        Assert.ThrowsExactly<ArgumentException>(() => new DocumentationSearchLanguage("klingon"));
 
     [TestMethod]
     [DataRow("https://github.com/acme/checkout.git", "main", "docs", "https://github.com/acme/checkout/tree/main/docs")]

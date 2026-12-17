@@ -1,0 +1,105 @@
+@page "/workspace/documentation"
+@attribute [Authorize]
+@inherits EntityListPageBase<ISearchDocumentation_SearchDocumentation_Nodes>
+
+@*
+    Search across the documentation every team keeps beside its code (ADR021). A match names the entity, the page and
+    the heading it is under, with the line it matched and its words marked, and opens the entity's Docs tab at that
+    heading. Only what the reader may read is found. With nothing typed there is nothing to list, so the page asks for
+    words rather than showing an empty catalogue.
+*@
+
+<PageTitle>Documentation · Lembos</PageTitle>
+
+<ModuleBrowser Type="@Type" Search="@Search" SearchChanged="@OnSearchChanged">
+    <Count>
+        @if (HasWords)
+        {
+            <ResultCount Class="" Total="@Page.TotalCount" Busy="@Busy" Noun="match" Plural="matches" />
+        }
+    </Count>
+
+    <ChildContent>
+        @if (!HasWords)
+        {
+            <EmptyState Title="Search the documentation" Icon="@LembosIcons.Documentation"
+                        Description="Type words above to find them in the runbooks and design notes every team keeps beside its code. A &quot;quoted phrase&quot; finds those words together, and -word leaves out the pages with it." />
+        }
+        else
+        {
+            <RequestState Busy="@Busy" BusyContent="@LoadingMark" Error="@Error" OnRetry="@Load"
+                          IsEmpty="@IsEmpty" EmptyTitle="Nothing found"
+                          EmptyDescription="No documentation you may read has those words. Try fewer words, or other ones."
+                          EmptyIcon="@LembosIcons.Documentation">
+                <ChildContent>
+                    <ul class="documentation-matches">
+                        @foreach (var match in Page.Items)
+                        {
+                            <li @key="match.Id">
+                                <a class="documentation-match row-link"
+                                   href="@(DocumentationLinks.PageOf(match.SubjectType, match.SubjectId, match.Path, match.Anchor))">
+                                    <span class="documentation-match-where">
+                                        <span class="documentation-match-page">@match.PageTitle</span>
+                                        @if (match.Heading is { Length: > 0 } heading && heading != match.PageTitle)
+                                        {
+                                            <span class="mud-text-secondary"> › @heading</span>
+                                        }
+                                    </span>
+                                    @if (match.Excerpt is { } excerpt)
+                                    {
+                                        <span class="documentation-match-excerpt">
+                                            @foreach (var (part, marked) in DocumentationMatches.Parts(excerpt, match.Marks))
+                                            {
+                                                if (marked)
+                                                {
+                                                    <mark>@part</mark>
+                                                }
+                                                else
+                                                {
+                                                    @part
+                                                }
+                                            }
+                                        </span>
+                                    }
+                                </a>
+                                <span class="documentation-match-subject">
+                                    @if (DocumentationLinks.KindOf(match.SubjectType) is { } kind)
+                                    {
+                                        <MudIcon Icon="@kind.Icon" Size="Size.Small" Class="mr-1" />
+                                        <MudLink Href="@kind.HrefFor(match.SubjectId)" Typo="Typo.caption">@match.SubjectName</MudLink>
+                                        <MudText Typo="Typo.caption" Class="mud-text-secondary ml-1" Inline="true">@kind.Singular.ToLowerInvariant() · @match.Path</MudText>
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+
+                    <CursorPager Links="@Page.Pages" LinkClicked="@OnPageChanged" />
+                </ChildContent>
+            </RequestState>
+        }
+    </ChildContent>
+</ModuleBrowser>
+
+@code {
+    [Inject] private IOrchestratorClient Orchestrator { get; set; } = null!;
+
+    protected override EntityType Type => EntityTypes.Documentation;
+
+    /// <summary>Whether there is anything to search for: the server takes two letters or more.</summary>
+    private bool HasWords => Search is { Length: >= 2 };
+
+    protected override async Task<(string?, PagedItems<ISearchDocumentation_SearchDocumentation_Nodes>?)> FetchAsync(
+        CancellationToken cancellation)
+    {
+        if (!HasWords)
+            return (null, PagedItems.From<ISearchDocumentation_SearchDocumentation_Nodes>(0, [], null, PageSize));
+
+        var result = await Orchestrator.SearchDocumentation.ExecuteAsync(Search!, First, After, Last, Before, cancellation);
+        var found = result.Data?.SearchDocumentation;
+
+        return result.IsErrorResult()
+            ? (result.Errors[0].Message, null)
+            : (null, PagedItems.From(found?.TotalCount ?? 0, found?.Nodes, found?.PageInfo, PageSize));
+    }
+}

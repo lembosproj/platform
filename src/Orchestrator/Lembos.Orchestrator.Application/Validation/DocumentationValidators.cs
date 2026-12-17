@@ -65,3 +65,17 @@ public sealed class RecordDocumentationReadCommandValidator : AbstractValidator<
             .WithMessage("A read that succeeded lists the files it found.");
     }
 }
+
+public sealed class SearchDocumentationQueryValidator : AbstractValidator<SearchDocumentationQuery>
+{
+    public const int MaxTextLength = 200;
+
+    public SearchDocumentationQueryValidator()
+    {
+        RuleFor(query => query.Text)
+            .NotEmpty()
+            .MaximumLength(MaxTextLength)
+            .Must(text => text is null || text.Trim().Length >= 2)
+            .WithMessage("Search for at least two letters.");
+    }
+}

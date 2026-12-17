@@ -786,6 +786,32 @@ type Query {
       requireOneSlicingArgument: false
     )
     @cost(weight: "10")
+  """
+  Searches all the documentation the caller may read, best match first. Each match names the entity, the page, the
+  heading it is under and the line it matched.
+  """
+  searchDocumentation(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Words to find, a \"quoted phrase\", or -a word to leave out."
+    text: String!
+  ): DocumentationMatchConnection!
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "catalog")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
   serviceAccount(id: UUID!): ServiceAccount
     @authorize(policy: "permission:organization:service-accounts:read")
     @tag(name: "organization")
@@ -4572,6 +4598,55 @@ type DocumentationHeading {
   "From 1, the page's title, to 6."
   level: Int!
   text: String!
+}
+
+"A place in the documentation that matched a search: the entity, the page, the heading, and the words."
+type DocumentationMatch {
+  "The heading's id on the rendered page, which opens the page at it."
+  anchor: String
+  """
+  The line the match is in, cut to a sentence or two around it. Null when its page could not be read from the store:
+  the database keeps no text to show instead.
+  """
+  excerpt: String
+  "The heading the match is under; null for the text before the page's first heading."
+  heading: String
+  id: UUID!
+  "Where the search's words are in the excerpt."
+  marks: [DocumentationMatchMark!]!
+  pageTitle: String!
+  "The page's path, which opens it."
+  path: String!
+  subjectId: UUID!
+  "The entity's qualified name."
+  subjectName: String!
+  "The documented entity's type: component, api, blueprint and the rest."
+  subjectType: String!
+}
+
+"A connection to a list of items."
+type DocumentationMatchConnection {
+  "A list of edges."
+  edges: [DocumentationMatchEdge!]
+  "A flattened list of the nodes"
+  nodes: [DocumentationMatch!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type DocumentationMatchEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: DocumentationMatch!
+}
+
+"Where a match's words are in its excerpt, to be marked."
+type DocumentationMatchMark {
+  length: Int!
+  start: Int!
 }
 
 "A page of the documentation, as its list shows it."

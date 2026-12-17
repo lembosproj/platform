@@ -51,11 +51,11 @@ Start a new record from [`adr000-template.md`](./adr000-template.md).
 
 ## Portal
 
-| #   | Record                                                                                   | Settles                                                                                   |
-|-----|------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| 016 | [Portal Presentation Modules](./adr016-portal-presentation-modules.md)                   | Partitioning by audience rather than by bounded context                                   |
-| 017 | [Portal Page Conventions](./adr017-portal-page-conventions.md)                           | What every page must do so a screen cannot misrepresent the server                        |
-| 021 | [Documentation from Team Repositories](./adr021-documentation-from-team-repositories.md) | An entity's documentation read from its repository, kept as a snapshot, and rendered safe |
+| #   | Record                                                                                   | Settles                                                                                             |
+|-----|------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| 016 | [Portal Presentation Modules](./adr016-portal-presentation-modules.md)                   | Partitioning by audience rather than by bounded context                                             |
+| 017 | [Portal Page Conventions](./adr017-portal-page-conventions.md)                           | What every page must do so a screen cannot misrepresent the server                                  |
+| 021 | [Documentation from Team Repositories](./adr021-documentation-from-team-repositories.md) | An entity's documentation read from its repository, kept as a snapshot, searched, and rendered safe |
 
 ---
 

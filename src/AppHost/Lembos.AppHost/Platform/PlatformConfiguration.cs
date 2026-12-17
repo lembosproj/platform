@@ -263,6 +263,7 @@ internal sealed class PlatformConfiguration
             "orchestrator", "Documentation:MaxImageMegabytes", documentation.MaxImageMegabytes.ToString(CultureInfo.InvariantCulture)));
         manifest.Add(PlatformSetting.Literal(
             "orchestrator", "Documentation:MaxFolderMegabytes", documentation.MaxFolderMegabytes.ToString(CultureInfo.InvariantCulture)));
+        manifest.Add(PlatformSetting.Literal("orchestrator", "Documentation:SearchLanguage", documentation.SearchLanguage));
 
         // ── Sample data ──
         // The Orchestrator alone, which seeds it. Where the emulators listen is this host's to say (AppHost.cs).

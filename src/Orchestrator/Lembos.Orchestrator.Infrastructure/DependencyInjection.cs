@@ -125,10 +125,12 @@ public static class DependencyInjection
     public static IServiceCollection AddDriftChecks(this IServiceCollection services, DriftConfig config) =>
         services.Replace(ServiceDescriptor.Singleton(new DriftCheckInterval(config.Interval)));
 
-    /// <summary>How much of a documentation folder a read takes (ADR021).</summary>
-    /// <remarks>Replaces the Application's default, which is the domain's.</remarks>
+    /// <summary>How much of a documentation folder a read takes, and the language it is searched in (ADR021).</summary>
+    /// <remarks>Replaces the Application's defaults.</remarks>
     public static IServiceCollection AddDocumentationLimits(this IServiceCollection services, DocumentationConfig config) =>
-        services.Replace(ServiceDescriptor.Singleton(config.ToLimits()));
+        services
+            .Replace(ServiceDescriptor.Singleton(config.ToLimits()))
+            .Replace(ServiceDescriptor.Singleton(new DocumentationSearchLanguage(config.SearchLanguage)));
 
     /// <summary>
     /// How long the audit trail keeps an entry, and how many entries of each entity it keeps whatever their age
@@ -274,6 +276,8 @@ public static class DependencyInjection
         // A documentation snapshot's pages and images are kept beside the transcripts, in the same store (ADR013).
         services.TryAddScoped<IDocumentationStore, DocumentationStore>();
         services.TryAddScoped<IDocumentationPages, DocumentationPages>();
+        services.TryAddScoped<IDocumentationIndex, DocumentationIndex>();
+        services.TryAddScoped<IDocumentationSearch, DocumentationSearch>();
 
         // ── State the platform keeps ──
         // Its bytes beside the transcripts, encrypted under a purpose of their own; access to it a token under another

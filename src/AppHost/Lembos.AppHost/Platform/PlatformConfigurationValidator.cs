@@ -176,6 +176,22 @@ internal static class PlatformConfigurationValidator
             if (value < 1)
                 failures.Add($"platform:documentation:{key} is {value}. It must be 1 or more.");
         }
+
+        // A configuration Postgres does not have would fail every search, and every page the trigger indexes.
+        string[] languages =
+        [
+            "simple", "arabic", "armenian", "basque", "catalan", "danish", "dutch", "english", "finnish", "french",
+            "german", "greek", "hindi", "hungarian", "indonesian", "irish", "italian", "lithuanian", "nepali",
+            "norwegian", "portuguese", "romanian", "russian", "serbian", "spanish", "swedish", "tamil", "turkish",
+            "yiddish"
+        ];
+
+        if (!languages.Contains(documentation.SearchLanguage?.Trim().ToLowerInvariant() ?? string.Empty))
+        {
+            failures.Add(
+                $"platform:documentation:searchLanguage is '{documentation.SearchLanguage}'. It must be a Postgres text "
+                + $"search configuration: {string.Join(", ", languages)}.");
+        }
     }
 
     private static void ValidateSampleData(PlatformConfig platform, List<string> failures)

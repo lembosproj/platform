@@ -34,7 +34,7 @@ internal sealed class MarkdownPage
     /// <c>UseAdvancedExtensions</c>, whose generic attributes would let a page write any attribute, an event handler
     /// among them.
     /// </summary>
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
+    internal static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .DisableHtml()
         .UseYamlFrontMatter()
         .UseAlertBlocks()
