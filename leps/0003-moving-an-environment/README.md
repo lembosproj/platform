@@ -159,7 +159,9 @@ changes from what was approved asks again, as an apply does today.
 The steps around a move are built, and their decisions are in ADR012. What remains, each phase useful alone, smallest
 first:
 
-1. **One next step for every run that ended short,** with Run again and Adopt from drift.
+1. **One next step for every run that ended short,** with Run again and Adopt from drift. With it, no grace where a
+   placement's state holds no resources, though an apply there started: today only a placement where no apply ever
+   completed waits out none, since the Orchestrator does not count what a kept state holds.
 2. **Comparing versions.**
 3. **The impact of a foundation change, and the move.** The largest phase, and the one the others prepare.
 
