@@ -1,0 +1,50 @@
+@*
+    One place in the documentation that matched a search (ADR021): the page and the heading it is under, and the line,
+    with the words found marked. The link opens the page at that heading. Where it is shown across entities, the
+    entities that show the page are named under it, each a link to its own Docs tab there.
+*@
+
+<div class="@($"documentation-match {(Selected ? "selected" : null)}")" id="@Id">
+    <a class="documentation-match-link" href="@Href" @onclick="@OnPicked">
+        <span class="documentation-match-where">
+            <span class="documentation-match-page">@Match.PageTitle</span>
+            @if (Match.Heading is { Length: > 0 } heading && heading != Match.PageTitle)
+            {
+                <span class="mud-text-secondary"> › @heading</span>
+            }
+        </span>
+        @if (Match.Excerpt is { } excerpt)
+        {
+            <span class="documentation-match-excerpt">
+                @foreach (var (part, marked) in DocumentationMatches.Parts(excerpt, Match.Marks))
+                {
+                    if (marked)
+                    {
+                        <mark>@part</mark>
+                    }
+                    else
+                    {
+                        @part
+                    }
+                }
+            </span>
+        }
+    </a>
+    @if (ShowSubjects)
+    {
+        <span class="documentation-match-subjects">
+            @foreach (var subject in Match.Subjects)
+            {
+                if (DocumentationLinks.KindOf(subject.Type) is { } kind)
+                {
+                    <span class="documentation-match-subject">
+                        <MudIcon Icon="@kind.Icon" Size="Size.Small" />
+                        <MudLink Href="@DocumentationLinks.PageOf(subject.Type, subject.Id, subject.Path, Match.Anchor, Searched)"
+                                 Typo="Typo.caption" OnClick="@OnPicked">@subject.Name</MudLink>
+                    </span>
+                }
+            }
+            <MudText Typo="Typo.caption" Class="mud-text-secondary" Inline="true">@Match.Subjects.FirstOrDefault()?.Path</MudText>
+        </span>
+    }
+</div>

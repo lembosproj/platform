@@ -243,28 +243,44 @@ mutation RefreshBlueprintDocumentation($id: UUID!) {
   }
 }
 
-# ── Searching the documentation, for the Workspace's Documentation page ──
+# ── Searching the documentation: one entity's, from its Docs tab, or all of it, from the bar's search ──
 
-query SearchDocumentation($text: String!, $first: Int, $after: String, $last: Int, $before: String) {
-  searchDocumentation(text: $text, first: $first, after: $after, last: $last, before: $before) {
+fragment DocumentationMatchMarkFields on DocumentationMatchMark {
+  start
+  length
+}
+
+fragment DocumentationMatchSubjectFields on DocumentationMatchSubject {
+  type
+  id
+  name
+  path
+}
+
+fragment DocumentationMatchFields on DocumentationMatch {
+  id
+  path
+  pageTitle
+  heading
+  anchor
+  excerpt
+  marks {
+    ...DocumentationMatchMarkFields
+  }
+  subjects {
+    ...DocumentationMatchSubjectFields
+  }
+}
+
+query SearchDocumentation($text: String!, $subjectId: UUID, $first: Int, $after: String) {
+  searchDocumentation(text: $text, subjectId: $subjectId, first: $first, after: $after) {
     totalCount
     pageInfo {
-      ...PageLinks
+      hasNextPage
+      endCursor
     }
     nodes {
-      id
-      subjectType
-      subjectId
-      subjectName
-      path
-      pageTitle
-      heading
-      anchor
-      excerpt
-      marks {
-        start
-        length
-      }
+      ...DocumentationMatchFields
     }
   }
 }

@@ -6,12 +6,25 @@ namespace Lembos.Portal.Components.Shared.Docs;
 public static class DocumentationMatches
 {
     /// <summary>
+    /// The words a search looked for, as the Orchestrator reads them for a match's line: a phrase's words without its
+    /// quotes, and neither a word to leave out (<c>-draft</c>) nor <c>or</c>.
+    /// </summary>
+    public static IReadOnlyList<string> TermsOf(string? text) =>
+    [
+        .. (text ?? string.Empty).Split([' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => !word.StartsWith('-'))
+            .Select(word => word.Trim('"', '\'', '(', ')', ',', '.', ';', ':', '!', '?'))
+            .Where(word => word.Length > 0 && !word.Equals("or", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+    ];
+
+    /// <summary>
     /// The excerpt in order, each part with whether it is a word searched for. Marks outside the excerpt, or
     /// overlapping one before, are left out rather than trusted.
     /// </summary>
     public static IEnumerable<(string Part, bool Marked)> Parts(
         string excerpt,
-        IEnumerable<ISearchDocumentation_SearchDocumentation_Nodes_Marks> marks)
+        IEnumerable<IDocumentationMatchMarkFields> marks)
     {
         var at = 0;
 

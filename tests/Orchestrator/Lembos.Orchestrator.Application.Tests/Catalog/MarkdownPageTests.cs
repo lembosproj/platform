@@ -51,6 +51,19 @@ public class MarkdownPageTests
         StringAssert.Contains(html, "click");
     }
 
+    // Why: a table wider than the page would widen the page's whole column, and the text around it would scroll
+    // sideways with it; in its own box it scrolls alone.
+    [TestMethod]
+    public void ATable_IsInABoxOfItsOwn()
+    {
+        // Given / When
+        var html = Render("| Setting | Default |\n|---|---|\n| `maxPages` | 500 |");
+
+        // Then
+        StringAssert.Contains(html, "<div class=\"documentation-table\">\n<table>");
+        StringAssert.Contains(html, "</table>\n</div>");
+    }
+
     [TestMethod]
     public void AnHttpsLink_OpensInANewTab_AndSaysItLeavesLembos()
     {

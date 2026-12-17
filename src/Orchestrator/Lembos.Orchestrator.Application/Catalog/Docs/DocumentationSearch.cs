@@ -10,9 +10,19 @@ namespace Lembos.Orchestrator.Application.Catalog.Docs;
 /// <summary>Where a match's words are in its excerpt, to be marked.</summary>
 public sealed record DocumentationMatchMark(int Start, int Length);
 
-/// <summary>A place in the documentation that matched a search: the entity, the page, the heading, and the words.</summary>
-/// <param name="SubjectType">The documented entity's type: <c>component</c>, <c>api</c>, <c>blueprint</c> and the rest.</param>
-/// <param name="SubjectName">The entity's qualified name.</param>
+/// <summary>An entity that shows a matched page in its Docs tab.</summary>
+/// <param name="Type">The entity's type: <c>component</c>, <c>api</c>, <c>blueprint</c> and the rest.</param>
+/// <param name="Name">The entity's qualified name.</param>
+/// <param name="Path">
+/// The page's path in this entity's documentation, which opens it there. Entities that read the same repository from
+/// different folders reach one page by different paths.
+/// </param>
+public sealed record DocumentationMatchSubject(string Type, Guid Id, string Name, string Path);
+
+/// <summary>
+/// A place in the documentation that matched a search: the page, the heading, the words, and every entity that shows
+/// the page.
+/// </summary>
 /// <param name="Path">The page's path, which opens it.</param>
 /// <param name="Heading">The heading the match is under; null for the text before the page's first heading.</param>
 /// <param name="Anchor">The heading's id on the rendered page, which opens the page at it.</param>
@@ -21,17 +31,19 @@ public sealed record DocumentationMatchMark(int Start, int Length);
 /// the database keeps no text to show instead (ADR021).
 /// </param>
 /// <param name="Marks">Where the search's words are in the excerpt.</param>
+/// <param name="Subjects">
+/// The entities the reader may read that show this page: one, or several where their sources name the same folder at
+/// the same commit. By name.
+/// </param>
 public sealed record DocumentationMatchModel(
     Guid Id,
-    string SubjectType,
-    Guid SubjectId,
-    string SubjectName,
     string Path,
     string PageTitle,
     string? Heading,
     string? Anchor,
     string? Excerpt,
-    IReadOnlyList<DocumentationMatchMark> Marks);
+    IReadOnlyList<DocumentationMatchMark> Marks,
+    IReadOnlyList<DocumentationMatchSubject> Subjects);
 
 /// <summary>
 /// The language the documentation is searched in: the Postgres text search configuration that stems its words and
@@ -95,16 +107,18 @@ public interface IDocumentationIndex
 public interface IDocumentationSearch
 {
     /// <param name="subjectTypes">The types of entity whose documentation the reader may read.</param>
+    /// <param name="subjectId">One entity whose documentation alone is searched; null for all of it.</param>
     Task<Page<DocumentationMatchModel>> SearchAsync(
         string text,
         IReadOnlyCollection<string> subjectTypes,
+        Guid? subjectId,
         PagingArguments paging,
         CancellationToken ct = default);
 }
 
 /// <summary>
-/// Searches all the documentation the reader may read, best match first. A match names the entity, the page, the
-/// heading and the line it matched, and opens the page at the heading.
+/// Searches the documentation the reader may read, best match first: all of it, or one entity's. A match names the
+/// page, the heading and the line it matched, and every entity that shows the page; it opens the page at the heading.
 /// </summary>
 /// <remarks>
 /// Under reading components, which every role a person holds that reads the catalog grants, because a query declares
@@ -112,8 +126,9 @@ public interface IDocumentationSearch
 /// found only by a reader of blueprints (ADR006, ADR021).
 /// </remarks>
 /// <param name="Text">What to search for: words, a "quoted phrase", or -a word to leave out.</param>
+/// <param name="SubjectId">The entity whose documentation alone is searched, as its Docs tab does; null for all.</param>
 [RequiresPermission(PermissionNames.CatalogComponentsRead)]
-public sealed record SearchDocumentationQuery(string Text, PagingArguments Paging)
+public sealed record SearchDocumentationQuery(string Text, Guid? SubjectId, PagingArguments Paging)
     : IQuery<SearchDocumentationQuery, Page<DocumentationMatchModel>>;
 
 internal sealed class SearchDocumentationQueryHandler(IDocumentationSearch search, ICurrentPrincipal principal)
@@ -129,6 +144,6 @@ internal sealed class SearchDocumentationQueryHandler(IDocumentationSearch searc
                 EntityReadPermissions.For(type) is { } permission && principal.HasPermission(Permission.Parse(permission)))
         ];
 
-        return await search.SearchAsync(request.Text.Trim(), readable, request.Paging, cancellationToken);
+        return await search.SearchAsync(request.Text.Trim(), readable, request.SubjectId, request.Paging, cancellationToken);
     }
 }

@@ -32,8 +32,13 @@ different places without the catalog having to describe every case.
   Docs tab, with the pages beside the one open. It is read when the source is set and when a person asks; a read
   that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
   a page cannot run code in a reader's browser or make it call another host; its Mermaid diagrams are drawn and its
-  GitHub alerts are shown as alerts. All the documentation a person may read is searched from the Workspace's
-  Documentation page; a match names the entity, the page and the heading, and opens the page there.
+  GitHub alerts are shown as alerts. All the documentation a person may read is searched from the Portal's search,
+  and a Docs tab searches its own; a match names the page, the heading and every entity that shows it, and opens the
+  page there with the words marked.
+- **Search across the Portal**: a search at the start of the bar, or Ctrl K (Cmd K on a Mac) from anywhere, looks
+  through documentation and the names of business domains, software systems, components, APIs, resources, blueprints,
+  environments, execution targets, policies, groups and people, as far as the person may read each. What it finds
+  is grouped by kind, and a kind's chip narrows it to that kind. The arrow keys move through it and Enter opens it.
 
 **Modelled by** [Catalog](./domain/catalog/README.md) — BusinessDomain, SoftwareSystem, Component, Api,
 ApiSpecVersion, Resource, Documentation · **Reasoning**

@@ -1,7 +1,9 @@
 using Lembos.Components.Services;
 using Lembos.Orchestrator.GraphQL.Client;
 using Lembos.Portal.Components.Shared.Docs.Dialogs;
+using Lembos.Portal.Components.Shared.Search;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor;
 
 namespace Lembos.Portal.Components.Shared.Docs;
@@ -31,6 +33,9 @@ public partial class DocumentationTab : LembosComponentBase
     /// <remarks>Not <c>page</c>, which a list tab's paging already uses.</remarks>
     public const string PageParam = "doc";
 
+    /// <summary>What a search looked for, which the page opened from it marks until another page is opened.</summary>
+    public const string MarkParam = "mark";
+
     // Distinct from the detail page's own keys, which this tab sits beside.
     private const string SourceDialog = "documentation-source";
 
@@ -53,6 +58,10 @@ public partial class DocumentationTab : LembosComponentBase
     private string? _path;
 
     private ElementReference _article;
+    private ElementReference _body;
+    private ElementReference _reading;
+    private ElementReference _splitter;
+    private ElementReference _outlineSplitter;
 
     /// <summary>The page and theme whose diagrams were last drawn, so a render that changed neither draws nothing.</summary>
     private string? _drawn;
@@ -70,8 +79,11 @@ public partial class DocumentationTab : LembosComponentBase
             [SourceDialog] = new(Of.WritePermission, SetSourceAsync)
         };
 
-    protected override void OnQueryParamsChanged(QueryParamState query) =>
+    protected override void OnQueryParamsChanged(QueryParamState query)
+    {
         _path = query.Get(PageParam) is { Length: > 0 } path ? path : null;
+        _mark = query.Get(MarkParam) is { Length: > 0 } mark ? mark : null;
+    }
 
     protected override async Task OnQueryParamsChangedAsync(QueryParamState query)
     {
@@ -113,13 +125,39 @@ public partial class DocumentationTab : LembosComponentBase
         if (!RendererInfo.IsInteractive || Page is not { } page)
             return;
 
-        var drawing = $"{Documentation?.Snapshot?.Commit}|{page.Path}|{page.Html.Length}|{Layout.IsDarkMode}";
+        var drawing = $"{Documentation?.Snapshot?.Commit}|{page.Path}|{page.Html.Length}|{Layout.IsDarkMode}|{_mark}";
 
         if (_drawn == drawing)
             return;
 
         _drawn = drawing;
-        await Interop.ShowDocumentationPageAsync(_article, Layout.IsDarkMode);
+        PortalInterop.FoundWords found;
+
+        // What is drawn in the browser is extra: a page whose diagrams, code or handles fail there is still read as it
+        // came, rather than ending the reader's session.
+        try
+        {
+            await Interop.WatchSplitterAsync(_splitter, _body, "pages");
+
+            if (Outline(page).Any())
+                await Interop.WatchSplitterAsync(_outlineSplitter, _body, "outline");
+
+            await Interop.ShowDocumentationPageAsync(
+                _article, Layout.IsDarkMode, DocumentationMatches.TermsOf(_mark), toHeading: true);
+            await Interop.WatchOutlineAsync(_reading);
+
+            found = _mark is null ? new PortalInterop.FoundWords(0, 0) : await Interop.FoundOnAsync(_article);
+        }
+        catch (JSException)
+        {
+            return;
+        }
+
+        if (found != _found)
+        {
+            _found = found;
+            StateHasChanged();
+        }
     }
 
     private void OnThemeChanged(object? sender, EventArgs e) =>
@@ -129,7 +167,13 @@ public partial class DocumentationTab : LembosComponentBase
             if (Page is not null && RendererInfo.IsInteractive)
             {
                 _drawn = null;
-                await Interop.ShowDocumentationPageAsync(_article, Layout.IsDarkMode);
+
+                try
+                {
+                    await Interop.ShowDocumentationPageAsync(
+                        _article, Layout.IsDarkMode, DocumentationMatches.TermsOf(_mark), toHeading: false);
+                }
+                catch (JSException) { }
             }
         });
 
@@ -168,13 +212,35 @@ public partial class DocumentationTab : LembosComponentBase
         Busy = false;
     }
 
-    private string HrefOf(string path) => HrefWith(PageParam, path);
+    /// <summary>Another page: what a search marked was on the page it opened, so it is not carried on.</summary>
+    private string HrefOf(string path) =>
+        HrefWith(new Dictionary<string, string?> { [PageParam] = path, [MarkParam] = null });
+
+    private string? _mark;
+
+    /// <summary>Where the current word the search marked is on the page, and how many there are.</summary>
+    private PortalInterop.FoundWords _found = new(0, 0);
+
+    private async Task GoToFoundAsync(int step)
+    {
+        try
+        {
+            _found = await Interop.GoToFoundAsync(_article, _found.Index + step);
+        }
+        catch (JSException) { }
+    }
+
+    /// <summary>Takes the marks off, as the page is without a search.</summary>
+    private void ClearFound() => RemoveQueryParam(MarkParam);
+
+    /// <summary>The search, narrowed to this entity's documentation, which a person can widen to everything.</summary>
+    private Task SearchAsync() => PortalSearchButton.OpenAsync(Dialogs, new SearchScope(SubjectId, Of.Noun));
 
     /// <summary>
     /// A heading of the page open, through this page's own address: a bare fragment resolves against the Portal's base
     /// address, which would leave the entity's page.
     /// </summary>
-    private string AnchorHref(string anchor) => $"{HrefOf(Page?.Path ?? string.Empty)}#{anchor}";
+    private string AnchorHref(string anchor) => $"{HrefWith(PageParam, Page?.Path ?? string.Empty)}#{anchor}";
 
     /// <summary>The page open: the one read, or the URL's while it is read.</summary>
     private string? OpenPath => Page?.Path ?? _path;

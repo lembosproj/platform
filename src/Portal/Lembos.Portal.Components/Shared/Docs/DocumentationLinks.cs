@@ -8,16 +8,18 @@ public static class DocumentationLinks
     /// type of entity the Portal has no page for.
     /// </summary>
     /// <param name="subjectType">The entity's type as the Orchestrator writes it: <c>component</c>, <c>blueprint</c>.</param>
-    public static string? PageOf(string subjectType, Guid subjectId, string path, string? anchor = null)
+    /// <param name="mark">What a search looked for, which the page then marks; null from anywhere else.</param>
+    public static string? PageOf(string subjectType, Guid subjectId, string path, string? anchor = null, string? mark = null)
     {
-        if (EntityTypes.All.FirstOrDefault(kind => kind.TypeName == subjectType && kind != EntityTypes.Documentation) is not { } kind)
+        if (KindOf(subjectType) is not { } kind)
             return null;
 
         var fragment = anchor is { Length: > 0 } ? $"#{Uri.EscapeDataString(anchor)}" : string.Empty;
-        return $"{kind.HrefFor(subjectId)}?tab={TabKeys.Docs}&{DocumentationTab.PageParam}={Uri.EscapeDataString(path)}{fragment}";
+        var marked = mark is { Length: > 0 } ? $"&{DocumentationTab.MarkParam}={Uri.EscapeDataString(mark)}" : string.Empty;
+        return $"{kind.HrefFor(subjectId)}?tab={TabKeys.Docs}&{DocumentationTab.PageParam}={Uri.EscapeDataString(path)}{marked}{fragment}";
     }
 
     /// <summary>The kind an entity's type names, for its icon and its name; null for one the Portal does not know.</summary>
     public static EntityType? KindOf(string subjectType) =>
-        EntityTypes.All.FirstOrDefault(kind => kind.TypeName == subjectType && kind != EntityTypes.Documentation);
+        EntityTypes.All.FirstOrDefault(kind => kind.TypeName == subjectType);
 }

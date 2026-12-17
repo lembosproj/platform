@@ -392,8 +392,10 @@ const loadDiagrams = () => {
  * language, and draws again what is already drawn in the other theme. Returns whether it could: a block that cannot be
  * upgraded keeps its plain code.
  */
-export async function showDocumentationPage(element, dark) {
+export async function showDocumentationPage(element, dark, marked, toHeading) {
   if (!element) return true;
+
+  markWords(element, marked ?? []);
 
   let drawn = true;
 
@@ -406,7 +408,188 @@ export async function showDocumentationPage(element, dark) {
     }
   }
 
-  return (await showCode(element, dark)) && drawn;
+  const shown = (await showCode(element, dark)) && drawn;
+
+  // Where the address points, once the diagrams and the code are drawn: scrolled to before, it would move down as they
+  // took their height, and the router's own scroll ran before the page had loaded. Opened from a search, that is the
+  // first word marked in the section the address names, in the middle of the view; else the section's heading.
+  if (toHeading) {
+    const heading = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    const named = heading && element.contains(heading) ? heading : null;
+    const found = [...element.querySelectorAll("mark.documentation-found")]
+      .find(mark => !named || named.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    if (found) goToFound(element, [...element.querySelectorAll("mark.documentation-found")].indexOf(found));
+    else if (named) named.scrollIntoView({ block: "start" });
+  }
+
+  return shown;
+}
+
+// ── The handles beside a documentation tab's page, which resize the pages on its left and its headings on its right ──
+
+const columns = {
+  pages: { key: "lembos.documentation.pagesWidth", property: "--documentation-pages-width", least: 160, most: 480, start: 240, side: "left" },
+  outline: { key: "lembos.documentation.outlineWidth", property: "--documentation-outline-width", least: 160, most: 420, start: 220, side: "right" }
+};
+
+// Watched once per handle: the tab calls this on every page it shows, and a handle Blazor replaced is a new one.
+export function watchSplitter(handle, body, column) {
+  // A handle that is not on the page, as the headings' is for a page with none, is given as no element.
+  const sizes = columns[column];
+  if (!(handle instanceof Element) || !(body instanceof Element) || !sizes || handle.dataset.watched) return;
+  handle.dataset.watched = "true";
+  handle.setAttribute("aria-valuemin", sizes.least);
+  handle.setAttribute("aria-valuemax", sizes.most);
+
+  const set = width => {
+    const kept = Math.round(Math.min(sizes.most, Math.max(sizes.least, width)));
+    body.style.setProperty(sizes.property, `${kept}px`);
+    handle.setAttribute("aria-valuenow", kept);
+    return kept;
+  };
+  const keep = width => writeStored(sizes.key, String(width));
+
+  set(Number(readStored(sizes.key)) || sizes.start);
+
+  handle.addEventListener("pointerdown", down => {
+    down.preventDefault();
+    handle.setPointerCapture(down.pointerId);
+    handle.classList.add("dragging");
+
+    const box = body.getBoundingClientRect();
+    const middle = handle.offsetWidth / 2;
+    const move = event => set(sizes.side === "left" ? event.clientX - box.left - middle : box.right - event.clientX - middle);
+    const up = event => {
+      handle.releasePointerCapture(event.pointerId);
+      handle.classList.remove("dragging");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      keep(Number(handle.getAttribute("aria-valuenow")));
+    };
+
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  });
+
+  // The keyboard's way: the arrows move the handle a little, with Shift a lot; Home and End go to the least and the
+  // most. The arrow points the way the handle goes, so on the right it widens the column it points away from.
+  handle.addEventListener("keydown", event => {
+    const now = Number(handle.getAttribute("aria-valuenow"));
+    const step = (event.shiftKey ? 64 : 16) * (sizes.side === "left" ? 1 : -1);
+    const to = { ArrowLeft: now - step, ArrowRight: now + step, Home: sizes.least, End: sizes.most }[event.key];
+    if (to === undefined) return;
+
+    event.preventDefault();
+    keep(set(to));
+  });
+
+  // A double click puts it back.
+  handle.addEventListener("dblclick", () => keep(set(sizes.start)));
+}
+
+// ── The heading being read, marked in the page's outline as the reader scrolls ──
+
+// Watched once per column: it stays while pages change in it, so the headings are looked up on each scroll. The section
+// being read is the last whose heading has passed the top of the column, or of the window where the column does not
+// scroll by itself, as on a phone.
+export function watchOutline(reading) {
+  if (!(reading instanceof Element) || reading.dataset.outlineWatched) return;
+  reading.dataset.outlineWatched = "true";
+
+  let pending = false;
+  const mark = () => {
+    pending = false;
+    const scrolls = reading.scrollHeight > reading.clientHeight && getComputedStyle(reading).overflowY !== "visible";
+    const top = (scrolls ? reading.getBoundingClientRect().top : 0) + 24;
+    const headings = [...reading.querySelectorAll("article [id^='doc-']")]
+      .filter(heading => /^H[1-6]$/.test(heading.tagName));
+    const current = headings.filter(heading => heading.getBoundingClientRect().top <= top).pop() ?? headings[0];
+
+    for (const link of document.querySelectorAll(".documentation-outline a")) {
+      if (current && link.hash === `#${current.id}`) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    }
+  };
+  const later = () => {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(mark);
+  };
+
+  reading.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("scroll", later, { passive: true });
+  later();
+}
+
+// ── The words a search looked for, marked on the page it opened ──
+
+// Marked inside the page's elements, never beside them: the page is markup Blazor placed, and it removes what it placed
+// by its top-level nodes, which this leaves as they are. Code, diagrams and headings' anchors are left unmarked.
+function markWords(element, words) {
+  for (const mark of [...element.querySelectorAll("mark.documentation-found")]) {
+    const parent = mark.parentNode;
+    mark.replaceWith(...mark.childNodes);
+    parent.normalize();
+  }
+
+  const terms = words.filter(word => word.length > 0).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (terms.length === 0) return;
+
+  // The whole word a term begins, "drains" for "drain": the word is what a reader looks for on the page.
+  const pattern = new RegExp(`((?:${terms.join("|")})[\\p{L}\\p{N}_]*)`, "giu");
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+    acceptNode: node =>
+      node.parentElement === element || node.parentElement.closest("pre, code, svg, mark, .cm-editor")
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT
+  });
+
+  const found = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    pattern.lastIndex = 0;
+    if (pattern.test(node.data)) found.push(node);
+  }
+
+  for (const node of found) {
+    const parts = node.data.split(pattern);
+    const replaced = document.createDocumentFragment();
+
+    parts.forEach((part, index) => {
+      if (part.length === 0) return;
+
+      if (index % 2 === 1) {
+        const mark = document.createElement("mark");
+        mark.className = "documentation-found";
+        mark.textContent = part;
+        replaced.append(mark);
+      } else {
+        replaced.append(document.createTextNode(part));
+      }
+    });
+
+    node.replaceWith(replaced);
+  }
+}
+
+// The marked word at a place in the page, counted round from either end, made the current one and scrolled to the
+// middle of the view. Returns where it is and how many there are, for the bar that moves between them.
+export function goToFound(element, index) {
+  const marks = element ? [...element.querySelectorAll("mark.documentation-found")] : [];
+  if (marks.length === 0) return { index: 0, count: 0 };
+
+  const at = ((index % marks.length) + marks.length) % marks.length;
+  marks.forEach((mark, place) => mark.classList.toggle("current", place === at));
+  marks[at].scrollIntoView({ block: "center" });
+  return { index: at, count: marks.length };
+}
+
+// Where the current marked word is and how many there are; the first, before any is current.
+export function foundOn(element) {
+  const marks = element ? [...element.querySelectorAll("mark.documentation-found")] : [];
+  return { index: Math.max(0, marks.findIndex(mark => mark.classList.contains("current"))), count: marks.length };
 }
 
 // ── A documentation page's code ──
@@ -441,7 +624,9 @@ async function showCode(element, dark) {
   // Shown inside the <pre> rather than in its place, as a diagram is: Blazor owns the page's markup and removes the
   // nodes it inserted when the page changes, never what is inside them.
   for (const code of blocks) {
+    // A block the page dropped while the editor was loading, as when the reader opened another page, is left alone.
     const pre = code.parentElement;
+    if (!pre || !element.contains(pre)) continue;
     const fence = [...code.classList].find(name => name.startsWith("language-"))?.slice("language-".length) ?? "";
     const value = code.textContent.replace(/\n$/, "");
     const host = document.createElement("div");
@@ -981,6 +1166,11 @@ export function bringIntoView(selector) {
     document.querySelector(selector)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
+// Scrolls only as far as needed to show the element, for a list a reader moves through with the arrow keys.
+export function keepInView(selector) {
+    document.querySelector(selector)?.scrollIntoView({ block: 'nearest' });
+}
+
 // Moves focus to the page's title once a detail page has drawn it, so a screen reader announces the page that opened.
 // The router's own focus (FocusOnNavigate) runs before the entity has loaded, when there is no title yet. Only when
 // nothing else holds focus: a reader already typing in a field, or a dialog opened from the address, keeps it.
@@ -1001,4 +1191,32 @@ export function focusTitle() {
     }
 
     title.focus({ preventScroll: true });
+}
+
+// ── The bar's search, opened with Ctrl K, or Cmd K on a Mac, from anywhere in the Portal ──
+
+const searchShortcuts = new Map();
+let nextSearchShortcut = 0;
+
+export function watchSearchShortcut(dotnet) {
+  const id = ++nextSearchShortcut;
+  const handler = event => {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      dotnet.invokeMethodAsync("OpenFromShortcut");
+    }
+  };
+
+  document.addEventListener("keydown", handler);
+  searchShortcuts.set(id, handler);
+  return id;
+}
+
+export function unwatchSearchShortcut(id) {
+  const handler = searchShortcuts.get(id);
+
+  if (handler) {
+    document.removeEventListener("keydown", handler);
+    searchShortcuts.delete(id);
+  }
 }

@@ -28,7 +28,7 @@ public class DocumentationSearchTests
         query Search($text: String!) {
           searchDocumentation(text: $text, first: 10) {
             totalCount
-            nodes { subjectType subjectName path heading anchor excerpt marks { start length } }
+            nodes { path heading anchor excerpt marks { start length } subjects { type name path } }
           }
         }
         """;
@@ -115,24 +115,24 @@ public class DocumentationSearchTests
             var search = new DocumentationSearch(
                 context, DocumentationSearchLanguage.Default, new NoPages(), NullLogger<DocumentationSearch>.Instance);
 
-            var first = await search.SearchAsync(word, ["component"], new PagingArguments(2), TestContext.CancellationToken);
+            var first = await search.SearchAsync(word, ["component"], null, new PagingArguments(2), TestContext.CancellationToken);
 
             Assert.AreEqual(3, first.TotalCount);
             Assert.HasCount(2, first.Items);
             Assert.IsTrue(first.HasNextPage);
-            Assert.IsTrue(first.Items.All(match => match.SubjectType == "component"));
+            Assert.IsTrue(first.Items.All(match => match.Subjects.All(subject => subject.Type == "component")));
 
             var second = await search.SearchAsync(
-                word, ["component"], new PagingArguments(2, after: first.CreateCursor(first.Entries[^1])),
+                word, ["component"], null, new PagingArguments(2, after: first.CreateCursor(first.Entries[^1])),
                 TestContext.CancellationToken);
 
             Assert.HasCount(1, second.Items);
             Assert.IsFalse(second.HasNextPage);
-            Assert.AreEqual("component", second.Items[0].SubjectType);
+            Assert.AreEqual("component", second.Items[0].Subjects[0].Type);
             Assert.IsFalse(first.Items.Concat(second.Items).Select(match => match.Id).GroupBy(id => id).Any(ids => ids.Count() > 1),
                 "a match was listed on two pages");
 
-            var everything = await search.SearchAsync(word, ["component", "blueprint"], new PagingArguments(10),
+            var everything = await search.SearchAsync(word, ["component", "blueprint"], null, new PagingArguments(10),
                 TestContext.CancellationToken);
 
             Assert.AreEqual(5, everything.TotalCount);
@@ -164,7 +164,7 @@ public class DocumentationSearchTests
                     INSERT INTO "DocumentationSections"
                         ("Id", "DocumentationId", "SubjectType", "SubjectId", "ReadId", "Path", "PageTitle", "Heading",
                          "Anchor", "PageIndex", "Order", "IndexedText", "Language")
-                    SELECT @id, d."Id", d."SubjectType", d."SubjectId", @read, 'runbook.md', 'Runbook', 'Rotating it',
+                    SELECT @id, d."Id", d."SubjectType", d."SubjectId", @read, @path, 'Runbook', 'Rotating it',
                            'doc-rotating-it', 0, @order, @text, 'english'
                     FROM "Documentation" d
                     WHERE d."SubjectType" = @type
@@ -176,6 +176,8 @@ public class DocumentationSearchTests
                 insert.Parameters.AddWithValue("order", each);
                 insert.Parameters.AddWithValue("text", text);
                 insert.Parameters.AddWithValue("type", subjectType);
+                // A page of its own each, so no two are one page shown by two entities, which a search lists once.
+                insert.Parameters.AddWithValue("path", each == 0 && subjectType == "component" ? "runbook.md" : $"runbook-{subjectType}-{each}.md");
 
                 Assert.AreEqual(1, await insert.ExecuteNonQueryAsync(TestContext.CancellationToken),
                     $"The sample seeds no {subjectType}'s documentation to put a section beside.");

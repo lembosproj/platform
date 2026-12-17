@@ -2,6 +2,8 @@ using System.Text;
 using Lembos.Orchestrator.Application.Catalog.Docs;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Extensions.Tables;
+using Markdig.Renderers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -153,7 +155,32 @@ internal sealed class MarkdownPage
             }
         }
 
-        return _document.ToHtml(Pipeline);
+        using var writer = new StringWriter();
+        var renderer = new HtmlRenderer(writer);
+        Pipeline.Setup(renderer);
+
+        if (renderer.ObjectRenderers.Find<HtmlTableRenderer>() is { } tables)
+            renderer.ObjectRenderers.Replace<HtmlTableRenderer>(new ScrollingTableRenderer(tables));
+
+        renderer.Render(_document);
+        writer.Flush();
+        return writer.ToString();
+    }
+
+    /// <summary>
+    /// A table inside a box of its own, which scrolls sideways when the table is wider than the page: the page's column
+    /// keeps its width, and the text around the table does not move.
+    /// </summary>
+    private sealed class ScrollingTableRenderer(HtmlTableRenderer table) : HtmlObjectRenderer<Table>
+    {
+        protected override void Write(HtmlRenderer renderer, Table obj)
+        {
+            renderer.EnsureLine();
+            renderer.Write("<div class=\"documentation-table\">");
+            ((IMarkdownObjectRenderer)table).Write(renderer, obj);
+            renderer.Write("</div>");
+            renderer.EnsureLine();
+        }
     }
 
     // ── Links ──

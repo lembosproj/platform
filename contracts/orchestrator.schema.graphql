@@ -706,8 +706,8 @@ type Query {
     )
     @cost(weight: "10")
   """
-  Searches all the documentation the caller may read, best match first. Each match names the entity, the page, the
-  heading it is under and the line it matched.
+  Searches the documentation the caller may read, best match first: all of it, or one entity's. Each match names
+  the page, the heading it is under, the line it matched, and every entity that shows the page.
   """
   searchDocumentation(
     "Returns the elements in the list that come after the specified cursor."
@@ -718,6 +718,8 @@ type Query {
     first: Int
     "Returns the last _n_ elements from the list."
     last: Int
+    "The entity whose documentation alone is searched; all of it when left out."
+    subjectId: UUID
     "Words to find, a \"quoted phrase\", or -a word to leave out."
     text: String!
   ): DocumentationMatchConnection!
@@ -3959,7 +3961,10 @@ type DocumentationHeading {
   text: String!
 }
 
-"A place in the documentation that matched a search: the entity, the page, the heading, and the words."
+"""
+A place in the documentation that matched a search: the page, the heading, the words, and every entity that shows
+the page.
+"""
 type DocumentationMatch {
   "The heading's id on the rendered page, which opens the page at it."
   anchor: String
@@ -3976,11 +3981,11 @@ type DocumentationMatch {
   pageTitle: String!
   "The page's path, which opens it."
   path: String!
-  subjectId: UUID!
-  "The entity's qualified name."
-  subjectName: String!
-  "The documented entity's type: component, api, blueprint and the rest."
-  subjectType: String!
+  """
+  The entities the reader may read that show this page: one, or several where their sources name the same folder at
+  the same commit. By name.
+  """
+  subjects: [DocumentationMatchSubject!]!
 }
 
 "A connection to a list of items."
@@ -4006,6 +4011,20 @@ type DocumentationMatchEdge {
 type DocumentationMatchMark {
   length: Int!
   start: Int!
+}
+
+"An entity that shows a matched page in its Docs tab."
+type DocumentationMatchSubject {
+  id: UUID!
+  "The entity's qualified name."
+  name: String!
+  """
+  The page's path in this entity's documentation, which opens it there. Entities that read the same repository from
+  different folders reach one page by different paths.
+  """
+  path: String!
+  "The entity's type: component, api, blueprint and the rest."
+  type: String!
 }
 
 "A page of the documentation, as its list shows it."

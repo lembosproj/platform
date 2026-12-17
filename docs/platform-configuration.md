@@ -192,10 +192,10 @@ production environment with two slots, the same components, and a database and a
 Production and non-production are two targets, accounts on AWS and subscriptions on Azure. The app host runs only that
 cloud's emulator, and none where the sample is off or built in a real subscription.
 
-Every catalog entity and blueprint of the sample names its documentation (ADR021). The commerce entities and the
-blueprints read the READMEs of `lembosproj/northwind`; the platform area reads Lembos's own documentation, whose pages
-carry Mermaid diagrams and GitHub's alerts. They are read from GitHub on the first start, so a machine with no way out to `github.com`
-shows each Docs tab with its read failed.
+Every catalog entity and blueprint of the sample names its documentation (ADR021). The commerce entities read their
+own folder under `docs/` in `lembosproj/northwind`, with diagrams, wide tables, alerts and code, and the blueprints
+read its modules' and charts' READMEs; the platform area reads Lembos's own documentation. They are read from GitHub
+on the first start, so a machine with no way out to `github.com` shows each Docs tab with its read failed.
 
 Each environment publishes its services under its own name and `ingressDomain`, each slot's under a name of its own:
 northwind/sandbox's `order-api` in the slot `default` is at `order-api-default.sandbox.northwind.<ingressDomain>`. The

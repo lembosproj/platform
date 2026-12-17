@@ -45,6 +45,13 @@
                         </div>
                     }
                     <div class="documentation-actions">
+                        @if (documentation.Snapshot is not null)
+                        {
+                            <MudTooltip Text="Search these pages">
+                                <MudIconButton OnClick="@SearchAsync" Icon="@LembosIcons.Ui.Search" Size="Size.Small"
+                                               aria-label="@($"Search the {Of.Noun}'s documentation")" />
+                            </MudTooltip>
+                        }
                         @if (FolderUrlOf(documentation) is { } folderUrl)
                         {
                             <MudTooltip Text="Open the folder in its repository">
@@ -97,7 +104,7 @@
 
                 @if (documentation.Snapshot is { } read)
                 {
-                    <div class="documentation-body">
+                    <div class="@($"documentation-body {(Page is { } withHeadings && Outline(withHeadings).Any() ? "with-outline" : null)}")" @ref="_body">
                         @* A phone shows the pages as one line above the text, closed, naming the page open. Keyed by
                            the page, so picking one closes it again. *@
                         <details class="documentation-pages-compact" @key="@($"compact-{OpenPath}")">
@@ -110,29 +117,71 @@
                             </div>
                         </details>
 
-                        <nav class="documentation-pages" aria-label="Pages">
+                        <nav class="documentation-pages" id="documentation-pages" aria-label="Pages">
                             <MudText Typo="Typo.overline" Class="mud-text-secondary">Pages</MudText>
                             @PagesAndOutline(read.Pages)
                         </nav>
 
-                        <article class="documentation-page" @ref="_article">
-                            @if (Page is { } shown)
+                        @* Dragged, or moved with the arrow keys, to give the pages more room; the width is kept in the
+                           browser. *@
+                        <div class="documentation-splitter" @ref="_splitter" role="separator" tabindex="0"
+                             aria-orientation="vertical" aria-label="Resize the pages" aria-controls="documentation-pages"></div>
+
+                        @* The page scrolls in its own column, its scroll bar beside the text, while the pages and its
+                           headings stay where they are. *@
+                        <div class="documentation-reading" @ref="_reading">
+                            @* Opened from a search: the words it looked for, which of the marks is the current one,
+                               and the way to the one before or after it, as a browser's find bar has. *@
+                            @if (_mark is not null && _found.Count > 0)
                             {
-                                @((MarkupString)shown.Html)
+                                <div class="documentation-found-bar" role="toolbar" aria-label="Words found on this page">
+                                    <span class="documentation-found-words">“@_mark”</span>
+                                    <span class="mud-text-secondary" aria-live="polite">@(_found.Index + 1) of @_found.Count</span>
+                                    <MudTooltip Text="The one before">
+                                        <MudIconButton Icon="@LembosIcons.Ui.NextFound" Size="Size.Small" Class="documentation-found-previous"
+                                                       OnClick="@(() => GoToFoundAsync(-1))" aria-label="The word found before" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="The next one">
+                                        <MudIconButton Icon="@LembosIcons.Ui.NextFound" Size="Size.Small"
+                                                       OnClick="@(() => GoToFoundAsync(1))" aria-label="The word found next" />
+                                    </MudTooltip>
+                                    <MudTooltip Text="Take the marks off">
+                                        <MudIconButton Icon="@LembosIcons.Ui.Close" Size="Size.Small" OnClick="@ClearFound"
+                                                       aria-label="Take the marks off" />
+                                    </MudTooltip>
+                                </div>
                             }
-                            else
-                            {
-                                <EmptyState Title="No such page" Icon="@LembosIcons.Ui.SearchOff"
-                                            Description="The documentation read now has no page at this path. The link may be from an earlier read.">
-                                    <Actions>
-                                        <MudButton Href="@HrefWith(PageParam, read.Pages.FirstOrDefault()?.Path ?? string.Empty)"
-                                                   Variant="Variant.Text" Color="Color.Primary">
-                                            The first page
-                                        </MudButton>
-                                    </Actions>
-                                </EmptyState>
-                            }
-                        </article>
+                            <article class="documentation-page" @ref="_article">
+                                @if (Page is { } shown)
+                                {
+                                    @((MarkupString)shown.Html)
+                                }
+                                else
+                                {
+                                    <EmptyState Title="No such page" Icon="@LembosIcons.Ui.SearchOff"
+                                                Description="The documentation read now has no page at this path. The link may be from an earlier read.">
+                                        <Actions>
+                                            <MudButton Href="@HrefWith(PageParam, read.Pages.FirstOrDefault()?.Path ?? string.Empty)"
+                                                       Variant="Variant.Text" Color="Color.Primary">
+                                                The first page
+                                            </MudButton>
+                                        </Actions>
+                                    </EmptyState>
+                                }
+                            </article>
+                        </div>
+
+                        @* On a wide screen the page's headings have a column of their own, beside the text, which its
+                           own handle resizes. *@
+                        @if (Page is { } outlined && Outline(outlined).Any())
+                        {
+                            <div class="documentation-splitter documentation-outline-splitter" @ref="_outlineSplitter"
+                                 role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the headings"
+                                 aria-controls="documentation-outline-aside"></div>
+                            <nav class="documentation-outline-aside" id="documentation-outline-aside" aria-label="On this page">
+                                @OutlineOf(outlined)
+                            </nav>
+                        }
                     </div>
                 }
             </div>
@@ -148,15 +197,23 @@
 
             @if (Page is { } open && Outline(open).Any())
             {
-                <MudText Typo="Typo.overline" Class="mud-text-secondary mt-4 d-block">On this page</MudText>
-                <ul class="documentation-outline">
-                    @foreach (var heading in Outline(open))
-                    {
-                        <li @key="heading.Anchor" class="@($"level-{heading.Level}")">
-                            <a href="@AnchorHref(heading.Anchor)">@heading.Text</a>
-                        </li>
-                    }
-                </ul>
+                <div class="documentation-outline-beside-pages">
+                    @OutlineOf(open)
+                </div>
             }
+        </text>;
+
+    /// <summary>The headings of the page open, each a link to it.</summary>
+    private RenderFragment OutlineOf(IDocumentationPageFields open) =>
+        @<text>
+            <MudText Typo="Typo.overline" Class="mud-text-secondary mt-4 d-block">On this page</MudText>
+            <ul class="documentation-outline">
+                @foreach (var heading in Outline(open))
+                {
+                    <li @key="heading.Anchor" class="@($"level-{heading.Level}")">
+                        <a href="@AnchorHref(heading.Anchor)">@heading.Text</a>
+                    </li>
+                }
+            </ul>
         </text>;
 }

@@ -189,18 +189,21 @@ internal static class SampleSources
     /// </summary>
     /// <remarks>
     /// Only folders that hold a page. A folder with none fails its read, and the sample would open on a failure. The
-    /// sample's repository keeps one README per area, so an entity reads the area it is built in: a component its
-    /// archetypes, a resource or a module blueprint its modules, a chart blueprint its charts.
+    /// sample's repository keeps a folder under <c>docs</c> for each business domain, software system, component, API
+    /// and resource, with diagrams, wide tables, alerts and code, so each shows what a Docs tab draws. A blueprint
+    /// reads its module's or its charts' README.
     /// </remarks>
     public static (string Repository, string Folder)? DocumentationFor(string entityType, string name) => (entityType, name) switch
     {
         (_, $"{Northwind.Company}/platform") => (LembosRepository, "docs"),
         (_, "platform/runtime") => (LembosRepository, "docs/domain/delivery"),
         (_, "platform/observability") => (LembosRepository, "docs/architecture-decisions"),
-        (CatalogEntityTypes.BusinessDomain, _) => (Repository, string.Empty),
-        (CatalogEntityTypes.SoftwareSystem, _) or (CatalogEntityTypes.Component, _) => (Repository, "apps"),
-        (CatalogEntityTypes.Api, _) => (Repository, "apps/specs"),
-        (CatalogEntityTypes.Resource, _) => (Repository, "modules"),
+        (CatalogEntityTypes.BusinessDomain, $"{Northwind.Company}/commerce") => (Repository, "docs/commerce"),
+        (CatalogEntityTypes.BusinessDomain, _) => (Repository, $"docs/commerce/{LastSegment(name)}"),
+        (CatalogEntityTypes.SoftwareSystem, _) => (Repository, $"docs/systems/{LastSegment(name)}"),
+        (CatalogEntityTypes.Component, _) => (Repository, $"docs/components/{LastSegment(name)}"),
+        (CatalogEntityTypes.Api, _) => (Repository, $"docs/apis/{LastSegment(name)}"),
+        (CatalogEntityTypes.Resource, _) => (Repository, $"docs/resources/{LastSegment(name)}"),
         (InfrastructureEntityTypes.Blueprint, "aws/landing-zone" or "azure/landing-zone") => (Repository, $"modules/{name}"),
         (InfrastructureEntityTypes.Blueprint, _) when name.StartsWith("kubernetes/", StringComparison.Ordinal) => (Repository, "charts"),
         (InfrastructureEntityTypes.Blueprint, _) => (Repository, "modules"),

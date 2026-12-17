@@ -173,14 +173,18 @@ test("a documentation page's Mermaid blocks are drawn, strictly, and one that do
   assert.equal(await tab.locator("#docs img").count(), 0, "a label's HTML became markup");
   assert.equal(await tab.evaluate(() => window.ran), undefined, "a label's script ran");
 
-  // A click opens it larger, zoom makes it wider, and Escape closes it.
+  // A click opens it larger, fitted to the window; zoom makes it wider, Fit puts it back, and Escape closes it.
   const diagram = tab.locator("#docs pre.documentation-diagram").first();
   await diagram.click();
   const viewer = diagram.locator("dialog.documentation-diagram-viewer");
   assert.equal(await viewer.evaluate(dialog => dialog.open), true, "the diagram did not open larger");
-  const width = () => viewer.locator("svg").evaluate(svg => svg.style.width);
+  const width = () => viewer.locator(".documentation-diagram-stage > svg").evaluate(svg => parseFloat(svg.style.width));
+  const fitted = await width();
+  assert.ok(fitted > 0, "the diagram was not fitted to the window");
   await viewer.getByRole("button", { name: "Zoom in" }).click();
-  assert.equal(await width(), "125%");
+  assert.ok(Math.abs(await width() - fitted * 1.25) < 1, "zooming in did not make it wider");
+  await viewer.getByRole("button", { name: "Fit to the window" }).click();
+  assert.ok(Math.abs(await width() - fitted) < 1, "Fit did not put it back");
   await tab.keyboard.press("Escape");
   assert.equal(await viewer.evaluate(dialog => dialog.open), false, "Escape did not close it");
 
@@ -213,6 +217,25 @@ test("a documentation page's code is shown in the read-only editor, highlighted 
   assert.ok(await tab.locator("#page pre.documentation-code").nth(1).locator(".cm-content span[class]").count() > 0,
     "the shell command is not highlighted");
   assert.equal(await tab.locator("#page .cm-gutters").count(), 0, "a snippet has a gutter");
+});
+
+test("the words a search looked for are marked on the page it opened, whole, and not in code", async () => {
+  await tab.evaluate(() => {
+    const page = document.createElement("div");
+    page.id = "found";
+    page.innerHTML = "<p>Every slot drains, and a <em>drain</em> ends.</p><p><code>drain</code></p>";
+    document.body.append(page);
+  });
+
+  const marks = () => tab.locator("#found mark.documentation-found").allTextContents();
+
+  await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("found"), false, ["drain"], false));
+  assert.deepEqual(await marks(), ["drains", "drain"]);
+
+  // Shown again with no words, as another page is, it is left as it was written.
+  await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("found"), false, [], false));
+  assert.deepEqual(await marks(), []);
+  assert.equal(await tab.locator("#found p").first().innerHTML(), "Every slot drains, and a <em>drain</em> ends.");
 });
 
 test("nothing logged an error", () => {

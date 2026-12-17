@@ -152,9 +152,17 @@ not load stays the plain code it was. Pinned by the bundle's browser test (`JsPa
 
 ### Search, in the database's full-text search
 
-All the documentation a person may read is searched from the Workspace's Documentation page, beside the entities.
-A match names the entity, the page, the heading it is under and the line it matched, with the words marked, and
-opens the entity's Docs tab at that heading.
+Documentation is searched from the Portal's search, in the bar ([ADR017](./adr017-portal-page-conventions.md)), with
+what else the person may read, or from a Docs tab's own search, which looks through that entity's documentation alone
+and can be widened to everything. A match names the page, the heading it is under, the line it matched with the
+words marked, and every entity that shows the page; it opens the entity's Docs tab at that heading, with the words
+marked on the page.
+
+- **A page several entities show is one match.** Two entities may read one folder of one repository, from different
+  roots. A match is grouped by the file in the repository at the commit read, and the section in it, and names each
+  entity with the page's path in that entity's documentation, which opens it there.
+- **`searchDocumentation(text, subjectId)`** searches one entity's documentation when the id is given, as the Docs tab
+  asks.
 
 - **An index of sections, written with the snapshot.** Each page is split at its headings, parsed as it is rendered,
   so a section's anchor is its heading's id on the page. A row per section holds the page's path and title, the
@@ -198,6 +206,15 @@ URL (`?tab=docs&doc=…`), so a link names a page, and a link between pages is a
 for or running is shown as one, a failed read is said above the documentation read before, and a source changed and
 not yet read is said too. The tab follows its entity, under which the documentation announces each change
 ([ADR013](./adr013-observability.md)).
+
+The pages, the page and, on a wide screen, the page's headings are columns, each scrolling by itself inside the tab's
+box, and a handle between each pair resizes the one beside the page, kept in the browser. The heading of the section
+being read is marked in the headings as the reader scrolls. On a phone they are one
+column. A table wider than the page scrolls sideways in a box of its own, which the renderer puts around every table.
+A page opened from a search marks the words it looked for (`?mark=`), opens at the first of them in the section
+matched, and has a bar with which of them is current and the way to the one before and after; the marks come off when
+another page is opened. A diagram opened larger fits the window by its width or its height, zooms around the pointer
+with a pinch or Ctrl and the wheel, and is dragged when it is larger than the window.
 
 ---
 

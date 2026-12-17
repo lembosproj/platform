@@ -59,6 +59,7 @@ internal sealed class DocumentationSearch(
     public async Task<Page<DocumentationMatchModel>> SearchAsync(
         string text,
         IReadOnlyCollection<string> subjectTypes,
+        Guid? subjectId,
         PagingArguments paging,
         CancellationToken ct = default)
     {
@@ -69,35 +70,81 @@ internal sealed class DocumentationSearch(
                 .MapItems(paging, match => match.Item2);
 
         var ranked = context.Database.IsNpgsql()
-            ? await FullTextAsync(text, subjectTypes, ct)
-            : await TextAsync(terms, subjectTypes, ct);
+            ? await FullTextAsync(text, subjectTypes, subjectId, ct)
+            : await TextAsync(terms, subjectTypes, subjectId, ct);
 
         var ids = ranked.Select(hit => hit.Id).ToList();
         var rows = await context.Set<DocumentationSection>().AsNoTracking()
             .Where(section => ids.Contains(section.Id))
             .ToDictionaryAsync(section => section.Id, ct);
 
+        var origins = await OriginsAsync([.. rows.Values.Select(row => row.DocumentationId).Distinct()], ct);
+
+        // A page several entities show, from the same folder at the same commit, is one place to read: one match,
+        // ranked as its best row, naming each entity.
         var page = ranked
             .Where(hit => rows.ContainsKey(hit.Id))
-            .Select(hit => (Key: new Key(hit.Rank, hit.Id), Row: rows[hit.Id]))
+            .Select(hit => (hit.Rank, Row: rows[hit.Id]))
+            .GroupBy(hit => PlaceOf(hit.Row, origins))
+            .Select(place => (Key: new Key(place.First().Rank, place.First().Row.Id), Rows: place.Select(hit => hit.Row).ToList()))
             .ToKeysetPage(match => match.Key, Order.Instance, paging);
 
-        var shown = page.Items.Select(match => match.Row).ToList();
+        var shown = page.Items.SelectMany(match => match.Rows).ToList();
         var names = await NamesAsync([.. shown.Select(row => (row.SubjectType, row.SubjectId)).Distinct()], ct);
-        var texts = await TextsAsync(shown, ct);
+        var texts = await TextsAsync([.. page.Items.Select(match => match.Rows[0])], ct);
 
         return page.MapItems(paging, match =>
         {
-            var row = match.Row;
-            (string? Excerpt, IReadOnlyList<DocumentationMatchMark> Marks) shown = texts.TryGetValue(row.Id, out var text)
+            var row = match.Rows[0];
+            (string? Excerpt, IReadOnlyList<DocumentationMatchMark> Marks) line = texts.TryGetValue(row.Id, out var text)
                 ? DocumentationExcerpts.Of(text, terms)
                 : (null, []);
 
+            IReadOnlyList<DocumentationMatchSubject> subjects =
+            [
+                .. match.Rows
+                    .Select(each => new DocumentationMatchSubject(
+                        each.SubjectType, each.SubjectId, names.GetValueOrDefault(each.SubjectId) ?? each.SubjectType,
+                        each.Path))
+                    .DistinctBy(subject => subject.Id)
+                    .OrderBy(subject => subject.Name, StringComparer.OrdinalIgnoreCase)
+            ];
+
             return new DocumentationMatchModel(
-                row.Id, row.SubjectType, row.SubjectId, names.GetValueOrDefault(row.SubjectId) ?? row.SubjectType,
-                row.Path, row.PageTitle, row.Heading, row.Anchor, shown.Excerpt, shown.Marks);
+                row.Id, row.Path, row.PageTitle, row.Heading, row.Anchor, line.Excerpt, line.Marks, subjects);
         });
     }
+
+    private sealed record Origin(string Repository, string Folder, string Commit);
+
+    /// <summary>Where each documentation's snapshot was read from, by its id.</summary>
+    private async Task<Dictionary<Guid, Origin>> OriginsAsync(IReadOnlyList<Guid> documentationIds, CancellationToken ct) =>
+        await context.Documentation.AsNoTracking()
+            .Where(documentation => documentationIds.Contains(documentation.Id) && documentation.Snapshot != null)
+            .Select(documentation => new
+            {
+                documentation.Id,
+                documentation.Snapshot!.Source.Repository,
+                documentation.Snapshot.Source.Folder,
+                documentation.Snapshot.Commit
+            })
+            .ToDictionaryAsync(
+                documentation => documentation.Id,
+                documentation => new Origin(documentation.Repository, documentation.Folder, documentation.Commit),
+                ct);
+
+    /// <summary>
+    /// The section's place: its file in the repository at its commit, and where it is on the page. The same for every
+    /// entity that shows it, whichever folder each reads it from. A section whose documentation has no snapshot left is
+    /// a place of its own.
+    /// </summary>
+    private static string PlaceOf(DocumentationSection row, Dictionary<Guid, Origin> origins) =>
+        origins.TryGetValue(row.DocumentationId, out var origin)
+            ? $"{origin.Repository.TrimEnd('/').ToLowerInvariant()}|{origin.Commit}|{FileOf(origin.Folder, row.Path)}|{row.Order}"
+            : row.Id.ToString();
+
+    private static string FileOf(string folder, string path) =>
+        string.Join('/', $"{folder}/{path}".Split('/', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Each section's text, by its id, read from its page in the store: each page once.</summary>
     private async Task<Dictionary<Guid, string>> TextsAsync(IReadOnlyList<DocumentationSection> rows, CancellationToken ct)
@@ -135,7 +182,8 @@ internal sealed class DocumentationSearch(
         return texts;
     }
 
-    private async Task<List<Ranked>> FullTextAsync(string text, IReadOnlyCollection<string> subjectTypes, CancellationToken ct)
+    private async Task<List<Ranked>> FullTextAsync(
+        string text, IReadOnlyCollection<string> subjectTypes, Guid? subjectId, CancellationToken ct)
     {
         var types = subjectTypes.ToArray();
         var configuration = language.Name;
@@ -148,14 +196,19 @@ internal sealed class DocumentationSearch(
             WHERE "Search" @@ websearch_to_tsquery({configuration}::regconfig, {text})
               AND "SubjectType" = ANY({types})
               AND "Language" = {configuration}
+              AND ({subjectId}::uuid IS NULL OR "SubjectId" = {subjectId})
             ORDER BY "Rank" DESC, "Id"
             LIMIT {MaxMatches}
             """).ToListAsync(ct);
     }
 
-    private async Task<List<Ranked>> TextAsync(IReadOnlyList<string> terms, IReadOnlyCollection<string> subjectTypes, CancellationToken ct)
+    private async Task<List<Ranked>> TextAsync(
+        IReadOnlyList<string> terms, IReadOnlyCollection<string> subjectTypes, Guid? subjectId, CancellationToken ct)
     {
         var query = context.Set<DocumentationSection>().AsNoTracking().Where(row => subjectTypes.Contains(row.SubjectType));
+
+        if (subjectId is { } only)
+            query = query.Where(row => row.SubjectId == only);
 
         foreach (var term in terms)
         {

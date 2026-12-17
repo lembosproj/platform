@@ -48,19 +48,28 @@ public class DocumentationHandlerTests
     private DocumentationIndex Index(OrchestratorDbContext context) =>
         new(context, Store(), DocumentationSearchLanguage.Default, NullLogger<DocumentationIndex>.Instance);
 
-    private async Task<Page<DocumentationMatchModel>> SearchAsync(string text, params Permission[] holds)
+    private Task<Page<DocumentationMatchModel>> SearchAsync(string text, params Permission[] holds) =>
+        SearchAsync(text, null, holds);
+
+    private async Task<Page<DocumentationMatchModel>> SearchAsync(string text, Guid? subjectId, params Permission[] holds)
     {
         await using var reading = _database.NewContext();
         return await new SearchDocumentationQueryHandler(
                 new DocumentationSearch(reading, DocumentationSearchLanguage.Default, Store(),
                     NullLogger<DocumentationSearch>.Instance), new TestPrincipal(Guid.NewGuid()) { Permissions = holds })
-            .Handle(new SearchDocumentationQuery(text, new PagingArguments(10)), CancellationToken.None);
+            .Handle(new SearchDocumentationQuery(text, subjectId, new PagingArguments(10)), CancellationToken.None);
     }
 
-    /// <summary>A component's documentation, read with two pages, as the Worker records it.</summary>
-    private async Task<Guid> ReadDocumentationAsync(Guid actorId, Guid componentId)
+    /// <summary>
+    /// A component's documentation, read with two pages, as the Worker records it: from the repository's <c>docs</c>
+    /// folder, or from its root, where the same pages are under <c>docs/</c>.
+    /// </summary>
+    private async Task<Guid> ReadDocumentationAsync(Guid actorId, Guid componentId, bool fromTheRoot = false)
     {
-        await SetSourceAsync(actorId, SetSource(componentId));
+        var folder = fromTheRoot ? "" : "docs";
+        var under = fromTheRoot ? "docs/" : "";
+
+        await SetSourceAsync(actorId, new(componentId, ReadFrom.Repository, ReadFrom.Ref, folder));
         var documentationId = (await DocumentationOfAsync(componentId)).Id;
         var readId = (await StartAsync(documentationId))!.Value;
 
@@ -69,9 +78,21 @@ public class DocumentationHandlerTests
             (1, "# Running it\n\n```mermaid\nflowchart LR\n  rotate --> key\n```\n\nScale the pods.\n"));
 
         await RecordAsync(new RecordDocumentationReadCommand(
-            documentationId, readId, ReadFrom, "abc", [new(0, "README.md", "Checkout", 80), new(1, "run.md", "Running it", 60)]));
+            documentationId, readId, ReadFrom with { Folder = folder }, "abc",
+            [new(0, $"{under}README.md", "Checkout", 80), new(1, $"{under}run.md", "Running it", 60)]));
 
         return documentationId;
+    }
+
+    /// <summary>A second component, in the first one's system.</summary>
+    private async Task<Guid> AnotherComponentAsync(Guid actorId)
+    {
+        var context = _database.Context;
+        var first = await context.Components.AsNoTracking().FirstAsync();
+        var other = TestData.Component(first.OwnerId, actorId, first.SoftwareSystemId, "payments-api");
+        context.Components.Add(other);
+        await context.SaveChangesAsync();
+        return other.Id;
     }
 
     private async Task<(Guid ActorId, Guid ComponentId)> SeedAsync()
@@ -346,7 +367,7 @@ public class DocumentationHandlerTests
 
         // Then
         var match = found.Items.Single();
-        Assert.AreEqual("checkout-api", match.SubjectName.Split('/')[^1]);
+        Assert.AreEqual("checkout-api", match.Subjects[0].Name.Split('/')[^1]);
         Assert.AreEqual("README.md", match.Path);
         Assert.AreEqual("Rotate the key", match.Heading);
         Assert.AreEqual("doc-rotate-the-key", match.Anchor);
@@ -426,6 +447,47 @@ public class DocumentationHandlerTests
         Assert.HasCount(1, (await SearchAsync("payments", Permission.CatalogComponentsRead)).Items);
         await using var reading = _database.NewContext();
         Assert.IsTrue(await reading.Set<DocumentationSection>().AllAsync(section => section.DocumentationId == documentationId));
+    }
+
+    // Why: two entities that read one folder of one repository show the same page; listed once per entity, a search
+    // repeats every page, and each entity's link must open the page by the path it has in that entity's folder.
+    [TestMethod]
+    public async Task APageTwoEntitiesShow_IsFoundOnce_NamingEach_ByItsOwnPath()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        var otherId = await AnotherComponentAsync(actorId);
+        await ReadDocumentationAsync(actorId, componentId);
+        await ReadDocumentationAsync(actorId, otherId, fromTheRoot: true);
+
+        // When
+        var found = await SearchAsync("rotate", Permission.CatalogComponentsRead);
+
+        // Then
+        var match = found.Items.Single();
+        Assert.HasCount(2, match.Subjects);
+        Assert.AreEqual("README.md", match.Subjects.Single(subject => subject.Id == componentId).Path);
+        Assert.AreEqual("docs/README.md", match.Subjects.Single(subject => subject.Id == otherId).Path);
+    }
+
+    // Why: a Docs tab's search is of that entity's documentation alone; another entity's pages there would open in a
+    // tab that does not have them.
+    [TestMethod]
+    public async Task ASearchOfOneEntity_FindsOnlyItsPages()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        var otherId = await AnotherComponentAsync(actorId);
+        await ReadDocumentationAsync(actorId, componentId);
+        await ReadDocumentationAsync(actorId, otherId, fromTheRoot: true);
+
+        // When
+        var found = await SearchAsync("rotate", otherId, Permission.CatalogComponentsRead);
+
+        // Then
+        var match = found.Items.Single();
+        Assert.AreEqual(otherId, match.Subjects.Single().Id);
+        Assert.AreEqual("docs/README.md", match.Path);
     }
 
     // Why: rows indexed in the language set before keep its stems. Left there, a search in the new language would miss
