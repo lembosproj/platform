@@ -244,7 +244,7 @@ internal sealed class ReleaseWorkflowStarter(
             blueprintVersionRef,
             standing?.EnvironmentVersionRef ?? placement.Desired.EnvironmentVersionRef,
             standing?.SpecVersionRef ?? placement.Desired.InstanceSpecVersionRef,
-            departure.Retention?.OrphanGrace,
+            placement.GraceBeforeDestroy(departure.Retention),
             snapshot,
             after);
     }

@@ -5,6 +5,7 @@ using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Delivery.Environments;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
@@ -15,6 +16,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
+using Environment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments.Environment;
 
 namespace Lembos.Orchestrator.Application.Delivery.Instances;
 
@@ -73,12 +75,131 @@ internal sealed class RecreateEnvironmentInstanceCommandHandler(
                 $"Version '{version.VersionTag}' no longer declares slot '{instance.SlotName}', so there is "
                 + "nothing to recreate it as.");
 
-        var desired = EnvironmentDesiredState.For(version, slot);
-        instance.Reinstate(desired, version.EffectiveTargetsFor(slot), actorId);
+        instance.Reinstate(EnvironmentDesiredState.For(version, slot), version.EffectiveTargetsFor(slot), actorId);
         repository.Update(instance);
 
-        var foundation = await FoundationInstanceResolver.EnsureAsync(
-            environment, version, repository, actorId, cancellationToken);
+        await EnvironmentLevelBuild.BuildAsync(
+            environment, version, [instance], repository, blueprints, starter, actorId, cancellationToken);
+
+        return instance.Id;
+    }
+}
+
+/// <summary>
+/// Builds a torn-down environment again, from the version in force: its foundation and every torn-down slot that
+/// version declares, as one provision (ADR012).
+/// </summary>
+/// <remarks>
+/// <para>Returns the environment's id.</para>
+/// <para>
+/// This is its own action, as a slot's Recreate is: publishing leaves what somebody destroyed alone. It does not ask
+/// per slot, because no slot stands without its foundation. A slot torn down on its own, under a standing foundation,
+/// comes back with its Recreate instead.
+/// </para>
+/// <para>
+/// Refused where the environment is not torn down, is archived, or has no version in force; where that version
+/// declares none of the slots the teardown took down; where before-deploy policy blocks the build; and where other
+/// work is building a level it would build.
+/// </para>
+/// </remarks>
+/// <param name="Id">The environment.</param>
+[RequiresPermission(PermissionNames.DeliveryEnvironmentInstancesWrite)]
+public sealed record RebuildEnvironmentCommand(Guid Id) : ICommand<RebuildEnvironmentCommand>;
+
+internal sealed class RebuildEnvironmentCommandHandler(
+    IEnvironmentInstanceRepository repository,
+    IEnvironmentRepository environments,
+    IBlueprintReader blueprints,
+    InstanceWorkflowStarter starter,
+    ICurrentPrincipal principal,
+    IOwnershipGuard ownership)
+    : IRequestHandler<RebuildEnvironmentCommand, ValueTask<Guid>>
+{
+    public async ValueTask<Guid> Handle(RebuildEnvironmentCommand request, CancellationToken cancellationToken)
+    {
+        var actorId = principal.RequirePrincipalId();
+
+        var environment = await EnvironmentHandlers.LoadAsync(environments, ownership, request.Id, cancellationToken);
+
+        var slots = await EnvironmentLevelBuild.ReinstateTornDownAsync(environment, repository, actorId, cancellationToken);
+
+        await EnvironmentLevelBuild.BuildAsync(
+            environment, environment.EffectiveVersion!, slots, repository, blueprints, starter, actorId, cancellationToken);
+
+        return environment.Id;
+    }
+}
+
+/// <summary>
+/// Building an environment's levels again after a teardown took them: a slot's Recreate, a Rebuild of the whole
+/// environment, and Publish and rebuild (ADR012).
+/// </summary>
+internal static class EnvironmentLevelBuild
+{
+    /// <summary>
+    /// Asks every torn-down slot that the version in force declares to be built again, and returns them. The provision
+    /// that builds them is made by the caller: a Rebuild makes its own, and a publish leaves it to its version's.
+    /// </summary>
+    /// <exception cref="OrchestratorDomainException">
+    /// The environment is not torn down, or cannot be rebuilt (<see cref="EnvironmentRebuild.Refusal"/>).
+    /// </exception>
+    internal static async ValueTask<IReadOnlyList<SlotInstance>> ReinstateTornDownAsync(
+        Environment environment,
+        IEnvironmentInstanceRepository instances,
+        Guid actorId,
+        CancellationToken ct)
+    {
+        var foundation = await instances.GetFoundationAsync(environment.Id, ct);
+
+        if (!EnvironmentRebuild.IsTornDown(foundation?.Lifecycle))
+        {
+            throw new OrchestratorDomainException(foundation?.Lifecycle == InstanceLifecycle.TearingDown
+                ? $"'{environment.Name}' is still being torn down. Rebuild it once the teardown has finished."
+                : $"'{environment.Name}' is not torn down: its foundation stands, or was never built. A slot torn down "
+                  + "on its own comes back with its Recreate.");
+        }
+
+        var version = environment.EffectiveVersion;
+        var slots = await instances.GetForEnvironmentAsync(environment.Id, ct);
+        var names = EnvironmentRebuild.SlotsOf(
+            slots.Select(slot => (slot.SlotName, slot.Lifecycle)), version?.Slots.Select(slot => slot.Name) ?? []);
+
+        if (EnvironmentRebuild.Refusal(
+                environment.Name.ToString(), environment.Status == EnvironmentStatus.Archived, version?.VersionTag, names)
+            is { } refusal)
+        {
+            throw new OrchestratorDomainException(refusal);
+        }
+
+        var reinstated = slots.Where(slot => names.Contains(slot.SlotName)).ToList();
+
+        foreach (var slot in reinstated)
+        {
+            var declared = version!.FindSlot(slot.SlotName)!;
+            slot.Reinstate(EnvironmentDesiredState.For(version, declared), version.EffectiveTargetsFor(declared), actorId);
+            instances.Update(slot);
+        }
+
+        return reinstated;
+    }
+
+    /// <summary>
+    /// Makes the provision that builds <paramref name="slots"/> from <paramref name="version"/>: the foundation first,
+    /// where what stands there is not what the version asks for, then each slot's own level in the order the slots
+    /// depend on one another. Slots that build nothing of their own on a standing foundation stand at once.
+    /// </summary>
+    /// <param name="slots">The slots to build, each reinstated already.</param>
+    internal static async ValueTask BuildAsync(
+        Environment environment,
+        EnvironmentVersion version,
+        IReadOnlyList<SlotInstance> slots,
+        IEnvironmentInstanceRepository instances,
+        IBlueprintReader blueprints,
+        InstanceWorkflowStarter starter,
+        Guid actorId,
+        CancellationToken ct)
+    {
+        var foundation = await FoundationInstanceResolver.EnsureAsync(environment, version, instances, actorId, ct);
         var foundationStands = EnvironmentLevelRecorder.FoundationStands(environment, version, foundation);
 
         if (foundationStands)
@@ -87,69 +208,87 @@ internal sealed class RecreateEnvironmentInstanceCommandHandler(
             {
                 foundation.RecordObservedState(
                     EnvironmentObservedState.FoundationBuilt(version, foundation.Desired), DateTimeOffset.UtcNow, actorId);
-                repository.Update(foundation);
+                instances.Update(foundation);
             }
 
-            EnvironmentLevelRecorder.CarryFoundationOutputs(instance, foundation, repository, actorId);
+            foreach (var slot in slots)
+                EnvironmentLevelRecorder.CarryFoundationOutputs(slot, foundation, instances, actorId);
         }
 
-        var blueprintVersion = await blueprints.GetVersionByIdAsync<EnvironmentBlueprintVersion>(version.BlueprintVersionRef.Id, cancellationToken)
-                               ?? throw new NotFoundException("BlueprintVersion", version.BlueprintVersionRef.Id);
+        // Both levels are built from the one blueprint version, which a foundation that does not stand has.
+        var building = await blueprints.GetVersionByIdAsync<EnvironmentBlueprintVersion>(version.BlueprintVersionRef.Id, ct)
+                       ?? throw new NotFoundException("BlueprintVersion", version.BlueprintVersionRef.Id);
 
-        if (foundationStands && blueprintVersion is not { HasSlotLevel: true })
+        if (foundationStands && !building.HasSlotLevel)
         {
-            instance.RecordObservedState(EnvironmentObservedState.SlotBuilt(version, slot, desired), DateTimeOffset.UtcNow, actorId);
-            return instance.Id;
+            foreach (var slot in slots)
+            {
+                slot.RecordObservedState(
+                    EnvironmentObservedState.SlotBuilt(version, version.FindSlot(slot.SlotName)!, slot.Desired),
+                    DateTimeOffset.UtcNow, actorId);
+            }
+
+            return;
         }
 
-        await starter.MakeApplyAsync(
-            ProvisionWorkflow.For(environment.ToRef(), await GroupsAsync(), actorId), actorId, cancellationToken);
-
-        return instance.Id;
-
-        async ValueTask<IReadOnlyList<ProvisionStepGroup>> GroupsAsync()
+        if (!building.IsRunnable)
         {
-            // Both levels are built from the one blueprint version, which a foundation that does not stand has.
-            var building = blueprintVersion!;
+            throw new OrchestratorDomainException(
+                $"The environment blueprint version '{building.VersionTag}' cannot build anything: it is "
+                + $"{building.Status} and its source is {building.AvailabilityStatus}.");
+        }
 
-            if (!building.IsRunnable)
+        var environmentRef = environment.ToRef();
+        var versionRef = EntityRef.To(DeliveryEntityTypes.EnvironmentVersion, version.Id);
+        var buildingRef = EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, building.Id);
+        var bySlot = slots.ToDictionary(slot => slot.SlotName, StringComparer.Ordinal);
+
+        // In the order the slots depend on one another, so each slot's group is laid out after the groups it follows.
+        var ordered = SlotOrder.Rounds(version.Slots
+                .Where(slot => bySlot.ContainsKey(slot.Name))
+                .Select(slot => new OrderedSlot(slot.Name, slot.DependsOn)))
+            .SelectMany(round => round)
+            .ToList();
+
+        var groups = new List<ProvisionStepGroup>();
+
+        if (!foundationStands)
+        {
+            groups.Add(new ProvisionStepGroup(
+                InstanceType.Foundation, foundation.ToRef(), environmentRef, ordered[0],
+                BlueprintToolResolver.TypeOf(building), buildingRef, versionRef, specVersionRef: null));
+        }
+
+        // A slot level reads the foundation's outputs — the cluster it puts a namespace on — so it waits for it.
+        if (building.HasSlotLevel)
+        {
+            var foundationKeys = groups.Select(group => group.Key).ToList();
+            var keys = new Dictionary<string, string>(StringComparer.Ordinal);
+
+            foreach (var name in ordered)
             {
-                throw new OrchestratorDomainException(
-                    $"The environment blueprint version '{building.VersionTag}' cannot build anything: it is "
-                    + $"{building.Status} and its source is {building.AvailabilityStatus}.");
-            }
+                var after = version.FindSlot(name)!.DependsOn.Where(keys.ContainsKey).Select(before => keys[before]);
 
-            var environmentRef = environment.ToRef();
-            var versionRef = EntityRef.To(DeliveryEntityTypes.EnvironmentVersion, version.Id);
-            var buildingRef = EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, building.Id);
-            var groups = new List<ProvisionStepGroup>();
-
-            if (!foundationStands)
-            {
-                groups.Add(new ProvisionStepGroup(
-                    InstanceType.Foundation, foundation.ToRef(), environmentRef, instance.SlotName,
-                    BlueprintToolResolver.TypeOf(building), buildingRef, versionRef, specVersionRef: null));
-            }
-
-            // A slot level reads the foundation's outputs — the cluster it puts a namespace on — so it waits for it.
-            if (building.HasSlotLevel)
-            {
-                groups.Add(new ProvisionStepGroup(
-                    InstanceType.Slot, instance.ToRef(), environmentRef, instance.SlotName,
+                var group = new ProvisionStepGroup(
+                    InstanceType.Slot, bySlot[name].ToRef(), environmentRef, name,
                     BlueprintToolResolver.TypeOf(building, slotLevel: true), buildingRef, versionRef, specVersionRef: null,
-                    after: [.. groups.Select(group => group.Key)]));
-            }
+                    after: [.. foundationKeys, .. after]);
 
-            foreach (var group in groups)
-            {
-                if (await starter.RefusalAtAsync(
-                        group, $"'{environment.Name}/{instance.SlotName}'", cancellationToken) is { } busy)
-                {
-                    throw new OrchestratorDomainException(busy);
-                }
+                keys[name] = group.Key;
+                groups.Add(group);
             }
-
-            return groups;
         }
+
+        foreach (var group in groups)
+        {
+            var at = group.Level == InstanceType.Foundation
+                ? $"the foundation of '{environment.Name}'"
+                : $"'{environment.Name}/{group.SlotName}'";
+
+            if (await starter.RefusalAtAsync(group, at, ct) is { } busy)
+                throw new OrchestratorDomainException(busy);
+        }
+
+        await starter.MakeApplyAsync(ProvisionWorkflow.For(environmentRef, groups, actorId), actorId, ct);
     }
 }

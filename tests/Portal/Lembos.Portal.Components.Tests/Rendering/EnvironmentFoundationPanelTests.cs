@@ -16,15 +16,26 @@ public class EnvironmentFoundationPanelTests : PortalTestContext
     private static readonly IReadOnlyList<IEnvironmentVersionDetail> Versions =
         [Stub.Of<IEnvironmentVersionDetail>(new { Id = VersionId, VersionTag = "1.4.0" })];
 
+    private static readonly Guid EnvironmentId = Guid.CreateVersion7();
+    private static readonly Guid StoppedWorkflowId = Guid.CreateVersion7();
+
     private static IFoundationInstanceFields Foundation(
         InstanceLifecycle lifecycle,
         HealthStatus health = HealthStatus.Unknown,
         bool outOfDate = false,
-        DateTimeOffset? deployedAt = null) =>
+        DateTimeOffset? deployedAt = null,
+        StandingStatus standing = StandingStatus.NotBuilt) =>
         Stub.Of<IFoundationInstanceFields>(new
         {
             Id = Guid.CreateVersion7(),
             Lifecycle = lifecycle,
+            Standing = Stub.For<IFoundationInstanceFields>(nameof(IFoundationInstanceFields.Standing), new
+            {
+                Status = standing,
+                Work = standing == StandingStatus.PartlyBuilt
+                    ? Stub.For<IInstanceStandingFields>(nameof(IInstanceStandingFields.Work), new { WorkflowId = StoppedWorkflowId })
+                    : null
+            }),
             IsOutOfDate = outOfDate,
             ObservedAt = deployedAt,
             Observed = Stub.For<IFoundationInstanceFields>(nameof(IFoundationInstanceFields.Observed), new { Health = health }),
@@ -37,6 +48,7 @@ public class EnvironmentFoundationPanelTests : PortalTestContext
     private IRenderedComponent<EnvironmentFoundationPanel> Panel(IFoundationInstanceFields? foundation) =>
         Render<EnvironmentFoundationPanel>(parameters => parameters
             .Add(panel => panel.Foundation, foundation)
+            .Add(panel => panel.EnvironmentId, EnvironmentId)
             .Add(panel => panel.Versions, Versions)
             .Add(panel => panel.VersionHref, tag => $"/platform/environments/x?tab=versions&version={tag}"));
 
@@ -98,5 +110,17 @@ public class EnvironmentFoundationPanelTests : PortalTestContext
 
         Assert.Contains("Nothing stands yet: the environment has not been realised.", panel.Markup);
         Assert.IsEmpty(panel.FindAll("dt"));
+    }
+
+    // Why: a rebuild failed at apply after making 31 resources, and the foundation read "Nothing stands yet" though part
+    // of the landing zone stood. The server says it is partly built; the card says so and leads to the build that stopped.
+    [TestMethod]
+    public void APartlyBuiltFoundation_SaysPartOfItStands_AndLeadsToTheBuild()
+    {
+        var panel = Panel(Foundation(InstanceLifecycle.Pending, standing: StandingStatus.PartlyBuilt));
+
+        StringAssert.StartsWith(Fact(panel, "Applied"), "Partly built: its last build stopped after it began to apply");
+        Assert.AreEqual("No build finished.", Fact(panel, "Deployed"));
+        Assert.EndsWith(EnvironmentLinks.Workflow(EnvironmentId, StoppedWorkflowId), panel.Find("dd a").GetAttribute("href")!);
     }
 }

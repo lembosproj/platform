@@ -25,12 +25,22 @@
 
     <DialogActions>
         <MudButton StartIcon="@LembosIcons.Ui.Close" OnClick="@(() => Dialog.Cancel())" Disabled="@_busy">Cancel</MudButton>
-        <MudButton StartIcon="@(_busy ? null : LembosIcons.Ui.Check)" Color="Color.Warning" Variant="Variant.Filled" OnClick="@PublishAsync" Disabled="@(_busy || !Ready)">
+        @* Where the page offers a second way, it is the act the sheet leads with, and publishing alone is the quiet one. *@
+        @if (AlsoPublish is { } also)
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Default" Disabled="@(_busy || !Ready)"
+                       OnClick="@(() => PublishAsync(Publish, null))">
+                @(QuietPublishLabel ?? $"Publish {VersionTag}")
+            </MudButton>
+        }
+        <MudButton StartIcon="@(_busy ? null : LembosIcons.Ui.Check)" Color="Color.Warning" Variant="Variant.Filled"
+                   OnClick="@(() => AlsoPublish is { } leading ? PublishAsync(leading, AlsoPublishedMessage) : PublishAsync(Publish, null))"
+                   Disabled="@(_busy || !Ready)">
             @if (_busy)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
             }
-            Publish @VersionTag
+            @(AlsoPublish is null ? $"Publish {VersionTag}" : AlsoPublishLabel)
         </MudButton>
     </DialogActions>
 </MudDialog>
@@ -39,14 +49,14 @@
     private bool _busy;
     private string? _refusal;
 
-    private async Task PublishAsync()
+    private async Task PublishAsync(Func<Task<MutationOutcome>> publish, string? published)
     {
         _busy = true;
         _refusal = null;
 
         try
         {
-            var outcome = await Publish();
+            var outcome = await publish();
 
             if (!outcome.Succeeded)
             {
@@ -54,7 +64,7 @@
                 return;
             }
 
-            Snackbar.Add($"Version '{VersionTag}' is published.", Severity.Success);
+            Snackbar.Add(published ?? $"Version '{VersionTag}' is published.", Severity.Success);
             Dialog.Close(DialogResult.Ok(true));
         }
         finally

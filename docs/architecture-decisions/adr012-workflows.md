@@ -84,9 +84,10 @@ every instance step group follows it. A release along a path has an entry gate p
 
 - A **`ReleaseWorkflow`** deploys what a release ships, whatever its subject: a component's or a resource's release
   along its path, and a component's rollback.
-- A **`ProvisionWorkflow`** is the provisioning that is no release: a published environment version's build, and a
-  torn-down slot brought back. Recreating a slot builds the foundation where what stands there is not what
-  the version in force asks for, then the slot's level, which waits for the foundation.
+- A **`ProvisionWorkflow`** is the provisioning that is no release: a published environment version's build, and what
+  a teardown took brought back. Recreating a slot builds the foundation where what stands there is not what the
+  version in force asks for, then the slot's level, which waits for the foundation. Rebuilding a torn-down environment
+  does the same for every slot its teardown took (see below).
 - A **`DraftVersionPreviewWorkflow`** plans what publishing a draft environment version would change, and changes
   nothing (see below).
 - A **`TeardownWorkflow`** destroys what stands at an instance and ends it (see below).
@@ -166,9 +167,17 @@ changes nothing:
   the latest work at an instance, and it raises no webhook or notification.
 
 A preview answers for the draft as it was when it was made, so it records the draft's content hash then. It is
-**current** while the draft's content is the same; an edit that changes nothing a version declares, such as its notes,
-keeps it current. Asked for again, a preview of the draft as it is now that plans or has planned answers the ask, so
-the publish sheet asks each time it opens and plans once; one that failed or was cancelled is asked again.
+**current** while the draft's content is the same and what it planned against still stands; an edit that changes
+nothing a version declares, such as its notes, keeps it current. Asked for again, a preview of the draft as it is now
+that plans or has planned answers the ask, so the publish sheet asks each time it opens and plans once; one that failed,
+was cancelled or went stale is asked again.
+
+**A preview goes stale** once the environment is applied, torn down or rebuilt after its latest attempt started to plan:
+a deployment made at any of its levels, or one a teardown took away. Any level counts, not only the ones it planned,
+since a slot taken away changes what the foundation's plan would find. The read side says since when and what changed
+(`staleSince`, `staleReason`), and a stale preview is never current, so the publish sheet never shows it as the plan the
+publish runs. The rule is worked out from the levels' deployments (`Instance.FirstChangeSince`) rather than recorded, so
+nothing has to remember to mark a preview.
 
 **While a preview plans, its draft is held.** A change to the draft, publishing it and discarding it are refused,
 naming the preview, until it has planned or is cancelled (`cancelDraftVersionPreview`, which cancels every group that
@@ -176,7 +185,7 @@ has not ended). A preview that went on planning a draft that changed under it wo
 published meanwhile would be one nobody saw planned. It is held only while it plans: a preview is short, and its answer
 is what the person is waiting to read.
 
-**An apply** has no gate. A person's request — a recreation, a rollback, a teardown, a drain — is refused at
+**An apply** has no gate. A person's request — a recreation, a rebuild, a rollback, a teardown, a drain — is refused at
 once where a rule of its `InstanceWorkflow.GatePhase` blocks the work at any of its instances: before-deploy for an
 apply, decommission for a teardown. The rules are asked once for all its instances, and a refused request records
 nothing. A published version's provision waits for its turn in a gate of one step instead (below). Each instance step
@@ -297,9 +306,15 @@ the request. Its steps, each after the one before:
 | Terraform | `grace`? | `resolve`, `init`, `plan`, `policy` | `destroy`, `decommission`   |
 | Helm      | `grace`? | `resolve`, `init`, `diff`, `policy` | `uninstall`, `decommission` |
 
-- **The grace comes first** where the retention of the spec version that placed it gives one. It waits from when the
-  group is reached, so a retry waits it out again. The Orchestrator passes it with a trigger due at its end, and passing
-  it starts the plan half; nothing runs and nothing is held open while it waits, and a cancel ends it at once.
+- **The grace comes first** where the retention of the spec version that placed it gives one, and something stands
+  there (`WorkloadInstance.GraceBeforeDestroy`). A placement where no apply ever completed has no grace: there is
+  nothing to lose, and the wait would only hold back the teardown of its environment. It waits from when the group is
+  reached, so a retry waits it out again. The Orchestrator passes it with a trigger due at its end, and passing it
+  starts the plan half; nothing runs and nothing is held open while it waits, and a cancel ends it at once.
+- **A person may skip the grace** (`skipGrace`, with a reason), under the teardown's own permission and reach over the
+  component or the resource. The step ends as skipped with the reason, the audit log keeps it, and skipping starts the
+  plan half as passing does. Only a grace being waited out can be skipped. The destroy still asks decommission policy,
+  so a policy that asks for approval still holds.
 - **It destroys what stands.** `resolve` reports the target and the tool's state the placement was deployed with, not
   ones worked out again. The plan is a destroy plan, approved as an apply's plan is: its `policy` step asks the
   on-plan and before-teardown rules, and holds the approvals they ask for. The destroy half plans again and destroys
@@ -395,15 +410,32 @@ refusing: every slot drains from the request, so nothing new lands while its own
 
 **Cancelled or rejected before a destroy starts, a drained slot is schedulable again**, as a placement is kept:
 nothing was taken away. The `decommission` step is the only place where a slot or the foundation ends; until then the
-draining state keeps new work and rollouts away from it.
+draining state keeps new work and rollouts away from it. **A teardown that completes clears its slots' drain**, and a
+cordon with it: nothing lands on a slot that is gone, so a torn-down slot reads as torn down only, and its drain does
+not stand in the way of building it again.
+
+**A torn-down environment is built again by Rebuild** (`rebuildEnvironment`), a `ProvisionWorkflow` of the
+environment made as a slot's recreation is, with no gate. It builds the foundation and every torn-down slot the version
+in force declares, each slot after the foundation it stands on and after the slots it depends on. It does not ask per
+slot, because no slot stands without its foundation. It is offered only while the foundation is torn down: a slot torn
+down on its own, under a standing foundation, comes back with its own Recreate. It is refused where the environment is
+archived or has no version in force, where that version declares none of the torn-down slots, and where other work is
+building a level it would build. What it would bring back, and why it cannot run now, are one rule
+(`EnvironmentRebuild`) that the command, the environment's `rebuild` field and the publish impact all read.
+
+**Publishing over a torn-down environment builds nothing.** A destroyed slot is not quietly built again by a later
+publish, because somebody destroyed it. The publish impact says so, and offers **Publish and rebuild**
+(`publishEnvironmentDraft` with `rebuild`): in the same save as the publish, every torn-down slot the version declares is
+asked to be built again, so the version's own provision lays out the foundation and those slots — one build, not a
+second one racing it for the same levels. Rebuilding is said aloud, so the rule holds.
 
 **A release is one release workflow**, laid out along the version's path an environment at a time, between an entry
 and an exit gate whose steps the Orchestrator passes
 ([ADR015](./adr015-releases.md#a-release-is-one-workflow-laid-out-when-it-is-made)). A release step group has no
 instance until its environment is entered; it is bound to the placement made then, and takes it when it is reached.
 
-A published environment version, every release, rollbacks, a slot's recreation, previews, drift checks and
-every teardown make workflows: there is no other record of work at an instance.
+A published environment version, every release, rollbacks, a slot's recreation, an environment's rebuild, previews,
+drift checks and every teardown make workflows: there is no other record of work at an instance.
 
 **What a page reads of the work at an instance is the workflows'**, worked out by the server: what a deployment
 published (a sensitive value by its name alone), an instance's latest work, where a build runs, and which instances
@@ -693,6 +725,10 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - Module state needs no bucket or backend to set up: Lembos keeps it, with the tools' own lock and lineage rules.
 - A pod's concurrency follows its own resource limits rather than a number copied from another installation,
   and a fleet grows from the work its pods hold back.
+- A torn-down environment comes back with one act, and a publish over it says it builds nothing rather than leaving
+  the reader to find out. A placement that never stood is torn down at once, and a grace that protects nothing can be
+  skipped, with the reason kept.
+- A preview never stands in for the plan a publish runs once what it planned against has changed.
 
 ### Negative
 
@@ -717,6 +753,11 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - **A session exists on disk for the length of a step**, readable by another process on that host.
 - **Admission measures the container, not the work.** Tool work that grows after it was admitted can take the pod
   past its targets; the ceiling bounds how far.
+- **A skipped grace is gone.** Once skipped, the time to cancel a teardown asked for by mistake is the plan and its
+  approval alone; only decommission policy, where it asks for approval, still stands between the request and the
+  destroy.
+- **A preview goes stale on any change to what stands**, even one that leaves its own plan unchanged, so a publish
+  sheet sometimes plans again when the old answer would have done.
 
 ### Rejected alternatives
 
@@ -733,6 +774,10 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - **State in Postgres large objects or a bytea column** — megabytes per version in the database every request reads,
   and backed up with it; the store transcripts use already holds large, immutable, encrypted bytes.
 - **The access on `-backend-config`** — a saved plan keeps it, and a plan outlives the step its access was issued for.
+- **Rebuild on every publish** — simplest for the person publishing, but it would quietly build again a slot somebody
+  destroyed. Publish and rebuild keeps that rule and offers the rebuild aloud.
+- **A stale flag written on the preview** — every build and teardown would have to remember to set it; worked out from
+  what stands, it cannot be forgotten.
 
 ---
 

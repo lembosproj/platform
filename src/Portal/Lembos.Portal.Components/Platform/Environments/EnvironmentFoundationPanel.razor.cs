@@ -17,6 +17,12 @@ public partial class EnvironmentFoundationPanel : ComponentBase
     /// <summary>Where a version's tag leads; null leaves the tag as text.</summary>
     [Parameter] public Func<string, string>? VersionHref { get; set; }
 
+    /// <summary>The build that stopped partway, on the environment's Activity, where the foundation is partly built.</summary>
+    private string? PartlyBuiltWorkHref =>
+        Foundation is { Standing: { Status: StandingStatus.PartlyBuilt, Work: { } work } }
+            ? EnvironmentLinks.Workflow(EnvironmentId, work.WorkflowId)
+            : null;
+
     private string? TagOf(Guid? versionId) =>
         versionId is { } id ? Versions.FirstOrDefault(version => version.Id == id)?.VersionTag : null;
 
@@ -26,6 +32,9 @@ public partial class EnvironmentFoundationPanel : ComponentBase
     /// </remarks>
     private static string StandingOf(IFoundationInstanceFields foundation) => foundation switch
     {
+        { Standing.Status: StandingStatus.PartlyBuilt } =>
+            "Partly built: its last build stopped after it began to apply, so part of it stands and its state records "
+            + "what. Retry the build, or tear the environment down.",
         { IsOutOfDate: true } => "Out of date: the foundation is not what the version in force asks for.",
         { Lifecycle: InstanceLifecycle.Live } => "Up to date: matches what was asked for.",
         { Lifecycle: InstanceLifecycle.Pending } => "Nothing stands yet to compare.",
@@ -39,6 +48,7 @@ public partial class EnvironmentFoundationPanel : ComponentBase
     /// </remarks>
     private static string NothingDeployedOf(IFoundationInstanceFields foundation) => foundation switch
     {
+        { Standing.Status: StandingStatus.PartlyBuilt } => "No build finished.",
         { Lifecycle: InstanceLifecycle.TearingDown or InstanceLifecycle.TornDown } => "Nothing stands.",
         _ => "Nothing stands yet."
     };

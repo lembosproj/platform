@@ -31,8 +31,9 @@ stateDiagram-v2
 
 A slot ends at the end of its **drain** or of its **environment's teardown** (ADR012). Both workflows wait for the slot
 to empty first. The workflow's `decommission` step then ends the slot: what stood ends as decommissioned, the targets
-the level generated are removed, and the outputs it published are cleared. For a slot with a level of its own, this
-happens once that level is destroyed.
+the level generated are removed, and the outputs it published are cleared. Its drain, or a cordon, is cleared with
+them (`CompleteTermination`): nothing lands on a slot that is gone, so it reads as torn down only. For a slot with a
+level of its own, this happens once that level is destroyed.
 
 A slot's drain never takes the foundation, even from the last slot on it. Only an **environment teardown** does, after
 every slot's group, and it ends the `FoundationInstance` the same way.
@@ -42,6 +43,11 @@ reads as one line, and it is schedulable again. `Recreate` does this with a prov
 workflow builds the foundation where what stands there is not what the version asks for, then the slot's level
 (ADR012). Nothing new is published, so there is no release. Publishing never does this on its own: a slot somebody
 destroyed is not one a later version should quietly rebuild.
+
+An environment whose foundation was torn down comes back as a whole. `rebuildEnvironment` reinstates every torn-down
+slot the version in force declares and makes one provision that builds the foundation and then those slots. Publishing a
+draft with `rebuild` reinstates them in the same save as the publish, so the version's own provision builds them. A
+slot torn down on its own, under a standing foundation, comes back with its Recreate.
 
 The lifecycle says whether the instance **stands**, and nothing about whether work may land there. That
 is the slot's state (below), a separate field: "we are moving work off eu-west" and "eu-west is being torn down"
@@ -82,8 +88,9 @@ stateDiagram-v2
     Schedulable --> Draining: drainSlot
     Cordoned --> Draining: drainSlot
     Draining --> Schedulable: uncordonSlot, once no drain holds it
-    Draining --> Schedulable: its drain cancelled or rejected before a destroy
-    Draining --> [*]: torn down at its drain's end, or a later version drops it once its drain plan is empty
+    Draining --> Schedulable: its drain cancelled or rejected before a destroy, or its slot torn down
+    Cordoned --> Schedulable: its slot torn down
+    Draining --> [*]: a later version drops it once its drain plan is empty
 ```
 
 Held on the `SlotInstance` and changed by `Cordon`, `Drain` and `Uncordon`. The words are Kubernetes', as a node is

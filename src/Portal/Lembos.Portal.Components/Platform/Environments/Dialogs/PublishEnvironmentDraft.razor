@@ -15,6 +15,9 @@
 *@
 
 <PublishDraftSheet VersionTag="@VersionTag" Publish="@PublishAsync" Ready="@(_impact is not null && !Planning)"
+                   AlsoPublish="@Rebuilds"
+                   AlsoPublishLabel="Publish and rebuild" QuietPublishLabel="Publish without building"
+                   AlsoPublishedMessage="@($"Version '{VersionTag}' is published, and the environment is being rebuilt.")"
                    Problem="@_problem" Class="sheet-reading"
                    Consequence="Content is frozen at publish, and every instance of this environment should then match it. Correcting it later means publishing another version.">
     <Impact>
@@ -190,6 +193,14 @@
             else if (impact.HasChanges && impact.PreviewRefusal is { } refusal)
             {
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">No preview: @refusal</MudText>
+            }
+
+            @* A stale preview is never shown as the plan the publish runs: only that it went stale, when and why. *@
+            @if (impact.Preview is { StaleSince: { } since } stale)
+            {
+                <MudText Typo="Typo.caption" Class="mud-text-secondary pub-stale">
+                    The last preview went stale @RelativeTime.Ago(since): @stale.StaleReason It is not the plan this publish runs.
+                </MudText>
             }
 
             return;

@@ -142,15 +142,17 @@ It has six types:
   version and, for a component, the build every deploy group carries. It records when it first deployed in production,
   and a person may give it up while it runs (`Abandon`), which records who, when and why and leaves it never retried.
 - **`TeardownWorkflow`** destroys what stands at a component's or a resource's placement and ends it, for the reason a
-  person gave. Each `TeardownStepGroup` waits out the grace its retention gives, plans the destroy, asks on-plan and
+  person gave. Each `TeardownStepGroup` waits out the grace its retention gives where something stands, unless a
+  person skips it, then plans the destroy, asks on-plan and
   before-teardown policy of it, destroys, and ends the instance. A resource's may ask its module for a snapshot first. An
   environment's teardown also has a drain step group per slot: each slot's level is torn down once the slot is empty,
   and the foundation's group comes after all of them.
 - **`DraftVersionPreviewWorkflow`** plans what publishing a draft environment version would change, and changes
   nothing. It has a `PreviewStepGroup` for each built level whose build the draft changes, each pinned to the draft. It
   records the draft's content hash when it is made, and answers for the draft while that is unchanged
-  (`IsCurrentFor`). While it plans, the draft is held: a change to it, publishing it and discarding it are refused
-  (`DraftPreviewCheck`).
+  (`IsCurrentFor`) and while what it planned against still stands: a level built or torn down after it started to plan
+  makes it stale (`DraftPreviewReader.StalenessAsync`). While it plans, the draft is held: a change to it, publishing it
+  and discarding it are refused (`DraftPreviewCheck`).
 - **`DrainWorkflow`** empties one slot of an environment. Its `DrainStepGroup` holds the slot instance from when it is
   reached, and waits in its `empty` step while placements stand there. Unless the slot is kept, the slot level's
   `TeardownStepGroup` comes after it; a slot with no level of its own is ended by the drain group's own `decommission`

@@ -26,8 +26,8 @@ creation-date: 2026-12-17
 
 Some changes to an environment cannot be made in place. A new region, a new cluster or a new network replaces what
 the environment's slots stand on, and what is placed in those slots goes with them. Today Lembos plans such a change
-as if the slots were untouched, and moving an environment takes a teardown, a publish and a Recreate per slot, with
-nothing leading from one step to the next.
+as if the slots were untouched, and moving an environment takes a teardown and then a Rebuild, or a Publish and
+rebuild, by hand.
 
 This LEP makes moving an environment one guided action, and fixes what the steps around it lack:
 
@@ -35,12 +35,9 @@ This LEP makes moving an environment one guided action, and fixes what the steps
    with it, and offers the way through, or refuses with the reason.
 2. **A move is one workflow:** placements away, slots down, the foundation replaced, slots built, placements back, in
    order, under one approval.
-3. **Bringing a torn-down environment back is one action,** and a publish over one says it builds nothing.
-4. **A teardown waits only when it should.** No grace where nothing was built, and a grace someone may skip, with a
-   reason kept.
-5. **Every run that ended short has one next step,** including running the version in force again without a new
+3. **Every run that ended short has one next step,** including running the version in force again without a new
    version.
-6. **Any two versions can be compared,** so the impact of a change is read, not guessed.
+4. **Any two versions can be compared,** so the impact of a change is read, not guessed.
 
 ## Motivation
 
@@ -49,13 +46,6 @@ Moving the sandbox to another Azure region during the AKS install test (2026-11-
 - The draft that changed `location` planned the foundation as nine resources replaced and listed the `default` slot
   as "unchanged", though its namespace lived in the cluster being replaced and its identity in the resource group
   being deleted. The apply would have destroyed the cluster and then failed. The draft was not published.
-- After tearing the environment down, publishing the new version succeeded and built nothing, by design (ADR012). The
-  publish sheet still showed the preview planned before the teardown and did not say the publish would build nothing.
-  The way back was each slot's Recreate, reached only from the slot. The overview read "Last build Succeeded" over a
-  foundation that no longer stood.
-- The slot stayed "draining" after the teardown, though there was nothing left to drain.
-- The teardown waited out a database's ten-minute grace, although the database had never been built: its only release
-  had failed.
 - A resource whose release failed at plan could be run again only by publishing an unchanged spec version.
 - Each version was told apart from the one before only by its notes, or by opening both.
 
@@ -68,11 +58,6 @@ should be guided rather than remembered.
   which placements in them, it takes with it.
 - Such a change is either made as one move, under one approval, or refused with the reason. It is never applied
   halfway.
-- A torn-down environment comes back with one action, and a publish over one offers it.
-- A preview planned before the state it planned against changed is marked stale and not shown as current.
-- A teardown that completes clears its slots' drain.
-- A placement that never stood has no grace to wait. A grace can be skipped by someone who may tear the placement
-  down, with a reason kept in the audit log.
 - Every run that ended short, and every instance that failed, drifted, was deleted or was torn down, offers one next
   step that says what it does and whether it needs a new approval. Running the spec version in force again needs no
   new version.
@@ -117,26 +102,10 @@ Publishing as a move starts one workflow (ADR012), approved once over its whole 
 5. Each placement is released again with the spec version in force, the same version as before, along the same
    release path, so its gates and approvals still apply.
 
-A step that fails stops the workflow there, with the next step said (section 5). Nothing after it runs on a
+A step that fails stops the workflow there, with the next step said (section 3). Nothing after it runs on a
 foundation that did not stand up. Slots and placements the change does not touch stay as they are.
 
-### 3. Bringing a torn-down environment back
-
-- **Rebuild** on the environment builds its foundation and every slot its teardown took down, as one provision, as
-  each slot's Recreate does today. It does not ask per slot.
-- A publish over a torn-down environment says that it builds nothing, and offers **Publish and rebuild**. Publishing
-  alone stays possible: ADR012's rule that a destroyed slot is not quietly rebuilt holds, and rebuilding is said aloud.
-- The environment's header shows a foundation that does not stand, with Rebuild beside it, instead of the last build's
-  result.
-- A teardown that completes clears its slots' drain. A torn-down slot reads as torn down only.
-
-### 4. A preview that went stale
-
-A preview records the state it planned against. A preview whose environment has since been applied, torn down or
-rebuilt is marked stale, shows when and why, and offers a new preview. A publish sheet never shows a stale preview as
-the plan it will run.
-
-### 5. One next step for every run that ended short
+### 3. One next step for every run that ended short
 
 Lembos already says, for each resource a failed run left standing, whether to adopt it, retry first or replace it. This
 extends that to every run that ended short and every instance whose standing is not what its version asks:
@@ -156,7 +125,7 @@ it needs a new approval. The Portal shows it, and an agent reads the same field
 ([LEP 0004](../0004-agents-as-callers/README.md)). Running the version in force again is a run of that version, not a
 new version: its plan meets policy and approval as any other.
 
-### 6. Comparing versions
+### 4. Comparing versions
 
 A version's page offers **Compare with** any other version of the same subject: a spec, an environment, a blueprint
 or an API. The comparison lists what differs, field by field: input values, bindings, providers, types, the artifact,
@@ -179,28 +148,22 @@ The move is approved once over everything it plans: the placements' destroys, th
 apply, the slots' builds and the placements' releases. Each part still asks its own policy as it runs, and a plan that
 changes from what was approved asks again, as an apply does today.
 
-### The grace
-
-A placement whose instance never stood, because it never reached Live or its state holds no resources, has no grace.
-**Skip the grace** is a command under the placement's teardown permission, with a required reason that the audit log
-keeps. Decommission policy is still asked of the destroy, so a policy that requires approval still holds.
-
 ### What changes in the decisions in force
 
-- ADR012: a move is a workflow; Rebuild is a provision of the environment; a completed teardown clears its slots'
-  drain.
+- ADR012: a move is a workflow, laid out after the Rebuild it builds on.
 - ADR005 and ADR015: running the spec version in force again is a run, not a new version.
-- ADR014 and the delivery domain docs: a preview's impact, a stale preview, the grace that can be skipped.
+- ADR014 and the delivery domain docs: a preview's impact.
 
 ## Release Plan
 
-Each phase is useful alone, smallest first:
+The steps around a move are built, and their decisions are in ADR012. What remains, each phase useful alone, smallest
+first:
 
-1. **The steps around a move:** no grace where nothing stood, Skip the grace, a teardown clearing its slots' drain,
-   Rebuild, Publish and rebuild, a foundation that does not stand shown as such, and stale previews.
-2. **One next step for every run that ended short,** with Run again and Adopt from drift.
-3. **Comparing versions.**
-4. **The impact of a foundation change, and the move.** The largest phase, and the one the others prepare.
+1. **One next step for every run that ended short,** with Run again and Adopt from drift. With it, no grace where a
+   placement's state holds no resources, though an apply there started: today only a placement where no apply ever
+   completed waits out none, since the Orchestrator does not count what a kept state holds.
+2. **Comparing versions.**
+3. **The impact of a foundation change, and the move.** The largest phase, and the one the others prepare.
 
 Each phase is additive to the public schema, so it lands in minor releases.
 
@@ -215,9 +178,6 @@ Each phase is additive to the public schema, so it lands in minor releases.
 - **Keep the steps, and link them better.** Cheaper: the teardown leads to the publish, the publish to Rebuild. But
   the steps stay separate, so a change that replaces what slots stand on can still be published as an ordinary build
   and fail midway. The impact check is needed either way, and once it exists the move is a small step on from it.
-- **Rebuild on every publish.** Simplest for the person publishing, but ADR012 decided that a destroyed slot is not
-  rebuilt by a publish, because somebody destroyed it. Publish and rebuild keeps that decision and offers the rebuild
-  aloud.
 - **An unchanged new version to run again.** What works today. It fills a spec's history with versions that change
   nothing, and tells a reader a change was made when none was.
 - **Refuse every change that replaces what slots stand on.** Safe, and the first thing the impact check could do. But

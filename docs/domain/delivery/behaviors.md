@@ -157,8 +157,19 @@ A slot's teardown stops at its slot level, even from the last slot: the foundati
 `tearDownEnvironment`. That is one `TeardownWorkflow` of the environment, refused at once where before-teardown policy
 blocks it. Every slot drains and has its level torn down as above, in parallel, and the foundation's group comes after
 all of them. A drain or an environment teardown cancelled or rejected before a destroy starts makes each drained slot
-schedulable again, since nothing was taken away. With no slot standing and no foundation deployment, it is refused,
-and the environment's `teardownRefusal` says so by the same rule.
+schedulable again, since nothing was taken away; one that completes clears each slot's drain as it ends it. With no
+slot standing and no foundation deployment, it is refused, and the environment's `teardownRefusal` says so by the same
+rule.
+
+Once its foundation is torn down, the environment's `rebuild` says what `rebuildEnvironment` would bring back — every
+torn-down slot the version in force declares — and why it cannot now, by the rule the command uses
+(`EnvironmentRebuild`). A version's impact says the same where the draft would be published over a torn-down
+environment: a caution that publishing builds nothing, and what Publish and rebuild would build
+(`publishEnvironmentDraft` with `rebuild`).
+
+A placement's teardown waits out the grace of the spec version that placed it only where something stands there
+(`WorkloadInstance.GraceBeforeDestroy`): one no apply completed at has nothing to lose. Whoever may tear it down may skip
+a grace being waited out (`skipGrace`, with a reason the audit log keeps); decommission policy still judges the destroy.
 
 Workloads are not cascaded. Each is its owners' to move or terminate, and the drain plan says which: each row offers
 its owner a teardown (`tearDownWorkloadInstance`, refused for anyone who does not reach the placement). The drain plan

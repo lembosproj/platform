@@ -254,6 +254,14 @@ mutation CancelGroupExecution($input: CancelGroupExecutionInput!) {
   }
 }
 
+# Ends a teardown's grace before its time, so the destroy is planned now. The reason is kept in the audit log.
+mutation SkipGrace($input: SkipGraceInput!) {
+  skipGrace(input: $input) {
+    ...PayloadErrors
+    id
+  }
+}
+
 # Returns a component's instance to an earlier deployment, named by what made it. The server checks the choice, and
 # answers the release workflow it made.
 mutation RollBackToDeployment($input: RollBackToDeploymentInput!) {

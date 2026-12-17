@@ -117,12 +117,22 @@ query GetEnvironment($id: UUID!) {
     }
     # Why there is nothing to tear down, which disables the teardown rather than offering one the server refuses.
     teardownRefusal
+    # Where the environment is torn down, what Rebuild brings back; the header shows it in place of the last build.
+    rebuild {
+      slotNames
+      tornDownAt
+      refusal
+    }
     # How this environment actually stands, one entry per slot — in full, because the Slot tab renders
     # one of these whole rather than as a row.
     instances {
       id
       slotName
       lifecycle
+      # What stands, as the server says it, as for the foundation: a slot a failed build left part-made is not "nothing".
+      standing {
+        ...InstanceStandingFields
+      }
       isOutOfDate
       # Whether the realisation stands, and whether new work may land on it. Two facts rather than one: a live
       # slot that is cordoned takes rollouts and no new placements.
@@ -314,6 +324,10 @@ fragment InputValueFields on InputValue {
 fragment FoundationInstanceFields on FoundationInstance {
   id
   lifecycle
+  # What stands, as the server says it: a foundation a failed build left part-made is not "nothing stands".
+  standing {
+    ...InstanceStandingFields
+  }
   isOutOfDate
   observedAt
   observed {
@@ -558,6 +572,16 @@ mutation RestoreEnvironment($input: RestoreEnvironmentInput!) {
 #
 # A slot is torn down by a drain that does not keep it (DrainSlot above): it waits for what stands there to leave, then
 # destroys the slot level. The foundation stays; only an environment's teardown takes it.
+
+# Builds a torn-down environment again: its foundation and every torn-down slot the version in force declares.
+mutation RebuildEnvironment($input: RebuildEnvironmentInput!) {
+  rebuildEnvironment(input: $input) {
+    ...PayloadErrors
+    environment {
+      id
+    }
+  }
+}
 
 # Brings a torn-down slot back, built from the version in force. Starts the same realisation a publish does.
 mutation RecreateEnvironmentInstance($input: RecreateEnvironmentInstanceInput!) {

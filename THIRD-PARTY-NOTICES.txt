@@ -55,9 +55,9 @@ endorsement.
 Package                                                            Version   Licence
 -----------------------------------------------------------------------------------------------------------
 Apache.Arrow                                                       22.1.0    Apache-2.0
-Aspire.Npgsql.EntityFrameworkCore.PostgreSQL                       17.0.1    MIT
-Aspire.StackExchange.Redis                                         17.0.1    MIT
-Aspire.StackExchange.Redis.DistributedCaching                      17.0.1    MIT
+Aspire.Npgsql.EntityFrameworkCore.PostgreSQL                       17.0.2    MIT
+Aspire.StackExchange.Redis                                         17.0.2    MIT
+Aspire.StackExchange.Redis.DistributedCaching                      17.0.2    MIT
 AspNetCore.HealthChecks.Redis                                      9.0.0     Apache-2.0
 AWSSDK.Core                                                        4.1.3.1   Apache-2.0
 AWSSDK.DynamoDBv2                                                  4.1.0.7   Apache-2.0
@@ -2773,7 +2773,7 @@ SOFTWARE.
 Some packages carry the notices of code they include themselves. Each is copied from its package, and names the
 packages that carry it.
 
-Aspire.Npgsql.EntityFrameworkCore.PostgreSQL 17.0.1, Aspire.StackExchange.Redis 17.0.1, Aspire.StackExchange.Redis.DistributedCaching 17.0.1
+Aspire.Npgsql.EntityFrameworkCore.PostgreSQL 17.0.2, Aspire.StackExchange.Redis 17.0.2, Aspire.StackExchange.Redis.DistributedCaching 17.0.2
 ======================================================================================================================
 
 Aspire uses third-party libraries or other resources that may be

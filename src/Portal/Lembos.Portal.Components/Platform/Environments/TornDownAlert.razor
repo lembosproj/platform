@@ -1,0 +1,24 @@
+@*
+    A torn-down environment, said at the top of "At a glance": the figures under it are read against it, and the last build's
+    result says nothing of what stands now (ADR012). What happened is the alert's title, what it means under it, and
+    Rebuild at its end, so the way back is not a Recreate per slot found on each slot. What Rebuild brings back, and
+    why it cannot run now, are the server's.
+*@
+
+<div class="torn-down-alert-box">
+<MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@LembosIcons.Ui.Delete">
+    <div class="torn-down-alert">
+        <div class="torn-down-alert-text">
+            <span class="torn-down-alert-title">Torn down <Timestamp Value="@Rebuild.TornDownAt" /></span>
+            <span class="torn-down-alert-detail">@Explained</span>
+        </div>
+        <PermissionView Permission="@PermissionNames.DeliveryEnvironmentInstancesWrite">
+            <MudButton Variant="Variant.Filled" Color="Color.Warning" Size="Size.Small"
+                       StartIcon="@LembosIcons.Ui.Restore" Disabled="@(Rebuild.Refusal is not null)"
+                       OnClick="@OnRebuild">
+                Rebuild
+            </MudButton>
+        </PermissionView>
+    </div>
+</MudAlert>
+</div>

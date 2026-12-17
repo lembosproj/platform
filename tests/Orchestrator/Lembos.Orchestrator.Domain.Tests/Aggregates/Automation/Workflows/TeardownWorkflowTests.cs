@@ -139,4 +139,66 @@ public class TeardownWorkflowTests
         Assert.AreEqual(StepStatus.Succeeded, group.FindStep(InstanceWorkflow.Keys.Grace)!.Status);
         Assert.AreEqual(new AwaitGraceReport(notBefore), group.FindStep(InstanceWorkflow.Keys.Grace)!.Report);
     }
+    // Why: a person may end a grace early, but the audit log must say who did and why; and skipping it must start the
+    // plan half exactly as passing it does, or the teardown would wait for a trigger that never comes.
+    [TestMethod]
+    public void SkipGrace_WhileItWaits_PassesTheStepWithTheReasonAndRaisesAnAuditedEvent()
+    {
+        // Given
+        var teardown = Teardown(Group(grace: TimeSpan.FromHours(2)));
+        var group = new GroupExecution(teardown, teardown.LatestAttempt!, teardown.InstanceStepGroups.Single(), Requester);
+        group.ClearDomainEvents();
+
+        // When
+        group.SkipGrace("  Nothing was ever built there.  ", Requester);
+
+        // Then
+        var grace = group.FindStep(InstanceWorkflow.Keys.Grace)!;
+        Assert.AreEqual(StepStatus.Skipped, grace.Status);
+        Assert.AreEqual("Grace skipped: Nothing was ever built there.", grace.Reason);
+        Assert.AreEqual(new AwaitGraceReport(group.NotBefore!.Value), grace.Report);
+        Assert.AreEqual("Nothing was ever built there.",
+            group.DomainEvents!.OfType<GroupExecutionGraceSkippedDomainEvent>().Single().Reason);
+        Assert.AreEqual(nameof(StepStatus.Skipped),
+            group.DomainEvents!.OfType<StepExecutionChangedDomainEvent>().Single().Status);
+    }
+
+    // Why: skipping is idempotent for a retried request, and the trigger that passes the grace on time must change
+    // nothing once a person skipped it, or the plan half would start twice.
+    [TestMethod]
+    public void SkipGrace_AskedAgain_OrPassedOnTimeAfterwards_ChangesNothing()
+    {
+        // Given
+        var teardown = Teardown(Group(grace: TimeSpan.FromHours(2)));
+        var group = new GroupExecution(teardown, teardown.LatestAttempt!, teardown.InstanceStepGroups.Single(), Requester);
+        group.SkipGrace("Not needed.", Requester);
+        group.ClearDomainEvents();
+
+        // When
+        group.SkipGrace("Not needed.", Requester);
+        group.PassGrace(group.NotBefore!.Value, null);
+
+        // Then
+        Assert.IsEmpty(group.DomainEvents ?? []);
+        Assert.AreEqual(StepStatus.Skipped, group.FindStep(InstanceWorkflow.Keys.Grace)!.Status);
+    }
+
+    // Why: a skip without a reason leaves the audit log unable to say why data was destroyed early, and a group with
+    // no grace, or one whose grace ended, has nothing a person could skip.
+    [TestMethod]
+    public void SkipGrace_WithoutAReason_WithNoGrace_OrOnceItEnded_IsRefused()
+    {
+        // Given
+        var graced = Teardown(Group(grace: TimeSpan.FromHours(2)));
+        var waiting = new GroupExecution(graced, graced.LatestAttempt!, graced.InstanceStepGroups.Single(), Requester);
+        var ungraced = Teardown(Group());
+        var none = new GroupExecution(ungraced, ungraced.LatestAttempt!, ungraced.InstanceStepGroups.Single(), Requester);
+        var ended = new GroupExecution(graced, graced.LatestAttempt!, graced.InstanceStepGroups.Single(), Requester);
+        ended.PassGrace(ended.NotBefore!.Value, null);
+
+        // When / Then
+        Assert.ThrowsExactly<OrchestratorDomainException>(() => waiting.SkipGrace("  ", Requester));
+        Assert.ThrowsExactly<OrchestratorDomainException>(() => none.SkipGrace("Not needed.", Requester));
+        Assert.ThrowsExactly<OrchestratorDomainException>(() => ended.SkipGrace("Not needed.", Requester));
+    }
 }

@@ -266,6 +266,23 @@ public static partial class WorkflowMutations
             IdPayload.Of,
             IdPayload.Refused);
 
+    /// <summary>
+    /// Skips the grace a teardown waits out before it destroys a component's or a resource's placement, so the destroy
+    /// is planned now. The reason is kept on the step and in the audit log, and decommission policy still judges the
+    /// destroy. Returns the group execution's id.
+    /// </summary>
+    [Operation<SkipGraceCommand>]
+    public static Task<IdPayload> SkipGraceAsync(
+        SkipGraceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(
+            host,
+            async () => await mediator.SendAsync<SkipGraceCommand, Guid>(input, cancellationToken),
+            IdPayload.Of,
+            IdPayload.Refused);
+
     // ── Sweeps ──
 
     [Operation<SettleQuietGroupExecutionCommand>]

@@ -40,7 +40,13 @@ public enum StandingStatus
     /// <summary>
     /// Its teardown ended before it finished, so part of it may still stand: it is torn down again, or kept.
     /// </summary>
-    TeardownStopped = 11
+    TeardownStopped = 11,
+
+    /// <summary>
+    /// No build of it ever finished, but the last one stopped after it started to change what stands, so part of it
+    /// may stand, and its state records what. Its run says what it made; it is built again, or torn down.
+    /// </summary>
+    PartlyBuilt = 12
 }
 
 /// <summary>What stands at an instance, and the work that holds it now.</summary>
@@ -85,6 +91,7 @@ public static class InstanceStandings
             InstanceLifecycle.TearingDown => new InstanceStandingDto(
                 StandingStatus.TearingDown, latest is { EndedAt: null } ? latest : null),
             InstanceLifecycle.TornDown => new InstanceStandingDto(StandingStatus.TornDown, null),
+            InstanceLifecycle.Pending when StoppedPartway(latest) => new InstanceStandingDto(StandingStatus.PartlyBuilt, latest),
             InstanceLifecycle.Pending => new InstanceStandingDto(StandingStatus.NotBuilt, null),
             _ when instance.HasDrifted => new InstanceStandingDto(StandingStatus.Drifted, null),
             _ when instance.IsOutOfDate => new InstanceStandingDto(StandingStatus.OutOfDate, null),
@@ -92,4 +99,51 @@ public static class InstanceStandings
             _ => new InstanceStandingDto(StandingStatus.Current, null)
         };
     }
+
+    /// <summary>What stands at one of an environment's levels, its foundation or a slot, by the same rules.</summary>
+    /// <param name="latest">The newest work at the level, whatever its outcome.</param>
+    public static InstanceStandingDto Of(EnvironmentInstanceModel level, GroupExecutionSummaryDto? latest)
+    {
+        var holding = latest is { ReachedAt: not null, EndedAt: null } ? latest : null;
+
+        if (holding is not null)
+        {
+            var doing = holding.WorkflowType switch
+            {
+                _ when level.Lifecycle == InstanceLifecycle.TearingDown => StandingStatus.TearingDown,
+                WorkflowType.Teardown or WorkflowType.Drain => StandingStatus.TearingDown,
+                _ when level.Lifecycle is InstanceLifecycle.Pending or InstanceLifecycle.TornDown => StandingStatus.Creating,
+                _ => StandingStatus.Updating
+            };
+
+            return new InstanceStandingDto(doing, holding);
+        }
+
+        return level.Lifecycle switch
+        {
+            InstanceLifecycle.TearingDown when latest is { WorkflowType: WorkflowType.Teardown or WorkflowType.Drain, EndedAt: not null } =>
+                new InstanceStandingDto(StandingStatus.TeardownStopped, latest),
+            InstanceLifecycle.TearingDown => new InstanceStandingDto(
+                StandingStatus.TearingDown, latest is { EndedAt: null } ? latest : null),
+            InstanceLifecycle.TornDown => new InstanceStandingDto(StandingStatus.TornDown, null),
+            InstanceLifecycle.Pending when StoppedPartway(latest) => new InstanceStandingDto(StandingStatus.PartlyBuilt, latest),
+            InstanceLifecycle.Pending => new InstanceStandingDto(StandingStatus.NotBuilt, null),
+            _ when level.IsOutOfDate => new InstanceStandingDto(StandingStatus.OutOfDate, null),
+            _ => new InstanceStandingDto(StandingStatus.Current, null)
+        };
+    }
+
+    /// <summary>
+    /// Whether the last build ended short after it started to change what stands. A deployment is recorded only once an
+    /// apply completes, so a level or placement it left part-made still reads as pending, though its state holds what
+    /// the apply made (ADR005).
+    /// </summary>
+    private static bool StoppedPartway(GroupExecutionSummaryDto? latest) =>
+        latest is
+        {
+            WorkflowType: WorkflowType.Provision or WorkflowType.Release,
+            EndedAt: not null,
+            ChangeStarted: true,
+            Status: not StepStatus.Succeeded
+        };
 }

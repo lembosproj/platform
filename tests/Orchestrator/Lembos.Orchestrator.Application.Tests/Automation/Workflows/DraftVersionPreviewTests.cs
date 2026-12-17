@@ -287,6 +287,84 @@ public class DraftVersionPreviewTests
         Assert.AreNotEqual(first, second);
     }
 
+    // Why: in the AKS test the publish sheet showed a preview planned before the environment was torn down, as if it
+    // were the plan the publish would run. A preview planned against a state that has since changed is stale: it says
+    // since when and why, and the next ask plans again.
+    [TestMethod]
+    public async Task AnApplyAfterAPreviewPlanned_MakesItStale_AndTheNextAskPlansAgain()
+    {
+        // Given
+        var built = await SeedBuiltAsync();
+        var draftId = await DraftAsync(built, region: "eu-west-2");
+        var first = await PreviewAsync(built, draftId);
+        await PlanAsync(first, new PlanReport(true, 0, 1, 0));
+
+        // When: the foundation is applied again, as a provision does
+        DateTimeOffset appliedAt;
+
+        await using (var writing = _database.NewContext())
+        {
+            var foundation = (await new EnvironmentInstanceRepository(writing).GetFoundationAsync(built.EnvironmentId))!;
+            appliedAt = DateTimeOffset.UtcNow;
+            foundation.RecordDeployment(
+                foundation.Deployment! with
+                {
+                    MadeBy = EntityRef.To(Domain.Aggregates.Automation.AutomationEntityTypes.GroupExecution, Guid.CreateVersion7()),
+                    DeployedAt = appliedAt
+                },
+                rollsBack: false, built.Scenario.ActorId);
+            await writing.SaveChangesAsync();
+        }
+
+        var impact = await ImpactAsync(built, draftId);
+        var second = await PreviewAsync(built, draftId);
+
+        // Then
+        Assert.IsFalse(impact.Preview!.IsCurrent);
+        Assert.IsLessThan(TimeSpan.FromMilliseconds(1), (impact.Preview.StaleSince!.Value - appliedAt).Duration());
+        StringAssert.StartsWith(impact.Preview.StaleReason, "The foundation was built after this preview started to plan");
+        Assert.AreNotEqual(first, second);
+    }
+
+    // Why: in the AKS test a publish over a torn-down environment said nothing of building nothing, and the way back was
+    // a Recreate per slot. The impact says so before publishing, and Publish and rebuild asks for the torn-down slots
+    // in the same save, so the version's own provision builds them with the foundation.
+    [TestMethod]
+    public async Task OverATornDownEnvironment_TheImpactSaysPublishingBuildsNothing_AndPublishAndRebuildBringsTheSlotsBack()
+    {
+        // Given
+        var built = await SeedBuiltAsync();
+        await TearDownLevelsAsync(built);
+        var draftId = await DraftAsync(built, region: "eu-west-2");
+
+        // When
+        var impact = await ImpactAsync(built, draftId);
+        await PublishAndRebuildAsync(built, draftId);
+
+        // Then
+        Assert.AreSequenceEqual([built.Scenario.SlotName], [.. impact.Rebuild!.SlotNames]);
+        Assert.IsNull(impact.Rebuild.Refusal);
+        Assert.IsNotNull(impact.Rebuild.TornDownAt);
+        Assert.AreEqual("The environment is torn down", impact.Findings.Single(finding => finding.Area == "slots").Headline);
+        StringAssert.StartsWith(impact.Foundation.Detail, "Torn down");
+
+        var slot = await SlotAsync(built);
+        Assert.AreEqual(InstanceLifecycle.Pending, slot.Lifecycle);
+        Assert.AreEqual(draftId, slot.Desired.EnvironmentVersionRef.Id);
+    }
+
+    // Why: Publish and rebuild over an environment that stands would rebuild nothing a teardown took; it is refused
+    // rather than quietly publishing alone.
+    [TestMethod]
+    public async Task PublishAndRebuild_OverAnEnvironmentThatStands_IsRefused()
+    {
+        var built = await SeedBuiltAsync();
+        var draftId = await DraftAsync(built, region: "eu-west-2");
+
+        Assert.IsNull((await ImpactAsync(built, draftId)).Rebuild);
+        StringAssert.Contains(await RefusalAsync(() => PublishAndRebuildAsync(built, draftId)), "is not torn down");
+    }
+
     // Why: a preview that went on planning a draft that changed under it would answer for nothing, and a version
     // published meanwhile would be one nobody saw planned. The draft is held until the preview plans or is cancelled.
     [TestMethod]
@@ -607,6 +685,40 @@ public class DraftVersionPreviewTests
                 new ExecutionTargetRepository(writing),
                 new TestPrincipal(built.Scenario.ActorId), new TestOwnershipGuard())
             .Handle(new PublishEnvironmentDraftCommand(built.EnvironmentId, draftId), CancellationToken.None);
+    }
+
+    private async Task PublishAndRebuildAsync(Built built, Guid draftId)
+    {
+        await using var writing = _database.NewContext();
+
+        await new PublishEnvironmentDraftCommandHandler(
+                new EnvironmentRepository(writing), new WorkflowRepository(writing), new WorkloadInstanceRepository(writing),
+                new EnvironmentInstanceRepository(writing), new BlueprintRepository(writing),
+                new ExecutionTargetRepository(writing),
+                new TestPrincipal(built.Scenario.ActorId), new TestOwnershipGuard())
+            .Handle(new PublishEnvironmentDraftCommand(built.EnvironmentId, draftId, Rebuild: true), CancellationToken.None);
+
+        await writing.SaveChangesAsync();
+    }
+
+    /// <summary>Ends the slot and then the foundation, as an environment's teardown does once each is destroyed.</summary>
+    private async Task TearDownLevelsAsync(Built built)
+    {
+        await using var writing = _database.NewContext();
+
+        var instances = new EnvironmentInstanceRepository(writing);
+        var slot = (await instances.GetAsync(built.Scenario.SlotInstance.Id))!;
+        var foundation = (await instances.GetFoundationAsync(built.EnvironmentId))!;
+        var endedBy = EntityRef.To(Domain.Aggregates.Automation.AutomationEntityTypes.GroupExecution, Guid.CreateVersion7());
+
+        slot.Decommission(endedBy, DateTimeOffset.UtcNow, built.Scenario.ActorId);
+        slot.StartTerminating(built.Scenario.ActorId);
+        slot.CompleteTermination(built.Scenario.ActorId);
+        foundation.Decommission(endedBy, DateTimeOffset.UtcNow, built.Scenario.ActorId);
+        foundation.StartTerminating(built.Scenario.ActorId);
+        foundation.CompleteTermination(built.Scenario.ActorId);
+
+        await writing.SaveChangesAsync();
     }
 
     private async Task DiscardThroughCommandAsync(Built built, Guid draftId)

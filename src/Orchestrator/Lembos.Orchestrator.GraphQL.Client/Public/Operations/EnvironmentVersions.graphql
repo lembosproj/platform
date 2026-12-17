@@ -67,6 +67,14 @@ query GetEnvironmentVersionImpact($environmentId: UUID!, $versionId: UUID!) {
       workflowId
       isCurrent
       isPlanning
+      # A preview planned before the environment was applied, torn down or rebuilt planned against what is gone.
+      staleSince
+      staleReason
+    }
+    # Over a torn-down environment publishing builds nothing; this is what Publish and rebuild would build.
+    rebuild {
+      slotNames
+      refusal
     }
   }
 }

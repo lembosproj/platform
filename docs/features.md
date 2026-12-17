@@ -161,7 +161,9 @@ environment hold more than one instance of the same workload.
 - **A draft previewed against the live account**: before a draft environment version is published, a preview plans
   each built level the draft changes, against the real state. The preview changes nothing: nobody approves it and
   nothing applies it. Once the version is published, its apply says whether it planned what the preview did, so a
-  reader sees anything that changed in between.
+  reader sees anything that changed in between. A preview planned before the environment was applied, torn down or
+  rebuilt is stale: it says since when and why, the publish sheet never shows it as the plan the publish runs, and the
+  next ask plans again.
 - **Slots are cordoned and drained** at once, with an optional reason, publishing no version and starting no build.
   A cordoned slot takes no new placements and keeps what stands there current. A draining slot has to empty: nothing
   new is released into it, and each placement there is listed as having to leave. A deadline on the drain is a notice
@@ -169,7 +171,12 @@ environment hold more than one instance of the same workload.
   unless the person chose to keep the slot.
 - **Environments are torn down as one workflow**: every slot drains, each slot is torn down once it is empty, and the
   foundation goes last. Nothing placed is removed for its owners, and a teardown cancelled before anything is destroyed
-  leaves the slots schedulable again.
+  leaves the slots schedulable again. A teardown that completes clears its slots' drain, so a torn-down slot reads as
+  torn down only.
+- **A torn-down environment comes back with one act**: its page says nothing stands, in place of its last build, with
+  **Rebuild** beside it, which builds the foundation and every slot the teardown took as one provision. A publish over a
+  torn-down environment says that it builds nothing, and offers **Publish and rebuild**, so the version's own build
+  brings them back.
 
 **Modelled by** [Delivery](./domain/delivery/README.md) — Environment, EnvironmentVersion, SlotDefinition,
 EnvironmentStage, PlacementIntent · **Reasoning**
@@ -219,8 +226,10 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   where the version still runs there, so a move between slots never takes the old one away first — and the draft says
   what it leaves before it is published. A resource goes only as its retention allows.
 - **Taking a placement away by hand**: a person tears down a placement with a reason, as a teardown workflow.
-  Decommission policy is asked before and again of the destroy plan, a resource's grace period is waited out, and the
-  state the platform kept goes with what it described. A spec version that still names the slot places it there again.
+  Decommission policy is asked before and again of the destroy plan, a resource's grace period is waited out where
+  something stands — a placement that never stood has none — and the state the platform kept goes with what it
+  described. Whoever may tear the placement down may **skip the grace**, with a reason the audit log keeps; policy still
+  judges the destroy. A spec version that still names the slot places it there again.
   A teardown that stopped before it finished says so on the placement, with its run, and offers **Tear down again**
   beside Keep.
 - **An interrupted apply goes on, and a lost resource is adopted**: an apply cut off partway, by a restarted node

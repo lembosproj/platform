@@ -28,7 +28,7 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// <para>
 /// <b>Asked once per draft as it is.</b> Where a preview of the draft as it is now is planning or has planned, the
 /// command returns that preview. The publish sheet asks each time it opens, and a second plan of the same draft would
-/// only say the same thing again. A preview that failed or was cancelled is asked for again.
+/// only say the same thing again. A preview that failed, was cancelled or went stale is asked for again.
 /// </para>
 /// </remarks>
 /// <returns>The preview's id.</returns>
@@ -55,7 +55,7 @@ internal sealed class PreviewDraftVersionCommandHandler(
         var version = environment.Versions.FirstOrDefault(candidate => candidate.Id == request.VersionId)
             ?? throw new NotFoundException("Environment Version", request.VersionId);
 
-        if (await DraftPreviewReader.ReusableAsync(workflows, environment, version, cancellationToken) is { } current)
+        if (await DraftPreviewReader.ReusableAsync(workflows, instances, environment, version, cancellationToken) is { } current)
             return current.Id;
 
         var planned = await PreviewLevelResolver.ResolveAsync(environment, version, instances, blueprints, cancellationToken);

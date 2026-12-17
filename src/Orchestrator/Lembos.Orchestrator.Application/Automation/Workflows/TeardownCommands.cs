@@ -34,8 +34,9 @@ namespace Lembos.Orchestrator.Application.Automation.Workflows;
 /// <b>A resource cannot be destroyed by a declaration that stopped mentioning it.</b> Its retention is read from the
 /// spec version that placed it. A resource that no spec placed has the safe default: protected. Deletion protection
 /// refuses the request. A component still standing beside it that depends on it also refuses the request. A grace
-/// delays the destroy, so a teardown asked for by mistake can be cancelled. A component's retention is not read,
-/// because what a component's teardown removes is pods.
+/// delays the destroy, so a teardown asked for by mistake can be cancelled; where nothing ever stood there is none,
+/// and a person may skip it (<see cref="SkipGraceCommand"/>). A component's retention is not read, because what a
+/// component's teardown removes is pods.
 /// </para>
 /// <para>
 /// <b>Decommission policy is judged now</b>, once (ADR006). A verdict that blocks refuses the request. From here on,
@@ -157,7 +158,7 @@ internal sealed class TeardownRequestCheck(
             blueprintVersionRef,
             standing?.EnvironmentVersionRef ?? instance.Desired.EnvironmentVersionRef,
             standing?.SpecVersionRef ?? instance.Desired.InstanceSpecVersionRef,
-            retention?.OrphanGrace,
+            instance.GraceBeforeDestroy(retention),
             retention?.SnapshotBeforeDecommission == true);
 
         return await InstanceWorkflowStarter.RefusalAtAsync(executions, instance.Id, $"'{name}' in slot '{instance.SlotName}'", ct)
@@ -395,6 +396,45 @@ internal sealed class PassGraceCommandHandler(
             execution.PassGrace(clock.GetUtcNow(), principal.PrincipalId);
 
         return execution.Id;
+    }
+}
+
+/// <summary>
+/// Skips the grace a teardown waits out before it destroys a component's or a resource's placement, so the destroy is
+/// planned now. The reason is kept on the step and in the audit log.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Asked by whoever may tear the placement down: the same permission, and reach over the component or the resource
+/// (ADR006). Decommission policy is still asked of the destroy, so a policy that asks for approval still holds
+/// (ADR012).
+/// </para>
+/// <para>Returns the group execution's id. Asked again once the grace is skipped, it changes nothing.</para>
+/// </remarks>
+/// <param name="Id">The teardown's group execution that waits out the grace.</param>
+/// <param name="Reason">Why the grace is skipped, in a sentence that the step and the audit log keep.</param>
+[RequiresPermission(PermissionNames.AutomationWorkflowsWrite)]
+public sealed record SkipGraceCommand(Guid Id, string Reason) : ICommand<SkipGraceCommand>;
+
+internal sealed class SkipGraceCommandHandler(
+    IGroupExecutionRepository executions,
+    IWorkflowReader workflows,
+    SubjectRepositories subjects,
+    IOwnershipGuard ownership,
+    ICurrentPrincipal principal) : IRequestHandler<SkipGraceCommand, ValueTask<Guid>>
+{
+    public async ValueTask<Guid> Handle(SkipGraceCommand request, CancellationToken cancellationToken)
+    {
+        var actorId = principal.RequirePrincipalId();
+
+        var act = await StepGroupActContext.LoadAsync(request.Id, executions, workflows, subjects, ownership, cancellationToken);
+
+        // Only a placement's teardown waits out a retention's grace; an environment's levels have none to skip.
+        if (act.Group is not TeardownStepGroup { Level: InstanceType.Component or InstanceType.Resource })
+            throw new OrchestratorDomainException($"Group '{act.Execution.GroupKey}' waits out no grace.");
+
+        act.Execution.SkipGrace(request.Reason, actorId);
+        return act.Execution.Id;
     }
 }
 

@@ -10,10 +10,33 @@
 }
 
 /* A torn-down slot's one line: what happened, and the way back, on the right. */
+/* MudAlert's message area grows only to fit what is in it, so it is told to take the line, and the act reaches its end. */
+.slot-torn-down-box ::deep .mud-alert-message {
+    flex: 1;
+}
+
 .slot-torn-down {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: .5rem 1rem;
     flex-wrap: wrap;
+    width: 100%;
+}
+
+/* What happened as the title, what it means under it, as the environment's own torn-down alert says it. */
+.slot-torn-down-text {
+    display: flex;
+    flex-direction: column;
+    gap: .125rem;
+    flex: 1;
+    min-width: 16rem;
+}
+
+.slot-torn-down-title {
+    font-weight: 600;
+}
+
+.slot-torn-down-detail {
+    color: var(--mud-palette-text-secondary);
 }

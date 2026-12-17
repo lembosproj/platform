@@ -277,7 +277,7 @@ public static class WorkflowTriggerMap
         // the Orchestrator's, so it runs nothing here. The id names the workflow, attempt and group, and the group holds its instance from here
         // to its end (ADR012).
         // A teardown group with a grace waits it out first: its grace is passed here once its time has come, and passing
-        // it starts the plan half (below).
+        // it, or a person skipping it, starts the plan half (below).
         GroupExecutionReachedDomainEvent { InstanceId: not null, NotBefore: { } notBefore } waiting => Trigger(
             partitionKey: DelayedPartition("pass-grace", waiting.GroupExecutionId, notBefore),
             workflowType: PlatformWorkflows.PassGrace,
@@ -308,7 +308,7 @@ public static class WorkflowTriggerMap
         {
             WorkflowType: nameof(WorkflowType.Teardown),
             StepType: nameof(WorkflowStepType.AwaitGrace),
-            Status: nameof(StepStatus.Succeeded)
+            Status: nameof(StepStatus.Succeeded) or nameof(StepStatus.Skipped)
         } graced => Trigger(
             partitionKey: WorkflowPartition(graced.WorkflowId),
             workflowType: PlatformWorkflows.InstanceStepGroupPlan,

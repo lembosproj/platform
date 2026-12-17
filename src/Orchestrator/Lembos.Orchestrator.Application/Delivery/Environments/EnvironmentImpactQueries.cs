@@ -11,6 +11,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.SeedWork;
+using Environment = Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments.Environment;
 
 namespace Lembos.Orchestrator.Application.Delivery.Environments;
 
@@ -92,10 +93,21 @@ public sealed record PreviewLevelModel(InstanceType Level, string? SlotName);
 
 /// <summary>The draft's newest preview.</summary>
 /// <param name="IsCurrent">
-/// Whether it matches the draft as it is now: it was made from the draft, and the draft has not changed since.
+/// Whether it says what publishing the draft as it is now would do: it was made from the draft, the draft has not
+/// changed since, and it is not stale.
 /// </param>
 /// <param name="IsPlanning">Whether it is still planning. The draft cannot be changed while it plans (ADR012).</param>
-public sealed record DraftPreviewModel(Guid WorkflowId, bool IsCurrent, bool IsPlanning);
+/// <param name="StaleSince">
+/// When the environment was applied, torn down or rebuilt after the preview started to plan, so it planned against
+/// what no longer stands; null while it is not stale. A stale preview is never the plan a publish runs.
+/// </param>
+/// <param name="StaleReason">What changed, in a sentence; null while it is not stale.</param>
+public sealed record DraftPreviewModel(
+    Guid WorkflowId,
+    bool IsCurrent,
+    bool IsPlanning,
+    DateTimeOffset? StaleSince = null,
+    string? StaleReason = null);
 
 /// <param name="ComparedToVersionTag">
 /// The version that this is compared to: the version in force. Null for the first version of an environment, where
@@ -105,6 +117,10 @@ public sealed record DraftPreviewModel(Guid WorkflowId, bool IsCurrent, bool IsP
 /// <param name="PreviewLevels">The levels a preview of this draft plans; empty where it can plan none.</param>
 /// <param name="PreviewRefusal">Why a preview of this version can plan nothing; null where it can.</param>
 /// <param name="Preview">The draft's newest preview; null where it has none.</param>
+/// <param name="Rebuild">
+/// Where the environment is torn down, what Publish and rebuild would build with this draft; null where the
+/// environment is not torn down. Publishing alone builds nothing there.
+/// </param>
 public sealed record EnvironmentImpactModel(
     Guid EnvironmentId,
     Guid VersionId,
@@ -117,7 +133,8 @@ public sealed record EnvironmentImpactModel(
     FoundationImpactModel Foundation,
     IReadOnlyList<PreviewLevelModel> PreviewLevels,
     string? PreviewRefusal,
-    DraftPreviewModel? Preview);
+    DraftPreviewModel? Preview,
+    EnvironmentRebuildModel? Rebuild = null);
 
 /// <summary>
 /// What publishing this version would change, worked out from the declarations alone.
@@ -206,6 +223,17 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         var preview = version.Status == VersionStatus.Draft
             ? await DraftPreviewReader.NewestAsync(workflows, environment, version, cancellationToken)
             : null;
+        var stale = preview is null
+            ? null
+            : await DraftPreviewReader.StalenessAsync(preview, instances, environment, cancellationToken);
+
+        var rebuild = version.Status == VersionStatus.Draft ? Rebuild(environment, version, foundation, realised) : null;
+
+        if (rebuild is not null)
+        {
+            findings.Add(new ImpactFinding(
+                SlotsArea, ImpactSeverity.Caution, "The environment is torn down", EnvironmentRebuild.PublishDetail(rebuild.SlotNames)));
+        }
 
         return new EnvironmentImpactModel(
             environment.Id,
@@ -231,7 +259,30 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
             previewed.Refusal,
             preview is null
                 ? null
-                : new DraftPreviewModel(preview.Id, preview.IsCurrentFor(version.Id, version.ContentHash), preview.IsRunning));
+                : new DraftPreviewModel(
+                    preview.Id, preview.IsCurrentFor(version.Id, version.ContentHash) && stale is null, preview.IsRunning,
+                    stale?.Since, stale?.Reason),
+            rebuild);
+    }
+
+    /// <summary>
+    /// What Publish and rebuild would build with <paramref name="version"/>, where the environment is torn down. Null
+    /// where it is not.
+    /// </summary>
+    private static EnvironmentRebuildModel? Rebuild(
+        Environment environment, EnvironmentVersion version, FoundationInstance? foundation, IReadOnlyList<SlotInstance> slots)
+    {
+        if (!EnvironmentRebuild.IsTornDown(foundation?.Lifecycle))
+            return null;
+
+        var names = EnvironmentRebuild.SlotsOf(
+            slots.Select(slot => (slot.SlotName, slot.Lifecycle)), version.Slots.Select(slot => slot.Name));
+
+        return new EnvironmentRebuildModel(
+            names,
+            foundation!.Deployments.LastOrDefault()?.EndedAt,
+            EnvironmentRebuild.Refusal(
+                environment.Name.ToString(), environment.Status == EnvironmentStatus.Archived, version.VersionTag, names));
     }
 
     /// <summary>
@@ -242,6 +293,14 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         EnvironmentVersion version, EnvironmentVersion? inForce, FoundationInstance? foundation)
     {
         var isRealised = foundation?.Deployment is not null;
+
+        // Nothing stands to be built again or left alone, so what the declarations say would mislead.
+        if (inForce is not null && EnvironmentRebuild.IsTornDown(foundation?.Lifecycle))
+        {
+            return new FoundationImpactModel(
+                LevelConsequence.Unchanged, "Torn down: nothing stands. Publish and rebuild builds it from this version.",
+                isRealised);
+        }
 
         if (inForce is null)
             return new FoundationImpactModel(LevelConsequence.Created, "Built for the first time.", isRealised);
@@ -306,6 +365,11 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
         var slots = new List<SlotImpactModel>();
         var undrained = new List<string>();
         var stillOccupied = new List<string>();
+
+        var tornDown = realised
+            .Where(instance => instance.Lifecycle is InstanceLifecycle.TornDown)
+            .Select(instance => instance.SlotName)
+            .ToHashSet(StringComparer.Ordinal);
 
         foreach (var name in names)
         {
@@ -400,7 +464,9 @@ internal sealed class AnalyseEnvironmentVersionImpactQueryHandler(
                 isRealised
                     ? "Declared differently. What is running here will no longer match what is asked "
                       + "for until it is built again."
-                    : "Declared differently. It has never been built, so nothing is running to change.",
+                    : tornDown.Contains(name)
+                        ? "Declared differently. It was torn down, so nothing is running to change."
+                        : "Declared differently. It has never been built, so nothing is running to change.",
                 isRealised));
         }
 

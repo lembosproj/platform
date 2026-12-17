@@ -477,6 +477,15 @@ public sealed class TearDownEnvironmentCommandValidator : AbstractValidator<Tear
     }
 }
 
+public sealed class SkipGraceCommandValidator : AbstractValidator<SkipGraceCommand>
+{
+    public SkipGraceCommandValidator()
+    {
+        RuleFor(command => command.Id).RequiredId();
+        RuleFor(command => command.Reason).NotEmpty().MaximumLength(TeardownWorkflow.MaxReasonLength);
+    }
+}
+
 public sealed class TearDownWorkloadInstanceCommandValidator : AbstractValidator<TearDownWorkloadInstanceCommand>
 {
     public TearDownWorkloadInstanceCommandValidator()

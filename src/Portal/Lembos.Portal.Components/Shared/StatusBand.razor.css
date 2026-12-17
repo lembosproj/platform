@@ -19,3 +19,8 @@
         gap: .5rem;
     }
 }
+
+/* An alert above the figures: what they say is read against it. */
+.status-band-alert {
+    margin-bottom: .75rem;
+}

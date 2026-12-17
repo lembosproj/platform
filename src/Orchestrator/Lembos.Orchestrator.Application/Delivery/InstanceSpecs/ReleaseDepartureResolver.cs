@@ -102,7 +102,7 @@ internal static class ReleaseDepartureResolver
 
         return Departure(ReleaseDepartureAction.Destroy,
             $"Destroyed by the release {when}"
-            + (retention.OrphanGrace is { } grace ? $", after the {RetentionPolicy.GraceInWords(grace)} grace its retention declares" : "")
+            + (instance.GraceBeforeDestroy(retention) is { } grace ? $", after the {RetentionPolicy.GraceInWords(grace)} grace its retention declares" : "")
             + (retention.SnapshotBeforeDecommission ? ", snapshot first." : "."));
     }
 }

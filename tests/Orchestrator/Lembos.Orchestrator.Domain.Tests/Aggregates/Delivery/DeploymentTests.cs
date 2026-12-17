@@ -4,6 +4,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Automation;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
@@ -163,5 +164,46 @@ public class DeploymentTests
         var ended = Deployed(DateTimeOffset.UtcNow) with { Ending = DeploymentEnding.Replaced };
 
         Assert.ThrowsExactly<OrchestratorDomainException>(() => instance.RecordDeployment(ended, rollsBack: false, null));
+    }
+    // Why: the AKS test waited out a database's ten-minute grace, and held up its environment's teardown with it,
+    // although its only release had failed and nothing was ever built. A grace protects what stands; where nothing
+    // stands there is nothing to protect.
+    [TestMethod]
+    public void GraceBeforeDestroy_IsTheRetentionsGrace_OnlyWhereSomethingStands()
+    {
+        // Given
+        var retention = new RetentionPolicy(deletionProtected: false, TimeSpan.FromMinutes(10), snapshotBeforeDecommission: false);
+        var neverBuilt = APlacement();
+        var built = APlacement();
+        built.RecordDeployment(Deployed(DateTimeOffset.UtcNow), rollsBack: false, null);
+
+        // When / Then
+        Assert.IsNull(neverBuilt.GraceBeforeDestroy(retention));
+        Assert.AreEqual(TimeSpan.FromMinutes(10), built.GraceBeforeDestroy(retention));
+        Assert.IsNull(built.GraceBeforeDestroy(retention: null));
+    }
+
+    // Why: a preview planned before an apply or a teardown planned against a state that is gone. The first change
+    // after it planned is when it went stale, and whether something was built or taken away is why.
+    [TestMethod]
+    public void FirstChangeSince_IsTheFirstApplyOrTeardownAfterTheTime()
+    {
+        // Given
+        var instance = APlacement();
+        var planned = DateTimeOffset.UtcNow.AddHours(-2);
+        instance.RecordDeployment(Deployed(planned.AddHours(-1)), rollsBack: false, null);
+        var tornDownAt = planned.AddMinutes(30);
+        instance.Decommission(EntityRef.To(AutomationEntityTypes.GroupExecution, Guid.CreateVersion7()), tornDownAt, null);
+
+        // When
+        var change = instance.FirstChangeSince(planned);
+
+        // Then
+        Assert.AreEqual(new StandingChange(tornDownAt, TornDown: true), change);
+        Assert.IsNull(instance.FirstChangeSince(tornDownAt));
+
+        var rebuiltAt = tornDownAt.AddMinutes(30);
+        instance.RecordDeployment(Deployed(rebuiltAt), rollsBack: false, null);
+        Assert.AreEqual(new StandingChange(rebuiltAt, TornDown: false), instance.FirstChangeSince(tornDownAt));
     }
 }

@@ -717,6 +717,7 @@
     /// </remarks>
     private static string AppliedFigure(IGetWorkloadInstance_WorkloadInstance instance) =>
         instance.Standing.Status is StandingStatus.TornDown or StandingStatus.NotBuilt ? "nothing stands"
+        : instance.Standing.Status is StandingStatus.PartlyBuilt ? "partly built"
         : OutOfDate(instance) ? "out of date"
         : "up to date";
 
