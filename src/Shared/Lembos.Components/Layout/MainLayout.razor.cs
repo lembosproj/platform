@@ -54,10 +54,7 @@ public partial class MainLayout : LayoutComponentBase, IDisposable
     {
         if (firstRender)
         {
-            var dark = await _mudThemeProvider.GetSystemDarkModeAsync();
-            LayoutService.UpdateDarkModeState(dark);
-
-            await LayoutService.ApplyLayoutStateAsync();
+            await LayoutService.ApplyLayoutStateAsync(await _mudThemeProvider.GetSystemDarkModeAsync());
 
             await _mudThemeProvider.WatchSystemDarkModeAsync(LayoutService.OnSystemModeChangedAsync);
 
