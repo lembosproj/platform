@@ -1712,6 +1712,17 @@ button.filter-pill:not(:has(.filter-pill-label)) {
   outline-offset: 1px;
 }
 
+/* A tab takes the focus when it is clicked. Some browsers then draw their own ring round it, which reads as a stray
+   highlight on the tab just chosen; the keyboard's ring is the Portal's own, as other controls have it. */
+.mud-tab:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.mud-tab:focus-visible {
+  outline: 2px solid var(--mud-palette-primary);
+  outline-offset: -2px;
+}
+
 /* Text for a screen reader alone: a control's name where its look is only an icon. */
 .visually-hidden {
   position: absolute;
