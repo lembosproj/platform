@@ -282,6 +282,16 @@ public sealed class SlotInstance : EnvironmentInstance
         Lifecycle = InstanceLifecycle.TornDown;
         Observed = EnvironmentObservedState.Nothing;
 
+        // A drain or a cordon decides where work may land, and nothing lands on a slot that is gone. Kept, it would
+        // read as a decision still in force, and stand in the way of building the slot again (ADR012).
+        if (State != SlotStatus.Schedulable)
+        {
+            State = SlotStatus.Schedulable;
+            DrainingUntil = null;
+            StateReason = null;
+            StateChangedAt = DateTimeOffset.UtcNow;
+        }
+
         // What the levels published went with them. Left in place, the slot would go on offering a cluster
         // endpoint and a namespace that no longer exist to anything that read environment.outputs.*.
         _realizationOutputs.Clear();

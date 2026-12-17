@@ -1,6 +1,7 @@
 using DispatchR;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Delivery.Environments;
+using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.GraphQL.Automation.Workflows;
 using Lembos.Orchestrator.GraphQL.Execution;
 
@@ -240,6 +241,11 @@ public static partial class EnvironmentMutations
             return await Reread(input.Id, mediator, cancellationToken);
         }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
+    /// <summary>
+    /// Publishes a draft version: the version in force then builds what it changes. Over a torn-down environment,
+    /// publishing alone builds nothing; with <c>rebuild</c> it also builds the foundation and the torn-down slots the
+    /// version declares.
+    /// </summary>
     [Operation<PublishEnvironmentDraftCommand>]
     public static Task<EnvironmentPayload> PublishEnvironmentDraftAsync(
         PublishEnvironmentDraftCommand input,
@@ -346,6 +352,22 @@ public static partial class EnvironmentMutations
             var id = await mediator.SendAsync<TearDownEnvironmentCommand, Guid>(input, cancellationToken);
             return await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id), cancellationToken);
         }, WorkflowPayload.Of, WorkflowPayload.Refused);
+
+    /// <summary>
+    /// Builds a torn-down environment again from the version in force: its foundation and every torn-down slot that
+    /// version declares, as one provision. Returns the environment; its Activity lists the provision.
+    /// </summary>
+    [Operation<RebuildEnvironmentCommand>]
+    public static Task<EnvironmentPayload> RebuildEnvironmentAsync(
+        RebuildEnvironmentCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RebuildEnvironmentCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, EnvironmentPayload.Of, EnvironmentPayload.Refused);
 
     /// <summary>
     /// Stops every release from entering the environment until the freeze is lifted. A deployment already going

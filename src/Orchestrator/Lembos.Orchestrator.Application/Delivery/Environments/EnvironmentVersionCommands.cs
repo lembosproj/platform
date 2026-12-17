@@ -4,6 +4,7 @@ using Lembos.Core.Versioning;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
@@ -129,8 +130,19 @@ internal sealed class PublishEnvironmentVersionCommandHandler(
     }
 }
 
+/// <summary>Publishes a draft version of an environment. The version in force then builds what it changes.</summary>
+/// <remarks>
+/// <para>Returns the version's id.</para>
+/// <para>
+/// Over a torn-down environment, publishing alone builds nothing: a slot somebody destroyed is not built again by a
+/// publish (ADR012). With <paramref name="Rebuild"/>, the publish also asks for every torn-down slot the version declares
+/// to be built again, so the version's own provision builds the foundation and those slots. It is refused where the
+/// environment is not torn down, or cannot be rebuilt.
+/// </para>
+/// </remarks>
+/// <param name="Rebuild">Whether to build a torn-down environment again with the version: Publish and rebuild.</param>
 [RequiresPermission(PermissionNames.DeliveryEnvironmentsWrite)]
-public sealed record PublishEnvironmentDraftCommand(Guid Id, Guid VersionId)
+public sealed record PublishEnvironmentDraftCommand(Guid Id, Guid VersionId, bool Rebuild = false)
     : ICommand<PublishEnvironmentDraftCommand>;
 
 internal sealed class PublishEnvironmentDraftCommandHandler(
@@ -166,6 +178,14 @@ internal sealed class PublishEnvironmentDraftCommandHandler(
 
         await EnvironmentHandlers.RealiseDeclaredSlotsAsync(
             environment, environmentInstances, principal.RequirePrincipalId(), cancellationToken);
+
+        // Reinstated in the same save as the publish, so the version's provision, made once it is saved, lays them out
+        // with the foundation: one build, rather than a second one racing it for the same levels.
+        if (request.Rebuild)
+        {
+            await EnvironmentLevelBuild.ReinstateTornDownAsync(
+                environment, environmentInstances, principal.RequirePrincipalId(), cancellationToken);
+        }
 
         return request.VersionId;
     }

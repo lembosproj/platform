@@ -497,6 +497,66 @@ public class TeardownTests
         Assert.AreEqual(new AwaitQueueReport(0, 2), queue.Report);
     }
 
+    // Why: after the AKS test's teardown the slot read "draining" over a slot that was gone, and the Recreate sheet
+    // said it would come back schedulable. A completed teardown leaves no decision about where work may land.
+    [TestMethod]
+    public async Task AnEnvironmentTeardown_ThatCompletes_ClearsItsSlotsDrain()
+    {
+        // Given
+        var scenario = await SeedBuiltAsync();
+        await AddLiveSlotAsync(scenario, SecondSlot);
+
+        // When
+        await TearDownCompletelyAsync(scenario, SecondSlot);
+
+        // Then
+        await using var reading = _database.NewContext();
+        Assert.IsTrue(await reading.SlotInstances.AllAsync(slot =>
+            slot.Lifecycle == InstanceLifecycle.TornDown && slot.State == SlotStatus.Schedulable && slot.StateReason == null));
+    }
+
+    // Why: bringing a torn-down environment back took a Recreate per slot, found only on each slot. A Rebuild builds the
+    // foundation and every slot the teardown took, in one provision, each slot after the foundation it stands on.
+    [TestMethod]
+    public async Task RebuildingATornDownEnvironment_LaysOutTheFoundation_ThenEveryTornDownSlot()
+    {
+        // Given
+        var scenario = await SeedBuiltAsync();
+        await AddLiveSlotAsync(scenario, SecondSlot);
+        await TearDownCompletelyAsync(scenario, SecondSlot);
+        var slotKey = LevelKey(scenario.Scenario.SlotName);
+
+        // When
+        await RebuildAsync(scenario);
+
+        // Then
+        await using var reading = _database.NewContext();
+        Assert.IsTrue(await reading.SlotInstances.AllAsync(slot => slot.Lifecycle == InstanceLifecycle.Pending));
+
+        var workflow = (ProvisionWorkflow)(await new WorkflowRepository(reading).GetLatestAsync(
+            WorkflowType.Provision, scenario.Scenario.Environment.ToRef()))!;
+        Assert.AreSequenceEqual(
+            ["foundation", slotKey, LevelKey(SecondSlot)],
+            [.. workflow.Groups.Select(group => group.Key)]);
+        CollectionAssert.Contains(workflow.FindGroup(slotKey)!.DependsOn.ToList(), "foundation");
+        CollectionAssert.Contains(workflow.FindGroup(LevelKey(SecondSlot))!.DependsOn.ToList(), "foundation");
+    }
+
+    // Why: a Rebuild of an environment whose foundation stands would quietly bring back a slot somebody tore down on
+    // its own; that slot comes back with its Recreate, said aloud.
+    [TestMethod]
+    public async Task RebuildingAnEnvironmentThatStands_IsRefused()
+    {
+        // Given
+        var scenario = await SeedBuiltAsync();
+
+        // When
+        var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() => RebuildAsync(scenario));
+
+        // Then
+        StringAssert.Contains(refused.Message, "is not torn down");
+    }
+
     // Why: a slot still standing has nothing to come back from.
     [TestMethod]
     public async Task RecreatingASlotThatStands_IsRefused()
@@ -853,6 +913,22 @@ public class TeardownTests
                 new TestPrincipal(_actorId),
                 new TestOwnershipGuard())
             .Handle(new RecreateEnvironmentInstanceCommand(instanceId), CancellationToken.None);
+
+        await writing.SaveChangesAsync();
+    }
+
+    private async Task RebuildAsync(BuiltScenario scenario)
+    {
+        await using var writing = _database.NewContext();
+
+        await new RebuildEnvironmentCommandHandler(
+                new EnvironmentInstanceRepository(writing),
+                new EnvironmentRepository(writing),
+                new BlueprintRepository(writing),
+                Starter(writing),
+                new TestPrincipal(_actorId),
+                new TestOwnershipGuard())
+            .Handle(new RebuildEnvironmentCommand(scenario.Scenario.Environment.Id), CancellationToken.None);
 
         await writing.SaveChangesAsync();
     }

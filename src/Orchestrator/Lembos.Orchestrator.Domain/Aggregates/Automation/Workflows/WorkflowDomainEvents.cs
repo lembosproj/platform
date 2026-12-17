@@ -142,6 +142,22 @@ public record GroupExecutionCancellationRequestedDomainEvent(
     public string Describe() => Because($"Asked {GroupKey} to stop", Reason);
 }
 
+/// <param name="Reason">Why the person skipped it, as the audit log keeps it.</param>
+public record GroupExecutionGraceSkippedDomainEvent(
+    Guid GroupExecutionId,
+    Guid WorkflowId,
+    string WorkflowType,
+    int Attempt,
+    string GroupKey,
+    string Reason) : IDomainEvent
+{
+    public Guid EntityId => GroupExecutionId;
+    public string EntityType => AutomationEntityTypes.GroupExecution;
+    public string EventName => "group-execution-grace-skipped";
+
+    public string Describe() => Because($"Skipped the grace of {GroupKey}", Reason);
+}
+
 public record GroupExecutionSupersededDomainEvent(
     Guid GroupExecutionId,
     Guid WorkflowId,

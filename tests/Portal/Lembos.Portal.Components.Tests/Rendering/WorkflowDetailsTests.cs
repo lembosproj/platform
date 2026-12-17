@@ -162,6 +162,59 @@ public sealed class WorkflowDetailsTests : PortalTestContext
         Answers[typeof(IGetWorkflowDetailsResult)] = Stub.Of<IGetWorkflowDetailsResult>(new { Workflow = workflow });
     }
 
+    /// <summary>A resource's teardown whose group waits out the grace its retention declares.</summary>
+    private void ATeardownWaitingOutItsGrace()
+    {
+        var workflow = Stub.For<IGetWorkflowDetailsResult>(nameof(IGetWorkflowDetailsResult.Workflow), new
+        {
+            Id = WorkflowId,
+            Type = WorkflowType.Teardown,
+            Title = "Tear down orders-db",
+            Status = (AttemptStatus?)AttemptStatus.Running,
+            Attempt = 1,
+            CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-1),
+            Graph = Stub.For<IWorkflowDetailFields>(nameof(IWorkflowDetailFields.Graph), new
+            {
+                Nodes = Stub.ListFor<IWorkflowGraphFields>(nameof(IWorkflowGraphFields.Nodes),
+                    new { Key = "start", Label = "Start" },
+                    new { Key = "resource-eu", Label = "eu", GroupKey = "resource-eu" }),
+                Edges = Stub.ListFor<IWorkflowGraphFields>(nameof(IWorkflowGraphFields.Edges),
+                    new { From = "start", To = "resource-eu" }),
+                Boxes = Stub.ListFor<IWorkflowGraphFields>(nameof(IWorkflowGraphFields.Boxes))
+            }),
+            Groups = Stub.ListFor<IWorkflowDetailFields>(nameof(IWorkflowDetailFields.Groups),
+                new
+                {
+                    Key = "resource-eu",
+                    Label = "Tear down in slot eu",
+                    Type = StepGroupType.Teardown,
+                    Steps = Stub.ListFor<IWorkflowGroupFields>(nameof(IWorkflowGroupFields.Steps),
+                        new { Key = "grace", Label = "Grace", Type = WorkflowStepType.AwaitGrace },
+                        new { Key = "resolve", Label = "Resolve", Type = WorkflowStepType.ResolveConfiguration })
+                }),
+            Executions = Stub.ListFor<IWorkflowDetailFields>(nameof(IWorkflowDetailFields.Executions),
+                new
+                {
+                    Id = ExecutionId,
+                    GroupKey = "resource-eu",
+                    Status = StepStatus.Waiting,
+                    CanBeCancelled = true,
+                    Steps = Stub.ListFor<IWorkflowExecutionFields>(nameof(IWorkflowExecutionFields.Steps),
+                        new
+                        {
+                            Id = Guid.CreateVersion7(),
+                            StepKey = "grace",
+                            Type = WorkflowStepType.AwaitGrace,
+                            Status = StepStatus.Waiting,
+                            Reason = "Waits out the grace its retention declares before anything is destroyed."
+                        },
+                        new { Id = Guid.CreateVersion7(), StepKey = "resolve", Type = WorkflowStepType.ResolveConfiguration, Status = StepStatus.Pending })
+                })
+        });
+
+        Answers[typeof(IGetWorkflowDetailsResult)] = Stub.Of<IGetWorkflowDetailsResult>(new { Workflow = workflow });
+    }
+
     private IRenderedComponent<WorkflowDetails> Details(string? group = null, string? step = null)
     {
         Render<MudPopoverProvider>();
@@ -282,6 +335,32 @@ public sealed class WorkflowDetailsTests : PortalTestContext
 
         cut.WaitForAssertion(() => Assert.AreEqual("1 to change", cut.Find(".wf-step-title").TextContent.Trim()));
         Assert.IsFalse(cut.FindAll("button").Any(button => button.TextContent.Trim() == "Cancel"));
+    }
+
+    // Why: a grace protects what stands from a teardown asked for by mistake, and whoever may tear the placement down
+    // may decide it need not be waited out. The act sits on the grace it ends, and only for someone who may start work.
+    [TestMethod]
+    public void SkipTheGrace_SitsOnAGraceBeingWaitedOut_ForWhoeverMayStartWork()
+    {
+        Holding(PermissionNames.AutomationWorkflowsWrite, PermissionNames.AutomationWorkflowsCancel);
+        ATeardownWaitingOutItsGrace();
+
+        var cut = Details(group: "resource-eu", step: "grace");
+
+        cut.WaitForAssertion(() => Assert.IsTrue(
+            cut.FindAll(".wf-step-head button").Any(button => button.TextContent.Trim() == "Skip the grace")));
+    }
+
+    [TestMethod]
+    public void SkipTheGrace_IsNotOfferedWithoutTheRightToStartWork()
+    {
+        Holding(PermissionNames.AutomationWorkflowsCancel);
+        ATeardownWaitingOutItsGrace();
+
+        var cut = Details(group: "resource-eu", step: "grace");
+
+        cut.WaitForAssertion(() => Assert.IsTrue(cut.FindAll(".wf-step-head button").Any(button => button.TextContent.Trim() == "Cancel")));
+        Assert.IsFalse(cut.FindAll("button").Any(button => button.TextContent.Trim() == "Skip the grace"));
     }
 
     // Why: the policy step holds the approvals, so the steps read as one list in the order they run. Headings over a

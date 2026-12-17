@@ -556,6 +556,27 @@ public class WorkflowTriggerMapTests
             correlationId: null));
     }
 
+    // Why: a grace a person skipped must start the plan half exactly as one waited out does, or the teardown would wait
+    // for a trigger that never comes.
+    [TestMethod]
+    [DataRow(nameof(StepStatus.Succeeded))]
+    [DataRow(nameof(StepStatus.Skipped))]
+    public void AGraceThatPasses_OrIsSkipped_StartsThePlanHalf(string status)
+    {
+        var workflowId = Guid.CreateVersion7();
+        var executionId = Guid.CreateVersion7();
+
+        var trigger = WorkflowTriggerMap.For(
+            new StepExecutionChangedDomainEvent(
+                executionId, workflowId, "Teardown", 1, "resource-eu", InstanceWorkflow.Keys.Grace,
+                nameof(WorkflowStepType.AwaitGrace), status, "Teardown", Reached: true),
+            correlationId: null)!;
+
+        Assert.AreEqual(PlatformWorkflows.InstanceStepGroupPlan, trigger.WorkflowType);
+        Assert.AreEqual(new InstanceStepGroupRequest(workflowId, 1, executionId),
+            System.Text.Json.JsonSerializer.Deserialize<InstanceStepGroupRequest>(trigger.Payload, WorkflowTrigger.ArgumentJson));
+    }
+
     // Why: a check's and an inspect's groups are run by one workflow per attempt. Starting a workflow per group as well
     // would run each group twice.
     [TestMethod]

@@ -512,6 +512,26 @@ public class SlotInstanceTests
         Assert.IsFalse(instance.IsOutOfDate);
     }
 
+    // Why: a slot kept "draining" after its teardown read as a decision still in force, and the Recreate sheet said it
+    // would come back schedulable as if that were news. Nothing lands on a slot that is gone, so its drain goes with it.
+    [TestMethod]
+    public void CompleteTermination_OfADrainingSlot_ClearsTheDrain()
+    {
+        // Given
+        var instance = LiveInstance(Desired());
+        instance.Drain(DateTimeOffset.UtcNow.AddDays(1), "Moving to italynorth.", null);
+        instance.StartTerminating(null);
+
+        // When
+        instance.CompleteTermination(null);
+
+        // Then
+        Assert.AreEqual(SlotStatus.Schedulable, instance.State);
+        Assert.IsNull(instance.DrainingUntil);
+        Assert.IsNull(instance.StateReason);
+        Assert.IsNotNull(instance.StateChangedAt);
+    }
+
     // Why: what was healthy was torn down. A recreated slot that kept it read as healthy four hours ago
     // before anything had been built for it.
     [TestMethod]

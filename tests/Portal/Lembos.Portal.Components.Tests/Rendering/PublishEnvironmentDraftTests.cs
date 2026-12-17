@@ -24,7 +24,9 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
     private IRenderedComponent<MudDialogProvider> _provider = null!;
 
     /// <summary>A draft that changes slot eu-west, built, and leaves the foundation as it is.</summary>
-    private void Impact(bool previewed = false, bool standingFinding = false)
+    /// <param name="stale">A preview that planned before the environment changed, and no level left to plan again.</param>
+    /// <param name="tornDown">The environment is torn down: publishing builds nothing, and Publish and rebuild is offered.</param>
+    private void Impact(bool previewed = false, bool standingFinding = false, bool stale = false, bool tornDown = false)
     {
         Answers[typeof(IGetEnvironmentVersionImpactResult)] = Stub.Of<IGetEnvironmentVersionImpactResult>(new
         {
@@ -61,13 +63,34 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
                             Detail = "Its region input changes.",
                             IsRealised = true
                         }),
-                    PreviewLevels = Stub.ListFor<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
-                        nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.PreviewLevels), new
-                        {
-                            InstanceType = InstanceType.Slot,
-                            SlotName = "eu-west"
-                        }),
-                    Preview = previewed
+                    PreviewLevels = stale || tornDown
+                        ? Stub.ListFor<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
+                            nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.PreviewLevels))
+                        : Stub.ListFor<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
+                            nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.PreviewLevels), new
+                            {
+                                InstanceType = InstanceType.Slot,
+                                SlotName = "eu-west"
+                            }),
+                    Rebuild = tornDown
+                        ? Stub.For<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
+                            nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.Rebuild), new
+                            {
+                                SlotNames = new[] { "eu-west" },
+                                Refusal = (string?)null
+                            })
+                        : null,
+                    Preview = stale
+                        ? Stub.For<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
+                            nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.Preview), new
+                            {
+                                WorkflowId,
+                                IsCurrent = false,
+                                IsPlanning = false,
+                                StaleSince = (DateTimeOffset?)DateTimeOffset.UtcNow.AddHours(-1),
+                                StaleReason = "The foundation was torn down after this preview started to plan."
+                            })
+                    : previewed
                         ? Stub.For<IGetEnvironmentVersionImpact_EnvironmentVersionImpact>(
                             nameof(IGetEnvironmentVersionImpact_EnvironmentVersionImpact.Preview), new
                             {
@@ -239,5 +262,44 @@ public sealed class PublishEnvironmentDraftTests : PortalTestContext
         _provider.WaitForAssertion(() => Assert.Contains("Also true of 1.0.0", _provider.Markup));
         Assert.IsEmpty(_provider.FindAll(".mud-alert"));
         Assert.Contains("These slots resolve to 2 separate landing zones", _provider.Find(".pub-standing").TextContent);
+    }
+
+    // Why: in the AKS test the publish sheet showed a preview planned before the teardown as the plan the publish would
+    // run. A stale preview is never shown as that plan: the sheet says it went stale, when and why, and opens nothing.
+    [TestMethod]
+    public async Task AStalePreview_IsSaidToBeStale_AndNotShownAsThePlan()
+    {
+        // Given
+        Holding(PermissionNames.AutomationWorkflowsWrite, PermissionNames.DeliveryEnvironmentsWrite);
+        Impact(stale: true);
+        Preview(AttemptStatus.Succeeded);
+
+        // When
+        await OpenAsync();
+
+        // Then
+        _provider.WaitForAssertion(() => Assert.Contains("The last preview is stale since", _provider.Markup));
+        Assert.Contains("The foundation was torn down after this preview started to plan.", _provider.Find(".pub-stale").TextContent);
+        Assert.DoesNotContain("Planned against the live account", _provider.Markup);
+        Assert.IsEmpty(_provider.FindAll(".pub-changes"));
+    }
+
+    // Why: over a torn-down environment a publish alone builds nothing, by design (ADR012). The sheet offers Publish and
+    // rebuild beside Publish, and it sends one request that also asks for the rebuild.
+    [TestMethod]
+    public async Task OverATornDownEnvironment_PublishAndRebuild_IsOffered_AndAsksForTheRebuild()
+    {
+        // Given
+        Holding(PermissionNames.AutomationWorkflowsWrite, PermissionNames.DeliveryEnvironmentsWrite);
+        Impact(tornDown: true);
+
+        // When
+        await OpenAsync();
+        _provider.WaitForAssertion(() => Assert.IsFalse(Button("Publish and rebuild").HasAttribute("disabled")));
+        await _provider.InvokeAsync(() => Button("Publish and rebuild").Click());
+
+        // Then
+        var sent = Sent.OfType<PublishEnvironmentDraftInput>().Single();
+        Assert.AreEqual((EnvironmentId, VersionId, true), (sent.Id, sent.VersionId, sent.Rebuild));
     }
 }

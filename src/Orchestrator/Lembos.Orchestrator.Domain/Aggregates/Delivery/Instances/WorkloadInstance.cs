@@ -1,5 +1,6 @@
 using Lembos.Core;
 using Lembos.Core.Delivery;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.Orchestrator.Domain.SeedWork;
 
@@ -299,6 +300,19 @@ public abstract class WorkloadInstance : Instance
     }
 
     // ── Lifecycle ──
+
+    /// <summary>
+    /// How long a teardown here waits before it destroys anything: the grace <paramref name="retention"/> declares,
+    /// where something stands. Null for no wait.
+    /// </summary>
+    /// <remarks>
+    /// A grace gives a person time to stop a teardown asked for by mistake, before what stands is lost. Where nothing
+    /// ever stood, because no apply here completed, there is nothing to lose, and the wait would only hold back the
+    /// teardown of its environment (ADR012).
+    /// </remarks>
+    /// <param name="retention">The retention of the spec version that placed it; null for a component's.</param>
+    public TimeSpan? GraceBeforeDestroy(RetentionPolicy? retention) =>
+        Deployment is null ? null : retention?.OrphanGrace;
 
     public void StartTerminating(string reason, Guid? modifiedByUserId)
     {

@@ -581,6 +581,41 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
     }
 
     /// <summary>
+    /// A person ends the grace before its time, so the destroy is planned now (ADR012). The reason is kept on the step
+    /// and in the audit log. The destroy still asks decommission policy, so a policy that asks for approval still holds.
+    /// </summary>
+    /// <remarks>
+    /// Only a grace being waited out can be skipped: before the group is reached the wait has not started, and once it
+    /// ended there is nothing left to skip. Asked again once skipped, it changes nothing.
+    /// </remarks>
+    public void SkipGrace(string reason, Guid byId)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            throw new OrchestratorDomainException("Say why the grace is skipped: the audit log keeps the reason.");
+
+        if (_steps.FirstOrDefault(step => step.Type == WorkflowStepType.AwaitGrace) is not { } waiting)
+            throw new OrchestratorDomainException($"Group '{GroupKey}' waits out no grace.");
+
+        if (waiting.Status == StepStatus.Skipped)
+            return;
+
+        if (waiting.Status != StepStatus.Waiting)
+        {
+            throw new OrchestratorDomainException(waiting.IsEnded
+                ? $"The grace of group '{GroupKey}' has ended already."
+                : $"The grace of group '{GroupKey}' has not started: the groups before it have not passed.");
+        }
+
+        var said = reason.Trim();
+
+        Work(waiting.StepKey, byId, step => step.Pass(
+            StepStatus.Skipped, $"Grace skipped: {said}", new AwaitGraceReport(NotBefore ?? DateTimeOffset.UtcNow)));
+
+        RaiseDomainEvent(new GroupExecutionGraceSkippedDomainEvent(
+            Id, WorkflowId, WorkflowType.ToString(), Attempt, GroupKey, said));
+    }
+
+    /// <summary>
     /// Ends every step not yet ended as cancelled, saying why: a group before it that will not pass, a step a person
     /// said no to, or a person's cancel once nothing runs.
     /// </summary>

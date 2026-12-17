@@ -2,10 +2,12 @@ using GreenDonut.Data;
 using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
 using Lembos.Core.Governance;
+using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.Application.Delivery.States;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
+using Lembos.Orchestrator.Domain.Aggregates.Automation;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
@@ -82,7 +84,8 @@ public class TeardownTests
     }
 
     /// <summary>The resource realised in the scenario's slot, placed by a spec version with this retention.</summary>
-    private async Task<WorkloadInstance> PlaceResourceAsync(DeliveryScenario scenario, RetentionPolicy? retention)
+    /// <param name="built">Whether an apply there completed, so something stands.</param>
+    private async Task<WorkloadInstance> PlaceResourceAsync(DeliveryScenario scenario, RetentionPolicy? retention, bool built = false)
     {
         EntityRef? placedBy = null;
 
@@ -108,6 +111,16 @@ public class TeardownTests
             new DesiredState(scenario.BlueprintVersionRef(), null, placedBy, null, null),
             scenario.OwnerId,
             scenario.ActorId);
+
+        if (built)
+        {
+            instance.RecordDeployment(
+                new Deployment(
+                    EntityRef.To(AutomationEntityTypes.GroupExecution, Guid.CreateVersion7()), DateTimeOffset.UtcNow,
+                    scenario.BlueprintVersionRef(), BlueprintToolType.Terraform,
+                    new TerraformContext(TerraformState.Platform, "env/eu/resource", []), null, null, placedBy, null, null, null),
+                rollsBack: false, scenario.ActorId);
+        }
 
         _database.Context.WorkloadInstances.Add(instance);
         await _database.Context.SaveChangesAsync();
@@ -197,7 +210,7 @@ public class TeardownTests
     public async Task AResourceWithAGrace_WaitsItOutBeforeItsPlan()
     {
         var scenario = await DeliveryScenario.SeedAsync(_database);
-        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false));
+        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false), built: true);
 
         var (_, ran) = await ReadAsync(await TearDownAsync(scenario, placed.Id));
         var group = ran.Single();
@@ -205,6 +218,62 @@ public class TeardownTests
         Assert.AreEqual(StepStatus.Waiting, group.FindStep(InstanceWorkflow.Keys.Grace)!.Status);
         Assert.IsTrue(group.NotBefore > DateTimeOffset.UtcNow.AddDays(6));
         Assert.AreEqual(StepStatus.Pending, group.FindStep(InstanceWorkflow.Keys.Resolve)!.Status);
+    }
+
+    // Why: the AKS test waited out a database's grace, and held up its environment's teardown, although its only
+    // release had failed and nothing was ever built. Where nothing stands, a grace protects nothing.
+    [TestMethod]
+    public async Task AResourceThatNeverStood_HasNoGrace_AndPlansAtOnce()
+    {
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false));
+
+        var (workflow, ran) = await ReadAsync(await TearDownAsync(scenario, placed.Id));
+
+        Assert.IsNull(((TeardownStepGroup)workflow.InstanceStepGroups.Single()).Grace);
+        Assert.IsNull(ran.Single().FindStep(InstanceWorkflow.Keys.Grace));
+        Assert.IsNull(ran.Single().NotBefore);
+    }
+
+    // Why: whoever may tear a placement down may decide its grace need not be waited out, and the audit log keeps why.
+    // The destroy still asks decommission policy afterwards, so skipping waits for nobody's approval that policy asks.
+    [TestMethod]
+    public async Task SkippingTheGrace_PassesItWithTheReason_AndLeavesThePlanToPolicy()
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false), built: true);
+        var (_, ran) = await ReadAsync(await TearDownAsync(scenario, placed.Id));
+
+        // When
+        await SkipGraceAsync(scenario, ran.Single().Id, "Its data was moved already.");
+
+        // Then
+        var (_, after) = await ReadAsync(ran.Single().WorkflowId);
+        var grace = after.Single().FindStep(InstanceWorkflow.Keys.Grace)!;
+        Assert.AreEqual(StepStatus.Skipped, grace.Status);
+        Assert.AreEqual("Grace skipped: Its data was moved already.", grace.Reason);
+        Assert.AreEqual(StepStatus.Pending, after.Single().FindStep(InstanceWorkflow.Keys.Policy)!.Status);
+
+        await using var reading = _database.NewContext();
+        var audited = await reading.AuditLog.SingleAsync(entry => entry.EventName == "group-execution-grace-skipped");
+        StringAssert.Contains(audited.Description, "Its data was moved already");
+    }
+
+    private async Task SkipGraceAsync(DeliveryScenario scenario, Guid groupExecutionId, string reason)
+    {
+        await using var writing = _database.NewContext();
+
+        await new SkipGraceCommandHandler(
+                new GroupExecutionRepository(writing),
+                new WorkflowRepository(writing),
+                new SubjectRepositories(
+                    new ComponentRepository(writing), new ResourceRepository(writing), new EnvironmentInstanceRepository(writing)),
+                new TestOwnershipGuard(),
+                new TestPrincipal(scenario.ActorId))
+            .Handle(new SkipGraceCommand(groupExecutionId, reason), CancellationToken.None);
+
+        await writing.SaveChangesAsync();
     }
 
     // Why: a snapshot asked for first is the blueprint's to take. One that cannot be told to would destroy the data the

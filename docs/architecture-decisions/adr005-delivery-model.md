@@ -349,7 +349,9 @@ default), a grace period, and whether a snapshot must complete first.
 It is enforced where a resource's teardown is asked for — by a person, or by the release of a version that
 no longer names the place — and read from the spec version that placed it, or deletion protection for one
 nothing placed. A protected instance is refused, and a release keeps it and says so; a grace becomes the
-teardown's first step, which waits it out before anything runs and can be cancelled outright; a snapshot-first
+teardown's first step, which waits it out before anything runs and can be cancelled outright, and which a person who
+may tear the placement down may skip with a reason. A placement where nothing ever stood has no grace, since there is
+nothing to lose. A snapshot-first
 retention is refused unless the blueprint reads `retention.snapshotBeforeDestroy`, so the snapshot is the
 blueprint's to take. A resource a component still standing in the same slot depends on is refused too.
 
@@ -371,8 +373,9 @@ starts keeps the placement; after that, it stays `TearingDown` and a retry goes 
 kept, destroys the slot level and ends the slot. Nothing cascades: workloads are their owners' to move, from the slot's
 drain plan or by a version that no longer names the slot, and the drain waits for them. A slot's teardown never takes
 the foundation. **An environment's teardown** drains every slot, destroys each slot's level once it is empty, and then
-the foundation. A drain or teardown cancelled or rejected before a destroy starts makes the slot schedulable again. A
-torn-down slot is brought back by an explicit act from the version in force.
+the foundation. A drain or teardown cancelled or rejected before a destroy starts makes the slot schedulable again; one
+that completes clears the slot's drain. A torn-down slot is brought back by an explicit act from the version in force:
+its Recreate, or, for a torn-down environment, Rebuild or Publish and rebuild ([ADR012](./adr012-workflows.md)).
 
 ### Artifacts carry provenance
 

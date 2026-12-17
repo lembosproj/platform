@@ -69,6 +69,12 @@
                 </MudAlert>
             }
 
+            @* A torn-down environment is said before the figures, with Rebuild beside it. *@
+            @if (environment.Rebuild is { } rebuild)
+            {
+                <EnvironmentRebuildNotice Rebuild="@rebuild" OnRebuild="@(() => OpenDialogByKey(RebuildDialogKey))" />
+            }
+
             @*
                 What changed, above the tabs.
 
@@ -90,12 +96,22 @@
                                       : null)"
                             Tone="@(environment.EffectiveVersion is null ? Color.Warning : Color.Default)" />
 
-                @* The build, not one of its levels: a build is what publishing or a Recreate asked for, its levels its groups. *@
-                <StatFigure Label="Last build" Value="@LastBuildFigure"
-                            Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
-                            Hint="The most recent build of this environment: a published version's provision, or a slot's Recreate. Opens it."
-                            Href="@(_lastBuild is { } opens ? WorkflowLinks.Workflow(Type.HrefFor(Id), opens.Id) : null)"
-                            Tone="@(_lastBuild?.Status == AttemptStatus.Failed ? Color.Error : Color.Default)" />
+                @* The build, not one of its levels: a build is what publishing or a Recreate asked for, its levels its groups.
+                   Over a torn-down environment its result says nothing of what stands, so the foundation is said instead. *@
+                @if (environment.Rebuild is not null)
+                {
+                    <StatFigure Label="Foundation" Value="torn down"
+                                Hint="Nothing stands here: a teardown took the foundation and every slot on it. Rebuild brings them back."
+                                Tone="Color.Warning" />
+                }
+                else
+                {
+                    <StatFigure Label="Last build" Value="@LastBuildFigure"
+                                Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
+                                Hint="The most recent build of this environment: a published version's provision, a Rebuild, or a slot's Recreate. Opens it."
+                                Href="@(_lastBuild is { } opens ? WorkflowLinks.Workflow(Type.HrefFor(Id), opens.Id) : null)"
+                                Tone="@(_lastBuild?.Status == AttemptStatus.Failed ? Color.Error : Color.Default)" />
+                }
 
                 @*
                     The targets every built slot is bound to, not the ones the version names.
@@ -211,6 +227,7 @@
     private const string TeardownSlotDialogKey = "teardown-slot";
     private const string ChooseSlotToTearDownDialogKey = "teardown-which-slot";
     private const string RecreateSlotDialogKey = "recreate-slot";
+    private const string RebuildDialogKey = "rebuild";
     private const string PublishVersionDialogKey = "publish-version";
     private const string DeprecateVersionDialogKey = "deprecate-version";
     private const string WithdrawVersionDialogKey = "withdraw-version";
@@ -232,6 +249,7 @@
             [TeardownSlotDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForSlot(TearDown)),
             [ChooseSlotToTearDownDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => WithEntity(ChooseSlotToTearDown)),
             [RecreateSlotDialogKey] = new(PermissionNames.DeliveryEnvironmentInstancesWrite, () => ForSlot(Recreate)),
+            [RebuildDialogKey] = new(PermissionNames.DeliveryEnvironmentInstancesWrite, () => WithEntity(Rebuild)),
             [PublishVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsWrite, () => ForVersion(PublishDraft)),
             [DeprecateVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => ForVersion(DeprecateVersion)),
             [WithdrawVersionDialogKey] = new(PermissionNames.DeliveryEnvironmentsArchive, () => ForVersion(WithdrawVersion)),
@@ -661,10 +679,7 @@
         WithEntity(environment => ConfirmAsync(
             title: $"Recreate '{slot.SlotName}'?",
             message: $"The slot is built again from {environment.EffectiveVersion?.VersionTag ?? "the version in force"} — "
-                     + "as it is declared now, on the target it names now."
-                     + (slot.SlotStatus is SlotStatus.Cordoned or SlotStatus.Draining
-                         ? $" It was {slot.SlotStatus.Value.ToString().ToLowerInvariant()} before the teardown, and comes back schedulable."
-                         : string.Empty),
+                     + "as it is declared now, on the target it names now.",
             consequence: EnvironmentStages.IsProduction(environment.Stage)
                 ? "Each level is planned first and waits for somebody to approve it, as any production build does."
                 : "Its levels are planned and built straight away, the foundation first where the teardown took it.",
@@ -672,6 +687,26 @@
             success: $"Recreating '{slot.SlotName}'.",
             command: async () => MutationOutcome.From(await Orchestrator.RecreateEnvironmentInstance
                 .ExecuteAsync(new RecreateEnvironmentInstanceInput { Id = slot.Id }), data => data.RecreateEnvironmentInstance)));
+
+    /// <summary>
+    /// Builds a torn-down environment again: the foundation and every slot the server says its teardown took, in one
+    /// provision.
+    /// </summary>
+    private Task Rebuild(IGetEnvironment_Environment environment) =>
+        environment.Rebuild is not { Refusal: null } rebuild
+            ? Task.CompletedTask
+            : ConfirmAsync(
+                title: $"Rebuild {environment.QualifiedName}?",
+                message: $"The foundation and {EnvironmentRebuildNotice.SlotsInWords(rebuild.SlotNames)} are built again from "
+                         + $"{environment.EffectiveVersion?.VersionTag ?? "the version in force"}, as one build — as they "
+                         + "are declared now, on the targets the version names now.",
+                consequence: EnvironmentStages.IsProduction(environment.Stage)
+                    ? "Each level is planned first and waits for somebody to approve it, as any production build does."
+                    : "Its levels are planned and built straight away, the foundation first.",
+                confirmLabel: "Rebuild",
+                success: $"Rebuilding {environment.QualifiedName}.",
+                command: async () => MutationOutcome.From(await Orchestrator.RebuildEnvironment
+                    .ExecuteAsync(new RebuildEnvironmentInput { Id = environment.Id }), data => data.RebuildEnvironment));
 
     /// <summary>The environment's teardown. Its workflow opens once it is made.</summary>
     private async Task TearDownEnvironment(IGetEnvironment_Environment environment)

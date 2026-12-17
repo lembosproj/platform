@@ -54,8 +54,8 @@
             about it, and the server refuses a recreate the version
             contradicts. So that is said here rather than discovered in the
             dialog: a slot the version no longer declares has nothing to be
-            recreated as. A slot cordoned or draining before its teardown comes
-            back schedulable, so nothing has to be cleared first.
+            recreated as. Its teardown cleared any drain or cordon, so nothing
+            has to be cleared first.
         *@
         var declaredNow = EnvironmentStanding.DeclaredSlot(Environment.EffectiveVersion, standingSlot.SlotName);
         <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-3"

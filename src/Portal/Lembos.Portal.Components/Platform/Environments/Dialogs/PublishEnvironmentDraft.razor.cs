@@ -175,6 +175,18 @@ public partial class PublishEnvironmentDraft : LembosComponentBase
         MutationOutcome.From(await Orchestrator.PublishEnvironmentDraft.ExecuteAsync(
             new PublishEnvironmentDraftInput { Id = EnvironmentId, VersionId = VersionId }), data => data.PublishEnvironmentDraft);
 
+    /// <summary>Publish and rebuild, where the server says the environment is torn down and can be rebuilt.</summary>
+    private Func<Task<MutationOutcome>>? Rebuilds => _impact?.Rebuild is { Refusal: null } ? PublishAndRebuildAsync : null;
+
+    /// <summary>
+    /// Publishes over a torn-down environment and builds it again with the version, in one request, so the version's
+    /// own build lays out the foundation and the slots its teardown took (ADR012).
+    /// </summary>
+    private async Task<MutationOutcome> PublishAndRebuildAsync() =>
+        MutationOutcome.From(await Orchestrator.PublishEnvironmentDraft.ExecuteAsync(
+            new PublishEnvironmentDraftInput { Id = EnvironmentId, VersionId = VersionId, Rebuild = true }),
+            data => data.PublishEnvironmentDraft);
+
     // ── The levels ──
 
     /// <summary>

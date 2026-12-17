@@ -1,5 +1,6 @@
 using DispatchR;
 using Lembos.Core.Authorization;
+using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Delivery.Environments;
 using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.Application.Infrastructure.ExecutionTargets;
@@ -91,6 +92,36 @@ public static partial class EnvironmentNode
         IFoundationByEnvironmentIdDataLoader foundationByEnvironmentId,
         CancellationToken cancellationToken) =>
         await foundationByEnvironmentId.LoadAsync(subject.Id, cancellationToken);
+
+    /// <summary>
+    /// Where the environment is torn down, what Rebuild brings back and whether it can now; null while its foundation
+    /// stands, or was never built. Publishing alone builds nothing over a torn-down environment.
+    /// </summary>
+    [FieldPermission(PermissionNames.DeliveryEnvironmentInstancesRead)]
+    public static async Task<EnvironmentRebuildModel?> GetRebuildAsync(
+        [Parent] EnvironmentModel subject,
+        IInstancesByEnvironmentIdDataLoader instancesByEnvironmentId,
+        IFoundationByEnvironmentIdDataLoader foundationByEnvironmentId,
+        IVersionsByEnvironmentIdDataLoader versionsByEnvironmentId,
+        CancellationToken cancellationToken)
+    {
+        var foundation = await foundationByEnvironmentId.LoadAsync(subject.Id, cancellationToken);
+
+        if (!EnvironmentRebuild.IsTornDown(foundation?.Lifecycle))
+            return null;
+
+        var slots = await instancesByEnvironmentId.LoadAsync(subject.Id, cancellationToken) ?? [];
+        var inForce = (await versionsByEnvironmentId.LoadAsync(subject.Id, cancellationToken))
+            ?.FirstOrDefault(version => version.IsEffective);
+        var names = EnvironmentRebuild.SlotsOf(
+            slots.Select(slot => (slot.SlotName, slot.Lifecycle)), inForce?.Slots.Select(slot => slot.Name) ?? []);
+
+        return new EnvironmentRebuildModel(
+            names,
+            foundation!.Deployments.LastOrDefault()?.EndedAt,
+            EnvironmentRebuild.Refusal(
+                subject.QualifiedName, subject.Status == EnvironmentStatus.Archived, inForce?.VersionTag, names));
+    }
 
     /// <summary>
     /// Why the environment cannot be torn down now. Null while a slot or its foundation still exists. The teardown

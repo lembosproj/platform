@@ -64,6 +64,23 @@ public abstract class Instance : OwnedEntity<Principal, Group>, IAggregateRoot
     public bool CanRollBackTo(Deployment deployment) =>
         deployment.CanBeReturnedTo && Deployment is { } standing && !RunsTheSame(deployment, standing);
 
+    /// <summary>
+    /// The first change to what stands here after <paramref name="since"/>: an apply that completed, or a teardown that
+    /// took away what stood. Null where nothing changed. A plan made before it planned against something else.
+    /// </summary>
+    public StandingChange? FirstChangeSince(DateTimeOffset since) =>
+        _deployments
+            .SelectMany<Deployment, StandingChange>(deployment =>
+            [
+                new StandingChange(deployment.DeployedAt, TornDown: false),
+                .. deployment is { Ending: DeploymentEnding.Decommissioned, EndedAt: { } ended }
+                    ? [new StandingChange(ended, TornDown: true)]
+                    : Array.Empty<StandingChange>()
+            ])
+            .Where(change => change.At > since)
+            .OrderBy(change => change.At)
+            .FirstOrDefault();
+
     /// <summary>Whether two deployments ran the same build, spec version and blueprint version.</summary>
     internal static bool RunsTheSame(Deployment one, Deployment other) =>
         one.ArtifactRef == other.ArtifactRef && one.SpecVersionRef == other.SpecVersionRef
@@ -161,3 +178,7 @@ public abstract class Instance : OwnedEntity<Principal, Group>, IAggregateRoot
         return true;
     }
 }
+
+/// <summary>A change to what stands at an instance: what was built there, or what a teardown took away.</summary>
+/// <param name="TornDown">Whether a teardown took away what stood; otherwise an apply built something.</param>
+public sealed record StandingChange(DateTimeOffset At, bool TornDown);

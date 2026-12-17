@@ -94,6 +94,16 @@
                                         ChosenChanged="@ChooseView" />
                         </span>
                     }
+                    @* Skipping sits on the grace it ends; the destroy after it is still judged by policy. *@
+                    @if (IsLatestAttempt && ran is { Type: WorkflowStepType.AwaitGrace, Status: StepStatus.Waiting } && Execution is { } graced)
+                    {
+                        <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                            <MudButton Size="Size.Small" Variant="Variant.Text" Class="button-tint" Disabled="@_acting"
+                                       OnClick="@(() => OpenDialogByKey(SkipGraceDialog, graced.Id.ToString()))">
+                                Skip the grace
+                            </MudButton>
+                        </PermissionView>
+                    }
                     @* Cancel sits on the step at work: it stops what that step is doing. *@
                     @if (IsLatestAttempt && Execution is { CanBeCancelled: true } cancellable
                          && open.Key == WorkflowPresentation.OpeningStep(Execution))

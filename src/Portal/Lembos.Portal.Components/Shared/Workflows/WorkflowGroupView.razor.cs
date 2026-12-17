@@ -327,6 +327,7 @@ public partial class WorkflowGroupView : LembosComponentBase
     // ── Acts ──
 
     private const string CancelDialog = "cancel-group";
+    private const string SkipGraceDialog = "skip-grace";
 
     protected override IReadOnlyDictionary<string, DialogRoute> DialogRoutes =>
         new Dictionary<string, DialogRoute>(StringComparer.OrdinalIgnoreCase)
@@ -336,6 +337,13 @@ public partial class WorkflowGroupView : LembosComponentBase
             [CancelDialog] = new(PermissionNames.AutomationWorkflowsCancel, () =>
                 IsLatestAttempt && Execution is { CanBeCancelled: true } execution && DialogSubject == execution.Id.ToString()
                     ? CancelAsync(execution)
+                    : Task.CompletedTask),
+            // Only while the grace is being waited out: once it ended there is nothing left to skip.
+            [SkipGraceDialog] = new(PermissionNames.AutomationWorkflowsWrite, () =>
+                IsLatestAttempt && Execution is { } execution && DialogSubject == execution.Id.ToString()
+                && execution.Steps.Cast<IWorkflowStepFields>().Any(step =>
+                    step is { Type: WorkflowStepType.AwaitGrace, Status: StepStatus.Waiting })
+                    ? SkipGraceAsync(execution)
                     : Task.CompletedTask)
         };
 
@@ -430,6 +438,37 @@ public partial class WorkflowGroupView : LembosComponentBase
                     d => d.OnConfirm,
                     async reason => MutationOutcome.From(await Orchestrator.CancelGroupExecution.ExecuteAsync(
                         new CancelGroupExecutionInput { Id = execution.Id, Reason = reason }, ComponentCancellationToken), data => data.CancelGroupExecution)
+                }
+            },
+            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
+
+        if (await dialog.Result is { Canceled: false })
+            await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Ends the grace before its time, and says why: the audit log keeps the reason. The destroy is planned now, and
+    /// decommission policy still judges it.
+    /// </summary>
+    private async Task SkipGraceAsync(IWorkflowExecutionFields execution)
+    {
+        var dialog = await Dialogs.ShowAsync<ReasonDialog>(
+            "Skip the grace?",
+            new DialogParameters<ReasonDialog>
+            {
+                { d => d.Message, "Say why it need not be waited out. The audit log keeps the reason." },
+                {
+                    d => d.Consequence,
+                    "The destroy is planned now instead of when the grace ends, so there is no more time to cancel the "
+                    + "teardown before its plan. Decommission policy still judges the destroy, and asks for the approvals "
+                    + "it asks for."
+                },
+                { d => d.ConfirmLabel, "Skip the grace" },
+                { d => d.SuccessMessage, "Grace skipped: the destroy is planned now." },
+                {
+                    d => d.OnConfirm,
+                    async reason => MutationOutcome.From(await Orchestrator.SkipGrace.ExecuteAsync(
+                        new SkipGraceInput { Id = execution.Id, Reason = reason }, ComponentCancellationToken), data => data.SkipGrace)
                 }
             },
             new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true });
