@@ -422,6 +422,13 @@ six properties, or a prospect declining the platform over Temporal for whom Temp
   settle then: a raw file is served from another host than its repository (`raw.githubusercontent.com` against
   `github.com`), so a credential's prefix and a document's URL do not match as written. *Trigger:* a team whose
   contracts live in a private repository and are linked rather than pasted.
+- **Documentation published with an artifact.** The CI step (the GitHub Action, the GitLab component, the Azure
+  Pipelines task) could attach a component's documentation folder to the artifact version it publishes, so the Docs
+  tab shows, for each placement, the documentation of the build it runs rather than the branch's latest
+  ([LEP 0002](../0002-catalog-documentation/README.md) reads the branch). Deferred (2026-12-17): it covers only
+  components, needs every team's pipeline to change, and the branch read covers every entity as it stands.
+  *Trigger:* a spec or definition kept as source code in its repository, where its documentation is linked beside it;
+  or a team whose runbooks must match the version deployed, not the branch.
 
 ### API surface
 
