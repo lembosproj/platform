@@ -298,7 +298,12 @@ public static class LembosApp
             .WithEnvironment("Internal__Port", identityPort.ToString(CultureInfo.InvariantCulture))
             .WithEnvironment("Identity__Login__AllowPasswordGrant", "true")
             // Appended to the portal client's two configured grants, so it can redeem a password grant.
-            .WithEnvironment("OpenIdConnect__Applications__portal__GrantTypes__2", "password");
+            .WithEnvironment("OpenIdConnect__Applications__portal__GrantTypes__2", "password")
+            // Every request in this run comes from one address, and the Portal's browser tests open sign-in pages a
+            // person would open a few times a day. Under the 20 a minute a person is allowed, they spent the window
+            // and the header and device sign-in tests after them were answered 429. The token endpoint's budgets,
+            // which RateLimitTests asserts, are left as they are.
+            .WithEnvironment("Identity__RateLimit__Interactive__PermitLimit", "1000");
 
         // The other: the Orchestrator's internal listener, moved for the same reason. 8431 is fixed in the AppHost, a
         // developer's running app host holds it, and the process learns it from Internal__Port.

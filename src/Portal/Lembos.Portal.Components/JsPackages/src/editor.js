@@ -10,7 +10,6 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { StreamLanguage, foldGutter, bracketMatching, indentOnInput, syntaxHighlighting, defaultHighlightStyle } from "@codemirror/language";
 import { lintGutter, linter, forEachDiagnostic } from "@codemirror/lint";
 import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { MergeView, unifiedMergeView } from "@codemirror/merge";
 
 import { json as jsonLanguage, jsonParseLinter } from "@codemirror/lang-json";
@@ -27,6 +26,7 @@ import { jsonSchemaLinter, jsonCompletion, handleRefresh, stateExtensions } from
 import { graphqlMode } from "./graphql-mode.js";
 import { hclMode } from "./hcl-mode.js";
 import { lightTheme } from "./light-theme.js";
+import { darkTheme } from "./dark-theme.js";
 
 const views = new Map();
 
@@ -43,7 +43,7 @@ const diffs = new Map();
 const themes = new Map();
 
 /** One Dark on a dark page; on a light one, the light theme beside it, never CodeMirror's bare defaults. */
-const themeFor = dark => (dark ? oneDark : lightTheme);
+const themeFor = dark => (dark ? darkTheme : lightTheme);
 
 /**
  * The media types the catalog stores, mapped to the grammar that renders them.

@@ -42,11 +42,14 @@ public sealed partial class PortalSignInTests
         }
     }
 
+    // Both themes: the editors draw their own colours, which the Portal's theme does not reach.
     [TestMethod]
-    public async Task ThePlatformApiPageBrowsesTheSchemaAndRunsAQuery()
+    [DataRow("light")]
+    [DataRow("dark")]
+    public async Task ThePlatformApiPageBrowsesTheSchemaAndRunsAQuery(string theme)
     {
         var failed = true;
-        var portal = await PortalPage.SignedInAsync(ColorScheme.Light, PortalBrowser.Desktop);
+        var portal = await PortalPage.SignedInAsync(theme == "dark" ? ColorScheme.Dark : ColorScheme.Light, PortalBrowser.Desktop);
 
         try
         {
