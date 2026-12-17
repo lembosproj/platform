@@ -183,14 +183,19 @@ builder.Services.AddAuthentication(options =>
             RoleClaimType = "role"
         };
 
-        // A sign-in the reader took too long to finish — the login page left open past the correlation cookie's
-        // lifetime, or the Portal restarted while it was open — comes back with nothing to match it against. That
-        // is not an error to show: the reader is sent back where they were going, which signs them in afresh.
-        // Any other failure at the identity provider still surfaces.
+        // A sign-in that cannot be finished here comes back with nothing to match it against: the login page left
+        // open past the correlation cookie's lifetime, or a state protected with keys this Portal no longer has, as
+        // after its data protection keys were reset or another installation issued it. That is not an error to show:
+        // the reader is sent back where they were going, which signs them in afresh. Any other failure at the
+        // identity provider still surfaces.
         options.Events.OnRemoteFailure = context =>
         {
-            if (context.Failure?.Message.StartsWith("Correlation failed", StringComparison.Ordinal) != true)
+            if (context.Failure?.Message is not { } failure
+                || !(failure.StartsWith("Correlation failed", StringComparison.Ordinal)
+                     || failure.StartsWith("Unable to unprotect the message.State", StringComparison.Ordinal)))
+            {
                 return Task.CompletedTask;
+            }
 
             // Local only: "//host" and "/\\host" are read by a browser as another site.
             var returnTo = context.Properties?.RedirectUri is { Length: > 1 } uri
