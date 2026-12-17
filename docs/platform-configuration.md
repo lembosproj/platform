@@ -143,6 +143,28 @@ and raises a webhook, once for each finding.
 Checks are not kept for ever, and this is not a setting: an instance keeps its latest three, each check that found new
 drift, and the check behind what its page shows. An hourly `drift-check-retention` sweep removes the rest.
 
+## Documentation
+
+An entity's documentation is read from a folder of Markdown in its team's repository (ADR021). A folder is read up
+to four limits, and a folder over any of them is not read at all: the read fails, naming the limit, and the
+documentation read before stays. They go to the Orchestrator, which hands them to each read and holds a snapshot to
+them again.
+
+| Setting                                     | Default   |
+|---------------------------------------------|-----------|
+| `platform:documentation:maxPages`           | `500`     |
+| `platform:documentation:maxPageMegabytes`   | `2`       |
+| `platform:documentation:maxImageMegabytes`  | `5`       |
+| `platform:documentation:maxFolderMegabytes` | `50`      |
+| `platform:documentation:searchLanguage`     | `english` |
+
+The snapshots are kept in the step transcripts' store, under `documentation/`, so they need no setting of their own.
+
+`searchLanguage` is the Postgres text search configuration documentation is searched in: `english`, `german`,
+`french` or any other Postgres has, which finds a word's other forms, or `simple`, which finds a word only as it is
+written, for documentation in several languages. Changing it indexes every page again from the snapshots the store
+keeps, on the Orchestrator's next start; no repository is read again.
+
 ## Sample data
 
 The Northwind sample is an invented organisation that the Orchestrator seeds once, to try the platform with. It is off
@@ -169,6 +191,11 @@ later removes nothing.
 production environment with two slots, the same components, and a database and a cache from that cloud's modules.
 Production and non-production are two targets, accounts on AWS and subscriptions on Azure. The app host runs only that
 cloud's emulator, and none where the sample is off or built in a real subscription.
+
+Every catalog entity and blueprint of the sample names its documentation (ADR021). The commerce entities read their
+own folder under `docs/` in `lembosproj/northwind`, with diagrams, wide tables, alerts and code, and the blueprints
+read its modules' and charts' READMEs; the platform area reads Lembos's own documentation. They are read from GitHub
+on the first start, so a machine with no way out to `github.com` shows each Docs tab with its read failed.
 
 Each environment publishes its services under its own name and `ingressDomain`, each slot's under a name of its own:
 northwind/sandbox's `order-api` in the slot `default` is at `order-api-default.sandbox.northwind.<ingressDomain>`. The

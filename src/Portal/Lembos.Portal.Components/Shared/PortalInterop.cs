@@ -67,6 +67,18 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
     }
 
     /// <summary>
+    /// Draws a documentation page's Mermaid blocks and shows its other code in the read-only editor, in the theme the
+    /// reader has, and marks the words a search looked for; then, for a page just opened, scrolls to the heading the
+    /// address names. False where a block could not be, and stays as plain code.
+    /// </summary>
+    public async Task<bool> ShowDocumentationPageAsync(
+        ElementReference page, bool dark, IReadOnlyList<string> marked, bool toHeading)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<bool>("showDocumentationPage", page, dark, marked, toHeading);
+    }
+
+    /// <summary>
     /// Draws the edges of a <c>FlowCanvas</c> between its boxes, and keeps them drawn as the boxes move.
     /// </summary>
     /// <remarks>
@@ -128,6 +140,47 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
         }
         catch (JSDisconnectedException) { }
         catch (TaskCanceledException) { }
+    }
+
+    /// <summary>
+    /// Lets a handle beside a documentation tab's page resize a column: <c>pages</c> on its left, or <c>outline</c>, its
+    /// headings, on its right.
+    /// </summary>
+    public async Task WatchSplitterAsync(ElementReference handle, ElementReference body, string column)
+    {
+        var module = await Module;
+        await module.InvokeVoidAsync("watchSplitter", handle, body, column);
+    }
+
+    /// <summary>Where the current word a search marked is on a page, and how many there are.</summary>
+    public sealed record FoundWords(int Index, int Count);
+
+    /// <summary>Makes the marked word at <paramref name="index"/>, counted round, the current one, and scrolls to it.</summary>
+    public async Task<FoundWords> GoToFoundAsync(ElementReference page, int index)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<FoundWords>("goToFound", page, index);
+    }
+
+    /// <summary>Where the current word a search marked is on a page, and how many there are.</summary>
+    public async Task<FoundWords> FoundOnAsync(ElementReference page)
+    {
+        var module = await Module;
+        return await module.InvokeAsync<FoundWords>("foundOn", page);
+    }
+
+    /// <summary>Marks in a documentation page's outline the heading being read, as the reader scrolls.</summary>
+    public async Task WatchOutlineAsync(ElementReference reading)
+    {
+        var module = await Module;
+        await module.InvokeVoidAsync("watchOutline", reading);
+    }
+
+    /// <summary>Scrolls only as far as needed to show the element <paramref name="selector"/> finds.</summary>
+    public async Task KeepInViewAsync(string selector)
+    {
+        var module = await Module;
+        await module.InvokeVoidAsync("keepInView", selector);
     }
 
     /// <summary>Brings the element <paramref name="selector"/> finds to the top of whichever box scrolls it.</summary>
@@ -365,6 +418,28 @@ public sealed class PortalInterop(IJSRuntime js) : IAsyncDisposable
         {
             var module = await _module;
             await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) { }
+    }
+
+    /// <summary>Calls <c>OpenFromShortcut</c> on the target when Ctrl K, or Cmd K, is pressed. Returns its id to stop.</summary>
+    public async Task<int> WatchSearchShortcutAsync<T>(DotNetObjectReference<T> target) where T : class
+    {
+        var module = await Module;
+        return await module.InvokeAsync<int>("watchSearchShortcut", target);
+    }
+
+    /// <summary>Stops a shortcut. Swallows the disconnect exceptions, as the circuit is often closing.</summary>
+    public async Task UnwatchSearchShortcutAsync(int id)
+    {
+        if (_module is null)
+            return;
+
+        try
+        {
+            var module = await _module;
+            await module.InvokeVoidAsync("unwatchSearchShortcut", id);
         }
         catch (JSDisconnectedException) { }
         catch (ObjectDisposedException) { }

@@ -1,4 +1,5 @@
 using Lembos.Core.Authorization;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.PlacementRules;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.Policies;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.Groups;
@@ -8,6 +9,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Organization.Users;
 using Lembos.Orchestrator.Infrastructure.Security;
 using Lembos.ServiceDefaults.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
@@ -55,6 +57,15 @@ internal sealed class OrchestratorDbContextSeed(
 
         await SeedBuiltInPoliciesAsync(context, cancellationToken);
         await SeedBuiltInPlacementRulesAsync(context, cancellationToken);
+
+        // Documentation read before search was built has no index, and a search language changed since the last
+        // start makes the index of every page wrong: both are indexed again from the store, with no repository read
+        // again (ADR021). A start with nothing to do does nothing.
+        var index = services.GetRequiredService<IDocumentationIndex>();
+        await index.UseLanguageAsync(cancellationToken);
+
+        if (await index.IndexMissingAsync(cancellationToken) > 0)
+            await context.SaveChangesAsync(cancellationToken);
 
         // Last, and only when asked for. The sample organization is optional demonstration data, whereas
         // everything above is what the service cannot run without — so it is seeded after the principals it

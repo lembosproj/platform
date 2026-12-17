@@ -1,0 +1,61 @@
+::deep.portal-search-content {
+    padding-top: 16px;
+}
+
+.portal-search-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 12px 0 8px;
+}
+
+/* What was found scrolls inside the dialog, so the field and the chips stay where they are. */
+.portal-search-results {
+    max-height: min(60vh, 640px);
+    overflow-y: auto;
+    margin: 0 -8px;
+}
+
+.portal-search-group + .portal-search-group {
+    margin-top: 8px;
+}
+
+.portal-search-group-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 16px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+}
+
+.portal-search-hit {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 8px 16px;
+    border-radius: var(--mud-default-borderradius);
+    color: inherit;
+    text-decoration: none;
+}
+
+.portal-search-hit:hover,
+.portal-search-hit.selected {
+    background: var(--mud-palette-action-default-hover);
+}
+
+.portal-search-hit-title {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.portal-search-hit-detail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--mud-typography-body2-size);
+}

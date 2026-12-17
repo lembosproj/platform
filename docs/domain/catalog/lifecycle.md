@@ -39,6 +39,26 @@ handed out as the current contract.
 Content is frozen at publish. An archived Api refuses new spec versions, since publishing a contract
 for something no longer offered would be a promise nobody intends to keep.
 
+## Documentation
+
+A `Documentation` is made the first time a source is set for its entity, and keeps its row when the source is removed.
+Its reads follow the ask-and-answer shape of a connection check:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Asked: SetSource / RequestRead
+    Asked --> Reading: StartRead
+    Reading --> Read: CompleteRead
+    Reading --> Failed: FailRead
+    Reading --> Reading: StartRead, after half an hour
+    Read --> Asked: RequestRead
+    Failed --> Asked: RequestRead
+```
+
+An ask made while a read runs stays open when the read ends, and the next read starts from it. `CompleteRead` takes
+the snapshot and clears the failure; `FailRead` keeps the snapshot. Removing the source removes the snapshot and the
+open ask.
+
 ---
 
 ← [Catalog — Structural Model](./structural-model.md) · [Domain index](../README.md) · [Catalog — Behaviors](./behaviors.md) →

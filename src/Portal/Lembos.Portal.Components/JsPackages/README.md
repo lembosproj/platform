@@ -12,6 +12,9 @@ npm test
 | --- | --- | --- | --- |
 | `codemirror.min.js` | content hash | this directory's `src/` | bundled with esbuild, an ES module |
 | `editor-chunks/*.js` | in the name | split from `codemirror.min.js` | bundled with esbuild |
+| `diagrams.min.js` | content hash | this directory's `src/diagrams.js` and `mermaid` | bundled with esbuild, an ES module |
+| `diagram-chunks/*.js` | in the name | split from `diagrams.min.js` | bundled with esbuild |
+| `diagrams.min.js.LICENSE.txt` | — | the packages the bundle was built from | written by the build: each licence, and each notices file a package carries |
 | `rapidoc-min.js` | 15.0.0 | `rapidoc` | copied |
 | `rapidoc-min.js.LICENSE.txt` | 15.0.0 | `rapidoc` | copied: the notices of the code RapiDoc bundles |
 
@@ -26,6 +29,16 @@ editor. What only some editors need is a chunk it imports when one of them opens
 the API playground, is fetched by no other page. Each chunk is named by a hash of its content, so it is cached until
 it changes, and `npm run build` removes the chunks of the build before. Published builds also carry Brotli and gzip
 copies of every file, which `MapStaticAssets` serves; a development build's copies are not compressed.
+
+**A documentation page's code uses the editor.** Each fenced block is shown read-only, without line numbers, in the
+grammar its fence names. The languages documentation is mostly written in beyond the catalog's own — shell, C#,
+Python and the others listed in `src/editor.js` — are legacy modes imported as chunks the first time a page shows one.
+
+**The diagrams are split too.** `diagrams.min.js` draws the Mermaid blocks of a Docs tab's page (ADR021), and
+`portal.js` imports it only for a page that has one. Mermaid imports each type of diagram as a chunk of its own, so a
+flowchart fetches no sequence diagram's code. Its notices are in `diagrams.min.js.LICENSE.txt`, written from what the
+build read: each package's licence, and the third-party notices a package carries for code it vendors, as Mermaid's
+packages do.
 
 **codemirror-json-schema's markdown renderer is replaced** by `src/plain-markdown.js` at build time. The library
 imports markdown-it and Shiki for every validation message, and Shiki starts loading themes and a grammar as soon as

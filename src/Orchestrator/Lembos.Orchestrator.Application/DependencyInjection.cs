@@ -9,12 +9,14 @@ using Lembos.Orchestrator.Application.Automation.Webhooks;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 using Lembos.Orchestrator.Application.Behaviors;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Delivery.Instances;
 using Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Application.Delivery.States;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
 using Lembos.Orchestrator.Application.Governance.Policies;
 using Lembos.Orchestrator.Application.Organization.Notifications;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.WorkflowTriggers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -95,6 +97,7 @@ public static class DependencyInjection
         services.AddScoped<ILocalTriggerHandler, ReleaseDestinationsTrigger>();
         services.AddScoped<ILocalTriggerHandler, StartConnectionCheckTrigger>();
         services.AddScoped<ILocalTriggerHandler, StartInspectTrigger>();
+        services.AddScoped<ILocalTriggerHandler, StartDocumentationReadTrigger>();
         services.AddScoped<ILocalTriggerHandler, WorkflowProgressTrigger>();
         services.AddScoped<ILocalTriggerHandler, PassGraceTrigger>();
         services.AddScoped<ILocalTriggerHandler, SlotEmptiedTrigger>();
@@ -119,6 +122,12 @@ public static class DependencyInjection
         // No scheduled drift checks, for a host that says nothing about them; the host that reads the platform's
         // settings replaces it.
         services.TryAddSingleton(DriftCheckInterval.Off);
+
+        // How much of a folder a documentation read takes, at their defaults, for a host that says nothing about
+        // them; the host that reads the platform's settings replaces them.
+        services.TryAddSingleton(DocumentationLimits.Default);
+        services.TryAddSingleton(DocumentationSearchLanguage.Default);
+        services.AddScoped<DocumentationSubjects>();
 
         // No Portal origin, for a host that says nothing about one: an event a webhook is owed then fails saying so.
         // The host that reads its configuration replaces it.

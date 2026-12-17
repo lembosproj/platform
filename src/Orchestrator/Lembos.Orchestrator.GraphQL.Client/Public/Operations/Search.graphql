@@ -1,0 +1,111 @@
+# ── The Portal's search: everything the reader may read, by kind, or one entity's documentation (ADR017, ADR021) ──
+# One request for every kind. Each is asked for only when the reader may read it, so nothing is refused; the Portal
+# sets each flag from the person's permissions. Opened from a Docs tab, it asks for that entity's documentation alone.
+
+query SearchPortal(
+  $text: String!
+  $subjectId: UUID
+  $first: Int!
+  $documentation: Boolean!
+  $businessDomains: Boolean!
+  $softwareSystems: Boolean!
+  $components: Boolean!
+  $apis: Boolean!
+  $resources: Boolean!
+  $blueprints: Boolean!
+  $environments: Boolean!
+  $executionTargets: Boolean!
+  $policies: Boolean!
+  $groups: Boolean!
+  $users: Boolean!
+) {
+  searchDocumentation(text: $text, subjectId: $subjectId, first: $first) @include(if: $documentation) {
+    totalCount
+    nodes {
+      ...DocumentationMatchFields
+    }
+  }
+  businessDomains(search: $text, first: $first) @include(if: $businessDomains) {
+    totalCount
+    nodes {
+      id
+      name
+    }
+  }
+  softwareSystems(search: $text, first: $first) @include(if: $softwareSystems) {
+    totalCount
+    nodes {
+      id
+      name
+    }
+  }
+  components(search: $text, first: $first) @include(if: $components) {
+    totalCount
+    nodes {
+      id
+      name
+    }
+  }
+  apis(search: $text, first: $first) @include(if: $apis) {
+    totalCount
+    nodes {
+      id
+      name
+    }
+  }
+  resources(search: $text, first: $first) @include(if: $resources) {
+    totalCount
+    nodes {
+      id
+      name
+    }
+  }
+  blueprints(search: $text, first: $first) @include(if: $blueprints) {
+    totalCount
+    nodes {
+      id
+      name
+      description
+    }
+  }
+  environments(search: $text, first: $first) @include(if: $environments) {
+    totalCount
+    nodes {
+      id
+      name
+      description
+    }
+  }
+  executionTargets(search: $text, first: $first) @include(if: $executionTargets) {
+    totalCount
+    nodes {
+      id
+      qualifiedName
+      description
+    }
+  }
+  policies(search: $text, first: $first) @include(if: $policies) {
+    totalCount
+    nodes {
+      id
+      name
+      description
+    }
+  }
+  groups(search: $text, first: $first) @include(if: $groups) {
+    totalCount
+    nodes {
+      id
+      name
+      description
+    }
+  }
+  users(search: $text, first: $first) @include(if: $users) {
+    totalCount
+    nodes {
+      id
+      name
+      email
+    }
+  }
+}

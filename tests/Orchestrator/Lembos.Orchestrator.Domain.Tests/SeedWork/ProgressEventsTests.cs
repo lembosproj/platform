@@ -18,6 +18,8 @@ public class ProgressEventsTests
 
         Assert.AreSequenceEqual(
             [
+                "DocumentationReadRequestedDomainEvent",
+                "DocumentationReadStartedDomainEvent",
                 "GroupExecutionEndedDomainEvent",
                 "GroupExecutionReachedDomainEvent",
                 "InboxChangedDomainEvent",

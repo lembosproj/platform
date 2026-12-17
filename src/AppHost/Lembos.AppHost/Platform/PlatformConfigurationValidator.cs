@@ -27,6 +27,7 @@ internal static class PlatformConfigurationValidator
         ValidateTranscripts(platform, failures);
         ValidateAudit(platform, failures);
         ValidateDrift(platform, failures);
+        ValidateDocumentation(platform, failures);
         ValidateSampleData(platform, failures);
         ValidateSignIn(platform, failures);
         ValidateCredentials(platform, failures);
@@ -156,6 +157,40 @@ internal static class PlatformConfigurationValidator
         {
             failures.Add(
                 $"platform:drift:interval is {platform.Drift.Interval}. It must be zero, to turn the sweep off, or more.");
+        }
+    }
+
+    private static void ValidateDocumentation(PlatformConfig platform, List<string> failures)
+    {
+        // A limit of zero would refuse every folder, and read as documentation that is broken rather than turned off.
+        var documentation = platform.Documentation;
+
+        foreach (var (key, value) in new[]
+                 {
+                     ("maxPages", documentation.MaxPages),
+                     ("maxPageMegabytes", documentation.MaxPageMegabytes),
+                     ("maxImageMegabytes", documentation.MaxImageMegabytes),
+                     ("maxFolderMegabytes", documentation.MaxFolderMegabytes)
+                 })
+        {
+            if (value < 1)
+                failures.Add($"platform:documentation:{key} is {value}. It must be 1 or more.");
+        }
+
+        // A configuration Postgres does not have would fail every search, and every page the trigger indexes.
+        string[] languages =
+        [
+            "simple", "arabic", "armenian", "basque", "catalan", "danish", "dutch", "english", "finnish", "french",
+            "german", "greek", "hindi", "hungarian", "indonesian", "irish", "italian", "lithuanian", "nepali",
+            "norwegian", "portuguese", "romanian", "russian", "serbian", "spanish", "swedish", "tamil", "turkish",
+            "yiddish"
+        ];
+
+        if (!languages.Contains(documentation.SearchLanguage?.Trim().ToLowerInvariant() ?? string.Empty))
+        {
+            failures.Add(
+                $"platform:documentation:searchLanguage is '{documentation.SearchLanguage}'. It must be a Postgres text "
+                + $"search configuration: {string.Join(", ", languages)}.");
         }
     }
 

@@ -1,4 +1,5 @@
 using DispatchR;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Catalog.Resources;
 using Lembos.Orchestrator.GraphQL.Execution;
 
@@ -117,6 +118,36 @@ public static partial class ResourceMutations
             await mediator.SendAsync<RestoreResourceCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ResourcePayload.Of, ResourcePayload.Refused);
+
+    /// <summary>
+    /// Sets where the resource's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetResourceDocumentationSourceCommand>]
+    public static Task<ResourcePayload> SetResourceDocumentationSourceAsync(
+        SetResourceDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetResourceDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ResourcePayload.Of, ResourcePayload.Refused);
+
+    /// <summary>Reads the resource's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshResourceDocumentationCommand>]
+    public static Task<ResourcePayload> RefreshResourceDocumentationAsync(
+        RefreshResourceDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshResourceDocumentationCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ResourcePayload.Of, ResourcePayload.Refused);
+
     private static async Task<ResourceModel?> Reread(
         Guid id,
         IMediator mediator,

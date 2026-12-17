@@ -1,0 +1,127 @@
+@*
+    Search everything the person may read, from the bar (ADR017): documentation, and each kind of entity by its name.
+    What is found is grouped by kind, the first few of each, best first; a chip narrows the search to one kind, which
+    then shows more of it. The arrow keys move through what is found and Enter opens it, so a person who typed can
+    keep typing. Kinds the person may not read are neither searched nor offered.
+*@
+
+<MudDialog Class="portal-search" ContentClass="portal-search-content">
+    <DialogContent>
+        @* The keys are read here, from the field's own key presses as they bubble, so the list moves while typing. *@
+        <div @onkeydown="@OnKeyDownAsync">
+            <MudTextField T="string" @ref="_field" Value="@_text" ValueChanged="@OnTextChanged" DebounceInterval="200"
+                          Immediate="true" Clearable="true" Variant="Variant.Outlined" Placeholder="@(Scoped ? $"Search this {Scope!.Noun}'s documentation" : "Search Lembos")"
+                          Adornment="Adornment.Start" AdornmentIcon="@LembosIcons.Ui.Search"
+                          aria-label="Search Lembos" aria-controls="portal-search-results"
+                          aria-activedescendant="@SelectedId" />
+        </div>
+
+        <div class="portal-search-kinds" role="group" aria-label="What to search">
+            @if (Scope is { } scope)
+            {
+                <MudChip T="string" Size="Size.Small" Icon="@LembosIcons.Documentation"
+                         Variant="@(Scoped ? Variant.Filled : Variant.Outlined)" Color="@(Scoped ? Color.Primary : Color.Default)"
+                         OnClick="@(() => ScopeAsync(true))">
+                    This @scope.Noun's documentation
+                </MudChip>
+                <MudChip T="string" Size="Size.Small" Variant="@(Scoped ? Variant.Outlined : Variant.Filled)"
+                         Color="@(Scoped ? Color.Default : Color.Primary)" OnClick="@(() => ScopeAsync(false))">
+                    Everywhere
+                </MudChip>
+            }
+            @if (!Scoped)
+            {
+                @if (Scope is null)
+                {
+                    <MudChip T="string" Size="Size.Small" Variant="@(_only is null ? Variant.Filled : Variant.Outlined)"
+                             Color="@(_only is null ? Color.Primary : Color.Default)" OnClick="@(() => NarrowAsync(null))">
+                        All
+                    </MudChip>
+                }
+                @foreach (var kind in _kinds)
+                {
+                    <MudChip T="string" Size="Size.Small" Icon="@kind.Icon"
+                             Variant="@(_only == kind ? Variant.Filled : Variant.Outlined)"
+                             Color="@(_only == kind ? Color.Primary : Color.Default)"
+                             OnClick="@(() => NarrowAsync(_only == kind && Scope is not null ? null : kind))">
+                        @kind.Label
+                    </MudChip>
+                }
+            }
+        </div>
+
+        <div id="portal-search-results" class="portal-search-results" aria-live="polite">
+            @if (!HasWords)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary pa-4">
+                    Type two letters or more. Documentation is searched by its words, everything else by its name.
+                    Ctrl K, or Cmd K, opens this from anywhere.
+                </MudText>
+            }
+            else if (_error is { } error)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="ma-2">@error</MudAlert>
+            }
+            else if (_groups.Count == 0 && _busy)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_groups.Count == 0)
+            {
+                <EmptyState Title="Nothing found" Icon="@LembosIcons.Ui.SearchOff"
+                            Description="Nothing you may read has those words. Try fewer words, or other ones." />
+            }
+            else
+            {
+                @if (_busy)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+                }
+                @foreach (var group in _groups)
+                {
+                    <section class="portal-search-group" @key="group.Kind.Key">
+                        <div class="portal-search-group-head">
+                            <MudIcon Icon="@group.Kind.Icon" Size="Size.Small" />
+                            <MudText Typo="Typo.overline">@group.Kind.Label</MudText>
+                            <CountPill Total="@group.Total" Label="@($"{group.Total} found")" />
+                            <MudSpacer />
+                            @if (Scoped)
+                            {
+                            }
+                            else if (group.Total > group.Hits.Count && group.Kind.SeeAllHref(_text!) is { } seeAll)
+                            {
+                                <MudLink Href="@seeAll" Typo="Typo.caption" OnClick="@Close">See all</MudLink>
+                            }
+                            else if (group.Total > group.Hits.Count && _only is null)
+                            {
+                                <MudLink Typo="Typo.caption" OnClick="@(() => NarrowAsync(group.Kind))">More</MudLink>
+                            }
+                        </div>
+                        @foreach (var hit in group.Hits)
+                        {
+                            var selected = _selected == IndexOf(hit);
+
+                            @if (hit.Match is { } match)
+                            {
+                                <DocumentationMatchView @key="hit.Key" Id="@IdOf(hit)" Match="@match" Href="@hit.Href"
+                                                        ShowSubjects="@(!Scoped)" Selected="@selected" OnPicked="@Close"
+                                                        Searched="@_text" />
+                            }
+                            else
+                            {
+                                <a @key="hit.Key" id="@IdOf(hit)" href="@hit.Href" @onclick="@Close"
+                                   class="@($"portal-search-hit {(selected ? "selected" : null)}")">
+                                    <span class="portal-search-hit-title">@hit.Title</span>
+                                    @if (hit.Detail is { Length: > 0 } detail)
+                                    {
+                                        <span class="portal-search-hit-detail mud-text-secondary">@detail</span>
+                                    }
+                                </a>
+                            }
+                        }
+                    </section>
+                }
+            }
+        </div>
+    </DialogContent>
+</MudDialog>

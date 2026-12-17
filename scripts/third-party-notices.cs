@@ -138,6 +138,9 @@ output.Append("""
     - CodeMirror, Lezer, graphql-js and the other packages bundled into the Portal's code editor:
       src/Portal/Lembos.Portal.Components/wwwroot/js/codemirror.min.js.LICENSE.txt, served beside the bundle.
 
+    - Mermaid, its diagram packages and the code they carry, drawing the Docs tab's diagrams:
+      src/Portal/Lembos.Portal.Components/wwwroot/js/diagrams.min.js.LICENSE.txt, served beside the bundle.
+
     - RapiDoc and the packages it bundles: src/Portal/Lembos.Portal.Components/wwwroot/js/rapidoc-min.js.LICENSE.txt,
       served beside it.
 

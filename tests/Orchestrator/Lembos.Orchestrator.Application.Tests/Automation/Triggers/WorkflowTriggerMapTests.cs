@@ -6,6 +6,7 @@ using Lembos.Orchestrator.Application.Automation.Triggers;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
@@ -808,5 +809,42 @@ public class WorkflowTriggerMapTests
         Assert.AreEqual($"inspect-{workflowId:N}-1", trigger.WorkflowId);
         Assert.AreEqual(new InspectRequest(workflowId, 1),
             System.Text.Json.JsonSerializer.Deserialize<InspectRequest>(trigger.Payload, WorkflowTrigger.ArgumentJson));
+    }
+
+    // Why: an ask that reached nothing leaves the Docs tab saying "Reading" with no read coming; one decided anywhere
+    // but in order per documentation could start two reads at once.
+    [TestMethod]
+    public void AReadAsked_StartsTheDocumentationsRead_OneAtATime()
+    {
+        var documentationId = Guid.CreateVersion7();
+
+        var trigger = WorkflowTriggerMap.For(
+            new DocumentationReadRequestedDomainEvent(documentationId, CatalogEntityTypes.Component, Guid.CreateVersion7(), "x"),
+            correlationId: null);
+
+        Assert.IsNotNull(trigger);
+        Assert.AreEqual(PlatformWorkflows.StartDocumentationRead, trigger.WorkflowType);
+        Assert.AreEqual($"documentation-{documentationId}", trigger.PartitionKey);
+        Assert.AreEqual(new StartDocumentationReadRequest(documentationId),
+            System.Text.Json.JsonSerializer.Deserialize<StartDocumentationReadRequest>(trigger.Payload, WorkflowTrigger.ArgumentJson));
+    }
+
+    // Why: the read runs under an id of its own, so a redelivered start finds the read already running.
+    [TestMethod]
+    public void AReadStarted_RunsOnTheExecutionQueue_UnderAnIdOfTheRead()
+    {
+        var documentationId = Guid.CreateVersion7();
+        var readId = Guid.CreateVersion7();
+
+        var trigger = WorkflowTriggerMap.For(
+            new DocumentationReadStartedDomainEvent(documentationId, CatalogEntityTypes.Component, Guid.CreateVersion7(), readId),
+            correlationId: null);
+
+        Assert.IsNotNull(trigger);
+        Assert.AreEqual(PlatformWorkflows.ReadDocumentation, trigger.WorkflowType);
+        Assert.AreEqual(PlatformWorkflows.ExecutionQueue, trigger.TaskQueue);
+        Assert.AreEqual($"read-documentation-{readId:N}", trigger.WorkflowId);
+        Assert.AreEqual(new ReadDocumentationRequest(documentationId, readId),
+            System.Text.Json.JsonSerializer.Deserialize<ReadDocumentationRequest>(trigger.Payload, WorkflowTrigger.ArgumentJson));
     }
 }

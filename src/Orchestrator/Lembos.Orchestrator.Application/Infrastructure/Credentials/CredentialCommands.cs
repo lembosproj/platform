@@ -11,6 +11,7 @@ using Lembos.Orchestrator.Application.Infrastructure.ExecutionTargets;
 using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Webhooks;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Governance.AuditLogs;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
@@ -462,6 +463,51 @@ internal sealed class IssueSourceCredentialCommandHandler(
         CredentialHandlers.AuditIssue(
             auditLog, principal.PrincipalId, credential, CredentialPurpose.SourceAccess, address, request.Reason,
             version.Id);
+
+        return await broker.IssueForSourceAsync(credential, source.Type, address, cancellationToken);
+    }
+}
+
+/// <summary>
+/// What a documentation read checks out its repository with. Null when no credential opens the repository, and the read
+/// then goes on without one.
+/// </summary>
+/// <remarks>
+/// The same credentials and prefixes as a blueprint's source (ADR018): a repository the platform can open for a
+/// blueprint, it can open for documentation. It is named by the read, never by a URL, so a caller obtains a credential
+/// only for a source an entity's documentation records, and only while that read runs.
+/// </remarks>
+[RequiresPermission(InternalPermissionNames.Execution.SourceCredentials)]
+public sealed record IssueDocumentationCredentialCommand(Guid DocumentationId, Guid ReadId, string? Reason = null)
+    : ICommand<IssueDocumentationCredentialCommand, CredentialAccess?>;
+
+internal sealed class IssueDocumentationCredentialCommandHandler(
+    IDocumentationReader documentation,
+    ICredentialRepository repository,
+    ICredentialBroker broker,
+    IAuditLogRepository auditLog,
+    ICurrentPrincipal principal)
+    : IRequestHandler<IssueDocumentationCredentialCommand, ValueTask<CredentialAccess?>>
+{
+    public async ValueTask<CredentialAccess?> Handle(IssueDocumentationCredentialCommand request, CancellationToken cancellationToken)
+    {
+        var read = await documentation.GetByIdAsync(request.DocumentationId, cancellationToken)
+                   ?? throw new NotFoundException("Documentation", request.DocumentationId);
+
+        if (read.ReadId != request.ReadId || read.Source is null)
+            throw new OrchestratorDomainException("This documentation read is no longer running, so nothing is issued for it.");
+
+        var source = read.Source.ToGitSource();
+        var credentials = await repository.GetOpeningAsync(source.Type, cancellationToken);
+
+        if (Credential.MostSpecificFor(credentials, source) is not { } credential)
+            return null;
+
+        var address = SourceAddress.Normalize(source.Address);
+
+        CredentialHandlers.AuditIssue(
+            auditLog, principal.PrincipalId, credential, CredentialPurpose.SourceAccess, address,
+            request.Reason ?? $"documentation of the {read.Subject.Type}");
 
         return await broker.IssueForSourceAsync(credential, source.Type, address, cancellationToken);
     }

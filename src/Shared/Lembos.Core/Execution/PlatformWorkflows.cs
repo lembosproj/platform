@@ -91,6 +91,8 @@ public static class PlatformWorkflows
 
     public static string InspectWorkflowId(Guid workflowId, int attempt) => $"inspect-{workflowId:N}-{attempt}";
 
+    public static string ReadDocumentationWorkflowId(Guid readId) => $"read-documentation-{readId:N}";
+
     /// <summary>
     /// Makes the provision workflow that builds a newly published environment version: its foundation, then its slots
     /// (ADR012). Handled in the Orchestrator.
@@ -147,6 +149,18 @@ public static class PlatformWorkflows
     /// declares, and records it in batches, the last of which imports it where an author asked (ADR018).
     /// </summary>
     public const string Inspect = "InspectWorkflow";
+
+    /// <summary>
+    /// Starts the read of an entity's documentation that was asked for, when no other read of it runs. Handled in the
+    /// Orchestrator.
+    /// </summary>
+    public const string StartDocumentationRead = "StartDocumentationReadWorkflow";
+
+    /// <summary>
+    /// Runs one read of an entity's documentation: checks its folder out at the ref, through source access, and sends
+    /// the pages and images to the Orchestrator, which keeps them as the documentation's snapshot.
+    /// </summary>
+    public const string ReadDocumentation = "ReadDocumentationWorkflow";
 
     /// <summary>
     /// Runs the plan half of one instance step group: works out the configuration, prepares the workspace, plans, and
@@ -300,6 +314,12 @@ public sealed record CheckConnectionRequest(Guid WorkflowId, int Attempt);
 public sealed record StartInspectRequest(Guid SourceInterfaceId);
 
 public sealed record InspectRequest(Guid WorkflowId, int Attempt);
+
+/// <remarks>Only an id, as with a check's start, so it reads the source set when it is made.</remarks>
+public sealed record StartDocumentationReadRequest(Guid DocumentationId);
+
+/// <param name="ReadId">The read the Orchestrator started. Anything recorded for another read is dropped.</param>
+public sealed record ReadDocumentationRequest(Guid DocumentationId, Guid ReadId);
 
 /// <summary>
 /// Run one half of one instance step group, or stop it. The group's steps are read from its workflow.

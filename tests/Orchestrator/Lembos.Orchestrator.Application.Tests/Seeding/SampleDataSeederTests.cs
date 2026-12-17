@@ -120,6 +120,31 @@ public class SampleDataSeederTests
         Assert.AreEqual(Northwind.EnvironmentsOn(SampleDataConfig.Aws).Length, await context.Environments.CountAsync(TestContext.CancellationToken));
     }
 
+    // Why: a sample entity with no documentation shows an empty Docs tab, and one pointed at a folder with no page opens
+    // on a failed read. Every one is pointed somewhere, and the platform area at Lembos's own documentation, whose
+    // diagrams are the point of showing it.
+    [TestMethod]
+    public async Task EveryCatalogEntityAndBlueprint_NamesItsDocumentation_AndAsksForARead()
+    {
+        // Given / When
+        await SeedAsync();
+
+        // Then
+        await using var context = _database.NewContext();
+        var documentation = await context.Documentation.AsNoTracking().ToListAsync(TestContext.CancellationToken);
+        var expected = Northwind.BusinessDomains.Length + Northwind.SoftwareSystems.Length + Northwind.Apis.Length
+                       + Northwind.ResourcesOn(SampleDataConfig.Aws).Length + Northwind.Components.Length
+                       + Northwind.Blueprints.Length;
+
+        Assert.HasCount(expected, documentation);
+        Assert.IsTrue(documentation.All(each => each.Source is not null && each.ReadRequestedAt is not null));
+
+        var observability = await context.SoftwareSystems.AsNoTracking()
+            .SingleAsync(system => system.Name.Name == "observability", TestContext.CancellationToken);
+        var platform = documentation.Single(each => each.Subject.Id == observability.Id).Source!;
+        Assert.AreEqual(SampleSources.LembosRepository, platform.Repository);
+    }
+
     // Why: Azure modules are tried against the local emulator as AWS ones are, with nothing for a developer to set up; a
     // subscription seeded with no service principal, or a principal pointed anywhere else, would fail its first check.
     [TestMethod]

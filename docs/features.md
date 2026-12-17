@@ -26,10 +26,24 @@ different places without the catalog having to describe every case.
   that a spec version in service reads cannot be removed, so a published version never loses what it reads.
 - **Contracts with history**: an API's specification is versioned, because a consumer integrated
   against version 1 needs to see what it agreed to after version 2 lands.
+- **Documentation from the team's repository**: a business domain, software system, component, API, resource or
+  blueprint names a folder of Markdown in a Git repository, at a branch or tag. Lembos reads it through the source
+  access it already has for blueprints, keeps a snapshot pinned to the commit it read, and shows it in the entity's
+  Docs tab, with the pages beside the one open. It is read when the source is set and when a person asks; a read
+  that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
+  a page cannot run code in a reader's browser or make it call another host; its Mermaid diagrams are drawn and its
+  GitHub alerts are shown as alerts. All the documentation a person may read is searched from the Portal's search,
+  and a Docs tab searches its own; a match names the page, the heading and every entity that shows it, and opens the
+  page there with the words marked.
+- **Search across the Portal**: a search at the start of the bar, or Ctrl K (Cmd K on a Mac) from anywhere, looks
+  through documentation and the names of business domains, software systems, components, APIs, resources, blueprints,
+  environments, execution targets, policies, groups and people, as far as the person may read each. What it finds
+  is grouped by kind, and a kind's chip narrows it to that kind. The arrow keys move through it and Enter opens it.
 
 **Modelled by** [Catalog](./domain/catalog/README.md) — BusinessDomain, SoftwareSystem, Component, Api,
-ApiSpecVersion, Resource · **Reasoning**
-[ADR003](./architecture-decisions/adr003-domain-modeling.md)
+ApiSpecVersion, Resource, Documentation · **Reasoning**
+[ADR003](./architecture-decisions/adr003-domain-modeling.md),
+[ADR021](./architecture-decisions/adr021-documentation-from-team-repositories.md)
 
 ## 2. Versioned Building Blocks
 

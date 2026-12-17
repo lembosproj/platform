@@ -6,6 +6,7 @@ using Lembos.Orchestrator.Application.Automation.Webhooks.Events;
 using Lembos.Orchestrator.GraphQL;
 using Lembos.Orchestrator.GraphQL.Execution;
 using Lembos.Orchestrator.Infrastructure;
+using Lembos.Orchestrator.Infrastructure.Docs;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 using Lembos.Orchestrator.Infrastructure.Transcripts;
@@ -121,6 +122,10 @@ builder.Services.AddAuditRetention(config.Audit);
 // ── Drift checks ──
 // How old a placement's latest drift check may be (ADR005). The Worker's schedule asks; this service decides what is due.
 builder.Services.AddDriftChecks(config.Drift);
+
+// ── Documentation ──
+// How much of a team's documentation folder a read takes (ADR021).
+builder.Services.AddDocumentationLimits(config.Documentation);
 
 // ── Webhooks ──
 // Where every webhook event says it comes from, and where its links lead: the Portal's public origin (ADR020).

@@ -335,6 +335,12 @@ public static class LembosIcons
         /// <summary>The next page of a list, on a phone's pager.</summary>
         public static readonly string NextPage = PhosphorGlyphs.Regular.CaretRight;
 
+        /// <summary>
+        /// The word found next, on a page a search opened; turned over by its button for the one before, which is the
+        /// same caret pointing up.
+        /// </summary>
+        public static readonly string NextFound = PhosphorGlyphs.Regular.CaretDown;
+
         /// <summary>A pill or a button that opens a menu under it.</summary>
         public static readonly string Dropdown = PhosphorGlyphs.Regular.CaretDown;
 

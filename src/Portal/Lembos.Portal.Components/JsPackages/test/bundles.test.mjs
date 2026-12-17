@@ -24,7 +24,7 @@ const types = { ".js": "text/javascript", ".txt": "text/plain", ".graphql": "tex
 const page = `<!doctype html>
 <meta charset="utf-8">
 <body>
-  <div id="json"></div><div id="yaml"></div><div id="query"></div><div id="diff"></div><div id="openapi"></div>
+  <div id="json"></div><div id="yaml"></div><div id="query"></div><div id="diff"></div><div id="openapi"></div><div id="docs"></div><div id="page"></div>
   <script type="module">
     import * as portal from "${js}portal.js";
     window.portal = portal;
@@ -147,6 +147,95 @@ test("RapiDoc renders an OpenAPI document", async () => {
     const doc = document.querySelector("#openapi rapi-doc");
     return doc?.shadowRoot?.textContent.includes("/orders") && doc.shadowRoot.textContent.includes("List the orders");
   }, null, { timeout: 10000 });
+});
+
+test("a documentation page's Mermaid blocks are drawn, strictly, and one that does not parse stays code", async () => {
+  await tab.evaluate(() => {
+    const block = text => {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.className = "language-mermaid";
+      code.textContent = text;
+      pre.append(code);
+      return pre;
+    };
+    const docs = document.getElementById("docs");
+    docs.append(
+      block("flowchart LR\n  A[Read] --> B[Kept]"),
+      block("flowchart LR\n  A[\"<img src=x onerror=window.ran=1>\"] --> B"),
+      block("this is not a diagram ((("));
+  });
+
+  assert.equal(await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("docs"), false)), true);
+
+  assert.equal(await tab.locator("#docs pre.documentation-diagram svg").count(), 2, "the diagrams were not drawn");
+  assert.equal(await tab.locator("#docs pre > code.language-mermaid").count(), 1, "the broken diagram is not kept as code");
+  assert.equal(await tab.locator("#docs img").count(), 0, "a label's HTML became markup");
+  assert.equal(await tab.evaluate(() => window.ran), undefined, "a label's script ran");
+
+  // A click opens it larger, fitted to the window; zoom makes it wider, Fit puts it back, and Escape closes it.
+  const diagram = tab.locator("#docs pre.documentation-diagram").first();
+  await diagram.click();
+  const viewer = diagram.locator("dialog.documentation-diagram-viewer");
+  assert.equal(await viewer.evaluate(dialog => dialog.open), true, "the diagram did not open larger");
+  const width = () => viewer.locator(".documentation-diagram-stage > svg").evaluate(svg => parseFloat(svg.style.width));
+  const fitted = await width();
+  assert.ok(fitted > 0, "the diagram was not fitted to the window");
+  await viewer.getByRole("button", { name: "Zoom in" }).click();
+  assert.ok(Math.abs(await width() - fitted * 1.25) < 1, "zooming in did not make it wider");
+  await viewer.getByRole("button", { name: "Fit to the window" }).click();
+  assert.ok(Math.abs(await width() - fitted) < 1, "Fit did not put it back");
+  await tab.keyboard.press("Escape");
+  assert.equal(await viewer.evaluate(dialog => dialog.open), false, "Escape did not close it");
+
+  // The theme changes in place, from the source each drawing keeps.
+  await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("docs"), true));
+  assert.equal(await tab.locator("#docs pre.documentation-diagram[data-theme='dark']").count(), 2);
+});
+
+test("a documentation page's code is shown in the read-only editor, highlighted by its fence's language", async () => {
+  await tab.evaluate(() => {
+    const block = (language, text) => {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      if (language) code.className = `language-${language}`;
+      code.textContent = text;
+      pre.append(code);
+      return pre;
+    };
+    document.getElementById("page").append(
+      block("yaml", "replicas: 2\nimage: order-api\n"),
+      block("bash", "kubectl get pods --namespace ordering\n"),
+      block(null, "plain text, no language\n"));
+  });
+
+  assert.equal(await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("page"), false)), true);
+
+  assert.equal(await tab.locator("#page pre.documentation-code .cm-editor").count(), 3, "the blocks are not in the editor");
+  assert.ok(await tab.locator("#page pre.documentation-code").nth(0).locator(".cm-content span[class]").count() > 0,
+    "the YAML is not highlighted");
+  assert.ok(await tab.locator("#page pre.documentation-code").nth(1).locator(".cm-content span[class]").count() > 0,
+    "the shell command is not highlighted");
+  assert.equal(await tab.locator("#page .cm-gutters").count(), 0, "a snippet has a gutter");
+});
+
+test("the words a search looked for are marked on the page it opened, whole, and not in code", async () => {
+  await tab.evaluate(() => {
+    const page = document.createElement("div");
+    page.id = "found";
+    page.innerHTML = "<p>Every slot drains, and a <em>drain</em> ends.</p><p><code>drain</code></p>";
+    document.body.append(page);
+  });
+
+  const marks = () => tab.locator("#found mark.documentation-found").allTextContents();
+
+  await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("found"), false, ["drain"], false));
+  assert.deepEqual(await marks(), ["drains", "drain"]);
+
+  // Shown again with no words, as another page is, it is left as it was written.
+  await tab.evaluate(() => window.portal.showDocumentationPage(document.getElementById("found"), false, [], false));
+  assert.deepEqual(await marks(), []);
+  assert.equal(await tab.locator("#found p").first().innerHTML(), "Every slot drains, and a <em>drain</em> ends.");
 });
 
 test("nothing logged an error", () => {

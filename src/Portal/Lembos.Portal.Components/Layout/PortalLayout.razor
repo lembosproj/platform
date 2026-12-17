@@ -7,6 +7,13 @@
     <NavigationMenu>
         <PortalNavigation />
     </NavigationMenu>
+    <Search>
+        <AuthorizeView>
+            <Authorized>
+                <PortalSearchButton />
+            </Authorized>
+        </AuthorizeView>
+    </Search>
     <Actions>
         <PermissionView Permission="@PermissionNames.OrganizationNotificationsRead">
             <NotificationBell />
@@ -24,6 +31,11 @@
     </AccountMenu>
     <ChildContent>
         <PageProgress />
+        <AuthorizeView>
+            <Authorized>
+                <PortalSearchShortcut />
+            </Authorized>
+        </AuthorizeView>
         @Body
     </ChildContent>
 </AppChrome>

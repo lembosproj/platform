@@ -1,6 +1,7 @@
 using Lembos.Core.Authorization;
 using Lembos.Core.Execution;
 using Lembos.Platform.Worker.Workflows.Checks.Hosting;
+using Lembos.Platform.Worker.Workflows.Documentation.Hosting;
 using Lembos.Platform.Worker.Workflows.Hosting;
 using Lembos.Platform.Worker.Workflows.Inspection.Hosting;
 using Lembos.Platform.Worker.Workflows.InstanceStepGroups.Hosting;
@@ -38,6 +39,7 @@ internal sealed class ExecutionWorker : IQueueWorker
 
         context.AddCheckConnectionWorkflow();
         context.AddInspectWorkflow();
+        context.AddReadDocumentationWorkflow();
         context.AddInstanceStepGroupWorkflows();
         context.AddWorkflowStepEndings();
         context.AddGroupLiveness();

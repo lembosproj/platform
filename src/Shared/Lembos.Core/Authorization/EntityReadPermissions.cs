@@ -31,6 +31,11 @@ public static class EntityReadPermissions
             ["api"] = PermissionNames.CatalogApisRead,
             ["resource"] = PermissionNames.CatalogResourcesRead,
 
+            // An entity's documentation is read under the entity's own permission. Announced under the components', the
+            // type most documentation is about: an announcement says only that something moved, and what moved is read
+            // as its entity is.
+            ["documentation"] = PermissionNames.CatalogComponentsRead,
+
             // Delivery
             ["environment"] = PermissionNames.DeliveryEnvironmentsRead,
             ["environment-version"] = PermissionNames.DeliveryEnvironmentsRead,

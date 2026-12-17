@@ -1,5 +1,6 @@
 using DispatchR;
 using Lembos.Orchestrator.Application.Catalog.Components;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.GraphQL.Execution;
 
 namespace Lembos.Orchestrator.GraphQL.Catalog.Components;
@@ -142,6 +143,36 @@ public static partial class ComponentMutations
             await mediator.SendAsync<RestoreComponentCommand, Guid>(input, cancellationToken);
             return await Reread(input.Id, mediator, cancellationToken);
         }, ComponentPayload.Of, ComponentPayload.Refused);
+
+    /// <summary>
+    /// Sets where the component's documentation is read from, and reads it; an empty repository removes it. Follow its
+    /// <c>documentation</c> for the read.
+    /// </summary>
+    [Operation<SetComponentDocumentationSourceCommand>]
+    public static Task<ComponentPayload> SetComponentDocumentationSourceAsync(
+        SetComponentDocumentationSourceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<SetComponentDocumentationSourceCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
+
+    /// <summary>Reads the component's documentation again. Follow its <c>documentation</c> for the read.</summary>
+    [Operation<RefreshComponentDocumentationCommand>]
+    public static Task<ComponentPayload> RefreshComponentDocumentationAsync(
+        RefreshComponentDocumentationCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            await mediator.SendAsync<RefreshComponentDocumentationCommand, Guid>(input, cancellationToken);
+            return await Reread(input.Id, mediator, cancellationToken);
+        }, ComponentPayload.Of, ComponentPayload.Refused);
+
     private static async Task<ComponentModel?> Reread(
         Guid id,
         IMediator mediator,

@@ -1,0 +1,35 @@
+@*
+    The documentation's pages as their folders hold them: a folder's own pages, then each folder inside it as a group
+    that opens and closes. The group that holds the page open starts open, and every other starts closed, so a folder of
+    fifty pages lists a dozen lines.
+*@
+
+<ul class="documentation-tree">
+    @foreach (var listed in Tree.Pages)
+    {
+        <li @key="listed.Path">
+            <a class="@(IsOpen(listed.Path) ? "open" : null)" href="@HrefOf(listed.Path)"
+               aria-current="@(IsOpen(listed.Path) ? "page" : null)" title="@listed.Path">@listed.Label</a>
+        </li>
+    }
+    @foreach (var folder in Tree.Folders)
+    {
+        <li @key="folder.Path" class="documentation-folder">
+            <details open="@(folder.Holds(OpenPath))">
+                <summary>@folder.Name</summary>
+                <DocumentationTreeView Tree="@folder" OpenPath="@OpenPath" HrefOf="@HrefOf" />
+            </details>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public DocumentationTree Tree { get; set; } = null!;
+
+    /// <summary>The page open, whose link is marked and whose folders start open.</summary>
+    [Parameter] public string? OpenPath { get; set; }
+
+    [Parameter, EditorRequired] public Func<string, string> HrefOf { get; set; } = null!;
+
+    private bool IsOpen(string path) => string.Equals(OpenPath, path, StringComparison.Ordinal);
+}

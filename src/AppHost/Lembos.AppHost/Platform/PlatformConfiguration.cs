@@ -251,6 +251,20 @@ internal sealed class PlatformConfiguration
         foreach (var component in new[] { "orchestrator", "worker" })
             manifest.Add(PlatformSetting.Literal(component, "Drift:Interval", options.Drift.Interval.ToString()));
 
+        // ── Documentation ──
+        // The Orchestrator alone: it hands the limits to each read, and holds a snapshot to them (ADR021).
+        var documentation = options.Documentation;
+
+        manifest.Add(PlatformSetting.Literal(
+            "orchestrator", "Documentation:MaxPages", documentation.MaxPages.ToString(CultureInfo.InvariantCulture)));
+        manifest.Add(PlatformSetting.Literal(
+            "orchestrator", "Documentation:MaxPageMegabytes", documentation.MaxPageMegabytes.ToString(CultureInfo.InvariantCulture)));
+        manifest.Add(PlatformSetting.Literal(
+            "orchestrator", "Documentation:MaxImageMegabytes", documentation.MaxImageMegabytes.ToString(CultureInfo.InvariantCulture)));
+        manifest.Add(PlatformSetting.Literal(
+            "orchestrator", "Documentation:MaxFolderMegabytes", documentation.MaxFolderMegabytes.ToString(CultureInfo.InvariantCulture)));
+        manifest.Add(PlatformSetting.Literal("orchestrator", "Documentation:SearchLanguage", documentation.SearchLanguage));
+
         // ── Sample data ──
         // The Orchestrator alone, which seeds it. Where the emulators listen is this host's to say (AppHost.cs).
         var sample = options.SampleData;

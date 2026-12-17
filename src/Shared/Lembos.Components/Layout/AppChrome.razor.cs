@@ -28,6 +28,12 @@ public partial class AppChrome : ComponentBase, IBrowserViewportObserver, IAsync
     /// </summary>
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    /// <summary>
+    /// The host's search, at the start of the bar before the trail on a desktop, and beside the actions on a phone. A
+    /// slot for the same reason as <see cref="Actions"/>: what it searches is the host's.
+    /// </summary>
+    [Parameter] public RenderFragment? Search { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     /// <summary>The host app's version, not this library's, read once for the life of the process.</summary>

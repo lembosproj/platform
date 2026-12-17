@@ -5,6 +5,7 @@ using Lembos.Orchestrator.Application.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Apis;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Application.Catalog.Components;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Catalog.Resources;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Delivery.Environments;
@@ -28,6 +29,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
@@ -50,6 +52,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Organization.Users;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.Automation;
 using Lembos.Orchestrator.Infrastructure.Delivery;
+using Lembos.Orchestrator.Infrastructure.Docs;
 using Lembos.Orchestrator.Infrastructure.Notifications;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
@@ -121,6 +124,13 @@ public static class DependencyInjection
     /// <remarks>Replaces the Application's default, which checks nothing.</remarks>
     public static IServiceCollection AddDriftChecks(this IServiceCollection services, DriftConfig config) =>
         services.Replace(ServiceDescriptor.Singleton(new DriftCheckInterval(config.Interval)));
+
+    /// <summary>How much of a documentation folder a read takes, and the language it is searched in (ADR021).</summary>
+    /// <remarks>Replaces the Application's defaults.</remarks>
+    public static IServiceCollection AddDocumentationLimits(this IServiceCollection services, DocumentationConfig config) =>
+        services
+            .Replace(ServiceDescriptor.Singleton(config.ToLimits()))
+            .Replace(ServiceDescriptor.Singleton(new DocumentationSearchLanguage(config.SearchLanguage)));
 
     /// <summary>
     /// How long the audit trail keeps an entry, and how many entries of each entity it keeps whatever their age
@@ -242,6 +252,8 @@ public static class DependencyInjection
         services.AddScoped<ICredentialRepository, CredentialRepository>();
         services.AddScoped<ISourceInterfaceRepository, SourceInterfaceRepository>();
         services.AddScoped<ISourceInterfaceReader>(provider => provider.GetRequiredService<ISourceInterfaceRepository>());
+        services.AddScoped<IDocumentationRepository, DocumentationRepository>();
+        services.AddScoped<IDocumentationReader>(provider => provider.GetRequiredService<IDocumentationRepository>());
         services.AddScoped<IEnvironmentRepository, EnvironmentRepository>();
         services.AddScoped<IInstanceSpecRepository, InstanceSpecRepository>();
         services.AddScoped<IEnvironmentInstanceRepository, EnvironmentInstanceRepository>();
@@ -260,6 +272,12 @@ public static class DependencyInjection
         services.TryAddSingleton<ITranscriptObjects>(provider =>
             new FileTranscriptObjects(provider.GetRequiredService<TranscriptsConfig>().Directory));
         services.TryAddScoped<ITranscriptStore, TranscriptStore>();
+
+        // A documentation snapshot's pages and images are kept beside the transcripts, in the same store (ADR013).
+        services.TryAddScoped<IDocumentationStore, DocumentationStore>();
+        services.TryAddScoped<IDocumentationPages, DocumentationPages>();
+        services.TryAddScoped<IDocumentationIndex, DocumentationIndex>();
+        services.TryAddScoped<IDocumentationSearch, DocumentationSearch>();
 
         // ── State the platform keeps ──
         // Its bytes beside the transcripts, encrypted under a purpose of their own; access to it a token under another
@@ -299,6 +317,7 @@ public static class DependencyInjection
         services.AddScoped<IComponentReadStore, ComponentReadStore>();
         services.AddScoped<IResourceReadStore, ResourceReadStore>();
         services.AddScoped<IApiReadStore, ApiReadStore>();
+        services.AddScoped<IDocumentationReadStore, DocumentationReadStore>();
         services.AddScoped<IUserReadStore, UserReadStore>();
         services.AddScoped<IServiceAccountReadStore, ServiceAccountReadStore>();
         services.AddScoped<IGroupReadStore, GroupReadStore>();

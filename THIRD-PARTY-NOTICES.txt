@@ -42,6 +42,9 @@ Written by scripts/third-party-notices.sh from the restore graphs of the five se
 - CodeMirror, Lezer, graphql-js and the other packages bundled into the Portal's code editor:
   src/Portal/Lembos.Portal.Components/wwwroot/js/codemirror.min.js.LICENSE.txt, served beside the bundle.
 
+- Mermaid, its diagram packages and the code they carry, drawing the Docs tab's diagrams:
+  src/Portal/Lembos.Portal.Components/wwwroot/js/diagrams.min.js.LICENSE.txt, served beside the bundle.
+
 - RapiDoc and the packages it bundles: src/Portal/Lembos.Portal.Components/wwwroot/js/rapidoc-min.js.LICENSE.txt,
   served beside it.
 
@@ -149,6 +152,7 @@ KubernetesClient                                                   21.0.41   Apa
 LibGit2Sharp                                                       0.32.0    MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324   MIT; libgit2: GPL-2.0 WITH linking exception
 MailKit                                                            5.1.0     MIT
+Markdig                                                            1.6.0     BSD-2-Clause
 Microsoft.AspNetCore.App.Internal.Assets                           10.0.16   MIT
 Microsoft.AspNetCore.Authentication.OpenIdConnect                  10.0.16   MIT
 Microsoft.AspNetCore.DataProtection.EntityFrameworkCore            10.0.16   MIT

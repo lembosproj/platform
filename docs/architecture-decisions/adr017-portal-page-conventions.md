@@ -284,6 +284,11 @@ a slot goes through `EnvironmentLinks.Slot`, which opens the Allocation tab with
 to what it names, and a workflow's entry to its subject's Activity with the workflow open (`workflow` on each entry,
 worked out by the server).
 
+A page open on an entity's Docs tab is `?tab=docs&doc=…`, its path in the documentation's folder, and the folder's
+first page where it names none. `doc` rather than `page`, which a list tab's paging already uses. A link between pages
+of the documentation is such an address, which the Orchestrator writes into the page it renders
+([ADR021](./adr021-documentation-from-team-repositories.md)).
+
 ### Repeated page mechanics live in the base classes
 
 `LembosComponentBase`, `LembosPageBase`, `EntityListPageBase<T>` and `EntityDetailPageBase<T>` carry what
@@ -311,6 +316,13 @@ click on a module in the app's rail, changes the words and the rows and keeps th
 that replaces it on a phone are both rendered and arranged by CSS, so the frame has its final shape in the first
 paint. On a desktop the rail's box reaches the window's bottom with the results card, and the room under the kinds
 holds the Lembos mark, faint and decorative, where it fits.
+
+The bar starts with the Portal's search (`PortalSearchButton`, a slot of the shared chrome), which Ctrl K or Cmd K
+also opens from anywhere (`PortalSearchShortcut`, rendered once). It looks through documentation and the kinds a
+person may read, by name, in one request whose parts are each asked for only when the person holds their read
+permission, so nothing is refused. What it finds is grouped by kind, a few of each, and a chip narrows it to one
+kind, which then shows more; a kind's "See all" opens its list with the same words. A Docs tab opens the same search
+narrowed to its entity's documentation, which a chip widens to everything.
 
 While a page reads something the reader waits for, the app bar fills with a light tint from the left
 (`PageProgress`, fed by `PageActivity`). It appears only after a short delay, because most reads answer before it
@@ -483,6 +495,9 @@ It is the dialog provider's default in the shared layout rather than an option p
 dialog's own buttons belong in `DialogActions`, not in its content, or they scroll away from the foot. Once a sheet
 saves, the page reads its entity again quietly, as an announcement would, so the reader keeps their place on a long
 page; it goes back to its loading state only where the entity is gone or cannot be read.
+
+The search is an exception of its own: it opens at the top centre, as a search does elsewhere, because it acts on nothing
+on the page and the reader's eye is on what they type.
 
 A dialog opened from inside a sheet — a group's Cancel from its steps sheet, a confirmation from a form — is the
 exception. A second full-height sheet would cover the first, and the reader would confirm something they can

@@ -65,6 +65,49 @@ function languageFor(contentType) {
 
 const isJson = contentType => (contentType || "").toLowerCase().includes("json");
 
+/** A fenced block's language, as Markdown names it, by the media type the grammars above are picked by. */
+const fencedTypes = {
+  json: "application/json", yaml: "application/yaml", yml: "application/yaml", xml: "application/xml",
+  html: "application/xml", proto: "application/proto", protobuf: "application/proto", graphql: "application/graphql",
+  gql: "application/graphql", hcl: "application/hcl", terraform: "application/hcl", tf: "application/hcl"
+};
+
+/**
+ * The languages a team's documentation is mostly written in, beyond the catalog's own. Each is a chunk imported the
+ * first time a page shows one, so no other page downloads it.
+ */
+const fencedModes = {
+  sh: () => import("@codemirror/legacy-modes/mode/shell").then(m => m.shell),
+  bash: () => import("@codemirror/legacy-modes/mode/shell").then(m => m.shell),
+  shell: () => import("@codemirror/legacy-modes/mode/shell").then(m => m.shell),
+  zsh: () => import("@codemirror/legacy-modes/mode/shell").then(m => m.shell),
+  console: () => import("@codemirror/legacy-modes/mode/shell").then(m => m.shell),
+  dockerfile: () => import("@codemirror/legacy-modes/mode/dockerfile").then(m => m.dockerFile),
+  csharp: () => import("@codemirror/legacy-modes/mode/clike").then(m => m.csharp),
+  cs: () => import("@codemirror/legacy-modes/mode/clike").then(m => m.csharp),
+  java: () => import("@codemirror/legacy-modes/mode/clike").then(m => m.java),
+  kotlin: () => import("@codemirror/legacy-modes/mode/clike").then(m => m.kotlin),
+  js: () => import("@codemirror/legacy-modes/mode/javascript").then(m => m.javascript),
+  javascript: () => import("@codemirror/legacy-modes/mode/javascript").then(m => m.javascript),
+  ts: () => import("@codemirror/legacy-modes/mode/javascript").then(m => m.typescript),
+  typescript: () => import("@codemirror/legacy-modes/mode/javascript").then(m => m.typescript),
+  python: () => import("@codemirror/legacy-modes/mode/python").then(m => m.python),
+  py: () => import("@codemirror/legacy-modes/mode/python").then(m => m.python),
+  go: () => import("@codemirror/legacy-modes/mode/go").then(m => m.go),
+  sql: () => import("@codemirror/legacy-modes/mode/sql").then(m => m.standardSQL),
+  toml: () => import("@codemirror/legacy-modes/mode/toml").then(m => m.toml),
+  powershell: () => import("@codemirror/legacy-modes/mode/powershell").then(m => m.powerShell),
+  ps1: () => import("@codemirror/legacy-modes/mode/powershell").then(m => m.powerShell)
+};
+
+/** The grammar for a fenced block's language; none, so plain text, for a language not listed here. */
+async function fencedLanguage(fence) {
+  const name = (fence || "").toLowerCase();
+  if (fencedTypes[name]) return languageFor(fencedTypes[name]);
+  const load = fencedModes[name];
+  return load ? StreamLanguage.define(await load()) : [];
+}
+
 /**
  * Wraps a lint source so it says nothing about a document nobody has written yet.
  *
@@ -94,6 +137,8 @@ const unlessBlank = source => view =>
  * @param {string}      options.maxHeight    CSS length; grows to the document, scrolls past this
  * @param {object}      options.schema       JSON Schema to validate against, editable JSON only
  * @param {string}      options.graphqlSchemaUrl  a GraphQL schema to complete and check a query against, editable only
+ * @param {string}      options.fence        a fenced block's language, as Markdown names it, instead of the media type
+ * @param {boolean}     options.compact      no line numbers and no folding: a snippet in a page of documentation
  * @param {string}      options.label        what a screen reader calls the editor
  * @param {function}    options.onRun        called on Ctrl/Cmd+Enter, editable only
  * @param {function}    options.onChange     debounced, editable only
@@ -105,7 +150,9 @@ export async function create(id, host, options) {
   // arrive. A separate chunk, so pages without a query editor never download the GraphQL language service.
   const queryLanguage = !readOnly && options.graphqlSchemaUrl
     ? await import("./graphql-support.js").then(module => module.graphqlSupport(options.graphqlSchemaUrl))
-    : null;
+    : options.fence !== undefined
+      ? await fencedLanguage(options.fence)
+      : null;
 
   destroy(id);
   host.innerHTML = "";
@@ -117,8 +164,8 @@ export async function create(id, host, options) {
     // Numbered whether or not it can be edited. A specification is a document people quote at each other —
     // a review, a ticket, a message asking what line 240 means — and a reader who cannot cite a line has to
     // describe its contents instead.
-    lineNumbers(),
-    foldGutter(),
+    // A snippet in a page of documentation is not quoted by its line, and a gutter beside three lines is clutter.
+    ...(options.compact ? [] : [lineNumbers(), foldGutter()]),
     syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
     queryLanguage ?? languageFor(options.contentType),
     EditorView.lineWrapping,

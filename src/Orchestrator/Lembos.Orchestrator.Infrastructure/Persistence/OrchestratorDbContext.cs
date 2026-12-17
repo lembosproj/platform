@@ -11,6 +11,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Apis;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
+using Lembos.Orchestrator.Domain.Aggregates.Catalog.Docs;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Resources;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
@@ -68,6 +69,7 @@ public class OrchestratorDbContext(DbContextOptions<OrchestratorDbContext> optio
     public DbSet<ExecutionTarget> ExecutionTargets => Set<ExecutionTarget>();
     public DbSet<Credential> Credentials => Set<Credential>();
     public DbSet<SourceInterface> SourceInterfaces => Set<SourceInterface>();
+    public DbSet<Documentation> Documentation => Set<Documentation>();
 
     // ── Organization ──
     /// <summary>

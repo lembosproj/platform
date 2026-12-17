@@ -79,6 +79,11 @@
                     </MudGrid>
                 </MudTabPanel>
 
+                @* The documentation its team keeps beside its code, read at a commit (ADR021). *@
+                <MudTabPanel Text="Docs" Icon="@LembosIcons.Documentation" IconColor="Color.Default">
+                    <DocumentationTab Of="@DocumentedEntity.BusinessDomain" SubjectId="@Id" />
+                </MudTabPanel>
+
                 <MudTabPanel Text="Contents" Tag="@(ContentsTotal)" ToolTip="@Counts.Whole(ContentsTotal)" Icon="@LembosIcons.BusinessDomain" IconColor="Color.Info">
                     @*
                         Child domains and software systems in one table. A domain parents both, and
@@ -158,7 +163,7 @@
     private int _contentsAsked;
 
     protected override IReadOnlyList<string> Tabs =>
-        [TabKeys.Overview, TabKeys.Contents, TabKeys.Audit];
+        [TabKeys.Overview, TabKeys.Docs, TabKeys.Contents, TabKeys.Audit];
 
     protected override EntityType Type => EntityTypes.BusinessDomains;
 

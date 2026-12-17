@@ -1,0 +1,9 @@
+@*
+    The search's button, at the start of the bar before the trail. It opens the dialog that searches everything the
+    person may read (ADR017); PortalSearchShortcut opens the same with Ctrl K, or Cmd K on a Mac.
+*@
+
+<MudTooltip Text="Search · Ctrl K">
+    <MudIconButton Icon="@LembosIcons.Ui.Search" Color="Color.Inherit" OnClick="@OpenAsync" Class="mr-2"
+                   aria-label="Search" aria-keyshortcuts="Control+K Meta+K" />
+</MudTooltip>

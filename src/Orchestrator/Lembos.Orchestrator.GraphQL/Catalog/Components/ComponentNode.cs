@@ -1,9 +1,11 @@
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Catalog;
 using Lembos.Orchestrator.Application.Catalog.Components;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.Application.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Application.Organization.Groups;
+using Lembos.Orchestrator.GraphQL.Catalog.Docs;
 using Lembos.Orchestrator.GraphQL.Catalog.SoftwareSystems;
 using Lembos.Orchestrator.GraphQL.Execution;
 using Lembos.Orchestrator.GraphQL.Infrastructure.Blueprints;
@@ -70,5 +72,36 @@ public static partial class ComponentNode
         CancellationToken cancellationToken) =>
         component.ParentComponentId is { } id
             ? await componentById.LoadAsync(id, cancellationToken)
+            : null;
+
+    /// <summary>
+    /// The component's documentation, read from the repository it names; null where no source is set. Whoever may read the
+    /// component may read it.
+    /// </summary>
+    [FieldPermission(PermissionNames.CatalogComponentsRead)]
+    public static async Task<DocumentationModel?> GetDocumentationAsync(
+        [Parent] ComponentModel component,
+        IDocumentationBySubjectIdDataLoader documentationBySubjectId,
+        CancellationToken cancellationToken) =>
+        await documentationBySubjectId.LoadAsync(component.Id, cancellationToken);
+
+    /// <summary>
+    /// One page of the component's documentation, rendered as safe HTML with its headings; null where there is no such page.
+    /// </summary>
+    /// <param name="path">The page's path, as <c>documentation.snapshot.pages</c> lists it. Null opens the first page.</param>
+    /// <param name="pageHref">
+    /// What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    /// <c>{path}</c> where the page's path goes. Null links to the page's path itself.
+    /// </param>
+    [FieldPermission(PermissionNames.CatalogComponentsRead)]
+    public static async Task<DocumentationPageContentModel?> GetDocumentationPageAsync(
+        [Parent] ComponentModel component,
+        string? path,
+        string? pageHref,
+        IDocumentationBySubjectIdDataLoader documentationBySubjectId,
+        [Service] IDocumentationPages pages,
+        CancellationToken cancellationToken) =>
+        await documentationBySubjectId.LoadAsync(component.Id, cancellationToken) is { } documentation
+            ? await pages.ReadPageAsync(documentation.Id, path, pageHref, cancellationToken)
             : null;
 }

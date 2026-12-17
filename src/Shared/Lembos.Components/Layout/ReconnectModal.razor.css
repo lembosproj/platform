@@ -27,6 +27,13 @@
     max-width: min(90vw, 24rem);
 }
 
+/* showModal() gives the dialog the focus, and some browsers ring a focused dialog as they would a control. It is a
+   message, not something to act on, so it has no ring; its Retry button keeps the keyboard's. */
+#components-reconnect-modal:focus,
+#components-reconnect-modal:focus-visible {
+    outline: none;
+}
+
 /* showModal() centres the dialog and provides the backdrop; this only sets its shade so the page behind
    reads as unavailable rather than merely tinted. */
 #components-reconnect-modal::backdrop {

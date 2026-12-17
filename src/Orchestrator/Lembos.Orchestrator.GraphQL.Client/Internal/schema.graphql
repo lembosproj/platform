@@ -321,6 +321,11 @@ type Query {
     @authorize(policy: "permission:infrastructure:artifacts:read")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  "What a documentation read checks out, and up to which limits; null once it is not the read running."
+  documentationRead(documentationId: UUID!, readId: UUID!): DocumentationRead
+    @authorize(policy: "permission:internal:execution:workflows")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   drainWorkflow(attempt: Int, id: UUID!): Workflow
     @authorize(policy: "permission:delivery:environments:read")
     @tag(name: "automation")
@@ -773,6 +778,34 @@ type Query {
   ): RoleConnection!
     @authorize(policy: "permission:organization:roles:read")
     @tag(name: "organization")
+    @listSize(
+      assumedSize: 50
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+  """
+  Searches the documentation the caller may read, best match first: all of it, or one entity's. Each match names
+  the page, the heading it is under, the line it matched, and every entity that shows the page.
+  """
+  searchDocumentation(
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "The entity whose documentation alone is searched; all of it when left out."
+    subjectId: UUID
+    "Words to find, a \"quoted phrase\", or -a word to leave out."
+    text: String!
+  ): DocumentationMatchConnection!
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "catalog")
     @listSize(
       assumedSize: 50
       slicingArguments: ["first", "last"]
@@ -1569,6 +1602,11 @@ type Mutation {
     @authorize(policy: "permission:internal:directory:credential")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  "What a documentation read checks its repository out with, or null when no credential opens it."
+  issueDocumentationCredential(input: IssueDocumentationCredentialInput!): CredentialAccessPayload!
+    @authorize(policy: "permission:internal:execution:source-credentials")
+    @tag(name: "infrastructure")
+    @cost(weight: "10")
   "Issues short-lived credentials for one target. The only field that returns anything usable."
   issueExecutionTargetSession(input: IssueExecutionTargetSessionInput!): ExecutionTargetSessionPayload!
     @authorize(policy: "permission:internal:execution:target-sessions")
@@ -1764,6 +1802,14 @@ type Mutation {
     @authorize(policy: "permission:internal:directory:reads")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  """
+  Records how a documentation read ended. The payload's count is one where it was recorded, and zero where the read
+  was no longer the one running.
+  """
+  recordDocumentationRead(input: RecordDocumentationReadInput!): CountPayload!
+    @authorize(policy: "permission:internal:checks:record")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   recordDrift(input: RecordDriftInput!): IdPayload!
     @authorize(policy: "permission:internal:execution:workflows")
     @tag(name: "automation")
@@ -1833,6 +1879,40 @@ type Mutation {
   redeliverWebhookDelivery(input: RedeliverWebhookDeliveryInput!): IdPayload!
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
+    @cost(weight: "10")
+  "Reads the API's documentation again. Follow its documentation for the read."
+  refreshApiDocumentation(input: RefreshApiDocumentationInput!): ApiPayload!
+    @authorize(policy: "permission:catalog:apis:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  "Reads the blueprint's documentation again. Follow its documentation for the read."
+  refreshBlueprintDocumentation(input: RefreshBlueprintDocumentationInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  "Reads the business domain's documentation again. Follow its documentation for the read."
+  refreshBusinessDomainDocumentation(
+    input: RefreshBusinessDomainDocumentationInput!
+  ): BusinessDomainPayload!
+    @authorize(policy: "permission:catalog:domains:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  "Reads the component's documentation again. Follow its documentation for the read."
+  refreshComponentDocumentation(input: RefreshComponentDocumentationInput!): ComponentPayload!
+    @authorize(policy: "permission:catalog:components:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  "Reads the resource's documentation again. Follow its documentation for the read."
+  refreshResourceDocumentation(input: RefreshResourceDocumentationInput!): ResourcePayload!
+    @authorize(policy: "permission:catalog:resources:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  "Reads the software system's documentation again. Follow its documentation for the read."
+  refreshSoftwareSystemDocumentation(
+    input: RefreshSoftwareSystemDocumentationInput!
+  ): SoftwareSystemPayload!
+    @authorize(policy: "permission:catalog:systems:write")
+    @tag(name: "catalog")
     @cost(weight: "10")
   "Registers how the platform proves who it is, and optionally the first type of source the credential opens."
   registerCredential(input: RegisterCredentialInput!): CredentialPayload!
@@ -2163,6 +2243,14 @@ type Mutation {
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
+  """
+  Sets where the API's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setApiDocumentationSource(input: SetApiDocumentationSourceInput!): ApiPayload!
+    @authorize(policy: "permission:catalog:apis:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   "Sets the document of a draft spec version: inline, or by where it lives."
   setApiSpecDraftDocument(input: SetApiSpecDraftDocumentInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
@@ -2170,6 +2258,14 @@ type Mutation {
     @cost(weight: "10")
   setApiSpecDraftNotes(input: SetApiSpecDraftNotesInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  """
+  Sets where the blueprint's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setBlueprintDocumentationSource(input: SetBlueprintDocumentationSourceInput!): BlueprintPayload!
+    @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "catalog")
     @cost(weight: "10")
   """
@@ -2229,7 +2325,25 @@ type Mutation {
     @authorize(policy: "permission:infrastructure:blueprints:write")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  """
+  Sets where the business domain's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setBusinessDomainDocumentationSource(
+    input: SetBusinessDomainDocumentationSourceInput!
+  ): BusinessDomainPayload!
+    @authorize(policy: "permission:catalog:domains:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   setComponentDependencies(input: SetComponentDependenciesInput!): ComponentPayload!
+    @authorize(policy: "permission:catalog:components:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
+  """
+  Sets where the component's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setComponentDocumentationSource(input: SetComponentDocumentationSourceInput!): ComponentPayload!
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
@@ -2357,9 +2471,27 @@ type Mutation {
     @authorize(policy: "permission:catalog:resources:write")
     @tag(name: "catalog")
     @cost(weight: "10")
+  """
+  Sets where the resource's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setResourceDocumentationSource(input: SetResourceDocumentationSourceInput!): ResourcePayload!
+    @authorize(policy: "permission:catalog:resources:write")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   setRolePermissions(input: SetRolePermissionsInput!): RolePayload!
     @authorize(policy: "permission:organization:roles:manage")
     @tag(name: "organization")
+    @cost(weight: "10")
+  """
+  Sets where the software system's documentation is read from, and reads it; an empty repository removes it. Follow its
+  documentation for the read.
+  """
+  setSoftwareSystemDocumentationSource(
+    input: SetSoftwareSystemDocumentationSourceInput!
+  ): SoftwareSystemPayload!
+    @authorize(policy: "permission:catalog:systems:write")
+    @tag(name: "catalog")
     @cost(weight: "10")
   settleQuietGroupExecution(input: SettleQuietGroupExecutionInput!): IdPayload!
     @authorize(policy: "permission:internal:execution:workflows")
@@ -2381,6 +2513,11 @@ type Mutation {
   skipGrace(input: SkipGraceInput!): IdPayload!
     @authorize(policy: "permission:automation:workflows:write")
     @tag(name: "automation")
+    @cost(weight: "10")
+  "Keeps files of a running documentation read. The payload counts the files kept."
+  stageDocumentationFiles(input: StageDocumentationFilesInput!): CountPayload!
+    @authorize(policy: "permission:internal:checks:record")
+    @tag(name: "catalog")
     @cost(weight: "10")
   "Starts a spec version as a draft — empty, or from another version's document."
   startApiSpecDraft(input: StartApiSpecDraftInput!): ApiPayload!
@@ -2705,6 +2842,25 @@ type Api {
   "What declares a dependency on this Api. Its own row does not hold these edges."
   dependents: [CatalogDependent!]!
     @authorize(policy: "permission:catalog:components:read")
+    @cost(weight: "10")
+  """
+  The API's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  API may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:catalog:apis:read")
+    @cost(weight: "10")
+  "One page of the API's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
+    @authorize(policy: "permission:catalog:apis:read")
     @cost(weight: "10")
   id: UUID!
   """
@@ -3501,6 +3657,25 @@ type Blueprint {
   audit: Audit!
   deprecationReason: String
   description: String
+  """
+  The blueprint's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  blueprint may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:infrastructure:blueprints:read")
+    @cost(weight: "10")
+  "One page of the blueprint's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
+    @authorize(policy: "permission:infrastructure:blueprints:read")
+    @cost(weight: "10")
   id: UUID!
   "The newest version that can run: published, available, and matching its digest."
   latestRunnableVersion: BlueprintVersion
@@ -3562,6 +3737,25 @@ type BlueprintPayload implements Payload {
 "A business domain as a caller reads it."
 type BusinessDomain {
   audit: Audit!
+  """
+  The business domain's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  business domain may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:catalog:domains:read")
+    @cost(weight: "10")
+  "One page of the business domain's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
+    @authorize(policy: "permission:catalog:domains:read")
+    @cost(weight: "10")
   id: UUID!
   metadata: CatalogMetadata!
   name: String!
@@ -3848,6 +4042,25 @@ type Component {
     @cost(weight: "10")
   "What declares a dependency on this component. Its own row does not hold these edges."
   dependents: [CatalogDependent!]!
+    @authorize(policy: "permission:catalog:components:read")
+    @cost(weight: "10")
+  """
+  The component's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  component may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:catalog:components:read")
+    @cost(weight: "10")
+  "One page of the component's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
     @authorize(policy: "permission:catalog:components:read")
     @cost(weight: "10")
   id: UUID!
@@ -4355,6 +4568,163 @@ type DirectoryCheck implements CredentialCheckRequest {
   address: String!
   "The CredentialPurpose checked."
   purpose: String!
+}
+
+"""
+An entity's documentation: where it is read from, what the last successful read found, and why the last read
+failed, if it did.
+"""
+type Documentation {
+  id: UUID!
+  "The last read, when it failed. A read that succeeds clears it."
+  lastFailure: DocumentationFailure
+  "Whether a read is asked for or running. The documentation shown stays until one succeeds."
+  reading: Boolean!
+  "The last successful read. Null until one succeeds."
+  snapshot: DocumentationSnapshot
+  source: DocumentationSource
+  subjectId: UUID!
+}
+
+"Why the last read failed. The documentation read before it is still shown."
+type DocumentationFailure {
+  failedAt: DateTime!
+  message: String!
+  source: DocumentationSource!
+}
+
+"A heading of a page, for its outline."
+type DocumentationHeading {
+  "The heading's id in the page's HTML, which a link to #anchor opens at."
+  anchor: String!
+  "From 1, the page's title, to 6."
+  level: Int!
+  text: String!
+}
+
+"""
+A place in the documentation that matched a search: the page, the heading, the words, and every entity that shows
+the page.
+"""
+type DocumentationMatch {
+  "The heading's id on the rendered page, which opens the page at it."
+  anchor: String
+  """
+  The line the match is in, cut to a sentence or two around it. Null when its page could not be read from the store:
+  the database keeps no text to show instead.
+  """
+  excerpt: String
+  "The heading the match is under; null for the text before the page's first heading."
+  heading: String
+  id: UUID!
+  "Where the search's words are in the excerpt."
+  marks: [DocumentationMatchMark!]!
+  pageTitle: String!
+  "The page's path, which opens it."
+  path: String!
+  """
+  The entities the reader may read that show this page: one, or several where their sources name the same folder at
+  the same commit. By name.
+  """
+  subjects: [DocumentationMatchSubject!]!
+}
+
+"A connection to a list of items."
+type DocumentationMatchConnection {
+  "A list of edges."
+  edges: [DocumentationMatchEdge!]
+  "A flattened list of the nodes"
+  nodes: [DocumentationMatch!]
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "Identifies the total count of items in the connection."
+  totalCount: Int! @cost(weight: "10")
+}
+
+type DocumentationMatchEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: DocumentationMatch!
+}
+
+"Where a match's words are in its excerpt, to be marked."
+type DocumentationMatchMark {
+  length: Int!
+  start: Int!
+}
+
+"An entity that shows a matched page in its Docs tab."
+type DocumentationMatchSubject {
+  id: UUID!
+  "The entity's qualified name."
+  name: String!
+  """
+  The page's path in this entity's documentation, which opens it there. Entities that read the same repository from
+  different folders reach one page by different paths.
+  """
+  path: String!
+  "The entity's type: component, api, blueprint and the rest."
+  type: String!
+}
+
+"A page of the documentation, as its list shows it."
+type DocumentationPage {
+  "Its path in the folder, which opens it."
+  path: String!
+  "Its first heading, or its file name where it has none."
+  title: String!
+}
+
+"One page of the documentation, rendered."
+type DocumentationPageContent {
+  headings: [DocumentationHeading!]!
+  """
+  The page as HTML, rendered and made safe by Lembos: no HTML the page itself wrote, no scripts or styles, links only
+  to https:, mailto: or another page of the folder, and images only from the snapshot.
+  """
+  html: String!
+  path: String!
+  title: String!
+}
+
+"What a running read reads, and up to which limits."
+type DocumentationRead {
+  documentationId: UUID!
+  folder: String!
+  maxImageBytes: Long!
+  maxPageBytes: Long!
+  maxPages: Int!
+  maxSnapshotBytes: Long!
+  readId: UUID!
+  ref: String!
+  repository: String!
+}
+
+"What the last successful read found."
+type DocumentationSnapshot {
+  "The commit the ref named when it was read."
+  commit: String!
+  "The pages in the order they are listed: the folder's first page, then the rest by path."
+  pages: [DocumentationPage!]!
+  readAt: DateTime!
+  "The source it was read from, which may differ from the source set now."
+  source: DocumentationSource!
+}
+
+"Where an entity's documentation is read from."
+type DocumentationSource {
+  "The folder of Markdown in the repository; empty for its root."
+  folder: String!
+  """
+  The folder in the repository's web pages, where the host is one whose pages Lembos knows: GitHub and GitLab. Null
+  elsewhere.
+  """
+  folderUrl: String
+  "The branch or tag that is read."
+  ref: String!
+  "The Git repository, as it is cloned."
+  repository: String!
 }
 
 "The draft's newest preview."
@@ -8096,6 +8466,25 @@ type Resource {
   dependents: [CatalogDependent!]!
     @authorize(policy: "permission:catalog:components:read")
     @cost(weight: "10")
+  """
+  The resource's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  resource may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:catalog:resources:read")
+    @cost(weight: "10")
+  "One page of the resource's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
+    @authorize(policy: "permission:catalog:resources:read")
+    @cost(weight: "10")
   id: UUID!
   metadata: CatalogMetadata!
   name: String!
@@ -8956,6 +9345,25 @@ type SoftwareSystem {
     @authorize(policy: "permission:catalog:domains:read")
     @cost(weight: "10")
   businessDomainId: UUID
+  """
+  The software system's documentation, read from the repository it names; null where no source is set. Whoever may read the
+  software system may read it.
+  """
+  documentation: Documentation
+    @authorize(policy: "permission:catalog:systems:read")
+    @cost(weight: "10")
+  "One page of the software system's documentation, rendered as safe HTML with its headings; null where there is no such page."
+  documentationPage(
+    """
+    What a link to another page of the folder points to, a path or a query on the caller's own site, with
+    {path} where the page's path goes. Null links to the page's path itself.
+    """
+    pageHref: String
+    "The page's path, as documentation.snapshot.pages lists it. Null opens the first page."
+    path: String
+  ): DocumentationPageContent
+    @authorize(policy: "permission:catalog:systems:read")
+    @cost(weight: "10")
   id: UUID!
   metadata: CatalogMetadata!
   name: String!
@@ -11639,6 +12047,33 @@ input DiscardPolicyDraftInput {
   versionId: UUID!
 }
 
+"One file of a read, with its content."
+input DocumentationFileContentInput {
+  "The file's bytes, in base64."
+  content: String!
+  "Where the file is kept in the snapshot. The read numbers its files from zero."
+  index: Int!
+}
+
+"One page or image a read found, as the snapshot lists it."
+input DocumentationFileInput {
+  "Its size."
+  bytes: Long!
+  "Where its content was kept by stageDocumentationFiles."
+  index: Int!
+  "Its path in the folder, with forward slashes."
+  path: String!
+  "A page's first heading; null for an image."
+  title: String
+}
+
+"The source a read was made of, as it was when the read began."
+input DocumentationSourceInput {
+  folder: String
+  ref: String!
+  repository: String!
+}
+
 """
 Stops new work from being routed here and lets work that is already placed finish. Draining is the step that makes
 decommissioning safe: going straight to decommissioned would strand running work.
@@ -12018,6 +12453,16 @@ input IssueCredentialForIdentityCheckInput {
 input IssueDirectoryCredentialInput {
   "The GitHub organisation whose members are read."
   organization: String
+  reason: String
+}
+
+"""
+What a documentation read checks out its repository with. Null when no credential opens the repository, and the read
+then goes on without one.
+"""
+input IssueDocumentationCredentialInput {
+  documentationId: UUID!
+  readId: UUID!
   reason: String
 }
 
@@ -12661,6 +13106,24 @@ input RecordDirectoryReadInput {
 }
 
 """
+Records how a documentation read ended: the commit and files it found, which become the documentation shown, or
+why it failed, which is shown above the documentation read before. A read that is not the one running records
+nothing.
+"""
+input RecordDocumentationReadInput {
+  "The commit the ref named. Null when the read failed."
+  commit: String
+  documentationId: UUID!
+  "Why the read failed. Null when it succeeded."
+  failure: String
+  "The pages and images, each staged before. Null when the read failed."
+  files: [DocumentationFileInput!]
+  "The source the read checked out. A source changed since is read again, not taken."
+  readFrom: DocumentationSourceInput!
+  readId: UUID!
+}
+
+"""
 Records what a drift check's tool found changed outside Lembos, and keeps it on the instance as its latest
 finding. The instance reads as drifted while that finding describes what stands.
 """
@@ -12854,6 +13317,36 @@ input RecreateEnvironmentInstanceInput {
 
 "Sends a delivery again — the same event, under the same id — to the webhook's endpoint as it is now."
 input RedeliverWebhookDeliveryInput {
+  id: UUID!
+}
+
+"Reads the API's documentation again, from the source it names."
+input RefreshApiDocumentationInput {
+  id: UUID!
+}
+
+"Reads the blueprint's documentation again, from the source it names."
+input RefreshBlueprintDocumentationInput {
+  id: UUID!
+}
+
+"Reads the business domain's documentation again, from the source it names."
+input RefreshBusinessDomainDocumentationInput {
+  id: UUID!
+}
+
+"Reads the component's documentation again, from the source it names."
+input RefreshComponentDocumentationInput {
+  id: UUID!
+}
+
+"Reads the resource's documentation again, from the source it names."
+input RefreshResourceDocumentationInput {
+  id: UUID!
+}
+
+"Reads the software system's documentation again, from the source it names."
+input RefreshSoftwareSystemDocumentationInput {
   id: UUID!
 }
 
@@ -13419,6 +13912,14 @@ input SendWebhookTestEventInput {
   id: UUID!
 }
 
+"Sets where the API's documentation is read from, and reads it. An empty repository removes it."
+input SetApiDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
+}
+
 """
 The document of a draft: inline, or a link to where it lives. The two are ways to carry one thing, so the pair is
 sent whole. A draft that pointed at a URL and now carries a body loses the URL, and an omitted field cannot express
@@ -13438,6 +13939,17 @@ input SetApiSpecDraftNotesInput {
   expectedConcurrencyToken: Long
   id: UUID!
   versionId: UUID!
+}
+
+"""
+Sets where the blueprint's documentation is read from, and reads it. It is the blueprint's, not a version's. An
+empty repository removes it.
+"""
+input SetBlueprintDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
 }
 
 """
@@ -13532,9 +14044,25 @@ input SetBlueprintDraftToolInput {
   versionId: UUID!
 }
 
+"Sets where the business domain's documentation is read from, and reads it. An empty repository removes it."
+input SetBusinessDomainDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
+}
+
 input SetComponentDependenciesInput {
   dependencies: [CatalogDependencyInput!]!
   id: UUID!
+}
+
+"Sets where the component's documentation is read from, and reads it. An empty repository removes it."
+input SetComponentDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
 }
 
 """
@@ -13789,9 +14317,25 @@ input SetResourceDependenciesInput {
   id: UUID!
 }
 
+"Sets where the resource's documentation is read from, and reads it. An empty repository removes it."
+input SetResourceDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
+}
+
 input SetRolePermissionsInput {
   id: UUID!
   permissions: [String!]!
+}
+
+"Sets where the software system's documentation is read from, and reads it. An empty repository removes it."
+input SetSoftwareSystemDocumentationSourceInput {
+  folder: String
+  id: UUID!
+  ref: String
+  repository: String
 }
 
 """
@@ -13905,6 +14449,16 @@ input SshKeyInput {
   privateKey: String!
   "The SSH user — git when none is given."
   user: String
+}
+
+"""
+Keeps files of a running documentation read, before the read is recorded. Files of a read that is not the one
+running are dropped. Returns how many files were kept.
+"""
+input StageDocumentationFilesInput {
+  documentationId: UUID!
+  files: [DocumentationFileContentInput!]!
+  readId: UUID!
 }
 
 "One resource or object a deployment left standing, as its tool recorded it."

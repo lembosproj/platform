@@ -1,5 +1,6 @@
 using Lembos.Core.Authorization;
 using Lembos.Platform.Worker.Workflows.Checks.Hosting;
+using Lembos.Platform.Worker.Workflows.Documentation.Hosting;
 using Lembos.Platform.Worker.Workflows.Inspection.Hosting;
 using Temporalio.Extensions.Hosting;
 
@@ -42,5 +43,9 @@ internal sealed class CheckWorker(string taskQueue) : IQueueWorker
         // An inspect fetches what a check does, from the same fleet and for the same reason, and must not wait for a
         // tool step any more than a check may.
         context.AddInspectSteps();
+
+        // A documentation read is the same fetch from Git. It is sent to the module fleet's queue, and served on both
+        // so a deployment that splits the fleets differently loses nothing.
+        context.AddDocumentationReads();
     }
 }

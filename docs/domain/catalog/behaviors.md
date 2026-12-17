@@ -149,14 +149,42 @@ catalog entries depend on.
 Both checks are queries across aggregates, so they live in the Application layer. A domain method cannot make them
 without depending on a repository.
 
+## Set, read and show documentation
+
+`Documentation.SetSource(source, actor)` records where an entity's documentation is, and asks for a read. The same
+source again changes nothing; `null` removes the source and the snapshot. `RequestRead` asks again, and is refused when
+no source is set. Both are under the entity's write permission and reach, one command per type of entity
+(`SetComponentDocumentationSourceCommand`, `RefreshComponentDocumentationCommand`, …).
+
+`DocumentationSource` refuses a repository Git does not clone (`https://`, `ssh://` or `git@host:path`), an empty ref,
+and a folder outside the repository (`..`, `.` or an empty segment). It trims a trailing slash from the repository and
+the slashes around the folder, so one place is written one way.
+
+`StartRead(now)` starts the read an open ask waits for and returns its id, or nothing while another read runs; one
+running half an hour is taken for lost. `CompleteRead(readId, readFrom, commit, files, limits, …)` takes a snapshot
+only for the read running and only of the source set now: a read of a changed source ends with nothing taken and the
+next read asked for, and `FailRead` of such a read records no failure either. `CompleteRead` refuses files the folder
+could not hold — a path outside it, a file neither a page nor an
+image, two files at one path or one place — and files over a limit, naming the limit. `FailRead` records why, and keeps
+the snapshot. `KeptReads` names the reads whose files the store keeps: the snapshot's, the read running, and one a
+`StartRead` just replaced, which may still be recorded. Each returns false, changing nothing, for a read that is not the one running, so a retried activity is
+safe.
+
+The snapshot lists the folder's `index.md`, or else its `README.md`, first, then the other pages by path, then the
+images.
+
 ## Domain event catalog
 
 Every event name is kebab-case (`component-lifecycle-changed`), so it can be searched for in logs or
 an audit store.
 
-All Catalog events are audit-only. A catalog edit is a declaration, and nothing in the platform reacts
+The entities' events are audit-only. A catalog edit is a declaration, and nothing in the platform reacts
 to a declaration with a side effect. The reactions belong to Delivery, where intent becomes work.
 `WorkflowTriggerMap.For` decides which events start work (see ADR007), and it maps none of these.
+
+Documentation is the exception: `DocumentationReadRequestedDomainEvent` starts a read in the Orchestrator, and
+`DocumentationReadStartedDomainEvent` runs it on the Worker. Both are progress, with no audit entry: the change or the
+person that asked is already recorded.
 
 | Event                                            | Raised by      | Trigger                                                         |
 |--------------------------------------------------|----------------|-----------------------------------------------------------------|
@@ -190,6 +218,11 @@ to a declaration with a side effect. The reactions belong to Delivery, where int
 | `ApiSpecVersionAmendedDomainEvent`               | Api            | `SetDraftDocument` / `SetDraftNotes` / `RenameDraftSpecVersion` |
 | `ApiSpecVersionDiscardedDomainEvent`             | Api            | `DiscardDraftSpecVersion`                                       |
 | `ApiSpecVersionStatusChangedDomainEvent`         | Api            | `DeprecateVersion` / `WithdrawVersion` / `ReactivateVersion`    |
+| `DocumentationSourceChangedDomainEvent`          | Documentation  | `SetSource`                                                     |
+| `DocumentationReadDomainEvent`                   | Documentation  | `CompleteRead`                                                  |
+| `DocumentationReadFailedDomainEvent`             | Documentation  | `FailRead`                                                      |
+| `DocumentationReadRequestedDomainEvent`          | Documentation  | `SetSource` / `RequestRead` / a read ending with an ask open    |
+| `DocumentationReadStartedDomainEvent`            | Documentation  | `StartRead`                                                     |
 
 Every event carries the values it records rather than only an id, because the audit log is built from
 these payloads. An event reporting only that something changed cannot answer what it changed to.

@@ -46,12 +46,14 @@
                 <MudText Color="Color.Primary" Typo="Typo.h5" HtmlTag="span" Class="page-brand-text">Lembos</MudText>
             </NavLink>
             <MudSpacer />
+            @Search
             @Actions
             @AccountMenu
         </div>
 
-        @* Desktop: the trail, which is what the breadcrumb service publishes. *@
+        @* Desktop: the host's search, then the trail, which is what the breadcrumb service publishes. *@
         <div class="d-none d-md-flex align-center flex-grow-1">
+            @Search
             <MudBreadcrumbs Items="@_breadcrumbs" Class="py-0" />
             <MudSpacer />
             <ThemeToggle />

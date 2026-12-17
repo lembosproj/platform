@@ -203,7 +203,8 @@ public abstract class LembosComponentBase : ComponentBase, IDisposable
     protected string DialogHref(string key, string? subject = null) =>
         HrefWith(new Dictionary<string, string?> { [DialogParam] = key, [DialogSubjectParam] = subject });
 
-    private string HrefWith(IReadOnlyDictionary<string, string?> parameters)
+    /// <summary>The address with several query parameters set; a null value removes its parameter.</summary>
+    protected string HrefWith(IReadOnlyDictionary<string, string?> parameters)
     {
         var uri = new Uri(Navigation.Uri);
         var merged = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

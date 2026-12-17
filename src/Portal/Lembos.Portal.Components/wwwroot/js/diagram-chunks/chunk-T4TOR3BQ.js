@@ -1,0 +1,2 @@
+/*! Licences of the bundled code: diagrams.min.js.LICENSE.txt */
+import{b as i}from"./chunk-6XH66QQ6.js";import{d as e,e as c}from"./chunk-VKRBCRST.js";import{O as n}from"./chunk-UAE3H45H.js";var r=80;function s(){let t={fill:n("#fff"),...i(["font-family: ArialMT, Arial","font-size: 67.75px"]).text};return{tag:"g",attrs:{},children:[{tag:"rect",attrs:{width:r,height:r,fill:n("#087ebf"),"stroke-width":0}},{tag:"text",attrs:{x:21.16,y:64.67,...t},children:["?"]}]}}function f(o){let t=s();return{...t,attrs:{...t.attrs,transform:c(e(o/r))}}}export{s as a,f as b};

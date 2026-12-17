@@ -1,9 +1,12 @@
 using Lembos.Core.Authorization;
+using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Organization.ServiceAccount;
+using Lembos.Orchestrator.Infrastructure.Docs;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Lembos.Orchestrator.Infrastructure.Persistence.Seeding;
 using Lembos.Orchestrator.Infrastructure.Security;
+using Lembos.Orchestrator.Infrastructure.Transcripts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -87,7 +90,17 @@ public class OrchestratorDbContextSeedTests
                 NullLogger<SampleDataSeeder>.Instance),
             NullLogger<OrchestratorDbContextSeed>.Instance);
 
-        await seed.SeedAsync(context, new ServiceCollection().BuildServiceProvider(), TestContext.CancellationToken);
+        // A fresh installation has no documentation, so its index reads nothing from the store.
+        using var folder = new TranscriptFolder();
+        var services = new ServiceCollection()
+            .AddSingleton<IDocumentationIndex>(new DocumentationIndex(
+                context,
+                new DocumentationStore(new FileTranscriptObjects(folder.Root), folder.Protector),
+                DocumentationSearchLanguage.Default,
+                NullLogger<DocumentationIndex>.Instance))
+            .BuildServiceProvider();
+
+        await seed.SeedAsync(context, services, TestContext.CancellationToken);
     }
 
     private Task<ServiceAccount> ServiceAccountAsync(
