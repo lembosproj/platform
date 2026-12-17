@@ -60,6 +60,9 @@ public partial class DocumentationTab : LembosComponentBase
     private ElementReference _article;
     private ElementReference _body;
     private ElementReference _reading;
+
+    /// <summary>The page last drawn, so only another page is scrolled to its top or to its heading.</summary>
+    private string? _shownPath;
     private ElementReference _splitter;
     private ElementReference _outlineSplitter;
 
@@ -142,8 +145,12 @@ public partial class DocumentationTab : LembosComponentBase
             if (Outline(page).Any())
                 await Interop.WatchSplitterAsync(_outlineSplitter, _body, "outline");
 
+            // Placed afresh only when another page opened: the marks cleared or the theme changed keep the reader's place.
+            var opened = _shownPath != page.Path;
+            _shownPath = page.Path;
+
             await Interop.ShowDocumentationPageAsync(
-                _article, Layout.IsDarkMode, DocumentationMatches.TermsOf(_mark), toHeading: true);
+                _article, Layout.IsDarkMode, DocumentationMatches.TermsOf(_mark), toHeading: opened);
             await Interop.WatchOutlineAsync(_reading);
 
             found = _mark is null ? new PortalInterop.FoundWords(0, 0) : await Interop.FoundOnAsync(_article);

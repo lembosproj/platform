@@ -421,6 +421,15 @@ export async function showDocumentationPage(element, dark, marked, toHeading) {
 
     if (found) goToFound(element, [...element.querySelectorAll("mark.documentation-found")].indexOf(found));
     else if (named) named.scrollIntoView({ block: "start" });
+    else {
+      // Another page opens at its top. What scrolls it is not the window the router moves to the top, so a short page
+      // opened from far down a long one would show only its end, or nothing.
+      const scroller = scrollerOf(element);
+      const isWindow = scroller === document.scrollingElement || scroller === document.documentElement;
+      if (scroller.classList.contains("documentation-reading")) scroller.scrollTop = 0;
+      else if (element.getBoundingClientRect().top < (isWindow ? 0 : scroller.getBoundingClientRect().top))
+        element.scrollIntoView({ block: "start" });
+    }
   }
 
   return shown;
@@ -492,25 +501,56 @@ export function watchSplitter(handle, body, column) {
 
 // ── The heading being read, marked in the page's outline as the reader scrolls ──
 
-// Watched once per column: it stays while pages change in it, so the headings are looked up on each scroll. The section
-// being read is the last whose heading has passed the top of the column, or of the window where the column does not
-// scroll by itself, as on a phone.
+// What scrolls an element into view: the nearest box round it that scrolls, or the window. The page's column scrolls
+// by itself on a wide, tall screen; on a short one or a phone something round it does.
+function scrollerOf(element) {
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    const overflow = getComputedStyle(box).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && box.scrollHeight > box.clientHeight + 1) return box;
+  }
+  return document.scrollingElement ?? document.documentElement;
+}
+
+// Watched once per column: it stays while pages change in it, so the headings are looked up on each mark. The section
+// being read is the last whose heading has passed the top of what scrolls the page. Only headings the outline lists
+// count, as they are the ones it can mark.
 export function watchOutline(reading) {
-  if (!(reading instanceof Element) || reading.dataset.outlineWatched) return;
-  reading.dataset.outlineWatched = "true";
+  if (!(reading instanceof Element)) return;
+
+  // Called again for each page drawn, whose outline is new and marks nothing yet: marked now, without a scroll.
+  if (reading.markOutline) {
+    reading.markOutline();
+    return;
+  }
 
   let pending = false;
   const mark = () => {
     pending = false;
-    const scrolls = reading.scrollHeight > reading.clientHeight && getComputedStyle(reading).overflowY !== "visible";
-    const top = (scrolls ? reading.getBoundingClientRect().top : 0) + 24;
-    const headings = [...reading.querySelectorAll("article [id^='doc-']")]
-      .filter(heading => /^H[1-6]$/.test(heading.tagName));
-    const current = headings.filter(heading => heading.getBoundingClientRect().top <= top).pop() ?? headings[0];
+    const links = [...document.querySelectorAll(".documentation-outline a")];
+    const ids = new Set(links.map(link => decodeURIComponent(link.hash.slice(1))).filter(id => id.length > 0));
+    const article = reading.querySelector("article");
+    if (!article) return;
 
-    for (const link of document.querySelectorAll(".documentation-outline a")) {
-      if (current && link.hash === `#${current.id}`) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
+    const headings = [...article.querySelectorAll("[id]")].filter(heading => ids.has(heading.id));
+    const scroller = scrollerOf(article);
+    const isWindow = scroller === document.scrollingElement || scroller === document.documentElement;
+    // A heading scrolled to stops its scroll margin short of the top, clear of the app bar: still the one being read.
+    const margin = headings.length > 0 ? parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0 : 0;
+    const top = (isWindow ? 0 : scroller.getBoundingClientRect().top) + margin + 24;
+
+    // At the end of the page the last sections can never reach the top, so the last heading is the one being read.
+    const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2 && scroller.scrollTop > 0;
+    const current = atEnd && headings.length > 0
+      ? headings[headings.length - 1]
+      : headings.filter(heading => heading.getBoundingClientRect().top <= top).pop() ?? headings[0];
+
+    for (const link of links) {
+      if (current && link.hash === `#${current.id}`) {
+        if (!link.hasAttribute("aria-current")) keepInItsColumn(link);
+        link.setAttribute("aria-current", "location");
+      } else {
+        link.removeAttribute("aria-current");
+      }
     }
   };
   const later = () => {
@@ -519,9 +559,22 @@ export function watchOutline(reading) {
     requestAnimationFrame(mark);
   };
 
-  reading.addEventListener("scroll", later, { passive: true });
-  window.addEventListener("scroll", later, { passive: true });
+  reading.markOutline = later;
+  // Every scroll in the page, caught on the way down, whichever box it is in.
+  document.addEventListener("scroll", later, { capture: true, passive: true });
   later();
+}
+
+// Scrolls the outline's own column just far enough to show the heading marked in it, and no other box: the page being
+// read must not move under the reader.
+function keepInItsColumn(link) {
+  const column = link.closest(".documentation-outline-aside, .documentation-pages");
+  if (!column || column.scrollHeight <= column.clientHeight) return;
+
+  const box = column.getBoundingClientRect();
+  const at = link.getBoundingClientRect();
+  if (at.top < box.top) column.scrollTop -= box.top - at.top + 8;
+  else if (at.bottom > box.bottom) column.scrollTop += at.bottom - box.bottom + 8;
 }
 
 // ── The words a search looked for, marked on the page it opened ──
