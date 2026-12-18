@@ -9,7 +9,7 @@ A small change needs no LEP.
 | LEP                                                    | Title                                                                                      | Status          |
 |--------------------------------------------------------|--------------------------------------------------------------------------------------------|-----------------|
 | [0001](./0001-deferred-capability-register/README.md)  | Deferred Capability Register — what was deliberately not built, and what would change that | `deferred`      |
-| [0002](./0002-catalog-documentation/README.md)         | Documentation for Catalog Entities — read again when its repository is pushed to           | `implementable` |
+| [0002](./0002-catalog-documentation/README.md)         | Documentation for Catalog Entities — read again when a pipeline says its ref was pushed to | `implementable` |
 | [0003](./0003-moving-an-environment/README.md)         | Moving an Environment — one guided move, a rebuild in one step, one next step per run      | `implementable` |
 | [0004](./0004-agents-as-callers/README.md)             | Agents as Callers — agents that propose for a person, the platform deciding and applying   | `implementable` |
 
