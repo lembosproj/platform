@@ -126,7 +126,7 @@
     <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />
   </ItemGroup>
   <ItemGroup Label="UI Packages">
-    <PackageVersion Include="MudBlazor" Version="9.15.0" />
+    <PackageVersion Include="MudBlazor" Version="9.16.0" />
     <PackageVersion Include="Blazored.LocalStorage" Version="4.5.0" />
     <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.2.0" />
   </ItemGroup>
