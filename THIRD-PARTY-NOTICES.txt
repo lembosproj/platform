@@ -152,7 +152,7 @@ KubernetesClient                                                   21.0.41   Apa
 LibGit2Sharp                                                       0.32.0    MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324   MIT; libgit2: GPL-2.0 WITH linking exception
 MailKit                                                            5.1.1     MIT
-Markdig                                                            1.6.0     BSD-2-Clause
+Markdig                                                            1.8.0     BSD-2-Clause
 Microsoft.AspNetCore.App.Internal.Assets                           10.0.16   MIT
 Microsoft.AspNetCore.Authentication.OpenIdConnect                  10.0.16   MIT
 Microsoft.AspNetCore.DataProtection.EntityFrameworkCore            10.0.16   MIT
