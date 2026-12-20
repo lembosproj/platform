@@ -151,7 +151,7 @@ JsonSchema.Net                                                     9.7.2     MIT
 KubernetesClient                                                   21.0.41   Apache-2.0
 LibGit2Sharp                                                       0.32.0    MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324   MIT; libgit2: GPL-2.0 WITH linking exception
-MailKit                                                            5.1.0     MIT
+MailKit                                                            5.1.1     MIT
 Markdig                                                            1.6.0     BSD-2-Clause
 Microsoft.AspNetCore.App.Internal.Assets                           10.0.16   MIT
 Microsoft.AspNetCore.Authentication.OpenIdConnect                  10.0.16   MIT
@@ -206,7 +206,7 @@ Microsoft.IdentityModel.Protocols.OpenIdConnect                    8.19.2    MIT
 Microsoft.IdentityModel.Tokens                                     8.19.2    MIT
 Microsoft.IdentityModel.Tokens                                     8.23.0    MIT
 Microsoft.VisualStudio.SolutionPersistence                         1.0.52    MIT
-MimeKit.Core                                                       5.1.0     MIT
+MimeKit.Core                                                       5.1.1     MIT
 Mono.TextTemplating                                                3.0.0     MIT
 MudBlazor                                                          9.15.0    MIT
 Net.Codecrete.QrCodeGenerator                                      3.2.1     MIT
