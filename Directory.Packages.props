@@ -35,7 +35,7 @@
     <PackageVersion Include="StrawberryShake.Server" Version="$(HotChocolateVersion)" />
   </ItemGroup>
   <ItemGroup Label="System Packages">
-    <PackageVersion Include="JsonSchema.Net" Version="9.7.2" />
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.3" />
   </ItemGroup>
   <ItemGroup Label="Aspire Packages">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="$(AspireVersion)" />
