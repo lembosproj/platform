@@ -147,7 +147,7 @@ Humanizer.Core                                                     2.14.1    MIT
 Humanizer.Core                                                     3.0.10    MIT
 Json.More.Net                                                      3.1.1     MIT, binaries under the OSMF EULA
 JsonPointer.Net                                                    7.1.1     MIT, binaries under the OSMF EULA
-JsonSchema.Net                                                     9.7.2     MIT, binaries under the OSMF EULA
+JsonSchema.Net                                                     9.7.3     MIT, binaries under the OSMF EULA
 KubernetesClient                                                   21.0.41   Apache-2.0
 LibGit2Sharp                                                       0.32.0    MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324   MIT; libgit2: GPL-2.0 WITH linking exception
@@ -878,7 +878,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Json.More.Net 3.1.1, JsonPointer.Net 7.1.1, JsonSchema.Net 9.7.2
+Json.More.Net 3.1.1, JsonPointer.Net 7.1.1, JsonSchema.Net 9.7.3
 ================================================================
 
 End User License Agreement
