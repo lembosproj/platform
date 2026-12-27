@@ -283,7 +283,7 @@ Temporalio                                                         1.23.0     MI
 Temporalio.Extensions.DiagnosticSource                             1.23.0     MIT
 Temporalio.Extensions.Hosting                                      1.23.0     MIT
 Temporalio.Extensions.OpenTelemetry                                1.23.0     MIT
-YamlDotNet                                                         18.1.1     MIT
+YamlDotNet                                                         18.1.2     MIT
 Yarp.ReverseProxy                                                  2.3.0      MIT
 
 
