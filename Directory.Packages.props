@@ -146,7 +146,7 @@
     <PackageVersion Include="AWSSDK.IdentityManagement" Version="4.1.100.2" />
     <PackageVersion Include="KubernetesClient" Version="21.0.41" />
     <PackageVersion Include="SSH.NET" Version="2026.0.1" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <!--
     OpenPGP, for one thing: checking that a Terraform release's checksum file carries HashiCorp's signature
     before the binary it names runs against somebody's cloud account. .NET has no OpenPGP of its own, and a
