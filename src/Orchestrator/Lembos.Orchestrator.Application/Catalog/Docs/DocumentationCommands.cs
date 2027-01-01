@@ -258,6 +258,49 @@ internal abstract class RefreshDocumentationHandler(DocumentationSubjects subjec
 }
 
 /// <summary>
+/// Reads again the documentation that a push to a repository touched: every source on that repository and ref whose
+/// folder holds a changed file. Returns how many reads were asked for, which is zero when no source was touched.
+/// </summary>
+/// <param name="Repository">
+/// The repository that was pushed to, in any form Git clones: <c>https://host/path</c>, <c>ssh://git@host/path</c> or
+/// <c>git@host:path</c>, with or without <c>.git</c>.
+/// </param>
+/// <param name="Ref">The branch or tag that was pushed, with or without <c>refs/heads/</c> or <c>refs/tags/</c>.</param>
+/// <param name="ChangedPaths">
+/// The files the push changed, from the repository's root. Null or empty when they are not known: every source on the
+/// repository and ref is then read.
+/// </param>
+/// <remarks>
+/// Deliberately without the ownership reach check: one repository serves several teams, and asking for a read changes
+/// no documentation and reads only what each source already names (ADR021).
+/// </remarks>
+[RequiresPermission(PermissionNames.CatalogDocumentationRefresh)]
+public sealed record RefreshDocumentationOnPushCommand(
+    string Repository,
+    string Ref,
+    IReadOnlyList<string>? ChangedPaths = null) : ICommand<RefreshDocumentationOnPushCommand, int>;
+
+internal sealed class RefreshDocumentationOnPushCommandHandler(
+    IDocumentationRepository repository,
+    ICurrentPrincipal principal) : IRequestHandler<RefreshDocumentationOnPushCommand, ValueTask<int>>
+{
+    public async ValueTask<int> Handle(RefreshDocumentationOnPushCommand request, CancellationToken cancellationToken)
+    {
+        var actorId = principal.RequirePrincipalId();
+        var push = new DocumentationPush(request.Repository, request.Ref, request.ChangedPaths ?? []);
+        var touched = await repository.GetTouchedByAsync(push, cancellationToken);
+
+        foreach (var documentation in touched)
+        {
+            documentation.RequestRead(actorId);
+            repository.Update(documentation);
+        }
+
+        return touched.Count;
+    }
+}
+
+/// <summary>
 /// The entities that have documentation, found by type: whether one exists, and whether the caller reaches it
 /// (ADR006).
 /// </summary>

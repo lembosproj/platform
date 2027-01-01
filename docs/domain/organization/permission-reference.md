@@ -9,6 +9,7 @@ string can still name nothing.
 | Scope                                                  | Read                                 | Other actions                                             |
 |--------------------------------------------------------|--------------------------------------|-----------------------------------------------------------|
 | Catalog: components, systems, domains, resources, apis | `catalog:{resource}:read`            | `write`, `archive`                                        |
+| Catalog: documentation                                 | The entity's own `read`              | `refresh`                                                 |
 | Delivery: environments, placement-rules                | `delivery:{resource}:read`           | `write`, `archive`                                        |
 | Delivery: environment-instances, workload-instances    | `delivery:{resource}:read`           | `write`                                                   |
 | Delivery: releases                                     | `delivery:releases:read`             | `write`, `promote`                                        |
@@ -70,8 +71,15 @@ Three aggregates carry an extra action beyond read/write/archive, and in each ca
 
 Quarantine is separate from write because it is a supply-chain decision, not a publish. Whoever responds to
 a disclosed CVE needs to stop a build shipping without also gaining the ability to register new ones — and
-that response cannot wait for someone with reach over the owning group, which is why quarantine is the one
-command that skips the ownership layer.
+that response cannot wait for someone with reach over the owning group, which is why quarantine skips the ownership
+layer. One other command does: saying that a repository was pushed to.
+
+That one is `catalog:documentation:refresh`. A CI system's service account holds it, to have the documentation a push
+touched read again ([ADR021](../../architecture-decisions/adr021-documentation-from-team-repositories.md)). One
+repository serves several teams, so the account reaches documentation whoever owns the entity, and holding each entity's
+write permission for that would let a pipeline edit the catalog. Setting a source, or asking for a read from the Docs
+tab, stays under the entity's write permission and reach. The built-in Maintainer holds it, the role a CI system's
+account is given; so does the Administrator.
 
 Approval is separate from write because the domain refuses self-approval. A policy asking for an approver is asking for
 a *second person* to have looked, so if requesting and approving were one permission every requester would already hold

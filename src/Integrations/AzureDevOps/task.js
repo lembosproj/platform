@@ -1,12 +1,15 @@
-// The Azure Pipelines task: puts the CI program for this agent on disk, verified against the digest its release
-// recorded, and runs it with the task's inputs. It does what ../../../fetch-ci.sh and ../../publish-artifact.yml do
-// together, in Node, because a task runs in the agent's own Node and a Windows agent need not have bash.
+// Every Azure Pipelines task of the extension: puts the CI program for this agent on disk, verified against the digest
+// its release recorded, and runs its command with the task's inputs. It does what ../fetch-ci.sh and
+// publish-artifact.yml do together, in Node, because a task runs in the agent's own Node and a Windows agent need not
+// have bash.
+//
+// An extension's task can load only what is in its own folder, so the build writes this file as index.js beside each
+// task.json (../build-marketplace-packages.sh).
 //
 // No packages, not even azure-pipelines-task-lib: Node has fetch and SHA-256, the agent passes each input as
 // INPUT_<NAME>, and logging commands are lines on stdout. So the extension carries no node_modules to keep patched.
 //
-// The release is the task's own version: the platform's release writes its number into task.json
-// (../../../build-marketplace-packages.sh), so the task always runs the program of the release it came with.
+// The release is the task's own version: the build writes the platform's number into task.json, so the task always runs the program of the release it came with.
 'use strict';
 
 const crypto = require('node:crypto');
@@ -16,6 +19,12 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const task = require('./task.json');
+
+/** The program's command for each task, by the name in its task.json. */
+const commands = {
+  LembosPublishArtifact: 'publish-artifact',
+  LembosRefreshDocumentation: 'refresh-documentation',
+};
 
 class Failure extends Error {}
 
@@ -175,7 +184,7 @@ async function fetchProgram(environment, { version, platform, arch }) {
 
 function run(program, environment) {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, ['publish-artifact'], { env: environment, stdio: 'inherit' });
+    const child = spawn(program, [commands[task.name]], { env: environment, stdio: 'inherit' });
     child.on('error', reject);
     child.on('close', code => resolve(code ?? 1));
   });
@@ -220,6 +229,6 @@ async function main() {
   }
 }
 
-module.exports = { variableFor, programEnvironment, programFile, fetchProgram };
+module.exports = { command: commands[task.name], variableFor, programEnvironment, programFile, fetchProgram };
 
 if (require.main === module) main();

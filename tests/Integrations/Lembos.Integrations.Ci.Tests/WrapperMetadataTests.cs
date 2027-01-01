@@ -16,11 +16,12 @@ public partial class WrapperMetadataTests
     private const string GitHubEveryCommand = "GitHub, every command";
     private const string GitHubMarketplace = "GitHub Marketplace";
     private const string GitLab = "GitLab";
+    private const string GitLabRefresh = "GitLab, refresh-documentation";
     private const string AzureDevOps = "AzureDevOps";
 
     private static readonly string Integrations = Path.Combine(AppContext.BaseDirectory, "Integrations");
 
-    // What the GitLab template takes from the project's or group's CI/CD variables rather than as inputs.
+    // What the GitLab templates take from the project's or group's CI/CD variables rather than as inputs.
     private static readonly string[] ConnectionVariables =
         ["LEMBOS_CLIENT_ID", "LEMBOS_PRIVATE_KEY", "LEMBOS_IDENTITY_URL", "LEMBOS_ORCHESTRATOR_URL"];
 
@@ -142,6 +143,19 @@ public partial class WrapperMetadataTests
                         Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value),
                         Integrations);
                 }
+            case GitLabRefresh:
+                {
+                    var text = File.ReadAllText(Path.Combine(Integrations, "GitLab", "templates", "refresh-documentation.yml"));
+                    return new Wrapper(
+                        text,
+                        Names(SpecInputName(), SpecInputs().Match(text).Groups[1].Value),
+                        PipelineInputs.VariableFor,
+                        input => $"$[[ inputs.{input} ]]",
+                        new Dictionary<string, string?> { ["stage"] = null, ["job-name"] = null, ["image"] = null },
+                        ConnectionVariables,
+                        Path.Combine(Integrations, DownloadedScript().Match(text).Groups[1].Value),
+                        Integrations);
+                }
             case AzureDevOps:
                 {
                     var text = File.ReadAllText(Path.Combine(Integrations, "AzureDevOps", "publish-artifact.yml"));
@@ -173,13 +187,14 @@ public partial class WrapperMetadataTests
     [DataRow(GitHubEveryCommand)]
     [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
+    [DataRow(GitLabRefresh)]
     [DataRow(AzureDevOps)]
     public void EveryInput_ReachesTheProgramUnderItsDerivedName(string name)
     {
         var wrapper = Read(name);
         var variables = Variables(wrapper.Text);
 
-        Assert.IsTrue(wrapper.Inputs.Count >= 8, "The inputs were not found; the parsing here has drifted from the file.");
+        Assert.IsTrue(wrapper.Inputs.Count >= 6, "The inputs were not found; the parsing here has drifted from the file.");
         foreach (var input in wrapper.Inputs)
         {
             var variable = wrapper.Own.TryGetValue(input, out var own) ? own : wrapper.VariableFor(input);
@@ -195,12 +210,15 @@ public partial class WrapperMetadataTests
     // wrapper supplies it; a variable renamed on one side would make every publish fail as "required" in every
     // repository that uses it.
     [TestMethod]
-    [DataRow(GitHub)]
-    [DataRow(GitHubEveryCommand)]
-    [DataRow(GitHubMarketplace)]
-    [DataRow(GitLab)]
-    [DataRow(AzureDevOps)]
-    public void TheWrapperSuppliesEverythingTheProgramRequires(string name)
+    [DataRow(GitHub, PipelineCommands.PublishArtifact)]
+    [DataRow(GitHubEveryCommand, PipelineCommands.PublishArtifact)]
+    [DataRow(GitHubEveryCommand, PipelineCommands.RefreshDocumentation)]
+    [DataRow(GitHubMarketplace, PipelineCommands.PublishArtifact)]
+    [DataRow(GitHubMarketplace, PipelineCommands.RefreshDocumentation)]
+    [DataRow(GitLab, PipelineCommands.PublishArtifact)]
+    [DataRow(GitLabRefresh, PipelineCommands.RefreshDocumentation)]
+    [DataRow(AzureDevOps, PipelineCommands.PublishArtifact)]
+    public void TheWrapperSuppliesEverythingTheProgramRequires(string name, string command)
     {
         var wrapper = Read(name);
         var environment = Variables(wrapper.Text).Keys
@@ -209,7 +227,10 @@ public partial class WrapperMetadataTests
         var inputs = new PipelineInputs(environment);
 
         PlatformConnection.Read(inputs);
-        ArtifactPublication.Read(inputs);
+        if (command == PipelineCommands.PublishArtifact)
+            ArtifactPublication.Read(inputs);
+        else
+            DocumentationRefresh.Read(inputs);
 
         var missing = inputs.Problems.Where(problem => problem.Contains("is required", StringComparison.Ordinal));
         Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, missing));
@@ -224,6 +245,7 @@ public partial class WrapperMetadataTests
     [DataRow(GitHubEveryCommand)]
     [DataRow(GitHubMarketplace)]
     [DataRow(GitLab)]
+    [DataRow(GitLabRefresh)]
     [DataRow(AzureDevOps)]
     public void TheWrapperFetchesTheScriptFromWhereItIs(string name)
     {
@@ -235,17 +257,40 @@ public partial class WrapperMetadataTests
         Assert.IsTrue(File.Exists(wrapper.Script), $"{wrapper.Script} does not exist.");
     }
 
+    // Why: a wrapper that does not say what was pushed would read nothing again, or everything on every push, and the
+    // step would still succeed. Only the values a team may give are inputs, so nothing else notices.
+    [TestMethod]
+    [DataRow(GitHubEveryCommand)]
+    [DataRow(GitHubMarketplace)]
+    [DataRow(GitLabRefresh)]
+    public void TheWrapperSaysWhatWasPushed_WithNoInputGiven(string name)
+    {
+        // Given
+        var wrapper = Read(name);
+        var environment = Variables(wrapper.Text)
+            .Where(variable => !variable.Value.Contains("inputs.", StringComparison.Ordinal))
+            .ToDictionary(variable => variable.Key, variable => (string?)variable.Value, StringComparer.Ordinal);
+
+        // When
+        var push = DocumentationRefresh.Read(new PipelineInputs(environment));
+
+        // Then
+        string?[] said = [push.Repository, push.Ref, push.Before, push.After];
+        Assert.IsTrue(said.All(value => !string.IsNullOrEmpty(value)), string.Join(", ", said));
+    }
+
     // Why: the action for every command and the single-command action that workflows use from this repository are
-    // the same step written twice. An input or an output added to one only is a step a team cannot move between
-    // them without losing it, and a requirement left on the action for every command makes every other command
-    // demand it too.
+    // the same publish-artifact step written twice. An input or an output added to one only is a step a team cannot
+    // move between them without losing it, and a requirement left on the action for every command makes every other
+    // command demand it too.
     [TestMethod]
     public void TheActionForEveryCommand_TakesTheSingleCommandActionsInputsAndOutputs()
     {
+        string[] others = ["command", "ref", "changed-files"];
         var single = Read(GitHub);
         var every = Read(GitHubEveryCommand);
 
-        CollectionAssert.AreEquivalent(single.Inputs.Append("command").ToList(), every.Inputs.ToList());
+        CollectionAssert.AreEquivalent(single.Inputs.Concat(others).ToList(), every.Inputs.ToList());
         CollectionAssert.AreEquivalent(
             Names(ActionInputName(), ActionOutputs().Match(single.Text).Groups[1].Value).ToList(),
             Names(ActionInputName(), ActionOutputs().Match(every.Text).Groups[1].Value).ToList());

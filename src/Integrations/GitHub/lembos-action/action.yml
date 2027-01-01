@@ -1,6 +1,6 @@
 name: Lembos CI
 description: >-
-  Registers a build with the Lembos platform from a workflow, with the repository, commit and run as its provenance.
+  Tells a Lembos platform about a build your workflow pushed, or about a push that may have changed documentation.
 author: Lembos
 branding:
   icon: package
@@ -12,11 +12,13 @@ branding:
 #
 # Every input reaches the program as LEMBOS_<INPUT>, the input's name upper-cased with dashes as underscores. The
 # platform's tests read this file and hold it to that, so an input added here and forgotten there fails a build.
-# They also hold it to ../publish-artifact/action.yml, the same step for one command, which workflows use from
+# They also hold it to ../publish-artifact/action.yml, the publish-artifact step alone, which workflows use from
 # lembosproj/platform itself.
 inputs:
   command:
-    description: What to do. publish-artifact registers a pushed build as an artifact of its component.
+    description: >-
+      What to do. publish-artifact registers a pushed build as an artifact of its component; refresh-documentation
+      reads again the documentation that a push changed.
     required: true
   client-id:
     description: The service account's client id, as its page in the Portal shows it.
@@ -37,6 +39,7 @@ inputs:
   repository:
     description: >-
       publish-artifact — where the build was pushed, without tag or digest, e.g. ghcr.io/acme/apps/order-api.
+      refresh-documentation — the Git repository that was pushed to; this workflow's own by default.
     required: false
   digest:
     description: >-
@@ -52,6 +55,14 @@ inputs:
     required: false
   sbom-ref:
     description: publish-artifact — where the build's software bill of materials is, if the workflow produced one.
+    required: false
+  ref:
+    description: refresh-documentation — the branch or tag that was pushed; this workflow's own by default.
+    required: false
+  changed-files:
+    description: >-
+      refresh-documentation — the files the push changed, one per line, from the repository's root. By default the
+      push's two commits are compared in the checkout.
     required: false
   registry-token:
     description: A token for pulling the action's program from the registry; the job's own token by default.
@@ -102,8 +113,11 @@ runs:
         LEMBOS_TAG: ${{ inputs.tag }}
         LEMBOS_SIGNATURE_REF: ${{ inputs.signature-ref }}
         LEMBOS_SBOM_REF: ${{ inputs.sbom-ref }}
+        LEMBOS_REF: ${{ inputs.ref }}
+        LEMBOS_CHANGED_FILES: ${{ inputs.changed-files }}
         LEMBOS_SOURCE_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
         LEMBOS_SOURCE_COMMIT: ${{ github.sha }}
         LEMBOS_SOURCE_REF: ${{ github.ref }}
+        LEMBOS_SOURCE_BEFORE: ${{ github.event.before }}
         LEMBOS_BUILD_REF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: LEMBOS_OUTPUT="$GITHUB_OUTPUT" "$LEMBOS_PROGRAM" "$LEMBOS_COMMAND"

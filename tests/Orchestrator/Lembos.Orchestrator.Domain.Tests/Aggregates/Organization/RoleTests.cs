@@ -164,6 +164,21 @@ public class RoleTests
         Assert.DoesNotContain(Permission.CatalogComponentsRead, role.Permissions);
     }
 
+    // Why: this permission asks for no reach (ADR006), so a role that holds it asks for reads of every team's
+    // documentation. It is for the role a CI system's account is given, and a Contributor has Read again instead.
+    [TestMethod]
+    public void RefreshingDocumentationOnAPush_IsTheMaintainersAndTheAdministratorsAlone()
+    {
+        // When
+        var holders = BuiltInRoles.All
+            .Where(role => role.Permissions.Contains(Permission.CatalogDocumentationRefresh))
+            .Select(role => role.Name);
+
+        // Then
+        Assert.AreSequenceEqual(
+            [BuiltInRoles.MaintainerName, BuiltInRoles.AdministratorName], holders, SequenceOrder.InAnyOrder);
+    }
+
     // Why: built-in roles (Contributor/Maintainer/Administrator) are relied
     // on by name across the platform — renaming one would silently break
     // whatever assumes that name still exists.

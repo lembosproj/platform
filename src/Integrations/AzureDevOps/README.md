@@ -8,7 +8,8 @@ The build then appears on the component's **Artifacts** tab in the Portal, where
 The same step is a task, `LembosPublishArtifact@1`, in the Lembos extension in the Visual Studio Marketplace
 ([extension/overview.md](extension/overview.md)); an organisation that installs it needs neither this
 template nor a GitHub service connection. The template is for an organisation that does not install
-extensions, and needs `bash` on its agents.
+extensions, and needs `bash` on its agents. It is for artifacts alone: reading documentation again after a push is the
+extension's `LembosRefreshDocumentation@1`.
 
 ```yaml
 resources:

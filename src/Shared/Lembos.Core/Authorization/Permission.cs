@@ -47,6 +47,13 @@ public sealed record Permission
     public static readonly Permission CatalogApisWrite = From(PermissionNames.CatalogApisWrite);
     public static readonly Permission CatalogApisArchive = From(PermissionNames.CatalogApisArchive);
 
+    /// <summary>
+    /// Saying that a repository was pushed to, which reads again the documentation the push touched, whoever owns it.
+    /// A permission of its own, because one repository serves several teams and a pipeline's account seldom holds the
+    /// write permission and the reach for all of them (ADR006).
+    /// </summary>
+    public static readonly Permission CatalogDocumentationRefresh = From(PermissionNames.CatalogDocumentationRefresh);
+
     // ── Delivery ──
 
     /// <summary>
@@ -265,6 +272,7 @@ public sealed record Permission
         CatalogDomainsRead, CatalogDomainsWrite, CatalogDomainsArchive,
         CatalogResourcesRead, CatalogResourcesWrite, CatalogResourcesArchive,
         CatalogApisRead, CatalogApisWrite, CatalogApisArchive,
+        CatalogDocumentationRefresh,
         // Delivery
         DeliveryStatesUnlock,
         DeliveryReleasesRead, DeliveryReleasesWrite, DeliveryReleasesPromote,

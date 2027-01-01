@@ -38,6 +38,8 @@ in different places.
 | **Documentation**         | An entity's documentation: its source and the last snapshot read from it. One per business domain, software system, component, API, resource or blueprint that has a source.          |
 | **DocumentationSource**   | Where documentation is read from: a Git repository, a branch or tag, and a folder of Markdown in it.                                                                                  |
 | **DocumentationSnapshot** | What one successful read found, pinned to the commit it read: the pages and images, listed in the database and kept in the transcript store.                                          |
+| **DocumentationPush**     | A push to a repository as a pipeline tells it: the repository, the ref and the files it changed. It says which sources it touched.                                                    |
+| **GitRepositoryName**     | Which repository an address names, however it is written: its host and path, compared without case.                                                                                   |
 | **LifecycleStage**        | How production-ready a Component or Api is. A closed set: experimental, beta, production, deprecated, retired.                                                                        |
 | **QualifiedName**         | `namespace/name`, unique per type. The human-facing identity of every Catalog entity.                                                                                                 |
 

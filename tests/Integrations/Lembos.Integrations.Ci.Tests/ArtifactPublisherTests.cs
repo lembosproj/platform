@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 
 namespace Lembos.Integrations.Ci.Tests;
 
@@ -9,8 +8,6 @@ namespace Lembos.Integrations.Ci.Tests;
 [TestClass]
 public class ArtifactPublisherTests
 {
-    private const string Token = """{"access_token":"token-1","token_type":"Bearer","expires_in":300}""";
-
     private static readonly string Published = """
         {"data":{"publishArtifact":{"__typename":"ArtifactPayload","errors":[],"artifact":{"__typename":"Artifact","id":"ID","coordinate":"ghcr.io/northwind/apps/order-api@sha256:aaaa","publishedAt":"2026-10-22T10:00:00Z","component":{"__typename":"Component","qualifiedName":"ordering/order-api"}}}}}
         """.Replace("ID", Guid.NewGuid().ToString(), StringComparison.Ordinal);
@@ -29,7 +26,7 @@ public class ArtifactPublisherTests
         // Given
         var componentId = Guid.NewGuid();
         var (connection, publication) = Inputs(componentId.ToString());
-        var platform = new StandInPlatform(Token, Published);
+        var platform = new StandInPlatform(StandInPlatform.Token, Published);
 
         // When
         var artifact = await ArtifactPublisher.PublishAsync(connection, publication, platform, CancellationToken.None);
@@ -52,7 +49,7 @@ public class ArtifactPublisherTests
         var (connection, publication) = Inputs("ordering/order-api");
         var resolved = """{"data":{"componentByName":{"__typename":"Component","id":"ID","qualifiedName":"ordering/order-api"}}}"""
             .Replace("ID", componentId.ToString(), StringComparison.Ordinal);
-        var platform = new StandInPlatform(Token, resolved, Published);
+        var platform = new StandInPlatform(StandInPlatform.Token, resolved, Published);
 
         // When
         await ArtifactPublisher.PublishAsync(connection, publication, platform, CancellationToken.None);
@@ -74,7 +71,7 @@ public class ArtifactPublisherTests
         var refused = """
             {"data":{"publishArtifact":{"__typename":"ArtifactPayload","artifact":null,"errors":[{"__typename":"RuleViolationError","message":"Artifact 'ghcr.io/x@sha256:1' is already registered to component 'checkout/cart-service'."}]}}}
             """;
-        var platform = new StandInPlatform(Token, refused);
+        var platform = new StandInPlatform(StandInPlatform.Token, refused);
 
         // When
         var failure = await Assert.ThrowsExactlyAsync<PipelineFailure>(
@@ -96,7 +93,7 @@ public class ArtifactPublisherTests
         var refused = """
             {"data":{"publishArtifact":{"__typename":"ArtifactPayload","artifact":null,"errors":[{"__typename":"ValidationError","message":"One or more validation errors occurred.","fieldErrors":[{"__typename":"FieldError","field":"Digest","messages":["'Digest' must be a content digest such as 'sha256:<hex>'."]}]}]}}}
             """;
-        var platform = new StandInPlatform(Token, refused);
+        var platform = new StandInPlatform(StandInPlatform.Token, refused);
 
         // When
         var failure = await Assert.ThrowsExactlyAsync<PipelineFailure>(
@@ -129,7 +126,7 @@ public class ArtifactPublisherTests
     {
         // Given
         var (connection, publication) = Inputs("ordering/no-such-thing");
-        var platform = new StandInPlatform(Token, """{"data":{"componentByName":null}}""");
+        var platform = new StandInPlatform(StandInPlatform.Token, """{"data":{"componentByName":null}}""");
 
         // When
         var failure = await Assert.ThrowsExactlyAsync<PipelineFailure>(
@@ -138,36 +135,5 @@ public class ArtifactPublisherTests
         // Then
         StringAssert.StartsWith(failure.Message, "No component is named 'ordering/no-such-thing'.");
         Assert.AreEqual(1, platform.Requests.Count(request => request.Path == "/graphql"));
-    }
-
-    /// <summary>Answers each request with the next canned response, and keeps what was sent.</summary>
-    private sealed class StandInPlatform(params StandInPlatform.Answer[] answers) : HttpMessageHandler
-    {
-        private readonly Queue<Answer> _answers = new(answers);
-
-        public StandInPlatform(params string[] bodies)
-            : this([.. bodies.Select(body => new Answer(HttpStatusCode.OK, body))])
-        {
-        }
-
-        internal sealed record Answer(HttpStatusCode Status, string Body);
-
-        internal sealed record Sent(string Path, string? Authorization, string Body);
-
-        public List<Sent> Requests { get; } = [];
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(new Sent(request.RequestUri!.AbsolutePath, request.Headers.Authorization?.ToString(), body));
-
-            var answer = _answers.Dequeue();
-            return new HttpResponseMessage(answer.Status)
-            {
-                Content = new StringContent(answer.Body, Encoding.UTF8, "application/json")
-            };
-        }
     }
 }

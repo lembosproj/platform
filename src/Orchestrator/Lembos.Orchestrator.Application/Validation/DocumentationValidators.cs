@@ -43,6 +43,15 @@ public sealed class SetResourceDocumentationSourceCommandValidator
 public sealed class SetBlueprintDocumentationSourceCommandValidator
     : DocumentationSourceValidator<SetBlueprintDocumentationSourceCommand>;
 
+public sealed class RefreshDocumentationOnPushCommandValidator : AbstractValidator<RefreshDocumentationOnPushCommand>
+{
+    public RefreshDocumentationOnPushCommandValidator()
+    {
+        RuleFor(command => command.Repository).NotEmpty().MaximumLength(DocumentationSource.MaxRepositoryLength);
+        RuleFor(command => command.Ref).NotEmpty().MaximumLength(DocumentationPush.MaxRefLength);
+    }
+}
+
 public sealed class StageDocumentationFilesCommandValidator : AbstractValidator<StageDocumentationFilesCommand>
 {
     public StageDocumentationFilesCommandValidator()

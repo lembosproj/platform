@@ -156,6 +156,13 @@ source again changes nothing; `null` removes the source and the snapshot. `Reque
 no source is set. Both are under the entity's write permission and reach, one command per type of entity
 (`SetComponentDocumentationSourceCommand`, `RefreshComponentDocumentationCommand`, …).
 
+A pipeline asks for every source a push touched at once, with `RefreshDocumentationOnPushCommand`. A
+`DocumentationPush` is the repository, the ref and the files the push changed, and `Touches(source)` says whether the
+source reads that repository at that ref from a folder that holds one of the files; with no files, every folder does.
+`GitRepositoryName` is what makes two addresses one repository. The command returns how many reads it asked for, zero
+when nothing was touched, and is under `catalog:documentation:refresh`, without reach
+([ADR021](../../architecture-decisions/adr021-documentation-from-team-repositories.md)).
+
 `DocumentationSource` refuses a repository Git does not clone (`https://`, `ssh://` or `git@host:path`), an empty ref,
 and a folder outside the repository (`..`, `.` or an empty segment). It trims a trailing slash from the repository and
 the slashes around the folder, so one place is written one way.

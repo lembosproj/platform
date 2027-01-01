@@ -53,8 +53,9 @@ catalog entities have no versions, so what is shown is the last read of the ref,
 
 ### A read is asked for as a check is asked for
 
-A read is asked for when a source is set or changed, and when a person asks from the Docs tab. Nothing reads on a
-schedule: documentation changes when somebody merges, and a timer would mostly read nothing new.
+A read is asked for when a source is set or changed, when a person asks from the Docs tab, and when a pipeline says
+that the source's ref was pushed to (below). Nothing reads on a schedule: documentation changes when somebody merges,
+and a timer would mostly read nothing new.
 
 The asking follows the rule for checks ([ADR018](./adr018-connection-checks-and-source-access.md)).
 `ReadRequestedAt` holds the last ask that no read has ended for. The ask maps to a trigger handled in the
@@ -68,6 +69,33 @@ ever.
 Every answer names the read it is for. An answer for a read that is not the one running — a retry of one already
 recorded, a read replaced since — records nothing, so an activity's retry is safe (ADR007). A read of a source that
 was changed while it ran takes nothing, records no failure, and is followed by a read of the new source.
+
+### A team's pipeline says what a push changed
+
+The pipeline that runs on a push has a CI step, `refresh-documentation`, beside the one that publishes artifacts
+(`src/Integrations`). It sends the repository, the ref and the files the push changed, and
+`refreshDocumentationOnPush` asks for a read of each source the push touched. The pipeline is who says it, because
+one that publishes artifacts already reaches the platform, and the repository's host may not.
+
+- **The step names no entity.** Which entity reads which folder is said once, on its source. A source is touched when
+  it reads that repository at that ref and its folder holds a changed file. The repository's root holds every file,
+  and `docs/api` does not hold `docs/apis/orders.md`.
+- **A repository is matched by what it names, not by how it is written** (`GitRepositoryName`): the host and the path,
+  compared without case, the same over HTTPS and SSH and with or without `.git`. A ref is matched as a branch or a tag,
+  with `refs/heads/` or `refs/tags/` taken off. The step sends the whole ref where the CI system gives it: Azure
+  Pipelines' short name for `release/1.2` is `1.2`.
+- **Files that are not known read everything on the ref.** A first push, a force push, a checkout too shallow to
+  compare, a ref other than the pipeline's own and a push of more than 10,000 files send none. The step says why and succeeds: a read too many costs less
+  than a pipeline that fails for its documentation.
+- **Nothing touched is a success**, with zero reads, so a repository's pipeline has the step whether or not anything
+  reads that push.
+- **Many pushes in a row are one more read**, not one each, by the rule for asks above.
+- **It reaches every source on the repository and ref, whoever owns the entity,** under a permission of its own,
+  `catalog:documentation:refresh` ([ADR006](./adr006-three-layer-authorization.md)). One repository serves several
+  teams, and a CI system's account seldom has the write permission and the reach for all of them. Asking changes no
+  documentation, and reads only what each source already names, with the credential it already uses.
+
+The matching is pinned by `DocumentationOnPushTests`, and the comparison of commits by `ChangedFilesTests`.
 
 ### The Worker reads, through source access
 
@@ -226,6 +254,8 @@ with a pinch or Ctrl and the wheel, and is dragged when it is larger than the wi
   commit it is.
 - A repository the platform opens for a blueprint, it opens for documentation, with no new credential and an audit row
   per read.
+- A merge is shown within minutes where the pipeline has the step, with no webhook to register and nothing for the
+  repository's host to reach.
 - A source that cannot be read keeps the last good documentation, and the tab says why and since when.
 - Markdown from any repository cannot run code in a reader's browser or make it call another host, and a change to the
   rules applies to every page without a read.
@@ -235,8 +265,18 @@ with a pinch or Ctrl and the wheel, and is dragged when it is larger than the wi
 
 ### Negative
 
-- **A merge is not shown until somebody asks.** Without a push webhook, a page is the ref as it was at the last read,
-  which may be days old. The tab says when it was read.
+- **A merge is shown only where a pipeline says so.** A repository whose pipeline lacks the step shows the ref as it
+  was at the last read, which may be days old, until somebody asks. The tab says when it was read.
+- **A pipeline that does not finish loses what its push changed.** Each run sends its own push's files, so a run that
+  fails, or that the CI system cancels for a newer push, as GitLab does by default, leaves its documentation unread
+  until those files change again or somebody asks.
+- **Comparing a push needs its history.** A checkout without the commit from before the push, which is GitHub's
+  default, and Azure Pipelines, which does not name that commit, read every source on the ref on every push, unless
+  the pipeline fetches the history or names the files itself.
+- **Two addresses of one repository that differ in more than form do not match.** Azure Repos' SSH address has another
+  host and path than its HTTPS one, so a source set by it is touched only when the step is given that address.
+- **Whoever holds the refresh permission can ask for a read of any team's documentation,** one at a time for each. It
+  costs the Worker's time and shows nothing that was not already the source's.
 - **The database says which words a page holds.** Full-text search needs the words where the database can read them,
   so each section's stems and their positions are in it, unencrypted, though no readable text is. Whoever may read the
   database can tell that a page holds a word, a name or a host, and roughly in what order, for every entity's
@@ -279,6 +319,14 @@ with a pinch or Ctrl and the wheel, and is dragged when it is larger than the wi
 - **Rendered HTML kept with the snapshot.** No render per view, but a change to what is allowed would need every
   source read again.
 - **A read on a schedule.** It would mostly read nothing new.
+- **A push webhook from the repository's host.** No change to any pipeline, and seconds sooner. But the host must reach
+  the platform, which many installations are not open to; each repository or organisation needs a secret registered and
+  its signature checked; and each host needs its own. It would send the same command, so it can be added for the
+  installations that can take it.
+- **One inbound webhook for repositories and container registries.** Registries' events differ by provider, each signed
+  its own way, and builds already reach the platform through CI.
+- **A CI step that names the entities to read.** Every pipeline's list would have to be kept in step with the catalog,
+  while the source on each entity already says it.
 - **The text in the database.** Simpler, with the line beside the match, but every page readable by whoever reads the
   database, while the snapshot it came from is encrypted.
 - **A generated `tsvector`.** It would need the text in a column to be made from, and a generated column cannot take
@@ -286,7 +334,7 @@ with a pinch or Ctrl and the wheel, and is dragged when it is larger than the wi
 - **A search engine beside the database.** Better ranking, but another service to run, back up and keep in step with
   every read, for a corpus of runbooks and design notes.
 - **An index by page.** Simpler, but a match could not say which heading it is under, nor open the page there.
-- **A permission of its own.** Nobody would grant reading an entity's documentation apart from reading the entity.
+- **A permission of its own to read documentation.** Nobody would grant reading an entity's documentation apart from reading the entity.
 
 ---
 

@@ -61,7 +61,7 @@ public static class BuiltInRoles
     /// </remarks>
     public static IReadOnlyList<Permission> ContributorPermissions =>
     [
-        // Catalog — full access
+        // Catalog — full access to each entity; a push is for a pipeline to tell
         Permission.CatalogComponentsRead,
         Permission.CatalogComponentsWrite,
         Permission.CatalogComponentsArchive,
@@ -139,12 +139,14 @@ public static class BuiltInRoles
         Permission.GovernancePoliciesWrite,
         Permission.GovernancePoliciesArchive,
         Permission.GovernanceAuditLogRead,
-        // Catalog — read only
+        // Catalog — read only, and asking for documentation to be read again after a push: the role a CI system's
+        // service account is given
         Permission.CatalogComponentsRead,
         Permission.CatalogSystemsRead,
         Permission.CatalogDomainsRead,
         Permission.CatalogResourcesRead,
         Permission.CatalogApisRead,
+        Permission.CatalogDocumentationRefresh,
         // Automation — workflows read, plus the approve permission: agreeing to a plan or a release where a policy
         // asks people of its scope to. Deliberately without Write: a Maintainer approves other people's work rather
         // than requesting their own.

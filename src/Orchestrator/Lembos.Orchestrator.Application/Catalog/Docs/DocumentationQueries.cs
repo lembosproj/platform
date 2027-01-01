@@ -155,43 +155,12 @@ public static class RepositoryLinks
     {
         ArgumentNullException.ThrowIfNull(source);
 
-        if (WebAddress(source.Repository) is not { } web)
+        if (GitRepositoryName.Of(source.Repository) is not { Host: "github.com" or "gitlab.com" } web)
             return null;
 
-        var tree = web.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) ? "tree" : "-/tree";
+        var tree = web.Host == "github.com" ? "tree" : "-/tree";
         var folder = source.Folder.Length == 0 ? string.Empty : $"/{source.Folder}";
 
         return $"https://{web.Host}/{web.Path}/{tree}/{Uri.EscapeDataString(source.Ref).Replace("%2F", "/", StringComparison.Ordinal)}{folder}";
-    }
-
-    private static (string Host, string Path)? WebAddress(string repository)
-    {
-        string host;
-        string path;
-
-        if (repository.StartsWith("git@", StringComparison.OrdinalIgnoreCase) && repository.IndexOf(':') is > 4 and var colon)
-        {
-            host = repository[4..colon];
-            path = repository[(colon + 1)..];
-        }
-        else if (Uri.TryCreate(repository, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "ssh")
-        {
-            host = uri.Host;
-            path = uri.AbsolutePath;
-        }
-        else
-        {
-            return null;
-        }
-
-        if (!host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && !host.Equals("gitlab.com", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        path = path.Trim('/');
-
-        if (path.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
-            path = path[..^4];
-
-        return path.Length == 0 ? null : (host.ToLowerInvariant(), path);
     }
 }
