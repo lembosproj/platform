@@ -144,4 +144,30 @@ public class HelmInterfaceTests
     {
         Assert.ThrowsExactly<SourceInterfaceException>(() => Read("a: [unclosed\n"));
     }
+
+    // Why: a value that contains itself loads as YAML, and walking it overflows the stack, which no handler can catch:
+    // the Worker stops, and every run on it with it.
+    [TestMethod]
+    [DataRow("image: &a [*a]\n")]
+    [DataRow("image: &a { nested: { again: *a } }\n")]
+    [DataRow("? &a [*a]\n: 1\n")]
+    public void AValueThatContainsItself_IsUnreadable(string values)
+    {
+        Assert.ThrowsExactly<SourceInterfaceException>(() => Read(values));
+    }
+
+    // Why: charts share values through anchors, and only a value inside itself is refused.
+    [TestMethod]
+    public void AValueSharedThroughAnAnchor_IsRead()
+    {
+        var reading = Read("""
+            api: &defaults
+              replicas: 2
+            worker: *defaults
+            """);
+
+        CollectionAssert.AreEqual(
+            new[] { """{"replicas":2}""", """{"replicas":2}""" },
+            reading.Inputs.Select(input => input.Default).ToArray());
+    }
 }

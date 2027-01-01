@@ -22,6 +22,48 @@ internal static partial class YamlJson
         _ => null
     };
 
+    /// <summary>The root of the first document of <paramref name="text"/>; null where it holds none.</summary>
+    /// <remarks>
+    /// YamlDotNet loads a value that contains itself, as <c>a: &amp;x [*x]</c> does. Code that walks such a value never
+    /// ends, and the stack overflow stops the whole Worker, so it is refused here, as helm refuses it.
+    /// </remarks>
+    /// <exception cref="YamlException">The text is not YAML, or a value in it contains itself.</exception>
+    public static YamlNode? RootOf(string text)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(text));
+
+        var root = stream.Documents.FirstOrDefault()?.RootNode;
+
+        if (root is not null)
+            RefuseCycles(root, new(ReferenceEqualityComparer.Instance), new(ReferenceEqualityComparer.Instance));
+
+        return root;
+    }
+
+    // By reference: YamlNode compares by value. `cleared` keeps a value that many aliases share from being walked again.
+    private static void RefuseCycles(YamlNode node, HashSet<YamlNode> open, HashSet<YamlNode> cleared)
+    {
+        if (node is YamlScalarNode || cleared.Contains(node))
+            return;
+
+        if (!open.Add(node))
+            throw new YamlException(node.Start, node.End, "A value contains itself.");
+
+        IEnumerable<YamlNode> children = node switch
+        {
+            YamlMappingNode map => map.Children.SelectMany(entry => new[] { entry.Key, entry.Value }),
+            YamlSequenceNode list => list.Children,
+            _ => []
+        };
+
+        foreach (var child in children)
+            RefuseCycles(child, open, cleared);
+
+        open.Remove(node);
+        cleared.Add(node);
+    }
+
     /// <summary>
     /// The first document of <paramref name="text"/> as a JSON object; null where it is not YAML or holds no mapping.
     /// </summary>
@@ -29,10 +71,7 @@ internal static partial class YamlJson
     {
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(text));
-
-            return stream.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root ? (JsonObject)Of(root)! : null;
+            return RootOf(text) is YamlMappingNode root ? (JsonObject)Of(root)! : null;
         }
         catch (YamlException)
         {
