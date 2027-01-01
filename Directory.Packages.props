@@ -115,18 +115,18 @@
   </ItemGroup>
   <ItemGroup Label="OpenIddict Packages">
     <PackageVersion Include="OpenIddict.AspNetCore" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="MailKit" Version="5.1.1" />
+    <PackageVersion Include="MailKit" Version="5.2.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.0" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.1" />
   </ItemGroup>
   <ItemGroup Label="Mediator Packages">
     <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />
   </ItemGroup>
   <ItemGroup Label="UI Packages">
-    <PackageVersion Include="MudBlazor" Version="9.16.0" />
+    <PackageVersion Include="MudBlazor" Version="9.17.0" />
     <PackageVersion Include="Blazored.LocalStorage" Version="4.5.0" />
     <PackageVersion Include="Extensions.MudBlazor.StaticInput" Version="4.2.0" />
   </ItemGroup>
