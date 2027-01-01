@@ -1,5 +1,9 @@
 # Lembos – Internal Developer Platform
 
+[![Release](https://github.com/lembosproj/platform/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/lembosproj/platform/actions/workflows/release.yml)
+[![Toolchain](https://github.com/lembosproj/platform/actions/workflows/toolchain.yml/badge.svg?branch=main)](https://github.com/lembosproj/platform/actions/workflows/toolchain.yml)
+[![CodeQL](https://github.com/lembosproj/platform/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/lembosproj/platform/actions/workflows/github-code-scanning/codeql)
+
 ## What is Lembos?
 Lembos is an **[Internal Developer Platform (IDP)](https://internaldeveloperplatform.org)**.
 It gives developers standard, self-service workflows for building, deploying and running software, so they do not
