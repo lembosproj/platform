@@ -151,7 +151,7 @@ JsonSchema.Net                                                     9.7.3      MI
 KubernetesClient                                                   21.0.41    Apache-2.0
 LibGit2Sharp                                                       0.32.0     MIT
 LibGit2Sharp.NativeBinaries                                        2.0.324    MIT; libgit2: GPL-2.0 WITH linking exception
-MailKit                                                            5.1.1      MIT
+MailKit                                                            5.2.1      MIT
 Markdig                                                            1.8.0      BSD-2-Clause
 Microsoft.AspNetCore.App.Internal.Assets                           10.0.16    MIT
 Microsoft.AspNetCore.Authentication.OpenIdConnect                  10.0.16    MIT
@@ -206,9 +206,9 @@ Microsoft.IdentityModel.Protocols.OpenIdConnect                    8.19.2     MI
 Microsoft.IdentityModel.Tokens                                     8.19.2     MIT
 Microsoft.IdentityModel.Tokens                                     8.23.0     MIT
 Microsoft.VisualStudio.SolutionPersistence                         1.0.52     MIT
-MimeKit.Core                                                       5.1.1      MIT
+MimeKit.Core                                                       5.2.1      MIT
 Mono.TextTemplating                                                3.0.0      MIT
-MudBlazor                                                          9.16.0     MIT
+MudBlazor                                                          9.17.0     MIT
 Net.Codecrete.QrCodeGenerator                                      3.2.1      MIT
 Newtonsoft.Json                                                    13.0.4     MIT
 NexusRpc                                                           0.5.0      MIT
@@ -251,8 +251,8 @@ Polly.Core                                                         8.7.0      BS
 Polly.Extensions                                                   8.7.0      BSD-3-Clause
 Polly.Extensions.Http                                              3.0.0      BSD-3-Clause
 Polly.RateLimiting                                                 8.7.0      BSD-3-Clause
-Quartz                                                             4.10.0     Apache-2.0
-Quartz.Extensions.Hosting                                          4.10.0     Apache-2.0
+Quartz                                                             4.10.1     Apache-2.0
+Quartz.Extensions.Hosting                                          4.10.1     Apache-2.0
 SSH.NET                                                            2026.0.1   MIT
 StackExchange.Redis                                                2.13.17    MIT
 StrawberryShake.Core                                               16.8.3     MIT
@@ -2457,7 +2457,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-MudBlazor 9.16.0
+MudBlazor 9.17.0
 ================
 
 MIT License
