@@ -343,6 +343,7 @@ that have such state; and tabs, each one box that reaches the bottom of the wind
 
 Each fact is said once. The `StatusBand` is a card titled "At a glance" on the Overview, after Details, its figures
 tiles like the facts beside it; the other tabs keep its height for their own content, and repeat none of its figures.
+A figure whose read failed says "unknown, could not be read", never the value it would have for nothing found.
 A figure's tone is read beside its value, where the page below it explains the cause; a chip on the title's line saying
 "Needs attention: Slots" named a figure without its value or its cause, and on another tab it read as a fault of that
 tab. A list or the Activity view whose title is its tab's label does not repeat it under the tab; the tab carries its

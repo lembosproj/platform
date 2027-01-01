@@ -14,6 +14,7 @@ using Lembos.Orchestrator.GraphQL.Execution;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 
 namespace Lembos.Orchestrator.GraphQL;
@@ -148,10 +149,11 @@ public static class DependencyInjection
 
             .AddConvention<INamingConventions, OrchestratorNaming>()
             // Hot Chocolate resolves schema-scoped services from a container of its own, seeded separately
-            // from the host's. The error filter logs, so logging has to be put there explicitly — without
-            // this the filter cannot be constructed and every error would surface unmapped.
-            .ConfigureSchemaServices(services =>
+            // from the host's. The error filter logs there, so it is given the host's logger factory: with a
+            // factory of that container's own, which has no provider, an unexpected error is written nowhere.
+            .ConfigureSchemaServices((host, services) =>
             {
+                services.AddSingleton(host.GetRequiredService<ILoggerFactory>());
                 services.AddLogging();
                 services.TryAddSingleton(new HostErrorMappings(hostErrorMappings));
             })

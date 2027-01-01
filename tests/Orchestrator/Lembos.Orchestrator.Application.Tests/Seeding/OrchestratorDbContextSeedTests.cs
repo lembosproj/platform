@@ -77,6 +77,30 @@ public class OrchestratorDbContextSeedTests
         Assert.IsFalse((await ServiceAccountAsync(reread, BuiltInServiceAccounts.ExecutionAgent.Id)).ReachesWholeOrganization);
     }
 
+    // Why: the platform's own account cannot be edited, so an installation made before it had a description would show an
+    // empty one for good.
+    [TestMethod]
+    public async Task SeedAsync_PlatformAccountWithoutADescription_GetsItOnTheNextStart()
+    {
+        // Given
+        await SeedAsync();
+
+        await using (var context = _database.NewContext())
+        {
+            var platform = await ServiceAccountAsync(context, PlatformPrincipal.Id, tracked: true);
+            platform.UpdateMetadata(null, PlatformPrincipal.Id);
+            await context.SaveChangesAsync(TestContext.CancellationToken);
+        }
+
+        // When
+        await SeedAsync();
+
+        // Then
+        await using var reread = _database.NewContext();
+        Assert.AreEqual(
+            PlatformPrincipal.Description, (await ServiceAccountAsync(reread, PlatformPrincipal.Id)).Description);
+    }
+
     private async Task SeedAsync()
     {
         await using var context = _database.NewContext();

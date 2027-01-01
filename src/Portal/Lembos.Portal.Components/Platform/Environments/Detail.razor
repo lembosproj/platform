@@ -105,7 +105,8 @@
                    above the figures says what does. *@
                 @if (environment.Rebuild is null)
                 {
-                    <StatFigure Label="Last build" Value="@LastBuildFigure"
+                    <StatFigure Label="Last build" Busy="@_lastBuildBusy" Error="@_lastBuildError"
+                                Value="@LastBuildFigure"
                                 Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
                                 Hint="The most recent build of this environment: a published version's provision, a Rebuild, or a slot's Recreate. Opens it."
                                 Href="@(_lastBuild is { } opens ? WorkflowLinks.Workflow(Type.HrefFor(Id), opens.Id) : null)"
@@ -872,12 +873,18 @@
         + "every slot on it. If the version in force names no blueprint version there is nothing to build, and this "
         + "environment attaches to infrastructure somebody else made.";
 
-    /// <summary>Reads the newest build, for the band. A reader who may not see work here sees "none yet".</summary>
+    private bool _lastBuildBusy = true;
+    private string? _lastBuildError;
+
+    /// <summary>Reads the newest build, for the band.</summary>
     private async Task LoadLastBuildAsync()
     {
         var result = await Orchestrator.GetLastBuild.ExecuteAsync(Id, ComponentCancellationToken);
 
-        if (!result.IsErrorResult())
+        _lastBuildBusy = false;
+        _lastBuildError = result.IsErrorResult() ? result.Errors[0].Message : null;
+
+        if (_lastBuildError is null)
             _lastBuild = result.Data?.Activity?.Nodes?.FirstOrDefault();
     }
 

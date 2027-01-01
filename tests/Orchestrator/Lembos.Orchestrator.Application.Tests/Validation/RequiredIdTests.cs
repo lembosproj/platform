@@ -1,4 +1,5 @@
 using Lembos.Orchestrator.Application.Catalog.Apis;
+using Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Application.Validation;
 
 namespace Lembos.Orchestrator.Application.Tests.Validation;
@@ -21,6 +22,21 @@ public sealed class RequiredIdTests
         // Then
         Assert.AreEqual("'Owner' is required.", refusal.ErrorMessage);
         Assert.AreEqual(nameof(CreateApiCommand.OwnerId), refusal.PropertyName);
+    }
+
+    // Why: this id is checked by a rule that several requests share, which is handed the property rather than naming it.
+    [TestMethod]
+    public void AMissingVersion_IsRefusedByItsName_FromASharedRule()
+    {
+        // Given
+        var query = new GetInstanceSpecVersionDeparturesQuery(Guid.CreateVersion7(), Guid.Empty);
+
+        // When
+        var refusal = new GetInstanceSpecVersionDeparturesQueryValidator().Validate(query).Errors.Single();
+
+        // Then
+        Assert.AreEqual("'Version' is required.", refusal.ErrorMessage);
+        Assert.AreEqual(nameof(GetInstanceSpecVersionDeparturesQuery.VersionId), refusal.PropertyName);
     }
 
     [TestMethod]

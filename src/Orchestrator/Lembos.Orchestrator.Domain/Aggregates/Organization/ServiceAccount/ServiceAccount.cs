@@ -214,11 +214,11 @@ public class ServiceAccount : Principal, IAggregateRoot
     /// <summary>
     /// The platform itself. Only the seeder calls this, and it is the only way to get unbounded reach.
     /// </summary>
-    public static ServiceAccount CreatePlatform(Guid id, string name)
+    public static ServiceAccount CreatePlatform(Guid id, string name, string? description = null)
     {
         // Its own author: the platform principal is the first row, so there is nobody else to credit, and a
         // null author would make it the single exception to "every write has an author".
-        var account = new ServiceAccount(name, createdById: id, id: id)
+        var account = new ServiceAccount(name, createdById: id, description: description, id: id)
         {
             HasUnboundedReach = true
         };
