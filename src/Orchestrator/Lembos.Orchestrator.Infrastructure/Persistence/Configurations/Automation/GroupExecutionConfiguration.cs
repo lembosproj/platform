@@ -75,6 +75,9 @@ internal sealed class GroupExecutionConfiguration : IEntityTypeConfiguration<Gro
             .IsUnique()
             .HasFilter("\"HoldsInstance\"")
             .HasDatabaseName(InstanceLeaseIndex);
+
+        // The newest work at an instance, which every page that shows a placement asks for.
+        builder.HasIndex(execution => new { execution.InstanceId, execution.CreatedAt }).IsDescending(false, true);
     }
 
     /// <summary>

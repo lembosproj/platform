@@ -35,14 +35,19 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         if (instanceIds.Count == 0)
             return new Dictionary<Guid, GroupExecutionSummaryDto>();
 
-        var at = await Executions()
-            .Where(execution => execution.InstanceId != null && instanceIds.Contains(execution.InstanceId.Value))
-            .OrderByDescending(execution => execution.CreatedAt)
-            .ToListAsync(ct);
+        // One lookup per instance, so a long history costs no more than a short one.
+        var latest = context.Instances
+            .Where(instance => instanceIds.Contains(instance.Id))
+            .Select(instance => context.GroupExecutions
+                .Where(execution => execution.InstanceId == instance.Id && !NotWorkAtTheInstance.Contains(execution.GroupType))
+                .OrderByDescending(execution => execution.CreatedAt)
+                .ThenByDescending(execution => execution.Id)
+                .Select(execution => (Guid?)execution.Id)
+                .FirstOrDefault());
 
-        return (await SummariesAsync(at, ct))
-            .GroupBy(summary => summary.InstanceId!.Value)
-            .ToDictionary(group => group.Key, group => group.First());
+        var executions = await Executions().Where(execution => latest.Contains(execution.Id)).ToListAsync(ct);
+
+        return (await SummariesAsync(executions, ct)).ToDictionary(summary => summary.InstanceId!.Value);
     }
 
     public async Task<IReadOnlyList<GroupExecutionSummaryDto>> ListFailingAsync(
@@ -50,30 +55,24 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         int take,
         CancellationToken ct = default)
     {
-        var owned = await context.Instances.AsNoTracking()
+        // The last work to end at each instance: a failure followed by a success there is history, not a problem.
+        var lastEnded = context.Instances
             .Where(instance => ownerIds.Contains(instance.OwnerId) && instance.Lifecycle != InstanceLifecycle.TornDown)
-            .Select(instance => instance.Id)
-            .ToListAsync(ct);
-
-        if (owned.Count == 0)
-            return [];
+            .Select(instance => context.GroupExecutions
+                .Where(execution => execution.InstanceId == instance.Id
+                                    && execution.EndedAt != null
+                                    && !NotWorkAtTheInstance.Contains(execution.GroupType))
+                .OrderByDescending(execution => execution.EndedAt)
+                .ThenByDescending(execution => execution.Id)
+                .Select(execution => (Guid?)execution.Id)
+                .FirstOrDefault());
 
         var ended = await Executions()
-            .Where(execution => execution.InstanceId != null
-                                && owned.Contains(execution.InstanceId.Value)
-                                && execution.EndedAt != null)
+            .Where(execution => lastEnded.Contains(execution.Id))
             .OrderByDescending(execution => execution.EndedAt)
             .ToListAsync(ct);
 
-        // The last work to end at each instance: a failure followed by a success there is history, not a problem.
-        return
-        [
-            .. (await SummariesAsync(ended, ct))
-                .GroupBy(summary => summary.InstanceId!.Value)
-                .Select(group => group.First())
-                .Where(summary => summary.Status == StepStatus.Failed)
-                .Take(take)
-        ];
+        return [.. (await SummariesAsync(ended, ct)).Where(summary => summary.Status == StepStatus.Failed).Take(take)];
     }
 
     public async Task<Page<GroupExecutionSummaryDto>> ListCarryingAsync(
@@ -221,6 +220,12 @@ internal sealed class GroupExecutionReadStore(OrchestratorDbContext context) : I
         StepGroupType.Check, StepGroupType.Inspect, StepGroupType.Provision, StepGroupType.Release,
         StepGroupType.Teardown, StepGroupType.Preview, StepGroupType.DriftCheck
     ];
+
+    /// <summary>
+    /// The groups that change nothing at their instance. They are left out before the newest work is picked: picked
+    /// first, one of them would hide the work before it.
+    /// </summary>
+    private static readonly StepGroupType[] NotWorkAtTheInstance = [StepGroupType.Preview, StepGroupType.DriftCheck];
 
     private IQueryable<GroupExecution> Executions() =>
         context.GroupExecutions.AsNoTracking().Include(execution => execution.Steps);

@@ -1,3 +1,4 @@
+using Lembos.Core.Automation;
 using Lembos.Core.Delivery;
 using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
@@ -7,6 +8,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.SeedWork;
 using Lembos.Orchestrator.Infrastructure.ReadStores.Automation;
+using Microsoft.EntityFrameworkCore;
 
 namespace Lembos.Orchestrator.Application.Tests.Automation.Workflows;
 
@@ -148,6 +150,51 @@ public class GroupExecutionReadStoreTests
         // Then
         Assert.IsEmpty(await store.ListFailingAsync([scenario.OwnerId], 50));
         Assert.IsFalse((await store.GetLatestAtAsync([scenario.SlotInstance.Id])).ContainsKey(scenario.SlotInstance.Id));
+    }
+
+    // Why: a preview is left out before the newest work is picked. Picked first, a preview made since would hide the last
+    // work: the instance would read as never worked on, and its failure would leave the list.
+    [TestMethod]
+    public async Task APreviewMadeSince_DoesNotHideTheLastWork()
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placement = await PlacedAsync(scenario);
+        await EndedAsync(scenario, placement, StepStatus.Succeeded);
+        var failed = await EndedAsync(scenario, placement, StepStatus.Failed);
+        var preview = await EndedAsync(scenario, placement, StepStatus.Succeeded);
+        await _database.Context.GroupExecutions.Where(execution => execution.Id == preview.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(execution => execution.GroupType, StepGroupType.Preview));
+
+        // When
+        await using var reading = _database.NewContext();
+        var store = new GroupExecutionReadStore(reading);
+
+        // Then
+        Assert.AreEqual(failed.Id, (await store.GetLatestAtAsync([placement.Id]))[placement.Id].Id);
+        Assert.AreEqual(failed.Id, (await store.ListFailingAsync([scenario.OwnerId], 50)).Single().Id);
+    }
+
+    // Why: the newest is picked per instance. Picked across all of them, only one placement on a page would show its work.
+    [TestMethod]
+    public async Task EachInstance_HasItsOwnLatestWork()
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placement = await PlacedAsync(scenario);
+        await EndedAsync(scenario, placement, StepStatus.Succeeded);
+        var latest = await EndedAsync(scenario, placement, StepStatus.Succeeded);
+        var other = await EndedAsync(scenario, scenario.Placement, StepStatus.Failed);
+
+        // When
+        await using var reading = _database.NewContext();
+        var found = await new GroupExecutionReadStore(reading)
+            .GetLatestAtAsync([placement.Id, scenario.Placement.Id, scenario.SlotInstance.Id]);
+
+        // Then
+        Assert.HasCount(2, found);
+        Assert.AreEqual(latest.Id, found[placement.Id].Id);
+        Assert.AreEqual(other.Id, found[scenario.Placement.Id].Id);
     }
 
     // Why: what a deployment published is shown with its group, but a sensitive value never crosses: its name does,

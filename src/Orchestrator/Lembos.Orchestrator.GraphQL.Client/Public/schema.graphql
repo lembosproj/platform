@@ -245,6 +245,14 @@ type Query {
     @authorize(policy: "permission:catalog:components:read")
     @tag(name: "delivery")
     @cost(weight: "10")
+  """
+  A component in one answer: what it is, who owns it, where it runs, whether it is up to date or has drifted there,
+  and its latest work. Read this first, and the longer lists only for what it does not say.
+  """
+  componentOverview(id: UUID!): EntityOverview
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "delivery")
+    @cost(weight: "10")
   components(
     "Returns the elements in the list that come after the specified cursor."
     after: String
@@ -315,6 +323,19 @@ type Query {
   deployableArtifacts(componentId: UUID!, limit: Int! = 50): [Artifact!]!
     @authorize(policy: "permission:infrastructure:artifacts:read")
     @tag(name: "infrastructure")
+    @cost(weight: "10")
+  """
+  One page of an entity's documentation as Markdown, with the entity and the commit it was read at, to cite it by.
+  Null where there is no such page, or the caller may not read the entity.
+  """
+  documentationPageText(
+    "The page's path in that entity's documentation. Null opens its first page."
+    path: String
+    "The entity whose documentation it is, as a search match's subjects name it."
+    subjectId: UUID!
+  ): DocumentationPageText
+    @authorize(policy: "permission:catalog:components:read")
+    @tag(name: "catalog")
     @cost(weight: "10")
   drainWorkflow(attempt: Int, id: UUID!): Workflow
     @authorize(policy: "permission:delivery:environments:read")
@@ -700,6 +721,14 @@ type Query {
   resourceByName(name: String!): Resource
     @authorize(policy: "permission:catalog:resources:read")
     @tag(name: "catalog")
+    @cost(weight: "10")
+  """
+  A resource in one answer: what it is, who owns it, where it runs, whether it is up to date or has drifted there,
+  and its latest work. Read this first, and the longer lists only for what it does not say.
+  """
+  resourceOverview(id: UUID!): EntityOverview
+    @authorize(policy: "permission:catalog:resources:read")
+    @tag(name: "delivery")
     @cost(weight: "10")
   resources(
     "Returns the elements in the list that come after the specified cursor."
@@ -2772,6 +2801,12 @@ type AuditEventCount {
 }
 
 type AuditLogEntry {
+  """
+  The service account that made the change for the actor, such as the AI Agent Runner for the person whose agent it is.
+  Null when the actor made the change themselves.
+  """
+  actingAccount: Actor
+  "Who did it: a person or a service account. Null when the platform did it for itself."
   actor: Actor
   correlationId: String
   """
@@ -4140,6 +4175,8 @@ the page.
 type DocumentationMatch {
   "The heading's id on the rendered page, which opens the page at it."
   anchor: String
+  "The commit the page was read at. Null where the documentation was removed while the search ran."
+  commit: String
   """
   The line the match is in, cut to a sentence or two around it. Null when its page could not be read from the store:
   the database keeps no text to show instead.
@@ -4216,6 +4253,24 @@ type DocumentationPageContent {
   """
   html: String!
   path: String!
+  title: String!
+}
+
+"One page of an entity's documentation as its team wrote it, with what it takes to cite it."
+type DocumentationPageText {
+  "The commit it was read at."
+  commit: String!
+  "The page's Markdown, unchanged. Its links are relative to the page."
+  markdown: String!
+  "The page's path in the entity's documentation."
+  path: String!
+  "When it was read from the repository."
+  readAt: DateTime!
+  subjectId: UUID!
+  "The entity's qualified name."
+  subjectName: String!
+  "The entity's type: component, api, blueprint and the rest."
+  subjectType: String!
   title: String!
 }
 
@@ -4552,6 +4607,37 @@ type EntityLink {
   title: String
   type: String
   url: String!
+}
+
+"""
+A component or a resource in one answer: what it is, who owns it, where it runs, whether it is up to date there, and
+its latest work.
+"""
+type EntityOverview {
+  description: String
+  id: UUID!
+  "A component's lifecycle stage; null for a resource, which has none."
+  lifecycle: String
+  "Its qualified name."
+  name: String!
+  "The group that owns it."
+  owner: Group
+    @authorize(policy: "permission:organization:groups:read")
+    @cost(weight: "10")
+  ownerId: UUID!
+  "Everywhere it is placed and not torn down, by environment and slot."
+  placements: [PlacementOverview!]!
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "delivery")
+    @cost(weight: "10")
+  "Its five newest pieces of work, newest first. activity lists the rest."
+  recentWork: [WorkflowSummary!]!
+    @authorize(policy: "permission:automation:workflows:read")
+    @cost(weight: "10")
+  "Active or Archived."
+  status: String!
+  "What it is: component or resource."
+  type: String!
 }
 
 "A webhook that hears of an environment, a component or a resource, as that entity's page lists it."
@@ -6945,6 +7031,46 @@ type PlacementIntentEntry {
   environment's order.
   """
   slotRounds: [[String!]!]
+}
+
+"What stands at one place an entity is placed: a slot of an environment."
+type PlacementOverview {
+  "The web addresses it answers at."
+  addresses: [InstanceAddress!]!
+  "The build that runs there; null for a resource, and where nothing stands."
+  artifact: Artifact
+    @authorize(policy: "permission:infrastructure:artifacts:read")
+    @cost(weight: "10")
+  "The build that runs there; null for a resource, and where nothing stands."
+  artifactId: UUID
+  "When the deployment that stands was made; null where nothing stands."
+  deployedAt: DateTime
+  "The environment it is placed in."
+  environment: Environment
+    @authorize(policy: "permission:delivery:environments:read")
+    @cost(weight: "10")
+  environmentId: UUID!
+  "A drift check found a change made outside Lembos."
+  hasDrifted: Boolean!
+  "Healthy, Degraded, Unhealthy, or Unknown where nothing has reported."
+  health: String!
+  "The workload instance there, to read the rest of it by."
+  instanceId: UUID!
+  "A deploy would change it: it does not run the versions it is asked to run."
+  isOutOfDate: Boolean!
+  "When it was last reported healthy; null where it never was."
+  lastHealthyAt: DateTime
+  "When anything last reported on it, a health check or a drift check; null where nothing has reported yet."
+  observedAt: DateTime
+  slotName: String!
+  "The spec version that runs there; null where nothing stands."
+  specVersionId: UUID
+  "The tag of the spec version that runs there; null where nothing stands or the version is gone."
+  specVersionTag: String
+    @authorize(policy: "permission:catalog:components:read")
+    @cost(weight: "10")
+  "What stands there, or what is being done to it."
+  status: StandingStatus!
 }
 
 type PlacementRule {

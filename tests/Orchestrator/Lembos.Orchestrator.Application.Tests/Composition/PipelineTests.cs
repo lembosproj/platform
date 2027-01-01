@@ -2,6 +2,7 @@ using Lembos.Core.Authorization;
 using Lembos.Core.Catalog;
 using Lembos.Orchestrator.Application.Catalog.BusinessDomains;
 using Lembos.Orchestrator.Application.Exceptions;
+using Lembos.Orchestrator.Application.Organization.Notifications;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 
@@ -77,6 +78,21 @@ public class PipelineTests
 
         Assert.Contains("catalog:domains:write", exception.Message);
         Assert.AreEqual(0, await _services.Context.BusinessDomains.CountAsync());
+    }
+
+    // Why: a person's own notification settings are changed under a read permission, which an agent holds too. Let
+    // through, it could send that person's notifications to somebody else (ADR006).
+    [TestMethod]
+    public async Task ACommandUnderAReadPermission_IsRefusedToAnAccountActingForThePerson()
+    {
+        SeedPrincipal(Permission.OrganizationNotificationsRead);
+        var command = new MarkAllNotificationsReadCommand();
+
+        await _services.SendAsync<MarkAllNotificationsReadCommand, int>(command);
+
+        _services.Principal.ActorId = Guid.CreateVersion7();
+        await Assert.ThrowsExactlyAsync<ForbiddenException>(
+            () => _services.SendAsync<MarkAllNotificationsReadCommand, int>(command));
     }
 
     // Why: a validator that is registered but never invoked is indistinguishable from one that passes. This

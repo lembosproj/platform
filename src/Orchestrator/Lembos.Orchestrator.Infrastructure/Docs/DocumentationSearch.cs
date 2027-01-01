@@ -3,8 +3,6 @@ using System.Text;
 using GreenDonut.Data;
 using Lembos.Orchestrator.Application.Catalog.Docs;
 using Lembos.Orchestrator.Application.Common;
-using Lembos.Orchestrator.Domain.Aggregates.Catalog;
-using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -90,7 +88,8 @@ internal sealed class DocumentationSearch(
             .ToKeysetPage(match => match.Key, Order.Instance, paging);
 
         var shown = page.Items.SelectMany(match => match.Rows).ToList();
-        var names = await NamesAsync([.. shown.Select(row => (row.SubjectType, row.SubjectId)).Distinct()], ct);
+        var names = await DocumentationSubjectNameReader.OfAsync(
+            context, [.. shown.Select(row => (row.SubjectType, row.SubjectId)).Distinct()], ct);
         var texts = await TextsAsync([.. page.Items.Select(match => match.Rows[0])], ct);
 
         return page.MapItems(paging, match =>
@@ -111,7 +110,8 @@ internal sealed class DocumentationSearch(
             ];
 
             return new DocumentationMatchModel(
-                row.Id, row.Path, row.PageTitle, row.Heading, row.Anchor, line.Excerpt, line.Marks, subjects);
+                row.Id, row.Path, row.PageTitle, row.Heading, row.Anchor, line.Excerpt, line.Marks, subjects,
+                origins.GetValueOrDefault(row.DocumentationId)?.Commit);
         });
     }
 
@@ -230,38 +230,5 @@ internal sealed class DocumentationSearch(
                 .ThenBy(hit => hit.Id)
                 .Take(MaxMatches)
         ];
-    }
-
-    /// <summary>Each entity's qualified name, by its id, read from the table of its type.</summary>
-    private async Task<Dictionary<Guid, string>> NamesAsync(IReadOnlyList<(string Type, Guid Id)> subjects, CancellationToken ct)
-    {
-        Dictionary<Guid, string> names = [];
-
-        foreach (var type in subjects.Select(subject => subject.Type).Distinct())
-        {
-            var ids = subjects.Where(subject => subject.Type == type).Select(subject => subject.Id).ToList();
-
-            var found = type switch
-            {
-                CatalogEntityTypes.BusinessDomain => await context.BusinessDomains.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                CatalogEntityTypes.SoftwareSystem => await context.SoftwareSystems.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                CatalogEntityTypes.Component => await context.Components.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                CatalogEntityTypes.Api => await context.Apis.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                CatalogEntityTypes.Resource => await context.Resources.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                InfrastructureEntityTypes.Blueprint => await context.Blueprints.AsNoTracking()
-                    .Where(entity => ids.Contains(entity.Id)).Select(entity => new { entity.Id, entity.Name }).ToListAsync(ct),
-                _ => []
-            };
-
-            foreach (var entity in found)
-                names[entity.Id] = entity.Name.ToString();
-        }
-
-        return names;
     }
 }

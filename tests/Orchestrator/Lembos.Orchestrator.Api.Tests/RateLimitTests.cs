@@ -32,9 +32,10 @@ public class RateLimitTests
 
     private static RateLimitWindow Window(int permits) => new() { PermitLimit = permits, Window = TimeSpan.FromHours(1) };
 
-    private static RateLimitConfig Config(int queryCost = 10_000, int mutations = 3) => new()
+    private static RateLimitConfig Config(int queryCost = 10_000, int mutations = 3, int agentQueryCost = 6_000) => new()
     {
         QueryCost = Window(queryCost),
+        AgentQueryCost = Window(agentQueryCost),
         Mutations = Window(mutations)
     };
 
@@ -130,16 +131,24 @@ public class RateLimitTests
             limits.Admit(Person, ThirdParty, OperationType.Mutation, 1);
     }
 
-    // Why: the agent runner acts only for the person who asked, and is the platform at work the way the Portal acting
-    // for somebody is. Its token is the person's, delegated, and names the agent as the client that exchanged it —
-    // which a team's own account acting for somebody does not, so that one is limited like any third party.
+    // Why: an agent reads in a loop nobody watches. Sharing its person's window, it would use up what their scripts need,
+    // and with none it could take the database from everybody (ADR009).
     [TestMethod]
-    public void AnAgentThePlatformRunsActingForAPersonIsNotLimited()
+    public void AnAgentActingForAPerson_SpendsWindowsOfItsOwn()
     {
         using var limits = Limits();
+        var agent = BuiltInServiceAccounts.AgentRunner.ClientId;
 
-        for (var change = 0; change < 10; change++)
-            limits.Admit(Person, BuiltInServiceAccounts.AgentRunner.ClientId, OperationType.Mutation, 1);
+        limits.Admit(Person, agent, OperationType.Query, 6_000);
+        Assert.ThrowsExactly<RateLimitedException>(() => limits.Admit(Person, agent, OperationType.Query, 1));
+        limits.Admit(Person, ThirdParty, OperationType.Query, 10_000);
+
+        for (var change = 0; change < 3; change++)
+            limits.Admit(Person, agent, OperationType.Mutation, 1);
+
+        Assert.ThrowsExactly<RateLimitedException>(() => limits.Admit(Person, agent, OperationType.Mutation, 1));
+        limits.Admit(Person, ThirdParty, OperationType.Mutation, 1);
+        limits.Admit(Guid.CreateVersion7(), agent, OperationType.Query, 6_000);
     }
 
     // Why: a token that names no client cannot be shown to be the platform's, so it is limited like any other.
@@ -204,9 +213,10 @@ public class RateLimitTests
     [TestMethod]
     public void AQueryWindowSmallerThanTheMostAQueryMayCostIsRefusedAtStartup()
     {
-        var config = Config(queryCost: OperationCost.Maximum - 1);
+        var failures = Config(queryCost: OperationCost.Maximum - 1, agentQueryCost: OperationCost.Maximum - 1).Validate().ToList();
 
-        Assert.Contains(failure => failure.Contains("RateLimit:QueryCost:PermitLimit"), config.Validate().ToList());
+        Assert.Contains(failure => failure.Contains("RateLimit:QueryCost:PermitLimit"), failures);
+        Assert.Contains(failure => failure.Contains("RateLimit:AgentQueryCost:PermitLimit"), failures);
     }
 
     // Why: the defaults are what every installation runs on; they have to pass their own rules.

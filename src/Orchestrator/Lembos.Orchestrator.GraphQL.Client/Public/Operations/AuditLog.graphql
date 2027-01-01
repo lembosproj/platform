@@ -116,6 +116,9 @@ fragment AuditEntryFields on AuditLogEntry {
   actor {
     ...ActorFields
   }
+  actingAccount {
+    ...ActorFields
+  }
 }
 
 # The workflow a workflow's or a group execution's entry is about, with its subject, and the group in its attempt: what

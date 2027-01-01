@@ -21,12 +21,20 @@ namespace Lembos.Orchestrator.Application.Behaviors;
 /// see (ADR006). The <c>OwnerIds</c> that a list query accepts is a filter the caller asks for, not one enforced on
 /// them.
 /// </para>
+/// <para>
+/// A few commands need only a <c>:read</c> permission, because they change nothing but the caller's own settings. An
+/// account acting for a person is refused them, or an agent that may only read could redirect that person's
+/// notifications (ADR006).
+/// </para>
 /// </remarks>
 public sealed class PermissionBehavior<TRequest, TResponse>(ICurrentPrincipal principal)
     : IPipelineBehavior<TRequest, ValueTask<TResponse>>
     where TRequest : class, IRequest<TRequest, ValueTask<TResponse>>
 {
     private static readonly Permission? Required = ResolveRequiredPermission();
+
+    private static readonly bool ChangesOwnSettings =
+        typeof(ICommand).IsAssignableFrom(typeof(TRequest)) && Required?.Action == "read";
 
     public IRequestHandler<TRequest, ValueTask<TResponse>> NextPipeline { get; set; } = null!;
 
@@ -36,6 +44,12 @@ public sealed class PermissionBehavior<TRequest, TResponse>(ICurrentPrincipal pr
         {
             throw new ForbiddenException(
                 $"Permission '{Required}' is required to perform this operation.");
+        }
+
+        if (ChangesOwnSettings && principal.ActorId is { } actorId && actorId != principal.PrincipalId)
+        {
+            throw new ForbiddenException(
+                "Only the person themselves may change this. An account acting for them may not.");
         }
 
         return NextPipeline.Handle(request, cancellationToken);

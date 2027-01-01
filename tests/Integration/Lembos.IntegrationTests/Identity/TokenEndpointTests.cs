@@ -19,14 +19,14 @@ public class TokenEndpointTests
     [TestMethod]
     public async Task AnUnsupportedGrantTypeIsRefusedAsAnOAuthErrorRatherThanFaulting()
     {
-        var response = await LembosApp.Client.PostAsync(
-            "/connect/token",
-            new FormUrlEncodedContent(new Dictionary<string, string>
-            {
-                ["grant_type"] = "urn:lembos:no-such-grant",
-                ["client_id"] = "portal"
-            }),
-            TestContext.CancellationToken);
+        var response = await AskAsync();
+
+        // Every admin sign-in in the suite spends this client's budget, so a refusal is waited out.
+        if (response.StatusCode is HttpStatusCode.TooManyRequests)
+        {
+            await PlatformCalls.WaitOutRefusalAsync(response.Headers.RetryAfter?.Delta, TestContext.CancellationToken);
+            response = await AskAsync();
+        }
 
         Assert.AreNotEqual(
             HttpStatusCode.InternalServerError,
@@ -37,6 +37,15 @@ public class TokenEndpointTests
         var error = JsonDocument.Parse(body).RootElement.GetProperty("error").GetString();
 
         Assert.AreEqual("unsupported_grant_type", error);
+
+        Task<HttpResponseMessage> AskAsync() => LembosApp.Client.PostAsync(
+            "/connect/token",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "urn:lembos:no-such-grant",
+                ["client_id"] = "portal"
+            }),
+            TestContext.CancellationToken);
     }
 
     // Why: OpenIddict checks a client secret in middleware it registers ahead of everything Program.cs adds,
@@ -142,7 +151,7 @@ public class TokenEndpointTests
 
         if (signedIn.Status is HttpStatusCode.TooManyRequests)
         {
-            await Task.Delay(signedIn.RetryAfter ?? TimeSpan.FromSeconds(60), TestContext.CancellationToken);
+            await PlatformCalls.WaitOutRefusalAsync(signedIn.RetryAfter, TestContext.CancellationToken);
             signedIn = await LembosApp.Tokens.RequestAsync(portal, signIn, TestContext.CancellationToken);
         }
 

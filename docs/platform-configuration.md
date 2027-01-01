@@ -336,13 +336,15 @@ replica for itself, and a caller over it is answered `429` with `Retry-After` (A
 
 The Orchestrator's windows are per principal and apply to callers **outside the platform**: a script or the CLI
 signed in as somebody, a pipeline using a team's service account, an integration. The Portal acting for a person,
-its watcher and the Worker's service accounts are not limited, and a client an operator has sized goes in
+its watcher and the Worker's service accounts are not limited. An AI agent acting for a person is limited, and its
+requests are counted apart from that person's own. A client an operator has sized goes in
 `RateLimit:ExemptClients`. A refusal is also the GraphQL error `RATE_LIMITED`, with `retryAfter` in seconds. The
 Portal and Identity budget per address, on the paths a browser can loop over.
 
 | Service      | Setting                          | Default         | Chart value                              | Counts                                                                      |
 |--------------|----------------------------------|-----------------|------------------------------------------|-----------------------------------------------------------------------------|
 | Orchestrator | `RateLimit:QueryCost`            | 300,000 / 1 min | `orchestrator.rateLimit.queryCost`       | A caller's summed query field cost, each query at least 100; at least 5,000 |
+| Orchestrator | `RateLimit:AgentQueryCost`       | 150,000 / 1 min | `orchestrator.rateLimit.agentQueryCost`  | The same for an AI agent, for each person it acts for; at least 5,000       |
 | Orchestrator | `RateLimit:Mutations`            | 120 / 1 min     | `orchestrator.rateLimit.mutations`       | A caller's changes, by root field                                           |
 | Orchestrator | `RateLimit:Unauthenticated`      | 60 / 1 min      | `orchestrator.rateLimit.unauthenticated` | Requests from one address answered 401                                      |
 | Orchestrator | `RateLimit:ExemptClients`        | none            | `orchestrator.rateLimit.exemptClients`   | Client ids the windows above leave out                                      |

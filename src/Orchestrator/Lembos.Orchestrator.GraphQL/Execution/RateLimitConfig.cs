@@ -30,7 +30,16 @@ public sealed class RateLimitConfig : IValidatableConfig
     /// <remarks>300,000 a minute is sixty queries at <see cref="OperationCost.Maximum"/>.</remarks>
     public RateLimitWindow QueryCost { get; set; } = new() { PermitLimit = 300_000 };
 
-    /// <summary>How many changes a caller may make in a window, counted by root field.</summary>
+    /// <summary>
+    /// What an AI agent's queries may cost in a window, for each person it acts for. It is counted apart from the
+    /// person's own <see cref="QueryCost"/>, so an agent never uses up what their scripts may spend (ADR009).
+    /// </summary>
+    public RateLimitWindow AgentQueryCost { get; set; } = new() { PermitLimit = 150_000 };
+
+    /// <summary>
+    /// How many changes a caller may make in a window, counted by root field. An agent's are counted apart from its
+    /// person's.
+    /// </summary>
     /// <remarks>
     /// 120 a minute: a pipeline that registers an artifact and triggers a release makes a few changes per run.
     /// </remarks>
@@ -57,20 +66,27 @@ public sealed class RateLimitConfig : IValidatableConfig
         BuiltInServiceAccounts.Declares(principal)
         || (clientId is { Length: > 0 }
             && (string.Equals(clientId, PortalClientId, StringComparison.Ordinal)
-                || BuiltInServiceAccounts.ForClient(clientId) is not null
+                || BuiltInServiceAccounts.ForClient(clientId) is { RequiresDelegation: false }
                 || ExemptClients.Contains(clientId, StringComparer.Ordinal)));
+
+    /// <summary>Whether the client is the AI Agent Runner, so the request is an agent's, for a person.</summary>
+    public static bool IsAgent(string? clientId) =>
+        string.Equals(clientId, BuiltInServiceAccounts.AgentRunner.ClientId, StringComparison.Ordinal);
 
     public IEnumerable<string> Validate()
     {
-        foreach (var failure in QueryCost.Validate($"{SectionName}:{nameof(QueryCost)}"))
-            yield return failure;
-
-        // A query is admitted only when the window has room for all of its cost at once, so a window smaller
-        // than the most a query may cost refuses the most expensive request for ever rather than slowing it.
-        if (QueryCost.PermitLimit is > 0 and < OperationCost.Maximum)
+        foreach (var (window, name) in new[] { (QueryCost, nameof(QueryCost)), (AgentQueryCost, nameof(AgentQueryCost)) })
         {
-            yield return $"{SectionName}:{nameof(QueryCost)}:PermitLimit is {QueryCost.PermitLimit}. It must be at "
-                         + $"least {OperationCost.Maximum}, the most one query may cost, or that query is never admitted.";
+            foreach (var failure in window.Validate($"{SectionName}:{name}"))
+                yield return failure;
+
+            // A query is admitted only when the window has room for all of its cost at once, so a window smaller
+            // than the most a query may cost refuses the most expensive request for ever rather than slowing it.
+            if (window.PermitLimit is > 0 and < OperationCost.Maximum)
+            {
+                yield return $"{SectionName}:{name}:PermitLimit is {window.PermitLimit}. It must be at "
+                             + $"least {OperationCost.Maximum}, the most one query may cost, or that query is never admitted.";
+            }
         }
 
         foreach (var failure in Mutations.Validate($"{SectionName}:{nameof(Mutations)}")

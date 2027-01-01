@@ -17,6 +17,7 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
         CancellationToken ct = default) =>
         await context.AuditLog.AsNoTracking()
             .Include(entry => entry.Actor)
+            .Include(entry => entry.ActingAccount)
             .Where(entry => entry.EntityId == entityId)
             .OrderByDescending(entry => entry.Timestamp)
             .Select(entry => Project(entry))
@@ -46,6 +47,7 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
     private IQueryable<AuditLog> Listed(ListAuditLogFilter query) =>
         Filtered(query)
             .Include(entry => entry.Actor)
+            .Include(entry => entry.ActingAccount)
             .OrderByDescending(entry => entry.Timestamp)
             .ThenByDescending(entry => entry.Id);
 
@@ -182,5 +184,6 @@ internal sealed class AuditLogReadStore(OrchestratorDbContext context) : IAuditL
         ReadStoreMapping.ToActor(entry.Actor),
         entry.CorrelationId,
         entry.Payload,
-        entry.PayloadType);
+        entry.PayloadType,
+        ActingAccount: ReadStoreMapping.ToActor(entry.ActingAccount));
 }

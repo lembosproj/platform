@@ -7,7 +7,8 @@ namespace Lembos.Orchestrator.GraphQL.Execution;
 
 /// <summary>Every limited caller's windows, for as long as this process runs.</summary>
 /// <remarks>
-/// Keyed on the principal, not the address, because a Portal pod is one address for everybody on it (ADR009).
+/// Keyed on the principal, not the address, because a Portal pod is one address for everybody on it (ADR009). An agent
+/// acting for a person has windows of its own beside that person's.
 /// <para>
 /// Fixed windows with no queue. A caller over the limit is told when to come back, not held on a thread, which would
 /// make the limiter the thing that runs out. The limiter drops an idle partition, so the set does not grow with every
@@ -18,15 +19,17 @@ internal sealed class PrincipalRateLimits : IDisposable
 {
     private readonly RateLimitConfig _config;
     private readonly ILogger<PrincipalRateLimits> _logger;
-    private readonly PartitionedRateLimiter<Guid> _queries;
-    private readonly PartitionedRateLimiter<Guid> _mutations;
+    private readonly PartitionedRateLimiter<Caller> _queries;
+    private readonly PartitionedRateLimiter<Caller> _mutations;
+
+    private readonly record struct Caller(Guid Principal, bool IsAgent);
 
     public PrincipalRateLimits(RateLimitConfig config, ILogger<PrincipalRateLimits> logger)
     {
         _config = config;
         _logger = logger;
-        _queries = Partitioned(config.QueryCost);
-        _mutations = Partitioned(config.Mutations);
+        _queries = Partitioned(caller => WindowFor(OperationType.Query, caller));
+        _mutations = Partitioned(caller => WindowFor(OperationType.Mutation, caller));
     }
 
     /// <summary>
@@ -40,7 +43,8 @@ internal sealed class PrincipalRateLimits : IDisposable
         if (_config.Exempts(principal, clientId))
             return;
 
-        var window = WindowFor(operation);
+        var caller = new Caller(principal, RateLimitConfig.IsAgent(clientId));
+        var window = WindowFor(operation, caller);
 
         // More than a whole window holds is never admitted, so saying "wait" would be a lie: twenty-one hundred
         // aliased changes in one document are refused as too many for one request.
@@ -53,7 +57,7 @@ internal sealed class PrincipalRateLimits : IDisposable
             throw new RateLimitedException(TooLarge(operation, charge, window.PermitLimit), retryAfter: null);
         }
 
-        using var lease = LimiterFor(operation).AttemptAcquire(principal, charge);
+        using var lease = LimiterFor(operation).AttemptAcquire(caller, charge);
 
         if (lease.IsAcquired)
             return;
@@ -68,26 +72,26 @@ internal sealed class PrincipalRateLimits : IDisposable
         throw refused;
     }
 
-    private RateLimitWindow WindowFor(OperationType operation) =>
+    private RateLimitWindow WindowFor(OperationType operation, Caller caller) =>
         operation switch
         {
             OperationType.Mutation => _config.Mutations,
-            _ => _config.QueryCost
+            _ => caller.IsAgent ? _config.AgentQueryCost : _config.QueryCost
         };
 
-    private PartitionedRateLimiter<Guid> LimiterFor(OperationType operation) =>
+    private PartitionedRateLimiter<Caller> LimiterFor(OperationType operation) =>
         operation switch
         {
             OperationType.Mutation => _mutations,
             _ => _queries
         };
 
-    private static PartitionedRateLimiter<Guid> Partitioned(RateLimitWindow window) =>
-        PartitionedRateLimiter.Create<Guid, Guid>(principal =>
-            RateLimitPartition.GetFixedWindowLimiter(principal, _ => new FixedWindowRateLimiterOptions
+    private static PartitionedRateLimiter<Caller> Partitioned(Func<Caller, RateLimitWindow> windowFor) =>
+        PartitionedRateLimiter.Create<Caller, Caller>(caller =>
+            RateLimitPartition.GetFixedWindowLimiter(caller, key => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = window.PermitLimit,
-                Window = window.Window,
+                PermitLimit = windowFor(key).PermitLimit,
+                Window = windowFor(key).Window,
                 QueueLimit = 0
             }));
 

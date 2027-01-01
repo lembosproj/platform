@@ -39,4 +39,19 @@ public static partial class DocumentationQueries
 
         return new PageConnection<DocumentationMatchModel>(page);
     }
+
+    /// <summary>
+    /// One page of an entity's documentation as Markdown, with the entity and the commit it was read at, to cite it by.
+    /// Null where there is no such page, or the caller may not read the entity.
+    /// </summary>
+    /// <param name="subjectId">The entity whose documentation it is, as a search match's <c>subjects</c> name it.</param>
+    /// <param name="path">The page's path in that entity's documentation. Null opens its first page.</param>
+    [Operation<GetDocumentationPageTextQuery>]
+    public static async Task<DocumentationPageTextModel?> GetDocumentationPageTextAsync(
+        Guid subjectId,
+        string? path,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        await mediator.SendAsync<GetDocumentationPageTextQuery, DocumentationPageTextModel?>(
+            new GetDocumentationPageTextQuery(subjectId, path), cancellationToken);
 }

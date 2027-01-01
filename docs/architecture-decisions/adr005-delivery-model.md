@@ -237,6 +237,11 @@ that order. A torn-down placement is never "no drift", one being built is never 
 one a failed apply left part-made is never "nothing stands". An environment's foundation and slots have a `standing` by
 the same rules, without drift.
 
+**One query gives an overview of a component or a resource** (`componentOverview`, `resourceOverview`): what it is, its
+owner, everywhere it is placed with what runs there and its standing in the same words, and its five newest pieces of
+work. An AI agent or a script reads one answer rather than joining several lists. The list of placements is complete and
+has no pages: if a place is not in it, the entity does not run there. Each part is read under its own permission.
+
 **What Lembos installs carries its own mark**, so anything watching a cluster or an account finds it without asking:
 the instance's id and its type (`component`, `resource`, `foundation` or `slot`). Every object a chart's release
 installs carries the labels `lembos.dev/instance` and `lembos.dev/instance-type`, and every AWS resource a module makes

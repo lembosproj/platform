@@ -60,6 +60,10 @@
         }
         <MudTd DataLabel="Actor" Style="white-space:nowrap">
             <ActorChip Actor="@entry.Actor" />
+            @if (entry.ActingAccount is { } account)
+            {
+                <MudText Typo="Typo.caption" Class="d-block mud-text-secondary">through <ActorLink Actor="@account" /></MudText>
+            }
         </MudTd>
         <MudTd Style="text-align:right">
             @if (entry.Payload is { Length: > 0 })

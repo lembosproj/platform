@@ -145,6 +145,8 @@ rather than knowledge a few people hold.
   they were built from, which is what makes supply-chain guardrails possible. A pipeline registers each build after
   its push with the CI wrappers in `src/Integrations` (GitHub Actions, GitLab CI, Azure Pipelines), signed in as a
   team's own service account.
+- **Documentation a tool can quote**: a page is also answered as Markdown, with its entity and the commit it was read
+  at, so a script or an AI agent can say where its answer is from.
 - **Documentation that follows a merge**: a step in the same CI wrappers tells the platform which repository and ref
   were pushed and which files changed, and the documentation that push touched is read again. The pipeline names no
   entity, and the repository's host needs no webhook into the platform.
@@ -294,6 +296,9 @@ the tool. Each is shown as a fact, never guessed at, and neither is shown as the
 - **What an instance published**: each output its version declares, with the value the deploying run recorded. Only a
   run records an output's value, and a sensitive value is never sent to the Portal. A list or a map reads as its items or
   entries, and a web address as a link.
+- **An overview in one answer**: one query says what a component or a resource is, who owns it, everywhere it runs
+  with its version, health and whether it is out of date or has drifted, and its latest work, for a script or an AI
+  agent that would otherwise join several lists.
 - **Where a component answers**: its Overview lists the address each placement published, such as a service's `url`,
   as a link with the environment and slot. The server picks them: any output whose value is an http or https address,
   never a sensitive one.
@@ -370,7 +375,8 @@ layer is settled by ADR006.
 - **Callers outside the platform have budgets**: a script or the CLI signed in as somebody, a pipeline on a
   team's service account, an integration — each may spend so much query cost and make so many changes a
   minute, and is told `RATE_LIMITED` and when to retry once it has. Subscriptions are the platform's own: they
-  are in the internal schema only, so no outside caller opens one. The Portal and
+  are in the internal schema only, so no outside caller opens one. An AI agent acting for a person has a smaller budget
+  of its own, so it never uses up the person's. The Portal and
   the platform's own machines are not budgeted, and an operator can leave a trusted integration out. An
   address that keeps failing to authenticate is turned away before its tokens reach Identity (ADR009).
 - **The Portal acts as the person**, on every read and write, so what a screen shows is what that person
@@ -417,6 +423,8 @@ past rather than only about the present.
   payments-gateway" — written when the entry is, and names the entity as it was called then.
   The raw facts are one click behind it. A trail is searched by its sentences and narrowed to any of the events it
   holds, each offered with how many entries it has.
+- **Who, and through what**: a change that an account made for a person names both, so what an AI agent did for
+  somebody is not read as theirs.
 - **A bounded trail**: entries older than a retention age are removed, but each entity keeps its newest entries
   ([Audit retention](./platform-configuration.md#audit-retention)).
 - **Told what waits on you**: a plan or a release waiting for your approval, and work, a release or a check failing

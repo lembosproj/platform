@@ -62,6 +62,28 @@ public class AuditTrailTests : PortalTestContext
         });
     }
 
+    // Why: a change an agent made for somebody reads as their own unless the row names both (ADR003).
+    [TestMethod]
+    public void AChangeMadeForSomebody_NamesThem_AndTheAccountThatMadeIt()
+    {
+        var trail = Render(null, new
+        {
+            Id = Guid.CreateVersion7(),
+            EventName = "component-archived",
+            Description = "Archived",
+            EntityType = "component",
+            EntityId = Guid.CreateVersion7(),
+            Timestamp = DateTimeOffset.UtcNow,
+            Actor = Stub.Of<IListAuditLog_AuditLog_Nodes_Actor>(
+                new { Id = Guid.CreateVersion7(), Type = ActorType.User, Name = "Ana" }),
+            ActingAccount = Stub.Of<IListAuditLog_AuditLog_Nodes_ActingAccount>(
+                new { Id = Guid.CreateVersion7(), Type = ActorType.ServiceAccount, Name = "AI Agent Runner" })
+        });
+
+        trail.WaitForAssertion(() => StringAssert.Matches(
+            trail.Find("td[data-label='Actor']").TextContent, new(@"Ana\s*through\s+AI Agent Runner")));
+    }
+
     // Why: the page renders what is kept rather than knowing the setting; worded in one place, the audit page and
     // every Audit tab cannot disagree about it. Said behind the head's (i), as every list's explanation is.
     [TestMethod]

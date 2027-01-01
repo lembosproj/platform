@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Lembos.Identity.Client;
 
 namespace Lembos.IntegrationTests.Orchestrator;
 
@@ -37,22 +36,6 @@ public class OwnershipReachTests
     private const string CreateBusinessDomain = """
         mutation CreateBusinessDomain($input: CreateBusinessDomainInput!) {
           createBusinessDomain(input: $input) { businessDomain { id qualifiedName } errors { __typename ... on Error { message } } }
-        }
-        """;
-
-    private const string ServiceAccountReach = """
-        mutation Reach(
-          $organization: GrantServiceAccountOrganizationReachInput!,
-          $group: GrantServiceAccountReachInput!,
-          $grantOrganization: Boolean!,
-          $grantGroup: Boolean!
-        ) {
-          grantOrganization: grantServiceAccountOrganizationReach(input: $organization) @include(if: $grantOrganization) {
-            serviceAccount { id } errors { __typename ... on Error { message } }
-          }
-          grantGroup: grantServiceAccountReach(input: $group) @include(if: $grantGroup) {
-            serviceAccount { id } errors { __typename ... on Error { message } }
-          }
         }
         """;
 
@@ -120,94 +103,5 @@ public class OwnershipReachTests
             + refused);
 
         Assert.Contains("does not own", PlatformCalls.ErrorMessagesOf(refused));
-    }
-
-    // Why: delegation narrows reach as well as permissions (ADR006), and the reach half is answered here, from the
-    // account the delegated token names as acting. Identity wrote that under a name the Orchestrator never read, so
-    // every delegated call found nobody acting and reached everything the person did — an integration acting for an
-    // administrator reached the whole organisation. Only a real exchange, introspected, shows which name arrives.
-    //
-    // The agent runner normally reaches the whole organisation, which would hide the intersection; it is narrowed to
-    // nothing here and widened again afterwards, as an administrator would from its Reach tab.
-    [TestMethod]
-    public async Task AMachineActingForAMemberReachesOnlyWhatBothReach()
-    {
-        var agent = Core.Authorization.BuiltInServiceAccounts.AgentRunner;
-        var token = await PlatformCalls.GetAdminTokenAsync(TestContext.CancellationToken);
-        var groupId = await CreateGroupAsync(token);
-
-        var joined = await PlatformCalls.GraphQlAsync(
-            token,
-            AddMember,
-            new { input = new { id = groupId, userId = Core.Authorization.GlobalAdminUser.Id } },
-            TestContext.CancellationToken);
-
-        PlatformCalls.AssertMade(joined);
-
-        var narrowed = await PlatformCalls.GraphQlAsync(
-            token,
-            "mutation Narrow($input: RevokeServiceAccountOrganizationReachInput!) { revokeServiceAccountOrganizationReach(input: $input) { serviceAccount { id } errors { __typename ... on Error { message } } } }",
-            new { input = new { id = agent.Id } },
-            TestContext.CancellationToken);
-
-        PlatformCalls.AssertMade(narrowed);
-
-        try
-        {
-            // The grant first, then the subject token: what permits the exchange travels on the subject token.
-            await PlatformCalls.SetConsentAsync(
-                Core.Authorization.GlobalAdminUser.Id, agent.ClientId, granted: true, TestContext.CancellationToken);
-
-            var exchanged = await LembosApp.Tokens.RequestAsync(
-                LembosApp.Machine(agent.ClientId),
-                TokenGrant.Exchange(
-                    await PlatformCalls.GetAdminTokenAsync(TestContext.CancellationToken),
-                    TokenGrant.PlatformScope),
-                TestContext.CancellationToken);
-
-            Assert.IsTrue(exchanged.Issued, exchanged.Body);
-
-            var refused = await CreateDomainOwnedByAsync(exchanged.AccessToken!, groupId);
-
-            CollectionAssert.Contains(
-                PlatformCalls.ErrorCodesOf(refused).ToList(),
-                "FORBIDDEN",
-                "The administrator reaches the group and the agent acting for them does not, so the write should be "
-                + "refused: " + refused);
-
-            var widened = await PlatformCalls.GraphQlAsync(
-                token,
-                ServiceAccountReach,
-                new
-                {
-                    organization = new { id = agent.Id },
-                    group = new { id = agent.Id, groupId },
-                    grantOrganization = false,
-                    grantGroup = true
-                },
-                TestContext.CancellationToken);
-
-            PlatformCalls.AssertMade(widened);
-
-            var admitted = await CreateDomainOwnedByAsync(exchanged.AccessToken!, groupId);
-
-            PlatformCalls.AssertMade(admitted, "Both the administrator and the agent reach the group");
-        }
-        finally
-        {
-            var restored = await PlatformCalls.GraphQlAsync(
-                token,
-                ServiceAccountReach,
-                new
-                {
-                    organization = new { id = agent.Id },
-                    group = new { id = agent.Id, groupId },
-                    grantOrganization = true,
-                    grantGroup = false
-                },
-                CancellationToken.None);
-
-            PlatformCalls.AssertMade(restored, "The agent runner's reach was not restored");
-        }
     }
 }

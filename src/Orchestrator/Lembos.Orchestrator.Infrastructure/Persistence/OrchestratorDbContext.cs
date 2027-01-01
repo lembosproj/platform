@@ -248,7 +248,8 @@ public class OrchestratorDbContext(DbContextOptions<OrchestratorDbContext> optio
                             domainEvent, domainEvent.GetType(), Domain.Aggregates.Governance.AuditLogs.AuditLog.PayloadJson),
                         payloadType: domainEvent.GetType().FullName,
                         description: domainEvent.Describe(),
-                        entityName: entityName ?? domainEvent.EntityName);
+                        entityName: entityName ?? domainEvent.EntityName,
+                        actingAccountId: _actingAccount);
                     AuditLog.Add(entry);
                     recorded = entry;
 
@@ -443,18 +444,19 @@ public class OrchestratorDbContext(DbContextOptions<OrchestratorDbContext> optio
     // ── Who an entry names (see ADR003) ──
 
     private Guid? _actingAs;
+    private Guid? _actingAccount;
 
     /// <inheritdoc />
-    IDisposable IAuditActor.ActingAs(Guid? principalId)
+    IDisposable IAuditActor.ActingAs(Guid? principalId, Guid? actingAccountId)
     {
-        var previous = _actingAs;
-        _actingAs = principalId;
-        return new ActingAsHold(this, previous);
+        var hold = new ActingAsHold(this, _actingAs, _actingAccount);
+        (_actingAs, _actingAccount) = (principalId, actingAccountId);
+        return hold;
     }
 
-    private sealed class ActingAsHold(OrchestratorDbContext context, Guid? previous) : IDisposable
+    private sealed class ActingAsHold(OrchestratorDbContext context, Guid? principal, Guid? account) : IDisposable
     {
-        public void Dispose() => context._actingAs = previous;
+        public void Dispose() => (context._actingAs, context._actingAccount) = (principal, account);
     }
 
     /// <summary>

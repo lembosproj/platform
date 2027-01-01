@@ -20,8 +20,8 @@ namespace Lembos.IntegrationTests.Identity;
 /// </description></item>
 /// <item><description>
 /// <b>The authority is the intersection, never a substitution.</b> The seeded admin holds Administrator (every
-/// permission) and <c>agent-runner</c> holds Contributor, so a correct implementation narrows to Contributor's
-/// set and a broken one hands back everything.
+/// permission) and <c>agent-runner</c> holds Viewer, so a correct implementation narrows to what a Viewer reads and a
+/// broken one hands back everything.
 /// </description></item>
 /// </list>
 /// </remarks>
@@ -104,12 +104,58 @@ public class DelegationTests
 
         Assert.IsTrue(exchanged.Issued, exchanged.Body);
 
-        var delegated = PermissionsOf(await IntrospectAsync(exchanged.AccessToken!));
+        var introspected = await IntrospectAsync(exchanged.AccessToken!);
+        var delegated = PermissionsOf(introspected);
 
         Assert.IsTrue(
             delegated.IsProperSubsetOf(direct),
             $"Delegated authority must be strictly narrower than the user's own. "
             + $"User held {direct.Count}, delegated reported {delegated.Count}.");
+        Assert.IsTrue(
+            delegated.All(permission => permission.EndsWith(":read", StringComparison.Ordinal)),
+            "An agent may change something: " + string.Join(", ", delegated));
+
+        // Reach, the audit log and the agent's own limits all rest on the account acting. Written under another name,
+        // it would be nobody to the Orchestrator, and nothing would fail.
+        Assert.AreEqual(
+            BuiltInServiceAccounts.AgentRunner.Id.ToString(),
+            introspected.GetProperty(LembosClaims.Actor).GetProperty("sub").GetString());
+    }
+
+    // Why: an agent reads and changes nothing, even for an administrator (ADR006). A person's own notification settings
+    // need only a read permission, which the agent holds, so they are refused by a rule of their own.
+    [TestMethod]
+    public async Task AnAgentChangesNothing_ThatThePersonMayChange()
+    {
+        await SetGrantAsync(granted: true);
+        var person = await GetUserTokenAsync();
+        var exchanged = await ExchangeAsync(person);
+        Assert.IsTrue(exchanged.Issued, exchanged.Body);
+
+        const string createGroup = """
+            mutation CreateGroup($input: CreateGroupInput!) {
+              createGroup(input: $input) { group { id } errors { __typename ... on Error { message } } }
+            }
+            """;
+        const string setTopics = """
+            mutation SetTopics($input: SetMyNotificationTopicsInput!) {
+              setMyNotificationTopics(input: $input) { errors { __typename ... on Error { message } } }
+            }
+            """;
+        var group = new { input = new { name = $"agent-{Guid.CreateVersion7():N}"[..24] } };
+        var topics = new { input = new { channel = "EMAIL", topics = new[] { "RELEASE_FAILED" } } };
+
+        foreach (var (mutation, variables) in new (string, object)[] { (createGroup, group), (setTopics, topics) })
+        {
+            var refused = await PlatformCalls.GraphQlAsync(
+                exchanged.AccessToken!, mutation, variables, TestContext.CancellationToken);
+
+            Assert.IsNotEmpty(PlatformCalls.ErrorCodesOf(refused), refused.ToString());
+        }
+
+        PlatformCalls.AssertMade(
+            await PlatformCalls.GraphQlAsync(person, createGroup, group, TestContext.CancellationToken),
+            "The person may make the change themselves");
     }
 
     // Why: the grant has to be a gate rather than a formality. A machine that can exchange any person's token
