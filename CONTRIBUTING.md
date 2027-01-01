@@ -1,7 +1,8 @@
 # Contributing to Lembos
 
-Thank you for your interest in Lembos. All contributors must agree to the
-[Contributor License Agreement (CLA)](./CLA.md). When you open a pull request, you agree to its terms.
+Thank you for your interest in Lembos. All contributors must sign the
+[Contributor License Agreement (CLA)](./CLA.md). CLA assistant comments on your first pull request with a link to sign
+it, once for every Lembos repository, and the `license/cla` check passes when you have.
 
 ## How to contribute
 

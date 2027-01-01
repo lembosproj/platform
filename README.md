@@ -102,4 +102,4 @@ Lembos is released under the **[Apache License 2.0](./LICENSE)**.
 
 Copyright © 2024-present **The Lembos Project Owners**.
 
-By contributing to Lembos, you agree to the terms of our **[Contributor License Agreement (CLA)](./CLA.md)**.
+Contributors sign our **[Contributor License Agreement (CLA)](./CLA.md)** on their first pull request.
