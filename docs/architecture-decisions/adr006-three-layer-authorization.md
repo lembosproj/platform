@@ -98,6 +98,11 @@ an installation that does not want contributors seeing its execution targets wit
 Reach-limited reads would be a third mechanism answering the first layer's question, more expensively, and
 against the direction the catalogue is for.
 
+Two commands change something without asking for reach, each under a permission of its own. Quarantining an artifact
+cannot wait for somebody who reaches its owner, and a pipeline that says its repository was pushed to
+(`catalog:documentation:refresh`, held by the Maintainer role) asks for documentation to be read again for every team
+that repository serves, which changes none of it ([ADR021](./adr021-documentation-from-team-repositories.md)).
+
 A deployment that genuinely needs teams not to see each other's work is a tenancy question, not a reach
 one, and is deferred as such (LEP0001).
 

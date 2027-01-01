@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <!--
-    What a team's pipeline runs to tell the platform about something it built. A release publishes it as one
+    What a team's pipeline runs to tell the platform about something it built or pushed. A release publishes it as one
     self-contained file per runner platform (release.yml, `ci`), so a pipeline needs no .NET of its own; a CI
     system's wrapper — ../GitHub, ../GitLab and ../AzureDevOps — fetches the file for its runner with ../fetch-ci.sh,
     sets the inputs as environment variables and runs it, so a wrapper for another CI system is a file beside those

@@ -5,9 +5,10 @@
 A GitHub Action that runs a [Lembos](https://lembos.dev) platform command from your workflow. Each command
 is chosen with `command` and takes the inputs listed for it below.
 
-| Command                                 | What it does                                                       |
-|-----------------------------------------|--------------------------------------------------------------------|
-| [`publish-artifact`](#publish-artifact) | Registers a pushed build as an artifact of the component it builds |
+| Command                                           | What it does                                                       |
+|---------------------------------------------------|--------------------------------------------------------------------|
+| [`publish-artifact`](#publish-artifact)           | Registers a pushed build as an artifact of the component it builds |
+| [`refresh-documentation`](#refresh-documentation) | Reads again the documentation that a push changed                  |
 
 ```yaml
 - uses: lembosproj/lembos-action@v1.0.0
@@ -91,6 +92,50 @@ Provenance is not an input. The action records `https://github.com/<owner>/<repo
 - **One component per digest.** If the same bytes are already registered to another component, the step
   fails and names that component. To ship one build as several components, push it to a repository of
   each one's own; one push to several repositories keeps the digest identical.
+
+## refresh-documentation
+
+Tells the platform that a branch or tag was pushed and which files changed. The platform reads again the documentation
+kept in those files' folders, so a merge shows in the Docs tabs within minutes. Which entity reads which folder is set
+on the entity in the Portal; the workflow names none.
+
+```yaml
+on:
+  push:
+    branches: [main]
+
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: lembosproj/lembos-action@v1
+        with:
+          command: refresh-documentation
+          client-id: ${{ secrets.LEMBOS_CLIENT_ID }}
+          private-key: ${{ secrets.LEMBOS_PRIVATE_KEY }}
+          identity-url: ${{ vars.LEMBOS_IDENTITY_URL }}
+          orchestrator-url: ${{ vars.LEMBOS_ORCHESTRATOR_URL }}
+```
+
+| Input           | Required | Description                                                                                      |
+|-----------------|----------|--------------------------------------------------------------------------------------------------|
+| `repository`    | no       | The Git repository that was pushed to; this workflow's own by default                            |
+| `ref`           | no       | The branch or tag that was pushed; this workflow's own by default. Another needs `changed-files` |
+| `changed-files` | no       | The files the push changed, one per line, from the repository's root; compared by default        |
+
+- **`fetch-depth: 0` lets the action work out the files.** It compares the commit before the push with the one after,
+  and the default checkout holds only the last. When it cannot compare them, as on a first push or a force push, it
+  says why, and everything read from this repository at this ref is read again.
+- **A push that touched no documentation succeeds** and reads nothing.
+- **Each run tells only its own push.** Do not cancel this job for a newer one with `concurrency`, and run it again when
+  it fails, or press Read again in the Docs tab.
+- **It reads for every team.** The account needs `catalog:documentation:refresh`, which **Maintainer** holds, and no
+  reach over the entities' owners.
+
+It sets no outputs.
 
 ## What to expect
 

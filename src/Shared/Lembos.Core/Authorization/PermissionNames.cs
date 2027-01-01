@@ -27,6 +27,7 @@ public static class PermissionNames
     public const string CatalogApisRead = "catalog:apis:read";
     public const string CatalogApisWrite = "catalog:apis:write";
     public const string CatalogApisArchive = "catalog:apis:archive";
+    public const string CatalogDocumentationRefresh = "catalog:documentation:refresh";
     // ── Delivery ──
     public const string DeliveryStatesUnlock = "delivery:states:unlock";
     public const string DeliveryReleasesRead = "delivery:releases:read";

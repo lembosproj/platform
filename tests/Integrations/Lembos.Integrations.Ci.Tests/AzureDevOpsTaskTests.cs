@@ -5,18 +5,22 @@ using System.Text.RegularExpressions;
 namespace Lembos.Integrations.Ci.Tests;
 
 /// <summary>
-/// The Azure Pipelines task, run under Node as the agent runs it: its inputs against the program's, and its download
-/// against a stand-in registry.
+/// The Azure Pipelines tasks, run under Node as the agent runs them: their inputs against the program's, and their
+/// download against a stand-in registry.
 /// </summary>
 /// <remarks>
-/// The task maps its inputs in code rather than in YAML, so the mapping is read by running it: given every input of
+/// The tasks map their inputs in code rather than in YAML, so the mapping is read by running it: given every input of
 /// task.json as the agent passes it, the environment it hands the program is held to the rule the other wrappers are.
+/// The code is the same for every task, so what does not depend on the task's inputs is tested on one.
 /// </remarks>
 [TestClass]
 public partial class AzureDevOpsTaskTests
 {
-    private static readonly string Task =
-        Path.Combine(AppContext.BaseDirectory, "Integrations", "AzureDevOps", "extension", "PublishArtifact");
+    private const string Publish = "PublishArtifact";
+    private const string Refresh = "RefreshDocumentation";
+
+    private static readonly string Extension =
+        Path.Combine(AppContext.BaseDirectory, "Integrations", "AzureDevOps", "extension");
 
     // Calls one of the task's exports and writes what it returns, so a test reads the task's answer, not a copy of it.
     private const string Harness = """
@@ -24,6 +28,8 @@ public partial class AzureDevOpsTaskTests
         const environment = { ...process.env };
         if (process.argv[3] === 'environment') {
           console.log(JSON.stringify(task.programEnvironment(environment)));
+        } else if (process.argv[3] === 'command') {
+          console.log(task.command);
         } else {
           const [platform, arch] = process.argv[4].split('/');
           task.fetchProgram(environment, { version: process.argv[3], platform, arch })
@@ -55,14 +61,18 @@ public partial class AzureDevOpsTaskTests
 
     private static string VariableFor(string input) => PipelineInputs.VariableFor(WordBoundary().Replace(input, "-"));
 
-    private static IReadOnlyList<string> TaskInputs()
+    private static IReadOnlyList<string> TaskInputs(string task)
     {
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(Task, "task.json")));
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(Extension, task, "task.json")));
         return [.. manifest.RootElement.GetProperty("inputs").EnumerateArray().Select(input => input.GetProperty("name").GetString()!)];
     }
 
-    private static async Task<(int ExitCode, string Output, string Error)> RunAsync(
-        IReadOnlyDictionary<string, string> variables, params string[] arguments)
+    private static Task<(int ExitCode, string Output, string Error)> RunAsync(
+        IReadOnlyDictionary<string, string> variables, params string[] arguments) =>
+        RunTaskAsync(Publish, variables, arguments);
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunTaskAsync(
+        string task, IReadOnlyDictionary<string, string> variables, params string[] arguments)
     {
         var node = FindNode();
         if (node is null)
@@ -73,7 +83,7 @@ public partial class AzureDevOpsTaskTests
 
         var start = new ProcessStartInfo(node!)
         {
-            ArgumentList = { harness, Path.Combine(Task, "index.js") },
+            ArgumentList = { harness, Path.Combine(Extension, task, "index.js") },
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
@@ -109,13 +119,14 @@ public partial class AzureDevOpsTaskTests
             .FirstOrDefault(File.Exists);
     }
 
-    private static async Task<Dictionary<string, string>> ProgramEnvironmentAsync(IReadOnlyDictionary<string, string> inputs)
+    private static async Task<Dictionary<string, string>> ProgramEnvironmentAsync(
+        IReadOnlyDictionary<string, string> inputs, string task = Publish)
     {
         var variables = new Dictionary<string, string>(Pipeline);
         foreach (var (input, value) in inputs)
             variables[$"INPUT_{input.ToUpperInvariant()}"] = value;
 
-        var (exitCode, output, error) = await RunAsync(variables, "environment");
+        var (exitCode, output, error) = await RunTaskAsync(task, variables, "environment");
         Assert.AreEqual(0, exitCode, error);
         return JsonSerializer.Deserialize<Dictionary<string, string>>(output)!;
     }
@@ -123,14 +134,16 @@ public partial class AzureDevOpsTaskTests
     // Why: an input declared and not mapped is accepted by Azure Pipelines and dropped on the floor, so a team that
     // sets it gets a build registered without it and no word of why.
     [TestMethod]
-    public async Task EveryInput_ReachesTheProgramUnderItsDerivedName()
+    [DataRow(Publish)]
+    [DataRow(Refresh)]
+    public async Task EveryInput_ReachesTheProgramUnderItsDerivedName(string task)
     {
         // Given
-        var inputs = TaskInputs().ToDictionary(input => input, input => $"the value of {input}");
+        var inputs = TaskInputs(task).ToDictionary(input => input, input => $"the value of {input}");
         Assert.IsTrue(inputs.Count >= 8, "The inputs were not found; task.json has changed shape.");
 
         // When
-        var environment = await ProgramEnvironmentAsync(inputs);
+        var environment = await ProgramEnvironmentAsync(inputs, task);
 
         // Then
         foreach (var (input, value) in inputs)
@@ -143,7 +156,7 @@ public partial class AzureDevOpsTaskTests
     public async Task TheTaskSuppliesEverythingTheProgramRequires()
     {
         // Given
-        var inputs = TaskInputs().ToDictionary(input => input, _ => "set");
+        var inputs = TaskInputs(Publish).ToDictionary(input => input, _ => "set");
 
         // When
         var environment = await ProgramEnvironmentAsync(inputs);
@@ -154,6 +167,41 @@ public partial class AzureDevOpsTaskTests
         ArtifactPublication.Read(read);
         var missing = read.Problems.Where(problem => problem.Contains("is required", StringComparison.Ordinal));
         Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, missing));
+    }
+
+    // Why: the tasks share their code, and the task's name alone picks the command. One left out of that list would run
+    // the program with no command in every pipeline that uses it.
+    [TestMethod]
+    [DataRow(Publish, PipelineCommands.PublishArtifact)]
+    [DataRow(Refresh, PipelineCommands.RefreshDocumentation)]
+    public async Task EachTask_RunsItsOwnCommand(string task, string command)
+    {
+        // When
+        var (exitCode, output, error) = await RunTaskAsync(task, new Dictionary<string, string>(), "command");
+
+        // Then
+        Assert.AreEqual(0, exitCode, error);
+        Assert.AreEqual(command, output.Trim());
+    }
+
+    // Why: Azure Pipelines does not say which commit was there before a push. The branch must be the whole ref:
+    // Build.SourceBranchName is only its last part, so release/1.2 would be read as 1.2.
+    [TestMethod]
+    public async Task WithNoInputs_TheRefreshTask_NamesTheRunsRepositoryAndWholeRef_AndNoFiles()
+    {
+        // Given
+        var inputs = new Dictionary<string, string> { ["clientId"] = "sa-ci" };
+
+        // When
+        var environment = await ProgramEnvironmentAsync(inputs, Refresh);
+
+        // Then
+        var push = DocumentationRefresh.Read(
+            new PipelineInputs(environment.ToDictionary(pair => pair.Key, pair => (string?)pair.Value)));
+        Assert.AreEqual("https://dev.azure.com/acme/Order%20Service/_git/order-api", push.Repository);
+        Assert.AreEqual("refs/heads/main", push.Ref);
+        Assert.IsNull(push.ChangedFiles);
+        Assert.IsNull(push.Before);
     }
 
     [TestMethod]
@@ -247,7 +295,7 @@ public partial class AzureDevOpsTaskTests
         string[] templateOnly = ["version", "stepName"];
         var parameters = TemplateParameter().Matches(template).Select(match => match.Groups[1].Value).Except(templateOnly);
 
-        CollectionAssert.AreEquivalent(parameters.ToList(), TaskInputs().ToList());
+        CollectionAssert.AreEquivalent(parameters.ToList(), TaskInputs(Publish).ToList());
     }
 
     [TestMethod]

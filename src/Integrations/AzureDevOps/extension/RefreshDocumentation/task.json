@@ -1,0 +1,100 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Microsoft/azure-pipelines-task-lib/master/tasks.schema.json",
+  "id": "d5a0bee1-f0a5-461e-bb67-65d078eba11a",
+  "name": "LembosRefreshDocumentation",
+  "friendlyName": "Refresh documentation in Lembos",
+  "description": "Tells a Lembos platform that this repository was pushed to, so that it reads again the documentation kept in it.",
+  "helpUrl": "https://lembos.dev/docs/use/ci",
+  "helpMarkDown": "[Publish from CI](https://lembos.dev/docs/use/ci)",
+  "category": "Utility",
+  "author": "Lembos",
+  "version": {
+    "Major": 0,
+    "Minor": 0,
+    "Patch": 0
+  },
+  "minimumAgentVersion": "3.232.1",
+  "instanceNameFormat": "Refresh documentation in Lembos",
+  "inputs": [
+    {
+      "name": "repository",
+      "type": "string",
+      "label": "Repository",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "The Git repository that was pushed to, when its documentation names it by another address. This run's own by default."
+    },
+    {
+      "name": "ref",
+      "type": "string",
+      "label": "Branch or tag",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "The branch or tag that was pushed. This run's own by default."
+    },
+    {
+      "name": "changedFiles",
+      "type": "multiLine",
+      "label": "Changed files",
+      "defaultValue": "",
+      "required": false,
+      "helpMarkDown": "The files the push changed, one per line, from the repository's root. Left empty, everything read from this repository at this branch or tag is read again."
+    },
+    {
+      "name": "clientId",
+      "type": "string",
+      "label": "Client id",
+      "defaultValue": "$(LEMBOS_CLIENT_ID)",
+      "required": false,
+      "helpMarkDown": "The service account's client id."
+    },
+    {
+      "name": "privateKey",
+      "type": "string",
+      "label": "Private key",
+      "defaultValue": "$(LEMBOS_PRIVATE_KEY)",
+      "required": false,
+      "helpMarkDown": "The service account's private key, or its base64 encoding, from a secret variable."
+    },
+    {
+      "name": "identityUrl",
+      "type": "string",
+      "label": "Identity Server",
+      "defaultValue": "$(LEMBOS_IDENTITY_URL)",
+      "required": false,
+      "helpMarkDown": "The platform's Identity Server, e.g. https://identity.lembos.example.com."
+    },
+    {
+      "name": "orchestratorUrl",
+      "type": "string",
+      "label": "Orchestrator API",
+      "defaultValue": "$(LEMBOS_ORCHESTRATOR_URL)",
+      "required": false,
+      "helpMarkDown": "The platform's Orchestrator API, e.g. https://api.lembos.example.com."
+    },
+    {
+      "name": "registryToken",
+      "type": "string",
+      "label": "Registry token",
+      "defaultValue": "$(LEMBOS_REGISTRY_TOKEN)",
+      "required": false,
+      "helpMarkDown": "A token for pulling the program from the registry, for a registry that asks for one."
+    }
+  ],
+  "execution": {
+    "Node24": {
+      "target": "index.js"
+    },
+    "Node20_1": {
+      "target": "index.js"
+    }
+  },
+  "restrictions": {
+    "commands": {
+      "mode": "restricted"
+    },
+    "settableVariables": {
+      "allowed": []
+    }
+  }
+}

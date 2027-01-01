@@ -189,30 +189,35 @@ jobs:
         run: check-jsonschema --builtin-schema vendor.github-actions "$PACKAGES/github/action.yml"
       # A component is two YAML documents, its spec and its job, and the job is checked as GitLab reads it once the
       # inputs are filled in: until then `needs` is a string where GitLab's schema wants a list.
-      - name: Check the GitLab component
+      - name: Check the GitLab components
         run: |
           cd "$PACKAGES/gitlab"
-          awk -v into="$RUNNER_TEMP" 'BEGIN { part = 1 } /^---$/ { part++; next } { print > (into "/component-" part ".yml") }' \
-            templates/publish-artifact.yml
-          sed -i 's/\$\[\[ inputs\.needs \]\]/[build]/' "$RUNNER_TEMP/component-2.yml"
-          check-jsonschema --builtin-schema vendor.gitlab-ci \
-            .gitlab-ci.yml "$RUNNER_TEMP/component-1.yml" "$RUNNER_TEMP/component-2.yml"
+          for template in templates/*.yml; do
+            component="$RUNNER_TEMP/$(basename "$template" .yml)"
+            awk -v into="$component" 'BEGIN { part = 1 } /^---$/ { part++; next } { print > (into "-" part ".yml") }' \
+              "$template"
+            sed -i 's/\$\[\[ inputs\.needs \]\]/[build]/' "$component-2.yml"
+            check-jsonschema --builtin-schema vendor.gitlab-ci "$component-1.yml" "$component-2.yml"
+          done
+          check-jsonschema --builtin-schema vendor.gitlab-ci .gitlab-ci.yml
       # The task schema declares draft 4 but does not pass draft 4's own metaschema, which check-jsonschema insists
-      # on, so the task is checked with the jsonschema library it brings. Pinned to a commit, so a schema change
+      # on, so the tasks are checked with the jsonschema library it brings. Pinned to a commit, so a schema change
       # upstream is a change here and not a red build out of nowhere.
-      - name: Check the Azure Pipelines task
+      - name: Check the Azure Pipelines tasks
         run: |
           curl -fsSL -o "$RUNNER_TEMP/tasks.schema.json" \
             https://raw.githubusercontent.com/microsoft/azure-pipelines-task-lib/d5dbaafd8743fdeffe181bbdc77f8aa3560c61df/tasks.schema.json
-          python - "$RUNNER_TEMP/tasks.schema.json" "$PACKAGES/azure-devops/PublishArtifact/task.json" <<'PYTHON'
+          python - "$RUNNER_TEMP/tasks.schema.json" "$PACKAGES"/azure-devops/*/task.json <<'PYTHON'
           import json, sys, jsonschema
-          schema, task = (json.load(open(path)) for path in sys.argv[1:])
-          errors = list(jsonschema.Draft4Validator(schema).iter_errors(task))
-          for error in errors:
-              print(f"task.json {list(error.absolute_path)}: {error.message}")
-          sys.exit(1 if errors else 0)
+          validator = jsonschema.Draft4Validator(json.load(open(sys.argv[1])))
+          failed = False
+          for path in sys.argv[2:]:
+              for error in validator.iter_errors(json.load(open(path))):
+                  failed = True
+                  print(f"{path} {list(error.absolute_path)}: {error.message}")
+          sys.exit(1 if failed else 0)
           PYTHON
-          node --check "$PACKAGES/azure-devops/PublishArtifact/index.js"
+          for script in "$PACKAGES"/azure-devops/*/index.js; do node --check "$script"; done
       - name: Package the Azure DevOps extension
         working-directory: ${{ env.PACKAGES }}/azure-devops
         run: npx --yes tfx-cli@0.24.2 extension create --manifest-globs vss-extension.json --output-path "$PACKAGES/vsix"

@@ -29,8 +29,8 @@ different places without the catalog having to describe every case.
 - **Documentation from the team's repository**: a business domain, software system, component, API, resource or
   blueprint names a folder of Markdown in a Git repository, at a branch or tag. Lembos reads it through the source
   access it already has for blueprints, keeps a snapshot pinned to the commit it read, and shows it in the entity's
-  Docs tab, with the pages beside the one open. It is read when the source is set and when a person asks; a read
-  that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
+  Docs tab, with the pages beside the one open. It is read when the source is set, when a person asks, and when a
+  pipeline says that a push changed it; a read that fails keeps the documentation read before and says why. The Markdown is rendered and made safe by Lembos, so
   a page cannot run code in a reader's browser or make it call another host; its Mermaid diagrams are drawn and its
   GitHub alerts are shown as alerts. All the documentation a person may read is searched from the Portal's search,
   and a Docs tab searches its own; a match names the page, the heading and every entity that shows it, and opens the
@@ -145,6 +145,9 @@ rather than knowledge a few people hold.
   they were built from, which is what makes supply-chain guardrails possible. A pipeline registers each build after
   its push with the CI wrappers in `src/Integrations` (GitHub Actions, GitLab CI, Azure Pipelines), signed in as a
   team's own service account.
+- **Documentation that follows a merge**: a step in the same CI wrappers tells the platform which repository and ref
+  were pushed and which files changed, and the documentation that push touched is read again. The pipeline names no
+  entity, and the repository's host needs no webhook into the platform.
 - **Compliance**: policy is evaluated before work is dispatched, not audited after it lands.
 
 **What runs today**: Terraform and OpenTofu modules build into an AWS account, an Azure subscription, a GCP project

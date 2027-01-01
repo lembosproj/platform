@@ -76,21 +76,24 @@ public sealed class MarketplacePackageTests
     {
         var gitlab = Package("gitlab");
 
-        foreach (var file in new[] { "README.md", "LICENSE.md", ".gitlab-ci.yml", Path.Combine("templates", "publish-artifact.yml") })
+        foreach (var file in new[] { "README.md", "LICENSE.md", ".gitlab-ci.yml", Path.Combine("templates", "publish-artifact.yml"), Path.Combine("templates", "refresh-documentation.yml") })
             Assert.IsTrue(File.Exists(Path.Combine(gitlab, file)), $"The component project has no {file}.");
 
         var pipeline = File.ReadAllText(Path.Combine(gitlab, ".gitlab-ci.yml"));
-        Assert.Contains("$CI_SERVER_FQDN/$CI_PROJECT_PATH/publish-artifact@$CI_COMMIT_SHA", pipeline);
+        foreach (var command in PipelineCommands.All)
+            Assert.Contains($"$CI_SERVER_FQDN/$CI_PROJECT_PATH/{command}@$CI_COMMIT_SHA", pipeline);
         Assert.Contains("release:", pipeline);
     }
 
     [TestMethod]
-    public void TheExtensionAndItsTask_CarryTheReleaseAsTheirVersion()
+    [DataRow("PublishArtifact")]
+    [DataRow("RefreshDocumentation")]
+    public void TheExtensionAndItsTasks_CarryTheReleaseAsTheirVersion(string name)
     {
         var azure = Package("azure-devops");
 
         using var extension = JsonDocument.Parse(File.ReadAllText(Path.Combine(azure, "vss-extension.json")));
-        using var task = JsonDocument.Parse(File.ReadAllText(Path.Combine(azure, "PublishArtifact", "task.json")));
+        using var task = JsonDocument.Parse(File.ReadAllText(Path.Combine(azure, name, "task.json")));
         var version = task.RootElement.GetProperty("version");
 
         Assert.AreEqual(MarketplacePackages.Version, extension.RootElement.GetProperty("version").GetString());
@@ -117,6 +120,7 @@ public sealed class MarketplacePackageTests
             var folder = contribution.GetProperty("properties").GetProperty("name").GetString()!;
             CollectionAssert.Contains(files, folder);
             Assert.IsTrue(File.Exists(Path.Combine(azure, folder, "task.json")), $"{folder} has no task.json.");
+            Assert.IsTrue(File.Exists(Path.Combine(azure, folder, "index.js")), $"{folder} has no code to run.");
         }
 
         Assert.IsTrue(File.Exists(Path.Combine(azure, root.GetProperty("icons").GetProperty("default").GetString()!)));

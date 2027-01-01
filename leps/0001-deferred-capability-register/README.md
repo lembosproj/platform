@@ -424,8 +424,8 @@ six properties, or a prospect declining the platform over Temporal for whom Temp
   contracts live in a private repository and are linked rather than pasted.
 - **Documentation published with an artifact.** The CI step (the GitHub Action, the GitLab component, the Azure
   Pipelines task) could attach a component's documentation folder to the artifact version it publishes, so the Docs
-  tab shows, for each placement, the documentation of the build it runs rather than the branch's latest
-  ([LEP 0002](../0002-catalog-documentation/README.md) reads the branch). Deferred (2026-12-17): it covers only
+  tab shows, for each placement, the documentation of the build it runs rather than the branch's latest, which is what
+  is read now ([ADR021](../../docs/architecture-decisions/adr021-documentation-from-team-repositories.md)). Deferred (2026-12-17): it covers only
   components, needs every team's pipeline to change, and the branch read covers every entity as it stands.
   *Trigger:* a spec or definition kept as source code in its repository, where its documentation is linked beside it;
   or a team whose runbooks must match the version deployed, not the branch.

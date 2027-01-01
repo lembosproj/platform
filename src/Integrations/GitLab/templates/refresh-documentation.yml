@@ -1,0 +1,81 @@
+# Tells a Lembos platform which repository and ref were pushed and which files the push changed, so that it reads again
+# the documentation the push touched. A CI/CD component, published as publish-artifact.yml beside it is, and held to
+# the program's inputs by the same tests. The service account and the platform's addresses are CI/CD variables here
+# too: LEMBOS_IDENTITY_URL, LEMBOS_ORCHESTRATOR_URL, LEMBOS_CLIENT_ID and LEMBOS_PRIVATE_KEY.
+spec:
+  # The version the component was included at, which names the platform release whose program the job runs.
+  component: [version]
+  inputs:
+    repository:
+      description: The Git repository that was pushed to, when its documentation names it by another address.
+      default: ''
+    ref:
+      description: The branch or tag that was pushed, when it is not the pipeline's own.
+      default: ''
+    changed-files:
+      description: >-
+        The files the push changed, one per line, from the repository's root. By default the push's two commits are
+        compared in the checkout.
+      default: ''
+    stage:
+      description: The stage the job runs in.
+      default: build
+    job-name:
+      description: The job's name.
+      default: refresh-documentation
+    image:
+      description: An image with glibc, bash, curl, jq and git; one without them gets them from apt-get.
+      default: mcr.microsoft.com/dotnet/runtime-deps:10.0
+---
+"$[[ inputs.job-name ]]":
+  stage: $[[ inputs.stage ]]
+  # Nothing another job makes is read, so the job waits for none.
+  needs: []
+  image: $[[ inputs.image ]]
+  variables:
+    LEMBOS_CI_VERSION: v$[[ component.version ]]
+    LEMBOS_REPOSITORY: $[[ inputs.repository ]]
+    LEMBOS_REF: $[[ inputs.ref ]]
+    LEMBOS_CHANGED_FILES: $[[ inputs.changed-files ]]
+    LEMBOS_SOURCE_REPOSITORY: $CI_PROJECT_URL
+    LEMBOS_SOURCE_COMMIT: $CI_COMMIT_SHA
+    LEMBOS_SOURCE_REF: $CI_COMMIT_REF_NAME
+    LEMBOS_SOURCE_BEFORE: $CI_COMMIT_BEFORE_SHA
+  script:
+    - |
+      # The catalog gives no version to a component included at a branch or a commit, and neither names a
+      # published program; said here, before a download from a ref that does not exist fails with a bare 404.
+      case "$LEMBOS_CI_VERSION" in
+        v[0-9]*) ;;
+        *)
+          echo "Lembos: include the component at a released version, such as @1.4.2 or @1; a branch or a commit names no published program." >&2
+          exit 2
+          ;;
+      esac
+
+      missing=""
+      for tool in bash curl jq; do command -v "$tool" > /dev/null || missing="$missing $tool"; done
+      if [ -n "$missing" ]; then
+        if ! command -v apt-get > /dev/null; then
+          echo "Lembos: the job's image lacks$missing and has no apt-get to install them; use one with bash, curl and jq." >&2
+          exit 2
+        fi
+        apt-get update -qq > /dev/null
+        apt-get install -y -qq --no-install-recommends ca-certificates $missing > /dev/null
+      fi
+
+      # Git only compares the push's commits. Without it the program names no changed files, and the platform reads
+      # everything kept in this repository at this ref, so an image that cannot install it does not fail the job.
+      if ! command -v git > /dev/null && command -v apt-get > /dev/null; then
+        { apt-get update -qq && apt-get install -y -qq --no-install-recommends git; } > /dev/null \
+          || echo "Lembos: git could not be installed, so the files this push changed are not known." >&2
+      fi
+
+      # The script that fetches the program, from the platform release of the component's version; it checks the
+      # program against the digest that release recorded.
+      work="$(mktemp -d)"
+      curl -fsSL -o "$work/fetch-ci.sh" \
+        "https://raw.githubusercontent.com/lembosproj/platform/$LEMBOS_CI_VERSION/src/Integrations/fetch-ci.sh"
+      program="$(bash "$work/fetch-ci.sh")"
+
+      "${program#path=}" refresh-documentation

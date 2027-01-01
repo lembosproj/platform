@@ -5,14 +5,14 @@
   "version": "0.0.0",
   "publisher": "lembos",
   "public": true,
-  "description": "Pipeline tasks for a Lembos platform: register each build your pipeline pushes as an artifact of its component, with its provenance.",
+  "description": "Pipeline tasks for a Lembos platform: register each build your pipeline pushes as an artifact of its component, with its provenance, and read documentation again when a push changes it.",
   "targets": [
     {
       "id": "Microsoft.VisualStudio.Services"
     }
   ],
   "categories": ["Azure Pipelines"],
-  "tags": ["Lembos", "artifact", "provenance", "internal developer platform"],
+  "tags": ["Lembos", "artifact", "provenance", "documentation", "internal developer platform"],
   "icons": {
     "default": "images/icon.png"
   },
@@ -47,6 +47,9 @@
       "path": "PublishArtifact"
     },
     {
+      "path": "RefreshDocumentation"
+    },
+    {
       "path": "images",
       "addressable": true
     },
@@ -61,6 +64,14 @@
       "targets": ["ms.vss-distributed-task.tasks"],
       "properties": {
         "name": "PublishArtifact"
+      }
+    },
+    {
+      "id": "refresh-documentation-task",
+      "type": "ms.vss-distributed-task.task",
+      "targets": ["ms.vss-distributed-task.tasks"],
+      "properties": {
+        "name": "RefreshDocumentation"
       }
     }
   ]

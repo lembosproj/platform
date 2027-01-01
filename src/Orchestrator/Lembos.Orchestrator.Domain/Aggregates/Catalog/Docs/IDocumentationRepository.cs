@@ -10,6 +10,9 @@ public interface IDocumentationReader
 
     /// <summary>How a read finds its documentation.</summary>
     Task<Documentation?> GetByIdAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>The documentation whose source <paramref name="push"/> touched, whatever entity it is about.</summary>
+    Task<IReadOnlyList<Documentation>> GetTouchedByAsync(DocumentationPush push, CancellationToken ct = default);
 }
 
 public interface IDocumentationRepository : IRepository<Documentation>, IDocumentationReader

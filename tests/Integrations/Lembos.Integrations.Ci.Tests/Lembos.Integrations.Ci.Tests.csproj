@@ -24,11 +24,21 @@
           CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\GitLab\templates\publish-artifact.yml" Link="Integrations\GitLab\templates\publish-artifact.yml"
           CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\GitLab\templates\refresh-documentation.yml" Link="Integrations\GitLab\templates\refresh-documentation.yml"
+          CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\AzureDevOps\publish-artifact.yml" Link="Integrations\AzureDevOps\publish-artifact.yml"
           CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\src\Integrations\AzureDevOps\extension\PublishArtifact\index.js" Link="Integrations\AzureDevOps\extension\PublishArtifact\index.js"
-          CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\src\Integrations\AzureDevOps\extension\PublishArtifact\task.json" Link="Integrations\AzureDevOps\extension\PublishArtifact\task.json"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\AzureDevOps\extension\RefreshDocumentation\task.json" Link="Integrations\AzureDevOps\extension\RefreshDocumentation\task.json"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The code the Azure Pipelines tasks share, beside each one's task.json as build-marketplace-packages.sh puts it. -->
+  <ItemGroup>
+    <None Include="..\..\..\src\Integrations\AzureDevOps\task.js" Link="Integrations\AzureDevOps\extension\PublishArtifact\index.js"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\src\Integrations\AzureDevOps\task.js" Link="Integrations\AzureDevOps\extension\RefreshDocumentation\index.js"
           CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

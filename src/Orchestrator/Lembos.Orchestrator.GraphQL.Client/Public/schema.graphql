@@ -1607,6 +1607,14 @@ type Mutation {
     @authorize(policy: "permission:catalog:components:write")
     @tag(name: "catalog")
     @cost(weight: "10")
+  """
+  Reads again the documentation that a push to a repository touched. For the pipeline that runs on the push. The
+  payload counts the reads asked for; a push that touched no documentation is zero, not a refusal.
+  """
+  refreshDocumentationOnPush(input: RefreshDocumentationOnPushInput!): DocumentationReadsPayload!
+    @authorize(policy: "permission:catalog:documentation:refresh")
+    @tag(name: "catalog")
+    @cost(weight: "10")
   "Reads the resource's documentation again. Follow its documentation for the read."
   refreshResourceDocumentation(input: RefreshResourceDocumentationInput!): ResourcePayload!
     @authorize(policy: "permission:catalog:resources:write")
@@ -4209,6 +4217,12 @@ type DocumentationPageContent {
   html: String!
   path: String!
   title: String!
+}
+
+"How many documentation reads were asked for, or why the ask was refused."
+type DocumentationReadsPayload implements Payload {
+  errors: [MutationError!]!
+  reads: Int
 }
 
 "What the last successful read found."
@@ -11600,6 +11614,25 @@ input RefreshBusinessDomainDocumentationInput {
 "Reads the component's documentation again, from the source it names."
 input RefreshComponentDocumentationInput {
   id: UUID!
+}
+
+"""
+Reads again the documentation that a push to a repository touched: every source on that repository and ref whose
+folder holds a changed file. Returns how many reads were asked for, which is zero when no source was touched.
+"""
+input RefreshDocumentationOnPushInput {
+  """
+  The files the push changed, from the repository's root. Null or empty when they are not known: every source on the
+  repository and ref is then read.
+  """
+  changedPaths: [String!]
+  "The branch or tag that was pushed, with or without refs/heads/ or refs/tags/."
+  ref: String!
+  """
+  The repository that was pushed to, in any form Git clones: https://host/path, ssh://git@host/path or
+  git@host:path, with or without .git.
+  """
+  repository: String!
 }
 
 "Reads the resource's documentation again, from the source it names."

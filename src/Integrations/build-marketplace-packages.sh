@@ -53,7 +53,7 @@ replace_once "$github/action.yml" '"$GITHUB_ACTION_PATH/../../fetch-ci.sh"' '"$G
 # ── GitLab CI/CD Catalog ──
 gitlab="$output/gitlab"
 mkdir -p "$gitlab/templates"
-cp "$here/GitLab/templates/publish-artifact.yml" "$gitlab/templates/"
+cp "$here"/GitLab/templates/*.yml "$gitlab/templates/"
 cp "$here/GitLab/README.md" "$here/GitLab/.gitlab-ci.yml" "$gitlab/"
 cp "$license" "$gitlab/LICENSE.md"
 
@@ -61,10 +61,13 @@ cp "$license" "$gitlab/LICENSE.md"
 azure="$output/azure-devops"
 cp -R "$here/AzureDevOps/extension" "$azure"
 cp "$license" "$azure/LICENSE"
-jq --argjson major "$major" --argjson minor "$minor" --argjson patch "$patch" \
-  '.version = { Major: $major, Minor: $minor, Patch: $patch }' \
-  "$azure/PublishArtifact/task.json" > "$azure/PublishArtifact/task.json.next"
-mv "$azure/PublishArtifact/task.json.next" "$azure/PublishArtifact/task.json"
+# A task loads only what is in its own folder, so each gets its own copy of the code they share.
+for task in "$azure"/*/task.json; do
+  cp "$here/AzureDevOps/task.js" "$(dirname "$task")/index.js"
+  jq --argjson major "$major" --argjson minor "$minor" --argjson patch "$patch" \
+    '.version = { Major: $major, Minor: $minor, Patch: $patch }' "$task" > "$task.next"
+  mv "$task.next" "$task"
+done
 jq --arg version "$version" '.version = $version' "$azure/vss-extension.json" > "$azure/vss-extension.json.next"
 mv "$azure/vss-extension.json.next" "$azure/vss-extension.json"
 
