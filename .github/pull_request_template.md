@@ -6,7 +6,6 @@ Please include a summary of the change, along with the relevant motivation and c
 ## PR Type  
 Select the type of change you are making (use `x` to mark the appropriate box):  
 
-- [ ] **CLA Signed**: I have read and agree to the [Lembos Contributor License Agreement](https://github.com/lembosproj/platform/blob/main/CLA.md) and I understand that my contributions are licensed under the terms of the Project.
 - [ ] **BREAKING CHANGE**: A change that requires users to take action or update their code (major version bump)
 - [ ] **feat**: A new feature or functionality (minor version bump)
 - [ ] **fix**: A bug fix or non-breaking change addressing an issue (patch version bump)

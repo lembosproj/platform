@@ -50,8 +50,8 @@ Title: same format as the commit subject. LEPs use `LEP: <title>`.
 Body — fill `.github/pull_request_template.md` section by section:
 
 - **Summary of Change** — what and why, two or three sentences.
-- **PR Type** — tick exactly the types that apply. Leave the **CLA Signed** box for the human author
-  to tick; it is a personal legal agreement, not something to assert on their behalf.
+- **PR Type** — tick exactly the types that apply. Never sign the CLA for the author when CLA assistant asks:
+  it is a personal legal agreement.
 - **Related Issues** — `Resolves #N` if there is one; otherwise remove the placeholder line.
 - **Description of Changes** — grouped by layer or by ADR section; call out schema changes,
   migration regeneration, and new permissions explicitly, since reviewers must look at those.
