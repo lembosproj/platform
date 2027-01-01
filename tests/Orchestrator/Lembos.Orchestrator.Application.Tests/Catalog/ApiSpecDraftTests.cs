@@ -126,6 +126,23 @@ public class ApiSpecDraftTests
         Assert.AreEqual(ReadinessStatus.Ready, readiness!.Single(section => section.Section == ApiSections.Document).Status);
     }
 
+    // Why: YamlDotNet before 18.1.2 overflowed the stack on a key that contains itself, which no handler can catch, so one
+    // pasted document stopped the Orchestrator (GHSA-r5w3-c3gf-w53h).
+    [TestMethod]
+    public async Task Readiness_OfADocumentWhoseKeyContainsItself_Answers()
+    {
+        // Given
+        var (actorId, api) = await SeedAsync();
+        var draftId = await StartDraftAsync(actorId, api.Id);
+        await SetDocumentAsync(actorId, api.Id, draftId, "? &a [*a]\n: 1\n", "application/yaml");
+
+        // When
+        var readiness = await ReadinessAsync(draftId);
+
+        // Then
+        Assert.IsNotNull(readiness);
+    }
+
     // Why: the property this reading exists for — the band and publish give one answer, for each rule.
     [TestMethod]
     public async Task PublishRefusesExactlyWhenReadinessWithholds()

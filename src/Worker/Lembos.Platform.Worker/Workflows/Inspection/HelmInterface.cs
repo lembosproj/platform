@@ -191,10 +191,7 @@ internal static partial class HelmInterface
 
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(text));
-
-            return stream.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
+            return YamlJson.RootOf(text) is YamlMappingNode root
                 ? [.. root.Children.Select(entry => new KeyValuePair<string, YamlNode>(
                     ((YamlScalarNode)entry.Key).Value ?? string.Empty, entry.Value))]
                 : [];
