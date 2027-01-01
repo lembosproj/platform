@@ -183,8 +183,8 @@ not load stays the plain code it was. Pinned by the bundle's browser test (`JsPa
 Documentation is searched from the Portal's search, in the bar ([ADR017](./adr017-portal-page-conventions.md)), with
 what else the person may read, or from a Docs tab's own search, which looks through that entity's documentation alone
 and can be widened to everything. A match names the page, the heading it is under, the line it matched with the
-words marked, and every entity that shows the page; it opens the entity's Docs tab at that heading, with the words
-marked on the page.
+words marked, the commit the page was read at, and every entity that shows the page; it opens the entity's Docs tab at
+that heading, with the words marked on the page.
 
 - **A page several entities show is one match.** Two entities may read one folder of one repository, from different
   roots. A match is grouped by the file in the repository at the commit read, and the section in it, and names each
@@ -222,6 +222,10 @@ marked on the page.
 - **Under the reader's permissions.** `searchDocumentation` is under reading components, which every role a person
   holds that reads the catalog grants, because a query declares one permission. Each match is held to its own
   entity's read permission besides, in SQL, so a blueprint's documentation is found only by a reader of blueprints.
+- **What search finds can be read as Markdown.** `documentationPageText(subjectId, path)` answers with one page as its
+  team wrote it, its entity and the commit, so a tool or an AI agent that quotes the page can say where it is from. It is
+  under the same two permissions as search, and answers null for an entity the reader may not read, as for a page that
+  does not exist. It is not the page's HTML, which is made for a browser.
 - **Snapshots read before search** have no rows, and are indexed once, on the Orchestrator's start, from the store,
   with no source read again.
 

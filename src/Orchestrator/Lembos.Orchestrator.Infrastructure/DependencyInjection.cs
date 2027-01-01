@@ -276,6 +276,7 @@ public static class DependencyInjection
         // A documentation snapshot's pages and images are kept beside the transcripts, in the same store (ADR013).
         services.TryAddScoped<IDocumentationStore, DocumentationStore>();
         services.TryAddScoped<IDocumentationPages, DocumentationPages>();
+        services.TryAddScoped<IDocumentationPageReader, DocumentationPageReader>();
         services.TryAddScoped<IDocumentationIndex, DocumentationIndex>();
         services.TryAddScoped<IDocumentationSearch, DocumentationSearch>();
 

@@ -35,6 +35,9 @@ public sealed record DocumentationMatchSubject(string Type, Guid Id, string Name
 /// The entities the reader may read that show this page: one, or several where their sources name the same folder at
 /// the same commit. By name.
 /// </param>
+/// <param name="Commit">
+/// The commit the page was read at. Null where the documentation was removed while the search ran.
+/// </param>
 public sealed record DocumentationMatchModel(
     Guid Id,
     string Path,
@@ -43,7 +46,8 @@ public sealed record DocumentationMatchModel(
     string? Anchor,
     string? Excerpt,
     IReadOnlyList<DocumentationMatchMark> Marks,
-    IReadOnlyList<DocumentationMatchSubject> Subjects);
+    IReadOnlyList<DocumentationMatchSubject> Subjects,
+    string? Commit);
 
 /// <summary>
 /// The language the documentation is searched in: the Postgres text search configuration that stems its words and
@@ -136,14 +140,14 @@ internal sealed class SearchDocumentationQueryHandler(IDocumentationSearch searc
 {
     public async ValueTask<Page<DocumentationMatchModel>> Handle(
         SearchDocumentationQuery request,
-        CancellationToken cancellationToken)
-    {
-        string[] readable =
-        [
-            .. Documentation.SubjectTypes.Where(type =>
-                EntityReadPermissions.For(type) is { } permission && principal.HasPermission(Permission.Parse(permission)))
-        ];
+        CancellationToken cancellationToken) =>
+        await search.SearchAsync(
+            request.Text.Trim(), ReadableBy(principal), request.SubjectId, request.Paging, cancellationToken);
 
-        return await search.SearchAsync(request.Text.Trim(), readable, request.SubjectId, request.Paging, cancellationToken);
-    }
+    /// <summary>The types of entity whose documentation the principal may read: those it may read itself.</summary>
+    internal static string[] ReadableBy(ICurrentPrincipal principal) =>
+    [
+        .. Documentation.SubjectTypes.Where(type =>
+            EntityReadPermissions.For(type) is { } permission && principal.HasPermission(Permission.Parse(permission)))
+    ];
 }

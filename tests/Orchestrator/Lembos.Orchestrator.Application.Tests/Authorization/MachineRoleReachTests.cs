@@ -125,6 +125,19 @@ executor,
         }
     }
 
+    // Why: an agent reads and nothing more until it can propose changes for a person to approve. A role that granted one
+    // write would let an agent make that change at once, with the authority of whoever it acts for (ADR006).
+    [TestMethod]
+    public void TheAgentRunner_ChangesNothing()
+    {
+        var granted = BuiltInServiceAccounts.AgentRunner.Roles
+            .SelectMany(name => BuiltInRoles.All.Single(role => role.Name == name).Permissions)
+            .ToList();
+
+        Assert.IsNotEmpty(granted);
+        Assert.IsEmpty(granted.Where(permission => permission.Action != "read").Select(permission => permission.ToString()));
+    }
+
     // ── Internal permissions ──
 
     // Why: the rule is derived from what a role grants, so "never by a person" holds only while each machine

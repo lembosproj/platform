@@ -27,15 +27,28 @@ internal static class PlatformCalls
     /// </remarks>
     internal static async Task<string> GetAdminTokenAsync(CancellationToken cancellationToken)
     {
-        var response = await LembosApp.Tokens.RequestAsync(
-            ClientCredential.Secret("portal", "integration-tests-only"),
-            TokenGrant.Password(LembosApp.AdminEmail, LembosApp.AdminPassword, TokenGrant.PlatformScope),
-            cancellationToken);
+        var portal = ClientCredential.Secret("portal", "integration-tests-only");
+        var signIn = TokenGrant.Password(LembosApp.AdminEmail, LembosApp.AdminPassword, TokenGrant.PlatformScope);
+        var response = await LembosApp.Tokens.RequestAsync(portal, signIn, cancellationToken);
+
+        // The client may ask for 30 tokens a minute, and the whole suite signs in through it.
+        if (response.Status is HttpStatusCode.TooManyRequests)
+        {
+            await WaitOutRefusalAsync(response.RetryAfter, cancellationToken);
+            response = await LembosApp.Tokens.RequestAsync(portal, signIn, cancellationToken);
+        }
 
         Assert.IsTrue(response.Issued, response.Body);
 
         return response.AccessToken!;
     }
+
+    /// <summary>
+    /// Waits until a spent budget is whole again. A little longer than asked: <c>Retry-After</c> is rounded down to
+    /// whole seconds, so a request sent exactly then may still be refused.
+    /// </summary>
+    internal static Task WaitOutRefusalAsync(TimeSpan? retryAfter, CancellationToken cancellationToken) =>
+        Task.Delay((retryAfter ?? TimeSpan.FromSeconds(60)) + TimeSpan.FromSeconds(2), cancellationToken);
 
     /// <summary>
     /// Runs a GraphQL operation against the Orchestrator as the holder of <paramref name="accessToken"/>.
@@ -49,7 +62,17 @@ internal static class PlatformCalls
         string query,
         object variables,
         CancellationToken cancellationToken) =>
-        SendAsync(LembosApp.OrchestratorClient, "/graphql", accessToken, query, variables, cancellationToken);
+        SendAsync(
+            LembosApp.OrchestratorClient, "/graphql", accessToken, query, variables, HttpStatusCode.OK, cancellationToken);
+
+    /// <summary>The same, for a request refused whole, which answers with <paramref name="status"/> and no data.</summary>
+    internal static Task<JsonElement> RefusedGraphQlAsync(
+        string accessToken,
+        string query,
+        object variables,
+        HttpStatusCode status,
+        CancellationToken cancellationToken) =>
+        SendAsync(LembosApp.OrchestratorClient, "/graphql", accessToken, query, variables, status, cancellationToken);
 
     /// <summary>
     /// Runs an operation of the internal schema, on the internal listener, as one of the platform's own machines (ADR009).
@@ -59,7 +82,9 @@ internal static class PlatformCalls
         string query,
         object variables,
         CancellationToken cancellationToken) =>
-        SendAsync(LembosApp.OrchestratorInternalListenerClient, "/internal/graphql", accessToken, query, variables, cancellationToken);
+        SendAsync(
+            LembosApp.OrchestratorInternalListenerClient, "/internal/graphql", accessToken, query, variables,
+            HttpStatusCode.OK, cancellationToken);
 
     private static async Task<JsonElement> SendAsync(
         HttpClient client,
@@ -67,6 +92,7 @@ internal static class PlatformCalls
         string accessToken,
         string query,
         object variables,
+        HttpStatusCode expected,
         CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path)
@@ -80,9 +106,9 @@ internal static class PlatformCalls
         var response = await client.SendAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        // 200 even for a refusal: GraphQL reports an application error in the body, and a transport failure
+        // 200 even for most refusals: GraphQL reports an application error in the body, and a transport failure
         // here would otherwise be reported as whatever the test happened to assert about the payload.
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, body);
+        Assert.AreEqual(expected, response.StatusCode, body);
 
         return JsonDocument.Parse(body).RootElement.Clone();
     }

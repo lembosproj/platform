@@ -246,6 +246,12 @@ public interface IWorkloadInstanceReadStore
         IReadOnlyList<Guid>? ownerIds = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Everywhere the component or resource <paramref name="subjectId"/> is placed and not torn down, by environment and
+    /// slot.
+    /// </summary>
+    Task<IReadOnlyList<WorkloadInstanceModel>> ListPlacedAsync(Guid subjectId, CancellationToken ct = default);
+
     /// <summary>The placements whose current deployment runs the build <paramref name="artifactId"/>.</summary>
     Task<IReadOnlyList<WorkloadInstanceModel>> ListRunningAsync(Guid artifactId, CancellationToken ct = default);
 

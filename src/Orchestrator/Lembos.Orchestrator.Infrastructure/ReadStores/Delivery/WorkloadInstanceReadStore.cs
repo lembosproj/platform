@@ -186,6 +186,22 @@ internal sealed class WorkloadInstanceReadStore(OrchestratorDbContext context) :
             .ToDictionary(group => group.Key, group => group.Count());
     }
 
+    public async Task<IReadOnlyList<WorkloadInstanceModel>> ListPlacedAsync(Guid subjectId, CancellationToken ct = default)
+    {
+        var placed = await (await FilteredAsync(new ListWorkloadInstancesFilter(SubjectId: subjectId), ct))
+            .Where(instance => instance.Lifecycle != InstanceLifecycle.TornDown)
+            .ToListAsync(ct);
+        var slots = await DeclaredSlotsForAsync(placed, ct);
+
+        return
+        [
+            .. placed
+                .OrderBy(instance => instance.EnvironmentRef.Id)
+                .ThenBy(instance => instance.SlotName, StringComparer.Ordinal)
+                .Select(entity => Map(entity, slots)!)
+        ];
+    }
+
     public async Task<IReadOnlyList<WorkloadInstanceModel>> ListRunningAsync(Guid artifactId, CancellationToken ct = default)
     {
         if (await context.Artifacts.AsNoTracking()

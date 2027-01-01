@@ -199,7 +199,8 @@ A workload instance's **standing** combines these with what is being done to it,
 ended holds the instance, and makes it Creating where nothing stood before, Updating where something does, TearingDown
 for a teardown, or Checking for a drift check. Without such work it is TeardownStopped where its teardown ended
 before finishing (it is torn down again or kept, from the instance), or TornDown, NotBuilt, Drifted, OutOfDate,
-Unobserved or Current.
+Unobserved or Current. `componentOverview` and `resourceOverview` list it for every place an entity is placed
+([ADR005](../../architecture-decisions/adr005-delivery-model.md)).
 
 The values are compared **as a whole, never a chosen few**. Singling any out would decide the platform
 converges on that one and nothing else a chart takes, so an instance whose size class or ingress host

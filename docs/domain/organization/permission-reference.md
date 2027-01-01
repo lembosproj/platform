@@ -146,7 +146,9 @@ credential.
 A machine role holds the internal permissions of its uses and public reads, and never a public write. Where a person
 does the same act through a public operation, the machine has an internal twin of it, named for its fact and sharing the
 routine: the Directory Synchronizer records a first sign-in and a departure where an administrator activates and
-archives. The Agent Runner is the exception: it acts as a person, by delegation, and holds Contributor.
+archives. The Agent Runner is the exception: it acts as a person, by delegation, and holds
+Viewer, so an agent can read and cannot change anything. Commands under a `read` permission, which change a person's own
+notification settings, are refused to an account acting for that person.
 
 A person who needs what a credential reaches asks for work at an instance, and the Execution Agent performs it. A
 person who wants a fresh answer about a target, version or credential asks for a check (`request…Check`), which stays

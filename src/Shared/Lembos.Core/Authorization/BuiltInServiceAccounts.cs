@@ -70,7 +70,8 @@ public static class BuiltInServiceAccounts
         ClientId: "agent-runner",
         Name: "AI Agent Runner",
         Description: "Runs AI agents, and only ever on behalf of the person who asked.",
-        Roles: [BuiltInRoles.ContributorName],
+        // Reads only, whatever the person may change (ADR006).
+        Roles: [BuiltInRoles.ViewerName],
         RequiresDelegation: true,
         // Delegation intersects its reach with the person's (ADR006), so with none of its own it could act for
         // nobody; reaching everything leaves the person's reach as the whole answer.

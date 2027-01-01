@@ -1,7 +1,12 @@
+using GreenDonut.Data;
 using Lembos.Core.Authorization;
 using Lembos.Orchestrator.Application.Automation.Workflows;
+using Lembos.Orchestrator.Application.Governance.AuditLogs;
+using Lembos.Orchestrator.Application.Organization.Groups;
 using Lembos.Orchestrator.Application.Tests.Fixtures;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
+using Lembos.Orchestrator.Domain.Aggregates.Organization.ServiceAccount;
+using Lembos.Orchestrator.Infrastructure.ReadStores.Governance;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lembos.Orchestrator.Application.Tests.Composition;
@@ -53,5 +58,36 @@ public class AuditActorTests
 
         // Committed outside the pipeline, as seeding is: the workflow's own audit fields still say who.
         Assert.AreEqual(scenario.ActorId, created.ActorId);
+    }
+
+    // Why: a change an agent made for a person read as the person's own. The entry names both, or nobody can tell which
+    // changes an agent made (ADR003).
+    [TestMethod]
+    public async Task ADelegatedChange_NamesThePerson_AndTheAccountThatMadeIt()
+    {
+        // Given
+        var (person, _) = TestData.SeedPrincipals(_services.Context);
+        var agent = new ServiceAccount("agent", createdById: person.Id, reachesWholeOrganization: true);
+        _services.Context.Principals.Add(agent);
+        await _services.Context.SaveChangesAsync();
+
+        // When
+        _services.Principal.As(person.Id).WithPermissions(Permission.OrganizationGroupsWrite);
+        var own = await _services.SendAsync<CreateGroupCommand, Guid>(new CreateGroupCommand("payments"));
+        _services.Principal.ActorId = agent.Id;
+        var delegated = await _services.SendAsync<CreateGroupCommand, Guid>(new CreateGroupCommand("search"));
+
+        // Then
+        await using var reading = _services.Database.NewContext();
+        var entries = await reading.AuditLog.AsNoTracking()
+            .Where(entry => entry.EntityId == own || entry.EntityId == delegated).ToListAsync();
+
+        Assert.IsTrue(entries.All(entry => entry.ActorId == person.Id));
+        Assert.IsNull(entries.Single(entry => entry.EntityId == own).ActingAccountId);
+        Assert.AreEqual(agent.Id, entries.Single(entry => entry.EntityId == delegated).ActingAccountId);
+
+        var shown = await new AuditLogReadStore(reading).ListAsync(
+            new ListAuditLogFilter(EntityId: delegated), new PagingArguments(10));
+        Assert.AreEqual("agent", shown.Items.Single().ActingAccount?.Name);
     }
 }

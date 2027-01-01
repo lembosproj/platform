@@ -12,6 +12,11 @@ namespace Lembos.Orchestrator.Application.Governance.AuditLogs;
 
 // ── Read models ──
 
+/// <param name="Actor">Who did it: a person or a service account. Null when the platform did it for itself.</param>
+/// <param name="ActingAccount">
+/// The service account that made the change for the actor, such as the AI Agent Runner for the person whose agent it is.
+/// Null when the actor made the change themselves.
+/// </param>
 /// <param name="EntityName">
 /// What the entity was called when the entry was written, so the log still names it once it is renamed or gone.
 /// </param>
@@ -39,7 +44,8 @@ public sealed record AuditLogEntryModel(
     string? CorrelationId,
     string? Payload,
     string? PayloadType,
-    AuditedWorkflowDto? Workflow = null);
+    AuditedWorkflowDto? Workflow = null,
+    ActorDto? ActingAccount = null);
 
 /// <inheritdoc cref="Catalog.BusinessDomains.IBusinessDomainReadStore"/>
 public interface IAuditLogReadStore

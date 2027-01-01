@@ -555,4 +555,60 @@ public class DocumentationHandlerTests
         // When / Then
         Assert.AreEqual(expected, RepositoryLinks.FolderUrl(source));
     }
+
+    // ── A page's text ──
+
+    private async Task<DocumentationPageTextModel?> TextAsync(Guid subjectId, string? path, params Permission[] holds)
+    {
+        await using var reading = _database.NewContext();
+        return await new GetDocumentationPageTextQueryHandler(
+                new DocumentationPageReader(reading, Store()), new TestPrincipal(Guid.NewGuid()) { Permissions = holds })
+            .Handle(new GetDocumentationPageTextQuery(subjectId, path), CancellationToken.None);
+    }
+
+    // Why: an answer that quotes a page has to say whose page it is and at which commit, or nobody can check it.
+    [TestMethod]
+    public async Task APagesText_IsItsMarkdown_WithItsEntityAndCommit()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When
+        var match = (await SearchAsync("scale", Permission.CatalogComponentsRead)).Items.Single();
+        var page = await TextAsync(match.Subjects[0].Id, match.Subjects[0].Path, Permission.CatalogComponentsRead);
+
+        // Then
+        Assert.IsNotNull(page);
+        StringAssert.StartsWith(page.Markdown, "# Running it\n\n```mermaid");
+        Assert.AreEqual("Running it", page.Title);
+        Assert.AreEqual(CatalogEntityTypes.Component, page.SubjectType);
+        Assert.AreEqual("default/checkout-api", page.SubjectName);
+        Assert.AreEqual("abc", page.Commit);
+        Assert.AreEqual("abc", match.Commit);
+    }
+
+    [TestMethod]
+    public async Task APagesText_WithNoPath_IsTheFirstPage()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When / Then
+        Assert.AreEqual("README.md", (await TextAsync(componentId, null, Permission.CatalogComponentsRead))?.Path);
+        Assert.IsNull(await TextAsync(componentId, "missing.md", Permission.CatalogComponentsRead));
+    }
+
+    // Why: documentation is read under its entity's read permission, and this must not be a way around it.
+    [TestMethod]
+    public async Task APagesText_IsNotForAReaderWhoMayNotReadItsEntity()
+    {
+        // Given
+        var (actorId, componentId) = await SeedAsync();
+        await ReadDocumentationAsync(actorId, componentId);
+
+        // When / Then
+        Assert.IsNull(await TextAsync(componentId, null, Permission.InfrastructureBlueprintsRead));
+    }
 }

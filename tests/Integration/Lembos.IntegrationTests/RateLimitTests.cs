@@ -25,10 +25,11 @@ public class RateLimitTests
         await AssertNotLimitedAsync(token);
     }
 
-    // Why: the agent runner acts only for the person who asked, so its token is the person's, delegated — and what says
-    // it is the platform at work is the client the introspected token names, which only a real exchange shows.
+    // Why: the agent runner's token is the person's, delegated, and what says an agent is asking is the client the
+    // introspected token names, which only a real exchange shows. Read as the Portal's, or as the platform's own, an
+    // agent would have no limit.
     [TestMethod]
-    public async Task TheAgentRunnerActingForAPersonIsNotLimited()
+    public async Task TheAgentRunnerActingForAPersonIsLimited()
     {
         // The grant first, then the subject token: what permits the exchange travels on the subject token.
         await PlatformCalls.SetConsentAsync(
@@ -41,7 +42,11 @@ public class RateLimitTests
 
         Assert.IsTrue(exchanged.Issued, exchanged.Body);
 
-        await AssertNotLimitedAsync(exchanged.AccessToken!);
+        var response = await PlatformCalls.RefusedGraphQlAsync(
+            exchanged.AccessToken!, MoreChangesThanAWindow(), new { }, HttpStatusCode.TooManyRequests,
+            TestContext.CancellationToken);
+
+        Assert.Contains("RATE_LIMITED", PlatformCalls.ErrorCodesOf(response), response.ToString());
     }
 
     // Why: a token is introspected at Identity on its first use, and Identity leaves introspection unmetered because
@@ -131,17 +136,22 @@ public class RateLimitTests
     /// </remarks>
     private async Task AssertNotLimitedAsync(string token)
     {
+        var response = await PlatformCalls.GraphQlAsync(
+            token, MoreChangesThanAWindow(), new { }, TestContext.CancellationToken);
+
+        // A spent window comes back as a GraphQL error. The not-found comes back in each change's payload.
+        Assert.DoesNotContain("RATE_LIMITED", PlatformCalls.ErrorCodesOf(response), PlatformCalls.ErrorMessagesOf(response));
+        Assert.Contains("NotFoundError", PlatformCalls.PayloadErrorsOf(response), PlatformCalls.ErrorMessagesOf(response));
+    }
+
+    private static string MoreChangesThanAWindow()
+    {
         var missing = Guid.CreateVersion7();
         var changes = string.Join(
             Environment.NewLine,
             Enumerable.Range(0, 121).Select(change =>
                 $"change{change}: archiveComponent(input: {{ id: \"{missing}\" }}) {{ component {{ id }} errors {{ __typename }} }}"));
 
-        var response = await PlatformCalls.GraphQlAsync(
-            token, $"mutation {{ {changes} }}", new { }, TestContext.CancellationToken);
-
-        // A spent window comes back as a GraphQL error. The not-found comes back in each change's payload.
-        Assert.DoesNotContain("RATE_LIMITED", PlatformCalls.ErrorCodesOf(response), PlatformCalls.ErrorMessagesOf(response));
-        Assert.Contains("NotFoundError", PlatformCalls.PayloadErrorsOf(response), PlatformCalls.ErrorMessagesOf(response));
+        return $"mutation {{ {changes} }}";
     }
 }

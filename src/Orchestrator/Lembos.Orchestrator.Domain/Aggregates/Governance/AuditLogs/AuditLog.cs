@@ -45,6 +45,14 @@ public class AuditLog : Entity
     public DateTimeOffset Timestamp { get; private set; }
     public Guid? ActorId { get; private set; }
     public virtual Principal? Actor { get; private set; }
+
+    /// <summary>
+    /// The service account that made the request for <see cref="Actor"/>, such as the AI Agent Runner. Null when the
+    /// actor made it themselves.
+    /// </summary>
+    public Guid? ActingAccountId { get; private set; }
+    public virtual Principal? ActingAccount { get; private set; }
+
     public string? CorrelationId { get; private set; }
     /// <summary>The event's own fields, serialized with <see cref="PayloadJson"/>.</summary>
     public string? Payload { get; private set; }
@@ -72,7 +80,8 @@ public class AuditLog : Entity
         string? payload = null,
         string? payloadType = null,
         string? description = null,
-        string? entityName = null)
+        string? entityName = null,
+        Guid? actingAccountId = null)
     {
         if (string.IsNullOrWhiteSpace(eventName))
             throw new OrchestratorDomainException("Event name is required.");
@@ -83,6 +92,7 @@ public class AuditLog : Entity
         EventName = eventName;
         Timestamp = DateTimeOffset.UtcNow;
         ActorId = actorId;
+        ActingAccountId = actingAccountId;
         CorrelationId = correlationId;
         Payload = payload;
         PayloadType = payloadType;

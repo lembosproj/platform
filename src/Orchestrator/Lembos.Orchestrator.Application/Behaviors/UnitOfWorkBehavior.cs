@@ -45,7 +45,7 @@ public sealed class UnitOfWorkBehavior<TRequest, TResponse>(
 
         if (request is ICommand)
         {
-            using (auditActor.ActingAs(principal.PrincipalId))
+            using (auditActor.ActingAs(principal.PrincipalId, principal.ActorId))
                 await accessor.UnitOfWork.SaveChangesAsync(cancellationToken);
 
             // After the commit, never before it. What a watching page does with this is re-read, and a

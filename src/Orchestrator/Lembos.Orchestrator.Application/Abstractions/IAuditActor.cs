@@ -13,7 +13,10 @@ public interface IAuditActor
 {
     /// <summary>
     /// Until the returned handle is disposed, every entry the unit of work writes names <paramref name="principalId"/>.
-    /// Null leaves the name to each aggregate's own audit fields, as for work done with no request, such as seeding.
     /// </summary>
-    IDisposable ActingAs(Guid? principalId);
+    /// <param name="principalId">
+    /// Null leaves the name to each aggregate's own audit fields, as for work done with no request, such as seeding.
+    /// </param>
+    /// <param name="actingAccountId">The service account that made the request for the principal; null when none did.</param>
+    IDisposable ActingAs(Guid? principalId, Guid? actingAccountId);
 }

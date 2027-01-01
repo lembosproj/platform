@@ -215,13 +215,15 @@ of a caller's queries, and one counts their changes. The defaults are in
 - **The platform is not limited.** The Portal acting for a person — a token issued to its client, which no
   browser is ever given — its watcher, and the declared service accounts
   (`BuiltInServiceAccounts.Declares`) are exempt: a window that refused them would be an outage the
-  platform caused itself. That includes a declared account acting for somebody, such as the agent runner, recognised
-  by the client its delegated token names. A team's own account acting for somebody is limited like that person's
-  script, and so is everything else: a script or the CLI signed in as somebody, a pipeline on a team's service account,
-  an integration somebody built. An operator exempts a client they have sized by its id in `RateLimit:ExemptClients`,
-  read from the token's `client_id`.
+  platform caused itself. Everything else is limited: a script or the CLI signed in as somebody, a pipeline on a team's
+  service account, an integration somebody built. An operator exempts a client they have sized by its id in
+  `RateLimit:ExemptClients`, read from the token's `client_id`.
 - **A principal's window is its own** whichever client it calls through, and what the Portal's pages do for it
   spends none of it.
+- **An AI agent has windows of its own, for each person it acts for.** The AI Agent Runner is a declared account, but the
+  request is a person's tool and not the platform at work (ADR006). It is recognised by the client its delegated token
+  names. Its queries have half a person's budget (`AgentQueryCost`), and its changes are counted apart too, so an agent
+  that reads in a loop is stopped before it uses up what the person's own scripts need.
 - **The Portal's API playground is the person's, not the Portal's.** A query typed there is sent through a client of
   its own that marks each request with the `Lembos-Api-Console` header, and the Orchestrator charges a marked request
   from the Portal's client to the person's windows, under the client id `portal-console`. Without the mark the
@@ -318,7 +320,8 @@ no cursor form. It reads the keys alone, pages them in memory, and then reads th
 to a page after it is read (drift, a target's capability, a policy's phase) can leave a page shorter than asked.
 
 **A page holds at most 50 rows**, and 25 when the caller names no size. A larger `first` or `last` is refused, and the
-cost analysis prices every list at 50.
+cost analysis prices every list at 50. What an entity holds few of is a plain list on the entity, such as its versions or
+the places it stands ([ADR005](./adr005-delivery-model.md)).
 
 **Relative cursors are on.** `pageInfo.forwardCursors` and `backwardCursors` give the pages near the one read, up to
 five each way, each with its number. A forward cursor is read with `first` and `after`, a backward one with `last` and

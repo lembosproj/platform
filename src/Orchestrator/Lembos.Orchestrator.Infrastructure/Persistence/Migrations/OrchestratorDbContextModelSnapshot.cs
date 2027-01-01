@@ -324,6 +324,9 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("LastModifiedById");
 
+                    b.HasIndex("InstanceId", "CreatedAt")
+                        .IsDescending(false, true);
+
                     b.HasIndex("WorkflowId", "Attempt", "GroupKey")
                         .IsUnique();
 
@@ -1390,6 +1393,9 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ActingAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid");
 
@@ -1429,6 +1435,8 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActingAccountId");
 
                     b.HasIndex("ActorId");
 
@@ -5303,10 +5311,17 @@ namespace Lembos.Orchestrator.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Lembos.Orchestrator.Domain.Aggregates.Governance.AuditLogs.AuditLog", b =>
                 {
+                    b.HasOne("Lembos.Orchestrator.Domain.Aggregates.Organization.Principal", "ActingAccount")
+                        .WithMany()
+                        .HasForeignKey("ActingAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Lembos.Orchestrator.Domain.Aggregates.Organization.Principal", "Actor")
                         .WithMany()
                         .HasForeignKey("ActorId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ActingAccount");
 
                     b.Navigation("Actor");
                 });

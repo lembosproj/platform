@@ -22,6 +22,7 @@ graph TD
 
     PolicyVersion -.->|"outcome recorded on"| Step
     AuditLog -.->|"actor is a"| Principal
+    AuditLog -.->|"acting account is a"| Principal
 ```
 
 ## A rule is one of four types

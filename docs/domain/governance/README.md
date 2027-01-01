@@ -42,7 +42,7 @@ reading as the event's own sentence, kept as [Retention](./behaviors.md#retentio
 | **PolicyDecision**            | One version's verdict about one intent — Allowed, Denied, Warned, or Undecided — carrying the version id that decided.                                                            |
 | **PolicyAsks**                | What a version asks of an intent read before every fact is known: its decision on the facts given, and the checks and conditions left to the facts still to come.                 |
 | **PolicyEvaluation**          | The recorded outcome of one policy version against one piece of work. Kept in an `EvaluatePolicy` step's report, in [Automation](../automation/README.md).                        |
-| **AuditLog**                  | Who did what, when, and what changed — one entry per domain event, with the event's sentence, the entity's name then, and its payload as JSON. The actor is a Principal.          |
+| **AuditLog**                  | Who did what, through which account, when, and what changed — one entry per domain event: its sentence, the entity's name then and its payload as JSON. The actor is a Principal. |
 | **AuditRetention**            | How long an entry is kept, and how many of each entity's are kept whatever their age. Each batch retention removes leaves an entry of its own, so the trail says where it starts. |
 
 ---

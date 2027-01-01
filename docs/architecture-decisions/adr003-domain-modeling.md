@@ -189,7 +189,8 @@ evidence, and says what was said then in the words of then, where a payload read
 renamed since. The entry also stores what the entity was called, so the trail names a thing after it is renamed
 or gone, and names as its actor the principal that made the request rather than whoever last modified the
 aggregate — so a group execution's entries name the Execution Agent for what it reported and the person for what
-they asked.
+they asked. A change a service account made for a person names both: the person as the actor, and the account beside them
+([ADR006](./adr006-three-layer-authorization.md)).
 The wording rules are in the [code conventions](../code-conventions.md#an-event-says-what-happened).
 
 The payload is the event's own fields as JSON, with **enums written by name, never by number**. An entry is kept for

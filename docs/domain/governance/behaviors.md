@@ -190,7 +190,8 @@ An entry carries:
 - **The event, its facts and its type**: the kebab-case event name, the event's own fields as JSON, and its CLR type
   name, so the payload can be deserialized back into the concrete event later. Enums in the JSON are written by
   name, never by number, so renumbering an enum cannot change what an old entry says.
-- **Who, when, and with what**: the principal that made the request, the timestamp, and the correlation id every
+- **Who, when, and with what**: the principal that made the request, the service account that made it for them if one
+  did, the timestamp, and the correlation id every
   entry from one request shares.
 
 `AuditLog` and its repository sit outside the `IRepository<T> where T : IAggregateRoot` constraint. An
@@ -228,12 +229,17 @@ naming the stamp would say the requester recorded the plan and the ending the Ex
 outside a request — seeding — falls back to the aggregate's own audit fields, and retention's record of a batch names
 the account that swept it.
 
+A delegated request has two principals. The actor is the person, and `AuditLog.ActingAccount` is the service account that
+made the change for them, such as the AI Agent Runner
+([ADR006](../../architecture-decisions/adr006-three-layer-authorization.md)). It is null where the actor made the change
+themselves. The Portal shows it under the actor: "Ana, through AI Agent Runner".
+
 Every read reports the actor's **type** alongside its name (`ActorDto.Type`: `User` or
 `ServiceAccount`). That is carried rather than inferred: a service account can be named anything an
 administrator types, so "was this a person or an integration" is not answerable from a display string
 — and it is the first question asked when a change looks wrong. `ListAuditLogQuery` can filter on it.
 
-The actor foreign key is `Restrict`, so a principal that authored anything cannot be deleted out from
+Both foreign keys are `Restrict`, so a principal that authored anything cannot be deleted out from
 under its trail. Archiving is the supported way to retire one, and an archived principal's entries
 still resolve to a name and a type.
 

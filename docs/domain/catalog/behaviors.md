@@ -163,6 +163,9 @@ source reads that repository at that ref from a folder that holds one of the fil
 when nothing was touched, and is under `catalog:documentation:refresh`, without reach
 ([ADR021](../../architecture-decisions/adr021-documentation-from-team-repositories.md)).
 
+`GetDocumentationPageTextQuery` reads one page as Markdown, with its entity and the commit, for a reader that is not a
+browser.
+
 `DocumentationSource` refuses a repository Git does not clone (`https://`, `ssh://` or `git@host:path`), an empty ref,
 and a folder outside the repository (`..`, `.` or an empty segment). It trims a trailing slash from the repository and
 the slashes around the folder, so one place is written one way.

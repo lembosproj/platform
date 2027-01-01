@@ -293,12 +293,19 @@ These differences are deliberate:
   an administrator does not become one. Identity computes the permission half at issue time, so a
   resource server reads an already-narrowed permission set. Reach is the Orchestrator's own data, so it
   answers that half itself: the token's `act` claim (RFC 8693, `LembosClaims.Actor`) names the acting
-  account, and a delegated request has to be reached by both the person and that account (pinned end to end by
-  `OwnershipReachTests`). The person's side of it is consent, per person and per client: the grant is an OpenIddict
-  permanent authorization — the row the consent screen writes — issued into the person's token as `may_act`, and the
-  exchange is refused unless the subject token names the client asking. The exchange reads the token, not the store:
-  withdrawing a grant stops the next token, while one already issued keeps its meaning until it expires, as every
-  access token in the platform does.
+  account, and a delegated request has to be reached by both the person and that account (pinned by
+  `OwnershipReachTests`, and by `DelegationTests` that a real token names the account). The person's side of it is
+  consent, per person and per client: the grant is an OpenIddict permanent authorization — the row the consent screen
+  writes — issued into the person's token as `may_act`, and the exchange is refused unless the subject token names the
+  client asking. The exchange reads the token, not the store: withdrawing a grant stops the next token, while one already
+  issued keeps its meaning until it expires, as every access token in the platform does.
+- **An AI agent reads, for a person.** An agent acts through the AI Agent Runner, which has no authority alone and holds
+  Viewer, so an agent reads what its person reads and changes nothing, even for an administrator
+  (`MachineRoleReachTests`). If its role could write, an agent's change would take effect at once, before anybody looked
+  at it. A person's own notification settings are changed under a read permission, so an account acting for somebody is
+  refused every command that only a read permission guards (`PermissionBehavior`). An audit entry names the acting
+  account beside the person, so a change made for somebody is never read as their own, and an agent's requests have
+  limits of their own (ADR009).
 - **What the platform does itself is under permissions of its own.** Driving a workflow's steps, obtaining a secret
   for one purpose, recording what a check answered, sweeping what retention has made due — a person doing any of these
   would be a defect, not a decision. So these permissions are a set apart, in the `internal` scope
@@ -306,9 +313,9 @@ These differences are deliberate:
   one. A built-in machine role holds the internal permissions of its uses and public reads, never a public write; where
   a person does the same act through a public operation, the machine has an internal twin of it. Each use that yields
   a secret has a permission of its own, so which secrets a machine can obtain is which of these its role holds
-  (ADR018). The Agent Runner is the exception: it acts as a person, by delegation, and holds a person's role. A role
-  that grants an internal permission is machine-only, so Administrator is every permission *a person may hold*. The
-  Orchestrator refuses to give a person such a role, and Identity withholds every internal value from every person's
+  (ADR018). The Agent Runner is the exception: it acts as a person, by delegation, and holds a person's role, Viewer.
+  A role that grants an internal permission is machine-only, so Administrator is every permission *a person may hold*.
+  The Orchestrator refuses to give a person such a role, and Identity withholds every internal value from every person's
   token whatever their roles.
 - **The platform's own machines have a listener of their own.** The Orchestrator serves its internal schema on an
   internal listener that nothing publishes (ADR009), and serves it to the platform's declared machines and nobody
@@ -408,9 +415,8 @@ every owned aggregate already carried.
   still required.
 - Work that two policies ask people for is agreed to twice, once for each policy, even where the same people could
   answer both.
-- The audit trail names the person a delegated change was made for, not the machine that made it.
-  The acting account narrows the request and is tagged on its trace, and is recorded nowhere that
-  outlives the trace.
+- The audit trail names the AI Agent Runner, not which tool was behind it. Every agent acts through that one account, so
+  two agents of one person are told apart only by when they asked.
 
 ---
 

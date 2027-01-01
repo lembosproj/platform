@@ -24,6 +24,11 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
             .HasForeignKey(entry => entry.ActorId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(entry => entry.ActingAccount)
+            .WithMany()
+            .HasForeignKey(entry => entry.ActingAccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // An audit entry is a record of what happened, never a source of current state, so it is only
         // ever appended, read back by subject or by time, and removed by age — which the second index
         // serves too, oldest first (ADR003).
