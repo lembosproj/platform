@@ -1,6 +1,6 @@
 ---
 title: Documentation for Catalog Entities
-status: implementable
+status: implemented
 authors:
   - '@craftsman-lembos'
 owners:
@@ -28,8 +28,8 @@ An entity's documentation is read from the Markdown its team keeps in a reposito
 pipeline says that a push changed it. That is built, and decided in
 [ADR021](../../docs/architecture-decisions/adr021-documentation-from-team-repositories.md).
 
-What remains is to show it to a team that has not used it: in the sample organisation's own workflow, and on the page
-that says how to publish from CI. Both are in other repositories.
+The step is also shown to a team that has not used it: in the sample organisation's own workflow, and on lembos.dev's
+"Publish from CI" page. The sample's step is commented out until there is a live Lembos for it to call.
 
 ## Motivation
 
