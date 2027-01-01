@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FluentValidation;
 using Lembos.Core.Automation;
 using Lembos.Orchestrator.Application.Automation.Webhooks;
@@ -33,35 +34,29 @@ public sealed class UpdateGroupWebhookCommandValidator : AbstractValidator<Updat
 
 internal static class WebhookValidation
 {
-    private static readonly IReadOnlyList<Guid> NoEnvironments = [];
-    private static readonly IReadOnlyList<WebhookSubjectDto> NoSubjects = [];
-
     /// <summary>
     /// The shape rules for what a webhook is narrowed to: ids that name something, and no more of them than the webhook
     /// may keep.
     /// </summary>
     public static void NarrowingRules<T>(
         this AbstractValidator<T> validator,
-        Func<T, IReadOnlyList<Guid>?> environmentIds,
-        Func<T, IReadOnlyList<WebhookSubjectDto>?> subjectIds)
+        Expression<Func<T, IEnumerable<Guid>?>> environmentIds,
+        Expression<Func<T, IEnumerable<WebhookSubjectDto>?>> subjectIds)
     {
-        validator.RuleFor(command => (environmentIds(command) ?? NoEnvironments).Count)
-            .LessThanOrEqualTo(Webhook.NarrowedToMaxCount)
-            .WithName("EnvironmentIds")
+        validator.RuleFor(environmentIds)
+            .Must(ids => ids is null || ids.Count() <= Webhook.NarrowedToMaxCount)
             .WithMessage($"Narrow it to at most {Webhook.NarrowedToMaxCount} environments.");
-        validator.RuleForEach(command => environmentIds(command) ?? NoEnvironments).RequiredId().WithName("EnvironmentIds");
+        validator.RuleForEach(environmentIds).RequiredId().WithName("Environment");
 
-        validator.RuleFor(command => (subjectIds(command) ?? NoSubjects).Count)
-            .LessThanOrEqualTo(Webhook.NarrowedToMaxCount)
-            .WithName("SubjectIds")
+        validator.RuleFor(subjectIds)
+            .Must(subjects => subjects is null || subjects.Count() <= Webhook.NarrowedToMaxCount)
             .WithMessage($"Narrow it to at most {Webhook.NarrowedToMaxCount} components and resources.");
-        validator.RuleForEach(command => subjectIds(command) ?? NoSubjects)
+        validator.RuleForEach(subjectIds)
             .ChildRules(subject =>
             {
                 subject.RuleFor(item => item.Type).NotEmpty();
                 subject.RuleFor(item => item.Id).RequiredId();
-            })
-            .WithName("SubjectIds");
+            });
     }
 }
 

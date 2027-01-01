@@ -32,10 +32,7 @@ internal sealed class OrchestratorDbContextSeed(
         IServiceProvider services,
         CancellationToken cancellationToken)
     {
-        if (!await context.Principals.AnyAsync(p => p.Id == PlatformPrincipal.Id, cancellationToken))
-        {
-            await SeedPlatformPrincipalAsync(context, cancellationToken);
-        }
+        await SeedPlatformPrincipalAsync(context, cancellationToken);
 
         await SeedServiceAccountsAsync(context, cancellationToken);
 
@@ -353,13 +350,25 @@ internal sealed class OrchestratorDbContextSeed(
         OrchestratorDbContext context,
         CancellationToken cancellationToken)
     {
+        if (await context.Principals.FirstOrDefaultAsync(p => p.Id == PlatformPrincipal.Id, cancellationToken) is { } seeded)
+        {
+            // Nobody can edit it, so an installation from before it had a description gets one here.
+            if (seeded.Description != PlatformPrincipal.Description)
+            {
+                seeded.UpdateMetadata(PlatformPrincipal.Description, PlatformPrincipal.Id);
+                await context.SaveChangesAsync(cancellationToken);
+            }
+
+            return;
+        }
 
         // A service account, not a user: the platform is a machine. Modelling it as a person would put it in
         // every list of people and give it an email address that nobody can receive mail at.
         //
         // It is its own author. The alternative is a null CreatedById on this one row, which would make the
         // very first principal the single exception to "every write has an author".
-        var platform = ServiceAccount.CreatePlatform(PlatformPrincipal.Id, PlatformPrincipal.Name);
+        var platform = ServiceAccount.CreatePlatform(
+            PlatformPrincipal.Id, PlatformPrincipal.Name, PlatformPrincipal.Description);
 
         context.Principals.Add(platform);
         await context.SaveChangesAsync(cancellationToken);

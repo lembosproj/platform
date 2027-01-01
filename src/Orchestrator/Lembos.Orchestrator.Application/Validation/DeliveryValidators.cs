@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FluentValidation;
 using Lembos.Orchestrator.Application.Automation.Workflows;
 using Lembos.Orchestrator.Application.Automation.Workflows.Releases;
@@ -44,15 +45,14 @@ internal static class InstanceSpecVersionRules
 {
     internal static void Apply<T>(
         AbstractValidator<T> validator,
-        Func<T, Guid> id,
-        Func<T, string> versionTag,
-        Func<T, Guid> blueprintVersionId,
-        Func<T, IReadOnlyList<InputValueInput>?> inputValues)
+        Expression<Func<T, Guid>> id,
+        Expression<Func<T, string>> versionTag,
+        Expression<Func<T, Guid>> blueprintVersionId,
+        Expression<Func<T, IEnumerable<InputValueInput>?>> inputValues)
     {
-        validator.RuleFor(command => id(command)).RequiredId().WithName("Id");
-        validator.RuleFor(command => versionTag(command)).NotEmpty().MaximumLength(64).WithName("VersionTag");
-        validator.RuleFor(command => blueprintVersionId(command))
-            .RequiredId().WithName("BlueprintVersionId");
+        validator.RuleFor(id).RequiredId();
+        validator.RuleFor(versionTag).NotEmpty().MaximumLength(64);
+        validator.RuleFor(blueprintVersionId).RequiredId();
         ApplyValueRules(validator, inputValues);
     }
 
@@ -67,8 +67,8 @@ internal static class InstanceSpecVersionRules
     /// </remarks>
     internal static void ApplyValueRules<T>(
         AbstractValidator<T> validator,
-        Func<T, IReadOnlyList<InputValueInput>?> inputValues) =>
-        validator.RuleForEach(command => inputValues(command))
+        Expression<Func<T, IEnumerable<InputValueInput>?>> inputValues) =>
+        validator.RuleForEach(inputValues)
             .ChildRules(value =>
             {
                 value.RuleFor(item => item.Name).NotEmpty().MaximumLength(256);
@@ -81,14 +81,16 @@ internal static class InstanceSpecVersionRules
                     .When(item => item.Expression?.Reference?.Context is not null);
                 value.RuleFor(item => item.Expression.Reference!.EnvironmentOutput!).MaximumLength(512)
                     .When(item => item.Expression?.Reference?.EnvironmentOutput is not null);
-            })
-            .WithName("InputValues");
+            });
 
     /// <summary>A command or query about one version of one spec.</summary>
-    internal static void SpecDraftRules<T>(this AbstractValidator<T> validator, Func<T, Guid> id, Func<T, Guid> versionId)
+    internal static void SpecDraftRules<T>(
+        this AbstractValidator<T> validator,
+        Expression<Func<T, Guid>> id,
+        Expression<Func<T, Guid>> versionId)
     {
-        validator.RuleFor(command => id(command)).RequiredId().WithName("Id");
-        validator.RuleFor(command => versionId(command)).RequiredId().WithName("VersionId");
+        validator.RuleFor(id).RequiredId();
+        validator.RuleFor(versionId).RequiredId();
     }
 }
 

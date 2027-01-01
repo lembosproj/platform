@@ -19,13 +19,13 @@
     match. See SlotCard for the same trap found the hard way.
 *@
 
-<MudTooltip Text="@Hint" Disabled="@(Hint is not { Length: > 0 })">
+<MudTooltip Text="@ShownHint" Disabled="@(ShownHint is not { Length: > 0 })">
     @if (Href is { Length: > 0 } href)
     {
         <a href="@href" class="stat-figure stat-figure-link">
             <span class="stat-figure-label">@Label</span>
-            <span class="@ValueClass">@Value</span>
-            @if (Detail is { Length: > 0 } detail)
+            <span class="@ValueClass">@ShownValue</span>
+            @if (ShownDetail is { Length: > 0 } detail)
             {
                 <span class="stat-figure-detail">@detail</span>
             }
@@ -35,8 +35,8 @@
     {
         <span class="stat-figure">
             <span class="stat-figure-label">@Label</span>
-            <span class="@ValueClass">@Value</span>
-            @if (Detail is { Length: > 0 } detail)
+            <span class="@ValueClass">@ShownValue</span>
+            @if (ShownDetail is { Length: > 0 } detail)
             {
                 <span class="stat-figure-detail">@detail</span>
             }

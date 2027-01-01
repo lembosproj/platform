@@ -57,17 +57,20 @@
                 previously left the reader to assemble from several tabs.
             *@
             <StatusBand>
-                <StatFigure Label="Spec" Value="@delivery.SpecFigure" Detail="@delivery.SpecNote"
+                <StatFigure Label="Spec" Busy="@DeliveryBusy" Error="@DeliveryError"
+                            Value="@delivery.SpecFigure" Detail="@delivery.SpecNote"
                             Hint="The declaration anything deploying now reads: which blueprint, and the values for it."
                             Href="@SpecFigureHref"
                             Tone="@(delivery.EffectiveVersion is null ? Color.Warning : Color.Default)" />
 
-                <StatFigure Label="Placed" Value="@delivery.PlacedFigure" Detail="@delivery.PlacedNote"
+                <StatFigure Label="Placed" Busy="@DeliveryBusy" Error="@DeliveryError"
+                            Value="@delivery.PlacedFigure" Detail="@delivery.PlacedNote"
                             Hint="Where this is meant to run. A placement says where; it installs nothing."
                             Href="@TabHref(TabKeys.Distribution)"
                             Tone="@delivery.PlacedTone" />
 
-                <StatFigure Label="Last rollout" Value="@delivery.LastRolloutFigure" Detail="@delivery.LastRolloutAge"
+                <StatFigure Label="Last rollout" Busy="@DeliveryBusy" Error="@DeliveryError"
+                            Value="@delivery.LastRolloutFigure" Detail="@delivery.LastRolloutAge"
                             Hint="The most recent install this component asked for, wherever it went."
                             Href="@(delivery.LatestRollout is { } rollout ? WorkflowLinks.Group(Type.HrefFor(Id), rollout.WorkflowId, rollout.Attempt, rollout.GroupKey) : null)"
                             Tone="@delivery.LastRolloutTone" />
@@ -607,6 +610,8 @@
             if (result.IsErrorResult())
                 return;
 
+            // This read worked, so an earlier one's failure no longer describes what is on screen.
+            DeliveryError = null;
             Spec = result.Data?.Spec;
             Instances = result.Data?.Instances?.Nodes ?? [];
             _placedTotal = result.Data?.Instances?.TotalCount;

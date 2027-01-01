@@ -40,17 +40,20 @@
                 Overview.
             *@
             <StatusBand>
-                <StatFigure Label="Spec" Value="@SpecFigure" Detail="@SpecNote"
+                <StatFigure Label="Spec" Busy="@_deliveryBusy" Error="@_deliveryError"
+                            Value="@SpecFigure" Detail="@SpecNote"
                             Hint="The declaration applying reads: where this stands, and how it may be taken away."
                             Href="@TabHref(TabKeys.Versions)"
                             Tone="@(_delivery is not null && _delivery.InForce is null ? Color.Warning : Color.Default)" />
 
-                <StatFigure Label="Placed" Value="@PlacedFigure" Detail="@PlacedNote"
+                <StatFigure Label="Placed" Busy="@_deliveryBusy" Error="@_deliveryError"
+                            Value="@PlacedFigure" Detail="@PlacedNote"
                             Hint="Where this stands. A placement says where; provisioning builds it."
                             Href="@TabHref(TabKeys.Distribution)"
                             Tone="@(Overdue > 0 ? Color.Error : MustLeave > 0 || Drifted > 0 ? Color.Warning : Color.Default)" />
 
-                <StatFigure Label="Last build" Value="@(_lastBuild is { } latest ? StatusPresentation.Label(latest.Status) : "none yet")"
+                <StatFigure Label="Last build" Error="@_lastBuildError"
+                            Value="@(_lastBuild is { } latest ? StatusPresentation.Label(latest.Status) : "none yet")"
                             Detail="@(_lastBuild is { } built ? RelativeTime.Ago(built.CreatedAt) : null)"
                             Hint="The most recent release or apply of this resource, wherever it went."
                             Href="@(_lastBuild is { } opens ? WorkflowLinks.Workflow(Type.HrefFor(Id), opens.Id) : null)"
@@ -240,12 +243,15 @@
     /// <summary>The newest release or apply of this resource, for the band.</summary>
     private IGetResourceLastBuild_Activity_Nodes? _lastBuild;
 
-    /// <summary>Reads the newest build. A reader who may not see work here sees "none yet".</summary>
+    private string? _lastBuildError;
+
     private async Task LoadLastBuildAsync(CancellationToken cancellation)
     {
         var result = await Orchestrator.GetResourceLastBuild.ExecuteAsync(Id, cancellation);
 
-        if (!result.IsErrorResult())
+        _lastBuildError = result.IsErrorResult() ? result.Errors[0].Message : null;
+
+        if (_lastBuildError is null)
             _lastBuild = result.Data?.Activity?.Nodes?.FirstOrDefault();
     }
 
@@ -260,8 +266,7 @@
     // ── The band ──
 
     private string SpecFigure =>
-        _delivery is null ? "…"
-        : _delivery.InForce?.VersionTag ?? (_delivery.Versions.Count == 0 ? "none yet" : "nothing published");
+        _delivery?.InForce?.VersionTag ?? (_delivery is not { Versions.Count: > 0 } ? "none yet" : "nothing published");
 
     private string? SpecNote => _delivery?.Versions.Count switch
     {

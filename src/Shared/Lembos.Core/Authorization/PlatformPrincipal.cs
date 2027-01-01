@@ -10,4 +10,6 @@ public static class PlatformPrincipal
     public static readonly Guid Id = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
     public static readonly string Name = "Lembos Platform";
+
+    public static readonly string Description = "The platform itself: sets up the installation and keeps it running.";
 }

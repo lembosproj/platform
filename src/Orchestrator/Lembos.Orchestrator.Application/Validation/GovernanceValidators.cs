@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FluentValidation;
 using Lembos.Orchestrator.Application.Governance.AuditLogs;
 using Lembos.Orchestrator.Application.Governance.Policies;
@@ -29,28 +30,24 @@ public sealed class RenamePolicyCommandValidator : AbstractValidator<RenamePolic
 /// </summary>
 internal static class PolicyVersionRules
 {
-    private static readonly IReadOnlyList<PolicyRuleInput> EmptyRules = new List<PolicyRuleInput>();
-
     internal static void Apply<T>(
         AbstractValidator<T> validator,
-        Func<T, Guid> id,
-        Func<T, string> versionTag,
-        Func<T, string> enforcement,
-        Func<T, string> phase,
-        Func<T, IReadOnlyList<PolicyRuleInput>?> rules)
+        Expression<Func<T, Guid>> id,
+        Expression<Func<T, string>> versionTag,
+        Expression<Func<T, string>> enforcement,
+        Expression<Func<T, string>> phase,
+        Expression<Func<T, IEnumerable<PolicyRuleInput>?>> rules)
     {
-        validator.RuleFor(command => id(command)).RequiredId().WithName("Id");
-        validator.RuleFor(command => versionTag(command)).NotEmpty().MaximumLength(64).WithName("VersionTag");
-        validator.RuleFor(command => enforcement(command)).NotEmpty().WithName("Enforcement");
-        validator.RuleFor(command => phase(command)).NotEmpty().WithName("EvaluationPhase");
+        validator.RuleFor(id).RequiredId();
+        validator.RuleFor(versionTag).NotEmpty().MaximumLength(64);
+        validator.RuleFor(enforcement).NotEmpty();
+        validator.RuleFor(phase).NotEmpty();
 
         // Whether a version asks for anything at all — rules, an evaluator, approvers or a release queue — is the
         // aggregate's to say. Restated here it drifted: an approval-only version, which the seeded production guard
         // is, was refused before the aggregate could accept it.
 
-        validator.RuleForEach(command => rules(command) ?? EmptyRules)
-            .SetValidator(new PolicyRuleShape())
-            .WithName("Rules");
+        validator.RuleForEach(rules).SetValidator(new PolicyRuleShape());
     }
 }
 

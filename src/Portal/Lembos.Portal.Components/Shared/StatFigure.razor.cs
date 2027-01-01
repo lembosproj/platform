@@ -35,7 +35,27 @@ public partial class StatFigure : ComponentBase
     /// </remarks>
     [Parameter] public Color Tone { get; set; } = Color.Default;
 
-    private string ValueClass => Tone switch
+    /// <summary>Whether the read behind this figure is still running. The figure then shows a placeholder.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>
+    /// Why the read behind this figure failed, in the server's words, or null when it did not.
+    /// </summary>
+    /// <remarks>
+    /// The figure then says that it could not be read, whatever <see cref="Value"/> says. A page works its figures out
+    /// from what it has, so after a failed read it would count nothing and state "nowhere" as a fact (ADR017).
+    /// </remarks>
+    [Parameter] public string? Error { get; set; }
+
+    private bool IsKnown => !Busy && Error is null;
+
+    private string ShownValue => Busy ? "…" : Error is null ? Value : "unknown";
+
+    private string? ShownDetail => Busy ? null : Error is null ? Detail : "could not be read";
+
+    private string? ShownHint => Busy ? Hint : Error ?? Hint;
+
+    private string ValueClass => (IsKnown ? Tone : Color.Default) switch
     {
         Color.Error => "stat-figure-value stat-figure-error",
         Color.Warning => "stat-figure-value stat-figure-warning",
