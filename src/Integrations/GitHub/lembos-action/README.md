@@ -1,5 +1,7 @@
 # Lembos CI
 
+[![Release](https://github.com/lembosproj/platform/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/lembosproj/platform/actions/workflows/release.yml)
+
 A GitHub Action that runs a [Lembos](https://lembos.dev) platform command from your workflow. Each command
 is chosen with `command` and takes the inputs listed for it below.
 
