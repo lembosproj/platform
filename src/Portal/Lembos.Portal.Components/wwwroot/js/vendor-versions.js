@@ -2,5 +2,5 @@
 export const VENDOR_VERSIONS = {
   "codemirror.min.js": "8c28ebe9",
   "diagrams.min.js": "bd64405c",
-  "rapidoc-min.js": "15.0.0"
+  "rapidoc-min.js": "16.2.0"
 };
