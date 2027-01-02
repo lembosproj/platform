@@ -122,7 +122,10 @@ public class AiToolTests
             await confirm.ClickAsync();
             await Expect(page.GetByText("can no longer act on your behalf")).ToBeVisibleAsync();
 
-            // Then the tool cannot renew its access
+            // Then the token it still holds stops reading, well before the five minutes it was issued for
+            await ExpectRefusedAsync(tokens.Access, within: TimeSpan.FromSeconds(60));
+
+            // And it cannot renew its access
             using var refused = await LembosApp.Client.PostAsync(
                 "/connect/token", new FormUrlEncodedContent(Renewal(tokens.Refresh)), TestContext.CancellationToken);
             var reason = await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.CancellationToken);
@@ -266,6 +269,22 @@ public class AiToolTests
         Assert.IsFalse(answer.TryGetProperty("isError", out var refused) && refused.GetBoolean(), $"{tool}: {text}");
 
         return JsonDocument.Parse(text).RootElement.Clone();
+    }
+
+    private async Task ExpectRefusedAsync(string token, TimeSpan within)
+    {
+        var until = DateTime.UtcNow + within;
+
+        while (true)
+        {
+            using var response = await SendAsync(
+                token, "tools/call", new { name = "components", arguments = new { first = 1 } });
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+                return;
+
+            Assert.IsLessThan(until, DateTime.UtcNow, "The tool still reads after the person withdrew.");
+            await Task.Delay(TimeSpan.FromSeconds(2), TestContext.CancellationToken);
+        }
     }
 
     private async Task<JsonElement> McpAsync(string token, string method, object? parameters = null)

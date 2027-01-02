@@ -297,8 +297,9 @@ These differences are deliberate:
   `OwnershipReachTests`, and by `DelegationTests` that a real token names the account). The person's side of it is
   consent, per person and per client: the grant is an OpenIddict permanent authorization — the row the consent screen
   writes — issued into the person's token as `may_act`, and the exchange is refused unless the subject token names the
-  client asking. The exchange reads the token, not the store: withdrawing a grant stops the next token, while one already
-  issued keeps its meaning until it expires, as every access token in the platform does.
+  client asking and the grant still stands. Withdrawing a grant also revokes the tokens issued under it, so the
+  Orchestrator refuses them once its introspection cache lets go, within half a minute by default
+  (`DelegationGrantsTests`, `DelegationTests`).
 - **An AI agent reads, for a person.** An agent acts through the AI Agent Runner, which has no authority alone and holds
   Viewer, so an agent reads what its person reads and changes nothing, even for an administrator
   (`MachineRoleReachTests`). If its role could write, an agent's change would take effect at once, before anybody looked

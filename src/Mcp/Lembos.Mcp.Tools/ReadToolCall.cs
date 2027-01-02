@@ -43,7 +43,7 @@ public static class ReadToolCall
                 : ReadToolAnswer.Of(new JsonObject
                 {
                     ["found"] = false,
-                    ["message"] = "There is none, or this person may not read it."
+                    ["message"] = NotFound(tool, arguments)
                 });
         }
 
@@ -116,6 +116,23 @@ public static class ReadToolCall
             : null;
 
     // ── What comes back ──
+
+    /// <summary>
+    /// Says where else to look when a short name found nothing. Told only that there is none, an agent may report that
+    /// what it was asked about does not exist.
+    /// </summary>
+    private static string NotFound(ReadTool tool, IReadOnlyDictionary<string, JsonElement> arguments)
+    {
+        if (!tool.Name.EndsWith("ByName", StringComparison.Ordinal)
+            || !arguments.TryGetValue("name", out var name) || name.ToString().Contains('/'))
+        {
+            return "There is none, or this person may not read it.";
+        }
+
+        return "There is none in the default namespace, which a short name means, or this person may not read it. "
+               + "For another namespace, give the full name, namespace/name."
+               + (tool.SearchedWith is { } list ? $" The tool {list} finds it by a search for the short one." : "");
+    }
 
     private static JsonObject Page(JsonNode connection) => new()
     {

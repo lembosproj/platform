@@ -18,6 +18,9 @@ public static partial class ComponentQueries
         await mediator.SendAsync<GetComponentByIdQuery, ComponentModel?>(
             new GetComponentByIdQuery(id), cancellationToken);
 
+    /// <summary>
+    /// One component by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetComponentByNameQuery>]
     public static async Task<ComponentModel?> GetComponentByNameAsync(
         string name,

@@ -134,8 +134,8 @@ public sealed class DelegationGrants(
 
     /// <summary>Withdraws the person's authorisation.</summary>
     /// <remarks>
-    /// Revoked rather than deleted, so the record stays that permission was given and taken away. Tokens already issued
-    /// keep their meaning until they expire; the next token is refused (ADR006).
+    /// Revoked rather than deleted, so the record stays that permission was given and taken away. The tokens already
+    /// issued are revoked with it, so the API refuses them once it asks about them again (ADR006).
     /// <para>
     /// Whoever signed in through a client that acts through this one is signed out of it too. Left signed in, an AI
     /// tool the person withdrew would read for them again once they agreed to another tool.
@@ -151,7 +151,11 @@ public sealed class DelegationGrants(
         if (application is null)
             return false;
 
-        var ended = new HashSet<string?>(StringComparer.Ordinal) { await applications.GetIdAsync(application, cancellationToken) };
+        var ended = new HashSet<string?>(StringComparer.Ordinal)
+        {
+            await applications.GetIdAsync(application, cancellationToken)
+        };
+
         foreach (var (through, _) in configuration.Value.OpenIdConnect.Applications.Where(each => each.Value.ActsThrough == clientId))
         {
             if (await applications.FindByClientIdAsync(through, cancellationToken) is { } tools)
@@ -165,12 +169,12 @@ public sealed class DelegationGrants(
             if (!ended.Contains(await authorizations.GetApplicationIdAsync(authorization, cancellationToken)))
                 continue;
 
-            // Its refresh tokens too: the account page lists whoever holds one as signed in.
-            if (await authorizations.GetIdAsync(authorization, cancellationToken) is { } authorizationId)
-                await tokens.RevokeByAuthorizationIdAsync(authorizationId, cancellationToken);
-
             revoked |= await authorizations.TryRevokeAsync(authorization, cancellationToken);
         }
+
+        // By client and not by authorization: a token an agent exchanged for belongs to no authorization.
+        foreach (var client in ended)
+            await tokens.RevokeAsync(subject, client, status: null, type: null, cancellationToken);
 
         return revoked;
     }

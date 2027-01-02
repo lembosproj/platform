@@ -10,6 +10,29 @@ public class ReadToolCatalogTests
 {
     private static readonly ReadToolCatalog Published = ReadToolCatalog.FromPublishedSchema();
 
+    // Why: a short name that finds nothing sends the agent to this tool. A wrong one would send it nowhere.
+    [TestMethod]
+    public void WhatIsReadByName_IsSearchedWithItsOwnList()
+    {
+        var searched = Published.All.Where(tool => tool.Name.EndsWith("ByName", StringComparison.Ordinal))
+            .Select(tool => $"{tool.Name}: {tool.SearchedWith ?? "nothing"}").Order(StringComparer.Ordinal);
+
+        Assert.AreSequenceEqual(
+            [
+                "apiByName: apis",
+                "blueprintByName: blueprints",
+                "businessDomainByName: businessDomains",
+                "componentByName: components",
+                "environmentByName: environments",
+                "executionTargetByName: executionTargets",
+                "policyByName: policies",
+                "releaseByName: nothing",
+                "resourceByName: resources",
+                "softwareSystemByName: softwareSystems"
+            ],
+            searched);
+    }
+
     // Why: an agent changes nothing (ADR006). The API refuses a change too, but a tool that is always refused is an
     // invitation to keep trying.
     [TestMethod]

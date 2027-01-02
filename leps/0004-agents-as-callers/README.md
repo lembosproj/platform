@@ -107,7 +107,9 @@ The MCP server and its read tools are in place, generated from the public schema
 
 - **A mutation that only drafts or previews is a propose tool,** generated as the read tools are. A mutation that starts
   work, such as a release or an apply, is not a tool. That work starts only from an approved change set.
-- **Signing in with no client id to type** (Client ID Metadata Documents), limited to a list of trusted tools.
+- **Signing in with no client id to type** (Client ID Metadata Documents), limited to a list of trusted tools. Each tool
+  is then a client of its own, so the account page names it, such as Claude Code, and a person can withdraw one tool and
+  keep the others.
 
 ### 3. Change sets
 

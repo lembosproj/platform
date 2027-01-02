@@ -18,6 +18,9 @@ public static partial class SoftwareSystemQueries
         await mediator.SendAsync<GetSoftwareSystemByIdQuery, SoftwareSystemModel?>(
             new GetSoftwareSystemByIdQuery(id), cancellationToken);
 
+    /// <summary>
+    /// One software system by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetSoftwareSystemByNameQuery>]
     public static async Task<SoftwareSystemModel?> GetSoftwareSystemByNameAsync(
         string name,

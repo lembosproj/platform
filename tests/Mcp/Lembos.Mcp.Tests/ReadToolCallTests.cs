@@ -12,6 +12,7 @@ public class ReadToolCallTests
         """
         type Query {
           thing(id: UUID!): Thing @authorize(policy: "permission:things:read")
+          thingByName(name: String!): Thing @authorize(policy: "permission:things:read")
           things(search: String, first: Int, after: String): ThingsConnection @authorize(policy: "permission:things:read")
           count: Int! @authorize(policy: "permission:things:read")
           tags: [String!]! @authorize(policy: "permission:things:read")
@@ -146,6 +147,19 @@ public class ReadToolCallTests
 
         Assert.IsFalse(answer.IsRefusal);
         Assert.IsFalse(answer.Content["found"]!.GetValue<bool>());
+    }
+
+    // Why: people say "cart-service" and not "checkout/cart-service". Told only that there is none, an agent may answer
+    // that it does not exist.
+    [TestMethod]
+    [DataRow("cart-service", true)]
+    [DataRow("checkout/cart-service", false)]
+    public async Task AShortNameThatFindsNothing_LeadsToTheSearch(string name, bool toTheSearch)
+    {
+        var answer = await CallAsync(
+            "thingByName", $$"""{"name":"{{name}}"}""", new Api("""{"data":{"thingByName":null}}"""));
+
+        Assert.AreEqual(toTheSearch, answer.Content["message"]!.GetValue<string>().Contains("The tool things finds it"));
     }
 
     // Why: a part that could not be read looks like an empty value unless the answer says so.

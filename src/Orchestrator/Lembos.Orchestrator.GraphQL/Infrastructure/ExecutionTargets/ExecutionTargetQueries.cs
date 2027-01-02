@@ -40,6 +40,9 @@ public static partial class ExecutionTargetQueries
         await mediator.SendAsync<ListExecutionTargetTypesQuery, IReadOnlyList<ExecutionTargetTypeRulesModel>>(
             new ListExecutionTargetTypesQuery(), cancellationToken);
 
+    /// <summary>
+    /// One execution target by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetExecutionTargetByNameQuery>]
     public static async Task<ExecutionTargetModel?> GetExecutionTargetByNameAsync(
         string name,

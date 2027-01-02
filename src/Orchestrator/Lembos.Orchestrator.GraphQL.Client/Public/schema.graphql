@@ -156,6 +156,7 @@ type Query {
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  "One blueprint by its qualified name, namespace/name. A bare name means the default namespace."
   blueprintByName(name: String!): Blueprint
     @authorize(policy: "permission:infrastructure:blueprints:read")
     @tag(name: "infrastructure")
@@ -197,6 +198,7 @@ type Query {
     @authorize(policy: "permission:catalog:domains:read")
     @tag(name: "catalog")
     @cost(weight: "10")
+  "One business domain by its qualified name, namespace/name. A bare name means the default namespace."
   businessDomainByName(name: String!): BusinessDomain
     @authorize(policy: "permission:catalog:domains:read")
     @tag(name: "catalog")
@@ -232,6 +234,7 @@ type Query {
     @authorize(policy: "permission:catalog:components:read")
     @tag(name: "catalog")
     @cost(weight: "10")
+  "One component by its qualified name, namespace/name. A bare name means the default namespace."
   componentByName(name: String!): Component
     @authorize(policy: "permission:catalog:components:read")
     @tag(name: "catalog")
@@ -351,6 +354,7 @@ type Query {
     @authorize(policy: "permission:delivery:environments:read")
     @tag(name: "delivery")
     @cost(weight: "10")
+  "One environment by its qualified name, namespace/name. A bare name means the default namespace."
   environmentByName(name: String!): Environment
     @authorize(policy: "permission:delivery:environments:read")
     @tag(name: "delivery")
@@ -408,6 +412,7 @@ type Query {
     @authorize(policy: "permission:infrastructure:execution-targets:read")
     @tag(name: "infrastructure")
     @cost(weight: "10")
+  "One execution target by its qualified name, namespace/name. A bare name means the default namespace."
   executionTargetByName(name: String!): ExecutionTarget
     @authorize(policy: "permission:infrastructure:execution-targets:read")
     @tag(name: "infrastructure")
@@ -718,6 +723,7 @@ type Query {
     @authorize(policy: "permission:catalog:resources:read")
     @tag(name: "catalog")
     @cost(weight: "10")
+  "One resource by its qualified name, namespace/name. A bare name means the default namespace."
   resourceByName(name: String!): Resource
     @authorize(policy: "permission:catalog:resources:read")
     @tag(name: "catalog")
@@ -858,6 +864,7 @@ type Query {
     @authorize(policy: "permission:catalog:systems:read")
     @tag(name: "catalog")
     @cost(weight: "10")
+  "One software system by its qualified name, namespace/name. A bare name means the default namespace."
   softwareSystemByName(name: String!): SoftwareSystem
     @authorize(policy: "permission:catalog:systems:read")
     @tag(name: "catalog")

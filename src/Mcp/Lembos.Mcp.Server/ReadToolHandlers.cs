@@ -17,6 +17,7 @@ internal static class ReadToolHandlers
         none of them changes anything.
         For a component or a resource, start with componentOverview or resourceOverview: where it runs, its health,
         and its latest work. For how something works or is run, use searchDocumentation, then documentationPageText.
+        A full name is namespace/name. Given only a short name, such as cart-service, search for it first, as with components.
         What an answer relates to comes as an id and a name; read it whole with the tool named after it.
         A list answers with short rows and, in next, the cursor to pass as after for the rows that follow.
         """;

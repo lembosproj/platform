@@ -66,11 +66,10 @@
             </MudSimpleTable>
         </div>
 
-        @* Stated where it is relevant, because "withdrawn" and "stopped at once" are not the same thing, and the
-           difference is the type of surprise that costs trust: a token already issued carries the grant with it. *@
+        @* Stated where it is relevant, because "withdrawn" and "stopped at once" are not the same thing: the API asks
+           about a token again only after a while. *@
         <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-3">
-            Withdrawing takes effect from the application's next request for a token. One it already holds works until
-            it expires, a few minutes at most.
+            After you withdraw, an application can read for about half a minute more. Then it has to ask you again.
         </MudText>
     }
 </DetailCard>

@@ -366,16 +366,15 @@ public static partial class OpenIdConnectEndpoints
                 // different answer per person — so it is asked of the subject token, where the answer was
                 // written when the token was issued.
                 //
-                // Read from the token rather than looked up here on purpose: a grant withdrawn after this
-                // token was minted should stop the *next* exchange, and re-reading the store would instead
-                // make an already-issued token's meaning change under the person holding it. The audience
-                // OpenIddict validates and this claim are written together, from one grant.
+                // And of the store, because the person may have withdrawn since: the token alone would let the
+                // agent back in until it expires.
                 //
                 // Matched against the client that authenticated for this exchange rather than against the
                 // actor account's own client id. They are the same string in every legitimate case, and this
                 // one is the one OpenIddict proved: it is who is asking, not who the token says they are.
                 if (request.ClientId is not { Length: > 0 } actingClient
-                    || !SubjectTokenPermits(result.Principal, actingClient))
+                    || !SubjectTokenPermits(result.Principal, actingClient)
+                    || !await delegationGrants.IsGrantedAsync(user.Id.ToString(), actingClient))
                 {
                     return Refuse(OpenIddictConstants.Errors.InvalidGrant,
                         "The person named by the subject token has not authorised this application to act "

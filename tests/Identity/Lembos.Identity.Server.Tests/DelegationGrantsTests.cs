@@ -82,7 +82,7 @@ public class DelegationGrantsTests
         // Given a tool that is signed in
         await Grants.GrantAsync(Person, Agent, TestContext.CancellationToken);
         var signIn = await SignedInAsync(Person);
-        var refreshToken = await RefreshTokenAsync(signIn);
+        var refreshToken = await TokenAsync(Tools, Person, OpenIddictConstants.TokenTypeIdentifiers.RefreshToken, signIn);
         var anotherPersons = await SignedInAsync("grace");
 
         // When the person withdraws, and later agrees to another tool
@@ -94,14 +94,23 @@ public class DelegationGrantsTests
         Assert.AreEqual(OpenIddictConstants.Statuses.Revoked, await StatusOfAsync(signIn));
         Assert.AreEqual(OpenIddictConstants.Statuses.Valid, await StatusOfAsync(anotherPersons));
 
-        // Nor does the account page list it as signed in. Read afresh: tokens are revoked in the database at once, past
-        // the ones this scope has loaded.
-        using var later = _services.CreateScope();
-        var tokens = later.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
-        Assert.AreEqual(
-            OpenIddictConstants.Statuses.Revoked,
-            await tokens.GetStatusAsync(
-                (await tokens.FindByIdAsync(refreshToken, TestContext.CancellationToken))!, TestContext.CancellationToken));
+        // Nor does the account page list it as signed in
+        Assert.AreEqual(OpenIddictConstants.Statuses.Revoked, await TokenStatusAsync(refreshToken));
+    }
+
+    // Why: a person withdraws to stop a tool now. The token an agent reads with is exchanged and belongs to no
+    // authorization, so revoking those alone left the tool reading until it expired.
+    [TestMethod]
+    public async Task ATokenTheAgentAlreadyHolds_EndsWithTheWithdrawal()
+    {
+        await Grants.GrantAsync(Person, Agent, TestContext.CancellationToken);
+        var held = await TokenAsync(Agent, Person, OpenIddictConstants.TokenTypeIdentifiers.AccessToken);
+        var anotherPersons = await TokenAsync(Agent, "grace", OpenIddictConstants.TokenTypeIdentifiers.AccessToken);
+
+        await Grants.RevokeAsync(Person, Agent, TestContext.CancellationToken);
+
+        Assert.AreEqual(OpenIddictConstants.Statuses.Revoked, await TokenStatusAsync(held));
+        Assert.AreEqual(OpenIddictConstants.Statuses.Valid, await TokenStatusAsync(anotherPersons));
     }
 
     [TestMethod]
@@ -147,19 +156,31 @@ public class DelegationGrantsTests
         return (await Authorizations.GetIdAsync(authorization, TestContext.CancellationToken))!;
     }
 
-    private async Task<string> RefreshTokenAsync(string authorization)
+    private async Task<string> TokenAsync(string clientId, string person, string type, string? authorization = null)
     {
+        var client = await Applications.FindByClientIdAsync(clientId, TestContext.CancellationToken);
         var token = await Tokens.CreateAsync(
             new OpenIddictTokenDescriptor
             {
+                ApplicationId = await Applications.GetIdAsync(client!, TestContext.CancellationToken),
                 AuthorizationId = authorization,
-                Subject = Person,
+                Subject = person,
                 Status = OpenIddictConstants.Statuses.Valid,
-                Type = OpenIddictConstants.TokenTypeIdentifiers.RefreshToken
+                Type = type
             },
             TestContext.CancellationToken);
 
         return (await Tokens.GetIdAsync(token, TestContext.CancellationToken))!;
+    }
+
+    /// <summary>Read afresh: tokens are revoked in the database at once, past the ones this scope has loaded.</summary>
+    private async Task<string?> TokenStatusAsync(string id)
+    {
+        using var later = _services.CreateScope();
+        var tokens = later.ServiceProvider.GetRequiredService<IOpenIddictTokenManager>();
+
+        return await tokens.GetStatusAsync(
+            (await tokens.FindByIdAsync(id, TestContext.CancellationToken))!, TestContext.CancellationToken);
     }
 
     private async Task<string?> StatusOfAsync(string id) =>

@@ -18,6 +18,9 @@ public static partial class BusinessDomainQueries
         await mediator.SendAsync<GetBusinessDomainByIdQuery, BusinessDomainModel?>(
             new GetBusinessDomainByIdQuery(id), cancellationToken);
 
+    /// <summary>
+    /// One business domain by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetBusinessDomainByNameQuery>]
     public static async Task<BusinessDomainModel?> GetBusinessDomainByNameAsync(
         string name,

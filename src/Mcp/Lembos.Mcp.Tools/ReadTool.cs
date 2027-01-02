@@ -58,6 +58,16 @@ public sealed class ReadTool
     internal AnswerShape Answer { get; }
 
     /// <summary>
+    /// For a tool that reads one thing by its name, the list that searches such things by a part of it. Null for any
+    /// other tool, and where nothing searches them.
+    /// </summary>
+    internal string? SearchedWith => Name.EndsWith("ByName", StringComparison.Ordinal)
+        ? _schema.Queries
+            .Where(query => query.Arguments.Any(argument => argument.Name.Value is "search"))
+            .FirstOrDefault(query => RowTypeOf(query.Type.NamedType().Name.Value) == _type)?.Name.Value
+        : null;
+
+    /// <summary>
     /// Whether the API answers this list whole, so its rows are paged here. An agent then reads every list one way.
     /// </summary>
     internal bool PagedHere => Answer is AnswerShape.List;
@@ -89,14 +99,14 @@ public sealed class ReadTool
         {
             _ when _schema.IsLeaf(_type) => "",
             AnswerShape.Connection =>
-                $"{{ totalCount pageInfo {{ hasNextPage endCursor }} nodes {selection.Row(RowType())} }}",
+                $"{{ totalCount pageInfo {{ hasNextPage endCursor }} nodes {selection.Row(RowTypeOf(_type)!)} }}",
             AnswerShape.List => selection.Row(_type),
             _ => selection.Item(_type)
         };
     }
 
-    private string RowType() =>
-        _schema.FieldsOf(_type).Single(field => field.Name.Value is "nodes").Type.NamedType().Name.Value;
+    private string? RowTypeOf(string connection) =>
+        _schema.FieldsOf(connection).SingleOrDefault(field => field.Name.Value is "nodes")?.Type.NamedType().Name.Value;
 
     private string Describe()
     {
