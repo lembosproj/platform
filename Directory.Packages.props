@@ -147,7 +147,7 @@
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
     <PackageVersion Include="AWSSDK.DynamoDBv2" Version="4.1.100.1" />
     <!--
     Roles made in the AWS emulator, as an account's owner would make them: the app host's, which the sample's accounts
