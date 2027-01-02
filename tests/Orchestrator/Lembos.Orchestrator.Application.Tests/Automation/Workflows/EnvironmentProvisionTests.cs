@@ -423,7 +423,8 @@ public class EnvironmentProvisionTests
         var refused = await Assert.ThrowsExactlyAsync<OrchestratorDomainException>(() =>
             new RetryWorkflowCommandHandler(
                     new WorkflowRepository(writing), new EnvironmentRepository(writing), Subjects(writing),
-                    new WorkloadInstanceRepository(writing), new TestOwnershipGuard(), VersionProvisions.Starter(writing),
+                    new WorkloadInstanceRepository(writing), new StateFileRepository(writing),
+                    DeliveryScenario.Redeploy(writing), new TestOwnershipGuard(), VersionProvisions.Starter(writing),
                     new TestPrincipal(scenario.Scenario.ActorId))
                 .Handle(new RetryWorkflowCommand(id), CancellationToken.None)
                 .AsTask());

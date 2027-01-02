@@ -164,6 +164,7 @@ sequenceDiagram
 | `MarkGroupCancelled`                         | Cancels every open step with the cancel's reason; a group that already ended is left alone                                                            |
 | The instance lease                           | One holder per instance; a second holder is refused when it is saved                                                                                  |
 | `RollBackToDeployment`                       | A component's earlier deployment that was replaced and ran a build; quarantine, slot, instance and policy checked; a release workflow                 |
+| `RedeployInstance`                           | The version in force, already released here and still naming the slot; build, freeze, suspension, slot, instance and policy checked                   |
 | `RetryWorkflow`                              | Once the latest attempt ended without succeeding; groups that passed are carried; a policy block or a busy instance refuses it                        |
 | `RetryWorkflow` adopting                     | Each address one of the latest attempt's failed rows names with an ID, and that earlier work at the instance was making; its group imports it         |
 | `RetryWorkflow` replacing                    | As adopting, and the group's plan replaces it too; one address is adopted or replaced, not both; a teardown replaces nothing                          |
@@ -174,7 +175,7 @@ sequenceDiagram
 | `RetryWorkflow` (a version's provision)      | Waits for its turn again; refused once a later version is in force                                                                                    |
 | `StartApply`, `ResolveInstanceConfiguration` | Refuse a component's build that is quarantined or gone, failing the step                                                                              |
 | `TearDownWorkloadInstance`                   | Not already going; retention permits it; nothing standing reads it; a snapshot it can take; no work holds it                                          |
-| `TearDownWorkloadInstance` (grace)           | The retention's grace only where something stands (`WorkloadInstance.GraceBeforeDestroy`); a placement no apply completed has none                    |
+| `TearDownWorkloadInstance` (grace)           | The retention's grace only where something stands (`GraceBeforeDestroy`): an apply completed and the kept state records resources                     |
 | `GroupExecution.PassGrace`                   | Refused before the grace ends; once ended, nothing changes; passing it starts the plan half                                                           |
 | `SkipGrace` / `GroupExecution.SkipGrace`     | A placement's teardown only, while its grace is waited out; a reason is required and audited; asked again, nothing changes; starts the plan half      |
 | `DecommissionInstance`                       | Only a teardown group's last step; ends the deployment and the placement, and deletes the state the platform kept                                     |

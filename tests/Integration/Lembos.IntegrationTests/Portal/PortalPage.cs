@@ -101,8 +101,27 @@ internal sealed partial class PortalPage
         RunOnly = new RunOnlyOptions { Type = "tag", Values = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }
     };
 
+    /// <summary>Waits until the page is drawn in <paramref name="scheme"/>, and fails where it never is.</summary>
+    /// <remarks>
+    /// The first render cannot know the browser's theme, so a first visit is drawn light and turns dark once the browser
+    /// has answered. A list can have loaded before that.
+    /// </remarks>
+    public async Task ExpectThemeAsync(ColorScheme scheme, string what)
+    {
+        var dark = scheme == ColorScheme.Dark;
+        var until = DateTime.UtcNow.AddSeconds(10);
+
+        while (await IsDarkAsync() != dark)
+        {
+            if (DateTime.UtcNow > until)
+                Assert.Fail($"{what} was still not drawn {(dark ? "dark" : "light")} after 10 seconds.");
+
+            await Page.WaitForTimeoutAsync(100);
+        }
+    }
+
     /// <summary>Whether the page is drawn dark: its background's luminance, so it holds whatever the palette is.</summary>
-    public async Task<bool> IsDarkAsync()
+    private async Task<bool> IsDarkAsync()
     {
         var background = await Page.EvaluateAsync<string>("getComputedStyle(document.body).backgroundColor");
         var channels = Channels().Matches(background).Select(match => double.Parse(match.Value, CultureInfo.InvariantCulture)).ToArray();

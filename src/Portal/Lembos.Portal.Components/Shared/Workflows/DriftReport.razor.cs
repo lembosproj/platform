@@ -58,12 +58,14 @@ public partial class DriftReport : ComponentBase
 
     /// <summary>
     /// What a drift check found of one resource, as one word. It is "drifted", or "deleted" where the resource was
-    /// found gone, or "extra" for an object that is marked as the release's but that the release does not install.
+    /// found gone, or "extra" for an object that is marked as the release's but that the release does not install. It is
+    /// "not in the state" for a resource the latest deployment left, which the state no longer records.
     /// </summary>
     internal static string Heading(IDriftedResourceFields resource) => resource.Change switch
     {
         DriftChange.Gone => "deleted",
         DriftChange.Extra => "extra",
+        DriftChange.OutsideState => "not in the state",
         _ => "drifted"
     };
 
@@ -105,7 +107,7 @@ public partial class DriftReport : ComponentBase
         var before = TerraformText.Block(
             [.. TerraformText.Members(resource.Before), .. sensitive.Select(name => KeyValuePair.Create(name, TerraformText.SensitiveValue))]);
 
-        var after = resource.Change == DriftChange.Gone
+        var after = resource.Change is DriftChange.Gone or DriftChange.OutsideState
             ? string.Empty
             : TerraformText.Block(
             [

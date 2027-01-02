@@ -371,7 +371,8 @@ internal sealed class HelmExecutor(
 
     /// <summary>
     /// What differs between what the release holds and <paramref name="rendered"/>, with what an instance step group's
-    /// diff step reports of it.
+    /// diff step reports of it. Where the version is redeployed, what changed in the cluster counts too
+    /// (<see cref="DriftPutBack"/>).
     /// </summary>
     private static async Task<ToolStepOutcome<ManifestDifference>> DiffAsync(
         Workspace workspace, HelmWorkContext context, string rendered, CancellationToken ct)
@@ -382,9 +383,20 @@ internal sealed class HelmExecutor(
         var before = InstalledManifest(current);
         var diff = ManifestDiffResolver.Between(before, rendered);
         var (objectsChanged, fingerprint, changes, omitted) = ManifestFingerprintResolver.Of(before, rendered, context.Namespace);
+        var difference = new DiffFindings(diff.HasChanges, objectsChanged, fingerprint, changes, omitted);
+
+        if (!context.Redeploys || !current.Succeeded)
+            return new ToolStepOutcome<ManifestDifference>(diff, diff.Transcript, difference);
+
+        using var api = KubeApi.Open(workspace.Environment["KUBECONFIG"]);
+
+        var drifted = DriftPutBack.Of(await KubernetesDriftCheck.CheckAsync(
+            api, before, context.Release, context.Namespace, context.Mark, context.DriftIgnores ?? [], onLine: _ => { }, ct), difference);
 
         return new ToolStepOutcome<ManifestDifference>(
-            diff, diff.Transcript, new DiffFindings(diff.HasChanges, objectsChanged, fingerprint, changes, omitted));
+            diff,
+            string.Join('\n', [diff.Transcript, .. DriftPutBack.Lines(drifted)]),
+            DriftPutBack.Add(difference, drifted));
     }
 
     /// <summary>

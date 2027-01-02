@@ -144,7 +144,7 @@ public sealed record InstanceDriftedV1(
     [property: Description("The component or resource placed there.")] WebhookEntityV1 Subject,
     WebhookEntityV1 Environment,
     string Slot,
-    [property: Description("How many resources or objects it found changed, deleted or extra.")] int Count,
+    [property: Description("How many resources or objects it found changed, deleted, extra or no longer in the state.")] int Count,
     [property: Description("The drift check that found it.")] Guid CheckWorkflowId,
     WebhookGroupV1 Owner,
     [property: Description("The drift check in the Portal, with what it found.")] string Link);

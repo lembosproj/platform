@@ -1508,6 +1508,16 @@ type Mutation {
     @authorize(policy: "permission:organization:groups:write")
     @tag(name: "automation")
     @cost(weight: "10")
+  """
+  Redeploys the spec version in force at one placement, and for a component the same build. It makes no new version.
+  It puts back what changed outside Lembos, and makes again what was deleted or torn down. It is refused while the
+  version in force has not been released there, and while releases into the environment are frozen or suspended.
+  Returns the release workflow.
+  """
+  redeployInstance(input: RedeployInstanceInput!): WorkflowPayload!
+    @authorize(policy: "permission:automation:workflows:write")
+    @tag(name: "delivery")
+    @cost(weight: "10")
   "Reads the API's documentation again. Follow its documentation for the read."
   refreshApiDocumentation(input: RefreshApiDocumentationInput!): ApiPayload!
     @authorize(policy: "permission:catalog:apis:write")
@@ -3347,10 +3357,16 @@ type CheckConnectionWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -3680,6 +3696,14 @@ type ComponentInstance implements Instance & WorkloadInstance {
   """
   mustLeave: Boolean!
   """
+  The one next step here: what it is, what it does, why, and whether people must approve it. Null when there
+  is nothing to do: work is open here, or what is deployed is as Lembos left it.
+  """
+  nextStep: NextStepAdvice
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @cost(weight: "10")
+  """
   What to do about the resources the latest work here found standing outside its tool's state: that work, to retry,
   and the same next step for each resource its run's page shows. Null when there is nothing to do.
   """
@@ -3687,6 +3711,7 @@ type ComponentInstance implements Instance & WorkloadInstance {
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
     @cost(weight: "10")
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   observed: ObservedState!
   observedAt: DateTime
   "The group that owns this instance."
@@ -4204,10 +4229,16 @@ type DraftVersionPreviewWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -4279,10 +4310,16 @@ type DrainWorkflow implements Workflow {
   "Whether the slot is kept once it is empty: nothing is destroyed and the slot is not ended."
   keepsSlot: Boolean!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   slotName: String!
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
@@ -4365,10 +4402,16 @@ type DriftCheckWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -4405,6 +4448,8 @@ type DriftedResource {
   """
   before: String
   change: DriftChange!
+  "For a resource outside the tool's state, the ID the deployment recorded for it, which an adoption imports it by."
+  existingId: String
   "For an object a chart's release installed, what names it; null for a Terraform resource."
   kubernetes: KubernetesObject
   """
@@ -5804,10 +5849,16 @@ type InspectChartWorkflow implements Workflow {
   "An EnvironmentLevel: Foundation or Slot; null for a workload's version."
   level: String
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -5864,10 +5915,16 @@ type InspectModuleWorkflow implements Workflow {
   "An EnvironmentLevel: Foundation or Slot; null for a workload's version."
   level: String
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -6452,6 +6509,26 @@ type NextStep {
   groupKey: String!
   "Why it is neither adopted nor replaced; null when it may be."
   reason: String
+}
+
+"""
+The one next step for a run that ended short, or for a placement: what it is, what it does, why, and whether people
+must approve it.
+"""
+type NextStepAdvice {
+  action: NextStepAction!
+  "What it does, in a sentence; null where nothing is offered."
+  effect: String
+  "The placement whose version it redeploys; null where it runs none."
+  instanceId: UUID
+  "Whether policy, asked now, wants people to approve it. An earlier approval never counts: the step makes a new plan."
+  needsApproval: Boolean!
+  "Why it is the next step, or why nothing is offered."
+  reason: String!
+  "What stands outside the tool's state, each with what to do about it."
+  resources: [NextStep!]!
+  "The work whose next attempt it opens; null where it opens none."
+  workflowId: UUID
 }
 
 "Something the input names does not exist."
@@ -7234,10 +7311,16 @@ type ProvisionWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -7426,7 +7509,10 @@ type ReleaseStepGroup implements InstanceStepGroup & StepGroup {
   type: StepGroupType!
 }
 
-"A release workflow: a component's build or a resource's spec version along its path, or a component's rollback."
+"""
+A release workflow: a component's build or a resource's spec version along its path, a component's rollback, or the
+version in force redeployed at one placement.
+"""
 type ReleaseWorkflow implements Workflow {
   "Who gave a release up, when and why; null for any other work, and while nobody has."
   abandoned: Abandonment
@@ -7458,16 +7544,24 @@ type ReleaseWorkflow implements Workflow {
   graph: WorkflowGraph!
   groups: [StepGroup!]!
   id: UUID!
-  "What a release along a path is called; null for a rollback."
+  "What a release along a path is called; null where it follows no path."
   name: String
+  """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
   """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "When it first deployed in a production environment; null until it has."
   reachedProductionAt: DateTime
-  "The spec version it releases along its path; null for a rollback."
+  "Whether it redeploys the version in force at one placement. Its tool then also puts back what changed outside Lembos."
+  redeploys: Boolean!
+  "The spec version it releases along its path; null where it follows no path."
   specVersionId: UUID
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
@@ -7488,7 +7582,7 @@ type ReleaseWorkflow implements Workflow {
   versionTag: String
   "The first step of the shown attempt that waits, in the order the groups are laid out; null where none does."
   waitingOn: WaitingStep
-  "Whether it is a release along a path, rather than a rollback."
+  "Whether it is a release along a path, rather than work at one placement."
   walksPath: Boolean!
 }
 
@@ -7727,6 +7821,14 @@ type ResourceInstance implements Instance & WorkloadInstance {
   """
   mustLeave: Boolean!
   """
+  The one next step here: what it is, what it does, why, and whether people must approve it. Null when there
+  is nothing to do: work is open here, or what is deployed is as Lembos left it.
+  """
+  nextStep: NextStepAdvice
+    @authorize(policy: "permission:automation:workflows:read")
+    @tag(name: "automation")
+    @cost(weight: "10")
+  """
   What to do about the resources the latest work here found standing outside its tool's state: that work, to retry,
   and the same next step for each resource its run's page shows. Null when there is nothing to do.
   """
@@ -7734,6 +7836,7 @@ type ResourceInstance implements Instance & WorkloadInstance {
     @authorize(policy: "permission:automation:workflows:read")
     @tag(name: "automation")
     @cost(weight: "10")
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   observed: ObservedState!
   observedAt: DateTime
   "The group that owns this instance."
@@ -8818,10 +8921,16 @@ type TeardownWorkflow implements Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Why it was asked for, in the words of whoever asked for it."
   reason: String!
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
@@ -9776,10 +9885,16 @@ interface Workflow {
   groups: [StepGroup!]!
   id: UUID!
   """
+  The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+  approve it. Null while it runs, where nothing is left to do, and for any other attempt.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
   work can be retried. Empty for any other attempt, and for work with nothing standing outside its state.
   """
   nextSteps: [NextStep!]!
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   "Who asked for the work, or published what made it, by name; null where the platform started it on its own."
   startedBy: Actor
   "Its latest attempt's status. The server works it out, so a client decides nothing."
@@ -9890,10 +10005,16 @@ interface WorkloadInstance implements Instance {
   """
   mustLeave: Boolean!
   """
+  The one next step here: what it is, what it does, why, and whether people must approve it. Null when there
+  is nothing to do: work is open here, or what is deployed is as Lembos left it.
+  """
+  nextStep: NextStepAdvice
+  """
   What to do about the resources the latest work here found standing outside its tool's state: that work, to retry,
   and the same next step for each resource its run's page shows. Null when there is nothing to do.
   """
   nextSteps: InstanceNextSteps
+    @deprecated(reason: "Read nextStep, whose resources list the same.")
   observed: ObservedState!
   observedAt: DateTime
   "The group that owns this instance."
@@ -11391,6 +11512,21 @@ input RecreateEnvironmentInstanceInput {
 "Sends a delivery again — the same event, under the same id — to the webhook's endpoint as it is now."
 input RedeliverWebhookDeliveryInput {
   id: UUID!
+}
+
+"""
+Redeploys the spec version in force at one placement: a release workflow that plans and applies the same version,
+and for a component the same build. It makes no new version. It puts back what changed outside Lembos, and
+makes again what was deleted or torn down.
+"""
+input RedeployInstanceInput {
+  """
+  Resources the placement's latest drift check found outside its tool's state, by address, to adopt: the run imports
+  each by the ID the check found, and its plan shows the import for approval.
+  """
+  adopt: [String!]
+  "The component's or the resource's placement in one slot."
+  instanceId: UUID!
 }
 
 "Reads the API's documentation again, from the source it names."
@@ -13256,6 +13392,11 @@ enum DriftChange {
   by hand with those marks. Only a chart's check finds one, because a module's state knows only what it made.
   """
   EXTRA
+  """
+  The latest deployment left it in place, but the tool's state no longer records it. The tool would make it again,
+  so it is adopted instead where it still stands. Only a module's check finds one.
+  """
+  OUTSIDE_STATE
 }
 
 """
@@ -13400,6 +13541,21 @@ enum MailSecurity {
   "Encrypted from the first byte: an smtps:// relay, usually on port 465."
   TLS
   "In clear, for a mail catcher on the same network. Never with a login."
+  NONE
+}
+
+"What to do next about work that ended short, or about a placement that is not as it should be."
+enum NextStepAction {
+  "Redeploy the spec version in force at one placement. It makes no new version."
+  REDEPLOY
+  "Open the next attempt of the work, which keeps what passed."
+  RETRY
+  """
+  Import what stands outside the tool's state, each resource as its own row says: by a retry of the work that found
+  it, or by redeploying the version where a drift check found it.
+  """
+  ADOPT
+  "Lembos offers nothing. The reason says why, and what a person may do instead."
   NONE
 }
 
@@ -13640,7 +13796,7 @@ enum StandingStatus {
   OUT_OF_DATE
   "It stands as it is asked to."
   CURRENT
-  "Its teardown ended before it finished, so part of it may still stand: it is torn down again, or kept."
+  "Its teardown ended before it finished, so part of it may still stand: its teardown is retried, or it is kept."
   TEARDOWN_STOPPED
   """
   No build of it ever finished, but the last one stopped after it started to change what stands, so part of it

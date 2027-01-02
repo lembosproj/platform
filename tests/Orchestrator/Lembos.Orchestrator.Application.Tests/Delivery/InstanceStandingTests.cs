@@ -110,7 +110,7 @@ public class InstanceStandingTests
     }
 
     // Why: a teardown that failed left the instance going away with one action, Keep, and finishing it took Keep and a
-    // new teardown with a new approval. Said as stopped, with its run, the instance offers to tear it down again.
+    // new teardown with a new approval. Said as stopped, with its run, the instance offers to retry it.
     [TestMethod]
     public void ATeardownThatEndedShort_IsStopped_WithItsRun()
     {

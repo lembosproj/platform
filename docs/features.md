@@ -246,10 +246,10 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   what it leaves before it is published. A resource goes only as its retention allows.
 - **Taking a placement away by hand**: a person tears down a placement with a reason, as a teardown workflow.
   Decommission policy is asked before and again of the destroy plan, a resource's grace period is waited out where
-  something stands — a placement that never stood has none — and the state the platform kept goes with what it
+  something stands — a placement that never stood, or whose state is empty, has none — and the state the platform kept goes with what it
   described. Whoever may tear the placement down may **skip the grace**, with a reason the audit log keeps; policy still
   judges the destroy. A spec version that still names the slot places it there again.
-  A teardown that stopped before it finished says so on the placement, with its run, and offers **Tear down again**
+  A teardown that stopped before it finished says so on the placement, with its run, and offers **Retry**
   beside Keep.
 - **An interrupted apply goes on, and a lost resource is adopted**: an apply cut off partway, by a restarted node
   or a stopped worker, goes on in the same attempt while its new plan does only less of what was approved; any other
@@ -257,9 +257,11 @@ Lembos streamlines deployment and treats a rollout as a plan with parameters, no
   an earlier try at the same instance made, but the state did not record, fails its row with the resource's ID, and a 
   retry may adopt it: the next attempt imports it, so policy and approval see the import. Nothing else is adopted, so a 
   teardown never takes away a resource Lembos did not make.
-- **The next step, said where the failure is**: a failed run, and its instance's page, say for each resource left
-  standing whether to adopt it, to retry first or replace it, or neither and why, with a button for each choice the
-  retry accepts. A replacement destroys the resource and makes it again, and its plan shows that for approval.
+- **One next step**: a run that ended short, and a placement that is not as its version asks, say what to do next,
+  what it does, why, and whether people must approve it. The API serves it, so an agent reads what the Portal shows. For
+  a resource left standing it says whether to adopt it, to retry first or replace it, or neither and why.
+- **Redeploy, without a new version**: a placement that drifted, was deleted or was torn down runs the version in force
+  again. The plan meets policy and approval as any other, and a newer version still comes only along its release path.
 - **Capacity-aware execution**: a worker admits tool work only while its container is under its CPU and memory
   targets and its workspace volume has room, up to a ceiling; what it holds back is queue backlog a fleet
   scales on, and the caches a worker keeps are bounded by how recently tool work used them.
@@ -306,14 +308,15 @@ the tool. Each is shown as a fact, never guessed at, and neither is shown as the
   for a module, a server-side dry run of each installed object for a chart. A blueprint version can leave out what
   something else is meant to change, such as an autoscaler's replicas; such a change is shown with its rule and not
   counted as drift. So is a module's read-only attribute, which only its provider sets, such as a database's latest
-  restorable time. A sensitive value is never shown
+  restorable time. A resource the deployment left that the state no longer records is found too, and offered for
+  adoption. A sensitive value is never shown
   ([ADR005](./architecture-decisions/adr005-delivery-model.md)).
 - **Checked on a schedule**: a sweep checks every live placement again once its latest check is too old. Drift found
   tells the placement's owners and raises the `instance.drifted` webhook, once for each finding
   ([Drift checks](./platform-configuration.md#drift-checks)).
 - **Closed by the next apply**: a release or a rollback that reaches the instance settles what the owners were told
-  (`instance.drift-resolved`), as a check that finds nothing does. Nothing acts on drift by itself: a redeploy is a
-  person's or a release's to ask for.
+  (`instance.drift-resolved`), as a check that finds nothing does. Nothing acts on drift by itself: a person
+  redeploys the version, or a release brings the next.
 
 **Modelled by** [Delivery](./domain/delivery/README.md) — WorkloadInstance, SlotInstance, DesiredState,
 ObservedState, InstanceSpec, Environment · **Reasoning**

@@ -51,6 +51,7 @@ internal sealed class HelmPreparer(ToolchainConfig toolchain) : IToolPreparer
                 ? [.. chart.DriftIgnores.Select(ignore => new ObjectDriftIgnore(ignore.Kind, ignore.Name, ignore.Paths))]
                 : null,
             Mark: request.Mark,
-            Extractions: work.Extractions));
+            Extractions: work.Extractions,
+            Redeploys: request.Redeploys));
     }
 }

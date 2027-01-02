@@ -67,9 +67,17 @@ public static partial class WorkloadInstanceNode
         throw InstanceFields.Undeclared(instance, "standing");
 
     /// <summary>
+    /// The one next step here: what it is, what it does, why, and whether people must approve it (ADR012). Null when there
+    /// is nothing to do: work is open here, or what is deployed is as Lembos left it.
+    /// </summary>
+    public static Task<NextStepAdviceDto?> GetNextStepAsync([Parent] WorkloadInstanceModel instance) =>
+        throw InstanceFields.Undeclared(instance, "nextStep");
+
+    /// <summary>
     /// What to do about the resources the latest work here found standing outside its tool's state: that work, to retry,
     /// and the same next step for each resource its run's page shows (ADR012). Null when there is nothing to do.
     /// </summary>
+    [GraphQLDeprecated("Read nextStep, whose resources list the same.")]
     public static Task<InstanceNextStepsDto?> GetNextStepsAsync([Parent] WorkloadInstanceModel instance) =>
         throw InstanceFields.Undeclared(instance, "nextSteps");
 }
@@ -121,6 +129,11 @@ internal static class InstanceFields
         WorkloadInstanceModel instance, IMediator mediator, CancellationToken cancellationToken) =>
         await mediator.SendAsync<GetWorkloadInstanceTeardownRefusalQuery, string?>(
             new GetWorkloadInstanceTeardownRefusalQuery(instance.Id), cancellationToken);
+
+    public static async Task<NextStepAdviceDto?> NextStepAsync(
+        WorkloadInstanceModel instance, IMediator mediator, CancellationToken cancellationToken) =>
+        await mediator.SendAsync<GetInstanceNextStepQuery, NextStepAdviceDto?>(
+            new GetInstanceNextStepQuery(instance.Id), cancellationToken);
 
     public static async Task<InstanceNextStepsDto?> NextStepsAsync(
         WorkloadInstanceModel instance, IMediator mediator, CancellationToken cancellationToken) =>

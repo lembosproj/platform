@@ -35,8 +35,17 @@ public static partial class ComponentInstanceNode
         CancellationToken cancellationToken) =>
         InstanceFields.TeardownRefusalAsync(instance, mediator, cancellationToken);
 
+    /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepAsync"/>
+    [Operation<GetInstanceNextStepQuery>]
+    public static Task<NextStepAdviceDto?> GetNextStepAsync(
+        [Parent] ComponentInstanceModel instance,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        InstanceFields.NextStepAsync(instance, mediator, cancellationToken);
+
     /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepsAsync"/>
     [Operation<GetInstanceNextStepsQuery>]
+    [GraphQLDeprecated("Read nextStep, whose resources list the same.")]
     public static Task<InstanceNextStepsDto?> GetNextStepsAsync(
         [Parent] ComponentInstanceModel instance,
         IMediator mediator,
@@ -113,8 +122,17 @@ public static partial class ResourceInstanceNode
         CancellationToken cancellationToken) =>
         InstanceFields.TeardownRefusalAsync(instance, mediator, cancellationToken);
 
+    /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepAsync"/>
+    [Operation<GetInstanceNextStepQuery>]
+    public static Task<NextStepAdviceDto?> GetNextStepAsync(
+        [Parent] ResourceInstanceModel instance,
+        IMediator mediator,
+        CancellationToken cancellationToken) =>
+        InstanceFields.NextStepAsync(instance, mediator, cancellationToken);
+
     /// <inheritdoc cref="WorkloadInstanceNode.GetNextStepsAsync"/>
     [Operation<GetInstanceNextStepsQuery>]
+    [GraphQLDeprecated("Read nextStep, whose resources list the same.")]
     public static Task<InstanceNextStepsDto?> GetNextStepsAsync(
         [Parent] ResourceInstanceModel instance,
         IMediator mediator,

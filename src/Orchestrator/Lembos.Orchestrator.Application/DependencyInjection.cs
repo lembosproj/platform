@@ -152,6 +152,8 @@ public static class DependencyInjection
         services.AddScoped<TeardownRequestCheck>();
         services.AddScoped<EnvironmentBuildCheck>();
         services.AddScoped<ApproverCheck>();
+        services.AddScoped<RedeployCheck>();
+        services.AddScoped<NextStepReader>();
         services.AddScoped<WorkflowDetailReader>();
         services.AddScoped<ActivitySubjectResolver>();
         services.AddScoped<DependencyBuildCheck>();

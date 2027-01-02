@@ -45,7 +45,7 @@ public sealed class PortalPagesTests
             await portal.GoAsync(kind.Href);
             await Expect(portal.Page).ToHaveTitleAsync($"{kind.Label} · Lembos");
             await portal.ExpectSettledAsync($"The {kind.Label} list");
-            Assert.AreEqual(scheme == ColorScheme.Dark, await portal.IsDarkAsync(), $"The {kind.Label} list's theme");
+            await portal.ExpectThemeAsync(scheme, $"The {kind.Label} list");
             await portal.ExpectAccessibleAsync($"The {kind.Label} list");
 
             // When its first row is opened

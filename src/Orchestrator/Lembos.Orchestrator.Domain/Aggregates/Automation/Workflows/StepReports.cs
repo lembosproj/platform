@@ -403,6 +403,14 @@ public sealed record DriftReport(
     public int Count => Drifted.Count + Omitted;
 
     /// <summary>
+    /// Whether everything that was deployed is gone: it was deleted outside Lembos, and a run makes it again. False
+    /// where the lists were cut short, since what they leave out is not known.
+    /// </summary>
+    public bool FoundAllGone =>
+        Drifted.Count > 0 && Omitted == 0 && Unchanged is { Count: 0 } && UnchangedOmitted == 0
+        && Drifted.All(resource => resource.Change == DriftChange.Gone);
+
+    /// <summary>
     /// What was found, as one digest: each resource changed, gone or extra, how, and the names of what changed in it.
     /// It leaves out the values, which a computed attribute changes on every refresh, and what a rule leaves out, which
     /// no one is told of. The same drift found again has the same digest; null where nothing was found.
@@ -494,6 +502,10 @@ public sealed record LeftOutChange(string Path, string Rule, bool ReadOnly = fal
 /// What else changed that a rule of the blueprint version leaves out: shown in both sides, and not in
 /// <paramref name="Attributes"/>. None where nothing did.
 /// </param>
+/// <param name="ExistingId">
+/// For one the state no longer records, the ID the deployment recorded it with, which an adoption imports it by. Null
+/// where none was recorded, and for any other change.
+/// </param>
 public sealed record DriftedResource(
     string Address,
     DriftChange Change,
@@ -502,12 +514,13 @@ public sealed record DriftedResource(
     string? After = null,
     IReadOnlyList<string>? Sensitive = null,
     KubernetesObject? Kubernetes = null,
-    IReadOnlyList<LeftOutChange>? LeftOut = null)
+    IReadOnlyList<LeftOutChange>? LeftOut = null,
+    string? ExistingId = null)
 {
     public bool Equals(DriftedResource? other) =>
         other is not null && Address == other.Address && Change == other.Change && Attributes.SequenceEqual(other.Attributes)
         && Before == other.Before && After == other.After && (Sensitive ?? []).SequenceEqual(other.Sensitive ?? [])
-        && Kubernetes == other.Kubernetes && (LeftOut ?? []).SequenceEqual(other.LeftOut ?? []);
+        && Kubernetes == other.Kubernetes && (LeftOut ?? []).SequenceEqual(other.LeftOut ?? []) && ExistingId == other.ExistingId;
 
     public override int GetHashCode() => HashCode.Combine(Address, Change, Attributes.Count, Before, After);
 }

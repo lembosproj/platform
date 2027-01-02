@@ -83,7 +83,7 @@ instance. Where the work waits for its turn — a published environment version'
 every instance step group follows it. A release along a path has an entry gate per environment instead.
 
 - A **`ReleaseWorkflow`** deploys what a release ships, whatever its subject: a component's or a resource's release
-  along its path, and a component's rollback.
+  along its path, a component's rollback, and the version in force redeployed at one placement.
 - A **`ProvisionWorkflow`** is the provisioning that is no release: a published environment version's build, and what
   a teardown took brought back. Recreating a slot builds the foundation where what stands there is not what the
   version in force asks for, then the slot's level, which waits for the foundation. Rebuilding a torn-down environment
@@ -226,14 +226,13 @@ group's steps, each after the one before:
   earlier work at the same instance was making, in this workflow or another — an approved create that a worker
   interrupted, or a create that failed or was left unfinished. Anything else is refused, since adopting it would put
   under the instance, and so under its teardown, a resource something other than Lembos made.
-- **A failed run says the next step for each resource left standing.** One rule (`Adoption.Choose`) gives every such
-  resource one of three choices, and a retry refuses by the same rule, so a run's page never offers what the retry
-  would refuse. **Adopt** where an interrupted try of this work was making it: it is the instance's own and works.
+- **Each resource left standing has one choice.** One rule (`Adoption.Choose`) gives every such resource one of three
+  choices, and a retry refuses by the same rule, so a page never offers what the retry would refuse. **Adopt** where an interrupted try of this work was making it: it is the instance's own and works.
   **Retry or replace** where earlier work's create failed: the cloud may remove what it left on its own, so a plain
   retry comes first; a replace imports it and plans it with `-replace`, destroying and making it again, which the plan
   shows for approval. A teardown does not replace, since its plan only destroys. **Neither** where Lembos did not make
-  it, with the reason: remove it at the cloud, or import it by hand. The server works the choices out for the run's
-  page and the instance's page alike; the Portal only renders them.
+  it, with the reason: remove it at the cloud, or import it by hand. The choices are listed in
+  [the one next step](#one-next-step-for-work-that-ended-short).
 - **A plan names what it changes.** The plan step lists each resource it would create, update, delete, replace or
   import, and the diff step each object a chart would add, change or remove, by the name a reader finds it by in the
   cloud or the cluster. Reads and no-ops are left out, as Terraform's own summary leaves them, except an import, which
@@ -286,6 +285,23 @@ ran a build. The read side says which deployments can be returned to. The rollba
 Its build is checked against quarantine when it is asked for, when its group starts and before it applies. Policy reads
 `instance.is-rollback` from its release step group, and when it is applied, what stood ends as rolled back.
 
+**The version in force is redeployed without a new version** (`redeployInstance`). It is a release workflow with one
+release step group, which plans and applies the spec version in force at one placement, with the same build for a
+component. It puts back what was changed outside Lembos, and makes again what was deleted or torn down. Publishing a
+version that changes nothing did the same, but told every reader of the version list that something had changed.
+
+- **Its plan meets policy and approval as any other.** An earlier approval never counts for it.
+- **It works at one placement only.** Other environments are untouched, so it is no second way to release.
+- **It never takes a version past its release path.** Where the version in force is newer than the one last released to
+  the placement, the run is refused and says so: that version's release brings it, past the gates before it
+  ([ADR015](./adr015-releases.md)). It is refused too where a person abandoned the latest release here before it
+  deployed.
+- **It is refused wherever a release could not deploy**: releases into the environment are frozen or suspended, the
+  build is quarantined, the slot takes no work, the version no longer names the slot, or other work holds the placement.
+- **Its retry is refused by the same rules**, and where the placement asks for another version or build by then.
+- **It adopts what a drift check found outside the state**, where the person asks for it (`adopt`). Each resource is
+  imported by the ID the check found, never by one the caller sends.
+
 **A retry is the next attempt.** A person retries a workflow at instances once its latest attempt ended without
 succeeding. The groups that passed are carried into the new attempt, their steps skipped with "Succeeded in attempt N",
 so the groups after them read them as passed. A retry is refused where a rule of the workflow's `GatePhase` now blocks
@@ -294,6 +310,34 @@ release along a path is not refused either: its groups ask policy again as they 
 its first step: it plans, asks policy and waits for approval again on its new plan, and takes its instance again. A
 retry is also refused while the attempt runs, after it succeeded, after a newer release superseded it, and while other
 work holds an instance it would run again.
+
+### One next step for work that ended short
+
+A run that ended short, and a placement that is not as its version asks, have **one next step** (`nextStep`): what it
+is, what it does, why, and whether people must approve it. The server works it out (`NextStepReader`), and the run's
+page, the placement's page and an agent read the same answer. Each step is offered by the checks its command refuses
+by, so nobody is offered a step that fails at the click. In the Portal it is a chip beside the status, which opens on the
+reason, what the step does, and its buttons.
+
+| Where                                                      | Next step                                                   |
+|------------------------------------------------------------|-------------------------------------------------------------|
+| The latest attempt failed, was rejected or was cancelled   | Retry, which keeps what passed                              |
+| The same, and its apply found a resource outside the state | Adopt, or retry first and then replace                      |
+| A teardown stopped                                         | Retry, which goes on with the teardown                      |
+| Nothing was built, and that work cannot be retried         | Redeploy                                                    |
+| The placement drifted                                      | Redeploy, which puts back what changed                      |
+| Everything there was deleted outside Lembos                | Redeploy, which makes it again                              |
+| The placement was torn down                                | Redeploy, where its version still names the slot            |
+| A drift check found a resource the state lost              | Adopt, by redeploying the version with an import            |
+| A step would be refused, or policy blocks the redeploy     | None, with the reason                                       |
+| Other work has run there since                             | None, with the reason                                       |
+| Work is open there, or it stands as Lembos left it         | No next step at all                                         |
+
+A failed run is retried rather than redeployed, because a retry keeps what passed. Work that can still go on comes
+before how the placement stands, so the two pages never name two steps. Whether people must approve is policy's answer
+when the page is read. The plan is judged again when it is made, and a rule about the plan itself can still ask then.
+
+### Teardowns and drift checks
 
 **A teardown** destroys what stands at a component's or a resource's placement and ends it, asked for by a person
 (`tearDownWorkloadInstance`, with a reason). The request is refused where a resource's retention protects it, where a
@@ -307,9 +351,11 @@ the request. Its steps, each after the one before:
 | Helm      | `grace`? | `resolve`, `init`, `diff`, `policy` | `uninstall`, `decommission` |
 
 - **The grace comes first** where the retention of the spec version that placed it gives one, and something stands
-  there (`WorkloadInstance.GraceBeforeDestroy`). A placement where no apply ever completed has no grace: there is
-  nothing to lose, and the wait would only hold back the teardown of its environment. It waits from when the group is
-  reached, so a retry waits it out again. The Orchestrator passes it with a trigger due at its end, and passing it
+  there (`WorkloadInstance.GraceBeforeDestroy`). A placement where no apply ever completed has no grace, and nor has
+  one whose kept state records no resources: there is nothing to lose, and the wait would only hold back the teardown
+  of its environment. Lembos counts the resources of each state it keeps as the state is written, without the data
+  sources a module only reads. A state it cannot count, one kept in a target and a chart's release keep their grace. It
+  waits from when the group is reached, so a retry waits it out again, unless the state is empty by then. The Orchestrator passes it with a trigger due at its end, and passing it
   starts the plan half; nothing runs and nothing is held open while it waits, and a cancel ends it at once.
 - **A person may skip the grace** (`skipGrace`, with a reason), under the teardown's own permission and reach over the
   component or the resource. The step ends as skipped with the reason, the audit log keeps it, and skipping starts the
@@ -353,10 +399,13 @@ holds the placement, and where nothing stands. Its steps, each after the one bef
   run of the release's own manifest for a chart (`init` reaches the cluster and fetches no chart). The plan is thrown
   away with the workspace, and the state is read and locked, never written, as a preview's. The report
   (`DriftReport`) is bounded as a plan's changes are, and keeps no sensitive value.
-- **What Terraform reports is what is found.** Lembos adds no rule of its own about which changes count, so a reader
+- **What the tool reports is what is found.** Lembos adds no rule of its own about which changes count, so a reader
   can match the report line by line with the log beside it.
+- **A module's check also finds what the state lost.** Terraform cannot report a resource its state no longer records.
+  The Orchestrator compares what the check read with the resources the standing deployment recorded, and reports each
+  one missing as outside the state, with its ID ([ADR005](./adr005-delivery-model.md)).
 - **What it found is kept on the placement** (`recordDrift`). Its answer is "No drift", or "Drifted" with how many
-  resources or objects changed, are gone or are extra, drawn as drift and never as a failure, since the check did its
+  resources or objects changed, are gone, are extra or are no longer in the state, drawn as drift and never as a failure, since the check did its
   work.
 - **Its group publishes no webhook and tells nobody**, as a preview's: a check's success says nothing about whether it
   found drift. Like a preview, it is never the latest work at an instance, nor a failure among its owners' work. What
@@ -642,8 +691,12 @@ read from — Terraform's `*.tf`, and OpenTofu's `*.tf` and `*.tofu`, where `x.t
 - **A difference of nothing skips the upgrade**, as a terraform plan with no changes skips its apply: the policy step
   passes and asks nobody, the upgrade reads as skipped with the reason, and `helm status` still says what is running.
   Objects changed in the cluster behind the release's back are drift, found by a drift check
-  ([ADR005](./adr005-delivery-model.md)) and put right by a rollout somebody asks for — not by one with nothing of its
-  own to install, as a side effect nobody approved.
+  ([ADR005](./adr005-delivery-model.md)) and put right when a person redeploys the version — not by a release with
+  nothing of its own to install, as a side effect nobody approved.
+- **A redeploy counts drift as a change.** Its two manifests are the same, so the `diff` step also asks the
+  cluster, as a drift check does, and adds each object changed or deleted outside Lembos to what it would change
+  (`DriftPutBack`). The fingerprint names those objects and fields, so other drift by the time of the apply asks for
+  approval again. An object the release does not install is left alone.
 - **The Orchestrator names the release, in the group's first step.** A component or resource release is named after
   it, in its target's namespace (or the slot's); a foundation after the environment; a slot level after
   `{environment}-{slot}`. The step records it (`HelmContext`), a chart's outputs read it as `release.*`, and the worker
@@ -728,6 +781,7 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - A torn-down environment comes back with one act, and a publish over it says it builds nothing rather than leaving
   the reader to find out. A placement that never stood is torn down at once, and a grace that protects nothing can be
   skipped, with the reason kept.
+- A placement is put right with one act that makes no version, and a page, a script and an agent name the same act.
 - A preview never stands in for the plan a publish runs once what it planned against has changed.
 
 ### Negative
@@ -741,6 +795,11 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - **The Helm difference is textual**, so a reordering or re-rendered annotation reads as a change.
 - **A rollout puts back what the chart renders**, a replica count an autoscaler set included, so a chart under an
   autoscaler leaves `replicas` out.
+- **A changed field of a custom resource is not put back by redeploying a chart.** Helm patches a custom resource only
+  by what differs between two manifests, and the two are the same. The run ends as succeeded, and the next drift check
+  finds the change again. A custom resource that was deleted is made again.
+- **A lost resource is adopted by its `id` attribute**, which is the import ID of most resource types and not of all.
+  Where it is not, the plan fails and nothing is changed; the resource is then imported by hand.
 - **Two toolchains** — two upgrade paths and two sets of version skew on the worker. A pinned version is also a one-way
   door: state written by a newer version cannot be read by an older one. [Compatibility](../compatibility.md) lists
   the releases a weekly workflow tests.
@@ -776,6 +835,8 @@ halves are the same for every tool; only the steps inside them are the tool's (t
 - **The access on `-backend-config`** — a saved plan keeps it, and a plan outlives the step its access was issued for.
 - **Rebuild on every publish** — simplest for the person publishing, but it would quietly build again a slot somebody
   destroyed. Publish and rebuild keeps that rule and offers the rebuild aloud.
+- **An unchanged new version, only to deploy again** — it fills a spec's history with versions that change nothing.
+- **A redeploy that takes the newest version along** — one click would pass the gates of every environment before this one.
 - **A stale flag written on the preview** — every build and teardown would have to remember to set it; worked out from
   what stands, it cannot be forgotten.
 

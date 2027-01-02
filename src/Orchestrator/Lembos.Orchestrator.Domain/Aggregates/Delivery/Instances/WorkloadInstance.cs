@@ -307,12 +307,13 @@ public abstract class WorkloadInstance : Instance
     /// </summary>
     /// <remarks>
     /// A grace gives a person time to stop a teardown asked for by mistake, before what stands is lost. Where nothing
-    /// ever stood, because no apply here completed, there is nothing to lose, and the wait would only hold back the
-    /// teardown of its environment (ADR012).
+    /// ever stood, because no apply here completed, or where its state records no resources any more, there is nothing to
+    /// lose, and the wait would only hold back the teardown of its environment (ADR012).
     /// </remarks>
     /// <param name="retention">The retention of the spec version that placed it; null for a component's.</param>
-    public TimeSpan? GraceBeforeDestroy(RetentionPolicy? retention) =>
-        Deployment is null ? null : retention?.OrphanGrace;
+    /// <param name="stateHoldsNothing">Whether the state kept for it records no resources (<see cref="States.StateFile.HoldsNothing"/>).</param>
+    public TimeSpan? GraceBeforeDestroy(RetentionPolicy? retention, bool stateHoldsNothing) =>
+        Deployment is null || stateHoldsNothing ? null : retention?.OrphanGrace;
 
     public void StartTerminating(string reason, Guid? modifiedByUserId)
     {

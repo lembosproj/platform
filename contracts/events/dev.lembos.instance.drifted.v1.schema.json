@@ -58,7 +58,7 @@
       "type": "string"
     },
     "count": {
-      "description": "How many resources or objects it found changed, deleted or extra.",
+      "description": "How many resources or objects it found changed, deleted, extra or no longer in the state.",
       "type": "integer"
     },
     "checkWorkflowId": {

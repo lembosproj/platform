@@ -1,0 +1,27 @@
+.next-step-chip {
+    display: inline-flex;
+    border-radius: 999px;
+}
+
+/* A few soft pulses when it appears, then still: a page that stays open must not keep moving. */
+.next-step-chip-offered {
+    background: color-mix(in srgb, var(--mud-palette-warning) 8%, transparent);
+    animation: next-step-glow 1.8s ease-in-out 4;
+}
+
+@keyframes next-step-glow {
+    0%, 100% { box-shadow: 0 0 0 0 transparent; }
+    50% { box-shadow: 0 0 10px 3px color-mix(in srgb, var(--mud-palette-warning) 45%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .next-step-chip-offered {
+        animation: none;
+    }
+}
+
+.next-step-popover {
+    width: 32rem;
+    max-width: calc(100vw - 2rem);
+    padding: .75rem;
+}

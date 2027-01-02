@@ -97,12 +97,17 @@ internal sealed class InstanceWorkflowStarter(
     /// <remarks>
     /// The caller checks each instance first (<see cref="RefusalAtAsync(Guid, string, CancellationToken)"/>), so a busy instance is refused on its own.
     /// </remarks>
-    public async ValueTask<TWorkflow> MakeApplyAsync<TWorkflow>(TWorkflow workflow, Guid byId, CancellationToken ct)
+    /// <param name="imports">What its one instance step group imports into the tool's state before it plans.</param>
+    public async ValueTask<TWorkflow> MakeApplyAsync<TWorkflow>(
+        TWorkflow workflow, Guid byId, CancellationToken ct, IReadOnlyList<ResourceImport>? imports = null)
         where TWorkflow : InstanceWorkflow
     {
         await RefuseWhereBlockedAsync(workflow, ct);
 
         var made = Add(workflow, workflow.LatestAttempt!, byId);
+
+        if (imports is { Count: > 0 })
+            made.Single(execution => execution.GroupKey == workflow.InstanceStepGroups.Single().Key).Import(imports);
 
         WorkflowGraph.Advance(workflow, made, byId);
         return workflow;
@@ -120,13 +125,17 @@ internal sealed class InstanceWorkflowStarter(
     /// Addresses the latest attempt found standing outside its tool's state, which the group that found each imports.
     /// </param>
     /// <param name="replace">Addresses imported as <paramref name="adopt"/>'s are, and then replaced.</param>
+    /// <param name="emptied">
+    /// The keys of the teardown groups whose state records no resources any more. They wait out no grace.
+    /// </param>
     public async ValueTask<Attempt> RetryAsync(
         InstanceWorkflow workflow,
         Func<InstanceStepGroup, string> where,
         Guid byId,
         CancellationToken ct,
         IReadOnlyCollection<string>? adopt = null,
-        IReadOnlyCollection<string>? replace = null)
+        IReadOnlyCollection<string>? replace = null,
+        IReadOnlySet<string>? emptied = null)
     {
         var latest = workflow.LatestAttempt
             ?? throw new OrchestratorDomainException($"Workflow '{workflow.Id}' has no attempt to retry.");
@@ -135,28 +144,16 @@ internal sealed class InstanceWorkflowStarter(
         var ran = (await executions.ListForAttemptAsync(workflow.Id, latest.Sequence, ct))
             .ToDictionary(execution => execution.GroupKey, StringComparer.Ordinal);
 
-        // A destination is carried over only where everything after it passed too: a deploy group run again goes through
-        // its destination again — its policy, its queue, its placement.
-        bool Passed(StepGroup group) => group switch
-        {
-            InstanceStepGroup => ran.GetValueOrDefault(group.Key) is { HasPassed: true },
-            DestinationStepGroup destination =>
-                ran.GetValueOrDefault(group.Key) is { HasPassed: true } && workflow.GroupsAt(destination).All(Passed),
-            _ => false
-        };
+        bool Passed(StepGroup group) => CarriesOver(workflow, group, ran);
 
-        // A queued provision, and a release along a path, wait for what holds their instances rather than being refused.
-        foreach (var group in workflow.InstanceStepGroups.Where(group =>
-                     !workflow.IsQueued && !workflow.WalksPath && !Passed(group)))
+        foreach (var group in workflow.InstanceStepGroups.Where(group => !WaitsForItsTurn(workflow) && !Passed(group)))
         {
             if (await RefusalAtAsync(group, where(group), ct) is { } refusal)
                 throw new OrchestratorDomainException(refusal);
         }
 
-        // A queued provision and a release along a path are not refused here: they wait for their turn, and each level's
-        // policy step asks the before-deploy rules of its plan once it gets there.
-        if (workflow is not (DraftVersionPreviewWorkflow or DriftCheckWorkflow) && !workflow.IsQueued && !workflow.WalksPath)
-            await RefuseWhereBlockedAsync(workflow, ct);
+        if (await RetryBlockedAsync(policy, workflow, ct) is { } blocked)
+            throw new OrchestratorDomainException(blocked);
 
         var imports = await AdoptionsAsync(workflow, ran, adopt ?? [], replace ?? [], ct);
         var attempt = workflow.Retry(byId);
@@ -164,17 +161,52 @@ internal sealed class InstanceWorkflowStarter(
         var made = workflow.Groups
             .Select(group => Passed(group)
                 ? executions.Add(GroupExecution.CarriedOver(workflow, attempt, group, latest.Sequence, byId))
-                : executions.Add(Fresh(workflow, attempt, group, imports.GetValueOrDefault(group.Key), byId)))
+                : executions.Add(Fresh(
+                    workflow, attempt, group, imports.GetValueOrDefault(group.Key), byId, emptied?.Contains(group.Key) == true)))
             .ToList();
 
         WorkflowGraph.Advance(workflow, made, byId);
         return attempt;
     }
 
+    /// <summary>
+    /// Whether a retry waits for what holds its instances rather than being refused: a queued provision, and a release
+    /// along a path.
+    /// </summary>
+    internal static bool WaitsForItsTurn(InstanceWorkflow workflow) => workflow.IsQueued || workflow.WalksPath;
+
+    /// <summary>
+    /// Why policy refuses a retry of <paramref name="workflow"/> now; null where it does not. Work that waits for its
+    /// turn is not refused here, since each level's policy step asks once the turn comes, and work that changes nothing
+    /// is never judged.
+    /// </summary>
+    internal static async ValueTask<string?> RetryBlockedAsync(
+        InstancePolicyCheck policy, InstanceWorkflow workflow, CancellationToken ct) =>
+        workflow is DraftVersionPreviewWorkflow or DriftCheckWorkflow || WaitsForItsTurn(workflow)
+            ? null
+            : await BlockedAsync(policy, workflow, ct);
+
+    /// <summary>Whether a retry carries <paramref name="group"/> over as passed, rather than running it again.</summary>
+    /// <remarks>
+    /// A destination is carried over only where everything after it passed too: a deploy group run again goes through its
+    /// destination again — its policy, its queue, its placement.
+    /// </remarks>
+    /// <param name="ran">The latest attempt's group executions, by group key.</param>
+    internal static bool CarriesOver(
+        InstanceWorkflow workflow, StepGroup group, IReadOnlyDictionary<string, GroupExecution> ran) => group switch
+        {
+            InstanceStepGroup => ran.GetValueOrDefault(group.Key) is { HasPassed: true },
+            DestinationStepGroup destination =>
+                ran.GetValueOrDefault(group.Key) is { HasPassed: true }
+                && workflow.GroupsAt(destination).All(behind => CarriesOver(workflow, behind, ran)),
+            _ => false
+        };
+
     private static GroupExecution Fresh(
-        InstanceWorkflow workflow, Attempt attempt, StepGroup group, IReadOnlyList<ResourceImport>? imports, Guid byId)
+        InstanceWorkflow workflow, Attempt attempt, StepGroup group, IReadOnlyList<ResourceImport>? imports, Guid byId,
+        bool nothingStands)
     {
-        var execution = new GroupExecution(workflow, attempt, group, byId);
+        var execution = new GroupExecution(workflow, attempt, group, byId, nothingStands);
 
         if (imports is { Count: > 0 })
             execution.Import(imports);
@@ -230,6 +262,13 @@ internal sealed class InstanceWorkflowStarter(
     /// </summary>
     private async ValueTask RefuseWhereBlockedAsync(InstanceWorkflow workflow, CancellationToken ct)
     {
+        if (await BlockedAsync(policy, workflow, ct) is { } blocked)
+            throw new OrchestratorDomainException(blocked);
+    }
+
+    private static async ValueTask<string?> BlockedAsync(
+        InstancePolicyCheck policy, InstanceWorkflow workflow, CancellationToken ct)
+    {
         List<PolicyEvaluation> verdicts = [];
 
         foreach (var group in workflow.InstanceStepGroups)
@@ -240,8 +279,7 @@ internal sealed class InstanceWorkflowStarter(
 
         var judged = new EvaluatePolicyReport([workflow.GatePhase], [.. verdicts.Distinct()]);
 
-        if (judged.Blocks)
-            throw new OrchestratorDomainException(judged.BlockedBecause);
+        return judged.Blocks ? judged.BlockedBecause : null;
     }
 
     private List<GroupExecution> Add(InstanceWorkflow workflow, Attempt attempt, Guid? byId)

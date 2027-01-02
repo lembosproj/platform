@@ -273,6 +273,17 @@ mutation RollBackToDeployment($input: RollBackToDeploymentInput!) {
   }
 }
 
+# Redeploys the spec version in force at one placement, with no new version. The server checks that it may, and answers
+# the release workflow it made.
+mutation RedeployInstance($input: RedeployInstanceInput!) {
+  redeployInstance(input: $input) {
+    ...PayloadErrors
+    workflow {
+      id
+    }
+  }
+}
+
 # What a tool works from at an instance, one shape per tool, as the group's first step worked it out.
 fragment ToolContextFields on ToolContext {
   type
