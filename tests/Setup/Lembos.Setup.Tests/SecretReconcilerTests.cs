@@ -1,3 +1,5 @@
+using System.Security.Cryptography.X509Certificates;
+
 namespace Lembos.Setup.Tests;
 
 [TestClass]
@@ -180,6 +182,89 @@ public class SecretReconcilerTests
         Assert.AreEqual(ca["ca.crt"], store.Secrets["lembos-ingress-tls"].Data["ca.crt"]);
     }
 
+    // Why: an upgrade that adds a service adds its names, and a certificate kept without them is one every caller of
+    // that service refuses. The services roll one at a time, so the CA they trusted before stays trusted beside the
+    // new one.
+    [TestMethod]
+    public async Task ACertificateWithoutANameItNowNeeds_IsIssuedAgain_AndTheOldCaStaysTrusted()
+    {
+        // Given
+        var store = new InMemoryStore();
+        await new SecretReconciler(store).ApplyAsync(Services("lembos-portal"), CancellationToken.None);
+        var before = store.Secrets["lembos-service-tls"].Data;
+
+        // When
+        await new SecretReconciler(store).ApplyAsync(Services("lembos-portal", "lembos-mcp"), CancellationToken.None);
+
+        // Then
+        var after = store.Secrets["lembos-service-tls"].Data;
+        Assert.IsTrue(SecretMaterial.Names(after["tls.crt"], ["lembos-portal", "lembos-mcp"]));
+        Assert.AreEqual(after["ca.crt"], store.Secrets["lembos-service-ca"].Data["ca.crt"]);
+
+        var trusted = new X509Certificate2Collection();
+        trusted.ImportFromPem(after["ca.crt"]);
+        Assert.HasCount(2, trusted);
+        Assert.AreNotEqual(trusted[0].Subject, trusted[1].Subject);
+        AssertVerifies(after["tls.crt"], trusted);
+        AssertVerifies(before["tls.crt"], trusted);
+
+        // When another name is added, only the CA before this one is kept beside it
+        await new SecretReconciler(store).ApplyAsync(Services("lembos-portal", "lembos-mcp", "lembos-cli"), CancellationToken.None);
+
+        // Then
+        var latest = new X509Certificate2Collection();
+        latest.ImportFromPem(store.Secrets["lembos-service-ca"].Data["ca.crt"]);
+        Assert.HasCount(2, latest);
+        AssertVerifies(after["tls.crt"], latest);
+    }
+
+    // Why: a reissue replaces the CA people trusted in their browsers, so a name already covered, by a wildcard or
+    // because one was removed, must not cause one.
+    [TestMethod]
+    [DataRow("portal.lembos.localhost")]
+    [DataRow("*.lembos.localhost")]
+    public async Task ACertificateThatCoversEveryName_IsKept(string host)
+    {
+        // Given
+        var store = new InMemoryStore();
+        await new SecretReconciler(store).ApplyAsync(
+            Services("*.lembos.localhost", "tools.example.org"), CancellationToken.None);
+        var before = store.Secrets["lembos-service-tls"].Data;
+
+        // When
+        await new SecretReconciler(store).ApplyAsync(Services(host), CancellationToken.None);
+
+        // Then
+        Assert.AreEqual(before["tls.crt"], store.Secrets["lembos-service-tls"].Data["tls.crt"]);
+        Assert.AreEqual(before["ca.crt"], store.Secrets["lembos-service-ca"].Data["ca.crt"]);
+    }
+
+    // Why: a wildcard stands for one label. Counted as covering more, the certificate would be kept and refused.
+    [TestMethod]
+    public void AWildcard_CoversOneLabelOnly()
+    {
+        var (_, server) = SecretMaterial.IssuedByLocalCa("Lembos local CA", ["*.lembos.localhost"], validityDays: 1);
+
+        Assert.IsTrue(SecretMaterial.Names(server.Certificate, ["MCP.lembos.localhost"]));
+        Assert.IsFalse(SecretMaterial.Names(server.Certificate, ["a.mcp.lembos.localhost"]));
+        Assert.IsFalse(SecretMaterial.Names(server.Certificate, ["lembos.localhost"]));
+    }
+
+    private static SetupSpec Services(params string[] hosts) =>
+        Spec(new SecretSpec("lembos-service-tls", "kubernetes.io/tls",
+            LocalCa: new LocalCaSpec("lembos-service-ca", "Lembos services CA", hosts)));
+
+    private static void AssertVerifies(string certificatePem, X509Certificate2Collection trusted)
+    {
+        using var certificate = X509Certificate2.CreateFromPem(certificatePem);
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.CustomTrustStore.AddRange(trusted);
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+
+        Assert.IsTrue(chain.Build(certificate));
+    }
+
     // Why: the CA's key is not kept, so a client certificate made in a later run would chain to nothing the
     // server trusts. The three are made together, kept together, and remade together when any is missing.
     [TestMethod]
@@ -200,6 +285,13 @@ public class SecretReconcilerTests
         var ca = store.Secrets["lembos-temporal-ca"].Data["ca.crt"];
         Assert.AreEqual("kubernetes.io/tls", store.Secrets["lembos-temporal-client-tls"].Type);
         Assert.AreEqual(ca, store.Secrets["lembos-temporal-client-tls"].Data["ca.crt"]);
+        Assert.AreEqual(firstClient, store.Secrets["lembos-temporal-client-tls"].Data["tls.crt"]);
+
+        // When the server gains a name, the set is kept: a running Temporal would refuse a client certificate from a new CA
+        var renamed = Spec(new SecretSpec("lembos-temporal-tls", "kubernetes.io/tls",
+            LocalCa: new LocalCaSpec("lembos-temporal-ca", "Lembos Temporal CA", ["lembos-temporal", "temporal.example.org"],
+                Client: new ClientCertificateSpec("lembos-temporal-client-tls", "Lembos platform"))));
+        await new SecretReconciler(store).ApplyAsync(renamed, CancellationToken.None);
         Assert.AreEqual(firstClient, store.Secrets["lembos-temporal-client-tls"].Data["tls.crt"]);
 
         // When the client certificate is lost

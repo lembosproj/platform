@@ -198,6 +198,24 @@ internal static class SecretMaterial
             client);
     }
 
+    /// <summary>Whether a certificate covers every one of <paramref name="hosts"/>, by name or by wildcard.</summary>
+    public static bool Names(string certificatePem, IReadOnlyList<string> hosts)
+    {
+        using var certificate = X509Certificate2.CreateFromPem(certificatePem);
+
+        var names = certificate.Extensions
+            .OfType<X509SubjectAlternativeNameExtension>()
+            .SelectMany(extension => extension.EnumerateDnsNames())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        // A wildcard stands for exactly one label, the first.
+        return hosts.All(host =>
+            names.Contains(host) || host.IndexOf('.') is > 0 and var dot && names.Contains($"*{host[dot..]}"));
+    }
+
+    /// <summary>The first certificate of a PEM file that may hold several.</summary>
+    public static string FirstCertificate(string pem) => pem[PemEncoding.Find(pem).Location];
+
     private static Oid ServerAuthentication => new("1.3.6.1.5.5.7.3.1");
 
     private static Oid ClientAuthentication => new("1.3.6.1.5.5.7.3.2");
