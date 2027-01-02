@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <!--
+    The read tools, apart from how they are served: the hosted MCP server serves them today, and the CLI can serve the
+    same ones. So nothing here knows MCP, HTTP or a token.
+    -->
+    <ItemGroup>
+        <PackageReference Include="HotChocolate.Language" />
+    </ItemGroup>
+
+    <!-- The published schema itself, not a copy: a new operation is a tool as soon as the schema is exported. -->
+    <ItemGroup>
+        <EmbeddedResource Include="..\..\Orchestrator\Lembos.Orchestrator.GraphQL.Client\Public\schema.graphql"
+                          LogicalName="schema.graphql" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Lembos.Mcp.Tests" />
+        <InternalsVisibleTo Include="Lembos.Orchestrator.Api.Tests" />
+    </ItemGroup>
+
+</Project>

@@ -35,6 +35,12 @@ public sealed class PlatformServicesConfig : IValidatableConfig
     /// </remarks>
     public string? OrchestratorPublic { get; set; }
 
+    /// <summary>
+    /// The MCP server's public origin, where a person's AI tool connects. The Platform API page shows it. Optional:
+    /// without it the page says nothing of AI tools.
+    /// </summary>
+    public string? McpPublic { get; set; }
+
     public IEnumerable<string> Validate()
     {
         if (string.IsNullOrWhiteSpace(Orchestrator))

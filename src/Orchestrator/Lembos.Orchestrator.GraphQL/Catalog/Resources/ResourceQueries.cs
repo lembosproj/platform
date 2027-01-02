@@ -18,6 +18,9 @@ public static partial class ResourceQueries
         await mediator.SendAsync<GetResourceByIdQuery, ResourceModel?>(
             new GetResourceByIdQuery(id), cancellationToken);
 
+    /// <summary>
+    /// One resource by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetResourceByNameQuery>]
     public static async Task<ResourceModel?> GetResourceByNameAsync(
         string name,

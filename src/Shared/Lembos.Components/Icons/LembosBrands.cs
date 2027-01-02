@@ -19,7 +19,7 @@ public sealed record Brand(string Name, string File, bool HasDarkVariant = false
 /// Files rather than path data like <see cref="LembosIcons"/>. A brand often has a gradient, which is an element with
 /// an id. Inlined into every row of a table, the same id would appear many times, and a browser resolves the reference
 /// to the first one, even when it is hidden. The files are from Devicons (devicons.io, MIT, the licence is beside
-/// them), copied so the Portal draws them without reaching the internet. OCI's mark is the project's own, from
+/// them), copied so the Portal draws them without reaching the internet. The AI tools' are from Devicon (devicon.dev). OCI's mark is the project's own, from
 /// opencontainers.org. SOAP has no mark, so Lembos draws one: an envelope, a header and an XML body. A wide mark, such
 /// as AWS's or the gRPC wordmark, is cropped to its artwork so that it fills the width of its square.
 /// <para>
@@ -66,4 +66,10 @@ public static class LembosBrands
     public static readonly Brand Grpc = new("gRPC", "grpc", HasDarkVariant: true);
 
     public static readonly Brand Soap = new("SOAP", "soap");
+
+    // ── What reads the platform for a person ──
+    public static readonly Brand ClaudeCode = new("Claude Code", "claude-code");
+    public static readonly Brand Codex = new("Codex", "codex");
+    public static readonly Brand Cursor = new("Cursor", "cursor", HasDarkVariant: true);
+    public static readonly Brand VsCode = new("VS Code", "vscode");
 }

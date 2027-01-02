@@ -152,6 +152,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - "/src/Identity/Lembos.Identity.Server"
+      - "/src/Mcp/Lembos.Mcp.Server"
       - "/src/Orchestrator/Lembos.Orchestrator.Api"
       - "/src/Portal/Lembos.Portal.WebApp"
       - "/src/Worker/Lembos.Platform.Worker"

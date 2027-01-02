@@ -17,6 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The MCP server's tools, whose queries are checked against the schema they are generated from. -->
+    <ProjectReference Include="..\..\..\src\Mcp\Lembos.Mcp.Tools\Lembos.Mcp.Tools.csproj" />
     <ProjectReference Include="..\..\..\src\Orchestrator\Lembos.Orchestrator.Api\Lembos.Orchestrator.Api.csproj" />
   </ItemGroup>
 

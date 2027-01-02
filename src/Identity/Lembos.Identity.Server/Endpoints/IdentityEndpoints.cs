@@ -90,7 +90,7 @@ internal static class IdentityEndpoints
     /// On the sign-in page a 500 reads as "the identity provider is down". A 400 is true, and tells the client to
     /// reload.
     /// </remarks>
-    private static async Task<IResult?> RefuseIfAntiforgeryFailsAsync(HttpContext context, IAntiforgery antiforgery)
+    internal static async Task<IResult?> RefuseIfAntiforgeryFailsAsync(HttpContext context, IAntiforgery antiforgery)
     {
         try
         {

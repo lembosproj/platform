@@ -79,7 +79,8 @@ Everything a browser talks to is published behind a gateway, one hostname per se
 | `https://portal.dev.localhost:8433`       | The Portal                                      |
 | `https://identity.dev.localhost:8433`     | The Identity Server — also the OIDC issuer      |
 | `https://orchestrator.dev.localhost:8433` | The Orchestrator's `/graphql`                   |
-| `https://localhost:8433`                  | The gateway itself, which lists the three above |
+| `https://mcp.dev.localhost:8433`          | The MCP server's `/mcp`, for an AI tool         |
+| `https://localhost:8433`                  | The gateway itself, which lists the ones above  |
 
 Beside them, the development tools with a page of their own: MailPit at `https://mail.dev.localhost:8433`, where
 every invitation and notification email lands; webhook-tester at `https://webhooks.dev.localhost:8433`, where every
@@ -94,13 +95,16 @@ certificate would not cover it.
 The services serve plain HTTP on addresses the app host allocates on every run. The gateway,
 [`Lembos.AppHost.Proxy`](../src/AppHost/Lembos.AppHost.Proxy) (a YARP host), reaches them through service discovery.
 This matters because an OIDC issuer, a redirect URI and a CORS origin must be the same string in the browser and in
-three servers. Behind the gateway they are constants, declared in
+four servers. Behind the gateway they are constants, declared in
 [`PlatformConfig`](../src/AppHost/Lembos.AppHost/Platform/PlatformConfig.cs), and the Helm chart produces the same
 ones for its ingress.
 
 - **`8080` and `8433` are the only ports this repository writes down.** If something else holds them, change
   `platform:gateway:httpPort` / `httpsPort`. The integration suite picks two free ports of its own, so
   `aspire start` and `dotnet test` can run side by side.
+- **Claude Code needs the development certificate.** It does not trust the one your browser does. Save its public half,
+  and set `NODE_EXTRA_CA_CERTS` to that file where Claude Code starts:
+  `openssl s_client -connect localhost:8433 -servername mcp.dev.localhost </dev/null | openssl x509 > lembos-dev.pem`.
 - **Reach Identity by its hostname.** OpenIddict refuses `/connect` requests that did not arrive over HTTPS.
   Setting `platform:gateway:enabled` to `false` gives every service its own HTTPS endpoint instead.
 

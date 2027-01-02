@@ -30,6 +30,8 @@
     <PackageVersion Include="HotChocolate.AspNetCore.CommandLine" Version="$(HotChocolateVersion)" />
     <PackageVersion Include="HotChocolate.Data" Version="$(HotChocolateVersion)" />
     <PackageVersion Include="HotChocolate.Diagnostics" Version="$(HotChocolateVersion)" />
+    <!-- The parser alone: the MCP server's tools are generated from the published schema. -->
+    <PackageVersion Include="HotChocolate.Language" Version="$(HotChocolateVersion)" />
     <PackageVersion Include="HotChocolate.Types.Analyzers" Version="$(HotChocolateVersion)" />
     <PackageVersion Include="HotChocolate.Subscriptions.Redis" Version="$(HotChocolateVersion)" />
     <PackageVersion Include="StrawberryShake.Server" Version="$(HotChocolateVersion)" />
@@ -121,6 +123,14 @@
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.1" />
+  </ItemGroup>
+  <ItemGroup Label="MCP Packages">
+    <!--
+    Needs the version 11 line of the Microsoft.Extensions packages, which the rest of the platform does not use yet.
+    The MCP server and its tests take them with VersionOverride, so no other service moves. Drop the overrides once
+    MicrosoftExtensionsVersion is on that line.
+    -->
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.5.0" />
   </ItemGroup>
   <ItemGroup Label="Mediator Packages">
     <PackageVersion Include="DispatchR.Mediator" Version="$(DispatchRVersion)" />

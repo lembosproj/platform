@@ -61,12 +61,21 @@ public class ServiceAccountTests
     [TestMethod]
     public async Task AClientWithNoServiceAccountIsRefused()
     {
-        var response = await LembosApp.Tokens.RequestAsync(
-            ClientCredential.Secret("portal", "integration-tests-only"),
-            TokenGrant.ClientCredentials(TokenGrant.PlatformScope),
-            TestContext.CancellationToken);
+        var response = await AskAsync();
+
+        // Every admin sign-in in the suite spends this client's budget, so a refusal is waited out.
+        if (response.Status is HttpStatusCode.TooManyRequests)
+        {
+            await PlatformCalls.WaitOutRefusalAsync(response.RetryAfter, TestContext.CancellationToken);
+            response = await AskAsync();
+        }
 
         Assert.AreNotEqual(HttpStatusCode.OK, response.Status);
         Assert.IsNotNull(response.Error, response.Body);
+
+        Task<TokenResponse> AskAsync() => LembosApp.Tokens.RequestAsync(
+            ClientCredential.Secret("portal", "integration-tests-only"),
+            TokenGrant.ClientCredentials(TokenGrant.PlatformScope),
+            TestContext.CancellationToken);
     }
 }

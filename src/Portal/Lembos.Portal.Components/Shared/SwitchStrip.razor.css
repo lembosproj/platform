@@ -56,3 +56,25 @@
     font-size: var(--mud-typography-caption-size);
     color: var(--mud-palette-text-secondary);
 }
+
+/* Tabs rather than buttons: no frame, and the chosen one filled as a page's own selected tab is. */
+.switch-strip-vertical {
+    gap: .125rem;
+}
+
+.switch-strip-vertical .switch-option {
+    border-color: transparent;
+}
+
+.switch-strip-vertical .switch-option-on {
+    background: var(--mud-palette-primary-hover);
+    color: var(--mud-palette-primary);
+}
+
+@media (min-width: 768px) {
+    .switch-strip-vertical {
+        flex-direction: column;
+        overflow-x: visible;
+        padding: 0;
+    }
+}

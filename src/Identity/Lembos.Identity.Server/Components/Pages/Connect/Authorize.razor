@@ -1,15 +1,49 @@
 @page "/connect/authorize/consent"
 
+@using Lembos.Core.Authorization
+@using Lembos.Identity.Server.Configuration
+@using Microsoft.Extensions.Options
 @using Microsoft.Extensions.Primitives
+@inject IOptions<IdentityServerConfig> Configuration
 
 <AccountPage Title="Authorization" Heading="Authorize">
 
-<MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
-    @($"Do you want to grant {ApplicationName} access to your data? (scopes requested: {RequestedScopes})")
-</MudText>
+@if (Agent is { } agent)
+{
+    <MudText Typo="Typo.h6" Align="Align.Center" GutterBottom="true">
+        Do you want to let an AI tool read Lembos for you?
+    </MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        It can read what you can read. It cannot change anything.
+    </MudText>
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        It acts through the @agent.Name. You can withdraw this on your account page.
+    </MudText>
+}
+else
+{
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        @($"Do you want to grant {ApplicationName} access to your data? (scopes requested: {RequestedScopes})")
+    </MudText>
+}
+
+@if (RedirectAddress is { IsLoopback: true })
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Class="my-4">
+        Access goes to a program on this computer (@RedirectAddress.Authority). Any program here can ask for it, so
+        choose "Yes" only if you have just connected a tool yourself.
+    </MudAlert>
+}
+else if (RedirectAddress is not null)
+{
+    <MudText Typo="Typo.body1" Align="Align.Center" GutterBottom="true">
+        Access goes to <strong>@RedirectAddress.Authority</strong>.
+    </MudText>
+}
 
 <MudStack Spacing="2" Justify="Justify.SpaceEvenly" Row="true">
     <form method="post" action="@(HttpContext.Request.PathBase)/connect/authorize">
+        <AntiforgeryToken/>
         @foreach (var parameter in OpenIddictParameters)
         {
             <input type="hidden" name="@parameter.Key" value="@parameter.Value"/>
@@ -20,6 +54,7 @@
         </MudStaticButton>
     </form>
     <form method="post" action="@(HttpContext.Request.PathBase)/connect/authorize">
+        <AntiforgeryToken/>
         @foreach (var parameter in OpenIddictParameters)
         {
             <input type="hidden" name="@parameter.Key" value="@parameter.Value"/>
@@ -39,6 +74,22 @@
 
     private string ApplicationName => HttpContext.Request.Query["applicationName"].ToString();
     private string RequestedScopes => HttpContext.Request.Query["requestedScopes"].ToString();
+
+    /// <summary>The account that acts for the person through this client, when the client has one.</summary>
+    private BuiltInServiceAccount? Agent =>
+        Configuration.Value.OpenIdConnect.Applications
+            .GetValueOrDefault(HttpContext.Request.Query["client_id"].ToString())?.ActsThrough is { } clientId
+            ? BuiltInServiceAccounts.ForClient(clientId)
+            : null;
+
+    /// <summary>
+    /// Where the answer goes. The client id of a program on a person's machine is public, so this address is the only
+    /// thing that tells two programs apart.
+    /// </summary>
+    private Uri? RedirectAddress =>
+        Uri.TryCreate(HttpContext.Request.Query["redirect_uri"].ToString(), UriKind.Absolute, out var address)
+            ? address
+            : null;
 
     // Pass through all query parameters except display-only ones added by the endpoint.
     private IEnumerable<KeyValuePair<string, StringValues>> OpenIddictParameters =>

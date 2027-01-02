@@ -18,6 +18,9 @@ public static partial class BlueprintQueries
         await mediator.SendAsync<GetBlueprintByIdQuery, BlueprintModel?>(
             new GetBlueprintByIdQuery(id), cancellationToken);
 
+    /// <summary>
+    /// One blueprint by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetBlueprintByNameQuery>]
     public static async Task<BlueprintModel?> GetBlueprintByNameAsync(
         string name,

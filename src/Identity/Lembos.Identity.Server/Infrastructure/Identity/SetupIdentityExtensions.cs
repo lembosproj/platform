@@ -294,13 +294,21 @@ internal static class SetupIdentityExtensions
                         opt.AllowPasswordFlow();
                     }
 
-                    // Mark the "openid", "email", "profile", "roles", "platform" scopes as supported scopes.
+                    // The APIs a client may name as the resource its token is for (RFC 8707). Only a client whose origin
+                    // this deployment states has one, and OpenIddict refuses a resource it was not told of.
+                    foreach (var application in options.OpenIdConnect.Applications.Values)
+                    {
+                        if (application is { BaseUrl: { Length: > 0 } origin, ResourcePath: { Length: > 0 } path })
+                            opt.RegisterResources(new Uri(new Uri(origin), path));
+                    }
+
                     opt.RegisterScopes(
                         OpenIddictConstants.Scopes.OpenId,
                         OpenIddictConstants.Scopes.Email,
                         OpenIddictConstants.Scopes.Profile,
                         OpenIddictConstants.Scopes.Roles,
-                        "platform");
+                        "platform",
+                        "mcp");
 
                     // Register the signing and encryption credentials.
                     if (isDevelopment

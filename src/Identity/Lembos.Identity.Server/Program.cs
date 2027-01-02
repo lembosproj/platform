@@ -68,13 +68,22 @@ app.UseAntiforgery();
 // The clients' origins, so the form_post authorization response can reach them — the same list the CORS policy
 // uses, the origins this server is deployed to talk to. And the sign-in providers', because signing in or linking
 // through one is a form post redirected to it (see ExternalProviderConfig.AuthorizationOrigin).
-app.MapWebComponents([
-    .. options.Cors.AllowedOrigins.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-    .. options.Identity.ExternalProviders.Values
-        .Where(provider => provider.Enabled)
-        .Select(provider => provider.AuthorizationOrigin)
-        .OfType<string>()
-]);
+app.MapWebComponents(
+    formActionOrigins:
+    [
+        .. options.Cors.AllowedOrigins.Split(
+            ';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
+        .. options.Identity.ExternalProviders.Values
+            .Where(provider => provider.Enabled)
+            .Select(provider => provider.AuthorizationOrigin)
+            .OfType<string>()
+    ],
+    consentRedirects:
+    [
+        .. options.OpenIdConnect.Applications.Values
+            .Where(application => application.HasOrigin)
+            .SelectMany(application => application.RedirectSources)
+    ]);
 app.MapDefaultEndpoints();
 app.MapIdentityEndpoints();
 // Account lifecycle for the Directory Synchronizer. Gated by a permission no person holds, on the

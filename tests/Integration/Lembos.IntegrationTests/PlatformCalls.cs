@@ -144,9 +144,12 @@ internal static class PlatformCalls
         var applicationId = await application.ExecuteScalarAsync(cancellationToken) as string
             ?? throw new InvalidOperationException($"No OAuth client is registered as '{clientId}'.");
 
-        // Cleared either way, so granting twice is one grant and this is safe to call in any order.
+        // Cleared either way, so granting twice is one grant and this is safe to call in any order. The tokens first:
+        // each points at the authorization it was issued under.
         await using var clear = new NpgsqlCommand(
             """
+            DELETE FROM "OpenIddictTokens"
+            WHERE "Subject" = @subject AND "ApplicationId" = @applicationId;
             DELETE FROM "OpenIddictAuthorizations"
             WHERE "Subject" = @subject AND "ApplicationId" = @applicationId
             """, connection);

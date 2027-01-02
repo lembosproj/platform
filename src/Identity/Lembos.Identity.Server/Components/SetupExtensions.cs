@@ -34,13 +34,21 @@ internal static class SetupExtensions
         /// ASP.NET Core OIDC handler asks for by default, is answered by a self-submitting form that targets the
         /// client. With <c>form-action 'self'</c> alone, the sign-in would stop after the password is accepted.
         /// </param>
-        public void MapWebComponents(params string[] formActionOrigins)
+        /// <param name="consentRedirects">
+        /// Where the consent form's answer may be redirected to besides, such as any port of a person's own machine. For
+        /// the consent page alone, so that no page that takes a password may send a form there.
+        /// </param>
+        public void MapWebComponents(string[] formActionOrigins, string[] consentRedirects)
         {
-            app.UseCspMiddleware(formActionOrigins);
+            app.UseWhen(IsConsentPage, page => page.UseCspMiddleware([.. formActionOrigins, .. consentRedirects]));
+            app.UseWhen(context => !IsConsentPage(context), page => page.UseCspMiddleware(formActionOrigins));
 
             app.MapStaticAssets();
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();
         }
     }
+
+    private static bool IsConsentPage(HttpContext context) =>
+        context.Request.Path.StartsWithSegments("/connect/authorize/consent");
 }

@@ -192,4 +192,18 @@ public class DelegationTests
         Assert.IsFalse(refused.Issued,
             "A token issued after the authorisation was withdrawn is still exchangeable: " + refused.Body);
     }
+
+    // Why: a token says what the person had agreed to when it was issued. Trusted alone, it lets an agent the person
+    // has withdrawn back in until it expires.
+    [TestMethod]
+    public async Task ATokenIssuedBeforeTheWithdrawal_IsNotExchangedAfterIt()
+    {
+        await SetGrantAsync(granted: true);
+        var earlier = await GetUserTokenAsync();
+        await SetGrantAsync(granted: false);
+
+        var refused = await ExchangeAsync(earlier);
+
+        Assert.IsFalse(refused.Issued, refused.Body);
+    }
 }

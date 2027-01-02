@@ -158,7 +158,8 @@ internal sealed class PlatformConfiguration
         // the Portal has no user-management pages. Sent anyway, because the failure being prevented is
         // disagreement — the moment a Portal page renders an edit form the value has to already be there,
         // and "remember to wire the setting too" is the step that gets missed.
-        foreach (var component in PlatformComponents.Names)
+        // The MCP server is the exception: it only reads.
+        foreach (var component in PlatformComponents.Names.Where(name => name is not PlatformComponents.Mcp))
             manifest.Add(PlatformSetting.Literal(component, "UserManagement:Mode", options.UserManagement.Mode));
 
         // ── One person, seeded twice ──
@@ -264,6 +265,14 @@ internal sealed class PlatformConfiguration
         manifest.Add(PlatformSetting.Literal(
             "orchestrator", "Documentation:MaxFolderMegabytes", documentation.MaxFolderMegabytes.ToString(CultureInfo.InvariantCulture)));
         manifest.Add(PlatformSetting.Literal("orchestrator", "Documentation:SearchLanguage", documentation.SearchLanguage));
+
+        // ── AI tools ──
+        // Identity alone, which registers the address with the client everybody's tool signs in through (ADR006).
+        foreach (var (index, uri) in options.Mcp.RedirectUris.Index())
+        {
+            manifest.Add(PlatformSetting.Literal(
+                "identity", $"OpenIdConnect:Applications:lembos-mcp:AdditionalRedirectUris:{index}", uri));
+        }
 
         // ── Sample data ──
         // The Orchestrator alone, which seeds it. Where the emulators listen is this host's to say (AppHost.cs).

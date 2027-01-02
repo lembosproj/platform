@@ -12,8 +12,8 @@ namespace Lembos.Identity.Server.Infrastructure.Identity;
 /// <remarks>
 /// The browser is the session, not the application (ADR006). A browser's sign-in to this server is a
 /// <see cref="BrowserSession"/>, and each application it opens gets an authorization tagged with that session
-/// (<see cref="BrowserSessionProperty"/>). Tokens with no tag, from before the tagging or from a flow without a
-/// browser, are listed together as an unrecorded browser rather than hidden, because they are still signed in.
+/// (<see cref="BrowserSessionProperty"/>). Tokens with no tag belong to a tool that only borrowed a
+/// browser to sign in, such as the CLI or an AI tool. They are listed together, because they are still signed in.
 /// </remarks>
 internal sealed class SignedInSessions(
     UserManager<ApplicationUser> users,
@@ -27,7 +27,7 @@ internal sealed class SignedInSessions(
 
     /// <summary>
     /// The browsers signed in here, this one first and then the most recently active, each with what it has opened;
-    /// last, if any are left, the tokens no browser was recorded for.
+    /// last, if any are left, the tools signed in outside one.
     /// </summary>
     /// <param name="currentSession">This browser's session, so its row can say so.</param>
     public async Task<IReadOnlyList<SignedInBrowser>> ListAsync(
@@ -39,7 +39,7 @@ internal sealed class SignedInSessions(
         var subject = await users.GetUserIdAsync(user);
         var live = (await browsers.LiveForAsync(user.Id)).ToDictionary(session => session.Id, StringComparer.Ordinal);
 
-        // Keyed by browser session; the empty key holds what no browser was recorded for.
+        // Keyed by browser session; the empty key holds the tools'.
         var opened = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         var renewed = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
 
@@ -106,7 +106,7 @@ internal sealed class SignedInSessions(
         if (opened.ContainsKey(""))
         {
             ordered.Add(new SignedInBrowser(
-                SessionId: null, "Unrecorded browser", Icon: null, System: null, SystemIcon: null, Method: null,
+                SessionId: null, "Your tools", Icon: null, System: null, SystemIcon: null, Method: null,
                 Address: null, SignedInAt: null,
                 renewed.TryGetValue("", out var latest) ? latest : null, IsCurrent: false,
                 await ApplicationsAsync("", names, cancellationToken)));
@@ -264,7 +264,7 @@ internal sealed class SignedInSessions(
 }
 
 /// <summary>A browser signed in to this server, as the sessions table shows it.</summary>
-/// <param name="SessionId">Its browser session; null for the row of tokens that no browser was recorded for.</param>
+/// <param name="SessionId">Its browser session; null for the row of tools that are not in one.</param>
 /// <param name="Browser">"Chrome", from what it said it was when it signed in.</param>
 /// <param name="Icon">The browser's logo, or null to show a generic one.</param>
 /// <param name="System">"macOS", or null when it did not say.</param>

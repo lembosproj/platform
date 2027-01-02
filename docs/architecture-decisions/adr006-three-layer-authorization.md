@@ -271,9 +271,9 @@ These differences are deliberate:
   the Orchestrator, which are web clients signing people in rather than machines holding roles. How a key is minted,
   handed over and rotated is in the [Organization behaviors](../domain/organization/behaviors.md#a-machine-acts-on-the-platform).
 - **A client is budgeted at the token endpoint**, per address and per named client, so neither a guessing run from one
-  place nor one spread across addresses goes unbounded. A refresh or a code exchange spends those budgets only when it
-  fails, because every Portal session redeems through one client from a few addresses, and what such a grant can guess
-  at is the client's secret. The budgets are in [Rate limits](../platform-configuration.md#rate-limits).
+  place nor one spread across addresses goes unbounded. A refresh, a code exchange or a token exchange spends those
+  budgets only when it fails, because every Portal session, and every person's AI tool, redeems through one client from
+  a few addresses, and what such a grant can guess at is the client's secret. The budgets are in [Rate limits](../platform-configuration.md#rate-limits).
 - **A person reaches the API from a tool as themselves.** Every installation registers a public client for it,
   `lembos-cli`, with the device flow (RFC 8628) and refresh tokens: the tool shows a code, the person signs in at
   `/connect/verify` in a browser, second factor included, approves the client by name, and the tool receives a token
@@ -284,7 +284,7 @@ These differences are deliberate:
   stays the way a machine acts, because a pipeline should not act as whoever last signed it in. Pinned by
   `TokenEndpointTests`: the client starts a device sign-in, and a browser that is not signed in is sent to sign in
   before it can approve one.
-- **One client asks for every token.** The Worker, the Portal and a team's pipeline program all go through
+- **One client asks for every token.** The Worker, the Portal, the MCP server and a team's pipeline program all go through
   `Lembos.Identity.Client`, so what Identity requires of a request is met in one place, and a service account's token
   is shared by every call it makes. It is not published as a package: a team's own system signs the documented
   assertion with any JWT library.
@@ -297,8 +297,9 @@ These differences are deliberate:
   `OwnershipReachTests`, and by `DelegationTests` that a real token names the account). The person's side of it is
   consent, per person and per client: the grant is an OpenIddict permanent authorization — the row the consent screen
   writes — issued into the person's token as `may_act`, and the exchange is refused unless the subject token names the
-  client asking. The exchange reads the token, not the store: withdrawing a grant stops the next token, while one already
-  issued keeps its meaning until it expires, as every access token in the platform does.
+  client asking and the grant still stands. Withdrawing a grant also revokes the tokens issued under it, so the
+  Orchestrator refuses them once its introspection cache lets go, within half a minute by default
+  (`DelegationGrantsTests`, `DelegationTests`).
 - **An AI agent reads, for a person.** An agent acts through the AI Agent Runner, which has no authority alone and holds
   Viewer, so an agent reads what its person reads and changes nothing, even for an administrator
   (`MachineRoleReachTests`). If its role could write, an agent's change would take effect at once, before anybody looked
@@ -306,6 +307,19 @@ These differences are deliberate:
   refused every command that only a read permission guards (`PermissionBehavior`). An audit entry names the acting
   account beside the person, so a change made for somebody is never read as their own, and an agent's requests have
   limits of their own (ADR009).
+- **A person's AI tool signs in as them, and its token is good at the MCP server alone.** Every installation that
+  publishes an MCP server registers one public client for all AI tools, `lembos-mcp`, with the authorization code flow
+  and PKCE. Its token names the MCP server as its only API, so the Orchestrator refuses it: a token taken from a tool's
+  files reaches nothing but the same read tools. The MCP server exchanges it, and the delegated token never leaves the
+  platform. The consent screen names the AI Agent Runner and the address the person is sent back to. It is shown
+  at every sign-in: all tools are one client, so an answer remembered for one would let in another that nobody was asked
+  about. Withdrawing the AI Agent Runner on the account page signs every tool out, and agreeing to a new one does not
+  bring an old one back (`DelegationGrantsTests`). As with `lembos-cli`, a tool stays signed in when the person signs out
+  of the browser, and "sign out everywhere else" ends it.
+- **A tool on the person's own machine works at once; a hosted one waits for the operator.** The addresses a sign-in may
+  return to are fixed. The loopback ones are registered everywhere, since only a program on that machine receives them.
+  A hosted tool's address belongs to another company, which then reads the platform for whoever agrees, so an operator
+  adds it ([AI tools](../platform-configuration.md#ai-tools)). Pinned by `McpClientTests`.
 - **What the platform does itself is under permissions of its own.** Driving a workflow's steps, obtaining a secret
   for one purpose, recording what a check answered, sweeping what retention has made due — a person doing any of these
   would be a defect, not a decision. So these permissions are a set apart, in the `internal` scope

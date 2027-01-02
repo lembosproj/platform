@@ -47,6 +47,9 @@ public abstract class PortalTestContext : BunitContext
     /// </summary>
     protected Dictionary<Type, string> Refusals { get; } = [];
 
+    /// <summary>The MCP server the installation runs, or null for none.</summary>
+    protected virtual string? McpUrl => "https://mcp.test/mcp";
+
     protected PortalTestContext()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -68,7 +71,7 @@ public abstract class PortalTestContext : BunitContext
         Services.AddScoped<InboxFeed>();
         Services.AddSingleton(Inert.Of<ISpecDocumentFetcher>());
         Services.AddScoped(_ => new ApiConsoleRunner(Inert.Of<IHttpClientFactory>()));
-        Services.AddSingleton(new PlatformApiAddress("https://orchestrator.test/graphql"));
+        Services.AddSingleton(new PlatformApiAddress("https://orchestrator.test/graphql", McpUrl));
 
         Authorization = AddAuthorization();
         Authorization.SetAuthorized("reader@lembos.test");

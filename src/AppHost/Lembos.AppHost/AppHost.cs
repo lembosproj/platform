@@ -341,6 +341,28 @@ var orchestrator = platform.AddService<Projects.Lembos_Orchestrator_Api>("orches
         }
     });
 
+// ── MCP server ──
+// What a person's AI tool connects to (ADR009). It holds the AI Agent Runner's key, which acts only for a person who
+// agreed, and no data of its own.
+var mcp = platform.AddService<Projects.Lembos_Mcp_Server>("mcp")
+    .WithIconName("Bot", IconVariant.Regular)
+    .WithDisplayOrder(17)
+    .WithTags("platform")
+    .WithReference(identity)
+    .WaitFor(identity)
+    .WithReference(orchestrator)
+    .WaitFor(orchestrator);
+
+mcp.WithAppSettings(settings =>
+{
+    settings.AddSection("Mcp", mcpSection => mcpSection.Add("Url", platform.Gateway.OriginOf("mcp", mcp)));
+    settings.AddSection("Identity", identitySection =>
+    {
+        identitySection.Add("Url", platform.Gateway.OriginOf("identity", identity));
+        identitySection.Add("AgentRunnerPrivateKey", PrivateKeyOf(BuiltInServiceAccounts.AgentRunner));
+    });
+});
+
 // ── Portal ──
 // An OAuth client of Identity and a caller of the Orchestrator. It owns no database.
 var portal = platform.AddService<Projects.Lembos_Portal_WebApp>("portal")
@@ -368,7 +390,10 @@ var portal = platform.AddService<Projects.Lembos_Portal_WebApp>("portal")
         // Where a person's own tools reach the API, which the API page shows them. The Portal itself calls the
         // Orchestrator by service discovery; this is the address a script outside the platform uses.
         settings.AddSection("PlatformServices", services =>
-            services.Add("OrchestratorPublic", platform.Gateway.OriginOf("orchestrator", orchestrator)));
+        {
+            services.Add("OrchestratorPublic", platform.Gateway.OriginOf("orchestrator", orchestrator));
+            services.Add("McpPublic", platform.Gateway.OriginOf("mcp", mcp));
+        });
 
         // Its own certificate, not Identity's. The two key rings protect different things in different
         // stores and there is no operation that needs one to read the other — sharing one would only mean a
@@ -498,6 +523,8 @@ identity.WithAppSettings(settings =>
                 client.Add("BaseUrl", platform.Gateway.OriginOf("portal", portal)));
             applications.AddSection("orchestrator", client =>
                 client.Add("BaseUrl", platform.Gateway.OriginOf("orchestrator", orchestrator)));
+            applications.AddSection("lembos-mcp", client =>
+                client.Add("BaseUrl", platform.Gateway.OriginOf("mcp", mcp)));
         });
     });
 });

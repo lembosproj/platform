@@ -366,7 +366,47 @@ person on a shared machine finds none of them. A session ended elsewhere leaves 
 browser. A mutation, which the playground refuses, can be copied as a cURL command from the playground or from the
 reference, to run with a token of the person's own. The page shows where a person's own tools reach the API, from
 the Portal's `PlatformServices:OrchestratorPublic`, which the app host and the chart set to the Orchestrator's public
-origin.
+origin. Where `PlatformServices:McpPublic` names an MCP server, it also shows the settings to copy into an AI tool.
+
+### AI tools read through an MCP server generated from the public schema
+
+A person's AI tool connects to the platform over MCP, at `/mcp` on a host of its own. The tools are the public schema's
+queries, generated when the server starts from the copy of the contract it ships with, so a new query becomes a tool
+without code written for it. Only a short introduction to the tools is written by hand:
+
+- **Only queries become tools.** A mutation does not, and the account the server acts through could not run one (ADR006).
+- **Names, descriptions and accepted values are the schema's.** A query without a description gets a plain one made from
+  its name. A closed set is listed to the agent before it tries a value.
+- **A tool is offered only if the person may call it.** The schema names the permission of each query, and the token
+  the server acts with carries the permissions. A field the person may not read is left out of the query.
+  The list is marked as this person's alone and kept for a minute. A change to what they may do reaches it with the next
+  token, within five minutes, and reaches a call as soon as it reaches any other.
+- **An answer is small enough for a model to read.** One item comes with its own fields, and what it relates to as an
+  id and a name. A list comes as short rows, 25 unless asked and 50 at most, with the total and the cursor for more. A
+  long text is cut, and the answer says how many characters were left out.
+- **A refusal is an answer.** It carries the field and the server's message, so an agent corrects the call. A spent
+  limit says when to ask again.
+
+Every generated query is checked and priced against the real schema by `ReadToolQueryTests`, so one the API would refuse
+as too costly fails the build and not the person asking.
+
+**The server is a service of its own,** in `Lembos.Mcp.Server`, and the tools are a library, `Lembos.Mcp.Tools`. It holds
+no data: it calls the public API as any client does, so every rule and limit is the Orchestrator's. Each request stands
+alone, so any replica answers it. It refuses a request that another site's page sent, and a token given anywhere but in
+the header.
+
+Rejected:
+
+- **Serving MCP from the Orchestrator.** One service fewer, but the process that holds the platform's state would also
+  hold a surface made for programs outside the platform, and a key to act for people. A tool's token would be one the
+  Orchestrator accepts. The MCP specification and its SDK also change faster than the API, and the SDK needs newer
+  packages than the rest of the platform uses.
+- **Tools written by hand for chosen tasks.** They drift from the schema, and every new operation waits for one.
+- **The CLI as an MCP server on the person's machine.** The agent's calls would be the person's own, so the audit log
+  could not tell them apart. Each person would install it, and a tool that runs in a browser could not use it. The tools
+  are in a library so that a CLI can still serve them to a tool that has no sign-in.
+- **No MCP, with agents sending GraphQL.** It works, and nothing stops it. But each person would hand their agent a token
+  that is good for everything they may do.
 
 ### What the contract promises
 
@@ -557,6 +597,7 @@ without a database running.
 - One read model per aggregate, so there is no question which shape to use for which screen.
 - The published artifact is a file, so a consumer references nothing of the server's.
 - A document asking for a missing field fails the consumer's build, not its first request.
+- A new query is a tool an AI agent can use, with its description and accepted values, as soon as it is published.
 - A mutation's refusal is typed: a client tells a validation failure from a rule it broke or a lost race by the error's
   type, and a typed error for one rule can join later without breaking anyone.
 - A caller paging a list while rows are added neither skips a row nor sees one twice, and still gets the numbers of the
@@ -593,6 +634,8 @@ without a database running.
 - **Every listener is TLS**, so the ingress controller has to speak HTTPS to the services and verify them.
   The chart configures ingress-nginx and Traefik, and Gateway API through `BackendTLSPolicy`; another
   controller takes its equivalent from the deployment's own ingress annotations.
+- **Generated tools are many.** Somebody who may read everything is offered about a hundred, and a tool that loads every
+  description at once spends a good part of its context on them. A short set written by hand would cost it less.
 - **The public schema has no subscriptions.** A person's own tool cannot hold a stream; a CLI following a step pages
   its transcript by query (`stepTranscript`).
 

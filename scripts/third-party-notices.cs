@@ -2,7 +2,7 @@
 // through third-party-notices.sh or .cmd, which restore the services first.
 //
 // Apache 2.0, MIT and the other licences of what the images include allow redistribution on one condition: their
-// notices go with the copy. The images hold every package the five services restore, so the file is written from
+// notices go with the copy. The images hold every package the six projects restore, so the file is written from
 // those restore graphs rather than kept by hand, and a dependency bump that adds a package adds its notice.
 //
 // The output carries no date, so running it again with nothing changed changes nothing.
@@ -19,6 +19,7 @@ string[] services =
     "src/Orchestrator/Lembos.Orchestrator.Api",
     "src/Portal/Lembos.Portal.WebApp",
     "src/Identity/Lembos.Identity.Server",
+    "src/Mcp/Lembos.Mcp.Server",
     "src/Worker/Lembos.Platform.Worker",
     "src/Setup/Lembos.Setup"
 ];
@@ -115,8 +116,8 @@ output.Append($"""
     Lembos is licensed under the Apache License 2.0 (LICENSE, NOTICE). It includes and ships software from other
     people, under their own licences. Their notices are below, or in the files this one points to.
 
-    Written by scripts/third-party-notices.sh from the restore graphs of the five services an image is built from
-    (Orchestrator, Portal, Identity, Worker, Setup). Run it again after changing a package.
+    Written by scripts/third-party-notices.sh from the restore graphs of the six projects an image is built from
+    (Orchestrator, Portal, Identity, MCP, Worker, Setup). Run it again after changing a package.
 
 
     1. Code and assets copied into this repository
@@ -131,7 +132,7 @@ foreach (var line in phosphor.Split('\n'))
 
 output.Append("""
 
-    - Devicons (MIT), the OpenTofu symbol (MPL-2.0) and the OCI logo: the vendor and product logos in
+    - Devicons and Devicon (MIT), the OpenTofu symbol (MPL-2.0) and the OCI logo: the vendor and product logos in
       src/Shared/Lembos.Components/wwwroot/brands/ and src/Identity/Lembos.Identity.Server/wwwroot/icons/devicons/.
       Their notices are the LICENSE files in those folders, served with them.
 

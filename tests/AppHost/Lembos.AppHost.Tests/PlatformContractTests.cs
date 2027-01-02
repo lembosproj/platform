@@ -327,6 +327,22 @@ public class PlatformContractTests
         Assert.Contains("maxAbsolute", FailureFrom(negative, Secrets()));
     }
 
+    // ── AI tools ──
+
+    // Why: Identity refuses it too, but by its own setting's name, which the operator never wrote.
+    [TestMethod]
+    [DataRow("/callback")]
+    [DataRow("http://tool.example.org/callback")]
+    [DataRow("https://tool.example.org/callback#done")]
+    [DataRow("editor://tool/callback")]
+    public void AnAddressNoAiToolCouldReturnTo_IsRefusedByTheNameTheOperatorWrote(string address)
+    {
+        var options = Valid();
+        options.Mcp.RedirectUris = [address];
+
+        Assert.Contains("platform:mcp:redirectUris", FailureFrom(options, Secrets()));
+    }
+
     // ── Installation credentials ──
 
     // Why: declaring a credential is what makes its secret required, so the refusal names the entry and the command

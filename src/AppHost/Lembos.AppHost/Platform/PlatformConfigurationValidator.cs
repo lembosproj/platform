@@ -28,6 +28,7 @@ internal static class PlatformConfigurationValidator
         ValidateAudit(platform, failures);
         ValidateDrift(platform, failures);
         ValidateDocumentation(platform, failures);
+        ValidateMcp(platform, failures);
         ValidateSampleData(platform, failures);
         ValidateSignIn(platform, failures);
         ValidateCredentials(platform, failures);
@@ -157,6 +158,21 @@ internal static class PlatformConfigurationValidator
         {
             failures.Add(
                 $"platform:drift:interval is {platform.Drift.Interval}. It must be zero, to turn the sweep off, or more.");
+        }
+    }
+
+    private static void ValidateMcp(PlatformConfig platform, List<string> failures)
+    {
+        // Identity refuses these too, as it starts. Said here by the name the operator wrote.
+        foreach (var uri in platform.Mcp.RedirectUris)
+        {
+            if (!Uri.TryCreate(uri, UriKind.Absolute, out var address) || address.Scheme != Uri.UriSchemeHttps
+                || address.Fragment.Length > 0)
+            {
+                failures.Add(
+                    $"platform:mcp:redirectUris contains '{uri}'. It must be a whole https address, such as "
+                    + "https://claude.ai/api/mcp/auth_callback, without a fragment.");
+            }
         }
     }
 

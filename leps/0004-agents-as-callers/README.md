@@ -34,7 +34,8 @@ platform's.
 Most of this exists. The AI Agent Runner is a declared service account that can act only for a person, by token
 exchange with that person's consent, with the intersection of both their authorities. It only reads, the audit log
 names it beside the person, and its requests have limits of their own (ADR006, ADR009). One query gives an
-overview of a component or a resource (ADR005), and its documentation is searched and read with the commit it is from
+overview of a component or a resource (ADR005). An MCP server, generated from the public schema, offers a person's AI tool
+what that person may read (ADR009). A component's documentation is searched and read with the commit it is from
 ([ADR021](../../docs/architecture-decisions/adr021-documentation-from-team-repositories.md)). Changes are versions,
 checked when published. Previews plan against the live account. Releases wait at gates and approvals (ADR015). Work
 runs in Temporal and is retried safely (ADR007, ADR012). Refusals are keyed by field, and the schema lists every closed
@@ -42,7 +43,7 @@ set's values (ADR008, ADR009).
 
 This LEP adds what an agent needs to use that well:
 
-1. an MCP server, generated from the public GraphQL schema, served to MCP clients for the person signed in;
+1. propose tools on the MCP server, beside the read tools it has;
 2. a **change set**: one reviewable, content-addressed proposal in place of a chain of separate commands;
 3. agents as a fact policy can ask about;
 4. one structured **next step** for every run that ended short;
@@ -95,40 +96,20 @@ It is risky for four reasons, which this LEP answers one by one:
 
 ## Proposal
 
-### 1. An agent acts through the AI Agent Runner, for a person
+### 1. The AI Agent Runner may propose
 
-An agent signs in as the person, through Identity, and the person consents to the AI Agent Runner acting for them, per
-client, as the consent screen already records (`may_act`, ADR006). The MCP server exchanges the person's token for a
-delegated one (RFC 8693). Its authority is the intersection of the person's and the account's, permissions and reach,
-as every delegated request is today. Archiving or locking the person ends the agent's access within an access token's
-life.
+An agent acts for a person through the AI Agent Runner, with the intersection of both their authorities (ADR006). The
+account holds Viewer until the propose phase, which gives it what proposing needs and nothing that starts work.
 
-The account holds Viewer until the propose phase, which gives it what proposing needs and nothing that starts work.
+### 2. Propose tools, and sign-in with no client id
 
-### 2. An MCP server generated from the public schema
+The MCP server and its read tools are in place, generated from the public schema (ADR009). Two things are added to it:
 
-The tools are the public schema's operations, generated, never written by hand:
-
-- **A query is a read tool,** and a mutation that only drafts or previews is a **propose** tool. A mutation that starts
+- **A mutation that only drafts or previews is a propose tool,** generated as the read tools are. A mutation that starts
   work, such as a release or an apply, is not a tool. That work starts only from an approved change set.
-- **A tool's description is the operation's,** and each argument's description and accepted values come from the
-  schema (`@acceptedValues`, enums). A closed set an agent may answer from is listed to it before it tries.
-- **A tool is offered only if the person's token may call it.** The operation's required permission is known, so
-  listing tools never offers what would be refused.
-- **A refusal comes back as data:** the field it is about and the server's message, keyed as the Portal reads it. An
-  agent corrects the field rather than retrying the whole call.
-
-- **A read tool's answer is small enough to read.** One item comes with its own fields whole and what it relates to as
-  an id and a name. A list comes as short rows, 25 unless asked and 50 at most, with the total and the cursor for more.
-  A field the person may not read is left out.
-
-**The server is hosted:** a service and an image of its own, at its own address behind the gateway. A person adds one
-address to their tool and installs nothing, and the delegated token never leaves the platform. An MCP client signs in
-with the authorization the MCP specification uses (OAuth 2.1 with PKCE), which Identity already serves. The MCP
-server adds a public client for it, `lembos-mcp`. Its token is accepted by the MCP server alone, which exchanges it. The Portal's
-API page shows the settings to copy into a tool. Signing in with no client id to type (Client ID Metadata Documents)
-comes after, limited to a list of trusted tools. The tools are in a library of their own, so the CLI can serve the same
-ones later.
+- **Signing in with no client id to type** (Client ID Metadata Documents), limited to a list of trusted tools. Each tool
+  is then a client of its own, so the account page names it, such as Claude Code, and a person can withdraw one tool and
+  keep the others.
 
 ### 3. Change sets
 
@@ -228,7 +209,6 @@ references to secrets, never their values, so neither a page nor the assistant h
 
 | Schema | Tool | Offered when |
 | --- | --- | --- |
-| A query | read | the token holds its permission |
 | A mutation that drafts, previews or proposes a change set | propose | the token holds its permission |
 | A mutation that starts work, approves or applies | none | never: it runs from an approved change set |
 | A field's description, `@acceptedValues`, an enum | the tool's and argument's description | always |
@@ -261,7 +241,7 @@ person may not call is never offered, because the tool that drafts it is not off
 ### What changes in the decisions in force
 
 - ADR006: "came from an agent" is a policy fact.
-- ADR009: the MCP server is a second published surface generated from the first, never written beside it.
+- ADR009: a mutation that only drafts or previews is a tool too.
 - ADR012 and ADR015: a change set runs as one workflow and reaches the release graph as a release does.
 - ADR017: a page offers the assistant's panel, and a sheet can open with a draft's values.
 - ADR011: a model API is a target type; a cloud target's model service is reached with its existing credential; a
@@ -271,8 +251,7 @@ person may not call is never offered, because the tool that drafts it is not off
 
 Each phase is useful on its own, and none changes how a person's change is checked.
 
-1. **Read.** The MCP server with read tools only, signed in as the person through the AI Agent Runner, and its part of the
-   chart. lembos.dev's `llms.txt`.
+1. **Read,** what is left of it: the MCP server's part of the chart, and lembos.dev's `llms.txt`.
 2. **Sign-in with no client id to type,** for a list of trusted tools.
 3. **Propose.** Propose tools, change sets, the policy fact, and one next step for a run that ended short.
 4. **The Portal's assistant** (section 9), with model access through execution targets (section 8): the first agent
@@ -290,21 +269,12 @@ migration of its own.
 - ADR005 (an entity's overview), ADR006 (delegation, the AI Agent Runner, the audit log), ADR009 (the
   published schema, rate limits), ADR011 (targets and credentials), ADR012 (workflows), ADR015 (releases and gates),
   ADR018 (sources and checks), ADR020 (webhooks), ADR021 (documentation).
-- The MCP specification's authorization, which Identity's OAuth 2.1 and PKCE support already covers.
+- The MCP specification's Client ID Metadata Documents, for signing in with no client id to type.
 
 ## Alternatives
 
-- **Tools written by hand for chosen tasks.** Fewer and easier for a model to pick from, but they drift from the schema
-  and every new operation waits for one. Rejected as the base; curated task tools could be added on top of the
-  generated ones later, each built from them.
 - **Agents as service accounts with roles of their own.** Simpler to issue, but no person answers for what the agent
   does, and its authority does not follow the person's. ADR006's delegation already answers both.
-- **The CLI as a local MCP server, signed in as the person.** The quickest to build, through the device flow `lembos-cli`
-  already has. But the agent's calls are then the person's own: the audit log cannot tell them apart, and no policy can
-  ask whether an agent made a change. Each person also installs it and keeps it up to date, and a tool that runs in a
-  browser cannot use it. Kept as a fallback for tools that cannot do OAuth, over the same library of tools.
-- **No MCP: agents call GraphQL directly.** Works today, and a capable agent can read the schema. MCP adds discovery,
-  per-tool descriptions and sign-in that the clients already support, at little cost because the tools are generated.
 - **Approving each command an agent sends.** Keeps today's commands, but a person approves many small things without
   seeing them together, and nothing stops a chain from being half done. The change set is one decision over the whole.
 - **Agents hold their own model keys.** Simplest for whoever runs an agent, but each key is a secret outside the

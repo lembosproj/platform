@@ -6,7 +6,7 @@ namespace Lembos.Identity.Server.Infrastructure.Identity;
 
 /// <summary>
 /// The address's and the client's budgets for failed redemptions of what Identity issued: a refresh token, a sign-in's
-/// code. Once a budget is spent, the next redemption is refused ahead of OpenIddict.
+/// code, a person's token exchanged by a machine. Once a budget is spent, the next redemption is refused ahead of OpenIddict.
 /// </summary>
 /// <remarks>
 /// Only failures count, because every Portal session redeems through one client from a few addresses (ADR006). A

@@ -1,7 +1,7 @@
 # Lembos — guide for Claude
 
 Lembos is an Internal Developer Platform on .NET 10 and Aspire. The Orchestrator is the only writer
-of platform business state; the Portal, Identity Server and Platform Worker are its callers. Read
+of platform business state; the Portal, Identity Server, MCP Server and Platform Worker are its callers. Read
 [README.md](./README.md) for the project table, `docs/getting-started.md` to run it, and
 `docs/platform-configuration.md` for the contract the services share.
 
@@ -33,7 +33,7 @@ dotnet test --project tests/<Project> --filter "FullyQualifiedName~ApiTests"
 dotnet test --solution Lembos.slnx                      # everything; integration tests need Docker
 aspire start / aspire stop                              # run the platform (Docker must be up)
 aspire agent init --agents claude --scope global --skills playwright-cli,dotnet-inspect  # optional skills, per user
-./scripts/build-images.sh --tag dev                     # the five images (src/*/Dockerfile)
+./scripts/build-images.sh --tag dev                     # the six images (src/*/Dockerfile)
 ```
 
 The `ci-check` skill runs the same gates as `.github/workflows/pr-validation.yml`.

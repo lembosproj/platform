@@ -366,12 +366,26 @@ internal sealed class OpenIdConnectSeeder(
             descriptor.RedirectUris.Add(uri);
         }
 
+        foreach (var uri in options.AllRedirectUris)
+        {
+            descriptor.RedirectUris.Add(new Uri(uri, UriKind.Absolute));
+        }
+
         foreach (var uri in BuildUris(origins, options.PostLogoutRedirectPaths))
         {
             descriptor.PostLogoutRedirectUris.Add(uri);
         }
 
         ApplyPermissions(descriptor, options);
+
+        if (options.ResourcePath is { Length: > 0 } resourcePath)
+        {
+            foreach (var resource in BuildUris(origins, [resourcePath]))
+            {
+                descriptor.Permissions.Add(
+                    OpenIddictConstants.Permissions.Prefixes.Resource + resource.AbsoluteUri);
+            }
+        }
 
         if (options.RequireProofKeyForCodeExchange &&
             options.GrantTypes.Contains(OpenIddictConstants.GrantTypes.AuthorizationCode))

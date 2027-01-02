@@ -70,6 +70,9 @@ public static partial class EnvironmentQueries
         await mediator.SendAsync<ListEnvironmentStagesQuery, IReadOnlyList<EnvironmentStageModel>>(
             new ListEnvironmentStagesQuery(), cancellationToken);
 
+    /// <summary>
+    /// One environment by its qualified name, <c>namespace/name</c>. A bare name means the default namespace.
+    /// </summary>
     [Operation<GetEnvironmentByNameQuery>]
     public static async Task<EnvironmentModel?> GetEnvironmentByNameAsync(
         string name,

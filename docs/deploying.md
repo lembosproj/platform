@@ -3,11 +3,11 @@
 Each deployable project has its own `Dockerfile`, on Microsoft's chiseled .NET images, and the whole of what
 a Kubernetes installation pulls is published by the `Release` workflow:
 
-| Package                                                                             | What                                                        |
-|-------------------------------------------------------------------------------------|-------------------------------------------------------------|
-| `ghcr.io/lembosproj/platform/{identity,orchestrator,portal,worker,setup}:<version>` | The five images, for `linux/amd64` and `linux/arm64`        |
-| `ghcr.io/lembosproj/platform/values-schema:<version>`                               | The platform contract, as an OCI artifact                   |
-| `ghcr.io/lembosproj/platform/ci:<version>`                                          | The program CI pipelines run, one file per runner platform  |
+| Package                                                                                 | What                                                       |
+|-----------------------------------------------------------------------------------------|------------------------------------------------------------|
+| `ghcr.io/lembosproj/platform/{identity,mcp,orchestrator,portal,worker,setup}:<version>` | The six images, for `linux/amd64` and `linux/arm64`        |
+| `ghcr.io/lembosproj/platform/values-schema:<version>`                                   | The platform contract, as an OCI artifact                  |
+| `ghcr.io/lembosproj/platform/ci:<version>`                                              | The program CI pipelines run, one file per runner platform |
 
 Every one carries a provenance attestation and, for the images, an SBOM, and every one is signed with the
 workflow's own identity through cosign, so a chart can refuse an artifact that was not built here.
