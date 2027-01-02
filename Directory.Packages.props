@@ -122,7 +122,7 @@
     <PackageVersion Include="OpenIddict.Quartz" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.AspNetCore" Version="$(OpenIddictVersion)" />
     <PackageVersion Include="OpenIddict.Validation.SystemNetHttp" Version="$(OpenIddictVersion)" />
-    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.10.1" />
+    <PackageVersion Include="Quartz.Extensions.Hosting" Version="4.11.0" />
   </ItemGroup>
   <ItemGroup Label="MCP Packages">
     <!--
