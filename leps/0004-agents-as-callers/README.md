@@ -155,7 +155,7 @@ needs a person's approval", and the release graph's gates enforce it as they enf
 ### 5. One next step for a run that ended short
 
 A run that failed, was cancelled, was interrupted or drifted carries one structured next step: what it does, why, and
-whether it needs a new approval. [LEP 0003](../0003-moving-an-environment/README.md) designs it for people; this LEP
+whether it needs a new approval. It is built ([ADR012](../../docs/architecture-decisions/adr012-workflows.md)); this LEP
 uses it. An agent proposes the next step as a change set; a person sees the same step in the Portal.
 
 ### 6. The platform's own documentation
@@ -290,8 +290,6 @@ migration of its own.
 - ADR005 (an entity's overview), ADR006 (delegation, the AI Agent Runner, the audit log), ADR009 (the
   published schema, rate limits), ADR011 (targets and credentials), ADR012 (workflows), ADR015 (releases and gates),
   ADR018 (sources and checks), ADR020 (webhooks), ADR021 (documentation).
-- LEP 0003 (moving an environment), whose one next step for a run that ended short is the one section 5 uses. It is
-  designed for people there first.
 - The MCP specification's authorization, which Identity's OAuth 2.1 and PKCE support already covers.
 
 ## Alternatives

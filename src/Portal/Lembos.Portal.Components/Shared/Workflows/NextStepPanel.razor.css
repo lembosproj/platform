@@ -1,13 +1,9 @@
-/* The step notice's tinted box, in the warning tone: what to do after a failure, not the failure itself. */
+/* In the warning tone: what to do after a failure, not the failure itself. What opens it draws the frame. */
 .wf-next {
     --wf-next: var(--mud-palette-warning);
     display: flex;
     flex-direction: column;
     gap: .5rem;
-    padding: .625rem .75rem;
-    border: 1px solid color-mix(in srgb, var(--wf-next) 45%, transparent);
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--wf-next) 6%, transparent);
     font-size: .8125rem;
 }
 
@@ -65,4 +61,9 @@
     flex-wrap: wrap;
     gap: .5rem;
     padding-top: .125rem;
+}
+
+/* Nothing is offered: a note, not something to act on. */
+.wf-next-none {
+    --wf-next: var(--mud-palette-text-secondary);
 }

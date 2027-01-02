@@ -126,6 +126,7 @@ public class StateCommandsTests
         var file = await new StateFileRepository(reading).GetByAddressAsync(access.Address);
         Assert.IsNull(file!.Lock);
         Assert.AreEqual(1, file.Latest!.Serial);
+        Assert.IsTrue(file.HoldsNothing);
     }
 
     // Why: a state that does not say its serial and lineage cannot be checked against what is kept, and would replace
@@ -144,6 +145,17 @@ public class StateCommandsTests
                 .Handle(new WriteStateCommand(access.Address, access.Password, "lock-1", "{}"u8.ToArray()), CancellationToken.None)
                 .AsTask()));
     }
+
+    // Why: a teardown waits out no grace where a state records no resources. Data sources are only read, so they do not
+    // count; and a state in a shape this does not know must read as unknown, never as empty.
+    [TestMethod]
+    [DataRow("""{"resources":[]}""", 0)]
+    [DataRow("""{"resources":[{"mode":"data","instances":[{}]}]}""", 0)]
+    [DataRow("""{"resources":[{"mode":"managed","instances":[{},{}]},{"mode":"data","instances":[{}]},{"mode":"managed","instances":[{}]}]}""", 3)]
+    [DataRow("""{"resources":[{"mode":"managed"}]}""", null)]
+    [DataRow("""{"modules":[]}""", null)]
+    public void AStatesResources_AreCounted_WithoutItsDataSources(string state, int? expected) =>
+        Assert.AreEqual(expected, StateRequestReader.CountResources(Encoding.UTF8.GetBytes(state)));
 
     // Why: work that ended without releasing its lock leaves all work after it refused; releasing it is somebody's
     // act, and refused where nothing is kept.

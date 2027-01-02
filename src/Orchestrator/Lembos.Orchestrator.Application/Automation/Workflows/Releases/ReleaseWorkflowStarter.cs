@@ -7,6 +7,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Delivery;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.SeedWork;
@@ -21,7 +22,8 @@ internal sealed class ReleaseWorkflowStarter(
     IBlueprintReader blueprints,
     IWorkloadInstanceReader workloadInstances,
     IInstanceSpecReader specs,
-    IComponentReader components)
+    IComponentReader components,
+    IStateFileReader stateFiles)
 {
     private readonly Dictionary<Guid, DeliveryEnvironment?> _environments = [];
 
@@ -60,7 +62,7 @@ internal sealed class ReleaseWorkflowStarter(
         var level = spec.Type == InstanceSpecType.Component ? InstanceType.Component : InstanceType.Resource;
 
         var departures = (await ReleaseDepartureResolver.OfVersionAsync(
-                spec, version, path, workloadInstances, specs, environments, components, ct))
+                spec, version, path, workloadInstances, specs, environments, components, stateFiles, ct))
             .Where(departure => departure.Action is ReleaseDepartureAction.Destroy or ReleaseDepartureAction.Uninstall)
             .ToLookup(departure => departure.EnvironmentId);
 
@@ -244,7 +246,7 @@ internal sealed class ReleaseWorkflowStarter(
             blueprintVersionRef,
             standing?.EnvironmentVersionRef ?? placement.Desired.EnvironmentVersionRef,
             standing?.SpecVersionRef ?? placement.Desired.InstanceSpecVersionRef,
-            placement.GraceBeforeDestroy(departure.Retention),
+            departure.Grace,
             snapshot,
             after);
     }

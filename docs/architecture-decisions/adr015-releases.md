@@ -73,6 +73,10 @@ version, so a build shipped again is `-r2`, and a subject renamed away leaves it
 successor named like it takes the next revision. A name is unique among releases, and a long subject's name is cut
 short, never its version or revision.
 
+Putting one placement right is no release. The version in force is redeployed there, with no name, no revision and no
+path ([ADR012](./adr012-workflows.md)), and only the version already released to that placement is: a newer one comes
+along its path alone.
+
 The name is the release's identifier; a page lists the release by its title, which leaves out the subject the page
 already names ([ADR012](./adr012-workflows.md)). A resource's says its spec version ("Release 1.0.0"), and a
 component's its build and the spec version it ships with ("Release 1.1.0 with spec 1.0.0"): a component's build is

@@ -61,6 +61,7 @@ public class TeardownTests
             new InstanceSpecRepository(context),
             new BlueprintRepository(context),
             new GroupExecutionRepository(context),
+            new StateFileRepository(context),
             new TestOwnershipGuard());
 
     /// <summary>What the instance page reads before it offers Tear down.</summary>
@@ -233,6 +234,86 @@ public class TeardownTests
         Assert.IsNull(((TeardownStepGroup)workflow.InstanceStepGroups.Single()).Grace);
         Assert.IsNull(ran.Single().FindStep(InstanceWorkflow.Keys.Grace));
         Assert.IsNull(ran.Single().NotBefore);
+    }
+
+    /// <summary>The state Lembos keeps at <paramref name="address"/>, whose latest version records this many resources.</summary>
+    private async Task KeepStateAsync(string address, int? resources)
+    {
+        var file = new StateFile(address, null);
+        var held = file.TryLock(new StateLock("lock", "{}", Guid.CreateVersion7(), DateTimeOffset.UtcNow));
+        file.Write(
+            new StateVersion(
+                1, "lineage", 3, "sha256:" + new string('1', 64), "file::states/kept", held.HolderId, DateTimeOffset.UtcNow, resources),
+            "lock");
+        file.Unlock("lock");
+
+        _database.Context.StateFiles.Add(file);
+        await _database.Context.SaveChangesAsync();
+    }
+
+    // Why: a state that records no resources has nothing a grace could protect, though something stood there once. The
+    // wait would only hold up the environment's teardown. A state whose resources could not be counted keeps its wait:
+    // read as empty, it would lose a database a person could still have saved.
+    [TestMethod]
+    [DataRow(0, false)]
+    [DataRow(2, true)]
+    [DataRow(null, true)]
+    public async Task AGraceIsWaitedOut_OnlyWhereTheStateMayRecordResources(int? resources, bool waits)
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false), built: true);
+        await KeepStateAsync("env/eu/resource", resources);
+
+        // When
+        var (workflow, ran) = await ReadAsync(await TearDownAsync(scenario, placed.Id));
+
+        // Then
+        Assert.AreEqual(waits, ((TeardownStepGroup)workflow.InstanceStepGroups.Single()).Grace is not null);
+        Assert.AreEqual(waits, ran.Single().NotBefore is not null);
+    }
+
+    // Why: a teardown can destroy everything and then fail. Torn down again, it would wait out the whole grace a second
+    // time for a state that is empty by now.
+    [TestMethod]
+    public async Task ATeardownRetried_WhereTheStateIsEmptyByNow_WaitsOutNoSecondGrace()
+    {
+        // Given
+        var scenario = await DeliveryScenario.SeedAsync(_database);
+        var placed = await PlaceResourceAsync(scenario, new RetentionPolicy(false, TimeSpan.FromDays(7), false), built: true);
+        var id = await TearDownAsync(scenario, placed.Id);
+
+        await using (var writing = _database.NewContext())
+        {
+            var workflow = (await new WorkflowRepository(writing).GetAsync(id))!;
+            var execution = (await new GroupExecutionRepository(writing).ListForAttemptAsync(id, 1)).Single();
+            execution.Cancel("The Worker stopped.", null);
+            workflow.EndAttempt(1, AttemptStatus.Failed, null, null);
+            await writing.SaveChangesAsync();
+        }
+
+        await KeepStateAsync("env/eu/resource", resources: 0);
+
+        // When
+        await using (var writing = _database.NewContext())
+        {
+            await new RetryWorkflowCommandHandler(
+                    new WorkflowRepository(writing), new EnvironmentRepository(writing), DeliveryScenario.Subjects(writing),
+                    new WorkloadInstanceRepository(writing), new StateFileRepository(writing), DeliveryScenario.Redeploy(writing),
+                    new TestOwnershipGuard(),
+                    new InstanceWorkflowStarter(
+                        new WorkflowRepository(writing), new GroupExecutionRepository(writing), DeliveryScenario.PolicyCheck(writing)),
+                    new TestPrincipal(scenario.ActorId))
+                .Handle(new RetryWorkflowCommand(id), CancellationToken.None);
+            await writing.SaveChangesAsync();
+        }
+
+        // Then
+        await using var reading = _database.NewContext();
+        var again = (await new GroupExecutionRepository(reading).ListForAttemptAsync(id, 2)).Single();
+        Assert.AreEqual(StepStatus.Inactive, again.FindStep(InstanceWorkflow.Keys.Grace)!.Status);
+        Assert.IsNull(again.NotBefore);
+        Assert.IsTrue(again.IsReached);
     }
 
     // Why: whoever may tear a placement down may decide its grace need not be waited out, and the audit log keeps why.

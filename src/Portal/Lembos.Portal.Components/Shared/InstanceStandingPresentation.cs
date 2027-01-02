@@ -53,11 +53,19 @@ public static class InstanceStandingPresentation
         StandingStatus.Unobserved => "Nothing has reported yet, so there is nothing to compare against.",
         StandingStatus.Drifted => "A drift check found what stands changed outside Lembos.",
         StandingStatus.OutOfDate => "What runs is not what it is asked to run: a release is under way or did not finish.",
-        StandingStatus.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Tear it down again, or keep it.",
+        StandingStatus.TeardownStopped => "Its teardown ended before it finished, so part of it may still stand. Retry the teardown, or keep it.",
         StandingStatus.PartlyBuilt => "No build of it finished, but the last one stopped after it began to change what stands, so part of it may stand, and its state records what. Retry the build, or tear it down.",
         _ => "It stands as it is asked to."
     };
 
+    /// <summary>
+    /// Whether the standing already says what the lifecycle says, so a title that shows both would repeat itself, or read
+    /// "tearing down" beside a teardown that stopped. The standing is the one to keep: it explains itself, and links to
+    /// the work.
+    /// </summary>
+    public static bool Says(StandingStatus? state, InstanceLifecycle lifecycle) => (state, lifecycle) is
+        (StandingStatus.TornDown, InstanceLifecycle.TornDown)
+        or (StandingStatus.TearingDown or StandingStatus.TeardownStopped, InstanceLifecycle.TearingDown);
 
     /// <summary>The run on its subject's Activity tab, open on the group that holds the placement.</summary>
     public static string WorkHref(IGroupExecutionSummaryFields work) =>

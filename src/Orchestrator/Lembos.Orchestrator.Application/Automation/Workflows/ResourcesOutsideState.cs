@@ -1,5 +1,8 @@
+using System.Text.Json;
 using Lembos.Core.Automation;
+using Lembos.Core.Infrastructure;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 
 namespace Lembos.Orchestrator.Application.Automation.Workflows;
 
@@ -26,6 +29,10 @@ internal static class ResourcesOutsideState
         IGroupExecutionReader executions,
         CancellationToken ct)
     {
+        // Neither has a step that changes anything, so neither can find a resource in its way.
+        if (workflow is DriftCheckWorkflow or DraftVersionPreviewWorkflow)
+            return [];
+
         List<ResourceOutsideState> found = [];
 
         foreach (var group in workflow.InstanceStepGroups)
@@ -52,5 +59,83 @@ internal static class ResourcesOutsideState
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// The resources that the standing deployment left in place and that its state no longer records, as a drift check
+    /// reports them (ADR005). Each has the ID the deployment recorded, which an adoption imports it by.
+    /// </summary>
+    /// <remarks>
+    /// Empty where the two lists cannot be compared: one of them was cut short or is not known, or work after the
+    /// deployment started to change what stands, and may have removed the resource on purpose.
+    /// </remarks>
+    /// <param name="found">What the check's tool read.</param>
+    public static async ValueTask<IReadOnlyList<DriftedResource>> LostSinceDeploymentAsync(
+        WorkloadInstance? instance, RecordDriftCommand found, IGroupExecutionReader executions, CancellationToken ct)
+    {
+        if (instance is not { Deployment: { ToolType: not BlueprintToolType.Helm } standing }
+            || found is not { Omitted: 0, Unchanged: { } unchanged, UnchangedOmitted: 0 }
+            || await executions.GetAsync(standing.MadeBy.Id, ct) is not { } deployed
+            || deployed.Steps.Select(step => step.Report).OfType<ReadOutputsReport>().FirstOrDefault()
+                is not { Standing: { } left, StandingOmitted: 0 })
+        {
+            return [];
+        }
+
+        var read = found.Drifted.Select(resource => resource.Address)
+            .Concat(unchanged.Select(resource => resource.Address))
+            .ToHashSet(StringComparer.Ordinal);
+        var lost = left.Where(resource => !read.Contains(resource.Address)).ToList();
+
+        if (lost.Count == 0 || (await executions.ListEndedAtAsync(instance.Id, ct)).Any(ChangedSince))
+            return [];
+
+        return
+        [
+            .. lost.Select(resource => new DriftedResource(
+                resource.Address, DriftChange.OutsideState, [], Before: resource.Values, Sensitive: resource.Sensitive,
+                ExistingId: IdOf(resource.Values)))
+        ];
+
+        bool ChangedSince(GroupExecution execution) =>
+            execution.Id != deployed.Id
+            && execution.Steps.Any(step => step is { Type: WorkflowStepType.Apply or WorkflowStepType.Destroy, StartedAt: { } started }
+                                           && started > deployed.EndedAt);
+    }
+
+    /// <summary>
+    /// The resources that the latest drift check of <paramref name="instance"/> found outside the state, each with the ID
+    /// it is adopted by. Leaves out one whose ID is not known. Empty once the deployment it checked no longer stands.
+    /// </summary>
+    public static async ValueTask<IReadOnlyList<ResourceOutsideState>> FoundByDriftCheckAsync(
+        WorkloadInstance instance, IGroupExecutionReader executions, CancellationToken ct) =>
+        instance.CurrentDrift is { FoundDrift: true } drift && await executions.GetAsync(drift.MadeBy.Id, ct) is { } check
+            ? FoundBy(check)
+            : [];
+
+    /// <summary>The same, of a drift check already read.</summary>
+    public static IReadOnlyList<ResourceOutsideState> FoundBy(GroupExecution check) =>
+    [
+        .. check.Steps.Select(step => step.Report).OfType<DriftReport>()
+            .SelectMany(report => report.Drifted)
+            .Where(resource => resource is { Change: DriftChange.OutsideState, ExistingId: not null })
+            .Select(resource => new ResourceOutsideState(
+                check.GroupKey, resource.Address, resource.ExistingId!, AdoptionChoice.Adopt))
+    ];
+
+    /// <summary>The <c>id</c> attribute a resource was recorded with; null where its values were not kept or hold none.</summary>
+    private static string? IdOf(string? values)
+    {
+        if (values is null)
+            return null;
+
+        using var document = JsonDocument.Parse(values);
+
+        return document.RootElement.ValueKind == JsonValueKind.Object
+               && document.RootElement.TryGetProperty("id", out var id)
+               && id.ValueKind == JsonValueKind.String
+               && id.GetString() is { Length: > 0 } value
+            ? value
+            : null;
     }
 }

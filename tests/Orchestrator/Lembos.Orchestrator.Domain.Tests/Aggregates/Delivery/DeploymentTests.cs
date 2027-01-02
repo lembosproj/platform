@@ -167,7 +167,8 @@ public class DeploymentTests
     }
     // Why: the AKS test waited out a database's ten-minute grace, and held up its environment's teardown with it,
     // although its only release had failed and nothing was ever built. A grace protects what stands; where nothing
-    // stands there is nothing to protect.
+    // stands there is nothing to protect. An apply that failed before it made anything leaves a state with no
+    // resources, and that is the same.
     [TestMethod]
     public void GraceBeforeDestroy_IsTheRetentionsGrace_OnlyWhereSomethingStands()
     {
@@ -178,9 +179,10 @@ public class DeploymentTests
         built.RecordDeployment(Deployed(DateTimeOffset.UtcNow), rollsBack: false, null);
 
         // When / Then
-        Assert.IsNull(neverBuilt.GraceBeforeDestroy(retention));
-        Assert.AreEqual(TimeSpan.FromMinutes(10), built.GraceBeforeDestroy(retention));
-        Assert.IsNull(built.GraceBeforeDestroy(retention: null));
+        Assert.IsNull(neverBuilt.GraceBeforeDestroy(retention, stateHoldsNothing: false));
+        Assert.AreEqual(TimeSpan.FromMinutes(10), built.GraceBeforeDestroy(retention, stateHoldsNothing: false));
+        Assert.IsNull(built.GraceBeforeDestroy(retention, stateHoldsNothing: true));
+        Assert.IsNull(built.GraceBeforeDestroy(retention: null, stateHoldsNothing: false));
     }
 
     // Why: a preview planned before an apply or a teardown planned against a state that is gone. The first change

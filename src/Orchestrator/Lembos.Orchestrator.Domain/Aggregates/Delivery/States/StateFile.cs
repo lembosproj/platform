@@ -27,6 +27,12 @@ public sealed class StateFile : AuditableEntity<Principal>, IAggregateRoot
 
     public StateVersion? Latest => _versions.Count == 0 ? null : _versions[^1];
 
+    /// <summary>
+    /// Whether the latest version records no resources. False where nothing was written yet, and for a version written
+    /// before its resources were counted.
+    /// </summary>
+    public bool HoldsNothing => Latest is { Resources: 0 };
+
     /// <summary>Null while no group execution holds the lock.</summary>
     public StateLock? Lock { get; private set; }
 
@@ -154,6 +160,10 @@ public sealed class StateFile : AuditableEntity<Principal>, IAggregateRoot
 /// <param name="Lineage">The id Terraform gave the state when it was first written. One per thing it describes.</param>
 /// <param name="ObjectKey">Where the store keeps the encrypted bytes. Only the store reads it.</param>
 /// <param name="Digest"><c>sha256:</c> and the hex of the bytes as written.</param>
+/// <param name="Resources">
+/// How many resources it records, without what the module only reads. Null for a version written before they were
+/// counted.
+/// </param>
 public sealed record StateVersion(
     long Serial,
     string Lineage,
@@ -161,7 +171,8 @@ public sealed record StateVersion(
     string Digest,
     string ObjectKey,
     Guid WrittenById,
-    DateTimeOffset WrittenAt)
+    DateTimeOffset WrittenAt,
+    int? Resources = null)
 {
     public long Serial { get; } = Serial >= 0 ? Serial : throw new OrchestratorDomainException("A state's serial is never negative.");
 

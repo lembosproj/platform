@@ -17,6 +17,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.PlacementRules;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Artifacts;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.Blueprints;
 using Lembos.Orchestrator.Domain.Exceptions;
@@ -66,6 +67,7 @@ internal sealed class CreateComponentReleaseCommandHandler(
     IEnvironmentInstanceRepository environmentInstances,
     IPlacementRuleRepository rules,
     IWorkloadInstanceRepository workloadInstances,
+    IStateFileReader stateFiles,
     IWorkflowRepository workflows,
     IGroupExecutionRepository executions,
     ICurrentPrincipal principal,
@@ -107,7 +109,8 @@ internal sealed class CreateComponentReleaseCommandHandler(
             component.Id, CatalogEntityTypes.Component, specs, components, resources, systems, blueprints, environments,
             environmentInstances, rules, workloadInstances, cancellationToken, version.Id);
 
-        var groups = await new ReleaseWorkflowStarter(environments, environmentInstances, blueprints, workloadInstances, specs, components)
+        var groups = await new ReleaseWorkflowStarter(
+                environments, environmentInstances, blueprints, workloadInstances, specs, components, stateFiles)
             .GroupsAsync(spec, version, path, plan, artifact.ToRef(), cancellationToken);
 
         var name = await ReleaseNameResolver.NameForAsync(
@@ -155,6 +158,7 @@ internal sealed class ReleaseResourceVersionCommandHandler(
     IEnvironmentInstanceReader environmentInstances,
     IPlacementRuleReader rules,
     IWorkloadInstanceReader workloadInstances,
+    IStateFileReader stateFiles,
     IWorkflowRepository workflows,
     IGroupExecutionRepository executions) : IRequestHandler<ReleaseResourceVersionCommand, ValueTask<Guid>>
 {
@@ -188,7 +192,7 @@ internal sealed class ReleaseResourceVersionCommandHandler(
             environmentInstances, rules, workloadInstances, cancellationToken, version.Id);
 
         var groups = await new ReleaseWorkflowStarter(
-                environments, environmentInstances, blueprints, workloadInstances, specs, components)
+                environments, environmentInstances, blueprints, workloadInstances, specs, components, stateFiles)
             .GroupsAsync(spec, version, path, plan, artifactRef: null, cancellationToken);
 
         var name = await ReleaseNameResolver.NameForAsync(workflows, resource.Name, version.VersionTag, cancellationToken);

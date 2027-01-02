@@ -47,6 +47,7 @@ public sealed class WorkflowDetailReader(
     IBlueprintReader blueprints,
     IArtifactReader artifacts,
     IUserReadStore users,
+    NextStepReader nextSteps,
     ICurrentPrincipal principal)
 {
     /// <summary>A stage box's key prefix. An environment box's prefix is <see cref="EnvironmentBox"/>.</summary>
@@ -75,7 +76,8 @@ public sealed class WorkflowDetailReader(
         var ran = await executions.ListForAttemptAsync(workflow.Id, shown, ct);
         var read = WorkflowMapping.ToDto(workflow, shown, ran);
         var acted = await WithActsAsync(workflow, ran, read.Executions, ct);
-        var canRetry = await CanRetryAsync(workflow, ct);
+        var canRetry = await nextSteps.CanRetryAsync(workflow, ct);
+        var atInstances = shown == workflow.LatestAttempt?.Sequence ? workflow as InstanceWorkflow : null;
 
         return read with
         {
@@ -88,9 +90,10 @@ public sealed class WorkflowDetailReader(
             Graph = await GraphAsync(workflow, ct),
             VersionTag = await VersionTagAsync(workflow, ct),
             CanRetry = canRetry,
-            NextSteps = canRetry && shown == workflow.LatestAttempt?.Sequence && workflow is InstanceWorkflow atInstances
-                ? await NextStepsAsync(atInstances, ran, ct)
-                : [],
+#pragma warning disable CS0618 // Clients of an earlier version still read it.
+            NextSteps = canRetry && atInstances is not null ? await nextSteps.ResourcesOfAsync(atInstances, ran, ct) : [],
+#pragma warning restore CS0618
+            NextStep = atInstances is null ? null : await nextSteps.OfRunAsync(atInstances, ran, ct),
             CanAbandon = workflow is ReleaseWorkflow { WalksPath: true, ReachedProductionAt: null, AbandonedAt: null }
                          && workflow.LatestAttempt is { IsRunning: true },
             Answer = AnswerOf(workflow, shown, ran),
@@ -121,7 +124,7 @@ public sealed class WorkflowDetailReader(
             WaitingOn(workflow, ran),
             VersionOf(workflow),
             await VersionTagAsync(workflow, ct),
-            await CanRetryAsync(workflow, ct),
+            await nextSteps.CanRetryAsync(workflow, ct),
             FailureOf(workflow, ran),
             SlotsOf(workflow),
             (workflow as DrainWorkflow)?.KeepsSlot,
@@ -417,33 +420,6 @@ public sealed class WorkflowDetailReader(
             ? await holds.WhyAsync([workflow.Subject.Id], environmentId, ct)
             : null;
 
-    /// <summary>
-    /// What to do about each resource the attempt found standing outside its tool's state, by the rule a retry refuses
-    /// by, so the page never offers a choice the retry would refuse.
-    /// </summary>
-    private async ValueTask<IReadOnlyList<NextStepDto>> NextStepsAsync(
-        InstanceWorkflow workflow, IReadOnlyList<GroupExecution> ran, CancellationToken ct)
-    {
-        var byGroup = ran.ToDictionary(execution => execution.GroupKey, StringComparer.Ordinal);
-
-        return [.. (await ResourcesOutsideState.OfAsync(workflow, byGroup, executions, ct))
-            .Select(found => new NextStepDto(found.GroupKey, found.Address, found.ExistingId, found.Choice, found.WhyNot))];
-    }
-
-    private async ValueTask<bool> CanRetryAsync(Workflow workflow, CancellationToken ct)
-    {
-        if (workflow is not InstanceWorkflow
-            || workflow.RetryRefusal() is not null
-            || workflow.LatestAttempt?.Status is not (AttemptStatus.Failed or AttemptStatus.Rejected or AttemptStatus.Cancelled))
-        {
-            return false;
-        }
-
-        // A version's provision is retried only while its version is in force; a later one is built by its own.
-        return workflow is not ProvisionWorkflow { BuildsVersion: { } built }
-               || (await EnvironmentAsync(workflow.Subject.Id, ct))?.EffectiveVersion?.Id == built.Id;
-    }
-
     // ── What it waits on ──
 
     private static WaitingStepDto? WaitingOn(Workflow workflow, IReadOnlyList<GroupExecution> ran)
@@ -476,6 +452,7 @@ public sealed class WorkflowDetailReader(
         ProvisionWorkflow => $"Apply {await VersionTagAsync(workflow, ct)}",
         DraftVersionPreviewWorkflow => $"Preview of {await VersionTagAsync(workflow, ct)}",
         ReleaseWorkflow { WalksPath: true } release => await ReleaseTitleAsync(release, ct),
+        ReleaseWorkflow { Redeploys: true } redeployed => $"Redeploy {await PlacementOfAsync(redeployed, ct)}",
         ReleaseWorkflow rollback => $"Roll back {await PlacementOfAsync(rollback, ct)}",
         TeardownWorkflow when workflow.Subject.Type == DeliveryEntityTypes.Environment =>
             $"Tear down {await EnvironmentNameAsync(workflow.Subject.Id, ct)}",

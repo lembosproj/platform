@@ -274,7 +274,8 @@ internal sealed class InstanceStepGroupExecutor(IOrchestratorInternalClient orch
             IsPreview: group.IsPreview || group.IsDriftCheck,
             Destroy: group.IsTeardown,
             InstanceMark.Of(fields.InstanceId.Value, fields.InstanceType),
-            group.Imports ?? []);
+            group.Imports ?? [],
+            group.Redeploys);
     }
 }
 

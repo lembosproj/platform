@@ -133,8 +133,9 @@ It has six types:
 - **`ProvisionWorkflow`** builds an environment's levels: a published version's build (`ForVersion`), or a torn-down
   slot brought back. Its groups are `ProvisionStepGroup`s. A published version's provision names the version it builds
   (`BuildsVersion`), and is the one workflow with a gate, which waits for its turn (`IsQueued`).
-- **`ReleaseWorkflow`** deploys what a release ships. It is a component's rollback, with one `ReleaseStepGroup`, or a
-  component's or a resource's release along its spec version's path (`AlongPath`). Each environment it goes into has
+- **`ReleaseWorkflow`** deploys what a release ships. It is a component's rollback, with one `ReleaseStepGroup`; the
+  spec version in force redeployed at one placement, also with one (`Redeploy`, read as `Redeploys`); or a component's or a
+  resource's release along its spec version's path (`AlongPath`). Each environment it goes into has
   an entry gate and an exit gate, both `DestinationStepGroup`s, and between them a `ReleaseStepGroup` per slot, in the
   environment's slot order, and a `TeardownStepGroup` per placement the version no longer names there. An environment
   the version leaves altogether has the same, with teardowns only

@@ -9,7 +9,7 @@ namespace Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 
 /// <summary>
 /// Deploys what a release ships at its instances (ADR012, ADR015): a component's build or a resource's spec version
-/// along its path, and a component's rollback.
+/// along its path, a component's rollback, and the version in force redeployed at one instance.
 /// </summary>
 public sealed class ReleaseWorkflow : InstanceWorkflow
 {
@@ -26,13 +26,13 @@ public sealed class ReleaseWorkflow : InstanceWorkflow
     /// <summary>When it first deployed in a production environment; null until it has.</summary>
     public DateTimeOffset? ReachedProductionAt { get; private set; }
 
-    /// <summary>The spec version it releases along its path; null for a rollback, which names a deployment.</summary>
+    /// <summary>The spec version it releases along its path; null where it follows no path.</summary>
     public EntityRef? SpecVersionRef { get; private set; }
 
-    /// <summary>The build a component's release ships along its path; null for a resource or a rollback.</summary>
+    /// <summary>The build a component's release ships along its path; null for a resource, or where it follows no path.</summary>
     public EntityRef? ArtifactRef { get; private set; }
 
-    /// <summary>What a release along a path is called: unique among releases; null for a rollback.</summary>
+    /// <summary>What a release along a path is called: unique among releases; null where it follows no path.</summary>
     public string? Name { get; private set; }
 
     /// <summary>What the person who made it said it is for; null where they said nothing.</summary>
@@ -44,6 +44,12 @@ public sealed class ReleaseWorkflow : InstanceWorkflow
     public Guid? AbandonedById { get; private set; }
 
     public string? AbandonReason { get; private set; }
+
+    /// <summary>
+    /// Whether it redeploys the version in force at one instance: it follows no path, and returns to no earlier
+    /// deployment (ADR012).
+    /// </summary>
+    public bool Redeploys => !WalksPath && !InstanceStepGroups.OfType<ReleaseStepGroup>().Any(group => group.IsRollback);
 
     /// <param name="artifactRef">The build a component's release ships; none for a resource's.</param>
     public static ReleaseWorkflow AlongPath(
@@ -105,7 +111,7 @@ public sealed class ReleaseWorkflow : InstanceWorkflow
     public void Abandon(string reason, Guid byId)
     {
         if (!WalksPath)
-            throw new OrchestratorDomainException("Only a release along a path is abandoned. Cancel a rollback instead.");
+            throw new OrchestratorDomainException("Only a release along a path is abandoned. Cancel this work instead.");
         if (string.IsNullOrWhiteSpace(reason))
             throw new OrchestratorDomainException("Abandoning a release must say why.");
         if (ReachedProductionAt is not null)
@@ -163,6 +169,22 @@ public sealed class ReleaseWorkflow : InstanceWorkflow
             throw new OrchestratorDomainException("A rollback names the deployment it returns to.");
 
         return For(component, [group], createdById);
+    }
+
+    /// <summary>
+    /// Redeploys the spec version in force at one instance: the same version, and for a component the same build,
+    /// planned and applied again by <paramref name="group"/>. It makes no new version.
+    /// </summary>
+    public static ReleaseWorkflow Redeploy(EntityRef subject, ReleaseStepGroup group, Guid? createdById)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        if (group.IsRollback)
+            throw new OrchestratorDomainException("Redeploying a version returns to no earlier deployment. Ask for a rollback instead.");
+        if (group.SpecVersionRef is null)
+            throw new OrchestratorDomainException("Redeploying a version names the spec version it runs.");
+
+        return For(subject, [group], createdById);
     }
 
     public static ReleaseWorkflow For(EntityRef subject, IReadOnlyList<ReleaseStepGroup> groups, Guid? createdById)

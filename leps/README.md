@@ -10,7 +10,7 @@ A small change needs no LEP.
 |--------------------------------------------------------|--------------------------------------------------------------------------------------------|-----------------|
 | [0001](./0001-deferred-capability-register/README.md)  | Deferred Capability Register — what was deliberately not built, and what would change that | `deferred`      |
 | [0002](./0002-catalog-documentation/README.md)         | Documentation for Catalog Entities — show the CI step that reads it again after a push     | `implemented`   |
-| [0003](./0003-moving-an-environment/README.md)         | Moving an Environment — one guided move, a rebuild in one step, one next step per run      | `implementable` |
+| [0003](./0003-moving-an-environment/README.md)         | Moving an Environment — one guided move, and any two versions compared                     | `implementable` |
 | [0004](./0004-agents-as-callers/README.md)             | Agents as Callers — agents that propose for a person, the platform deciding and applying   | `implementable` |
 
 **When a LEP's work is built, the decision moves into an ADR** and the LEP's section is removed. LEPs hold

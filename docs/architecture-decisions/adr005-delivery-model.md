@@ -230,7 +230,7 @@ reported on is a third state, not a clean bill of health.
 
 **The server says what stands at a placement, in one word** (`standing`), so every page and the CLI say it alike: being
 created, updated, torn down or checked while work holds it (ADR012's lease), with that run; a teardown that stopped
-before it finished, with that run, which the instance offers to tear down again or keep; torn down, or not built yet,
+before it finished, with that run, which the instance offers to retry or to keep; torn down, or not built yet,
 where nothing stands; partly built, with that run, where no build ever finished but the last one stopped after it began
 to apply, so part of it stands and its state records what; and otherwise drifted, out of date, unobserved or current, in
 that order. A torn-down placement is never "no drift", one being built is never read as what it was before its run, and
@@ -265,7 +265,10 @@ as a workflow; what counts as drift is decided here:
 - **For a module**, a refresh-only plan, whose `resource_drift` names each resource changed or gone since the last
   apply. The report shows what Terraform's own output shows: each resource, the attributes that changed, and their
   values in the state and as found, and every other resource it read as unchanged. A value Terraform marks sensitive
-  is never kept; the report says only that it changed.
+  is never kept; the report says only that it changed. A resource the latest deployment left that the state no longer
+  records is drift too, reported as outside the state: the tool would make it a second time. The two lists are compared
+  only where both are whole and no apply or destroy has started since that deployment, so a resource taken away on
+  purpose is never reported. What Lembos never made there is not looked for.
 - **For a chart**, each object its release installed, as Argo CD's server-side diff finds drift: the release's own
   manifest applied as a dry run, as Helm's field manager and forced, against the object as it stands. Any field the
   chart sets that differs is drift, whoever changed it — a `kubectl edit`, a `kubectl scale` or a controller — as in
@@ -305,10 +308,11 @@ its bound are in [Drift checks](../platform-configuration.md#drift-checks).
 
 Drift found **tells the placement's owners** — the nearest people who can deploy there, and so put it back — and raises
 a webhook, **once for each finding**. The fingerprint says whether two checks found the same drift: each resource
-changed, deleted or extra, and the names of what changed in it, never their values, since a computed attribute changes
+changed, deleted, extra or no longer in the state, and the names of what changed in it, never their values, since a computed attribute changes
 on every refresh. Different drift is told again; the same drift found by every scheduled check is not. A check that
 finds nothing, a deployment over what drifted, or the placement leaving settles what was told. Nothing acts on drift by
-itself: putting it back is a deployment, which a person or a release asks for.
+itself: putting it back is a deployment, which a person asks for by redeploying the version in force
+([ADR012](./adr012-workflows.md#one-next-step-for-work-that-ended-short)), or a release brings.
 
 **Drift checks are kept as long as they say something.** Almost every scheduled check finds what the one before it
 found, so an instance keeps only its latest few checks, each check that told of drift (which a notification, a webhook

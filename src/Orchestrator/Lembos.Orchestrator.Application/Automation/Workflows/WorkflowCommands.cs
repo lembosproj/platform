@@ -7,11 +7,14 @@ using Lembos.Core.Execution;
 using Lembos.Orchestrator.Application.Abstractions;
 using Lembos.Orchestrator.Application.Automation.Workflows.Releases;
 using Lembos.Orchestrator.Application.Common;
+using Lembos.Orchestrator.Application.Delivery.Instances;
+using Lembos.Orchestrator.Application.Delivery.States;
 using Lembos.Orchestrator.Application.Exceptions;
 using Lembos.Orchestrator.Application.Mapping;
 using Lembos.Orchestrator.Domain.Aggregates.Automation.Workflows;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 using Lembos.Orchestrator.Domain.Aggregates.Infrastructure.SourceInterfaces;
 using Lembos.Orchestrator.Domain.Exceptions;
 using Lembos.WorkflowTriggers;
@@ -361,6 +364,8 @@ internal sealed class RetryWorkflowCommandHandler(
     IEnvironmentReader environments,
     SubjectRepositories subjects,
     IWorkloadInstanceReader workloadInstances,
+    IStateFileReader stateFiles,
+    RedeployCheck redeploy,
     IOwnershipGuard ownership,
     InstanceWorkflowStarter starter,
     ICurrentPrincipal principal) : IRequestHandler<RetryWorkflowCommand, ValueTask<Guid>>
@@ -391,6 +396,12 @@ internal sealed class RetryWorkflowCommandHandler(
                 + "it once more.");
         }
 
+        if (workflow is ReleaseWorkflow { Redeploys: true } redeployed
+            && await redeploy.RetryRefusalAsync(redeployed, cancellationToken) is { } refusal)
+        {
+            throw new OrchestratorDomainException(refusal);
+        }
+
         // A teardown goes on only for placements still being torn down. One kept, because nothing was taken away
         // before the teardown stopped, stands again: taking it away is a new request, with its reason.
         if (workflow is TeardownWorkflow)
@@ -406,13 +417,28 @@ internal sealed class RetryWorkflowCommandHandler(
             }
         }
 
+        // A destroy can finish and the step after it fail. What is torn down then holds nothing any more, so the retry
+        // does not wait out the grace a second time.
+        var emptied = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var group in workflow.InstanceStepGroups.OfType<TeardownStepGroup>())
+        {
+            if (group is { Grace: not null, InstanceRef: { } placed }
+                && await workloadInstances.GetAsync(placed.Id, cancellationToken) is { } placement
+                && await KeptState.HoldsNothingAsync(placement, stateFiles, cancellationToken))
+            {
+                emptied.Add(group.Key);
+            }
+        }
+
         await starter.RetryAsync(
             workflow,
             group => $"slot '{group.SlotName}'",
             actorId,
             cancellationToken,
             request.Adopt,
-            request.Replace);
+            request.Replace,
+            emptied);
 
         return workflow.Id;
     }

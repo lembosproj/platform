@@ -83,7 +83,8 @@ public class ReleaseDepartureTests
             new PlacementRuleRepository(reading));
         var readiness = (await new GetInstanceSpecVersionReadinessQueryHandler(
                 new InstanceSpecRepository(reading), validator, new WorkloadInstanceRepository(reading),
-                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading))
+                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading),
+                new StateFileRepository(reading))
             .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
 
         var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);
@@ -125,7 +126,8 @@ public class ReleaseDepartureTests
             new PlacementRuleRepository(reading));
         var readiness = (await new GetInstanceSpecVersionReadinessQueryHandler(
                 new InstanceSpecRepository(reading), validator, new WorkloadInstanceRepository(reading),
-                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading))
+                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading),
+                new StateFileRepository(reading))
             .Handle(new GetInstanceSpecVersionReadinessQuery(spec.Id, draft.Id), CancellationToken.None))!;
 
         var placement = readiness.Single(section => section.Section == InstanceSpecSections.DestinationsAndReleasePath);

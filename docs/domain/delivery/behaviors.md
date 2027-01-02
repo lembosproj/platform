@@ -168,7 +168,8 @@ environment: a caution that publishing builds nothing, and what Publish and rebu
 (`publishEnvironmentDraft` with `rebuild`).
 
 A placement's teardown waits out the grace of the spec version that placed it only where something stands there
-(`WorkloadInstance.GraceBeforeDestroy`): one no apply completed at has nothing to lose. Whoever may tear it down may skip
+(`WorkloadInstance.GraceBeforeDestroy`): one no apply completed at, or whose kept state records no resources
+(`StateFile.HoldsNothing`), has nothing to lose. Whoever may tear it down may skip
 a grace being waited out (`skipGrace`, with a reason the audit log keeps); decommission policy still judges the destroy.
 
 Workloads are not cascaded. Each is its owners' to move or terminate, and the drain plan says which: each row offers
@@ -371,7 +372,7 @@ sequenceDiagram
 A change made by hand against the cloud or the cluster is **drift**, which no observation reports: the versions still
 match. Only the tool can say what changed outside it, so a drift check asks it (ADR012), and the instance keeps the
 latest finding (`DriftFinding`) with a fingerprint of what it found. The fingerprint holds each resource changed,
-deleted or extra, and the names of what changed in it, never the values, which a computed attribute changes on every
+deleted, extra or no longer in the state, and the names of what changed in it, never the values, which a computed attribute changes on every
 refresh. Drift is said when it is first found, and again only where a check finds other drift, so the owners are told
 of each finding once. A new deployment puts back what the tool built, so the finding stops counting, and the instance
 says so (`…DriftResolvedDomainEvent`, by `Deployment`) where it had drifted.
@@ -509,6 +510,17 @@ A rollback returns to a **deployment**, named by the group execution that made i
 "Roll back to this" exactly where `canBeReturnedTo` says so. It is an apply like any other (ADR012): the build is
 checked against quarantine again before it is applied, and a rollback that fails has undone nothing. Only a
 component's instance is rolled back.
+
+## Redeploy the version in force
+
+`RedeployInstanceCommand` runs the spec version in force at one placement again, a component's or a resource's, and
+makes no new version (ADR012). It puts back what drifted, and makes again what was deleted or torn down. A placement
+torn down is the same record again (`Reinstate`), with the build it ran before.
+
+`RedeployCheck` decides whether it may, and answers with the reason where it may not. The command and the placement's
+next step both use it, so the page offers only what the command accepts. Among its refusals: the version in force has not
+been released here yet, the version no longer names the slot, the build is quarantined, and releases are frozen or
+suspended. `adopt` names resources the latest drift check found outside the state, which the run imports.
 
 ---
 

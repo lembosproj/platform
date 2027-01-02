@@ -42,6 +42,14 @@
                         {
                             <ChangeCountsLine Counts="@changes" />
                         }
+                        @* What to do next, before the reader looks for it in a step: the server decides it by the rules its
+                           command refuses by (ADR012). *@
+                        @if (latest && workflow.NextStep is INextStepAdviceFields next)
+                        {
+                            <NextStepChip Step="@next" GroupLabel="@NextStepGroup" Busy="@_acting" OnRetry="@RetryAsync"
+                                          OnAdopt="@AdoptAsync" OnReplace="@ReplaceAsync"
+                                          OnRedeploy="@RedeployAsync" />
+                        }
                     </Chips>
                     <Actions>
                         @if (workflow.CanRetry && latest)
@@ -117,14 +125,6 @@
                         <MudLink Href="@subject" Typo="Typo.body2">open its @workflow.SubjectType</MudLink>
                     }
                 </div>
-
-                @* What to do about what the failed apply found standing outside the state, before the reader looks for it in a
-                   step: the server decides each choice by the rule the retry refuses by (ADR012). *@
-                @if (latest && workflow.CanRetry && workflow.NextSteps.Count > 0)
-                {
-                    <NextStepsPanel Steps="@workflow.NextSteps" GroupLabel="@NextStepGroup" Busy="@_acting"
-                                    OnRetry="@RetryAsync" OnAdopt="@AdoptAsync" OnReplace="@ReplaceAsync" />
-                }
 
                 @* An apply beside the preview of its version, or a preview beside the apply that published it. *@
                 @if (_comparison is { } comparison)

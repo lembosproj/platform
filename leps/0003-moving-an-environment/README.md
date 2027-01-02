@@ -35,9 +35,7 @@ This LEP makes moving an environment one guided action, and fixes what the steps
    with it, and offers the way through, or refuses with the reason.
 2. **A move is one workflow:** placements away, slots down, the foundation replaced, slots built, placements back, in
    order, under one approval.
-3. **Every run that ended short has one next step,** including running the version in force again without a new
-   version.
-4. **Any two versions can be compared,** so the impact of a change is read, not guessed.
+3. **Any two versions can be compared,** so the impact of a change is read, not guessed.
 
 ## Motivation
 
@@ -46,7 +44,6 @@ Moving the sandbox to another Azure region during the AKS install test (2026-11-
 - The draft that changed `location` planned the foundation as nine resources replaced and listed the `default` slot
   as "unchanged", though its namespace lived in the cluster being replaced and its identity in the resource group
   being deleted. The apply would have destroyed the cluster and then failed. The draft was not published.
-- A resource whose release failed at plan could be run again only by publishing an unchanged spec version.
 - Each version was told apart from the one before only by its notes, or by opening both.
 
 Each of these makes a careful change slow and a careless one possible. Moving an environment is rare, which is why it
@@ -58,9 +55,6 @@ should be guided rather than remembered.
   which placements in them, it takes with it.
 - Such a change is either made as one move, under one approval, or refused with the reason. It is never applied
   halfway.
-- Every run that ended short, and every instance that failed, drifted, was deleted or was torn down, offers one next
-  step that says what it does and whether it needs a new approval. Running the spec version in force again needs no
-  new version.
 - Any two versions of a spec, environment, blueprint or API can be compared, and a publish sheet shows the draft
   against the version in force.
 
@@ -102,30 +96,11 @@ Publishing as a move starts one workflow (ADR012), approved once over its whole 
 5. Each placement is released again with the spec version in force, the same version as before, along the same
    release path, so its gates and approvals still apply.
 
-A step that fails stops the workflow there, with the next step said (section 3). Nothing after it runs on a
+A step that fails stops the workflow there, with [the next step](../../docs/architecture-decisions/adr012-workflows.md#one-next-step-for-work-that-ended-short)
+said. Nothing after it runs on a
 foundation that did not stand up. Slots and placements the change does not touch stay as they are.
 
-### 3. One next step for every run that ended short
-
-Lembos already says, for each resource a failed run left standing, whether to adopt it, retry first or replace it. This
-extends that to every run that ended short and every instance whose standing is not what its version asks:
-
-| Where | Next step |
-| --- | --- |
-| A release that failed before anything stood | **Run again** with the spec version in force |
-| An instance that drifted | **Run again**, putting back what the version asks |
-| An instance deleted outside Lembos | **Run again**, making it again |
-| An instance torn down | **Run again**, if its version still names the slot |
-| A teardown that stopped | **Tear down again** (exists) |
-| A resource left standing that the state lost | **Adopt** or **Replace** (exists) |
-| A resource a drift check finds outside the state | **Adopt**, through the same import (finding 38) |
-
-Each next step is one computed field the API serves on the run and on the instance: what it does, why, and whether
-it needs a new approval. The Portal shows it, and an agent reads the same field
-([LEP 0004](../0004-agents-as-callers/README.md)). Running the version in force again is a run of that version, not a
-new version: its plan meets policy and approval as any other.
-
-### 4. Comparing versions
+### 3. Comparing versions
 
 A version's page offers **Compare with** any other version of the same subject: a spec, an environment, a blueprint
 or an API. The comparison lists what differs, field by field: input values, bindings, providers, types, the artifact,
@@ -151,7 +126,6 @@ changes from what was approved asks again, as an apply does today.
 ### What changes in the decisions in force
 
 - ADR012: a move is a workflow, laid out after the Rebuild it builds on.
-- ADR005 and ADR015: running the spec version in force again is a run, not a new version.
 - ADR014 and the delivery domain docs: a preview's impact.
 
 ## Release Plan
@@ -159,11 +133,8 @@ changes from what was approved asks again, as an apply does today.
 The steps around a move are built, and their decisions are in ADR012. What remains, each phase useful alone, smallest
 first:
 
-1. **One next step for every run that ended short,** with Run again and Adopt from drift. With it, no grace where a
-   placement's state holds no resources, though an apply there started: today only a placement where no apply ever
-   completed waits out none, since the Orchestrator does not count what a kept state holds.
-2. **Comparing versions.**
-3. **The impact of a foundation change, and the move.** The largest phase, and the one the others prepare.
+1. **Comparing versions.**
+2. **The impact of a foundation change, and the move.** The largest phase, and the one the others prepare.
 
 Each phase is additive to the public schema, so it lands in minor releases.
 
@@ -178,7 +149,5 @@ Each phase is additive to the public schema, so it lands in minor releases.
 - **Keep the steps, and link them better.** Cheaper: the teardown leads to the publish, the publish to Rebuild. But
   the steps stay separate, so a change that replaces what slots stand on can still be published as an ordinary build
   and fail midway. The impact check is needed either way, and once it exists the move is a small step on from it.
-- **An unchanged new version to run again.** What works today. It fills a spec's history with versions that change
-  nothing, and tells a reader a change was made when none was.
 - **Refuse every change that replaces what slots stand on.** Safe, and the first thing the impact check could do. But
   it leaves the person to tear down and rebuild by hand, which is the path this LEP exists to guide.

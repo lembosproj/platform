@@ -30,7 +30,7 @@ public class ReleaseWorkflowTests
     private static readonly EntityRef Build = EntityRef.To(InfrastructureEntityTypes.Artifact, Guid.CreateVersion7());
     private static readonly EntityRef EarlierDeployment = EntityRef.To(AutomationEntityTypes.GroupExecution, Guid.CreateVersion7());
 
-    private static ReleaseStepGroup ComponentGroup(EntityRef? artifact = null, EntityRef? rollbackTo = null, string slot = "eu") =>
+    private static ReleaseStepGroup ComponentGroup(EntityRef? artifact = null, EntityRef? rollbackTo = null, string slot = "eu", EntityRef? version = null) =>
         new(InstanceType.Component,
             EntityRef.To(DeliveryEntityTypes.WorkloadInstance, Guid.CreateVersion7()),
             EntityRef.To(DeliveryEntityTypes.Environment, Guid.CreateVersion7()),
@@ -38,7 +38,7 @@ public class ReleaseWorkflowTests
             BlueprintToolType.Helm,
             EntityRef.To(InfrastructureEntityTypes.BlueprintVersion, Guid.CreateVersion7()),
             null,
-            null,
+            version,
             artifactRef: artifact,
             rollbackTo: rollbackTo);
 
@@ -62,6 +62,30 @@ public class ReleaseWorkflowTests
                 Keys.Policy, Keys.Upgrade, Keys.Status
             ],
             [.. group.Steps.Select(step => step.Key)]);
+    }
+
+    // Why: a redeploy is no rollback and no release along a path, and each reads differently on its page. It names the
+    // version it runs, or nobody could tell later what was deployed.
+    [TestMethod]
+    public void ARedeploy_IsNeitherARollbackNorARelease_AndNamesItsVersion()
+    {
+        // Given
+        var version = EntityRef.To(DeliveryEntityTypes.InstanceSpecVersion, Guid.CreateVersion7());
+
+        // When
+        var redeploy = ReleaseWorkflow.Redeploy(Component, ComponentGroup(Build, version: version), createdById: null);
+
+        // Then
+        Assert.IsTrue(redeploy.Redeploys);
+        Assert.IsFalse(redeploy.WalksPath);
+        Assert.AreEqual(version, ((ReleaseStepGroup)redeploy.InstanceStepGroups.Single()).SpecVersionRef);
+        Assert.IsFalse(ReleaseWorkflow.RollBack(Component, ComponentGroup(Build, EarlierDeployment), createdById: null).Redeploys);
+        Assert.IsFalse(TwoDestinations().Redeploys);
+
+        Assert.ThrowsExactly<OrchestratorDomainException>(
+            () => ReleaseWorkflow.Redeploy(Component, ComponentGroup(Build), createdById: null));
+        Assert.ThrowsExactly<OrchestratorDomainException>(
+            () => ReleaseWorkflow.Redeploy(Component, ComponentGroup(Build, EarlierDeployment, version: version), createdById: null));
     }
 
     // Why: what a component deploys is a build. A component's group without one would deploy whatever its chart

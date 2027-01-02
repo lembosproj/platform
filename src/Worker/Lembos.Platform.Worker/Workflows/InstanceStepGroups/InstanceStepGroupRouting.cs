@@ -246,6 +246,7 @@ public sealed record InstanceStepGroupRoute(
 /// How many times a worker went away mid-step in this execution. Each time, the step was tried again in the attempt.
 /// </param>
 /// <param name="Imports">What a person adopted for this attempt, which its module imports before it plans.</param>
+/// <param name="Redeploys">Whether the workflow redeploys the version in force at its one placement.</param>
 internal sealed record InstanceStepGroupSnapshot(
     bool Running,
     bool IsStopping,
@@ -256,7 +257,8 @@ internal sealed record InstanceStepGroupSnapshot(
     IReadOnlyList<IInstanceStepFields> Steps,
     bool IsPreview = false,
     bool IsDriftCheck = false,
-    IReadOnlyList<ModuleImport>? Imports = null)
+    IReadOnlyList<ModuleImport>? Imports = null,
+    bool Redeploys = false)
 {
     public BlueprintToolType Tool => Group.Tool;
 
@@ -313,7 +315,8 @@ internal sealed record InstanceStepGroupSnapshot(
             running, execution.IsStopping, group, execution.Id, execution.GroupKey, execution.Interruptions, execution.Steps,
             IsPreview: laidOut.Type == StepGroupType.Preview,
             IsDriftCheck: laidOut.Type == StepGroupType.DriftCheck,
-            Imports: [.. execution.Imports.Select(import => new ModuleImport(import.Address, import.Id, import.Replace))]);
+            Imports: [.. execution.Imports.Select(import => new ModuleImport(import.Address, import.Id, import.Replace))],
+            Redeploys: workflow is IRedeploysFields { Redeploys: true });
     }
 }
 
