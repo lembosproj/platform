@@ -79,10 +79,17 @@ internal sealed partial class PortalPage
     /// </remarks>
     public async Task ExpectAccessibleAsync(string what)
     {
-        // Measured once anything fading in has finished: halfway through, its colours are blends that no reader is
-        // left looking at. A spinner, which repeats for ever, is not waited for.
+        // Measured with every fade off: halfway through one, the colours are blends that no reader is left looking at.
+        // Waiting for the fades is not enough, because a page drawn by the server is drawn again, and fades in again,
+        // once it is connected.
         await Page.EvaluateAsync(
-            "() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})))");
+            """
+            () => {
+                const still = new CSSStyleSheet();
+                still.replaceSync('*, *::before, *::after { animation: none !important; transition: none !important; }');
+                document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
+            }
+            """);
 
         var result = await Page.RunAxe(Wcag21AA);
         if (result.Violations.Length == 0)
