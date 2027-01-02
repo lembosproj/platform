@@ -407,8 +407,9 @@ the platform's client certificate too, so everything reaches it the way it would
 ### What an operator supplies
 
 The chart's setup job issues every certificate in the release — the services' listeners, Temporal's frontend and
-client, HAProxy's — and the release's Secret holds the `temporal-ui` client secret beside the others. What it
-cannot issue is the outside world's:
+client, HAProxy's — and the release's Secret holds the `temporal-ui` client secret beside the others. An upgrade
+that adds a service issues the listeners' certificate again, because the one in the cluster does not name it. What the
+job cannot issue is the outside world's:
 
 | Mode, per dependency        | Supply                                                                                                                   |
 |-----------------------------|--------------------------------------------------------------------------------------------------------------------------|

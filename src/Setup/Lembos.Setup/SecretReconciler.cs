@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace Lembos.Setup;
 
 /// <summary>What one run did to one Secret, for the job log. Never carries a value.</summary>
@@ -15,7 +17,8 @@ internal sealed record SecretOutcome(string Name, string Action, IReadOnlyList<s
 /// <item>anything still missing is generated.</item>
 /// </list>
 /// Nothing is ever removed, and this tool alone rotates nothing. To rotate a value, delete the key or the Secret
-/// and run the tool again. That is a decision somebody makes, not a side effect of a sync.
+/// and run the tool again. That is a decision somebody makes, not a side effect of a sync. The one exception is a
+/// certificate this tool issued that does not cover a name the release now needs: it is issued again, from a new CA.
 /// </remarks>
 internal sealed class SecretReconciler(ISecretStore store)
 {
@@ -208,6 +211,8 @@ internal sealed class SecretReconciler(ISecretStore store)
                 + "Point the release at another name, or delete it if nothing depends on it.");
         }
 
+        string? replaced = null;
+
         // Kept only as a set. A server certificate whose CA is gone cannot be verified by anything, and the CA
         // key is not kept, so the only consistent repair is a new pair of both — and of the client certificate
         // beside them, which the server verifies against that same CA.
@@ -219,11 +224,26 @@ internal sealed class SecretReconciler(ISecretStore store)
                                            && client.Data.ContainsKey("tls.crt")
                                            && client.Data.ContainsKey("tls.key"))))
         {
-            return Issued(certificate, key, caCertificate, localCa.Bundle);
+            // A release that adds a service adds its names, and every caller refuses a certificate without them. One
+            // issued with a client certificate is kept all the same: the server it is for, Temporal, reads its CA only
+            // as it starts, and would refuse the new client.
+            if (localCa.Client is not null || SecretMaterial.Names(certificate, localCa.Hosts))
+                return Issued(certificate, key, caCertificate, localCa.Bundle);
+
+            replaced = SecretMaterial.FirstCertificate(caCertificate);
         }
 
+        // A name of its own, because OpenSSL looks for an issuer by name and would try the wrong one of two.
+        var caSubject = replaced is null
+            ? localCa.CaSubject
+            : $"{localCa.CaSubject} {RandomNumberGenerator.GetHexString(8, lowercase: true)}";
+
         var (issuer, server, issuedClient) = SecretMaterial.IssuedByLocalCa(
-            localCa.CaSubject, localCa.Hosts, localCa.ValidityDays, localCa.Client?.Subject);
+            caSubject, localCa.Hosts, localCa.ValidityDays, localCa.Client?.Subject);
+
+        // Services restart one at a time, so for a while some still present a certificate from the CA before this one.
+        if (replaced is not null)
+            issuer = issuer.TrimEnd() + "\n" + replaced.TrimEnd() + "\n";
 
         var caData = new Dictionary<string, string>(StringComparer.Ordinal) { ["ca.crt"] = issuer };
 
