@@ -62,10 +62,10 @@ Aspire.Npgsql.EntityFrameworkCore.PostgreSQL                       17.0.2     MI
 Aspire.StackExchange.Redis                                         17.0.2     MIT
 Aspire.StackExchange.Redis.DistributedCaching                      17.0.2     MIT
 AspNetCore.HealthChecks.Redis                                      9.0.0      Apache-2.0
-AWSSDK.Core                                                        4.1.100.2  Apache-2.0
+AWSSDK.Core                                                        4.1.100.4  Apache-2.0
 AWSSDK.DynamoDBv2                                                  4.1.100.1  Apache-2.0
 AWSSDK.Extensions.Numerics                                         4.1.100    Apache-2.0
-AWSSDK.S3                                                          4.1.100.2  Apache-2.0
+AWSSDK.S3                                                          4.1.100.3  Apache-2.0
 AWSSDK.SecurityToken                                               4.1.100.1  Apache-2.0
 Azure.Core                                                         1.53.0     MIT
 Azure.Core                                                         1.60.0     MIT
