@@ -5,6 +5,7 @@ using Lembos.Identity.Server.Configuration;
 using Lembos.Identity.Server.Infrastructure.Data;
 using Lembos.Identity.Server.Infrastructure.Identity;
 using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Identity;
@@ -30,6 +31,8 @@ public static partial class OpenIdConnectEndpoints
         [FromServices] IOpenIddictScopeManager scopeManager,
         [FromServices] OpenIddictClientService clientService,
         [FromServices] BrowserSessions browserSessions,
+        [FromServices] DelegationGrants delegationGrants,
+        [FromServices] IAntiforgery antiforgery,
         [FromServices] IOptions<IdentityServerConfig> configuration)
     {
         // Never serialize this object back to the user agent: for a PAR flow it holds the pushed
@@ -43,6 +46,14 @@ public static partial class OpenIdConnectEndpoints
         if (HttpMethods.IsPost(context.Request.Method))
         {
             var form = await context.Request.ReadFormAsync();
+
+            // An answer another page sent is not the person's, and a yes may let an account act for them.
+            if ((form.ContainsKey("submit.Deny") || form.ContainsKey("submit.Accept"))
+                && await IdentityEndpoints.RefuseIfAntiforgeryFailsAsync(context, antiforgery) is { } forged)
+            {
+                return forged;
+            }
+
             if (form.ContainsKey("submit.Deny"))
             {
                 return Results.Forbid(authenticationSchemes: [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
@@ -51,7 +62,8 @@ public static partial class OpenIdConnectEndpoints
             if (form.ContainsKey("submit.Accept"))
             {
                 return await AcceptAuthorizationConsentAsync(context, request,
-                    userManager, authority, applicationManager, authorizationManager, scopeManager, configuration.Value);
+                    userManager, authority, applicationManager, authorizationManager, scopeManager, delegationGrants,
+                    configuration.Value);
             }
         }
 
@@ -237,6 +249,7 @@ public static partial class OpenIdConnectEndpoints
         IOpenIddictApplicationManager applicationManager,
         IOpenIddictAuthorizationManager authorizationManager,
         IOpenIddictScopeManager scopeManager,
+        DelegationGrants delegationGrants,
         IdentityServerConfig configuration)
     {
         var user = await userManager.GetUserAsync(context.User) ??
@@ -269,6 +282,10 @@ public static partial class OpenIdConnectEndpoints
                 }),
                 [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
         }
+
+        // The screen named the account that acts for the person, so accepting it authorises that account as well.
+        if (configuration.OpenIdConnect.Applications.GetValueOrDefault(request.ClientId!)?.ActsThrough is { } agent)
+            await delegationGrants.GrantAsync(await userManager.GetUserIdAsync(user), agent);
 
         return await BuildAuthorizeSignInAsync(request, user,
             userManager, authority, applicationManager, authorizationManager, scopeManager, authorizations,
@@ -365,8 +382,13 @@ public static partial class OpenIdConnectEndpoints
         // person's grant to an agent is (DelegationGrants). The tokens, though, are issued under one of their own,
         // tagged with this browser's session: under the permanent one every browser's tokens shared a single row,
         // and signing one browser out had nothing to find them by (SignedInSessions).
+        //
+        // A program on the person's machine only borrows the browser to sign in, so its tokens carry no session and
+        // outlive that browser's sign-out, as the device flow's do. "Everywhere else" still ends them.
         var issuedUnder = authorization;
-        if (browserSession is not null)
+        var isNative = await applicationManager.HasApplicationTypeAsync(
+            application!, OpenIddictConstants.ApplicationTypes.Native);
+        if (browserSession is not null || isNative)
         {
             var descriptor = new OpenIddictAuthorizationDescriptor
             {
@@ -374,12 +396,14 @@ public static partial class OpenIdConnectEndpoints
                 Subject = await userManager.GetUserIdAsync(user),
                 Status = OpenIddictConstants.Statuses.Valid,
                 Type = OpenIddictConstants.AuthorizationTypes.AdHoc,
-                CreationDate = DateTimeOffset.UtcNow,
-                Properties =
-                {
-                    [SignedInSessions.BrowserSessionProperty] = JsonSerializer.SerializeToElement(browserSession)
-                }
+                CreationDate = DateTimeOffset.UtcNow
             };
+            if (browserSession is not null && !isNative)
+            {
+                descriptor.Properties[SignedInSessions.BrowserSessionProperty] =
+                    JsonSerializer.SerializeToElement(browserSession);
+            }
+
             descriptor.Scopes.UnionWith(identity.GetScopes());
 
             issuedUnder = await authorizationManager.CreateAsync(descriptor);

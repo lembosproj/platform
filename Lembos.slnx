@@ -37,6 +37,10 @@
     <File Path="src/Integrations/GitLab/publish-artifact.yml" />
     <File Path="src/Integrations/GitLab/README.md" />
   </Folder>
+  <Folder Name="/Src/Mcp/">
+    <Project Path="src/Mcp/Lembos.Mcp.Server/Lembos.Mcp.Server.csproj" />
+    <Project Path="src/Mcp/Lembos.Mcp.Tools/Lembos.Mcp.Tools.csproj" />
+  </Folder>
   <Folder Name="/Src/Orchestrator/">
     <Project Path="src/Orchestrator/Lembos.Orchestrator.Api/Lembos.Orchestrator.Api.csproj" />
     <Project Path="src/Orchestrator/Lembos.Orchestrator.Application/Lembos.Orchestrator.Application.csproj" />
@@ -81,6 +85,9 @@
   </Folder>
   <Folder Name="/Tests/Integrations/">
     <Project Path="tests/Integrations/Lembos.Integrations.Ci.Tests/Lembos.Integrations.Ci.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Mcp/">
+    <Project Path="tests/Mcp/Lembos.Mcp.Tests/Lembos.Mcp.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/Orchestrator/">
     <Project Path="tests/Orchestrator/Lembos.Orchestrator.Api.Tests/Lembos.Orchestrator.Api.Tests.csproj" />

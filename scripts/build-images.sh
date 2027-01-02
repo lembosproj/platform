@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the images the Helm chart deploys — the four services and the setup job, from the Dockerfile in each project.
+# Builds the images the Helm chart deploys — the five services and the setup job, from the Dockerfile in each project.
 #
 #   ./scripts/build-images.sh                       # ghcr.io/lembosproj/platform/<component>:dev, this machine's arch
 #   ./scripts/build-images.sh --tag 0.1.0 --push    # and push them
@@ -32,6 +32,7 @@ done
 images=(
     "identity      Identity/Lembos.Identity.Server"
     "orchestrator  Orchestrator/Lembos.Orchestrator.Api"
+    "mcp           Mcp/Lembos.Mcp.Server"
     "portal        Portal/Lembos.Portal.WebApp"
     "worker        Worker/Lembos.Platform.Worker"
     "setup         Setup/Lembos.Setup"

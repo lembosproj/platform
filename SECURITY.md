@@ -36,7 +36,7 @@ before upgrading.
 
 ## Scope
 
-This policy covers this repository and what it publishes: the five images, the CI program and its wrappers in
+This policy covers this repository and what it publishes: the six images, the CI program and its wrappers in
 `src/Integrations`, the platform values contract, and the Helm chart in [lembosproj/deploy](https://github.com/lembosproj/deploy). It also covers
 [lembos.dev](https://lembos.dev).
 

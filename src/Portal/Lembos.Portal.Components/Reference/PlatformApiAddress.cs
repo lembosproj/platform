@@ -1,8 +1,9 @@
 namespace Lembos.Portal.Components.Reference;
 
-/// <summary>Where a person's own tools reach the platform's API, as the Platform API page shows it.</summary>
+/// <summary>Where a person's own tools reach the platform, as the Platform API page shows it.</summary>
 /// <param name="GraphQLUrl">The public GraphQL endpoint, or null when the installation did not say.</param>
-public sealed record PlatformApiAddress(string? GraphQLUrl)
+/// <param name="McpUrl">The MCP server an AI tool connects to, or null when the installation runs none.</param>
+public sealed record PlatformApiAddress(string? GraphQLUrl, string? McpUrl = null)
 {
     /// <summary>How a tool signs in as the person using it, with the device flow.</summary>
     public const string SignInAsYourselfDocs = "https://lembos.dev/docs/use/access#signing-in-from-a-tool-as-yourself";

@@ -73,13 +73,15 @@ dev-container setups, how each service is reached, the sample data — is in
 | `Lembos.Mail`                          | How the relay is reached and the look of every message the platform sends — Identity writes account mail, the Worker sends it   |
 | `Lembos.WorkflowTriggers`              | The durable handoff between a commit and the workflow it owes — taken by services that start workflows                          |
 | `Lembos.WorkflowTriggers.Abstractions` | The trigger contract alone, with no dependencies — taken by layers that owe workflows, like the Orchestrator's Application      |
+| `Lembos.Mcp.Server`                    | Where a person's AI tool connects: signs them in and answers its read tools                                                     |
+| `Lembos.Mcp.Tools`                     | The read tools, generated from the published schema, and the query each one sends                                               |
 | `Lembos.Platform.Worker`               | The platform's workflows: tool runs, checks, drift, notifications, webhooks, directory sync, retention                          |
 | `Lembos.Integrations.Ci`               | The program a team's CI pipeline runs to register a build, with its GitHub, GitLab and Azure Pipelines wrappers                 |
 | `Lembos.AppHost`                       | Aspire composition: Postgres, Redis, Temporal, MailPit, webhook-tester, Floci for AWS, Azure and GCP, the gateway, the services |
 | `Lembos.AppHost.Proxy`                 | The development gateway: one hostname per service, in front of hosts whose ports the app host allocates                         |
 | `Lembos.Setup`                         | The chart's setup job, and the app host's secret generator: makes every key, certificate and secret exist once, keeping what is |
 
-`src/` holds one folder per component — `AppHost`, `Identity`, `Orchestrator`, `Portal`, `Worker`, `Setup`,
+`src/` holds one folder per component — `AppHost`, `Identity`, `Mcp`, `Orchestrator`, `Portal`, `Worker`, `Setup`,
 `Integrations` — plus `Shared` for the libraries more than one service takes and `ServiceDefaults` for the four hosting
 packages, which are split by what a consumer would otherwise be forced to depend on
 ([ADR009](./docs/architecture-decisions/adr009-api-surface-and-service-defaults.md)). `tests/` mirrors it.

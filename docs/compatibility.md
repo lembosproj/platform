@@ -80,6 +80,7 @@ mode stays on 1.29 because Temporal stopped publishing the `auto-setup` image it
 | Hot Chocolate, Strawberry Shake | `16.7.3`                                                       | `Directory.Packages.props`                                                 |
 | OpenIddict                      | `7.7.2`                                                        | `Directory.Packages.props`                                                 |
 | OpenTelemetry                   | `1.20.1`                                                       | `Directory.Packages.props`                                                 |
+| MCP C# SDK                      | `2.5.0`                                                        | `Directory.Packages.props`                                                 |
 | Base images                     | `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`    | each service's `Dockerfile`                                                |
 
 The app host takes its DCP and dashboard from the installed Aspire CLI. Where none is installed, as in CI, the build

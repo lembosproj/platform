@@ -317,7 +317,8 @@ builder.Services.AddOrchestratorGraphQLClient(
 // sends carries the console's mark, and the Orchestrator charges it to the person rather than to the Portal (ADR009).
 builder.Services.AddScoped<ApiConsoleRunner>();
 builder.Services.AddSingleton(new PlatformApiAddress(
-    config.Services.OrchestratorPublic is { Length: > 0 } origin ? $"{origin.TrimEnd('/')}/graphql" : null));
+    config.Services.OrchestratorPublic is { Length: > 0 } origin ? $"{origin.TrimEnd('/')}/graphql" : null,
+    config.Services.McpPublic is { Length: > 0 } mcp ? $"{mcp.TrimEnd('/')}/mcp" : null));
 builder.Services.AddHttpClient(ApiConsoleRunner.ClientName, client =>
     {
         client.BaseAddress = new Uri($"{config.Services.Orchestrator.TrimEnd('/')}/graphql");

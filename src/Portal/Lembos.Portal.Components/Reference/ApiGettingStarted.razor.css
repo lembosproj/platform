@@ -1,6 +1,7 @@
 /*
-    Inside the tab's own box, so the four parts are sections rather than cards: two columns of equal rows on a wide
-    screen, each one thing a client needs, in the order they need it, and one column below the drawer's breakpoint.
+    Inside the tab's own box, so its parts are sections rather than cards. Two columns of their own heights on a wide
+    screen, so a short part leaves no hole beside a tall one, and one column below the drawer's breakpoint. Read down a
+    column and then down the next, they come in the order a client needs them.
 */
 .api-start {
     display: grid;
@@ -15,8 +16,43 @@
     }
 }
 
+.api-start-column {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
+}
+
 .api-start-card {
     min-width: 0;
+}
+
+/* On a row of its own: beside another part, its settings would scroll sideways. */
+.api-start-ai {
+    grid-column: 1 / -1;
+}
+
+.api-start-tool {
+    display: grid;
+    gap: .75rem 1.25rem;
+}
+
+.api-start-settings {
+    min-width: 0;
+}
+
+.api-start-tool .api-start-settings h4 {
+    font-size: 1rem;
+}
+
+.api-start-settings > p:last-child {
+    margin-bottom: 0;
+}
+
+@media (min-width: 768px) {
+    .api-start-tool {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
 }
 
 .api-start-card h3 {

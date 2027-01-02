@@ -12,8 +12,9 @@ internal static class PlatformComponents
     internal const string Orchestrator = "orchestrator";
     internal const string Portal = "portal";
     internal const string Worker = "worker";
+    internal const string Mcp = "mcp";
 
-    internal static readonly string[] Names = [Identity, Orchestrator, Portal, Worker];
+    internal static readonly string[] Names = [Identity, Orchestrator, Portal, Worker, Mcp];
 
     // ── Published names that are not services ──
     //

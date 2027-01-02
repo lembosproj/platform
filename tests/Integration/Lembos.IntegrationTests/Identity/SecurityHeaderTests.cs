@@ -107,6 +107,18 @@ public class SecurityHeaderTests
             + "cannot reach it and sign-in cannot complete.");
     }
 
+    // Why: an AI tool listens on any port of the person's machine, so the consent page has to allow them all. A page that
+    // takes a password must not: the test above refuses the same wildcard there.
+    [TestMethod]
+    public async Task OnlyTheConsentPage_MayRedirectToAnyPortOfThePersonsMachine()
+    {
+        var consent = await LembosApp.Client.GetAsync("/connect/authorize/consent", TestContext.CancellationToken);
+        var login = await LembosApp.Client.GetAsync("/account/login", TestContext.CancellationToken);
+
+        Assert.Contains("http://127.0.0.1:*", Single(consent, "Content-Security-Policy"));
+        Assert.DoesNotContain("http://127.0.0.1", Single(login, "Content-Security-Policy"));
+    }
+
     // Why: the header the deleted filter actually added. Its absence is what proves the deletion took effect
     // rather than being papered over by something else re-adding it.
     [TestMethod]

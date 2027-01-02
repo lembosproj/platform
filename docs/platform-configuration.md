@@ -165,6 +165,29 @@ The snapshots are kept in the step transcripts' store, under `documentation/`, s
 written, for documentation in several languages. Changing it indexes every page again from the snapshots the store
 keeps, on the Orchestrator's next start; no repository is read again.
 
+## AI tools
+
+People connect their AI tools to the MCP server, which reads the platform for them (ADR009). A tool on a person's own
+machine needs no setting. A hosted one returns people to its maker's address after they sign in, and Identity
+refuses an address nobody has added:
+
+| Setting                     | Default |
+|-----------------------------|---------|
+| `platform:mcp:redirectUris` | none    |
+
+Each entry is a whole `https` address. An address lets that service read the platform for everybody who agrees to it, so
+add only the ones your organisation uses:
+
+| Tool                     | Address                                                  |
+|--------------------------|----------------------------------------------------------|
+| claude.ai and its app    | `https://claude.ai/api/mcp/auth_callback`                |
+| ChatGPT                  | the callback address ChatGPT shows for the connector     |
+| Cursor on the web        | `https://www.cursor.com/agents/mcp/oauth/callback`       |
+| VS Code's fallback       | `https://vscode.dev/redirect`                            |
+
+The client id is `lembos-mcp`, and there is no client secret. A hosted tool also has to reach the MCP server and the
+Identity Server from the internet.
+
 ## Sample data
 
 The Northwind sample is an invented organisation that the Orchestrator seeds once, to try the platform with. It is off
@@ -351,9 +374,9 @@ Portal and Identity budget per address, on the paths a browser can loop over.
 | Portal       | `RateLimit:SignIn`               | 60 / 1 min      | `portal.rateLimit.signIn`                | `/account/*` and the OpenID Connect callbacks, per address                  |
 | Portal       | `RateLimit:Hub`                  | 120 / 1 min     | `portal.rateLimit.hub`                   | Opening a circuit, per address                                              |
 | Identity     | `Identity:RateLimit:Interactive` | 20 / 1 min      | `identity.rateLimit.interactive`         | Sign-in, password reset and passkey challenges, per address                 |
-| Identity     | `Identity:RateLimit:Token`       | 120 / 1 min     | `identity.rateLimit.token`               | The token endpoint, per address; a refresh or code exchange only if refused |
-| Identity     | `Identity:RateLimit:Client`      | 30 / 1 min      | `identity.rateLimit.client`              | One client's token requests; a refresh or code exchange only if refused     |
-| Identity     | `Identity:RateLimit:Refresh`     | 600 / 1 min     | `identity.rateLimit.refresh`             | One client's successful refresh grants, from any address                    |
+| Identity     | `Identity:RateLimit:Token`       | 120 / 1 min     | `identity.rateLimit.token`               | The token endpoint, per address; a refresh or exchange only if refused      |
+| Identity     | `Identity:RateLimit:Client`      | 30 / 1 min      | `identity.rateLimit.client`              | One client's token requests; a refresh or exchange only if refused          |
+| Identity     | `Identity:RateLimit:Refresh`     | 600 / 1 min     | `identity.rateLimit.refresh`             | One client's refreshes, and apart from them its token exchanges             |
 
 ## Connections inside the platform
 

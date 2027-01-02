@@ -63,6 +63,34 @@ public class ApiReferencePageTests : PortalTestContext
         Assert.AreEqual("Getting started", Services.GetRequiredService<BreadcrumbService>().Items.Last().Text);
     }
 
+    // Why: a tool given the wrong client id or address fails on its own sign-in page, where nothing points back here.
+    [TestMethod]
+    public void EveryAiTool_IsGivenTheServersAddressAndTheClientId()
+    {
+        foreach (var settings in AiToolSettings.For("https://mcp.test/mcp"))
+        {
+            Assert.Contains("https://mcp.test/mcp", settings.Text, settings.Tool);
+            Assert.Contains(AiToolSettings.ClientId, settings.Text, settings.Tool);
+        }
+    }
+
+    [TestMethod]
+    public void TheSettingsForAnAiTool_AreShown()
+    {
+        Navigation.NavigateTo("/reference/api");
+
+        var cut = Render<ApiReference>();
+
+        Assert.Contains("claude mcp add --transport http --client-id lembos-mcp lembos https://mcp.test/mcp",
+            cut.Find(".api-start-ai pre").TextContent);
+        Assert.EndsWith("/brands/claude-code.svg", cut.Find(".api-start-tool [aria-selected] img").GetAttribute("src")!);
+
+        cut.FindAll(".api-start-tool [role=tab]").Single(tab => tab.GetAttribute("aria-label") == "Codex").Click();
+
+        Assert.AreEqual("Codex", cut.Find(".api-start-settings h4").TextContent);
+        Assert.StartsWith("codex mcp add", cut.Find(".api-start-ai pre").TextContent);
+    }
+
     // Why: a type's name alone says nothing of where it sits in a reference of eight hundred; the module it is grouped
     // under does.
     [TestMethod]
@@ -124,5 +152,23 @@ public class ApiReferencePageTests : PortalTestContext
         var mutations = Render<ApiReference>();
         Assert.IsEmpty(mutations.FindAll(".api-try"));
         Assert.IsNotEmpty(mutations.FindAll("dt#archiveApi + dd .api-copy-curl"));
+    }
+}
+
+/// <summary>The same page where the installation runs no MCP server.</summary>
+[TestClass]
+public class ApiReferenceWithoutMcpTests : PortalTestContext
+{
+    protected override string? McpUrl => null;
+
+    // Why: an installation may run no MCP server. Offering its settings would send people to an address that is not there.
+    [TestMethod]
+    public void WithoutAnMcpServer_ThePageSaysNothingOfAiTools()
+    {
+        Navigation.NavigateTo("/reference/api");
+
+        var cut = Render<ApiReference>();
+
+        Assert.IsEmpty(cut.FindAll(".api-start-ai"));
     }
 }

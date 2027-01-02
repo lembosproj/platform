@@ -1,3 +1,5 @@
+using Lembos.Identity.Server.Configuration;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
 namespace Lembos.Identity.Server.Infrastructure.Identity;
@@ -9,7 +11,9 @@ namespace Lembos.Identity.Server.Infrastructure.Identity;
 /// </remarks>
 public sealed class DelegationGrants(
     IOpenIddictApplicationManager applications,
-    IOpenIddictAuthorizationManager authorizations)
+    IOpenIddictAuthorizationManager authorizations,
+    IOpenIddictTokenManager tokens,
+    IOptions<IdentityServerConfig> configuration)
 {
     /// <summary>The client ids of every agent this person has authorised.</summary>
     /// <remarks>
@@ -117,6 +121,7 @@ public sealed class DelegationGrants(
                 Subject = subject,
                 Status = OpenIddictConstants.Statuses.Valid,
                 Type = OpenIddictConstants.AuthorizationTypes.Permanent,
+                CreationDate = DateTimeOffset.UtcNow,
 
                 // The scope the platform's own resources live behind. Named so the row is the same shape the
                 // consent screen writes, which is what lets either path revoke the other's grant.
@@ -131,6 +136,10 @@ public sealed class DelegationGrants(
     /// <remarks>
     /// Revoked rather than deleted, so the record stays that permission was given and taken away. Tokens already issued
     /// keep their meaning until they expire; the next token is refused (ADR006).
+    /// <para>
+    /// Whoever signed in through a client that acts through this one is signed out of it too. Left signed in, an AI
+    /// tool the person withdrew would read for them again once they agreed to another tool.
+    /// </para>
     /// </remarks>
     public async Task<bool> RevokeAsync(
         string subject,
@@ -142,13 +151,23 @@ public sealed class DelegationGrants(
         if (application is null)
             return false;
 
-        var applicationId = await applications.GetIdAsync(application, cancellationToken);
+        var ended = new HashSet<string?>(StringComparer.Ordinal) { await applications.GetIdAsync(application, cancellationToken) };
+        foreach (var (through, _) in configuration.Value.OpenIdConnect.Applications.Where(each => each.Value.ActsThrough == clientId))
+        {
+            if (await applications.FindByClientIdAsync(through, cancellationToken) is { } tools)
+                ended.Add(await applications.GetIdAsync(tools, cancellationToken));
+        }
+
         var revoked = false;
 
         await foreach (var authorization in authorizations.FindBySubjectAsync(subject, cancellationToken))
         {
-            if (await authorizations.GetApplicationIdAsync(authorization, cancellationToken) != applicationId)
+            if (!ended.Contains(await authorizations.GetApplicationIdAsync(authorization, cancellationToken)))
                 continue;
+
+            // Its refresh tokens too: the account page lists whoever holds one as signed in.
+            if (await authorizations.GetIdAsync(authorization, cancellationToken) is { } authorizationId)
+                await tokens.RevokeByAuthorizationIdAsync(authorizationId, cancellationToken);
 
             revoked |= await authorizations.TryRevokeAsync(authorization, cancellationToken);
         }

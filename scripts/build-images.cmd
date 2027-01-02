@@ -1,5 +1,5 @@
 @echo off
-rem Builds the images the Helm chart deploys: the four services and the setup job, from the Dockerfile in each project.
+rem Builds the images the Helm chart deploys: the five services and the setup job, from the Dockerfile in each project.
 rem
 rem   scripts\build-images.cmd                        ghcr.io/lembosproj/<component>:dev, this machine's arch
 rem   scripts\build-images.cmd --tag 0.1.0 --push     and push them
@@ -62,6 +62,7 @@ exit /b 2
 rem Image name, then the project it is built from, under src\.
 call :build identity     Identity\Lembos.Identity.Server     || exit /b 1
 call :build orchestrator Orchestrator\Lembos.Orchestrator.Api || exit /b 1
+call :build mcp          Mcp\Lembos.Mcp.Server                 || exit /b 1
 call :build portal       Portal\Lembos.Portal.WebApp         || exit /b 1
 call :build worker       Worker\Lembos.Platform.Worker       || exit /b 1
 call :build setup        Setup\Lembos.Setup                  || exit /b 1

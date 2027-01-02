@@ -26,6 +26,8 @@ public sealed class PlatformConfig
 
     public DocumentationSection Documentation { get; set; } = new();
 
+    public McpSection Mcp { get; set; } = new();
+
     public SampleDataSection SampleData { get; set; } = new();
 
     /// <summary>Only for the development gateway. Behind an ingress there is nothing for it to do.</summary>
@@ -114,6 +116,7 @@ public sealed class GatewaySection
         ["identity"] = "identity",
         ["orchestrator"] = "orchestrator",
         ["portal"] = "portal",
+        ["mcp"] = "mcp",
 
         // Not services. A published name fronts one listener, and these are listeners the contract sends
         // no settings to: the mail catcher where every invitation lands, the webhook catcher where the sample's
@@ -223,6 +226,20 @@ public sealed class DriftSection
     /// cloud account or cluster, and the reads change nothing.
     /// </remarks>
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(6);
+}
+
+/// <summary>The AI tools people connect to the platform (ADR009).</summary>
+public sealed class McpSection
+{
+    /// <summary>
+    /// The addresses a hosted AI tool returns people to after they sign in, such as
+    /// <c>https://claude.ai/api/mcp/auth_callback</c>. Tools on a person's own machine need none.
+    /// </summary>
+    /// <remarks>
+    /// Empty by default: each address is a service outside the organization that a person may let read the platform for
+    /// them, so whoever runs the platform names it.
+    /// </remarks>
+    public List<string> RedirectUris { get; set; } = [];
 }
 
 /// <summary>

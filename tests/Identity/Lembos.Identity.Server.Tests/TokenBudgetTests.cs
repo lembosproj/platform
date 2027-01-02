@@ -21,6 +21,7 @@ namespace Lembos.Identity.Server.Tests;
 public class TokenBudgetTests
 {
     private const string Portal = "portal";
+    private const string TokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange";
 
     // Why: every sign-in to the Portal ends with the portal client exchanging its code at Identity, from the Portal's
     // address. Spending the client's budget of 30 a minute, the 31st person to sign in within a minute was refused.
@@ -53,6 +54,22 @@ public class TokenBudgetTests
         Assert.IsTrue(Admits(limiter, TokenRequest("client_credentials")));
     }
 
+    // Why: the MCP server exchanges the token of everybody whose AI tool is connected, through one client and from one
+    // address. On the client's budget of 30 a minute, the 31st person to ask something would be refused.
+    [TestMethod]
+    public void Exchanges_SpendTheirOwnCeiling()
+    {
+        // Given
+        var limiter = GlobalLimiter(new RateLimitConfig { Refresh = new RateLimitWindow { PermitLimit = 50 } });
+
+        // When
+        var admitted = Enumerable.Range(0, 51).Count(_ => Admits(limiter, TokenRequest(TokenExchange)));
+
+        // Then
+        Assert.AreEqual(50, admitted);
+        Assert.IsTrue(Admits(limiter, TokenRequest("refresh_token")));
+    }
+
     // Why: the budget a guessing run spends naming one client is the one this change must leave in force for every
     // grant that redeems nothing Identity issued.
     [TestMethod]
@@ -74,6 +91,7 @@ public class TokenBudgetTests
     [TestMethod]
     [DataRow("authorization_code")]
     [DataRow("refresh_token")]
+    [DataRow(TokenExchange)]
     public async Task FailedRedemptions_SpendTheClientsBudget(string grant)
     {
         // Given

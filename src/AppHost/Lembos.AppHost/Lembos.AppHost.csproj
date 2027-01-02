@@ -45,6 +45,7 @@
         -->
         <ProjectReference Include="..\Lembos.AppHost.Proxy\Lembos.AppHost.Proxy.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Identity\Lembos.Identity.Server\Lembos.Identity.Server.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
+        <ProjectReference Include="..\..\Mcp\Lembos.Mcp.Server\Lembos.Mcp.Server.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Orchestrator\Lembos.Orchestrator.Api\Lembos.Orchestrator.Api.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Portal\Lembos.Portal.WebApp\Lembos.Portal.WebApp.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />
         <ProjectReference Include="..\..\Worker\Lembos.Platform.Worker\Lembos.Platform.Worker.csproj" IsAspireProjectResource="true" ReferenceOutputAssembly="false" />

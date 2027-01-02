@@ -117,7 +117,7 @@ public class SignedInSessionsTests
     // Why: the list is what a person reads to decide what to sign out. Single sign-on makes the browser the session, so
     // each browser is listed once, the one reading it first and marked, with every application it opened — Temporal's
     // UI included, which keeps no refresh token and so was missing from a list built from tokens alone — and tokens
-    // from before browsers were recorded shown for what they are rather than hidden or misattributed.
+    // of a tool outside any browser shown for what they are rather than hidden or misattributed.
     [TestMethod]
     public async Task ListsEachBrowserOnce_WithEveryApplicationItOpened()
     {
@@ -143,7 +143,7 @@ public class SignedInSessionsTests
         Assert.IsTrue(listed[0].IsCurrent);
         Assert.AreEqual("Firefox on Linux", listed[1].Name);
         Assert.AreEqual("icons/devicons/linux.svg", listed[1].SystemIcon);
-        Assert.AreEqual("Unrecorded browser", listed[2].Browser);
+        Assert.AreEqual("Your tools", listed[2].Browser);
 
         // ...each with what it opened, and nothing a redeemed token says
         Assert.AreSequenceEqual(["portal", "temporal-ui"], listed[0].Applications.Select(application => application.ClientId).ToList());

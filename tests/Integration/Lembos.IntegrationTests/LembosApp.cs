@@ -124,6 +124,9 @@ public static class LembosApp
     /// <summary>The Portal, for asserting what a browser is served.</summary>
     public static HttpClient PortalClient { get; private set; } = null!;
 
+    /// <summary>The MCP server, as an AI tool reaches it.</summary>
+    public static HttpClient McpClient { get; private set; } = null!;
+
     /// <summary>The port the gateway serves HTTPS on for this run.</summary>
     /// <remarks>
     /// Chosen here rather than taken from the contract's default, for the same reason this fixture moves the
@@ -379,6 +382,9 @@ public static class LembosApp
 
         PortalClient = PublicClient("portal");
 
+        await WaitHealthyAsync("mcp");
+
+        McpClient = PublicClient("mcp");
 
         OrchestratorConnectionString = await _app.GetConnectionStringAsync("orchestrator-db", context.CancellationToken)
             ?? throw new InvalidOperationException("The app host did not supply an orchestrator-db connection.");
@@ -503,7 +509,7 @@ public static class LembosApp
         throw new InvalidOperationException("Lembos.slnx was not found above the test directory.");
     }
 
-    private static int FreeTcpPort()
+    internal static int FreeTcpPort()
     {
         using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));

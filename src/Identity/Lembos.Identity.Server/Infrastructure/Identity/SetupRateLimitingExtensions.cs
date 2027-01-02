@@ -53,7 +53,7 @@ internal static class SetupRateLimitingExtensions
                     // Everything else — static assets, the profile page, health probes — is unmetered. A limit
                     // there would cost a normal session nothing to exceed and tell an attacker nothing.
                     //
-                    // A refresh or a code exchange too: only its failures spend this budget, and
+                    // A refresh, a code exchange or a token exchange too: only its failures spend this budget, and
                     // RedemptionFailureLimiting counts them (see ADR006).
                     if (bucket is null || bucket is Bucket.Token && RedeemsIssued(context))
                     {
@@ -92,16 +92,20 @@ internal static class SetupRateLimitingExtensions
                     }
 
                     // A code exchange has no window: each code is a sign-in the interactive budget already bounds. A
-                    // refresh has its own, sized for every session the Portal holds. The failures of both spend the
+                    // refresh has its own, sized for every session the Portal holds, and so has a token exchange, which
+                    // the MCP server makes for everybody whose tool is connected. The failures of all three spend the
                     // client's budget through RedemptionFailureLimiting (see ADR006).
                     if (GrantOf(context) is AuthorizationCode)
                     {
                         return RateLimitPartition.GetNoLimiter(string.Empty);
                     }
 
-                    var (partition, window) = GrantOf(context) is RefreshToken
-                        ? ($"refresh|{clientId}", options.Identity.RateLimit.Refresh)
-                        : ($"client|{clientId}", options.Identity.RateLimit.Client);
+                    var (partition, window) = GrantOf(context) switch
+                    {
+                        RefreshToken => ($"refresh|{clientId}", options.Identity.RateLimit.Refresh),
+                        TokenExchange => ($"exchange|{clientId}", options.Identity.RateLimit.Refresh),
+                        _ => ($"client|{clientId}", options.Identity.RateLimit.Client)
+                    };
 
                     return RateLimitPartition.GetFixedWindowLimiter(
                         partitionKey: partition,
@@ -166,6 +170,7 @@ internal static class SetupRateLimitingExtensions
 
     private const string RefreshToken = "refresh_token";
     private const string AuthorizationCode = "authorization_code";
+    private const string TokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange";
 
     /// <summary>The grant a token request names, from the form the startup filter already read.</summary>
     internal static string? GrantOf(HttpContext context) =>
@@ -175,8 +180,12 @@ internal static class SetupRateLimitingExtensions
             ? grant.ToString()
             : null;
 
-    /// <summary>Whether a token request redeems what Identity issued: a refresh token, or a sign-in's code.</summary>
-    internal static bool RedeemsIssued(HttpContext context) => GrantOf(context) is RefreshToken or AuthorizationCode;
+    /// <summary>
+    /// Whether a token request redeems what Identity issued: a refresh token, a sign-in's code, or a person's token that
+    /// a machine exchanges to act for them.
+    /// </summary>
+    internal static bool RedeemsIssued(HttpContext context) =>
+        GrantOf(context) is RefreshToken or AuthorizationCode or TokenExchange;
 
     /// <summary>The client a token request names, from the form the startup filter already read.</summary>
     /// <remarks>

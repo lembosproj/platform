@@ -372,6 +372,11 @@ layer is settled by ADR006.
   runs, with completion and checks against the schema as it is typed; it counts against their API limits like a
   script of theirs, and forgets the tabs when they sign out. A mutation is copied as a cURL command to run with their
   own token (ADR009).
+- **A person's AI tool reads the platform for them**: Claude Code, Codex, Cursor, VS Code or another MCP client signs in
+  as the person in a browser and gets read tools made from the published API, only those the person may use. It can find
+  a component, its overview, its runs and its documentation, and can change nothing. The Platform API page shows the
+  settings to copy. A tool hosted elsewhere, such as claude.ai, works once an operator adds its address (ADR006,
+  ADR009).
 - **Callers outside the platform have budgets**: a script or the CLI signed in as somebody, a pipeline on a
   team's service account, an integration — each may spend so much query cost and make so many changes a
   minute, and is told `RATE_LIMITED` and when to retry once it has. Subscriptions are the platform's own: they

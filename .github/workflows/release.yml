@@ -8,7 +8,7 @@ name: Release
 #
 # Published, all signed with this workflow's own identity:
 #
-#   ghcr.io/<owner>/platform/{identity,orchestrator,portal,worker,setup}:<version>   the five images, two architectures
+#   ghcr.io/<owner>/platform/{identity,mcp,orchestrator,portal,worker,setup}:<version>   the six images, two architectures
 #   ghcr.io/<owner>/platform/values-schema:<version>                        the platform contract, as an OCI
 #                                                                           artifact the chart's CI compares
 #   ghcr.io/<owner>/platform/ci:<version>                                   the program CI pipelines run, one
@@ -66,7 +66,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx --yes -p "$SEMANTIC_RELEASE" -p "$SEMANTIC_RELEASE_EXEC" semantic-release --dry-run
 
-  # The five images, in parallel, tagged with the version the release will carry. Pushed before the release
+  # The six images, in parallel, tagged with the version the release will carry. Pushed before the release
   # exists, because the chart's release refuses to publish until the images for its appVersion are there —
   # and a GitHub release that pointed at images still building would be the same lie in the other direction.
   images:
@@ -86,6 +86,8 @@ jobs:
         include:
           - image: identity
             project: Identity/Lembos.Identity.Server
+          - image: mcp
+            project: Mcp/Lembos.Mcp.Server
           - image: orchestrator
             project: Orchestrator/Lembos.Orchestrator.Api
           - image: portal

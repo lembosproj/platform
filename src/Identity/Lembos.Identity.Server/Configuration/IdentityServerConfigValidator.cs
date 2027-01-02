@@ -145,6 +145,54 @@ internal sealed class IdentityServerConfigValidator(IHostEnvironment environment
                 failures.Add($"{path} declares RedirectPaths but no ServiceName or BaseUrl to resolve them against.");
             }
 
+            // Compared as text at every sign-in, so one that is not a whole address could never match.
+            foreach (var uri in application.AllRedirectUris)
+            {
+                // A path alone reads as a file address on Linux.
+                if (!Uri.TryCreate(uri, UriKind.Absolute, out var address) || address.IsFile
+                    || address.Fragment.Length > 0)
+                {
+                    failures.Add($"{path} redirects to '{uri}', which is not an absolute URI without a fragment.");
+                }
+                else if (address is { IsLoopback: false } && address.Scheme == Uri.UriSchemeHttp)
+                {
+                    failures.Add(
+                        $"{path} redirects to '{uri}'. Plain http is accepted only for a loopback address, "
+                        + "because the authorization code travels in the redirect.");
+                }
+            }
+
+            foreach (var uri in application.AdditionalRedirectUris)
+            {
+                if (Uri.TryCreate(uri, UriKind.Absolute, out var address) && !address.IsFile
+                    && address.Scheme != Uri.UriSchemeHttps && address.Scheme != Uri.UriSchemeHttp)
+                {
+                    failures.Add($"{path}:AdditionalRedirectUris contains '{uri}'. A deployment adds https addresses only.");
+                }
+            }
+
+            // The server registers the resource before it can ask service discovery for an origin.
+            if (!string.IsNullOrWhiteSpace(application.ResourcePath) && application.HasOrigin && !hasBaseUrl)
+                failures.Add($"{path}:ResourcePath needs a BaseUrl.");
+
+            // Only the consent page may redirect to these addresses, so an answer that skipped it would also stop there.
+            if ((application.ActsThrough is { Length: > 0 } || application.AllRedirectUris.Any())
+                && application.ConsentType != OpenIddictConstants.ConsentTypes.Systematic)
+            {
+                failures.Add(
+                    $"{path}:ConsentType must be '{OpenIddictConstants.ConsentTypes.Systematic}' beside RedirectUris or "
+                    + "ActsThrough. Any program can use such a client, so a remembered answer would let in one nobody was "
+                    + "asked about.");
+            }
+
+            // The grant is recorded by client id, so a misspelling would show consent, record nothing, and refuse
+            // every exchange that follows.
+            if (application.ActsThrough is { Length: > 0 } agent
+                && BuiltInServiceAccounts.ForClient(agent) is not { RequiresDelegation: true })
+            {
+                failures.Add($"{path}:ActsThrough is '{agent}', which is not a service account that acts for a person.");
+            }
+
             // Without PKCE, an intercepted code is redeemable by whoever holds it unless redeeming takes a
             // secret. A public client with neither is an authorization code anybody on the path can spend.
             if (application.GrantTypes.Contains(OpenIddictConstants.GrantTypes.AuthorizationCode)

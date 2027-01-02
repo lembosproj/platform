@@ -377,6 +377,20 @@ public class OpenIdConnectApplicationConfig
     /// <summary>Paths on the resolved origin the authorization response may be returned to.</summary>
     public List<string> RedirectPaths { get; set; } = [];
 
+    /// <summary>
+    /// Whole addresses the authorization response may be returned to, for a client with no origin of its own: a program
+    /// on a person's machine. A loopback address written without a port accepts any port (RFC 8252).
+    /// </summary>
+    public List<string> RedirectUris { get; set; } = [];
+
+    /// <summary>
+    /// The addresses a deployment adds to <see cref="RedirectUris"/>, such as a hosted AI tool's. A list of their own,
+    /// because configuration merges two lists by position: added to the first, they would replace the shipped ones.
+    /// </summary>
+    public List<string> AdditionalRedirectUris { get; set; } = [];
+
+    public IEnumerable<string> AllRedirectUris => RedirectUris.Concat(AdditionalRedirectUris);
+
     /// <summary>Paths on the resolved origin an end-session response may be returned to.</summary>
     public List<string> PostLogoutRedirectPaths { get; set; } = [];
 
@@ -387,6 +401,33 @@ public class OpenIdConnectApplicationConfig
     public List<string> GrantTypes { get; set; } = [];
 
     public List<string> Scopes { get; set; } = [];
+
+    /// <summary>
+    /// What <see cref="AllRedirectUris"/> adds to the consent page's <c>form-action</c>: browsers check the redirect that
+    /// answers the consent form against it.
+    /// </summary>
+    public IEnumerable<string> RedirectSources => AllRedirectUris
+        .Select(uri => new Uri(uri, UriKind.Absolute))
+        .Select(uri => uri switch
+        {
+            { IsLoopback: true, IsDefaultPort: true } => $"{uri.Scheme}://{uri.Host}:*",
+            _ when uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps =>
+                uri.GetLeftPart(UriPartial.Authority),
+            _ => $"{uri.Scheme}:"
+        })
+        .Distinct(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The path on <see cref="BaseUrl"/> of the API this client's tokens are for. Clients name it in every request as the
+    /// <c>resource</c> (RFC 8707), and one that is not registered is refused.
+    /// </summary>
+    public string? ResourcePath { get; set; }
+
+    /// <summary>
+    /// The service account that acts for whoever signs in through this client. Accepting the consent screen authorises
+    /// both (ADR006).
+    /// </summary>
+    public string? ActsThrough { get; set; }
 
     /// <summary>
     /// Grants the introspection endpoint, for a resource server that validates tokens by calling back here.

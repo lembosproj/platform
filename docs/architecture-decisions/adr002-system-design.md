@@ -37,6 +37,13 @@ The user interface. The Portal has no business store and makes no business or au
 It calls the Orchestrator for platform data and Identity for authentication, like any other client, and
 keeps only what a client needs — its session tickets and Data Protection keys, in Redis.
 
+### MCP Server
+
+Where a person's AI tool connects ([ADR009](./adr009-api-surface-and-service-defaults.md)). It offers the public API's
+queries as tools and sends each call to the Orchestrator for that person, through the AI Agent Runner
+([ADR006](./adr006-three-layer-authorization.md)). It has no store and makes no decision of its own. An installation
+can run without it.
+
 ### Temporal Server
 
 The durable execution engine. Long-running and cross-service operations run as Temporal workflows,
@@ -81,11 +88,14 @@ graph
   Portal["Portal WebApp"]
   Orchestrator["Orchestrator API"]
   Identity["Identity Server"]
+  Mcp["MCP Server"]
   Worker["Platform Worker"]
   Temporal["Temporal Server"]
 
   Portal -->|GraphQL| Orchestrator
   Portal -->|OIDC| Identity
+  Mcp -->|GraphQL| Orchestrator
+  Mcp -->|"token exchange"| Identity
   Orchestrator -->|"token validation"| Identity
 
   Orchestrator -->|"starts workflows (trigger table)"| Temporal
@@ -106,7 +116,7 @@ Temporal client and a trigger table, never a worker.
 
 - Only the Orchestrator writes platform business state.
 - Only Identity writes authentication state.
-- The Portal writes neither. It is a client of both.
+- The Portal and the MCP Server write neither. They are clients of both.
 - Workers write nothing directly. The Platform Worker changes state through public APIs as an
   authenticated caller; tools it runs write to runtime surfaces, never to either service's store.
 - **Business rules live in the Orchestrator.** Workflows sequence and carry; they do not decide what a

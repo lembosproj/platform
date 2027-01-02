@@ -482,6 +482,21 @@ unbound,
             ["identity", "orchestrator", "portal", "worker"], recipients, SequenceOrder.InAnyOrder);
     }
 
+    // Why: a hosted AI tool's address that does not reach Identity is refused at sign-in, on a page that names neither
+    // the setting nor the operator.
+    [TestMethod]
+    public void AnAiToolsAddress_JoinsTheClientItSignsInThrough()
+    {
+        var config = new PlatformConfig { Mcp = { RedirectUris = ["https://tool.example.org/callback"] } };
+
+        var setting = Assert.ContainsSingle(
+            PlatformConfiguration.Build(config).Where(each => each.Key.Contains("lembos-mcp", StringComparison.Ordinal)));
+
+        Assert.AreEqual("identity", setting.Component);
+        Assert.AreEqual("OpenIdConnect:Applications:lembos-mcp:AdditionalRedirectUris:0", setting.Key);
+        Assert.AreEqual("https://tool.example.org/callback", setting.Value);
+    }
+
     // Why: a secret that reached the manifest as a literal would be written into the deployment description
     // and, later, into a Helm values file. The distinction has to hold at this boundary, because everything
     // downstream reads it to decide between a plain value and a secretKeyRef.

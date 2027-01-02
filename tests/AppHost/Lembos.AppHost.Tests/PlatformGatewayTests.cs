@@ -98,7 +98,7 @@ public class PlatformGatewayTests
         // The whole publishable set, not only the services. The message is what somebody with a misspelled
         // key reads, so it has to name the ones that are published without being sent any settings —
         // otherwise "mail" looks like the same mistake "portall" is.
-        Assert.Contains("identity, orchestrator, portal, worker, mail, webhooks, floci, temporal", failure);
+        Assert.Contains("identity, orchestrator, portal, worker, mcp, mail, webhooks, floci, temporal", failure);
     }
 
     // Why: a hostname can front something the contract sends no settings to, and the two lists that decide
