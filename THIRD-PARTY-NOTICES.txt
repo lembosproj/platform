@@ -264,8 +264,8 @@ Polly.Core                                                         8.7.0      BS
 Polly.Extensions                                                   8.7.0      BSD-3-Clause
 Polly.Extensions.Http                                              3.0.0      BSD-3-Clause
 Polly.RateLimiting                                                 8.7.0      BSD-3-Clause
-Quartz                                                             4.10.1     Apache-2.0
-Quartz.Extensions.Hosting                                          4.10.1     Apache-2.0
+Quartz                                                             4.11.0     Apache-2.0
+Quartz.Extensions.Hosting                                          4.11.0     Apache-2.0
 SSH.NET                                                            2026.0.1   MIT
 StackExchange.Redis                                                2.13.17    MIT
 StrawberryShake.Core                                               16.8.3     MIT
