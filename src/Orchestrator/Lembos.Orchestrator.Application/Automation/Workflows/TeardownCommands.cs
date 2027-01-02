@@ -94,6 +94,7 @@ internal sealed class TeardownRequestCheck(
     IInstanceSpecReader specs,
     IBlueprintReader blueprints,
     IGroupExecutionReader executions,
+    IStateFileReader stateFiles,
     IOwnershipGuard ownership)
 {
     /// <summary>The subject's name, once it is checked that the caller reaches it.</summary>
@@ -158,7 +159,7 @@ internal sealed class TeardownRequestCheck(
             blueprintVersionRef,
             standing?.EnvironmentVersionRef ?? instance.Desired.EnvironmentVersionRef,
             standing?.SpecVersionRef ?? instance.Desired.InstanceSpecVersionRef,
-            instance.GraceBeforeDestroy(retention),
+            instance.GraceBeforeDestroy(retention, await KeptState.HoldsNothingAsync(instance, stateFiles, ct)),
             retention?.SnapshotBeforeDecommission == true);
 
         return await InstanceWorkflowStarter.RefusalAtAsync(executions, instance.Id, $"'{name}' in slot '{instance.SlotName}'", ct)

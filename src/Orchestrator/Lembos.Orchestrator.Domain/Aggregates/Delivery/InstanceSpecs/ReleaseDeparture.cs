@@ -29,6 +29,7 @@ public enum ReleaseDepartureAction
 /// <param name="Retention">
 /// What may be done to a resource's placement: the retention of the version that placed it.
 /// </param>
+/// <param name="Grace">How long the teardown waits before it destroys anything; null for no wait.</param>
 public sealed record ReleaseDeparture(
     EntityRef SubjectRef,
     Guid WorkloadInstanceId,
@@ -38,4 +39,5 @@ public sealed record ReleaseDeparture(
     ReleaseDepartureAction Action,
     string Detail,
     bool AfterStage,
-    RetentionPolicy? Retention = null);
+    RetentionPolicy? Retention = null,
+    TimeSpan? Grace = null);

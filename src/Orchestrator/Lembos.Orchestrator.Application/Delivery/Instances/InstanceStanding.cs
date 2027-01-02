@@ -38,7 +38,7 @@ public enum StandingStatus
     Current = 10,
 
     /// <summary>
-    /// Its teardown ended before it finished, so part of it may still stand: it is torn down again, or kept.
+    /// Its teardown ended before it finished, so part of it may still stand: its teardown is retried, or it is kept.
     /// </summary>
     TeardownStopped = 11,
 

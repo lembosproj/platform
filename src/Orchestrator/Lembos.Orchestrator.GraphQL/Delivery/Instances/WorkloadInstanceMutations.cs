@@ -46,6 +46,25 @@ public static partial class WorkloadInstanceMutations
         }, WorkflowPayload.Of, WorkflowPayload.Refused);
 
     /// <summary>
+    /// Redeploys the spec version in force at one placement, and for a component the same build. It makes no new version.
+    /// It puts back what changed outside Lembos, and makes again what was deleted or torn down. It is refused while the
+    /// version in force has not been released there, and while releases into the environment are frozen or suspended.
+    /// Returns the release workflow.
+    /// </summary>
+    [Operation<RedeployInstanceCommand>]
+    public static Task<WorkflowPayload> RedeployInstanceAsync(
+        RedeployInstanceCommand input,
+        IMediator mediator,
+        HostErrorMappings host,
+        CancellationToken cancellationToken) =>
+        MutationPayload.RunAsync(host, async () =>
+        {
+            var id = await mediator.SendAsync<RedeployInstanceCommand, Guid>(input, cancellationToken);
+
+            return await mediator.SendAsync<GetWorkflowQuery, WorkflowDto?>(new GetWorkflowQuery(id), cancellationToken);
+        }, WorkflowPayload.Of, WorkflowPayload.Refused);
+
+    /// <summary>
     /// Tears down a component's or a resource's placement in one slot. A teardown workflow destroys what is
     /// deployed there and ends the placement. It is refused while a resource's retention protects it, delayed by the
     /// grace period the resource declares, and held for the people that decommission policy asks for. Returns the

@@ -117,11 +117,11 @@ internal sealed class DeliveryPlacementResolver(
     }
 
     /// <summary>Why the plan does not want this slot, in its own words.</summary>
-    private static string WhyNotHere(DeliveryPlanDto plan, string versionTag, Guid environmentId, string slotName) =>
+    internal static string WhyNotHere(DeliveryPlanDto plan, string versionTag, Guid environmentId, string slotName) =>
         plan.Refused.FirstOrDefault(refused => refused.EnvironmentId == environmentId) is { } refused
             ? refused.GoverningRuleName is { Length: > 0 } rule
-                ? $"Rule '{rule}' does not allow this component in {refused.EnvironmentName}."
-                : $"No placement rule admits this component in {refused.EnvironmentName}."
+                ? $"Rule '{rule}' does not allow it in {refused.EnvironmentName}."
+                : $"No placement rule admits it in {refused.EnvironmentName}."
             : plan.Unresolvable.FirstOrDefault(entry => entry.EnvironmentId == environmentId
                                                         && string.Equals(entry.SlotName, slotName, StringComparison.Ordinal)) is { } unresolvable
                 ? $"{unresolvable.EnvironmentName}/{slotName}: {unresolvable.Reason}"

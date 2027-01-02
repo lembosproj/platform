@@ -23,6 +23,7 @@ namespace Lembos.Platform.Worker.Tools.Execution;
 /// </param>
 /// <param name="Mark">What marks everything the work installs as its instance's.</param>
 /// <param name="Imports">What a person adopted, which a module imports into its state before it plans (ADR012).</param>
+/// <param name="Redeploys">Whether it redeploys the version in force, so a chart's diff counts drift too (ADR012).</param>
 internal sealed record ToolWorkRequest(
     ToolWork Work,
     BlueprintToolType Tool,
@@ -36,7 +37,8 @@ internal sealed record ToolWorkRequest(
     bool IsPreview,
     bool Destroy,
     InstanceMark Mark,
-    IReadOnlyList<ModuleImport>? Imports = null);
+    IReadOnlyList<ModuleImport>? Imports = null,
+    bool Redeploys = false);
 
 /// <summary>What a tool's work is called with, as the Orchestrator resolved it (ADR014).</summary>
 /// <param name="Unresolved">

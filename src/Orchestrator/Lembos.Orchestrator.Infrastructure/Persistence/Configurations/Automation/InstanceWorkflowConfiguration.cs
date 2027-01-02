@@ -48,6 +48,7 @@ internal sealed class ReleaseWorkflowConfiguration : IEntityTypeConfiguration<Re
         builder.Property(workflow => workflow.AbandonedAt);
         builder.Property(workflow => workflow.AbandonedById);
         builder.Property(workflow => workflow.AbandonReason).HasMaxLength(2000);
+        builder.Ignore(workflow => workflow.Redeploys);
 
         // A release is found by its name, which is unique among releases (ADR015).
         builder.HasIndex(workflow => workflow.Name).IsUnique().HasFilter("\"Name\" IS NOT NULL");

@@ -84,6 +84,27 @@ internal static class InstanceStepGroupAnswers
                     request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false, imports: [], steps)
             ]);
 
+    /// <summary>The attempt of a release workflow at one placement: the version in force redeployed, or a rollback.</summary>
+    public static GetInstanceStepGroup_WorkflowAttempt_ReleaseWorkflow ReleaseAttempt(
+        InstanceStepGroupRequest request, bool redeploys, params (string Key, StepStatus Status)[] standing) =>
+        new(
+            request.WorkflowId,
+            "component",
+            Guid.CreateVersion7(),
+            [new GetInstanceStepGroup_WorkflowAttempt_Attempts_Attempt(request.Attempt, AttemptStatus.Running)],
+            redeploys,
+            [
+                new GetInstanceStepGroup_WorkflowAttempt_Groups_ReleaseStepGroup(
+                    GroupKey, StepGroupType.Release, InstanceType.Component, Guid.CreateVersion7(), Guid.CreateVersion7(),
+                    "eu-west-1a", BlueprintToolType.Helm, Guid.CreateVersion7(), environmentVersionId: null,
+                    specVersionId: null, artifactId: Guid.CreateVersion7())
+            ],
+            [
+                new GetInstanceStepGroup_WorkflowAttempt_Executions_GroupExecution(
+                    request.GroupExecutionId, GroupKey, interruptions: 0, isStopping: false, imports: [],
+                    Steps(BlueprintToolType.Helm, standing))
+            ]);
+
     /// <summary>
     /// The attempt of a drift check holding one group, as <c>GetInstanceStepGroup</c> answers for it: a resource's
     /// placement, its steps resolve, init and drift.

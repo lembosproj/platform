@@ -1105,7 +1105,9 @@ public class ProvisionApplyTests
         var read = await ReadAsync(applied.WorkflowId);
 
         // Then
-        var step = read.NextSteps.Single();
+        Assert.AreEqual(NextStepAction.Adopt, read.NextStep!.Action);
+        Assert.AreEqual(applied.WorkflowId, read.NextStep.WorkflowId);
+        var step = read.NextStep.Resources.Single();
         Assert.AreEqual(Subnet, step.Address);
         Assert.AreEqual(SubnetId, step.ExistingId);
         Assert.AreEqual(AdoptionChoice.Adopt, step.Choice);
@@ -1126,7 +1128,8 @@ public class ProvisionApplyTests
         var read = await ReadAsync(applied.WorkflowId);
 
         // Then
-        var step = read.NextSteps.Single();
+        Assert.AreEqual(NextStepAction.Retry, read.NextStep!.Action);
+        var step = read.NextStep.Resources.Single();
         Assert.AreEqual(AdoptionChoice.Neither, step.Choice);
         Assert.Contains("Lembos did not make what stands", step.Reason!);
     }
@@ -1157,7 +1160,8 @@ public class ProvisionApplyTests
         var read = await ReadAsync(applied.WorkflowId);
 
         // Then
-        Assert.AreEqual(AdoptionChoice.RetryOrReplace, read.NextSteps.Single().Choice);
+        Assert.AreEqual(NextStepAction.Adopt, read.NextStep!.Action);
+        Assert.AreEqual(AdoptionChoice.RetryOrReplace, read.NextStep.Resources.Single().Choice);
     }
 
     [TestMethod]
@@ -1543,7 +1547,7 @@ public class ProvisionApplyTests
 
         public Task RetryAsync(
             Guid workflowId, InstanceWorkflowStarter starter, IReadOnlyList<string>? adopt = null, IReadOnlyList<string>? replace = null) =>
-            new RetryWorkflowCommandHandler(Workflows, new EnvironmentRepository(context), Subjects, WorkloadInstances, guard, starter, Principal)
+            new RetryWorkflowCommandHandler(Workflows, new EnvironmentRepository(context), Subjects, WorkloadInstances, new StateFileRepository(context), DeliveryScenario.Redeploy(context), guard, starter, Principal)
                 .Handle(new RetryWorkflowCommand(workflowId, adopt, replace), CancellationToken.None)
                 .AsTask();
     }

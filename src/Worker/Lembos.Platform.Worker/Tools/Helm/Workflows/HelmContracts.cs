@@ -41,6 +41,10 @@ namespace Lembos.Platform.Worker.Tools.Helm.Workflows;
 /// What every object the release installs is labelled with (ADR005). Null for work asked for before Lembos marked
 /// objects, which renders without marks.
 /// </param>
+/// <param name="Redeploys">
+/// Whether the version in force is redeployed. Its diff then counts what changed in the cluster too, so the upgrade puts
+/// that back (ADR012).
+/// </param>
 public sealed record HelmWorkContext(
     ToolWork Work,
     string Release,
@@ -54,7 +58,8 @@ public sealed record HelmWorkContext(
     bool IsPreview = false,
     IReadOnlyList<ObjectDriftIgnore>? DriftIgnores = null,
     InstanceMark? Mark = null,
-    IReadOnlyList<ObjectExtraction>? Extractions = null) : ToolWorkContext(Work, IsPreview, Destroy)
+    IReadOnlyList<ObjectExtraction>? Extractions = null,
+    bool Redeploys = false) : ToolWorkContext(Work, IsPreview, Destroy)
 {
     internal override BlueprintToolType ToolType => BlueprintToolType.Helm;
 

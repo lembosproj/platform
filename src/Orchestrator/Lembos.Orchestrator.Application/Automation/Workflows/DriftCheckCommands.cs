@@ -189,6 +189,10 @@ internal sealed class StartDueDriftCheckCommandHandler(
 /// Records what a drift check's tool found changed outside Lembos (ADR005), and keeps it on the instance as its latest
 /// finding. The instance reads as drifted while that finding describes what stands.
 /// </summary>
+/// <remarks>
+/// A tool compares only what its state records, so it cannot say that the state lost a resource. The Orchestrator adds
+/// those: what the deployment left in place, and the check did not read (<see cref="ResourcesOutsideState"/>).
+/// </remarks>
 /// <param name="Drifted">
 /// Each resource found changed or gone, by its address. At most <see cref="PlannedChangeList.MaxListed"/>.
 /// </param>
@@ -275,6 +279,8 @@ internal sealed class RecordDriftCommandHandler(
             throw new OrchestratorDomainException($"Group '{execution.GroupKey}' is not a drift check.");
 
         var step = execution.FindStep(request.StepKey)!;
+        var instance = await workloadInstances.GetAsync(check.RequireInstance().Id, cancellationToken);
+        var lost = await ResourcesOutsideState.LostSinceDeploymentAsync(instance, request, executions, cancellationToken);
         var report = new DriftReport(
             [
                 .. request.Drifted
@@ -287,6 +293,7 @@ internal sealed class RecordDriftCommandHandler(
                         [.. (resource.Sensitive ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
                         ObjectOf(resource.Kubernetes),
                         LeftOutOf(resource.LeftOut)))
+                    .Concat(lost)
                     .OrderBy(resource => resource.Address, StringComparer.Ordinal)
             ],
             request.Omitted,
@@ -308,7 +315,7 @@ internal sealed class RecordDriftCommandHandler(
         await transcripts.SealAsync(execution, step, request.Output, principal.PrincipalId, cancellationToken);
         execution.CompleteStep(request.StepKey, report, principal.PrincipalId);
 
-        if (await workloadInstances.GetAsync(check.RequireInstance().Id, cancellationToken) is { Deployment: { } standing } instance)
+        if (instance is { Deployment: { } standing })
         {
             instance.RecordDriftCheck(
                 new DriftFinding(

@@ -385,12 +385,17 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
     // EF Core
     private GroupExecution() { }
 
-    public GroupExecution(Workflow workflow, Attempt attempt, StepGroup group, Guid? createdById)
-        : this(workflow, attempt, group, createdById, reach: true)
+    /// <param name="nothingStands">
+    /// For a teardown group, whether what it destroys is known to hold no resources any more. It then waits out no
+    /// grace: there is nothing to lose.
+    /// </param>
+    public GroupExecution(Workflow workflow, Attempt attempt, StepGroup group, Guid? createdById, bool nothingStands = false)
+        : this(workflow, attempt, group, createdById, reach: true, nothingStands)
     {
     }
 
-    private GroupExecution(Workflow workflow, Attempt attempt, StepGroup group, Guid? createdById, bool reach)
+    private GroupExecution(
+        Workflow workflow, Attempt attempt, StepGroup group, Guid? createdById, bool reach, bool nothingStands = false)
         : base(createdById)
     {
         ArgumentNullException.ThrowIfNull(workflow);
@@ -408,8 +413,11 @@ public sealed class GroupExecution : AuditableEntity<Principal>, IAggregateRoot
         Subject = workflow.Subject;
         GroupType = group.Type;
         InstanceId = group.Holds?.Id;
-        Grace = (group as TeardownStepGroup)?.Grace;
+        Grace = nothingStands ? null : (group as TeardownStepGroup)?.Grace;
         _steps.AddRange(group.Steps.Select(step => new StepExecution(step)));
+
+        if (nothingStands && _steps.FirstOrDefault(step => step.Type == WorkflowStepType.AwaitGrace) is { } waiting)
+            waiting.Pass(StepStatus.Inactive, "Its state records no resources, so there is nothing to wait for.");
 
         // A group that depends on no other group is reached at once. The event tells the trigger to start its work.
         if (reach && group.DependsOn.Count == 0)

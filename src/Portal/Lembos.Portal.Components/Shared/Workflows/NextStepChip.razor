@@ -1,0 +1,27 @@
+@*
+    The one next step as a chip beside the status it answers (ADR012). It opens on the whole step: why, what it does, and
+    its buttons. A box above the tabs pushed the page down for something read once.
+*@
+
+@* The border: in the dark theme a shadow alone leaves the details without an edge on the page. *@
+<MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" @ref="_menu"
+         PopoverClass="border border-solid mud-border-lines-default">
+    <ActivatorContent Context="menu">
+        <MenuTrigger Name="@($"{NextStepPanel.HeadingOf(Step)}. Show details")" OnClick="@(args => menu.ToggleAsync(args))">
+            @* The glow is on this element: the chip's markup is MudBlazor's, which this file's scoped CSS never reaches. *@
+            <span class="@($"next-step-chip{(Offered ? " next-step-chip-offered" : null)}")">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="ma-0"
+                         Color="@(Offered ? Color.Warning : Color.Default)"
+                         Icon="@(Offered ? LembosIcons.Ui.ArrowForward : LembosIcons.Ui.Info)">
+                    @NextStepPanel.HeadingOf(Step)
+                </MudChip>
+            </span>
+        </MenuTrigger>
+    </ActivatorContent>
+    <ChildContent>
+        <div class="next-step-popover" role="dialog" aria-label="@NextStepPanel.HeadingOf(Step)">
+            <NextStepPanel Step="@Step" GroupLabel="@GroupLabel" Busy="@Busy" OnRetry="@RetryAsync"
+                           OnAdopt="@AdoptAsync" OnReplace="@ReplaceAsync" OnRedeploy="@RedeployAsync" />
+        </div>
+    </ChildContent>
+</MudMenu>

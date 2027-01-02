@@ -654,6 +654,9 @@ public sealed record LeftOutChangeDto(string Path, string Rule, bool ReadOnly)
 /// What else changed that a rule of the blueprint version leaves out: shown in both sides, and not in
 /// <paramref name="Attributes"/>.
 /// </param>
+/// <param name="ExistingId">
+/// For a resource outside the tool's state, the ID the deployment recorded for it, which an adoption imports it by.
+/// </param>
 public sealed record DriftedResourceDto(
     string Address,
     DriftChange Change,
@@ -662,11 +665,12 @@ public sealed record DriftedResourceDto(
     string? After,
     IReadOnlyList<string> Sensitive,
     KubernetesObjectDto? Kubernetes,
-    IReadOnlyList<LeftOutChangeDto> LeftOut)
+    IReadOnlyList<LeftOutChangeDto> LeftOut,
+    string? ExistingId = null)
 {
     public static DriftedResourceDto From(DriftedResource resource) =>
         new(resource.Address, resource.Change, resource.Attributes, resource.Before, resource.After, resource.Sensitive ?? [],
-            KubernetesObjectDto.From(resource.Kubernetes), LeftOutChangeDto.From(resource.LeftOut));
+            KubernetesObjectDto.From(resource.Kubernetes), LeftOutChangeDto.From(resource.LeftOut), resource.ExistingId);
 }
 
 /// <summary>The grace before a destroy, and when it ends.</summary>
@@ -886,7 +890,14 @@ public abstract record WorkflowDto(
     /// What to do about each resource the latest attempt's applies found standing outside the tool's state, while the
     /// work can be retried (ADR012). Empty for any other attempt, and for work with nothing standing outside its state.
     /// </summary>
+    [Obsolete("Read nextStep, whose resources list the same.")]
     public IReadOnlyList<NextStepDto> NextSteps { get; init; } = [];
+
+    /// <summary>
+    /// The one next step for this work after its latest attempt: what it is, what it does, why, and whether people must
+    /// approve it (ADR012). Null while it runs, where nothing is left to do, and for any other attempt.
+    /// </summary>
+    public NextStepAdviceDto? NextStep { get; init; }
 
     /// <summary>
     /// Whether the work can be given up now: a release along a path that runs and has not reached production.
@@ -949,13 +960,17 @@ public sealed record ProvisionWorkflowDto(
     : WorkflowDto(Id, WorkflowType.Provision, SubjectType, SubjectId, Status, CreatedAt, Groups, Attempts, Attempt, Executions);
 
 /// <summary>
-/// A release workflow: a component's build or a resource's spec version along its path, or a component's rollback.
+/// A release workflow: a component's build or a resource's spec version along its path, a component's rollback, or the
+/// version in force redeployed at one placement.
 /// </summary>
-/// <param name="SpecVersionId">The spec version it releases along its path; null for a rollback.</param>
+/// <param name="SpecVersionId">The spec version it releases along its path; null where it follows no path.</param>
 /// <param name="ReachedProductionAt">When it first deployed in a production environment; null until it has.</param>
-/// <param name="WalksPath">Whether it is a release along a path, rather than a rollback.</param>
-/// <param name="Name">What a release along a path is called; null for a rollback.</param>
+/// <param name="WalksPath">Whether it is a release along a path, rather than work at one placement.</param>
+/// <param name="Name">What a release along a path is called; null where it follows no path.</param>
 /// <param name="ArtifactId">The build a component's release ships along its path; null otherwise.</param>
+/// <param name="Redeploys">
+/// Whether it redeploys the version in force at one placement. Its tool then also puts back what changed outside Lembos.
+/// </param>
 public sealed record ReleaseWorkflowDto(
     Guid Id,
     string SubjectType,
@@ -970,7 +985,8 @@ public sealed record ReleaseWorkflowDto(
     DateTimeOffset? ReachedProductionAt = null,
     bool WalksPath = false,
     string? Name = null,
-    Guid? ArtifactId = null)
+    Guid? ArtifactId = null,
+    bool Redeploys = false)
     : WorkflowDto(Id, WorkflowType.Release, SubjectType, SubjectId, Status, CreatedAt, Groups, Attempts, Attempt, Executions);
 
 /// <summary>
@@ -1189,7 +1205,7 @@ internal static class WorkflowMapping
             ReleaseWorkflow release => new ReleaseWorkflowDto(
                 workflow.Id, workflow.Subject.Type, workflow.Subject.Id, workflow.LatestAttempt?.Status, workflow.CreatedAt,
                 groups, attempts, shown, executed, release.SpecVersionRef?.Id, release.ReachedProductionAt, release.WalksPath,
-                release.Name, release.ArtifactRef?.Id),
+                release.Name, release.ArtifactRef?.Id, release.Redeploys),
             DrainWorkflow drain => new DrainWorkflowDto(
                 workflow.Id, workflow.Subject.Type, workflow.Subject.Id, workflow.LatestAttempt?.Status, workflow.CreatedAt,
                 groups, attempts, shown, executed, drain.Drain.SlotName, drain.KeepsSlot),

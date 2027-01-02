@@ -982,7 +982,8 @@ public class InstanceSpecInputTests
         await using var reading = _database.NewContext();
         return (await new GetInstanceSpecVersionReadinessQueryHandler(
                 new InstanceSpecRepository(reading), Validator(), new WorkloadInstanceRepository(reading),
-                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading))
+                new EnvironmentRepository(reading), new EnvironmentInstanceRepository(reading), new ComponentRepository(reading),
+                new StateFileRepository(reading))
             .Handle(new GetInstanceSpecVersionReadinessQuery(specId, versionId), CancellationToken.None))!;
     }
 

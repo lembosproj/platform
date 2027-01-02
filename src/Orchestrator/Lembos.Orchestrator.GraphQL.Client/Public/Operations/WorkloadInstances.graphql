@@ -86,12 +86,9 @@ query GetWorkloadInstance($id: UUID!) {
     standing {
       ...InstanceStandingFields
     }
-    # What to do about what the latest work here found standing outside its state, with the work to retry (ADR012).
-    nextSteps {
-      workflowId
-      steps {
-        ...NextStepFields
-      }
+    # The one next step here, as its run's page shows it (ADR012).
+    nextStep {
+      ...NextStepAdviceFields
     }
     isHealthy
     environmentId

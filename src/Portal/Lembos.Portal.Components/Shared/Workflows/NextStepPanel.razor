@@ -1,0 +1,93 @@
+<section class="@($"wf-next{(Step.Action == NextStepAction.None ? " wf-next-none" : null)}")" aria-label="@HeadingOf(Step)">
+    <div class="wf-next-heading">
+        <MudIcon Icon="@(Step.Action == NextStepAction.None ? LembosIcons.Ui.Info : LembosIcons.Ui.ArrowForward)" Size="Size.Small" />
+        <span>@HeadingOf(Step)</span>
+    </div>
+
+    <p class="wf-next-why">@Step.Reason @Step.Effect</p>
+
+    @* A retry may be of a check, which plans nothing, so only a redeploy says that nobody is asked. *@
+    @if (Step.NeedsApproval)
+    {
+        <p class="wf-next-why wf-next-approval">It makes a new plan, and people must approve that plan first.</p>
+    }
+    else if (Redeploys)
+    {
+        <p class="wf-next-why wf-next-approval">It makes a new plan. Policy asks nobody to approve it.</p>
+    }
+
+    @foreach (var resource in Resources)
+    {
+        <div class="wf-next-step" @key="@($"{resource.GroupKey}/{resource.Address}")">
+            <div class="wf-next-what">
+                <code>@resource.Address</code>
+                @if (GroupLabel?.Invoke(resource.GroupKey) is { Length: > 0 } where)
+                {
+                    <span class="wf-next-where">in @where</span>
+                }
+            </div>
+            <div class="wf-next-id" title="What stands there">@resource.ExistingId</div>
+            <p class="wf-next-why">@Explanation(resource)</p>
+
+            @* What a drift check found is adopted together, below: a run that adopted only some would try to make the rest. *@
+            @if (!Redeploys && resource.Choice != AdoptionChoice.Neither)
+            {
+                <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+                    <div class="wf-next-actions">
+                        @if (resource.Choice == AdoptionChoice.Adopt)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                       OnClick="@(() => OnAdopt.InvokeAsync(resource.Address))">
+                                Adopt
+                            </MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                       StartIcon="@LembosIcons.Ui.Replayed" OnClick="@(() => OnRetry.InvokeAsync())">
+                                Retry
+                            </MudButton>
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Disabled="@Busy"
+                                       OnClick="@(() => OnReplace.InvokeAsync(resource.Address))">
+                                Replace
+                            </MudButton>
+                        }
+                    </div>
+                </PermissionView>
+            }
+        </div>
+    }
+
+    @if (HasOwnActions)
+    {
+        <PermissionView Permission="@PermissionNames.AutomationWorkflowsWrite">
+            <div class="wf-next-actions">
+                @switch (Step.Action)
+                {
+                    case NextStepAction.Retry:
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                   StartIcon="@LembosIcons.Ui.Replayed" OnClick="@(() => OnRetry.InvokeAsync())">
+                            Retry
+                        </MudButton>
+                        break;
+                    case NextStepAction.Adopt:
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                   OnClick="@(() => OnRedeploy.InvokeAsync(Addresses))">
+                            Adopt
+                        </MudButton>
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@Busy"
+                                   StartIcon="@LembosIcons.Ui.Replayed" OnClick="@(() => OnRedeploy.InvokeAsync([]))">
+                            Redeploy without adopting
+                        </MudButton>
+                        break;
+                    case NextStepAction.Redeploy:
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@Busy"
+                                   StartIcon="@LembosIcons.Ui.Replayed" OnClick="@(() => OnRedeploy.InvokeAsync([]))">
+                            Redeploy
+                        </MudButton>
+                        break;
+                }
+            </div>
+        </PermissionView>
+    }
+</section>

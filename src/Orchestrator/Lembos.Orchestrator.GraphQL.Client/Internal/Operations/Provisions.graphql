@@ -19,6 +19,7 @@ query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
       sequence
       status
     }
+    ...RedeploysFields
     groups {
       key
       # A preview's group only plans: it changes nothing, writes no state and recovers nothing.
@@ -46,6 +47,12 @@ query GetInstanceStepGroup($workflowId: UUID!, $attempt: Int!) {
       }
     }
   }
+}
+
+# Whether the workflow redeploys the version in force at one placement. A chart's tool then also puts back what changed
+# in the cluster, which its manifests alone do not show (ADR012).
+fragment RedeploysFields on ReleaseWorkflow {
+  redeploys
 }
 
 # Fixed when the workflow was made: what the group applies or plans, where, and with which versions.

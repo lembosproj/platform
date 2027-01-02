@@ -426,6 +426,33 @@ public partial class WorkflowDetails : LembosComponentBase
     private string? NextStepGroup(string groupKey) =>
         _workflow is { } workflow && HasSeveralGroups(workflow) ? GroupTitle(workflow, groupKey) : null;
 
+    /// <summary>
+    /// Redeploys the version in force where this drift check found drift, and opens the run. The server's refusal is
+    /// shown in its words.
+    /// </summary>
+    private async Task RedeployAsync(IReadOnlyList<string> adopt)
+    {
+        if (_workflow is not { NextStep.InstanceId: { } instanceId } workflow)
+            return;
+
+        _acting = true;
+
+        try
+        {
+            var result = await Orchestrator.RedeployInstance.ExecuteAsync(
+                new RedeployInstanceInput { InstanceId = instanceId, Adopt = [.. adopt] }, ComponentCancellationToken);
+
+            if (MutationOutcome.From(result, data => data.RedeployInstance) is { Succeeded: false } refused)
+                Snackbar.Add(refused.Message ?? "The version could not be redeployed.", Severity.Error);
+            else if (result.Data?.RedeployInstance?.Workflow?.Id is { } made && SubjectHref(workflow) is { } subject)
+                Navigation.NavigateTo(WorkflowLinks.Workflow(subject, made));
+        }
+        finally
+        {
+            _acting = false;
+        }
+    }
+
     private async Task RetryAsync(IReadOnlyList<string>? adopt, IReadOnlyList<string>? replace)
     {
         if (_workflow is not { } workflow)

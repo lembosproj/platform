@@ -281,7 +281,33 @@ internal sealed class DeliveryScenario
             new BlueprintRepository(context),
             new ArtifactRepository(context),
             new UserReadStore(context),
+            NextSteps(context),
             principal ?? new TestPrincipal(null));
+
+    /// <summary>What decides the next step for a run and for a placement, over one context.</summary>
+    internal static NextStepReader NextSteps(OrchestratorDbContext context) =>
+        new(new GroupExecutionRepository(context),
+            new WorkflowRepository(context),
+            new WorkloadInstanceRepository(context),
+            new EnvironmentRepository(context),
+            Redeploy(context),
+            PolicyCheck(context),
+            PromotionPolicy(context));
+
+    /// <summary>Whether a placement's version may be redeployed, over one context.</summary>
+    internal static RedeployCheck Redeploy(OrchestratorDbContext context) =>
+        new(new InstanceSpecRepository(context),
+            new ComponentRepository(context),
+            new ResourceRepository(context),
+            new SoftwareSystemRepository(context),
+            new BlueprintRepository(context),
+            new EnvironmentRepository(context),
+            new EnvironmentInstanceRepository(context),
+            new PlacementRuleRepository(context),
+            new WorkloadInstanceRepository(context),
+            new ArtifactRepository(context),
+            new GroupExecutionRepository(context),
+            new WorkflowRepository(context));
 
     /// <summary>Which workflows a subject's Activity lists, for <paramref name="principal"/> or nobody in particular.</summary>
     internal static ActivitySubjectResolver ActivitySubjects(OrchestratorDbContext context, ICurrentPrincipal? principal = null) =>

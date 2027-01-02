@@ -9,6 +9,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 using Lembos.Orchestrator.Domain.Versioning;
 
 namespace Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
@@ -196,7 +197,8 @@ internal sealed class GetInstanceSpecVersionReadinessQueryHandler(
     IWorkloadInstanceReader workloadInstances,
     IEnvironmentReader environments,
     IEnvironmentInstanceReader environmentInstances,
-    IComponentReader components)
+    IComponentReader components,
+    IStateFileReader stateFiles)
     : IRequestHandler<GetInstanceSpecVersionReadinessQuery, ValueTask<IReadOnlyList<ReadinessSectionDto>?>>
 {
     public async ValueTask<IReadOnlyList<ReadinessSectionDto>?> Handle(
@@ -215,7 +217,7 @@ internal sealed class GetInstanceSpecVersionReadinessQueryHandler(
         // reached the environment is what the author is told.
         var departures = await ReleaseDepartureResolver.OfVersionAsync(
             spec, version, await ReleasePathResolver.OfAsync(version, environments, cancellationToken),
-            workloadInstances, specs, environments, components, cancellationToken);
+            workloadInstances, specs, environments, components, stateFiles, cancellationToken);
 
         var unbuilt = await SpecReadinessCheck.UnbuiltAsync(version, environments, environmentInstances, cancellationToken);
 

@@ -470,6 +470,15 @@ public sealed class RollBackToDeploymentCommandValidator : AbstractValidator<Rol
     }
 }
 
+public sealed class RedeployInstanceCommandValidator : AbstractValidator<RedeployInstanceCommand>
+{
+    public RedeployInstanceCommandValidator()
+    {
+        RuleFor(command => command.InstanceId).RequiredId();
+        RuleForEach(command => command.Adopt).NotEmpty();
+    }
+}
+
 public sealed class TearDownEnvironmentCommandValidator : AbstractValidator<TearDownEnvironmentCommand>
 {
     public TearDownEnvironmentCommandValidator()

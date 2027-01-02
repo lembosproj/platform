@@ -33,6 +33,7 @@ internal static class WorkflowFixtures
             new EnvironmentInstanceRepository(context),
             new PlacementRuleRepository(context),
             new WorkloadInstanceRepository(context),
+            new StateFileRepository(context),
             new WorkflowRepository(context),
             new GroupExecutionRepository(context));
 

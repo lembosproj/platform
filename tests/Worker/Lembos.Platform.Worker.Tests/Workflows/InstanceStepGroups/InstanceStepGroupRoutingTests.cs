@@ -259,6 +259,20 @@ public sealed class InstanceStepGroupRoutingTests
         Assert.IsFalse(unrendered!.IsLeftToPlan);
     }
 
+    // Why: a chart's diff counts what changed in the cluster only for a redeploy. Lost on the way to the tool,
+    // the run would find nothing to change, succeed, and leave the drift. Set for any other release, a deploy would undo
+    // changes nobody was asked about.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OnlyARedeploy_HasItsToolPutBackDrift(bool redeploys)
+    {
+        var group = InstanceStepGroupSnapshot.Of(Request, ReleaseAttempt(Request, redeploys, Resolved))!;
+
+        Assert.AreEqual(redeploys, InstanceStepGroupExecutor.WorkRequest(group, StepKeys.Init).Redeploys);
+        Assert.IsFalse(Read(Request, Steps(BlueprintToolType.Helm, Resolved), BlueprintToolType.Helm)!.Redeploys);
+    }
+
     // Why: a step a killed worker left running numbers its next try's output under the group's interruptions — and only
     // putting it back counts one. Left running, the retry's first chunks would land on the first try's numbers.
     [TestMethod]

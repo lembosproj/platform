@@ -267,6 +267,23 @@ public sealed class WorkflowStepReportTests : PortalTestContext
         Assert.Contains("Its values are not kept here. The log has them.", cut.Markup);
     }
 
+    // Why: a resource the state lost was not changed and not deleted, as far as anybody knows. Shown as either, a person
+    // would look for a change nobody made, or make a second one beside it.
+    [TestMethod]
+    public void AResourceTheStateNoLongerRecords_IsSaidToBeNotInTheState()
+    {
+        // Given
+        var step = DriftStep([Drifted("aws_iam_role.reader", DriftChange.OutsideState, [], """{"name":"reader"}""", null)], []);
+
+        // When
+        Render<MudPopoverProvider>();
+        var cut = Render<WorkflowStepReport>(parameters => parameters.Add(report => report.Step, step));
+
+        // Then
+        Assert.EndsWith("not in the state", cut.Find(".resource-panel-head").TextContent.Trim());
+        Assert.AreEqual(string.Empty, cut.FindAll(".code-diff-body").Last().TextContent);
+    }
+
     // Why: a chart's object is read as Argo CD shows it: whole, as YAML, the release's side against what was found. One
     // the release does not install reads "extra", with nothing on the release's side, so it is not taken for a change.
     [TestMethod]

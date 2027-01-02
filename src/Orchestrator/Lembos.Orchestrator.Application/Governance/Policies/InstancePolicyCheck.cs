@@ -28,10 +28,10 @@ namespace Lembos.Orchestrator.Application.Governance.Policies;
 /// </remarks>
 public sealed class InstancePolicyCheck(
     IPolicyEvaluator evaluator,
-    IPolicyRepository policies,
-    IEnvironmentRepository environments,
-    IComponentRepository components,
-    IArtifactRepository artifacts)
+    IPolicyReader policies,
+    IEnvironmentReader environments,
+    IComponentReader components,
+    IArtifactReader artifacts)
 {
     /// <summary>
     /// The verdicts an instance step group's policy step records at its <paramref name="checkpoint"/>. Each verdict

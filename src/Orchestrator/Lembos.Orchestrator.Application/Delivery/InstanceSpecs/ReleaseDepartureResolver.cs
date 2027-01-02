@@ -1,9 +1,11 @@
 using Lembos.Core.Delivery;
 using Lembos.Orchestrator.Application.Automation.Workflows;
+using Lembos.Orchestrator.Application.Delivery.States;
 using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 
 namespace Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 
@@ -27,6 +29,7 @@ internal static class ReleaseDepartureResolver
         IInstanceSpecReader specs,
         IEnvironmentReader environments,
         IComponentReader components,
+        IStateFileReader stateFiles,
         CancellationToken ct)
     {
         if (version.Intent is not { Entries.Count: > 0 } intent)
@@ -54,7 +57,7 @@ internal static class ReleaseDepartureResolver
             var when = afterStage ? "once the release has reached it" : "as the release starts";
 
             departures.Add(spec.Type == InstanceSpecType.Resource
-                ? await ResourceAsync(spec, instance, name, afterStage, when, workloadInstances, specs, components, ct)
+                ? await ResourceAsync(spec, instance, name, afterStage, when, workloadInstances, specs, components, stateFiles, ct)
                 : new ReleaseDeparture(
                     spec.SubjectRef, instance.Id, environmentId, name, instance.SlotName,
                     ReleaseDepartureAction.Uninstall, $"Uninstalled by the release {when}.", afterStage));
@@ -76,13 +79,14 @@ internal static class ReleaseDepartureResolver
         IWorkloadInstanceReader workloadInstances,
         IInstanceSpecReader specs,
         IComponentReader components,
+        IStateFileReader stateFiles,
         CancellationToken ct)
     {
         var retention = await TeardownCheck.RetentionOfAsync(instance, specs, ct);
 
-        ReleaseDeparture Departure(ReleaseDepartureAction action, string detail) => new(
+        ReleaseDeparture Departure(ReleaseDepartureAction action, string detail, TimeSpan? grace = null) => new(
             spec.SubjectRef, instance.Id, instance.EnvironmentRef.Id, environmentName, instance.SlotName,
-            action, detail, afterStage, retention);
+            action, detail, afterStage, retention, grace);
 
         if (!retention.PermitsDecommission)
         {
@@ -100,9 +104,12 @@ internal static class ReleaseDepartureResolver
                 + $"depend{(dependents.Count == 1 ? "s" : "")} on it. Take them away first.");
         }
 
+        var grace = instance.GraceBeforeDestroy(retention, await KeptState.HoldsNothingAsync(instance, stateFiles, ct));
+
         return Departure(ReleaseDepartureAction.Destroy,
             $"Destroyed by the release {when}"
-            + (instance.GraceBeforeDestroy(retention) is { } grace ? $", after the {RetentionPolicy.GraceInWords(grace)} grace its retention declares" : "")
-            + (retention.SnapshotBeforeDecommission ? ", snapshot first." : "."));
+            + (grace is { } wait ? $", after the {RetentionPolicy.GraceInWords(wait)} grace its retention declares" : "")
+            + (retention.SnapshotBeforeDecommission ? ", snapshot first." : "."),
+            grace);
     }
 }

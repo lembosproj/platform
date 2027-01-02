@@ -33,21 +33,22 @@
             <PageHeader Title="@Title(instance)"
                         Icon="@Type.Icon" IconColor="@Type.Color">
                 <Chips>
-                    <StatusChip Value="@instance.Lifecycle" Outlined="true" />
+                    @if (!InstanceStandingPresentation.Says(instance.Standing?.Status, instance.Lifecycle))
+                    {
+                        <StatusChip Value="@instance.Lifecycle" Outlined="true" />
+                    }
                     <StandingChip Standing="@instance.Standing" />
+                    @* What to do next here, decided by the server: the same step its run's page shows (ADR012). *@
+                    @if (instance.NextStep is INextStepAdviceFields next)
+                    {
+                        <NextStepChip Step="@next" Busy="@_requesting" OnRetry="@RetryNext" OnAdopt="@AdoptNext"
+                                      OnReplace="@ReplaceNext" OnRedeploy="@Redeploy" />
+                    }
                 </Chips>
                 <Actions>
                     <EntityActionMenu Items="@ActionsFor(instance)" />
                 </Actions>
             </PageHeader>
-
-            @* What to do about what its latest work found standing outside the state, beside its actions: the same next
-               steps its run's page shows, each retrying that work (ADR012). *@
-            @if (instance.NextSteps is { Steps.Count: > 0 } next)
-            {
-                <NextStepsPanel Steps="@next.Steps" Busy="@_requesting"
-                                OnRetry="@RetryNext" OnAdopt="@AdoptNext" OnReplace="@ReplaceNext" />
-            }
 
             @*
                 The verdict, on the band above the tabs like every other detail page's figures: three outcomes
@@ -512,14 +513,6 @@
         {
             InstanceLifecycle.TearingDown =>
             [
-                // Straight from the instance: a teardown that stopped short used to need Keep, then a new teardown.
-                .. instance.Standing is { Status: StandingStatus.TeardownStopped, Work: { } stopped }
-                    ?
-                    [
-                        new EntityAction("Tear down again", LembosIcons.Ui.Delete, PermissionNames.AutomationWorkflowsWrite,
-                            () => TearDownAgain(stopped), Destructive: true)
-                    ]
-                    : Array.Empty<EntityAction>(),
                 new EntityAction("Keep", LembosIcons.Ui.Restore, PermissionNames.AutomationWorkflowsWrite, Opens(KeepDialog))
             ],
             InstanceLifecycle.TornDown => [],
@@ -546,12 +539,12 @@
     private Task ReplaceNext(string address) => RetryNextAsync(adopt: null, [address]);
 
     /// <summary>
-    /// Retries the work the next steps name, adopting or replacing as chosen, and opens it where it is followed, as its
+    /// Retries the work the next step names, adopting or replacing as chosen, and opens it where it is followed, as its
     /// run's page would. The server's refusal is shown in its words.
     /// </summary>
     private async Task RetryNextAsync(IReadOnlyList<string>? adopt, IReadOnlyList<string>? replace)
     {
-        if (Entity is not { NextSteps: { } next } instance || _requesting)
+        if (Entity is not { NextStep.WorkflowId: { } workflowId } instance || _requesting)
             return;
 
         _requesting = true;
@@ -559,7 +552,7 @@
         try
         {
             var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = next.WorkflowId, Adopt = adopt?.ToList(), Replace = replace?.ToList() }), data => data.RetryWorkflow);
+                new RetryWorkflowInput { Id = workflowId, Adopt = adopt?.ToList(), Replace = replace?.ToList() }), data => data.RetryWorkflow);
 
             if (outcome is { Succeeded: false } refused)
             {
@@ -567,7 +560,7 @@
                 return;
             }
 
-            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), next.WorkflowId));
+            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), workflowId));
         }
         finally
         {
@@ -576,10 +569,10 @@
     }
 
     /// <summary>
-    /// Runs the teardown that stopped again, as its next attempt: it plans what still stands and asks for approval
-    /// again. Opened where it is followed, or the server's refusal is shown.
+    /// Redeploys the version in force here, adopting what it is given, and opens the run where it is followed. The
+    /// server's refusal is shown in its words.
     /// </summary>
-    private async Task TearDownAgain(IGroupExecutionSummaryFields stopped)
+    private async Task Redeploy(IReadOnlyList<string> adopt)
     {
         if (Entity is not { } instance || _requesting)
             return;
@@ -588,16 +581,17 @@
 
         try
         {
-            var outcome = MutationOutcome.From(await Orchestrator.RetryWorkflow.ExecuteAsync(
-                new RetryWorkflowInput { Id = stopped.WorkflowId }), data => data.RetryWorkflow);
+            var result = await Orchestrator.RedeployInstance.ExecuteAsync(
+                new RedeployInstanceInput { InstanceId = instance.Id, Adopt = [.. adopt] });
 
-            if (outcome is { Succeeded: false } refused)
+            if (MutationOutcome.From(result, data => data.RedeployInstance) is { Succeeded: false } refused)
             {
-                Snackbar.Add(refused.Message ?? "The teardown could not be started again.", Severity.Error);
+                Snackbar.Add(refused.Message ?? "The version could not be redeployed.", Severity.Error);
                 return;
             }
 
-            Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), stopped.WorkflowId));
+            if (result.Data?.RedeployInstance?.Workflow?.Id is { } workflowId)
+                Navigation.NavigateTo(WorkflowLinks.Workflow(SubjectType(instance).HrefFor(instance.SubjectId), workflowId));
         }
         finally
         {

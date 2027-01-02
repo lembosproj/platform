@@ -104,7 +104,8 @@ checked: it takes the context of the deployment it undoes.
 
 ## The state Lembos keeps
 
-A `StateFile` per address holds what Lembos keeps of a module's state: the last versions its tool wrote, and the lock
+A `StateFile` per address holds what Lembos keeps of a module's state: the last versions its tool wrote, each with how
+many resources it records, and the lock
 a group execution holds. A write under the held lock refuses another lineage or an older serial. `ForceUnlock`
 releases any lock, as somebody's audited act. The bytes are in the store transcripts are kept in, encrypted
 ([ADR013](../../architecture-decisions/adr013-observability.md)).
@@ -198,7 +199,7 @@ A workload instance's **standing** combines these with what is being done to it,
 (`InstanceStandings.Of`) from its lifecycle, its flags and the newest work at it. Work that has been reached and has not
 ended holds the instance, and makes it Creating where nothing stood before, Updating where something does, TearingDown
 for a teardown, or Checking for a drift check. Without such work it is TeardownStopped where its teardown ended
-before finishing (it is torn down again or kept, from the instance), or TornDown, NotBuilt, Drifted, OutOfDate,
+before finishing (it is retried or kept, from the instance), or TornDown, NotBuilt, Drifted, OutOfDate,
 Unobserved or Current. `componentOverview` and `resourceOverview` list it for every place an entity is placed
 ([ADR005](../../architecture-decisions/adr005-delivery-model.md)).
 

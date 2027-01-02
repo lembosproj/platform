@@ -7,6 +7,7 @@ using Lembos.Orchestrator.Domain.Aggregates.Catalog.Components;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Environments;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.Instances;
 using Lembos.Orchestrator.Domain.Aggregates.Delivery.InstanceSpecs;
+using Lembos.Orchestrator.Domain.Aggregates.Delivery.States;
 
 namespace Lembos.Orchestrator.Application.Delivery.InstanceSpecs;
 
@@ -41,7 +42,8 @@ internal sealed class GetInstanceSpecVersionDeparturesQueryHandler(
     IInstanceSpecReader specs,
     IWorkloadInstanceReader workloadInstances,
     IEnvironmentReader environments,
-    IComponentReader components)
+    IComponentReader components,
+    IStateFileReader stateFiles)
     : IRequestHandler<GetInstanceSpecVersionDeparturesQuery, ValueTask<IReadOnlyList<SpecDepartureDto>>>
 {
     public async ValueTask<IReadOnlyList<SpecDepartureDto>> Handle(
@@ -58,7 +60,7 @@ internal sealed class GetInstanceSpecVersionDeparturesQueryHandler(
 
         var departures = await ReleaseDepartureResolver.OfVersionAsync(
             spec, version, await ReleasePathResolver.OfAsync(version, environments, cancellationToken),
-            workloadInstances, specs, environments, components, cancellationToken);
+            workloadInstances, specs, environments, components, stateFiles, cancellationToken);
 
         return
         [

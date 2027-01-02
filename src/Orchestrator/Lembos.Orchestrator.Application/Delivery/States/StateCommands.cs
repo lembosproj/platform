@@ -191,7 +191,9 @@ internal sealed class WriteStateCommandHandler(
         var objectKey = await objects.PutAsync(file.Id, request.Content, cancellationToken);
 
         var dropped = file.Write(
-            new StateVersion(serial, lineage, request.Content.LongLength, digest, objectKey, holder, DateTimeOffset.UtcNow),
+            new StateVersion(
+                serial, lineage, request.Content.LongLength, digest, objectKey, holder, DateTimeOffset.UtcNow,
+                StateRequestReader.CountResources(request.Content)),
             request.LockId);
 
         files.Update(file);
@@ -276,5 +278,35 @@ internal static class StateRequestReader
         {
             throw new OrchestratorDomainException("A state is Terraform's JSON, and this is not JSON.");
         }
+    }
+
+    /// <summary>
+    /// How many resources a state records, without the data sources a module only reads. Null where it lists its
+    /// resources in a way this does not know, so an unknown state is never taken for an empty one.
+    /// </summary>
+    internal static int? CountResources(byte[] content)
+    {
+        using var document = JsonDocument.Parse(content);
+
+        if (!document.RootElement.TryGetProperty("resources", out var resources) || resources.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var count = 0;
+
+        foreach (var resource in resources.EnumerateArray())
+        {
+            if (resource.ValueKind != JsonValueKind.Object || !resource.TryGetProperty("mode", out var mode))
+                return null;
+
+            if (mode.ValueEquals("data"))
+                continue;
+
+            if (!resource.TryGetProperty("instances", out var instances) || instances.ValueKind != JsonValueKind.Array)
+                return null;
+
+            count += instances.GetArrayLength();
+        }
+
+        return count;
     }
 }
